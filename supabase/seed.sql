@@ -1,0 +1,1 @@
+-- Sprint 1 intentionally seeds no business data. Local database setup is synthetic and empty.

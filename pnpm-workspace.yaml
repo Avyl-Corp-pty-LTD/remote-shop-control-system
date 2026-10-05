@@ -1,0 +1,7 @@
+packages:
+  - apps/web
+  - packages/domain
+  - packages/sync-contracts
+
+allowBuilds:
+  esbuild: true
