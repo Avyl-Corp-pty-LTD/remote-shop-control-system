@@ -25,6 +25,10 @@ button,
 a {
   font: inherit;
 }
+button,
+input {
+  min-height: 2.75rem;
+}
 a {
   color: inherit;
 }
@@ -65,6 +69,52 @@ a {
 .placeholder p {
   color: #52635d;
   line-height: 1.65;
+}
+.eyebrow {
+  font-size: 0.75rem;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+}
+.sign-in-card form {
+  display: grid;
+  gap: 0.65rem;
+  max-width: 28rem;
+  margin-top: 1.5rem;
+}
+.sign-in-card label {
+  margin-top: 0.5rem;
+  font-weight: 650;
+}
+.sign-in-card input {
+  width: 100%;
+  border: 1px solid #9caca4;
+  border-radius: 0.5rem;
+  padding: 0.7rem 0.8rem;
+  background: white;
+}
+.sign-in-card button,
+.placeholder button {
+  width: fit-content;
+  min-width: 8rem;
+  border: 0;
+  border-radius: 0.5rem;
+  padding: 0.7rem 1rem;
+  background: #173b35;
+  color: white;
+  font-weight: 650;
+  cursor: pointer;
+}
+.sign-in-card button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+.quiet-button {
+  min-height: 2rem;
+  border: 0;
+  background: transparent;
+  color: #173b35;
+  cursor: pointer;
+  font-weight: 650;
 }
 .update-prompt {
   position: fixed;

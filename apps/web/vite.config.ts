@@ -12,7 +12,7 @@ export default defineConfig({
         name: 'AVYL Remote Shop Control',
         short_name: 'Shop Control',
         description: 'Remote Shop Control System application shell',
-        start_url: '/sign-in',
+        start_url: '/',
         scope: '/',
         display: 'standalone',
         background_color: '#f4f5f2',

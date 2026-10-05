@@ -6,7 +6,7 @@ import { App } from './app/App';
 import './styles/global.css';
 
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
+  defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false, refetchOnReconnect: false } },
 });
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

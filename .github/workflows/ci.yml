@@ -22,3 +22,15 @@ jobs:
       - run: pnpm format:check
       - run: pnpm test
       - run: pnpm build
+      - run: pnpm supabase:start
+      - run: pnpm supabase:reset
+      - run: pnpm supabase:types:check
+      - run: pnpm supabase:test
+      - name: Provision fictional local identities and exercise the Supabase API
+        run: |
+          export DEV_OWNER_PASSWORD="$(openssl rand -hex 24)"
+          export DEV_WORKER_PASSWORD="$(openssl rand -hex 24)"
+          pnpm supabase:provision-local
+          pnpm supabase:test:identity-api
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright test

@@ -11,13 +11,17 @@
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",
     "format:check": "prettier --check .",
-    "test": "vitest run",
+    "test": "vitest run && node --test scripts/local-supabase-env.test.mjs",
     "build": "pnpm --filter @avyl/web build",
     "dev": "pnpm --filter @avyl/web dev",
     "supabase:start": "supabase start",
     "supabase:stop": "supabase stop",
     "supabase:reset": "supabase db reset",
-    "supabase:test": "supabase test db"
+    "supabase:test": "supabase test db",
+    "supabase:provision-local": "node scripts/provision-local-identities.mjs",
+    "supabase:test:identity-api": "node scripts/identity-api.test.mjs",
+    "supabase:types": "node scripts/database-types.mjs --write",
+    "supabase:types:check": "node scripts/database-types.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

@@ -2,3 +2,35 @@
 export function isNonEmptyText(value: string): boolean {
   return value.trim().length > 0;
 }
+
+export type ShopRole = 'owner' | 'worker';
+
+export interface MembershipRecord {
+  readonly id: string;
+  readonly shopId: string;
+  readonly shopName: string;
+  readonly role: ShopRole;
+  readonly revokedAt: string | null;
+}
+
+export type AccessResolution =
+  | { readonly kind: 'owner_ready'; readonly membership: MembershipRecord }
+  | { readonly kind: 'worker_ready'; readonly membership: MembershipRecord }
+  | { readonly kind: 'no_membership' }
+  | { readonly kind: 'revoked'; readonly membership: MembershipRecord }
+  | { readonly kind: 'ambiguous' };
+
+/** Resolve from authoritative membership rows; ambiguous active authority fails closed. */
+export function resolveAccess(memberships: readonly MembershipRecord[]): AccessResolution {
+  const active = memberships.filter((membership) => membership.revokedAt === null);
+  if (active.length > 1) return { kind: 'ambiguous' };
+  if (active.length === 1) {
+    const membership = active[0]!;
+    return membership.role === 'owner'
+      ? { kind: 'owner_ready', membership }
+      : { kind: 'worker_ready', membership };
+  }
+
+  const revoked = memberships.find((membership) => membership.revokedAt !== null);
+  return revoked ? { kind: 'revoked', membership: revoked } : { kind: 'no_membership' };
+}

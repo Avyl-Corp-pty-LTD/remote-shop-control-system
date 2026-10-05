@@ -20,6 +20,10 @@ export default tseslint.config(
     },
   },
   {
+    files: ['scripts/**/*.mjs'],
+    languageOptions: { globals: globals.node },
+  },
+  {
     files: ['packages/domain/**/*.{ts,tsx}', 'packages/sync-contracts/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-imports': [
