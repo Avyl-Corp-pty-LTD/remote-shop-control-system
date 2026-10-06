@@ -14,7 +14,7 @@ The Remote Shop Control System is a single installable web application for a sho
 
 ## Local Supabase
 
-Run `pnpm supabase:start`, `pnpm supabase:reset`, and `pnpm supabase:test`. This project uses the isolated local port range **54330–54339**; exact active ports are defined in `supabase/config.toml`. No production environment is provisioned.
+Run `pnpm supabase:start`, `pnpm supabase:reset`, and `pnpm supabase:test`. Run `pnpm supabase:test:session-api` after provisioning local fictional identities to exercise session RPCs and concurrent opening against the local API. This project uses the isolated local port range **54330–54339**; exact active ports are defined in `supabase/config.toml`. No production environment is provisioned.
 
 ### Fictional local identity accounts
 

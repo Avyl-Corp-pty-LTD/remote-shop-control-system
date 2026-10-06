@@ -1,0 +1,159 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useAccess } from '../../auth/useAccess';
+import { localDatabase, type SessionProjection } from '../../data/local/database';
+import { getSupabaseClient } from '../../data/remote/client';
+
+const RPC_BY_ACTION = {
+  open: 'open_shop_session',
+  activate: 'activate_shop_session',
+  begin_closing: 'begin_shop_closing',
+  resume: 'resume_shop_trading',
+  close: 'close_shop_session',
+} as const;
+export type SessionAction = keyof typeof RPC_BY_ACTION;
+
+export function useShopSession() {
+  const { access } = useAccess();
+  const clientState = getSupabaseClient();
+  const queryClient = useQueryClient();
+  const [offlineProjection, setOfflineProjection] = useState<SessionProjection | null>(null);
+  const [isOnline, setIsOnline] = useState(navigator.onLine);
+  const available = access.kind === 'owner_ready' || access.kind === 'worker_ready';
+  const shopId = available
+    ? access.membership.shopId
+    : access.kind === 'offline_unverified'
+      ? access.shopId
+      : null;
+  const role = available
+    ? access.membership.role
+    : access.kind === 'offline_unverified'
+      ? access.role
+      : null;
+
+  useEffect(() => {
+    const online = () => setIsOnline(true);
+    const offline = () => setIsOnline(false);
+    window.addEventListener('online', online);
+    window.addEventListener('offline', offline);
+    return () => {
+      window.removeEventListener('online', online);
+      window.removeEventListener('offline', offline);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!shopId) return;
+    let alive = true;
+    void localDatabase.sessions
+      .where('shopId')
+      .equals(shopId)
+      .first()
+      .then((row) => {
+        if (alive) setOfflineProjection(row ?? null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [shopId]);
+
+  const sessionQuery = useQuery({
+    queryKey: ['shop-session', shopId],
+    enabled: Boolean(shopId && available && isOnline && clientState.kind === 'ready'),
+    queryFn: async () => {
+      if (!shopId || clientState.kind !== 'ready') return null;
+      const { data, error } = await clientState.client
+        .from('shop_sessions')
+        .select('*')
+        .eq('shop_id', shopId)
+        .neq('state', 'closed')
+        .maybeSingle();
+      if (error) throw error;
+      const projection: SessionProjection | null = data
+        ? {
+            id: data.id,
+            shopId: data.shop_id,
+            state: data.state,
+            businessDate: data.business_date,
+            openedAt: data.opened_at,
+            updatedAt: new Date().toISOString(),
+            serverSyncedAt: new Date().toISOString(),
+          }
+        : null;
+      if (projection) await localDatabase.sessions.put(projection);
+      else await localDatabase.sessions.where('shopId').equals(shopId).delete();
+      setOfflineProjection(projection);
+      return projection;
+    },
+    refetchOnWindowFocus: 'always',
+    refetchOnReconnect: 'always',
+    staleTime: 0,
+  });
+  const historyQuery = useQuery({
+    queryKey: ['shop-session-history', sessionQuery.data?.id],
+    enabled: Boolean(sessionQuery.data?.id && available && isOnline),
+    queryFn: async () => {
+      if (!sessionQuery.data || clientState.kind !== 'ready') return [];
+      const { data, error } = await clientState.client
+        .from('shop_session_state_history')
+        .select('*')
+        .eq('session_id', sessionQuery.data.id)
+        .order('seq');
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  const transition = useMutation({
+    mutationFn: async (action: SessionAction) => {
+      if (!isOnline || clientState.kind !== 'ready' || !shopId)
+        throw new Error('Reconnect before changing the session.');
+      if (action === 'open') {
+        const { data, error } = await clientState.client.rpc('open_shop_session', {
+          p_session_id: crypto.randomUUID(),
+          p_shop_id: shopId,
+        });
+        if (error) throw error;
+        return data;
+      }
+      if (!sessionQuery.data) throw new Error('No current session is available.');
+      const name = RPC_BY_ACTION[action];
+      const { data, error } = await clientState.client.rpc(name, {
+        p_session_id: sessionQuery.data.id,
+      });
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['shop-session', shopId] });
+    },
+  });
+  const errorMessage = useMemo(() => {
+    if (!transition.error) return null;
+    const message = transition.error.message;
+    if (message.includes('Reconnect before changing the session.')) return message;
+    if (message.includes('session_already_open'))
+      return 'A session is already open. Refresh to see its state.';
+    if (message.includes('illegal_transition'))
+      return 'The session changed. Refresh and try again.';
+    if (message.includes('close_blocked')) return 'The session cannot close yet.';
+    if (message.includes('not_authorized')) return 'Shop access is no longer active.';
+    return 'The session could not be updated. Check your connection and try again.';
+  }, [transition.error]);
+  return {
+    role,
+    isOnline,
+    session:
+      sessionQuery.data ??
+      (sessionQuery.isError || !isOnline || !available
+        ? offlineProjection?.shopId === shopId
+          ? offlineProjection
+          : null
+        : null),
+    stale: !isOnline || !available || sessionQuery.isError,
+    history: historyQuery.data ?? [],
+    loading: sessionQuery.isLoading,
+    error: errorMessage,
+    run: transition.mutate,
+    busy: transition.isPending,
+  };
+}

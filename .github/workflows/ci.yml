@@ -32,5 +32,6 @@ jobs:
           export DEV_WORKER_PASSWORD="$(openssl rand -hex 24)"
           pnpm supabase:provision-local
           pnpm supabase:test:identity-api
+          pnpm supabase:test:session-api
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm exec playwright test

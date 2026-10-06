@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 
@@ -43,11 +44,28 @@ vi.mock('../auth/useAccess', () => ({
   }),
 }));
 
+vi.mock('../features/sessions/useShopSession', () => ({
+  useShopSession: () => ({
+    role: mocks.access.role ?? null,
+    isOnline: mocks.access.kind !== 'offline_unverified',
+    session: null,
+    stale: mocks.access.kind === 'offline_unverified',
+    history: [],
+    loading: false,
+    error: null,
+    run: vi.fn(),
+    busy: false,
+  }),
+}));
+
 function renderAt(path: string) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <MemoryRouter initialEntries={[path]}>
-      <App />
-    </MemoryRouter>,
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[path]}>
+        <App />
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 }
 
@@ -93,7 +111,7 @@ describe('authentication and access routes', () => {
       },
     };
     renderAt('/owner');
-    expect(await screen.findByRole('heading', { name: 'Worker home' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Shop session' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Owner home' })).not.toBeInTheDocument();
   });
 
@@ -106,7 +124,7 @@ describe('authentication and access routes', () => {
     };
     renderAt('/worker');
     expect(
-      await screen.findByText(/Offline shell from your last verified worker access/),
+      await screen.findByText(/Offline\. Showing last known session state/),
     ).toBeInTheDocument();
   });
 

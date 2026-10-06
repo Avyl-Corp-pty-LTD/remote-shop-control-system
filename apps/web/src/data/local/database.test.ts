@@ -27,7 +27,7 @@ describe('local database foundation', () => {
     ]);
   });
 
-  it('preserves pending data through the baseline upgrade', async () => {
+  it('preserves pending data through the non-destructive upgrade', async () => {
     const oldDb = new Dexie(dbName);
     oldDb.version(1).stores({
       referenceSnapshots: 'id, updatedAt',
@@ -51,6 +51,19 @@ describe('local database foundation', () => {
     expect(await upgraded.outbox.get('synthetic-pending-record')).toEqual({
       id: 'synthetic-pending-record',
       updatedAt: '2026-01-01T00:00:00Z',
+    });
+    await upgraded.sessions.put({
+      id: 's1',
+      shopId: 'shop1',
+      state: 'open',
+      businessDate: '2026-01-01',
+      openedAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+      serverSyncedAt: '2026-01-01T00:00:00Z',
+    });
+    expect(await upgraded.sessions.get('s1')).toMatchObject({
+      state: 'open',
+      businessDate: '2026-01-01',
     });
     upgraded.close();
   });

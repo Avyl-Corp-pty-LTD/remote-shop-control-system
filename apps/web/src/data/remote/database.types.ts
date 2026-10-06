@@ -44,6 +44,101 @@ export type Database = {
           },
         ]
       }
+      shop_session_state_history: {
+        Row: {
+          actor_role: Database["public"]["Enums"]["shop_role"]
+          changed_at: string
+          changed_by: string
+          from_state: Database["public"]["Enums"]["shop_session_state"] | null
+          id: string
+          seq: number
+          session_id: string
+          shop_id: string
+          to_state: Database["public"]["Enums"]["shop_session_state"]
+        }
+        Insert: {
+          actor_role: Database["public"]["Enums"]["shop_role"]
+          changed_at?: string
+          changed_by: string
+          from_state?: Database["public"]["Enums"]["shop_session_state"] | null
+          id?: string
+          seq: number
+          session_id: string
+          shop_id: string
+          to_state: Database["public"]["Enums"]["shop_session_state"]
+        }
+        Update: {
+          actor_role?: Database["public"]["Enums"]["shop_role"]
+          changed_at?: string
+          changed_by?: string
+          from_state?: Database["public"]["Enums"]["shop_session_state"] | null
+          id?: string
+          seq?: number
+          session_id?: string
+          shop_id?: string
+          to_state?: Database["public"]["Enums"]["shop_session_state"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shop_session_history_session_shop_fkey"
+            columns: ["session_id", "shop_id"]
+            isOneToOne: false
+            referencedRelation: "shop_sessions"
+            referencedColumns: ["id", "shop_id"]
+          },
+          {
+            foreignKeyName: "shop_session_state_history_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      shop_sessions: {
+        Row: {
+          business_date: string
+          closed_at: string | null
+          closed_by: string | null
+          created_at: string
+          id: string
+          opened_at: string
+          opened_by: string
+          shop_id: string
+          state: Database["public"]["Enums"]["shop_session_state"]
+        }
+        Insert: {
+          business_date: string
+          closed_at?: string | null
+          closed_by?: string | null
+          created_at?: string
+          id: string
+          opened_at: string
+          opened_by: string
+          shop_id: string
+          state: Database["public"]["Enums"]["shop_session_state"]
+        }
+        Update: {
+          business_date?: string
+          closed_at?: string | null
+          closed_by?: string | null
+          created_at?: string
+          id?: string
+          opened_at?: string
+          opened_by?: string
+          shop_id?: string
+          state?: Database["public"]["Enums"]["shop_session_state"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shop_sessions_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       shops: {
         Row: {
           created_at: string
@@ -67,10 +162,110 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      activate_shop_session: {
+        Args: { p_session_id: string }
+        Returns: {
+          business_date: string
+          closed_at: string | null
+          closed_by: string | null
+          created_at: string
+          id: string
+          opened_at: string
+          opened_by: string
+          shop_id: string
+          state: Database["public"]["Enums"]["shop_session_state"]
+        }
+        SetofOptions: {
+          from: "*"
+          to: "shop_sessions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      begin_shop_closing: {
+        Args: { p_session_id: string }
+        Returns: {
+          business_date: string
+          closed_at: string | null
+          closed_by: string | null
+          created_at: string
+          id: string
+          opened_at: string
+          opened_by: string
+          shop_id: string
+          state: Database["public"]["Enums"]["shop_session_state"]
+        }
+        SetofOptions: {
+          from: "*"
+          to: "shop_sessions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      close_shop_session: {
+        Args: { p_session_id: string }
+        Returns: {
+          business_date: string
+          closed_at: string | null
+          closed_by: string | null
+          created_at: string
+          id: string
+          opened_at: string
+          opened_by: string
+          shop_id: string
+          state: Database["public"]["Enums"]["shop_session_state"]
+        }
+        SetofOptions: {
+          from: "*"
+          to: "shop_sessions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      open_shop_session: {
+        Args: { p_session_id: string; p_shop_id: string }
+        Returns: {
+          business_date: string
+          closed_at: string | null
+          closed_by: string | null
+          created_at: string
+          id: string
+          opened_at: string
+          opened_by: string
+          shop_id: string
+          state: Database["public"]["Enums"]["shop_session_state"]
+        }
+        SetofOptions: {
+          from: "*"
+          to: "shop_sessions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      resume_shop_trading: {
+        Args: { p_session_id: string }
+        Returns: {
+          business_date: string
+          closed_at: string | null
+          closed_by: string | null
+          created_at: string
+          id: string
+          opened_at: string
+          opened_by: string
+          shop_id: string
+          state: Database["public"]["Enums"]["shop_session_state"]
+        }
+        SetofOptions: {
+          from: "*"
+          to: "shop_sessions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
     }
     Enums: {
       shop_role: "owner" | "worker"
+      shop_session_state: "open" | "active" | "closing" | "closed"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -199,6 +394,7 @@ export const Constants = {
   public: {
     Enums: {
       shop_role: ["owner", "worker"],
+      shop_session_state: ["open", "active", "closing", "closed"],
     },
   },
 } as const

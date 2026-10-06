@@ -40,3 +40,25 @@ describe('membership access resolution', () => {
     ).toBe('revoked');
   });
 });
+
+describe('shop session domain', () => {
+  it('allows only the approved lifecycle edges', async () => {
+    const { canTransition, nextStates } = await import('./index');
+    expect(nextStates('open')).toEqual(['active']);
+    expect(nextStates('active')).toEqual(['closing']);
+    expect(nextStates('closing')).toEqual(['active', 'closed']);
+    expect(nextStates('closed')).toEqual([]);
+    expect(canTransition('open', 'active')).toBe(true);
+    expect(canTransition('closing', 'active')).toBe(true);
+    expect(canTransition('open', 'closed')).toBe(false);
+    expect(canTransition('active', 'closed')).toBe(false);
+    expect(canTransition('closed', 'open')).toBe(false);
+  });
+
+  it('derives the Johannesburg date across the UTC boundary', async () => {
+    const { businessDateOf } = await import('./index');
+    expect(businessDateOf('2026-10-05T21:59:59Z')).toBe('2026-10-05');
+    expect(businessDateOf('2026-10-05T22:00:00Z')).toBe('2026-10-06');
+    expect(businessDateOf('2026-10-05T16:00:00Z')).toBe('2026-10-05');
+  });
+});

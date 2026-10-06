@@ -34,3 +34,34 @@ export function resolveAccess(memberships: readonly MembershipRecord[]): AccessR
   const revoked = memberships.find((membership) => membership.revokedAt !== null);
   return revoked ? { kind: 'revoked', membership: revoked } : { kind: 'no_membership' };
 }
+
+export type SessionState = 'open' | 'active' | 'closing' | 'closed';
+
+export const SESSION_TRANSITIONS: Readonly<Record<SessionState, readonly SessionState[]>> = {
+  open: ['active'],
+  active: ['closing'],
+  closing: ['active', 'closed'],
+  closed: [],
+};
+
+export function canTransition(from: SessionState, to: SessionState): boolean {
+  return SESSION_TRANSITIONS[from].includes(to);
+}
+
+export function nextStates(state: SessionState): readonly SessionState[] {
+  return SESSION_TRANSITIONS[state];
+}
+
+/** Johannesburg business date for an authoritative ISO timestamp. */
+export function businessDateOf(openedAt: string | Date): string {
+  const date = openedAt instanceof Date ? openedAt : new Date(openedAt);
+  if (Number.isNaN(date.getTime())) throw new RangeError('Invalid opened_at timestamp.');
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Johannesburg',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}

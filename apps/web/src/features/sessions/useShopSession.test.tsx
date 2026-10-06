@@ -1,0 +1,288 @@
+import 'fake-indexeddb/auto';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { localDatabase } from '../../data/local/database';
+
+const mocks = vi.hoisted(() => ({
+  access: {
+    kind: 'offline_unverified',
+    role: 'worker',
+    shopId: 'shop-session-test',
+    verifiedAt: '2026-10-05T00:00:00Z',
+  } as {
+    kind: 'offline_unverified' | 'worker_ready' | 'owner_ready';
+    role: 'worker' | 'owner';
+    shopId: string;
+    verifiedAt?: string;
+    membership?: { shopId: string; role: 'worker' | 'owner' };
+  },
+  clientState: { kind: 'configuration_error', message: 'not configured' } as
+    | { kind: 'configuration_error'; message: string }
+    | {
+        kind: 'ready';
+        client: { from: (table: string) => unknown; rpc: (name: string, args: object) => unknown };
+      },
+  remoteSession: null as null | {
+    id: string;
+    shop_id: string;
+    state: 'open' | 'active' | 'closing' | 'closed';
+    business_date: string;
+    opened_at: string;
+  },
+  from: vi.fn(),
+  rpc: vi.fn(),
+}));
+
+vi.mock('../../auth/useAccess', () => ({ useAccess: () => ({ access: mocks.access }) }));
+vi.mock('../../data/remote/client', () => ({ getSupabaseClient: () => mocks.clientState }));
+
+import { useShopSession } from './useShopSession';
+
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function wrapper({ children }: { children: React.ReactNode }) {
+  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+}
+
+describe('useShopSession projection restoration', () => {
+  beforeEach(async () => {
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+    mocks.access = {
+      kind: 'offline_unverified',
+      role: 'worker',
+      shopId: 'shop-session-test',
+      verifiedAt: '2026-10-05T00:00:00Z',
+    };
+    mocks.clientState = { kind: 'configuration_error', message: 'not configured' };
+    mocks.remoteSession = null;
+    mocks.rpc.mockReset();
+    await localDatabase.open();
+    await localDatabase.sessions.clear();
+    mocks.from.mockReset();
+  });
+  afterEach(async () => {
+    await localDatabase.sessions.clear();
+    localDatabase.close();
+    queryClient.clear();
+  });
+
+  it('restores Dexie last-known session, then replaces it with online authoritative state', async () => {
+    await localDatabase.sessions.put({
+      id: 'cached-session',
+      shopId: 'shop-session-test',
+      state: 'closing',
+      businessDate: '2026-10-05',
+      openedAt: '2026-10-05T16:00:00Z',
+      updatedAt: '2026-10-05T16:00:00Z',
+      serverSyncedAt: '2026-10-05T16:00:00Z',
+    });
+    const { result, rerender } = renderHook(() => useShopSession(), { wrapper });
+    await waitFor(() => expect(result.current.session?.id).toBe('cached-session'));
+    expect(result.current.session?.state).toBe('closing');
+    expect(result.current.stale).toBe(true);
+
+    const sessionQuery = {
+      select: vi.fn(),
+      eq: vi.fn(),
+      neq: vi.fn(),
+      maybeSingle: vi.fn(),
+    };
+    sessionQuery.select.mockReturnValue(sessionQuery);
+    sessionQuery.eq.mockReturnValue(sessionQuery);
+    sessionQuery.neq.mockReturnValue(sessionQuery);
+    const historyQuery = {
+      select: vi.fn(),
+      eq: vi.fn(),
+      order: vi.fn().mockResolvedValue({ data: [], error: null }),
+    };
+    historyQuery.select.mockReturnValue(historyQuery);
+    historyQuery.eq.mockReturnValue(historyQuery);
+    mocks.from.mockImplementation((table: string) =>
+      table === 'shop_sessions' ? sessionQuery : historyQuery,
+    );
+    mocks.remoteSession = {
+      id: 'server-session',
+      shop_id: 'shop-session-test',
+      state: 'active',
+      business_date: '2026-10-06',
+      opened_at: '2026-10-05T21:30:00Z',
+    };
+    sessionQuery.maybeSingle.mockResolvedValue({ data: mocks.remoteSession, error: null });
+    mocks.clientState = {
+      kind: 'ready',
+      client: { from: mocks.from, rpc: mocks.rpc },
+    };
+    mocks.access = {
+      kind: 'worker_ready',
+      role: 'worker',
+      shopId: 'shop-session-test',
+      membership: { shopId: 'shop-session-test', role: 'worker' },
+    };
+    rerender();
+    await waitFor(() => expect(mocks.from).toHaveBeenCalled());
+    await waitFor(() => expect(result.current.session?.id).toBe('server-session'));
+    expect(result.current.session?.state).toBe('active');
+    expect(result.current.stale).toBe(false);
+    expect(await localDatabase.sessions.get('server-session')).toMatchObject({ state: 'active' });
+  });
+
+  it('retains an explicitly stale projection when the authoritative read fails', async () => {
+    await localDatabase.sessions.put({
+      id: 'cached-session',
+      shopId: 'shop-session-test',
+      state: 'open',
+      businessDate: '2026-10-05',
+      openedAt: '2026-10-05T16:00:00Z',
+      updatedAt: '2026-10-05T16:00:00Z',
+      serverSyncedAt: '2026-10-05T16:00:00Z',
+    });
+    const sessionQuery = {
+      select: vi.fn(),
+      eq: vi.fn(),
+      neq: vi.fn(),
+      maybeSingle: vi.fn().mockResolvedValue({ data: null, error: new Error('offline') }),
+    };
+    sessionQuery.select.mockReturnValue(sessionQuery);
+    sessionQuery.eq.mockReturnValue(sessionQuery);
+    sessionQuery.neq.mockReturnValue(sessionQuery);
+    mocks.from.mockReturnValue(sessionQuery);
+    mocks.clientState = {
+      kind: 'ready',
+      client: { from: mocks.from, rpc: mocks.rpc },
+    };
+    mocks.access = {
+      kind: 'worker_ready',
+      role: 'worker',
+      shopId: 'shop-session-test',
+      membership: { shopId: 'shop-session-test', role: 'worker' },
+    };
+    const { result } = renderHook(() => useShopSession(), { wrapper });
+    await waitFor(() => expect(result.current.stale).toBe(true));
+    expect(result.current.session?.id).toBe('cached-session');
+  });
+});
+
+describe('useShopSession actions', () => {
+  const shopId = 'shop-session-test';
+  const sessionId = 'current-session-id';
+
+  function configureReady(
+    session: typeof mocks.remoteSession = {
+      id: sessionId,
+      shop_id: shopId,
+      state: 'active',
+      business_date: '2026-10-05',
+      opened_at: '2026-10-05T16:00:00Z',
+    },
+  ) {
+    const sessionQuery = {
+      select: vi.fn(),
+      eq: vi.fn(),
+      neq: vi.fn(),
+      maybeSingle: vi.fn().mockResolvedValue({ data: session, error: null }),
+    };
+    sessionQuery.select.mockReturnValue(sessionQuery);
+    sessionQuery.eq.mockReturnValue(sessionQuery);
+    sessionQuery.neq.mockReturnValue(sessionQuery);
+    const historyQuery = {
+      select: vi.fn(),
+      eq: vi.fn(),
+      order: vi.fn().mockResolvedValue({ data: [], error: null }),
+    };
+    historyQuery.select.mockReturnValue(historyQuery);
+    historyQuery.eq.mockReturnValue(historyQuery);
+    mocks.from.mockImplementation((table: string) =>
+      table === 'shop_sessions' ? sessionQuery : historyQuery,
+    );
+    mocks.access = {
+      kind: 'worker_ready',
+      role: 'worker',
+      shopId,
+      membership: { shopId, role: 'worker' },
+    };
+    mocks.clientState = { kind: 'ready', client: { from: mocks.from, rpc: mocks.rpc } };
+  }
+
+  beforeEach(async () => {
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+    queryClient.clear();
+    mocks.rpc.mockReset().mockResolvedValue({ data: null, error: null });
+    mocks.from.mockReset();
+    configureReady();
+    await localDatabase.open();
+    await localDatabase.sessions.clear();
+  });
+
+  it('opens with a newly generated UUID, the active shop, and no stale session ID', async () => {
+    const generatedId = '9db2a00e-ea6e-4c04-8c37-a106c2fe0455';
+    await localDatabase.sessions.put({
+      id: 'unrelated-stale-session',
+      shopId,
+      state: 'closed',
+      businessDate: '2026-10-04',
+      openedAt: '2026-10-04T16:00:00Z',
+      updatedAt: '2026-10-04T16:00:00Z',
+      serverSyncedAt: '2026-10-04T16:00:00Z',
+    });
+    const uuid = vi.spyOn(globalThis.crypto, 'randomUUID').mockReturnValue(generatedId);
+    const { result } = renderHook(() => useShopSession(), { wrapper });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    act(() => result.current.run('open'));
+    await waitFor(() =>
+      expect(mocks.rpc).toHaveBeenCalledWith('open_shop_session', {
+        p_session_id: generatedId,
+        p_shop_id: shopId,
+      }),
+    );
+    expect(uuid).toHaveBeenCalledOnce();
+    expect(mocks.rpc).not.toHaveBeenCalledWith(
+      'open_shop_session',
+      expect.objectContaining({
+        p_session_id: 'unrelated-stale-session',
+      }),
+    );
+    uuid.mockRestore();
+  });
+
+  it.each([
+    ['activate', 'activate_shop_session'],
+    ['begin_closing', 'begin_shop_closing'],
+    ['resume', 'resume_shop_trading'],
+    ['close', 'close_shop_session'],
+  ] as const)('%s sends only the current session ID to %s', async (action, rpcName) => {
+    const { result } = renderHook(() => useShopSession(), { wrapper });
+    await waitFor(() => expect(result.current.session?.id).toBe(sessionId));
+    act(() => result.current.run(action));
+    await waitFor(() =>
+      expect(mocks.rpc).toHaveBeenCalledWith(rpcName, {
+        p_session_id: sessionId,
+      }),
+    );
+    expect(mocks.rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['session_already_open', 'A session is already open. Refresh to see its state.'],
+    ['illegal_transition', 'The session changed. Refresh and try again.'],
+    ['close_blocked', 'The session cannot close yet.'],
+    ['not_authorized', 'Shop access is no longer active.'],
+    ['session_not_found', 'The session could not be updated. Check your connection and try again.'],
+  ])('maps %s to its production user message', async (code, expectedMessage) => {
+    mocks.rpc.mockResolvedValue({ data: null, error: { message: code } });
+    const { result } = renderHook(() => useShopSession(), { wrapper });
+    await waitFor(() => expect(result.current.session?.id).toBe(sessionId));
+    act(() => result.current.run('activate'));
+    await waitFor(() => expect(result.current.error).toBe(expectedMessage));
+  });
+
+  it('does not call the RPC when run is invoked offline and surfaces the reconnect message', async () => {
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+    configureReady(null);
+    const { result } = renderHook(() => useShopSession(), { wrapper });
+    act(() => result.current.run('open'));
+    await waitFor(() =>
+      expect(result.current.error).toBe('Reconnect before changing the session.'),
+    );
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+});
