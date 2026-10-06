@@ -17,11 +17,12 @@
     "supabase:start": "supabase start",
     "supabase:stop": "supabase stop",
     "supabase:reset": "supabase db reset",
-    "supabase:test": "supabase test db",
+    "supabase:test": "node scripts/setup-operation-probe.mjs && supabase test db",
     "supabase:provision-local": "node scripts/provision-local-identities.mjs",
     "supabase:test:identity-api": "node scripts/identity-api.test.mjs",
     "supabase:test:session-api": "node scripts/session-api.test.mjs",
     "supabase:test:catalogue-api": "node scripts/catalogue-api.test.mjs",
+    "supabase:test:operation-api": "node scripts/setup-operation-probe.mjs && node scripts/operation-api.test.mjs",
     "supabase:types": "node scripts/database-types.mjs --write",
     "supabase:types:check": "node scripts/database-types.mjs"
   },

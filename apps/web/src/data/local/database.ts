@@ -6,6 +6,10 @@ export interface LocalRecord {
   updatedAt: string;
 }
 
+export interface SyncMetadataRecord extends LocalRecord {
+  value?: string | number;
+}
+
 export interface SessionProjection {
   id: string;
   shopId: string;
@@ -37,7 +41,7 @@ export class ShopLocalDatabase extends Dexie {
   sessions!: EntityTable<SessionProjection, 'id'>;
   outbox!: EntityTable<LocalRecord, 'id'>;
   acknowledgements!: EntityTable<LocalRecord, 'id'>;
-  syncMetadata!: EntityTable<LocalRecord, 'id'>;
+  syncMetadata!: EntityTable<SyncMetadataRecord, 'id'>;
   stockProjectionState!: EntityTable<LocalRecord, 'id'>;
   cashProjectionState!: EntityTable<LocalRecord, 'id'>;
   customerReferences!: EntityTable<LocalRecord, 'id'>;
@@ -86,6 +90,48 @@ export class ShopLocalDatabase extends Dexie {
 
 export const LOCAL_DATABASE_VERSION = 4;
 export const localDatabase = new ShopLocalDatabase();
+
+export interface LocalOperationIdentity {
+  readonly shopId: string;
+  readonly deviceId: string;
+  readonly localSequence: number;
+}
+
+/** Atomically get this shop's stable device ID and reserve its next local sequence. */
+export async function allocateLocalOperationIdentity(
+  db: ShopLocalDatabase,
+  shopId: string,
+): Promise<LocalOperationIdentity> {
+  if (!shopId) throw new TypeError('A shop ID is required.');
+  await db.open();
+  return db.transaction('rw', db.syncMetadata, async () => {
+    const deviceKey = `device_identity:${shopId}`;
+    let device = await db.syncMetadata.get(deviceKey);
+    if (!device) {
+      device = { id: deviceKey, updatedAt: new Date().toISOString(), value: crypto.randomUUID() };
+      await db.syncMetadata.add(device);
+    }
+    const deviceId = device.value as string;
+    if (
+      typeof deviceId !== 'string' ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(deviceId)
+    ) {
+      throw new TypeError('Stored local device identity is invalid.');
+    }
+    const sequenceKey = `local_sequence:${shopId}:${deviceId}`;
+    const stored = await db.syncMetadata.get(sequenceKey);
+    const prior = stored ? Number(stored.value) : 0;
+    if (!Number.isSafeInteger(prior) || prior < 0 || prior >= Number.MAX_SAFE_INTEGER)
+      throw new RangeError('Local operation sequence is exhausted or corrupt.');
+    const localSequence = prior + 1;
+    await db.syncMetadata.put({
+      id: sequenceKey,
+      updatedAt: new Date().toISOString(),
+      value: localSequence,
+    });
+    return { shopId, deviceId, localSequence };
+  });
+}
 
 /** Open the versioned local database without clearing or rewriting existing records. */
 export async function openLocalDatabase(): Promise<ShopLocalDatabase> {

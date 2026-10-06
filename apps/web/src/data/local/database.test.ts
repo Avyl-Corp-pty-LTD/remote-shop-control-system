@@ -1,7 +1,11 @@
 import 'fake-indexeddb/auto';
 import Dexie from 'dexie';
 import { afterEach, describe, expect, it } from 'vitest';
-import { LOCAL_DATABASE_VERSION, ShopLocalDatabase } from './database';
+import {
+  allocateLocalOperationIdentity,
+  LOCAL_DATABASE_VERSION,
+  ShopLocalDatabase,
+} from './database';
 
 describe('local database foundation', () => {
   const dbName = 'avyl-test-' + Math.random().toString(36).slice(2);
@@ -102,5 +106,41 @@ describe('local database foundation', () => {
       businessDate: '2026-01-01',
     });
     upgraded.close();
+  });
+
+  it('allocates a stable shop-scoped device identity and monotonic sequence across reopen', async () => {
+    const first = await allocateLocalOperationIdentity(db, 'shop-a');
+    db.close();
+    await db.open();
+    const second = await allocateLocalOperationIdentity(db, 'shop-a');
+    const otherShop = await allocateLocalOperationIdentity(db, 'shop-b');
+    expect(second.deviceId).toBe(first.deviceId);
+    expect(second.localSequence).toBe(first.localSequence + 1);
+    expect(otherShop.deviceId).not.toBe(first.deviceId);
+    expect(otherShop.localSequence).toBe(1);
+  });
+
+  it('serializes concurrent sequence reservations without gaps or duplicate values', async () => {
+    const allocated = await Promise.all(
+      Array.from({ length: 20 }, () => allocateLocalOperationIdentity(db, 'shop-concurrent')),
+    );
+    expect(new Set(allocated.map((item) => item.localSequence)).size).toBe(20);
+    expect(allocated.map((item) => item.localSequence).sort((a, b) => a - b)).toEqual(
+      Array.from({ length: 20 }, (_, i) => i + 1),
+    );
+    expect(new Set(allocated.map((item) => item.deviceId)).size).toBe(1);
+    expect(await db.outbox.count()).toBe(0);
+  });
+
+  it('starts a new identity and sequence after local database data is deleted', async () => {
+    const beforeWipe = await allocateLocalOperationIdentity(db, 'shop-wipe');
+    db.close();
+    await db.delete();
+    const replacement = new ShopLocalDatabase(dbName);
+    await replacement.open();
+    const afterWipe = await allocateLocalOperationIdentity(replacement, 'shop-wipe');
+    expect(afterWipe.deviceId).not.toBe(beforeWipe.deviceId);
+    expect(afterWipe.localSequence).toBe(1);
+    replacement.close();
   });
 });

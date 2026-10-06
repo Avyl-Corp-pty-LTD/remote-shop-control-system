@@ -24,7 +24,6 @@ jobs:
       - run: pnpm build
       - run: pnpm supabase:start
       - run: pnpm supabase:reset
-      - run: pnpm supabase:types:check
       - run: pnpm supabase:test
       - name: Provision fictional local identities and exercise the Supabase API
         run: |
@@ -34,5 +33,8 @@ jobs:
           pnpm supabase:test:identity-api
           pnpm supabase:test:session-api
           pnpm supabase:test:catalogue-api
+          pnpm supabase:test:operation-api
+      - run: pnpm supabase:reset
+      - run: pnpm supabase:types:check
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm exec playwright test

@@ -1,29 +1,219 @@
 import { describe, expect, it } from 'vitest';
-import { operationEnvelopeV1Schema } from './index';
+// node:crypto is injected only by this test; the exported package has no crypto dependency.
+// @ts-expect-error Node's built-in module is available in the Vitest runtime, not package types.
+import { createHash } from 'node:crypto';
+import {
+  buildSemanticHashInput,
+  canonicalJsonText,
+  centsStringSchema,
+  createOperationTypeRegistry,
+  operationEnvelopeV1Schema,
+  operationOutcomeSchema,
+  quantityThousandthsStringSchema,
+  resolvePayloadVersion,
+} from './index';
+import { semanticHashGoldenVectors } from './golden-vectors';
 
-describe('operation envelope v1', () => {
-  const valid = {
-    schemaVersion: 1,
-    operationId: '4f2ecaa2-90f0-4b77-9f4a-857102ae93bc',
-    operationKind: 'example.placeholder',
-    createdAt: '2026-01-01T12:00:00Z',
-    payload: { note: 'synthetic test fixture' },
-  };
+const ids = {
+  operationId: '4f2ecaa2-90f0-4b77-9f4a-857102ae93bc',
+  shopId: '4f2ecaa2-90f0-4b77-9f4a-857102ae93bd',
+  actorId: '4f2ecaa2-90f0-4b77-9f4a-857102ae93be',
+  deviceId: '4f2ecaa2-90f0-4b77-9f4a-857102ae93bf',
+  shopSessionId: '4f2ecaa2-90f0-4b77-9f4a-857102ae93c0',
+};
+const valid = {
+  envelopeVersion: 1,
+  ...ids,
+  operationType: 'system.probe',
+  payloadVersion: 1,
+  localSequence: 1,
+  clientCreatedAt: '2026-01-01T12:00:00+02:00',
+  timezone: 'Africa/Johannesburg',
+  dependencyIds: [],
+  payload: { note: 'synthetic test fixture' },
+};
 
-  it('accepts a minimal versioned envelope', () => {
+describe('operation envelope V1', () => {
+  it('accepts a complete strict envelope and rejects unknown keys', () => {
     expect(operationEnvelopeV1Schema.safeParse(valid).success).toBe(true);
-  });
-
-  it('rejects unsupported versions and malformed identifiers', () => {
-    expect(operationEnvelopeV1Schema.safeParse({ ...valid, schemaVersion: 2 }).success).toBe(false);
-    expect(operationEnvelopeV1Schema.safeParse({ ...valid, operationId: 'nope' }).success).toBe(
+    expect(operationEnvelopeV1Schema.safeParse({ ...valid, local_schema_version: 1 }).success).toBe(
       false,
     );
+    expect(
+      operationEnvelopeV1Schema.safeParse({ ...valid, clientPayloadHash: 'nope' }).success,
+    ).toBe(false);
   });
+  it('validates UUIDs, actor guard shape, offset timestamps, timezone, and safe sequence', () => {
+    expect(
+      operationEnvelopeV1Schema.safeParse({ ...valid, localSequence: Number.MAX_SAFE_INTEGER })
+        .success,
+    ).toBe(true);
+    for (const update of [
+      { operationId: 'nope' },
+      { actorId: 'nope' },
+      { clientCreatedAt: '2026-01-01T12:00:00' },
+      { timezone: 'UTC' },
+      { localSequence: Number.MAX_SAFE_INTEGER + 1 },
+      { localSequence: 0 },
+    ])
+      expect(operationEnvelopeV1Schema.safeParse({ ...valid, ...update }).success).toBe(false);
+  });
+  it('limits dependencies, rejects duplicates and self dependency', () => {
+    const many = Array.from(
+      { length: 17 },
+      (_, i) => `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`,
+    );
+    expect(operationEnvelopeV1Schema.safeParse({ ...valid, dependencyIds: many }).success).toBe(
+      false,
+    );
+    expect(
+      operationEnvelopeV1Schema.safeParse({ ...valid, dependencyIds: [many[0], many[0]] }).success,
+    ).toBe(false);
+    expect(
+      operationEnvelopeV1Schema.safeParse({ ...valid, dependencyIds: [valid.operationId] }).success,
+    ).toBe(false);
+  });
+  it('rejects canonical values outside the AVYL subset and oversized payloads', () => {
+    for (const payload of [
+      { a: 1.1 },
+      { a: Number.MAX_SAFE_INTEGER + 1 },
+      { a: 1n },
+      { a: new Date() },
+      { a: undefined },
+      { é: 1 },
+    ])
+      expect(operationEnvelopeV1Schema.safeParse({ ...valid, payload }).success).toBe(false);
+    expect(
+      operationEnvelopeV1Schema.safeParse({ ...valid, payload: { text: 'x'.repeat(65_537) } })
+        .success,
+    ).toBe(false);
+  });
+});
 
-  it('runs without browser globals', () => {
-    for (const globalName of ['window', 'document', 'localStorage']) {
-      expect(globalName in globalThis).toBe(false);
+describe('canonical JSON and semantic identity', () => {
+  it('pins canonical semantic text and SHA-256 golden vectors', () => {
+    for (const vector of semanticHashGoldenVectors) {
+      const text = canonicalJsonText(buildSemanticHashInput(vector.input));
+      expect(text).toBe(vector.canonicalText);
+      expect(createHash('sha256').update(text, 'utf8').digest('hex')).toBe(vector.sha256);
     }
   });
+
+  it('keeps object ordering, dependency ordering and excluded diagnostics out of semantic identity', () => {
+    const vector = semanticHashGoldenVectors[0];
+    const reversedPayload = {
+      numbers: [0, -17, [{ a: 'nested', b: true }]],
+      A: null,
+      z: vector.input.payload.z,
+    };
+    const reordered = buildSemanticHashInput({ ...vector.input, payload: reversedPayload });
+    const reversedDeps = buildSemanticHashInput({
+      ...vector.input,
+      dependencyIds: [...vector.input.dependencyIds].reverse(),
+    });
+    const hash = (input: unknown) =>
+      createHash('sha256').update(canonicalJsonText(input), 'utf8').digest('hex');
+    expect(hash(reordered)).toBe(vector.sha256);
+    expect(hash(reversedDeps)).toBe(vector.sha256);
+    const excludedDiagnosticsA = {
+      clientCreatedAt: '2026-01-01T00:00:00+02:00',
+      timezone: 'Africa/Johannesburg',
+      clientAppVersion: '1.0',
+      semantic: buildSemanticHashInput(vector.input),
+    };
+    const excludedDiagnosticsB = {
+      clientCreatedAt: '2026-01-01T00:00:00Z',
+      timezone: 'Africa/Johannesburg',
+      clientAppVersion: '2.0',
+      semantic: buildSemanticHashInput(vector.input),
+    };
+    expect(hash(excludedDiagnosticsA.semantic)).toBe(hash(excludedDiagnosticsB.semantic));
+  });
+
+  it('matches the SQL golden vector and deterministically sorts ASCII keys', () => {
+    expect(canonicalJsonText({ z: 'a\n"', A: null, n: 10, a: [true, 'x'] })).toBe(
+      String.raw`{"A":null,"a":[true,"x"],"n":10,"z":"a\n\""}`,
+    );
+  });
+  it('distinguishes null and absent values', () => {
+    expect(canonicalJsonText({})).not.toBe(canonicalJsonText({ value: null }));
+    expect(canonicalJsonText(Number.MAX_SAFE_INTEGER)).toBe('9007199254740991');
+    expect(canonicalJsonText(-Number.MAX_SAFE_INTEGER)).toBe('-9007199254740991');
+  });
+  it('normalizes dependency order while retaining array payload order', () => {
+    const base = {
+      operationType: 'system.probe',
+      payloadVersion: 1,
+      shopId: ids.shopId,
+      shopSessionId: ids.shopSessionId,
+      deviceId: ids.deviceId,
+      localSequence: 5,
+      payload: { values: [2, 1] },
+    };
+    expect(
+      canonicalJsonText(
+        buildSemanticHashInput({ ...base, dependencyIds: [ids.actorId, ids.operationId] }),
+      ),
+    ).toBe(
+      canonicalJsonText(
+        buildSemanticHashInput({ ...base, dependencyIds: [ids.operationId, ids.actorId] }),
+      ),
+    );
+  });
+});
+
+describe('typed values and outcomes', () => {
+  it('accepts bounded integer cents strings and thousandths strings', () => {
+    expect(centsStringSchema.safeParse('9223372036854775807').success).toBe(true);
+    expect(centsStringSchema.safeParse('9223372036854775808').success).toBe(false);
+    expect(centsStringSchema.safeParse('1.2').success).toBe(false);
+    expect(quantityThousandthsStringSchema.safeParse('99999999999999').success).toBe(true);
+    expect(quantityThousandthsStringSchema.safeParse('100000000000000').success).toBe(false);
+    expect(quantityThousandthsStringSchema.safeParse('1.25').success).toBe(false);
+  });
+  it('parses strict result/conflict outcomes and resolves payload support ranges', () => {
+    expect(
+      operationOutcomeSchema.safeParse({
+        kind: 'conflict',
+        operationId: ids.operationId,
+        code: 'operation_id_conflict',
+      }).success,
+    ).toBe(true);
+    expect(
+      operationOutcomeSchema.safeParse({
+        kind: 'result',
+        operationId: ids.operationId,
+        state: 'accepted',
+        code: 'probe_accepted',
+        metadata: { entity_refs: [{ type: 'sale', id: ids.operationId }] },
+        payloadHash: 'a'.repeat(64),
+        receivedAt: '2026-01-01T12:00:00Z',
+        processedAt: '2026-01-01T12:00:01Z',
+        replayed: false,
+      }).success,
+    ).toBe(true);
+    expect(
+      operationOutcomeSchema.safeParse({
+        kind: 'result',
+        operationId: ids.operationId,
+        state: 'accepted',
+        code: 'probe_accepted',
+        metadata: { customerIdNumber: 'not allowed' },
+        payloadHash: 'a'.repeat(64),
+        receivedAt: '2026-01-01T12:00:00Z',
+        processedAt: '2026-01-01T12:00:01Z',
+        replayed: false,
+      }).success,
+    ).toBe(false);
+    const registry = createOperationTypeRegistry({
+      'system.probe': { minPayloadVersion: 2, maxPayloadVersion: 3 },
+    });
+    expect(resolvePayloadVersion(registry, 'system.probe', 1)).toBe('unsupported_payload_version');
+    expect(resolvePayloadVersion(registry, 'system.probe', 4)).toBe('payload_version_unsupported');
+    expect(resolvePayloadVersion(registry, 'unknown.type', 1)).toBe('unsupported_operation_type');
+  });
+});
+
+it('runs without application or platform-specific globals as dependencies', () => {
+  for (const name of ['window', 'document', 'localStorage']) expect(name in globalThis).toBe(false);
 });

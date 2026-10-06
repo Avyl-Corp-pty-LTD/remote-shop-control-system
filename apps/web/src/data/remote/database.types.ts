@@ -9,6 +9,231 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      devices: {
+        Row: {
+          first_seen_at: string
+          first_seen_by: string
+          id: string
+          shop_id: string
+        }
+        Insert: {
+          first_seen_at?: string
+          first_seen_by: string
+          id: string
+          shop_id: string
+        }
+        Update: {
+          first_seen_at?: string
+          first_seen_by?: string
+          id?: string
+          shop_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "devices_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      operation_conflicts: {
+        Row: {
+          attempt_count: number
+          first_conflicting_hash: string
+          last_attempt_actor: string
+          last_attempt_at: string
+          operation_id: string
+          shop_id: string
+        }
+        Insert: {
+          attempt_count?: number
+          first_conflicting_hash: string
+          last_attempt_actor: string
+          last_attempt_at?: string
+          operation_id: string
+          shop_id: string
+        }
+        Update: {
+          attempt_count?: number
+          first_conflicting_hash?: string
+          last_attempt_actor?: string
+          last_attempt_at?: string
+          operation_id?: string
+          shop_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "operation_conflicts_shop_id_operation_id_fkey"
+            columns: ["shop_id", "operation_id"]
+            isOneToOne: true
+            referencedRelation: "operations"
+            referencedColumns: ["shop_id", "operation_id"]
+          },
+        ]
+      }
+      operation_dependencies: {
+        Row: {
+          depends_on_operation_id: string
+          operation_id: string
+          shop_id: string
+        }
+        Insert: {
+          depends_on_operation_id: string
+          operation_id: string
+          shop_id: string
+        }
+        Update: {
+          depends_on_operation_id?: string
+          operation_id?: string
+          shop_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "operation_dependencies_shop_id_operation_id_fkey"
+            columns: ["shop_id", "operation_id"]
+            isOneToOne: false
+            referencedRelation: "operations"
+            referencedColumns: ["shop_id", "operation_id"]
+          },
+        ]
+      }
+      operation_payloads: {
+        Row: {
+          operation_id: string
+          payload: Json
+          shop_id: string
+        }
+        Insert: {
+          operation_id: string
+          payload: Json
+          shop_id: string
+        }
+        Update: {
+          operation_id?: string
+          payload?: Json
+          shop_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "operation_payloads_shop_id_operation_id_fkey"
+            columns: ["shop_id", "operation_id"]
+            isOneToOne: true
+            referencedRelation: "operations"
+            referencedColumns: ["shop_id", "operation_id"]
+          },
+        ]
+      }
+      operation_types: {
+        Row: {
+          code: string
+          max_payload_version: number
+          min_payload_version: number
+        }
+        Insert: {
+          code: string
+          max_payload_version: number
+          min_payload_version: number
+        }
+        Update: {
+          code?: string
+          max_payload_version?: number
+          min_payload_version?: number
+        }
+        Relationships: []
+      }
+      operations: {
+        Row: {
+          actor_role: Database["public"]["Enums"]["shop_role"]
+          actor_user_id: string
+          client_app_version: string | null
+          client_created_at: string
+          device_id: string
+          envelope_version: number
+          hash_version: number
+          local_sequence: number
+          operation_id: string
+          operation_type: string
+          payload_version: number
+          processed_at: string | null
+          received_at: string
+          result_code: string | null
+          result_metadata: Json
+          semantic_hash: string
+          shop_id: string
+          shop_session_id: string
+          state: string
+          timezone: string
+        }
+        Insert: {
+          actor_role: Database["public"]["Enums"]["shop_role"]
+          actor_user_id: string
+          client_app_version?: string | null
+          client_created_at: string
+          device_id: string
+          envelope_version: number
+          hash_version: number
+          local_sequence: number
+          operation_id: string
+          operation_type: string
+          payload_version: number
+          processed_at?: string | null
+          received_at?: string
+          result_code?: string | null
+          result_metadata?: Json
+          semantic_hash: string
+          shop_id: string
+          shop_session_id: string
+          state: string
+          timezone: string
+        }
+        Update: {
+          actor_role?: Database["public"]["Enums"]["shop_role"]
+          actor_user_id?: string
+          client_app_version?: string | null
+          client_created_at?: string
+          device_id?: string
+          envelope_version?: number
+          hash_version?: number
+          local_sequence?: number
+          operation_id?: string
+          operation_type?: string
+          payload_version?: number
+          processed_at?: string | null
+          received_at?: string
+          result_code?: string | null
+          result_metadata?: Json
+          semantic_hash?: string
+          shop_id?: string
+          shop_session_id?: string
+          state?: string
+          timezone?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "operations_operation_type_fkey"
+            columns: ["operation_type"]
+            isOneToOne: false
+            referencedRelation: "operation_types"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "operations_shop_id_device_id_fkey"
+            columns: ["shop_id", "device_id"]
+            isOneToOne: false
+            referencedRelation: "devices"
+            referencedColumns: ["shop_id", "id"]
+          },
+          {
+            foreignKeyName: "operations_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       product_prices: {
         Row: {
           created_at: string
