@@ -62,3 +62,41 @@ describe('shop session domain', () => {
     expect(businessDateOf('2026-10-05T16:00:00Z')).toBe('2026-10-05');
   });
 });
+
+describe('exact catalogue money and quantity primitives', () => {
+  it('parses and formats money using integer cents', async () => {
+    const { formatCents, parseRandsToCents } = await import('./index');
+    expect(parseRandsToCents('R14.50')).toBe(1450n);
+    expect(parseRandsToCents('1.00')).toBe(100n);
+    expect(formatCents(parseRandsToCents('0.05'))).toBe('R0.05');
+    expect(parseRandsToCents('90071992547409.99')).toBe(9007199254740999n);
+    expect(formatCents(9007199254740999n)).toBe('R90071992547409.99');
+    for (const malformed of ['1.001', '1,20', '-1.00', '0', '1.'])
+      expect(() => parseRandsToCents(malformed)).toThrow();
+  });
+
+  it('enforces unit precision with integer thousandths', async () => {
+    const { formatQuantity, parseQuantity, quantityFitsUnit } = await import('./index');
+    expect(parseQuantity('1.25', 'litre')).toBe(1250n);
+    expect(formatQuantity(parseQuantity('1.250', 'litre'), 'litre')).toBe('1.25');
+    expect(parseQuantity('35', 'each')).toBe(35000n);
+    expect(parseQuantity('99999999999.999', 'litre')).toBe(99999999999999n);
+    expect(quantityFitsUnit(500n, 'litre')).toBe(true);
+    expect(quantityFitsUnit(500n, 'each')).toBe(false);
+    expect(quantityFitsUnit(1500n, 'each')).toBe(false);
+    expect(quantityFitsUnit(1500n, 'litre')).toBe(true);
+    expect(quantityFitsUnit(1234n, 'litre')).toBe(true);
+    expect(quantityFitsUnit(2000n, 'each')).toBe(true);
+    expect(() => parseQuantity('0.5', 'each')).toThrow();
+    expect(() => parseQuantity('1.0005', 'litre')).toThrow();
+  });
+
+  it('normalizes product labels and applies kind, unit and mode rules', async () => {
+    const { productInvariant, validateProductName } = await import('./index');
+    expect(validateProductName(' Paraffin   ')).toBe('Paraffin');
+    expect(productInvariant('physical', 'litre', 'fixed')).toBe(true);
+    expect(productInvariant('physical', 'each', 'entered_at_sale')).toBe(false);
+    expect(productInvariant('digital_service', 'each', 'entered_at_sale')).toBe(true);
+    expect(productInvariant('digital_service', 'litre', 'fixed')).toBe(false);
+  });
+});

@@ -1,4 +1,5 @@
 import { useShopSession, type SessionAction } from '../../features/sessions/useShopSession';
+import { CatalogueWorkspace } from '../../features/catalogue/CatalogueWorkspace';
 
 export default function WorkerHomePage() {
   const session = useShopSession();
@@ -68,6 +69,7 @@ export default function WorkerHomePage() {
           </li>
         ))}
       </ol>
+      <CatalogueWorkspace owner={false} />
     </section>
   );
 }

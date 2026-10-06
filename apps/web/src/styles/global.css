@@ -16,6 +16,85 @@
 * {
   box-sizing: border-box;
 }
+.catalogue {
+  margin-top: 3rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid #d6ddd8;
+}
+.catalogue h1,
+.catalogue h2 {
+  color: #173b35;
+}
+.catalogue-form,
+.catalogue-item {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+  margin: 1rem 0;
+  border: 1px solid #d6ddd8;
+  border-radius: 0.75rem;
+  background: #fff;
+}
+.catalogue-form {
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  align-items: end;
+}
+.catalogue-form h2 {
+  grid-column: 1/-1;
+  margin: 0;
+}
+.catalogue label {
+  display: grid;
+  gap: 0.35rem;
+  font-weight: 650;
+}
+.catalogue input,
+.catalogue select {
+  min-height: 2.75rem;
+  border: 1px solid #9caca4;
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.7rem;
+  background: white;
+}
+.catalogue-item {
+  grid-template-columns: minmax(0, 1fr) minmax(14rem, 0.8fr);
+}
+.catalogue-item h2 {
+  margin: 0 0 0.5rem;
+}
+.catalogue-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  align-content: start;
+}
+.catalogue-actions button,
+.catalogue-form button {
+  border: 0;
+  border-radius: 0.5rem;
+  padding: 0.65rem 0.8rem;
+  background: #173b35;
+  color: white;
+  font-weight: 650;
+  cursor: pointer;
+}
+.catalogue button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .catalogue-item {
+    grid-template-columns: 1fr;
+  }
+}
 body {
   margin: 0;
   min-width: 320px;

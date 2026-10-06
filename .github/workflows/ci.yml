@@ -33,5 +33,6 @@ jobs:
           pnpm supabase:provision-local
           pnpm supabase:test:identity-api
           pnpm supabase:test:session-api
+          pnpm supabase:test:catalogue-api
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm exec playwright test

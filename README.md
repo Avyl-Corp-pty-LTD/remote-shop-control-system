@@ -2,7 +2,7 @@
 
 The Remote Shop Control System is a single installable web application for a shop worker and remote owner. The authoritative product requirements are in [the V1 Product & Engineering Specification](docs/specs/V1_PRODUCT_ENGINEERING_SPEC.md); engineering direction is in [the V1 Technical Architecture](docs/architecture/V1_TECHNICAL_ARCHITECTURE.md).
 
-**Status:** Sprint 2 identity, authentication, and shop-membership foundation. Business features and production environment are not implemented or provisioned.
+**Status:** Sprint 4 catalogue, pricing, and unit foundation. Sales, inventory, and production environment are not implemented or provisioned.
 
 ## Local development
 
@@ -14,7 +14,7 @@ The Remote Shop Control System is a single installable web application for a sho
 
 ## Local Supabase
 
-Run `pnpm supabase:start`, `pnpm supabase:reset`, and `pnpm supabase:test`. Run `pnpm supabase:test:session-api` after provisioning local fictional identities to exercise session RPCs and concurrent opening against the local API. This project uses the isolated local port range **54330–54339**; exact active ports are defined in `supabase/config.toml`. No production environment is provisioned.
+Run `pnpm supabase:start`, `pnpm supabase:reset`, and `pnpm supabase:test`. After provisioning fictional local identities, run `pnpm supabase:test:session-api` and `pnpm supabase:test:catalogue-api` to exercise session and catalogue authorization through the local API, including concurrent writes. This project uses the isolated local port range **54330–54339**; exact active ports are defined in `supabase/config.toml`. No production environment is provisioned.
 
 ### Fictional local identity accounts
 

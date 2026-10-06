@@ -24,7 +24,43 @@ describe('local database foundation', () => {
       'stockProjectionState',
       'cashProjectionState',
       'customerReferences',
+      'catalogueProducts',
     ]);
+  });
+
+  it('replaces only the fetched shop snapshot atomically and preserves rows after failed refresh', async () => {
+    const { refreshCatalogueSnapshot } = await import('./database');
+    await db.open();
+    const row = {
+      id: 'p1',
+      shopId: 'shop-a',
+      name: 'Variable service',
+      kind: 'digital_service' as const,
+      unitCode: 'each',
+      unitMaxDecimals: 0,
+      pricingMode: 'entered_at_sale' as const,
+      isActive: true,
+      priceId: null,
+      priceCents: null,
+      priceEffectiveFrom: null,
+      updatedAt: '2026-10-01T00:00:00Z',
+    };
+    await refreshCatalogueSnapshot(db, 'shop-a', async () => [row], '2026-10-02T00:00:00Z');
+    await db.catalogueProducts.put({ ...row, id: 'p-other', shopId: 'shop-b', fetchedAt: 'old' });
+    expect(await db.catalogueProducts.get('p1')).toMatchObject({
+      priceCents: null,
+      priceId: null,
+      fetchedAt: '2026-10-02T00:00:00Z',
+    });
+    await expect(
+      refreshCatalogueSnapshot(db, 'shop-a', async () => {
+        throw new Error('offline');
+      }),
+    ).rejects.toThrow('offline');
+    expect(await db.catalogueProducts.get('p1')).toBeDefined();
+    await refreshCatalogueSnapshot(db, 'shop-a', async () => [], '2026-10-03T00:00:00Z');
+    expect(await db.catalogueProducts.get('p1')).toBeUndefined();
+    expect(await db.catalogueProducts.get('p-other')).toBeDefined();
   });
 
   it('preserves pending data through the non-destructive upgrade', async () => {

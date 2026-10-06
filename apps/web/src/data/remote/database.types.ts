@@ -9,6 +9,118 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      product_prices: {
+        Row: {
+          created_at: string
+          created_by: string
+          effective_from: string
+          id: string
+          price_cents: number
+          product_id: string
+          shop_id: string
+          superseded_at: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          effective_from?: string
+          id: string
+          price_cents: number
+          product_id: string
+          shop_id: string
+          superseded_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          effective_from?: string
+          id?: string
+          price_cents?: number
+          product_id?: string
+          shop_id?: string
+          superseded_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_prices_product_shop_fkey"
+            columns: ["product_id", "shop_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id", "shop_id"]
+          },
+          {
+            foreignKeyName: "product_prices_product_shop_fkey"
+            columns: ["product_id", "shop_id"]
+            isOneToOne: false
+            referencedRelation: "shop_catalogue_current"
+            referencedColumns: ["product_id", "shop_id"]
+          },
+        ]
+      }
+      products: {
+        Row: {
+          created_at: string
+          created_by: string
+          id: string
+          is_active: boolean
+          kind: Database["public"]["Enums"]["product_kind"]
+          name: string
+          pricing_mode: Database["public"]["Enums"]["pricing_mode"]
+          shop_id: string
+          unit_code: string
+          updated_at: string
+          updated_by: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          id: string
+          is_active?: boolean
+          kind: Database["public"]["Enums"]["product_kind"]
+          name: string
+          pricing_mode: Database["public"]["Enums"]["pricing_mode"]
+          shop_id: string
+          unit_code: string
+          updated_at?: string
+          updated_by: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          is_active?: boolean
+          kind?: Database["public"]["Enums"]["product_kind"]
+          name?: string
+          pricing_mode?: Database["public"]["Enums"]["pricing_mode"]
+          shop_id?: string
+          unit_code?: string
+          updated_at?: string
+          updated_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "products_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_unit_code_fkey"
+            columns: ["unit_code"]
+            isOneToOne: false
+            referencedRelation: "shop_catalogue_current"
+            referencedColumns: ["unit_code"]
+          },
+          {
+            foreignKeyName: "products_unit_code_fkey"
+            columns: ["unit_code"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
       shop_memberships: {
         Row: {
           created_at: string
@@ -157,9 +269,100 @@ export type Database = {
         }
         Relationships: []
       }
+      units: {
+        Row: {
+          code: string
+          max_decimals: number
+          name: string
+        }
+        Insert: {
+          code: string
+          max_decimals: number
+          name: string
+        }
+        Update: {
+          code?: string
+          max_decimals?: number
+          name?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
-      [_ in never]: never
+      shop_catalogue_current: {
+        Row: {
+          is_active: boolean | null
+          kind: Database["public"]["Enums"]["product_kind"] | null
+          name: string | null
+          price_cents: string | null
+          price_effective_from: string | null
+          price_id: string | null
+          pricing_mode: Database["public"]["Enums"]["pricing_mode"] | null
+          product_id: string | null
+          shop_id: string | null
+          unit_code: string | null
+          unit_max_decimals: number | null
+          unit_name: string | null
+          updated_at: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "products_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      shop_product_price_history: {
+        Row: {
+          created_at: string | null
+          created_by: string | null
+          effective_from: string | null
+          id: string | null
+          price_cents: string | null
+          product_id: string | null
+          shop_id: string | null
+          superseded_at: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          created_by?: string | null
+          effective_from?: string | null
+          id?: string | null
+          price_cents?: never
+          product_id?: string | null
+          shop_id?: string | null
+          superseded_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          created_by?: string | null
+          effective_from?: string | null
+          id?: string | null
+          price_cents?: never
+          product_id?: string | null
+          shop_id?: string | null
+          superseded_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_prices_product_shop_fkey"
+            columns: ["product_id", "shop_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id", "shop_id"]
+          },
+          {
+            foreignKeyName: "product_prices_product_shop_fkey"
+            columns: ["product_id", "shop_id"]
+            isOneToOne: false
+            referencedRelation: "shop_catalogue_current"
+            referencedColumns: ["product_id", "shop_id"]
+          },
+        ]
+      }
     }
     Functions: {
       activate_shop_session: {
@@ -222,6 +425,37 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      create_product: {
+        Args: {
+          p_kind: Database["public"]["Enums"]["product_kind"]
+          p_name: string
+          p_price_cents: number
+          p_price_id: string
+          p_pricing_mode: Database["public"]["Enums"]["pricing_mode"]
+          p_product_id: string
+          p_shop_id: string
+          p_unit_code: string
+        }
+        Returns: {
+          created_at: string
+          created_by: string
+          id: string
+          is_active: boolean
+          kind: Database["public"]["Enums"]["product_kind"]
+          name: string
+          pricing_mode: Database["public"]["Enums"]["pricing_mode"]
+          shop_id: string
+          unit_code: string
+          updated_at: string
+          updated_by: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "products"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       open_shop_session: {
         Args: { p_session_id: string; p_shop_id: string }
         Returns: {
@@ -238,6 +472,28 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "shop_sessions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      rename_product: {
+        Args: { p_name: string; p_product_id: string }
+        Returns: {
+          created_at: string
+          created_by: string
+          id: string
+          is_active: boolean
+          kind: Database["public"]["Enums"]["product_kind"]
+          name: string
+          pricing_mode: Database["public"]["Enums"]["pricing_mode"]
+          shop_id: string
+          unit_code: string
+          updated_at: string
+          updated_by: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "products"
           isOneToOne: true
           isSetofReturn: false
         }
@@ -262,8 +518,55 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      set_product_active: {
+        Args: { p_is_active: boolean; p_product_id: string }
+        Returns: {
+          created_at: string
+          created_by: string
+          id: string
+          is_active: boolean
+          kind: Database["public"]["Enums"]["product_kind"]
+          name: string
+          pricing_mode: Database["public"]["Enums"]["pricing_mode"]
+          shop_id: string
+          unit_code: string
+          updated_at: string
+          updated_by: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "products"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      set_product_price: {
+        Args: {
+          p_price_cents: number
+          p_price_id: string
+          p_product_id: string
+        }
+        Returns: {
+          created_at: string
+          created_by: string
+          effective_from: string
+          id: string
+          price_cents: number
+          product_id: string
+          shop_id: string
+          superseded_at: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "product_prices"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
     }
     Enums: {
+      pricing_mode: "fixed" | "entered_at_sale"
+      product_kind: "physical" | "digital_service"
       shop_role: "owner" | "worker"
       shop_session_state: "open" | "active" | "closing" | "closed"
     }
@@ -393,6 +696,8 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      pricing_mode: ["fixed", "entered_at_sale"],
+      product_kind: ["physical", "digital_service"],
       shop_role: ["owner", "worker"],
       shop_session_state: ["open", "active", "closing", "closed"],
     },

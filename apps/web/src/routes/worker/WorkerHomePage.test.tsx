@@ -31,6 +31,11 @@ vi.mock('../../features/sessions/useShopSession', () => ({
     run: mocks.run,
   }),
 }));
+vi.mock('../../auth/useAccess', () => ({
+  useAccess: () => ({
+    access: { kind: 'worker_ready', membership: { shopId: 'test-shop', role: 'worker' } },
+  }),
+}));
 
 describe('session page controls', () => {
   beforeEach(() => {
@@ -87,9 +92,9 @@ describe('session page controls', () => {
     mocks.stale = true;
     mocks.currentSession = { id: 's1', state: 'active', businessDate: '2026-10-05' };
     render(<WorkerHomePage />);
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Offline. Showing last known session state',
-    );
+    expect(
+      screen.getByText('Offline. Showing last known session state; actions are disabled.'),
+    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Begin closing' })).toBeDisabled();
   });
 
@@ -103,6 +108,7 @@ describe('session page controls', () => {
     mocks.currentSession = { id: 's1', state: 'active', businessDate: '2026-10-05' };
     render(<OwnerHomePage />);
     expect(screen.getByText(/State:/)).toHaveTextContent('active');
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Close shop' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Begin closing' })).not.toBeInTheDocument();
   });
 });
