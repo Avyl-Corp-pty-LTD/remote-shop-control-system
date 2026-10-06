@@ -346,6 +346,176 @@ export type Database = {
           },
         ]
       }
+      sale_lines: {
+        Row: {
+          id: string
+          line_number: number
+          line_total_cents: number
+          pricing_mode: Database["public"]["Enums"]["pricing_mode"]
+          product_id: string
+          product_kind: Database["public"]["Enums"]["product_kind"]
+          product_name: string
+          product_price_id: string | null
+          quantity: number
+          sale_id: string
+          shop_id: string
+          unit_code: string
+          unit_price_cents: number
+        }
+        Insert: {
+          id: string
+          line_number: number
+          line_total_cents: number
+          pricing_mode: Database["public"]["Enums"]["pricing_mode"]
+          product_id: string
+          product_kind: Database["public"]["Enums"]["product_kind"]
+          product_name: string
+          product_price_id?: string | null
+          quantity: number
+          sale_id: string
+          shop_id: string
+          unit_code: string
+          unit_price_cents: number
+        }
+        Update: {
+          id?: string
+          line_number?: number
+          line_total_cents?: number
+          pricing_mode?: Database["public"]["Enums"]["pricing_mode"]
+          product_id?: string
+          product_kind?: Database["public"]["Enums"]["product_kind"]
+          product_name?: string
+          product_price_id?: string | null
+          quantity?: number
+          sale_id?: string
+          shop_id?: string
+          unit_code?: string
+          unit_price_cents?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sale_lines_price_provenance_fkey"
+            columns: [
+              "product_price_id",
+              "product_id",
+              "shop_id",
+              "unit_price_cents",
+            ]
+            isOneToOne: false
+            referencedRelation: "product_prices"
+            referencedColumns: ["id", "product_id", "shop_id", "price_cents"]
+          },
+          {
+            foreignKeyName: "sale_lines_product_snapshot_fkey"
+            columns: [
+              "product_id",
+              "shop_id",
+              "product_kind",
+              "unit_code",
+              "pricing_mode",
+            ]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: [
+              "id",
+              "shop_id",
+              "kind",
+              "unit_code",
+              "pricing_mode",
+            ]
+          },
+          {
+            foreignKeyName: "sale_lines_sale_fkey"
+            columns: ["shop_id", "sale_id"]
+            isOneToOne: false
+            referencedRelation: "sale_read_view"
+            referencedColumns: ["shop_id", "sale_id"]
+          },
+          {
+            foreignKeyName: "sale_lines_sale_fkey"
+            columns: ["shop_id", "sale_id"]
+            isOneToOne: false
+            referencedRelation: "sales"
+            referencedColumns: ["shop_id", "id"]
+          },
+          {
+            foreignKeyName: "sale_lines_unit_code_fkey"
+            columns: ["unit_code"]
+            isOneToOne: false
+            referencedRelation: "shop_catalogue_current"
+            referencedColumns: ["unit_code"]
+          },
+          {
+            foreignKeyName: "sale_lines_unit_code_fkey"
+            columns: ["unit_code"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      sales: {
+        Row: {
+          actor_user_id: string
+          id: string
+          operation_id: string
+          recorded_at: string
+          shop_id: string
+          shop_session_id: string
+          total_cents: number
+        }
+        Insert: {
+          actor_user_id: string
+          id: string
+          operation_id: string
+          recorded_at?: string
+          shop_id: string
+          shop_session_id: string
+          total_cents: number
+        }
+        Update: {
+          actor_user_id?: string
+          id?: string
+          operation_id?: string
+          recorded_at?: string
+          shop_id?: string
+          shop_session_id?: string
+          total_cents?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sales_operation_fkey"
+            columns: [
+              "shop_id",
+              "operation_id",
+              "shop_session_id",
+              "actor_user_id",
+            ]
+            isOneToOne: false
+            referencedRelation: "operations"
+            referencedColumns: [
+              "shop_id",
+              "operation_id",
+              "shop_session_id",
+              "actor_user_id",
+            ]
+          },
+          {
+            foreignKeyName: "sales_session_fkey"
+            columns: ["shop_session_id", "shop_id"]
+            isOneToOne: false
+            referencedRelation: "shop_sessions"
+            referencedColumns: ["id", "shop_id"]
+          },
+          {
+            foreignKeyName: "sales_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       shop_memberships: {
         Row: {
           created_at: string
@@ -514,6 +684,164 @@ export type Database = {
       }
     }
     Views: {
+      sale_line_read_view: {
+        Row: {
+          line_id: string | null
+          line_number: number | null
+          line_total_cents: string | null
+          pricing_mode: Database["public"]["Enums"]["pricing_mode"] | null
+          product_id: string | null
+          product_kind: Database["public"]["Enums"]["product_kind"] | null
+          product_name: string | null
+          product_price_id: string | null
+          quantity_thousandths: string | null
+          sale_id: string | null
+          shop_id: string | null
+          unit_code: string | null
+          unit_price_cents: string | null
+        }
+        Insert: {
+          line_id?: string | null
+          line_number?: number | null
+          line_total_cents?: never
+          pricing_mode?: Database["public"]["Enums"]["pricing_mode"] | null
+          product_id?: string | null
+          product_kind?: Database["public"]["Enums"]["product_kind"] | null
+          product_name?: string | null
+          product_price_id?: string | null
+          quantity_thousandths?: never
+          sale_id?: string | null
+          shop_id?: string | null
+          unit_code?: string | null
+          unit_price_cents?: never
+        }
+        Update: {
+          line_id?: string | null
+          line_number?: number | null
+          line_total_cents?: never
+          pricing_mode?: Database["public"]["Enums"]["pricing_mode"] | null
+          product_id?: string | null
+          product_kind?: Database["public"]["Enums"]["product_kind"] | null
+          product_name?: string | null
+          product_price_id?: string | null
+          quantity_thousandths?: never
+          sale_id?: string | null
+          shop_id?: string | null
+          unit_code?: string | null
+          unit_price_cents?: never
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sale_lines_product_snapshot_fkey"
+            columns: [
+              "product_id",
+              "shop_id",
+              "product_kind",
+              "unit_code",
+              "pricing_mode",
+            ]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: [
+              "id",
+              "shop_id",
+              "kind",
+              "unit_code",
+              "pricing_mode",
+            ]
+          },
+          {
+            foreignKeyName: "sale_lines_sale_fkey"
+            columns: ["shop_id", "sale_id"]
+            isOneToOne: false
+            referencedRelation: "sale_read_view"
+            referencedColumns: ["shop_id", "sale_id"]
+          },
+          {
+            foreignKeyName: "sale_lines_sale_fkey"
+            columns: ["shop_id", "sale_id"]
+            isOneToOne: false
+            referencedRelation: "sales"
+            referencedColumns: ["shop_id", "id"]
+          },
+          {
+            foreignKeyName: "sale_lines_unit_code_fkey"
+            columns: ["unit_code"]
+            isOneToOne: false
+            referencedRelation: "shop_catalogue_current"
+            referencedColumns: ["unit_code"]
+          },
+          {
+            foreignKeyName: "sale_lines_unit_code_fkey"
+            columns: ["unit_code"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      sale_read_view: {
+        Row: {
+          actor_user_id: string | null
+          operation_id: string | null
+          recorded_at: string | null
+          sale_id: string | null
+          shop_id: string | null
+          shop_session_id: string | null
+          total_cents: string | null
+        }
+        Insert: {
+          actor_user_id?: string | null
+          operation_id?: string | null
+          recorded_at?: string | null
+          sale_id?: string | null
+          shop_id?: string | null
+          shop_session_id?: string | null
+          total_cents?: never
+        }
+        Update: {
+          actor_user_id?: string | null
+          operation_id?: string | null
+          recorded_at?: string | null
+          sale_id?: string | null
+          shop_id?: string | null
+          shop_session_id?: string | null
+          total_cents?: never
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sales_operation_fkey"
+            columns: [
+              "shop_id",
+              "operation_id",
+              "shop_session_id",
+              "actor_user_id",
+            ]
+            isOneToOne: false
+            referencedRelation: "operations"
+            referencedColumns: [
+              "shop_id",
+              "operation_id",
+              "shop_session_id",
+              "actor_user_id",
+            ]
+          },
+          {
+            foreignKeyName: "sales_session_fkey"
+            columns: ["shop_session_id", "shop_id"]
+            isOneToOne: false
+            referencedRelation: "shop_sessions"
+            referencedColumns: ["id", "shop_id"]
+          },
+          {
+            foreignKeyName: "sales_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       shop_catalogue_current: {
         Row: {
           is_active: boolean | null
@@ -681,6 +1009,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      create_sale: { Args: { p_envelope: Json }; Returns: Json }
       open_shop_session: {
         Args: { p_session_id: string; p_shop_id: string }
         Returns: {

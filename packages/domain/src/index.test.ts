@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isNonEmptyText, resolveAccess, type MembershipRecord } from './index';
+import roundingVectors from '../../../tests/fixtures/sale-rounding-vectors.json';
 
 describe('domain package boundary', () => {
   it('provides a deterministic pure primitive', () => {
@@ -98,5 +99,37 @@ describe('exact catalogue money and quantity primitives', () => {
     expect(productInvariant('physical', 'each', 'entered_at_sale')).toBe(false);
     expect(productInvariant('digital_service', 'each', 'entered_at_sale')).toBe(true);
     expect(productInvariant('digital_service', 'litre', 'fixed')).toBe(false);
+  });
+});
+
+describe('exact sale calculations', () => {
+  it('matches half-up golden vectors and rejects zero-rounded or overflowing amounts', async () => {
+    const { calculateLineTotalCents, MAX_SALE_AMOUNT_CENTS, sumLineTotals } =
+      await import('./index');
+    for (const vector of roundingVectors) {
+      if ('resultCents' in vector) {
+        expect(
+          calculateLineTotalCents({
+            quantityThousandths: BigInt(vector.quantityThousandths),
+            unitPriceCents: BigInt(vector.unitPriceCents),
+          }),
+        ).toBe(BigInt(vector.resultCents));
+      } else {
+        expect(() =>
+          calculateLineTotalCents({
+            quantityThousandths: BigInt(vector.quantityThousandths),
+            unitPriceCents: BigInt(vector.unitPriceCents),
+          }),
+        ).toThrow();
+      }
+    }
+    expect(() =>
+      calculateLineTotalCents({
+        quantityThousandths: 99999999999999n,
+        unitPriceCents: MAX_SALE_AMOUNT_CENTS,
+      }),
+    ).toThrow();
+    expect(sumLineTotals([833n, 835n])).toBe(1668n);
+    expect(() => sumLineTotals([MAX_SALE_AMOUNT_CENTS, 1n])).toThrow();
   });
 });

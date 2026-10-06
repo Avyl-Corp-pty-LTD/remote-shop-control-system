@@ -23,6 +23,7 @@
     "supabase:test:session-api": "node scripts/session-api.test.mjs",
     "supabase:test:catalogue-api": "node scripts/catalogue-api.test.mjs",
     "supabase:test:operation-api": "node scripts/setup-operation-probe.mjs && node scripts/operation-api.test.mjs",
+    "supabase:test:sales-api": "node scripts/setup-sales-faults.mjs && node scripts/sales-api.test.mjs",
     "supabase:types": "node scripts/database-types.mjs --write",
     "supabase:types:check": "node scripts/database-types.mjs"
   },

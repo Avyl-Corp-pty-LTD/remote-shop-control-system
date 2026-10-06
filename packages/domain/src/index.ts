@@ -153,3 +153,38 @@ export function productInvariant(kind: ProductKind, unit: UnitCode, mode: Pricin
     (kind !== 'digital_service' || unit === 'each') && (kind !== 'physical' || mode === 'fixed')
   );
 }
+
+export const SALE_MAX_LINES = 100;
+export const ENTERED_AT_SALE_QUANTITY_THOUSANDTHS = 1000n;
+export const MAX_SALE_AMOUNT_CENTS = 9_223_372_036_854_775_807n;
+
+export interface SaleLineAmountInput {
+  readonly quantityThousandths: bigint;
+  readonly unitPriceCents: bigint;
+}
+
+/** Exact positive half-up rounding: quantity thousandths times cents per unit. */
+export function calculateLineTotalCents({
+  quantityThousandths,
+  unitPriceCents,
+}: SaleLineAmountInput): bigint {
+  if (quantityThousandths <= 0n || unitPriceCents <= 0n)
+    throw new RangeError('Sale quantity and unit price must be positive.');
+  const amount = (quantityThousandths * unitPriceCents + 500n) / 1000n;
+  if (amount === 0n) throw new RangeError('Sale line rounds to zero cents.');
+  if (amount > MAX_SALE_AMOUNT_CENTS) throw new RangeError('Sale amount exceeds database range.');
+  return amount;
+}
+
+/** Sum positive line totals exactly and reject a total PostgreSQL cannot store. */
+export function sumLineTotals(lineTotalsCents: readonly bigint[]): bigint {
+  if (lineTotalsCents.length < 1 || lineTotalsCents.length > SALE_MAX_LINES)
+    throw new RangeError('A sale must contain 1 to 100 lines.');
+  let total = 0n;
+  for (const lineTotal of lineTotalsCents) {
+    if (lineTotal <= 0n) throw new RangeError('Sale line totals must be positive.');
+    total += lineTotal;
+    if (total > MAX_SALE_AMOUNT_CENTS) throw new RangeError('Sale amount exceeds database range.');
+  }
+  return total;
+}

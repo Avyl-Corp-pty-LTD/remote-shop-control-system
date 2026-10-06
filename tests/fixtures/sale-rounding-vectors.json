@@ -1,0 +1,50 @@
+[
+  {
+    "name": "whole quantity",
+    "quantityThousandths": "1000",
+    "unitPriceCents": "2000",
+    "resultCents": "2000"
+  },
+  {
+    "name": "half quantity",
+    "quantityThousandths": "1500",
+    "unitPriceCents": "2000",
+    "resultCents": "3000"
+  },
+  {
+    "name": "round down",
+    "quantityThousandths": "333",
+    "unitPriceCents": "2500",
+    "resultCents": "833"
+  },
+  {
+    "name": "round up",
+    "quantityThousandths": "334",
+    "unitPriceCents": "2500",
+    "resultCents": "835"
+  },
+  {
+    "name": "positive half cent",
+    "quantityThousandths": "500",
+    "unitPriceCents": "1",
+    "resultCents": "1"
+  },
+  {
+    "name": "zero result 499",
+    "quantityThousandths": "1",
+    "unitPriceCents": "499",
+    "code": "line_amount_invalid"
+  },
+  {
+    "name": "zero result 1",
+    "quantityThousandths": "1",
+    "unitPriceCents": "1",
+    "code": "line_amount_invalid"
+  },
+  {
+    "name": "technical near overflow",
+    "quantityThousandths": "99999999999999",
+    "unitPriceCents": "9223372036854775807",
+    "code": "amount_out_of_range"
+  }
+]

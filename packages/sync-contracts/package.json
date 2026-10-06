@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "@avyl/domain": "workspace:*",
     "zod": "4.1.12"
   }
 }

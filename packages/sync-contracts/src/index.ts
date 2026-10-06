@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ENTERED_AT_SALE_QUANTITY_THOUSANDTHS, SALE_MAX_LINES } from '@avyl/domain';
 
 export const OPERATION_STATES = [
   'awaiting_dependencies',
@@ -175,6 +176,69 @@ export const quantityThousandthsStringSchema = z
   .regex(/^(0|[1-9]\d{0,13})$/)
   .refine((value) => /^(0|[1-9]\d{0,13})$/.test(value) && BigInt(value) <= 99_999_999_999_999n);
 
+const positiveCentsStringSchema = z
+  .string()
+  .regex(/^[1-9]\d{0,18}$/)
+  .refine((value) => BigInt(value) <= (1n << 63n) - 1n);
+const positiveQuantityThousandthsStringSchema = quantityThousandthsStringSchema.refine(
+  (value) => BigInt(value) > 0n,
+);
+const saleFixedLineV1Schema = z
+  .object({
+    lineId: z.string().uuid(),
+    productId: z.string().uuid(),
+    pricingMode: z.literal('fixed'),
+    quantityThousandths: positiveQuantityThousandthsStringSchema,
+    priceId: z.string().uuid(),
+    expectedLineTotalCents: positiveCentsStringSchema,
+  })
+  .strict();
+const saleEnteredLineV1Schema = z
+  .object({
+    lineId: z.string().uuid(),
+    productId: z.string().uuid(),
+    pricingMode: z.literal('entered_at_sale'),
+    quantityThousandths: z.literal(ENTERED_AT_SALE_QUANTITY_THOUSANDTHS.toString() as '1000'),
+    unitPriceCents: positiveCentsStringSchema,
+  })
+  .strict();
+export const saleCreatePayloadV1Schema = z
+  .object({
+    saleId: z.string().uuid(),
+    lines: z
+      .array(z.discriminatedUnion('pricingMode', [saleFixedLineV1Schema, saleEnteredLineV1Schema]))
+      .min(1)
+      .max(SALE_MAX_LINES),
+  })
+  .strict()
+  .superRefine((payload, ctx) => {
+    const ids = payload.lines.map((line) => line.lineId.toLowerCase());
+    if (new Set(ids).size !== ids.length)
+      ctx.addIssue({ code: 'custom', path: ['lines'], message: 'Line IDs must be unique.' });
+  });
+export type SaleCreatePayloadV1 = z.infer<typeof saleCreatePayloadV1Schema>;
+export interface SaleCreateOperationV1 {
+  readonly operationType: 'sale.create';
+  readonly payloadVersion: 1;
+  readonly payload: SaleCreatePayloadV1;
+}
+export const SALE_RESULT_CODES = [
+  'sale_recorded',
+  'invalid_payload',
+  'product_not_found',
+  'price_reference_invalid',
+  'line_pricing_mode_mismatch',
+  'quantity_invalid_for_unit',
+  'line_amount_invalid',
+  'amount_out_of_range',
+  'sale_id_conflict',
+  'line_id_conflict',
+  'product_inactive',
+  'price_superseded',
+  'line_total_mismatch',
+  'session_not_active',
+] as const;
+
 export interface OperationTypeVersionRange {
   readonly minPayloadVersion: number;
   readonly maxPayloadVersion: number;
@@ -217,6 +281,11 @@ export function resolvePayloadVersion(
   if (version > supported.maxPayloadVersion) return 'payload_version_unsupported';
   return 'supported';
 }
+
+/** Production operation payload ranges declared by the typed client contract. */
+export const OPERATION_TYPE_REGISTRY = createOperationTypeRegistry({
+  'sale.create': { minPayloadVersion: 1, maxPayloadVersion: 1 },
+});
 
 export interface SemanticHashInput {
   readonly operationType: string;

@@ -127,8 +127,8 @@ reset role;
 
 set constraints all immediate;
 select set_config('request.jwt.claim.sub','11000000-0000-4000-8000-000000000001',true);
-select throws_ok($$truncate public.product_prices,public.products$$,'23514',null,'product and price truncate is blocked');
-select throws_ok($$truncate public.product_prices$$,'23514',null,'price truncate is blocked');
+select throws_ok($$truncate public.product_prices,public.products$$,'0A000',null,'referenced product and price history cannot be truncated');
+select throws_ok($$truncate public.product_prices$$,'0A000',null,'referenced price history cannot be truncated');
 select throws_ok($$do $test$ begin
   perform set_config('avyl.catalogue_write','trusted',true);
   update public.product_prices set price_cents=1601 where id='44000000-0000-4000-8000-000000000011';

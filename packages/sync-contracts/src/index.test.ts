@@ -9,8 +9,10 @@ import {
   createOperationTypeRegistry,
   operationEnvelopeV1Schema,
   operationOutcomeSchema,
+  OPERATION_TYPE_REGISTRY,
   quantityThousandthsStringSchema,
   resolvePayloadVersion,
+  saleCreatePayloadV1Schema,
 } from './index';
 import { semanticHashGoldenVectors } from './golden-vectors';
 
@@ -163,6 +165,16 @@ describe('canonical JSON and semantic identity', () => {
 });
 
 describe('typed values and outcomes', () => {
+  it('declares sale.create payload support as exactly version 1', () => {
+    expect(OPERATION_TYPE_REGISTRY['sale.create']).toEqual({
+      minPayloadVersion: 1,
+      maxPayloadVersion: 1,
+    });
+    expect(resolvePayloadVersion(OPERATION_TYPE_REGISTRY, 'sale.create', 1)).toBe('supported');
+    expect(resolvePayloadVersion(OPERATION_TYPE_REGISTRY, 'sale.create', 2)).toBe(
+      'payload_version_unsupported',
+    );
+  });
   it('accepts bounded integer cents strings and thousandths strings', () => {
     expect(centsStringSchema.safeParse('9223372036854775807').success).toBe(true);
     expect(centsStringSchema.safeParse('9223372036854775808').success).toBe(false);
@@ -211,6 +223,53 @@ describe('typed values and outcomes', () => {
     expect(resolvePayloadVersion(registry, 'system.probe', 1)).toBe('unsupported_payload_version');
     expect(resolvePayloadVersion(registry, 'system.probe', 4)).toBe('payload_version_unsupported');
     expect(resolvePayloadVersion(registry, 'unknown.type', 1)).toBe('unsupported_operation_type');
+  });
+});
+
+describe('sale.create payload V1', () => {
+  const payload = {
+    saleId: '42000000-0000-4000-8000-000000000001',
+    lines: [
+      {
+        lineId: '43000000-0000-4000-8000-000000000001',
+        productId: '44000000-0000-4000-8000-000000000001',
+        pricingMode: 'fixed',
+        quantityThousandths: '1500',
+        priceId: '45000000-0000-4000-8000-000000000001',
+        expectedLineTotalCents: '3000',
+      },
+    ],
+  };
+  it('accepts strict fixed and entered-at-sale lines and rejects malformed shape', () => {
+    expect(saleCreatePayloadV1Schema.safeParse(payload).success).toBe(true);
+    expect(
+      saleCreatePayloadV1Schema.safeParse({
+        saleId: payload.saleId,
+        lines: [
+          {
+            lineId: '43000000-0000-4000-8000-000000000002',
+            productId: '44000000-0000-4000-8000-000000000002',
+            pricingMode: 'entered_at_sale',
+            quantityThousandths: '1000',
+            unitPriceCents: '250',
+          },
+        ],
+      }).success,
+    ).toBe(true);
+    expect(saleCreatePayloadV1Schema.safeParse({ ...payload, extra: true }).success).toBe(false);
+    expect(
+      saleCreatePayloadV1Schema.safeParse({
+        ...payload,
+        lines: [{ ...payload.lines[0], name: 'x' }],
+      }).success,
+    ).toBe(false);
+    expect(
+      saleCreatePayloadV1Schema.safeParse({
+        ...payload,
+        lines: [{ ...payload.lines[0], quantityThousandths: '0' }],
+      }).success,
+    ).toBe(false);
+    expect(saleCreatePayloadV1Schema.safeParse({ ...payload, lines: [] }).success).toBe(false);
   });
 });
 
