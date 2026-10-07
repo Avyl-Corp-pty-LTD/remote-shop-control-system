@@ -164,11 +164,32 @@ function envelope(
   { operationId = randomUUID(), actor = worker, dependencies = [], session = sessionId } = {},
 ) {
   seq += 1;
+  const saleTotal = (payload?.lines ?? []).reduce(
+    (sum, line) => sum + BigInt(line.expectedLineTotalCents ?? line.unitPriceCents ?? '0'),
+    0n,
+  );
+  const maxSalePayment = 9223372036854775807n;
+  const autoPayments =
+    saleTotal <= maxSalePayment
+      ? [{ paymentId: randomUUID(), method: 'cash', amountCents: String(saleTotal) }]
+      : [
+          { paymentId: randomUUID(), method: 'cash', amountCents: String(maxSalePayment) },
+          {
+            paymentId: randomUUID(),
+            method: 'card',
+            amountCents: String(saleTotal - maxSalePayment),
+            terminalApproved: true,
+          },
+        ];
+  const salePayload =
+    operationType === 'sale.create' && payload?.payments === undefined
+      ? { ...payload, payments: autoPayments }
+      : payload;
   return {
     envelopeVersion: 1,
     operationId,
     operationType,
-    payloadVersion: 1,
+    payloadVersion: operationType === 'sale.create' ? 2 : 1,
     shopId,
     actorId: actor.id,
     deviceId,
@@ -177,7 +198,7 @@ function envelope(
     clientCreatedAt: new Date().toISOString(),
     timezone: 'Africa/Johannesburg',
     dependencyIds: dependencies,
-    payload,
+    payload: salePayload,
   };
 }
 const movementRows = async (productId) =>

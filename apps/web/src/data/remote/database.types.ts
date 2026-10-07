@@ -9,6 +9,419 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      bank_deposits: {
+        Row: {
+          actor_user_id: string
+          amount_cents: number
+          available_before_cents: number
+          banked_on: string
+          expected_deposit_cents: number
+          id: string
+          operation_id: string
+          petty_cash_target_cents: number
+          policy_id: string
+          recorded_at: string
+          shop_id: string
+          shop_session_id: string
+          variance_cents: number
+        }
+        Insert: {
+          actor_user_id: string
+          amount_cents: number
+          available_before_cents: number
+          banked_on: string
+          expected_deposit_cents: number
+          id: string
+          operation_id: string
+          petty_cash_target_cents: number
+          policy_id: string
+          recorded_at?: string
+          shop_id: string
+          shop_session_id: string
+          variance_cents: number
+        }
+        Update: {
+          actor_user_id?: string
+          amount_cents?: number
+          available_before_cents?: number
+          banked_on?: string
+          expected_deposit_cents?: number
+          id?: string
+          operation_id?: string
+          petty_cash_target_cents?: number
+          policy_id?: string
+          recorded_at?: string
+          shop_id?: string
+          shop_session_id?: string
+          variance_cents?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bank_deposits_shop_id_operation_id_shop_session_id_actor_u_fkey"
+            columns: [
+              "shop_id",
+              "operation_id",
+              "shop_session_id",
+              "actor_user_id",
+            ]
+            isOneToOne: false
+            referencedRelation: "operations"
+            referencedColumns: [
+              "shop_id",
+              "operation_id",
+              "shop_session_id",
+              "actor_user_id",
+            ]
+          },
+          {
+            foreignKeyName: "bank_deposits_shop_id_policy_id_petty_cash_target_cents_fkey"
+            columns: ["shop_id", "policy_id", "petty_cash_target_cents"]
+            isOneToOne: false
+            referencedRelation: "cash_policies"
+            referencedColumns: ["shop_id", "id", "petty_cash_target_cents"]
+          },
+          {
+            foreignKeyName: "bank_deposits_shop_session_id_shop_id_fkey"
+            columns: ["shop_session_id", "shop_id"]
+            isOneToOne: false
+            referencedRelation: "shop_sessions"
+            referencedColumns: ["id", "shop_id"]
+          },
+        ]
+      }
+      cash_counts: {
+        Row: {
+          actor_user_id: string
+          basis_cents: number
+          basis_source: string
+          closing_attempt_seq: number
+          closing_state: Database["public"]["Enums"]["shop_session_state"]
+          counted_cents: number
+          expected_cents: number
+          id: string
+          movement_net_cents: number
+          movement_watermark: number
+          operation_id: string
+          recorded_at: string
+          shop_id: string
+          shop_session_id: string
+          supersedes_count_id: string | null
+          variance_cents: number
+        }
+        Insert: {
+          actor_user_id: string
+          basis_cents: number
+          basis_source: string
+          closing_attempt_seq: number
+          closing_state?: Database["public"]["Enums"]["shop_session_state"]
+          counted_cents: number
+          expected_cents: number
+          id: string
+          movement_net_cents: number
+          movement_watermark: number
+          operation_id: string
+          recorded_at?: string
+          shop_id: string
+          shop_session_id: string
+          supersedes_count_id?: string | null
+          variance_cents: number
+        }
+        Update: {
+          actor_user_id?: string
+          basis_cents?: number
+          basis_source?: string
+          closing_attempt_seq?: number
+          closing_state?: Database["public"]["Enums"]["shop_session_state"]
+          counted_cents?: number
+          expected_cents?: number
+          id?: string
+          movement_net_cents?: number
+          movement_watermark?: number
+          operation_id?: string
+          recorded_at?: string
+          shop_id?: string
+          shop_session_id?: string
+          supersedes_count_id?: string | null
+          variance_cents?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cash_counts_shop_id_operation_id_shop_session_id_actor_use_fkey"
+            columns: [
+              "shop_id",
+              "operation_id",
+              "shop_session_id",
+              "actor_user_id",
+            ]
+            isOneToOne: false
+            referencedRelation: "operations"
+            referencedColumns: [
+              "shop_id",
+              "operation_id",
+              "shop_session_id",
+              "actor_user_id",
+            ]
+          },
+          {
+            foreignKeyName: "cash_counts_shop_id_supersedes_count_id_shop_session_id_cl_fkey"
+            columns: [
+              "shop_id",
+              "supersedes_count_id",
+              "shop_session_id",
+              "closing_attempt_seq",
+            ]
+            isOneToOne: false
+            referencedRelation: "cash_counts"
+            referencedColumns: [
+              "shop_id",
+              "id",
+              "shop_session_id",
+              "closing_attempt_seq",
+            ]
+          },
+          {
+            foreignKeyName: "cash_counts_shop_session_id_shop_id_closing_attempt_seq_cl_fkey"
+            columns: [
+              "shop_session_id",
+              "shop_id",
+              "closing_attempt_seq",
+              "closing_state",
+            ]
+            isOneToOne: false
+            referencedRelation: "shop_session_state_history"
+            referencedColumns: ["session_id", "shop_id", "seq", "to_state"]
+          },
+        ]
+      }
+      cash_movements: {
+        Row: {
+          actor_user_id: string
+          amount_cents: number
+          bank_deposit_id: string | null
+          delta_cents: number | null
+          direction: string
+          expense_id: string | null
+          expense_payment_source: string | null
+          id: string
+          ledger_seq: number
+          movement_type: string
+          operation_id: string
+          recorded_at: string
+          sale_payment_id: string | null
+          sale_payment_method: string | null
+          shop_id: string
+          shop_session_id: string
+        }
+        Insert: {
+          actor_user_id: string
+          amount_cents: number
+          bank_deposit_id?: string | null
+          delta_cents?: number | null
+          direction: string
+          expense_id?: string | null
+          expense_payment_source?: string | null
+          id?: string
+          ledger_seq?: never
+          movement_type: string
+          operation_id: string
+          recorded_at?: string
+          sale_payment_id?: string | null
+          sale_payment_method?: string | null
+          shop_id: string
+          shop_session_id: string
+        }
+        Update: {
+          actor_user_id?: string
+          amount_cents?: number
+          bank_deposit_id?: string | null
+          delta_cents?: number | null
+          direction?: string
+          expense_id?: string | null
+          expense_payment_source?: string | null
+          id?: string
+          ledger_seq?: never
+          movement_type?: string
+          operation_id?: string
+          recorded_at?: string
+          sale_payment_id?: string | null
+          sale_payment_method?: string | null
+          shop_id?: string
+          shop_session_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cash_movements_shop_id_bank_deposit_id_operation_id_shop_s_fkey"
+            columns: [
+              "shop_id",
+              "bank_deposit_id",
+              "operation_id",
+              "shop_session_id",
+              "actor_user_id",
+              "amount_cents",
+            ]
+            isOneToOne: false
+            referencedRelation: "bank_deposits"
+            referencedColumns: [
+              "shop_id",
+              "id",
+              "operation_id",
+              "shop_session_id",
+              "actor_user_id",
+              "amount_cents",
+            ]
+          },
+          {
+            foreignKeyName: "cash_movements_shop_id_expense_id_operation_id_shop_sessio_fkey"
+            columns: [
+              "shop_id",
+              "expense_id",
+              "operation_id",
+              "shop_session_id",
+              "actor_user_id",
+              "amount_cents",
+              "expense_payment_source",
+            ]
+            isOneToOne: false
+            referencedRelation: "expenses"
+            referencedColumns: [
+              "shop_id",
+              "id",
+              "operation_id",
+              "shop_session_id",
+              "actor_user_id",
+              "amount_cents",
+              "payment_source",
+            ]
+          },
+          {
+            foreignKeyName: "cash_movements_shop_id_operation_id_shop_session_id_actor__fkey"
+            columns: [
+              "shop_id",
+              "operation_id",
+              "shop_session_id",
+              "actor_user_id",
+            ]
+            isOneToOne: false
+            referencedRelation: "operations"
+            referencedColumns: [
+              "shop_id",
+              "operation_id",
+              "shop_session_id",
+              "actor_user_id",
+            ]
+          },
+          {
+            foreignKeyName: "cash_movements_shop_id_sale_payment_id_operation_id_shop_s_fkey"
+            columns: [
+              "shop_id",
+              "sale_payment_id",
+              "operation_id",
+              "shop_session_id",
+              "actor_user_id",
+              "sale_payment_method",
+              "amount_cents",
+            ]
+            isOneToOne: false
+            referencedRelation: "sale_payments"
+            referencedColumns: [
+              "shop_id",
+              "id",
+              "operation_id",
+              "shop_session_id",
+              "actor_user_id",
+              "method",
+              "amount_cents",
+            ]
+          },
+          {
+            foreignKeyName: "cash_movements_shop_session_id_shop_id_fkey"
+            columns: ["shop_session_id", "shop_id"]
+            isOneToOne: false
+            referencedRelation: "shop_sessions"
+            referencedColumns: ["id", "shop_id"]
+          },
+        ]
+      }
+      cash_opening_floats: {
+        Row: {
+          actor_user_id: string
+          amount_cents: number
+          id: string
+          recorded_at: string
+          shop_id: string
+          shop_session_id: string
+        }
+        Insert: {
+          actor_user_id: string
+          amount_cents: number
+          id: string
+          recorded_at?: string
+          shop_id: string
+          shop_session_id: string
+        }
+        Update: {
+          actor_user_id?: string
+          amount_cents?: number
+          id?: string
+          recorded_at?: string
+          shop_id?: string
+          shop_session_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cash_opening_floats_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: true
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cash_opening_floats_shop_session_id_shop_id_fkey"
+            columns: ["shop_session_id", "shop_id"]
+            isOneToOne: false
+            referencedRelation: "shop_sessions"
+            referencedColumns: ["id", "shop_id"]
+          },
+        ]
+      }
+      cash_policies: {
+        Row: {
+          banking_weekdays: number[]
+          created_by: string
+          id: string
+          petty_cash_target_cents: number
+          recorded_at: string
+          shop_id: string
+          version_number: number
+        }
+        Insert: {
+          banking_weekdays: number[]
+          created_by: string
+          id: string
+          petty_cash_target_cents: number
+          recorded_at?: string
+          shop_id: string
+          version_number: number
+        }
+        Update: {
+          banking_weekdays?: number[]
+          created_by?: string
+          id?: string
+          petty_cash_target_cents?: number
+          recorded_at?: string
+          shop_id?: string
+          version_number?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cash_policies_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       conversion_lines: {
         Row: {
           conversion_id: string
@@ -107,6 +520,122 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      expense_categories: {
+        Row: {
+          code: string
+          is_operating_expense: boolean
+          label: string
+          requires_purchase: boolean
+        }
+        Insert: {
+          code: string
+          is_operating_expense: boolean
+          label: string
+          requires_purchase: boolean
+        }
+        Update: {
+          code?: string
+          is_operating_expense?: boolean
+          label?: string
+          requires_purchase?: boolean
+        }
+        Relationships: []
+      }
+      expenses: {
+        Row: {
+          actor_user_id: string
+          amount_cents: number
+          category_code: string
+          description: string
+          id: string
+          operation_id: string
+          payment_source: string
+          purchase_id: string | null
+          recorded_at: string
+          shop_id: string
+          shop_session_id: string
+        }
+        Insert: {
+          actor_user_id: string
+          amount_cents: number
+          category_code: string
+          description: string
+          id: string
+          operation_id: string
+          payment_source: string
+          purchase_id?: string | null
+          recorded_at?: string
+          shop_id: string
+          shop_session_id: string
+        }
+        Update: {
+          actor_user_id?: string
+          amount_cents?: number
+          category_code?: string
+          description?: string
+          id?: string
+          operation_id?: string
+          payment_source?: string
+          purchase_id?: string | null
+          recorded_at?: string
+          shop_id?: string
+          shop_session_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "expenses_category_code_fkey"
+            columns: ["category_code"]
+            isOneToOne: false
+            referencedRelation: "expense_categories"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "expenses_shop_id_operation_id_shop_session_id_actor_user_i_fkey"
+            columns: [
+              "shop_id",
+              "operation_id",
+              "shop_session_id",
+              "actor_user_id",
+            ]
+            isOneToOne: false
+            referencedRelation: "operations"
+            referencedColumns: [
+              "shop_id",
+              "operation_id",
+              "shop_session_id",
+              "actor_user_id",
+            ]
+          },
+          {
+            foreignKeyName: "expenses_shop_id_purchase_id_fkey"
+            columns: ["shop_id", "purchase_id"]
+            isOneToOne: false
+            referencedRelation: "purchase_fulfilment_view"
+            referencedColumns: ["shop_id", "purchase_id"]
+          },
+          {
+            foreignKeyName: "expenses_shop_id_purchase_id_fkey"
+            columns: ["shop_id", "purchase_id"]
+            isOneToOne: false
+            referencedRelation: "purchase_line_cost_view"
+            referencedColumns: ["shop_id", "purchase_id"]
+          },
+          {
+            foreignKeyName: "expenses_shop_id_purchase_id_fkey"
+            columns: ["shop_id", "purchase_id"]
+            isOneToOne: false
+            referencedRelation: "purchases"
+            referencedColumns: ["shop_id", "id"]
+          },
+          {
+            foreignKeyName: "expenses_shop_session_id_shop_id_fkey"
+            columns: ["shop_session_id", "shop_id"]
+            isOneToOne: false
+            referencedRelation: "shop_sessions"
+            referencedColumns: ["id", "shop_id"]
           },
         ]
       }
@@ -1198,6 +1727,101 @@ export type Database = {
           },
         ]
       }
+      sale_payments: {
+        Row: {
+          actor_user_id: string
+          amount_cents: number
+          id: string
+          method: string
+          operation_id: string
+          recorded_at: string
+          sale_id: string
+          shop_id: string
+          shop_session_id: string
+          terminal_approved: boolean | null
+        }
+        Insert: {
+          actor_user_id: string
+          amount_cents: number
+          id: string
+          method: string
+          operation_id: string
+          recorded_at?: string
+          sale_id: string
+          shop_id: string
+          shop_session_id: string
+          terminal_approved?: boolean | null
+        }
+        Update: {
+          actor_user_id?: string
+          amount_cents?: number
+          id?: string
+          method?: string
+          operation_id?: string
+          recorded_at?: string
+          sale_id?: string
+          shop_id?: string
+          shop_session_id?: string
+          terminal_approved?: boolean | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sale_payments_shop_id_operation_id_shop_session_id_actor_u_fkey"
+            columns: [
+              "shop_id",
+              "operation_id",
+              "shop_session_id",
+              "actor_user_id",
+            ]
+            isOneToOne: false
+            referencedRelation: "operations"
+            referencedColumns: [
+              "shop_id",
+              "operation_id",
+              "shop_session_id",
+              "actor_user_id",
+            ]
+          },
+          {
+            foreignKeyName: "sale_payments_shop_id_sale_id_operation_id_shop_session_id_fkey"
+            columns: [
+              "shop_id",
+              "sale_id",
+              "operation_id",
+              "shop_session_id",
+              "actor_user_id",
+            ]
+            isOneToOne: false
+            referencedRelation: "sale_read_view"
+            referencedColumns: [
+              "shop_id",
+              "sale_id",
+              "operation_id",
+              "shop_session_id",
+              "actor_user_id",
+            ]
+          },
+          {
+            foreignKeyName: "sale_payments_shop_id_sale_id_operation_id_shop_session_id_fkey"
+            columns: [
+              "shop_id",
+              "sale_id",
+              "operation_id",
+              "shop_session_id",
+              "actor_user_id",
+            ]
+            isOneToOne: false
+            referencedRelation: "sales"
+            referencedColumns: [
+              "shop_id",
+              "id",
+              "operation_id",
+              "shop_session_id",
+              "actor_user_id",
+            ]
+          },
+        ]
+      }
       sales: {
         Row: {
           actor_user_id: string
@@ -1583,6 +2207,126 @@ export type Database = {
       }
     }
     Views: {
+      bank_deposit_view: {
+        Row: {
+          actor_user_id: string | null
+          amount_cents: string | null
+          available_before_cents: string | null
+          banked_on: string | null
+          exceeds_available: boolean | null
+          expected_deposit_cents: string | null
+          id: string | null
+          operation_id: string | null
+          petty_cash_target_cents: string | null
+          policy_id: string | null
+          recorded_at: string | null
+          shop_id: string | null
+          shop_session_id: string | null
+          variance_cents: string | null
+        }
+        Relationships: []
+      }
+      cash_count_view: {
+        Row: {
+          actor_user_id: string | null
+          basis_cents: string | null
+          basis_source: string | null
+          closing_attempt_seq: number | null
+          counted_cents: string | null
+          expected_cents: string | null
+          id: string | null
+          is_current_attempt: boolean | null
+          is_effective_tip: boolean | null
+          movement_net_cents: string | null
+          movement_watermark: number | null
+          operation_id: string | null
+          recorded_at: string | null
+          shop_id: string | null
+          shop_session_id: string | null
+          supersedes_count_id: string | null
+          variance_cents: string | null
+        }
+        Relationships: []
+      }
+      cash_movement_view: {
+        Row: {
+          actor_user_id: string | null
+          bank_deposit_id: string | null
+          expense_id: string | null
+          id: string | null
+          ledger_seq: number | null
+          movement_type: string | null
+          operation_id: string | null
+          recorded_at: string | null
+          sale_payment_id: string | null
+          shop_id: string | null
+          shop_session_id: string | null
+          signed_delta_cents: string | null
+        }
+        Relationships: []
+      }
+      cash_opening_float_view: {
+        Row: {
+          actor_user_id: string | null
+          amount_cents: string | null
+          id: string | null
+          recorded_at: string | null
+          shop_id: string | null
+          shop_session_id: string | null
+        }
+        Relationships: []
+      }
+      cash_policy_view: {
+        Row: {
+          banking_weekdays: number[] | null
+          created_by: string | null
+          id: string | null
+          petty_cash_target_cents: string | null
+          recorded_at: string | null
+          shop_id: string | null
+          version_number: number | null
+        }
+        Relationships: []
+      }
+      cash_position_view: {
+        Row: {
+          bankable_now_cents: string | null
+          basis_cents: string | null
+          basis_source: string | null
+          cash_control_enabled: boolean | null
+          expected_cash_cents: string | null
+          is_banking_day: boolean | null
+          is_negative: boolean | null
+          ledger_watermark: number | null
+          movement_net_cents: string | null
+          petty_cash_target_cents: string | null
+          shop_id: string | null
+          shop_session_id: string | null
+          state: Database["public"]["Enums"]["shop_session_state"] | null
+        }
+        Relationships: []
+      }
+      cash_session_reconciliation_view: {
+        Row: {
+          basis_cents: string | null
+          basis_source: string | null
+          cash_expenses_cents: string | null
+          cash_sales_cents: string | null
+          closing_attempt_seq: number | null
+          count_valid: boolean | null
+          counted_cents: string | null
+          deposits_cents: string | null
+          effective_count_id: string | null
+          expected_cash_cents: string | null
+          movement_net_cents: string | null
+          shop_id: string | null
+          shop_session_id: string | null
+          state: Database["public"]["Enums"]["shop_session_state"] | null
+          unresolved_cash_operation_count: number | null
+          variance_cents: string | null
+        }
+        Relationships: []
+      }
       conversion_line_view: {
         Row: {
           actor_user_id: string | null
@@ -1639,6 +2383,24 @@ export type Database = {
             referencedColumns: ["id", "shop_id"]
           },
         ]
+      }
+      expense_view: {
+        Row: {
+          actor_user_id: string | null
+          amount_cents: string | null
+          category_code: string | null
+          description: string | null
+          id: string | null
+          is_operating_expense: boolean | null
+          label: string | null
+          operation_id: string | null
+          payment_source: string | null
+          purchase_id: string | null
+          recorded_at: string | null
+          shop_id: string | null
+          shop_session_id: string | null
+        }
+        Relationships: []
       }
       inventory_balance_view: {
         Row: {
@@ -2019,6 +2781,21 @@ export type Database = {
           },
         ]
       }
+      sale_payment_view: {
+        Row: {
+          actor_user_id: string | null
+          amount_cents: string | null
+          id: string | null
+          method: string | null
+          operation_id: string | null
+          recorded_at: string | null
+          sale_id: string | null
+          shop_id: string | null
+          shop_session_id: string | null
+          terminal_approved: boolean | null
+        }
+        Relationships: []
+      }
       sale_read_view: {
         Row: {
           actor_user_id: string | null
@@ -2080,6 +2857,21 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      sale_tender_view: {
+        Row: {
+          actor_user_id: string | null
+          card_amount_cents: string | null
+          cash_amount_cents: string | null
+          legacy_v1_untendered: boolean | null
+          operation_id: string | null
+          sale_id: string | null
+          shop_id: string | null
+          shop_session_id: string | null
+          tender_recorded: boolean | null
+          total_cents: string | null
+        }
+        Relationships: []
       }
       shop_catalogue_current: {
         Row: {
@@ -2191,6 +2983,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      bank_deposit_record: { Args: { p_envelope: Json }; Returns: Json }
       begin_shop_closing: {
         Args: { p_session_id: string }
         Returns: {
@@ -2211,6 +3004,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      cash_count: { Args: { p_envelope: Json }; Returns: Json }
       close_shop_session: {
         Args: { p_session_id: string }
         Returns: {
@@ -2282,6 +3076,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      expense_record: { Args: { p_envelope: Json }; Returns: Json }
       inventory_convert: { Args: { p_envelope: Json }; Returns: Json }
       inventory_opening_balance: { Args: { p_envelope: Json }; Returns: Json }
       inventory_write_off: { Args: { p_envelope: Json }; Returns: Json }
@@ -2308,6 +3103,15 @@ export type Database = {
       purchase_receive: { Args: { p_envelope: Json }; Returns: Json }
       purchase_record: { Args: { p_envelope: Json }; Returns: Json }
       purchase_record_emergency: { Args: { p_envelope: Json }; Returns: Json }
+      record_opening_cash_float: {
+        Args: {
+          p_amount_cents: string
+          p_float_id: string
+          p_shop_id: string
+          p_shop_session_id: string
+        }
+        Returns: Json
+      }
       rename_product: {
         Args: { p_name: string; p_product_id: string }
         Returns: {
@@ -2368,6 +3172,15 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      set_cash_policy: {
+        Args: {
+          p_banking_weekdays: number[]
+          p_petty_cash_target_cents: string
+          p_policy_id: string
+          p_shop_id: string
+        }
+        Returns: Json
       }
       set_product_active: {
         Args: { p_is_active: boolean; p_product_id: string }

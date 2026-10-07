@@ -37,6 +37,10 @@ jobs:
           pnpm supabase:test:sales-api
           pnpm supabase:test:inventory-api
           pnpm supabase:test:inventory-api
+          pnpm supabase:test:cash-api
+          pnpm supabase:test:cash-api
+          pnpm supabase:test:cash-concurrency
+          pnpm supabase:test:sales-api
       - run: pnpm supabase:reset
       - run: pnpm supabase:types:check
       - run: pnpm exec playwright install --with-deps chromium

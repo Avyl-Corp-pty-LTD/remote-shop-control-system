@@ -260,3 +260,52 @@ export function sumLineTotals(lineTotalsCents: readonly bigint[]): bigint {
   }
   return total;
 }
+
+export const MAX_CASH_CENTS = 9_223_372_036_854_775_807n;
+export type CashMovementType = 'cash_sale' | 'cash_expense' | 'bank_deposit';
+export const CASH_MOVEMENT_SIGN: Readonly<Record<CashMovementType, 1 | -1>> = {
+  cash_sale: 1,
+  cash_expense: -1,
+  bank_deposit: -1,
+};
+function checkedCash(value: bigint): bigint {
+  if (value < -MAX_CASH_CENTS - 1n || value > MAX_CASH_CENTS)
+    throw new RangeError('Cash amount exceeds PostgreSQL bigint range.');
+  return value;
+}
+export function cashMovementDelta(type: CashMovementType, amountCents: bigint): bigint {
+  if (amountCents <= 0n || amountCents > MAX_CASH_CENTS)
+    throw new RangeError('Cash movement amount must be positive and in range.');
+  return BigInt(CASH_MOVEMENT_SIGN[type]) * amountCents;
+}
+export function cashVariance(countedCents: bigint, expectedCents: bigint): bigint {
+  if (countedCents < 0n || countedCents > MAX_CASH_CENTS) throw new RangeError('Invalid count.');
+  return checkedCash(countedCents - expectedCents);
+}
+export function depositVariance(actualCents: bigint, expectedCents: bigint): bigint {
+  if (actualCents <= 0n || actualCents > MAX_CASH_CENTS || expectedCents < 0n)
+    throw new RangeError('Invalid deposit amounts.');
+  return checkedCash(actualCents - expectedCents);
+}
+export function bankableAmount(availableCents: bigint, targetCents: bigint): bigint {
+  if (targetCents < 0n || targetCents > MAX_CASH_CENTS) throw new RangeError('Invalid target.');
+  return checkedCash(availableCents - targetCents) > 0n ? availableCents - targetCents : 0n;
+}
+export function expectedCash(basisCents: bigint, movementDeltas: readonly bigint[]): bigint {
+  return checkedCash(
+    movementDeltas.reduce((total, delta) => checkedCash(total + delta), basisCents),
+  );
+}
+export function pendingCashDelta(
+  effects: readonly { type: CashMovementType; amountCents: bigint }[],
+): bigint {
+  return checkedCash(
+    effects.reduce(
+      (total, effect) => total + cashMovementDelta(effect.type, effect.amountCents),
+      0n,
+    ),
+  );
+}
+export function localExpectedCash(serverExpectedCents: bigint, pendingDeltaCents: bigint): bigint {
+  return checkedCash(serverExpectedCents + pendingDeltaCents);
+}

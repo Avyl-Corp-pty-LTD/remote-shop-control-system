@@ -1,0 +1,52 @@
+# Sprint 8 — Cash, Expenses and Banking Decisions
+
+**Status:** Final focused independent re-review passed; final cleanup regression is green and the uncommitted candidate is ready for commit. This record does not supersede the Product Engineering Specification or Technical Architecture.
+
+## Ledger and reconciliation
+
+- `cash_movements` records only physical custody changes: positive `cash_sale`, negative `cash_expense`, and negative `bank_deposit`.
+- `cash_opening_floats` and `cash_counts` are basis observations. A count writes no movement.
+- Count and deposit variance both use `actual - expected`; negative means short.
+- Expected cash is a basis anchor plus exact signed movements. Negative expected cash remains visible.
+- A count snapshots the current movement watermark and is tied to the `shop_session_state_history.seq` entering `closing`. Recounts append a supersession link; only the chain tip is effective.
+- Cash controlled sessions require an effective count for the current closing attempt. Shops without an opening float retain the earlier close behavior.
+- Cash-affecting writers serialize on the shop-session row with `FOR UPDATE`: cash sales (only when cash tender is positive), till-cash expenses, deposits and counts. The ledger projection is queried in a separate statement after the lock, using `numeric` intermediates and bigint-bound checks. A session without a basis remains `no_basis`; the arithmetic neutral value is used only to validate movement range and is never reported as an accounting basis.
+- Opening-float applicability is ordered by session open timestamp and ID. Sessions opened before the float session remain `no_basis`; a later float cannot be carried backward. Future uncounted sessions still use `carried_uncounted` when applicable.
+- Cash policy is append-only and versioned. Deposits snapshot policy ID, target, available cash, expected amount and variance. The banking weekday list is configuration only.
+
+## Tender and expenses
+
+- New `sale.create` requests use v2 tender allocations. Cash allocations create one positive cash movement; approved card allocations create none. Allocations must equal the server-computed sale total.
+- New v1 sale requests settle as `needs_attention / payment_allocation_required`. Historical untendered sales remain legal and are not backfilled with payment or cash facts.
+- Expense facts are immutable. `till_cash` expenses have one negative movement; `non_till` expenses have none.
+- `purchase_payment` requires a same-shop purchase, is not an operating expense, and is unique per purchase. `purchase_transport` remains an operating expense and can optionally link a purchase.
+- Category metadata is fixed and seeded for V1.
+- The public `set_cash_policy` and `record_opening_cash_float` cent inputs use canonical decimal text and are parsed/range-checked in PostgreSQL before conversion to authoritative `bigint`. This keeps generated TypeScript RPC arguments from suggesting unsafe JavaScript `number` inputs.
+
+## Initialization, lateness and offline boundary
+
+- An Owner records one opening float for an OPEN same-shop session. The float is a basis anchor and cannot be reused as an adjustment.
+- Expenses and deposits are allowed in ACTIVE or CLOSING before a count. A post-count CLOSING attempt fails closed; non-active sessions do not accept late effects.
+- Deposits may exceed available cash; the actual outflow is recorded and the resulting expected cash may be negative.
+- Dexie remains at version 4. No outbox, sync, evidence upload, bank feed or UI behavior was added.
+- Future Sprint 10 contract: proven pre-count late operations revise reconciliation; proven post-count operations flow to the next basis; unprovable chronology goes to Needs Attention. Sprint 8 does not implement that resolution.
+
+## Operation-name compatibility
+
+The existing registry CHECK and operation-envelope parser both validate operation names. Sprint 8 widens both forward to accept lowercase ASCII segments beginning with a letter and containing lowercase letters, digits or underscores, with at least one dot separator. Existing multi-segment names remain valid. The TypeScript envelope and registry validators use the same pattern.
+
+## Current implementation evidence
+
+- `sale_payments`, cash facts, policies, categories and counts have RLS and direct mutation is revoked from API roles.
+- PostgreSQL `bigint` cents remain authoritative. All application monetary read values are decimal text; the Owner-only policy and opening-float RPCs also return cent fields as text.
+- Raw financial facts (`sale_payments`, `cash_movements`, `expenses`, `bank_deposits`, `cash_counts`, `cash_opening_floats`, `cash_policies`) are not direct authenticated or `service_role` read surfaces. Operational reads use `security_invoker` public views.
+- PostgreSQL invoker-view semantics require base-table privileges, so public operational views call fixed private `SECURITY DEFINER` readers. Session cash position and reconciliation helpers receive one authorized shop ID, check live same-shop membership inside the helper, and filter the underlying view by that shop before returning rows. This prevents a poisoned unrelated shop's cash history from breaking a healthy shop's filtered read. Helpers return only their matching view fields, preserve sale visibility rules, use `SET search_path = ''`, and are not exposed in PostgREST's public schema. `service_role` reads the same safe views; it has no raw financial fact `SELECT` or mutation grant.
+- A clean production reset applied the three forward-only Sprint 8 migrations: `20261011010000_cash_foundation.sql`, `20261011011000_cash_functions.sql`, and `20261011012000_cash_rls_policies.sql`. Sprint 1–7 migrations remain unchanged. Direct PostgreSQL catalog queries after the final reset found zero cash fault functions, zero cash fault triggers, zero cash hold helpers, zero fixture indexes/constraints, zero test/fault operation types, and zero synthetic operation rows.
+- The final focused correction clean-reset pgTAP run passed all 8 files and 792 assertions, with zero skips and zero TODOs. The targeted application suite passed 98 unit tests across 9 files and 3 local Supabase environment tests. Typecheck, lint, formatting, build, Playwright (1 test), generated-type check, and `git diff --check` passed.
+- The final cleanup regression passed Identity, Session, Catalogue, Operation, Sales, Inventory twice, Cash twice, Cash concurrency, and final Sales in sequence. The dedicated concurrency check passed three real-code runs after the lock-mode mutation test, and this final cleanup run passed again. Each run passed 50 forced session-transition orderings (five repetitions per ordering), observed expected waits in `pg_stat_activity`, and had zero deadlocks. The writer suite passed eight deterministic checks: a share-only non-till negative control; both expense-overflow lock winners; both near-boundary sale/expense orderings; ordinary expense/expense; deposit/expense; and no-basis sequential overflow. Cash writer contenders use different device IDs. While the first writer is held, a separate connection verifies `FOR SHARE NOWAIT` fails with `55P03` for exclusive cash writers and succeeds for the share-only control; `pg_blocking_pids` identifies the held writer as the contender's blocker. A local-only mutation from `FOR UPDATE` to `FOR SHARE` makes this assertion fail, and a clean reset restores the production function.
+- Dynamic proof covers the historical accepted v1 sale with no tender/cash backfill, new v1 rejection, cash/card/mixed tender and replay, expenses and purchase-payment privacy, deposits and policy snapshots, opening float, count/recount and basis chains including `carried_uncounted`, malformed source/movement provenance, non-accepted operation facts, anti-oracle behavior, direct-write denial, trusted-context immutability, fault rollback and same-ID retry, and exact-money arithmetic/read boundaries.
+- PostgreSQL `bigint` remains authoritative. Cash writers now independently bound both the resulting session movement net and, when a basis exists, projected cash. They use numeric intermediate sums and compare against bigint limits before inserts or bigint casts; failures return `amount_out_of_range`. Regression coverage proves an expense and deposit are rejected when the basis would keep projected cash in range but movement net would underflow, and a maximum-positive sale movement cannot be incremented. Rejections leave no source or movement facts; a rejected expense replays the same terminal result, and the session remains countable afterward. Safe public monetary reads remain decimal strings, including an exact `9007199254740993` round-trip, and raw financial fact tables remain unavailable to application roles.
+- Concurrent cash projection is serialized: a competing cash-dependent writer waits on the exclusive session row, then computes a new numeric ledger snapshot after the prior writer commits. Both expense-vs-expense overflow orderings accept exactly one outflow and reject the other with `amount_out_of_range`; no-basis sequential overflow is also rejected without inventing a basis. A sale cash inflow and a till-cash expense outflow move the same balance in opposite directions, so if each alone is bigint-safe from the same starting point, their combined endpoint is between those two safe endpoints and cannot overflow. Both serial orderings are dynamically tested near the upper boundary: opening basis `223372036854775807`, sale `+9000000000000000000`, expense `-9000000000000000000`; each is accepted in either order and final expected cash exactly returns to the starting basis.
+- The final public `cash_position_view` is one shop-scoped wrapper over the private `_cash_position_view` calculation view. The migration moves the calculation view into `private` before creating that public wrapper; the private calculation view is not an unused duplicate.
+- The count-ID race correction remains covered: a second operation using an existing count ID returns `entity_id_conflict` after the session lock, leaving one count and no count movement. Local fault triggers return `NEW` on their normal path. Both fixtures are absent from the final production schema.
+- Sprint 10 late-operation reconciliation remains deferred; Sprint 8 fails closed for late sale, expense, and deposit operations rather than inventing chronology or rewriting prior cash history.

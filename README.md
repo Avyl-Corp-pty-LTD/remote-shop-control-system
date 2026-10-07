@@ -2,7 +2,7 @@
 
 The Remote Shop Control System is a single installable web application for a shop worker and remote owner. The authoritative product requirements are in [the V1 Product & Engineering Specification](docs/specs/V1_PRODUCT_ENGINEERING_SPEC.md); engineering direction is in [the V1 Technical Architecture](docs/architecture/V1_TECHNICAL_ARCHITECTURE.md).
 
-**Status:** Sprint 7 inventory foundation. The database records inventory as an immutable movement ledger; expected stock is the exact sum of signed movements. No inventory UI, payment allocation, or production environment is implemented, so `sale.create` remains a development foundation rather than a production checkout flow.
+**Status:** Sprint 8 cash/expense/banking foundation. Inventory and cash are recorded as immutable ledgers with exact money and explicit reconciliation anchors. No Worker cash UI, bank integration, evidence upload, or production environment is implemented.
 
 ## Local development
 
@@ -24,6 +24,6 @@ For launch setup, configure the catalogue and suppliers, create the first shop s
 
 ### Fictional local identity accounts
 
-After resetting the local database, set temporary, local-only passwords in your shell and run `pnpm supabase:provision-local`. It creates `owner@example.test` and `worker@example.test` for the seeded fictional shop. The script reads the privileged key from `supabase status` only for the local loopback API and refuses non-local URLs. Passwords are never included in SQL seeds or committed files. The browser only reads `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`; never put a service key in a `VITE_*` variable.
+After resetting the local database, set temporary, local-only passwords in your shell and run `pnpm supabase:provision-local`. It creates `owner@example.test` and `worker@example.test` for the seeded fictional shop. Run `pnpm supabase:test:cash-api` for local cash API coverage. Fault fixtures are installed only by local API test commands and are absent after reset. The script reads the privileged key from `supabase status` only for the local loopback API and refuses non-local URLs. Passwords are never included in SQL seeds or committed files. The browser only reads `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`; never put a service key in a `VITE_*` variable.
 
 Set `VITE_SUPABASE_URL=http://127.0.0.1:54331` and the local anon key for `pnpm dev`. The redirect allow-list uses the Vite origin `http://127.0.0.1:5173`.

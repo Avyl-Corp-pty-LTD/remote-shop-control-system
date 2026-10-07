@@ -211,14 +211,32 @@ function envelope(
     device = deviceId,
     seq,
     clientCreatedAt = new Date().toISOString(),
+    payloadVersion = 2,
   } = {},
 ) {
   sequence += 1;
+  const rawTotal = (payload?.lines ?? []).reduce(
+    (sum, line) => sum + BigInt(line.expectedLineTotalCents ?? line.unitPriceCents ?? '0'),
+    0n,
+  );
+  const maxPayment = 9223372036854775807n;
+  const defaultPayments =
+    rawTotal <= maxPayment
+      ? [{ paymentId: randomUUID(), method: 'cash', amountCents: String(rawTotal) }]
+      : [
+          { paymentId: randomUUID(), method: 'cash', amountCents: String(maxPayment) },
+          {
+            paymentId: randomUUID(),
+            method: 'card',
+            amountCents: String(rawTotal - maxPayment),
+            terminalApproved: true,
+          },
+        ];
   return {
     envelopeVersion: 1,
     operationId,
     operationType: 'sale.create',
-    payloadVersion: 1,
+    payloadVersion,
     shopId: targetShop,
     actorId,
     deviceId: device,
@@ -227,7 +245,10 @@ function envelope(
     clientCreatedAt,
     timezone: 'Africa/Johannesburg',
     dependencyIds: [],
-    payload,
+    payload:
+      payloadVersion === 2 && payload?.payments === undefined
+        ? { ...payload, payments: defaultPayments }
+        : payload,
   };
 }
 const fixedLine = (
@@ -356,6 +377,70 @@ assert.equal(storedLines[0].line_total_cents, '3000');
 assert.equal(storedLines[0].product_price_id, paraffinPriceId);
 assert.equal(storedLines[1].quantity_thousandths, '1000');
 assert.equal(storedLines[1].product_price_id, null);
+
+// Dedicated Sprint 8 tender vectors keep payment behavior explicit.
+for (const tenderCase of [
+  {
+    label: 'card only',
+    payments: () => [
+      { paymentId: randomUUID(), method: 'card', amountCents: '2500', terminalApproved: true },
+    ],
+    expectedCash: 0n,
+    expectedCard: 2500n,
+  },
+  {
+    label: 'mixed tender',
+    payments: () => [
+      { paymentId: randomUUID(), method: 'cash', amountCents: '1000' },
+      { paymentId: randomUUID(), method: 'card', amountCents: '1500', terminalApproved: true },
+    ],
+    expectedCash: 1000n,
+    expectedCard: 1500n,
+  },
+]) {
+  const payload = {
+    saleId: randomUUID(),
+    lines: [fixedLine(fixedProductId, fixedPriceId, 1000, 2500)],
+    payments: tenderCase.payments(),
+  };
+  const result = await createSale(worker.token, envelope(payload));
+  assert.equal(result.state, 'accepted', `${tenderCase.label}: ${JSON.stringify(result)}`);
+  const tender = await rows(
+    'sale_tender_view',
+    `shop_id=eq.${shopId}&sale_id=eq.${payload.saleId}&select=cash_amount_cents,card_amount_cents,tender_recorded`,
+  );
+  assert.equal(BigInt(tender[0].cash_amount_cents), tenderCase.expectedCash);
+  assert.equal(BigInt(tender[0].card_amount_cents), tenderCase.expectedCard);
+  assert.equal(tender[0].tender_recorded, true);
+  const effects = await rows(
+    'cash_movement_view',
+    `shop_id=eq.${shopId}&operation_id=eq.${result.operationId}&select=signed_delta_cents`,
+  );
+  assert.equal(
+    effects.reduce((sum, row) => sum + BigInt(row.signed_delta_cents), 0n),
+    tenderCase.expectedCash,
+  );
+}
+const legacyV1Payload = {
+  saleId: randomUUID(),
+  lines: [fixedLine(fixedProductId, fixedPriceId, 1000, 2500)],
+};
+const legacyV1 = await createSale(worker.token, envelope(legacyV1Payload, { payloadVersion: 1 }));
+assert.equal(legacyV1.state, 'needs_attention');
+assert.equal(legacyV1.code, 'payment_allocation_required');
+assert.equal(
+  (await rows('sales', `shop_id=eq.${shopId}&id=eq.${legacyV1Payload.saleId}&select=id`)).length,
+  0,
+);
+assert.equal(
+  (
+    await rows(
+      'cash_movement_view',
+      `shop_id=eq.${shopId}&operation_id=eq.${legacyV1.operationId}&select=id`,
+    )
+  ).length,
+  0,
+);
 
 // Real PostgREST privileges: authenticated identities cannot mutate either authoritative table.
 for (const table of ['sales', 'sale_lines']) {
@@ -516,6 +601,23 @@ assert.equal(
     .length,
   1,
 );
+assert.equal(
+  (
+    await rows(
+      'sale_payment_view',
+      `shop_id=eq.${shopId}&operation_id=eq.${parallelEnvelope.operationId}&select=id,method,amount_cents`,
+    )
+  ).length,
+  1,
+  'ten-way cash sale replay creates one payment fact',
+);
+const replayCashMovements = await rows(
+  'cash_movement_view',
+  `shop_id=eq.${shopId}&operation_id=eq.${parallelEnvelope.operationId}&select=id,movement_type,signed_delta_cents`,
+);
+assert.equal(replayCashMovements.length, 1, 'ten-way cash sale replay creates one movement');
+assert.equal(replayCashMovements[0].movement_type, 'cash_sale');
+assert.equal(replayCashMovements[0].signed_delta_cents, '2500');
 assert.equal(
   (
     await rows(

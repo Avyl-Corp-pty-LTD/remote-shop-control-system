@@ -134,6 +134,64 @@ describe('exact sale calculations', () => {
   });
 });
 
+describe('cash control arithmetic', () => {
+  it('derives signed movements, variance, bankable cash and projections exactly', async () => {
+    const {
+      cashMovementDelta,
+      cashVariance,
+      depositVariance,
+      bankableAmount,
+      expectedCash,
+      pendingCashDelta,
+      localExpectedCash,
+    } = await import('./index');
+    expect(cashMovementDelta('cash_sale', 2500n)).toBe(2500n);
+    expect(cashMovementDelta('cash_expense', 500n)).toBe(-500n);
+    expect(cashMovementDelta('bank_deposit', 1000n)).toBe(-1000n);
+    expect(cashVariance(85000n, 100000n)).toBe(-15000n);
+    expect(depositVariance(85000n, 100000n)).toBe(-15000n);
+    expect(bankableAmount(115000n, 15000n)).toBe(100000n);
+    expect(bankableAmount(-1000n, 15000n)).toBe(0n);
+    expect(expectedCash(100000n, [-5000n, -100000n])).toBe(-5000n);
+    const pending = pendingCashDelta([
+      { type: 'cash_sale', amountCents: 2000n },
+      { type: 'cash_expense', amountCents: 300n },
+    ]);
+    expect(localExpectedCash(1000n, pending)).toBe(2700n);
+    expect(cashVariance(0n, 100n)).toBe(-100n);
+    expect(() => cashMovementDelta('cash_expense', 0n)).toThrow();
+    expect(() => localExpectedCash(9223372036854775807n, 1n)).toThrow();
+  });
+
+  it('keeps bigint boundaries and derived cash exact without number coercion', async () => {
+    const {
+      MAX_CASH_CENTS,
+      cents,
+      formatCents,
+      cashVariance,
+      depositVariance,
+      expectedCash,
+      localExpectedCash,
+    } = await import('./index');
+    const aboveSafe = 9007199254740993n;
+    expect(cents(aboveSafe)).toBe(aboveSafe);
+    expect(formatCents(aboveSafe)).toBe('R90071992547409.93');
+    expect(expectedCash(aboveSafe, [aboveSafe, -1234n, -2500n])).toBe(18014398509478252n);
+    expect(depositVariance(3000n, 9007199254774759n)).toBe(-9007199254771759n);
+    expect(cashVariance(0n, 9007199254786759n)).toBe(-9007199254786759n);
+    const nearMax = MAX_CASH_CENTS - 100000n;
+    expect(expectedCash(nearMax, [50000n, -25000n, -1000n])).toBe(MAX_CASH_CENTS - 76000n);
+    expect(localExpectedCash(-9007199254740993n, -50000n)).toBe(-9007199254790993n);
+    expect(cents(-MAX_CASH_CENTS - 1n)).toBe(-9223372036854775808n);
+    expect(() => cents(MAX_CASH_CENTS + 1n)).toThrow(RangeError);
+    expect(() => cents(-MAX_CASH_CENTS - 2n)).toThrow(RangeError);
+    expect(() => expectedCash(MAX_CASH_CENTS, [1n])).toThrow(RangeError);
+    expect(() => expectedCash(-MAX_CASH_CENTS - 1n, [-1n])).toThrow(RangeError);
+    expect(() => depositVariance(0n, 1n)).toThrow(RangeError);
+    expect(cashVariance(0n, 0n)).toBe(0n);
+  });
+});
+
 describe('inventory domain arithmetic', () => {
   it('parses signed thousandths and sums movement deltas exactly', async () => {
     const { parseSignedQuantityThousandths, sumMovementThousandths, MOVEMENT_SIGN } =

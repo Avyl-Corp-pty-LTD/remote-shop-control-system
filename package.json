@@ -25,6 +25,8 @@
     "supabase:test:operation-api": "node scripts/setup-operation-probe.mjs && node scripts/operation-api.test.mjs",
     "supabase:test:sales-api": "node scripts/setup-sales-faults.mjs && node scripts/sales-api.test.mjs",
     "supabase:test:inventory-api": "node scripts/setup-inventory-faults.mjs && node scripts/inventory-api.test.mjs",
+    "supabase:test:cash-api": "node scripts/setup-cash-faults.mjs && node scripts/cash-api.test.mjs",
+    "supabase:test:cash-concurrency": "node scripts/setup-cash-faults.mjs && node scripts/cash-concurrency.test.mjs",
     "supabase:types": "node scripts/database-types.mjs --write",
     "supabase:types:check": "node scripts/database-types.mjs"
   },

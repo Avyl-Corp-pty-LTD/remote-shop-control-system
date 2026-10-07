@@ -1,0 +1,3315 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { localSupabaseEnvironment, requireLocalUrl } from './local-supabase-env.mjs';
+
+const env = localSupabaseEnvironment();
+const url = requireLocalUrl(env.API_URL);
+const anonKey = env.ANON_KEY;
+const serviceKey = env.SERVICE_ROLE_KEY;
+assert.ok(anonKey && serviceKey, 'local API keys are available');
+async function request(path, { token = anonKey, key = anonKey, method = 'GET', body } = {}) {
+  const response = await fetch(`${url}${path}`, {
+    method,
+    headers: {
+      apikey: key,
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      ...(method !== 'GET' ? { Prefer: 'return=representation' } : {}),
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  return { response, body: await response.json().catch(() => null) };
+}
+const admin = (path, method, body) =>
+  request(path, { method, body, key: serviceKey, token: serviceKey });
+const rpc = (token, name, args) =>
+  request(`/rest/v1/rpc/${name}`, { token, method: 'POST', body: args });
+async function user(label) {
+  const email = `cash-${label}-${randomUUID()}@example.test`;
+  const password = `Cash-${randomUUID()}-Aa9!`;
+  const made = await admin('/auth/v1/admin/users', 'POST', {
+    email,
+    password,
+    email_confirm: true,
+  });
+  assert.equal(made.response.status, 200, JSON.stringify(made.body));
+  const login = await request('/auth/v1/token?grant_type=password', {
+    method: 'POST',
+    body: { email, password },
+  });
+  assert.equal(login.response.status, 200, JSON.stringify(login.body));
+  return { id: made.body.id, token: login.body.access_token };
+}
+async function call(token, name, args) {
+  const r = await rpc(token, name, args);
+  assert.equal(r.response.status, 200, JSON.stringify(r.body));
+  return Array.isArray(r.body) ? r.body[0] : r.body;
+}
+async function rows(token, table, query) {
+  const safeTable =
+    {
+      sale_payments: 'sale_payment_view',
+      expenses: 'expense_view',
+      bank_deposits: 'bank_deposit_view',
+      cash_counts: 'cash_count_view',
+      cash_opening_floats: 'cash_opening_float_view',
+      cash_movements: 'cash_movement_view',
+      cash_policies: 'cash_policy_view',
+    }[table] ?? table;
+  const r = await request(`/rest/v1/${safeTable}?${query}`, { token });
+  assert.equal(r.response.status, 200, JSON.stringify(r.body));
+  return r.body;
+}
+async function serviceRows(table, query) {
+  const safeTable =
+    {
+      sale_payments: 'sale_payment_view',
+      expenses: 'expense_view',
+      bank_deposits: 'bank_deposit_view',
+      cash_counts: 'cash_count_view',
+      cash_opening_floats: 'cash_opening_float_view',
+      cash_movements: 'cash_movement_view',
+      cash_policies: 'cash_policy_view',
+    }[table] ?? table;
+  const r = await admin(`/rest/v1/${safeTable}?${query}`, 'GET');
+  assert.equal(r.response.status, 200, JSON.stringify(r.body));
+  return r.body;
+}
+async function assertNoFinancialOperationEffects(operation, ids, label) {
+  const checks = [
+    [
+      'operations',
+      `shop_id=eq.${shopId}&operation_id=eq.${operation.operationId}&select=operation_id`,
+    ],
+    [
+      'operation_payloads',
+      `shop_id=eq.${shopId}&operation_id=eq.${operation.operationId}&select=operation_id`,
+    ],
+    ['sales', `shop_id=eq.${shopId}&operation_id=eq.${operation.operationId}&select=id`],
+    ['sale_payments', `shop_id=eq.${shopId}&operation_id=eq.${operation.operationId}&select=id`],
+    [
+      'inventory_movements',
+      `shop_id=eq.${shopId}&operation_id=eq.${operation.operationId}&select=id`,
+    ],
+    ['cash_movements', `shop_id=eq.${shopId}&operation_id=eq.${operation.operationId}&select=id`],
+  ];
+  if (ids.saleId)
+    checks.push(['sale_lines', `shop_id=eq.${shopId}&sale_id=eq.${ids.saleId}&select=id`]);
+  if (ids.expenseId)
+    checks.push(['expenses', `shop_id=eq.${shopId}&id=eq.${ids.expenseId}&select=id`]);
+  if (ids.depositId)
+    checks.push(['bank_deposits', `shop_id=eq.${shopId}&id=eq.${ids.depositId}&select=id`]);
+  if (ids.countId)
+    checks.push(['cash_counts', `shop_id=eq.${shopId}&id=eq.${ids.countId}&select=id`]);
+  for (const [table, query] of checks) {
+    const result =
+      table === 'operation_payloads'
+        ? await serviceRows(table, query)
+        : await rows(worker.token, table, query);
+    assert.equal(result.length, 0, `${label} leaves no ${table}`);
+  }
+}
+const owner = await user('owner');
+const worker = await user('worker');
+const shopId = randomUUID();
+const sessionId = randomUUID();
+const now = new Date().toISOString();
+assert.equal(
+  (await admin('/rest/v1/shops', 'POST', { id: shopId, name: 'Synthetic Cash Control' })).response
+    .status,
+  201,
+);
+for (const [u, role] of [
+  [owner, 'owner'],
+  [worker, 'worker'],
+])
+  assert.equal(
+    (await admin('/rest/v1/shop_memberships', 'POST', { shop_id: shopId, user_id: u.id, role }))
+      .response.status,
+    201,
+  );
+await call(owner.token, 'open_shop_session', { p_session_id: sessionId, p_shop_id: shopId });
+const beforeFloat = await rows(
+  owner.token,
+  'cash_position_view',
+  `shop_id=eq.${shopId}&shop_session_id=eq.${sessionId}&select=basis_cents,basis_source,expected_cash_cents,cash_control_enabled`,
+);
+assert.deepEqual(beforeFloat, [
+  {
+    basis_cents: null,
+    basis_source: 'no_basis',
+    expected_cash_cents: null,
+    cash_control_enabled: false,
+  },
+]);
+const policyId = randomUUID();
+const policyResult = await call(owner.token, 'set_cash_policy', {
+  p_shop_id: shopId,
+  p_policy_id: policyId,
+  p_petty_cash_target_cents: '15000',
+  p_banking_weekdays: [3, 6],
+});
+assert.equal(policyResult.petty_cash_target_cents, '15000');
+assert.equal(typeof policyResult.petty_cash_target_cents, 'string');
+await call(owner.token, 'record_opening_cash_float', {
+  p_shop_id: shopId,
+  p_float_id: randomUUID(),
+  p_shop_session_id: sessionId,
+  p_amount_cents: '115000',
+});
+const openingBasis = await rows(
+  owner.token,
+  'cash_position_view',
+  `shop_id=eq.${shopId}&shop_session_id=eq.${sessionId}&select=basis_cents,basis_source,cash_control_enabled`,
+);
+assert.deepEqual(openingBasis, [
+  { basis_cents: '115000', basis_source: 'opening_float', cash_control_enabled: true },
+]);
+const repeatFloat = await call(owner.token, 'record_opening_cash_float', {
+  p_shop_id: shopId,
+  p_float_id: (await rows(owner.token, 'cash_opening_floats', `shop_id=eq.${shopId}&select=id`))[0]
+    .id,
+  p_shop_session_id: sessionId,
+  p_amount_cents: '115000',
+});
+assert.equal(repeatFloat.amount_cents, '115000');
+const secondFloat = await rpc(owner.token, 'record_opening_cash_float', {
+  p_shop_id: shopId,
+  p_float_id: randomUUID(),
+  p_shop_session_id: sessionId,
+  p_amount_cents: '1',
+});
+assert.notEqual(secondFloat.response.status, 200, 'a different float cannot become an adjustment');
+const workerFloat = await rpc(worker.token, 'record_opening_cash_float', {
+  p_shop_id: shopId,
+  p_float_id: randomUUID(),
+  p_shop_session_id: sessionId,
+  p_amount_cents: '1',
+});
+assert.notEqual(workerFloat.response.status, 200, 'Worker cannot initialize opening float');
+assert.equal(
+  (await rows(owner.token, 'cash_opening_floats', `shop_id=eq.${shopId}&select=id`)).length,
+  1,
+);
+const workerConfig = await rpc(worker.token, 'set_cash_policy', {
+  p_shop_id: shopId,
+  p_policy_id: randomUUID(),
+  p_petty_cash_target_cents: '0',
+  p_banking_weekdays: [1],
+});
+assert.notEqual(workerConfig.response.status, 200, 'Worker cannot set cash policy');
+await call(owner.token, 'activate_shop_session', { p_session_id: sessionId });
+let seq = 0;
+const deviceId = randomUUID();
+function envelope(type, payload, envelopeSession = sessionId) {
+  return {
+    envelopeVersion: 1,
+    operationId: randomUUID(),
+    operationType: type,
+    payloadVersion: 1,
+    shopId,
+    actorId: worker.id,
+    deviceId,
+    localSequence: ++seq,
+    shopSessionId: envelopeSession,
+    clientCreatedAt: now,
+    timezone: 'Africa/Johannesburg',
+    dependencyIds: [],
+    payload,
+  };
+}
+const cardProduct = randomUUID();
+await call(owner.token, 'create_product', {
+  p_product_id: cardProduct,
+  p_shop_id: shopId,
+  p_name: 'Synthetic card item',
+  p_kind: 'digital_service',
+  p_unit_code: 'each',
+  p_pricing_mode: 'entered_at_sale',
+  p_price_id: null,
+  p_price_cents: null,
+});
+const rollbackPhysicalProduct = randomUUID();
+const rollbackPhysicalPrice = randomUUID();
+await call(owner.token, 'create_product', {
+  p_product_id: rollbackPhysicalProduct,
+  p_shop_id: shopId,
+  p_name: 'Synthetic rollback stock item',
+  p_kind: 'physical',
+  p_unit_code: 'each',
+  p_pricing_mode: 'fixed',
+  p_price_id: rollbackPhysicalPrice,
+  p_price_cents: 100,
+});
+const rollbackOpeningEnvelope = envelope('inventory.opening_balance', {
+  openingId: randomUUID(),
+  lines: [
+    { lineId: randomUUID(), productId: rollbackPhysicalProduct, quantityThousandths: '5000' },
+  ],
+});
+rollbackOpeningEnvelope.actorId = owner.id;
+assert.equal(
+  (await call(owner.token, 'inventory_opening_balance', { p_envelope: rollbackOpeningEnvelope }))
+    .state,
+  'accepted',
+  'physical sale rollback fixture has valid stock',
+);
+const cardSaleEnv = {
+  ...envelope('sale.create', {
+    saleId: randomUUID(),
+    lines: [
+      {
+        lineId: randomUUID(),
+        productId: cardProduct,
+        pricingMode: 'entered_at_sale',
+        quantityThousandths: '1000',
+        unitPriceCents: '100',
+      },
+    ],
+    payments: [
+      { paymentId: randomUUID(), method: 'card', amountCents: '100', terminalApproved: true },
+    ],
+  }),
+  payloadVersion: 2,
+};
+const cardSale = await call(worker.token, 'create_sale', { p_envelope: cardSaleEnv });
+assert.equal(cardSale.state, 'accepted', JSON.stringify(cardSale));
+assert.equal(
+  (
+    await rows(
+      worker.token,
+      'cash_movements',
+      `shop_id=eq.${shopId}&operation_id=eq.${cardSale.operationId}&select=id`,
+    )
+  ).length,
+  0,
+  'card sale creates no till movement',
+);
+const cashReplayEnv = {
+  ...envelope('sale.create', {
+    saleId: randomUUID(),
+    lines: [
+      {
+        lineId: randomUUID(),
+        productId: cardProduct,
+        pricingMode: 'entered_at_sale',
+        quantityThousandths: '1000',
+        unitPriceCents: '250',
+      },
+    ],
+    payments: [{ paymentId: randomUUID(), method: 'cash', amountCents: '250' }],
+  }),
+  payloadVersion: 2,
+};
+const cashReplayResults = await Promise.all(
+  Array.from({ length: 10 }, () => rpc(worker.token, 'create_sale', { p_envelope: cashReplayEnv })),
+);
+for (const result of cashReplayResults)
+  assert.equal(result.response.status, 200, JSON.stringify(result.body));
+assert.equal(
+  (
+    await rows(
+      owner.token,
+      'sales',
+      `shop_id=eq.${shopId}&operation_id=eq.${cashReplayEnv.operationId}&select=id`,
+    )
+  ).length,
+  1,
+);
+assert.equal(
+  (
+    await rows(
+      owner.token,
+      'sale_payments',
+      `shop_id=eq.${shopId}&sale_id=eq.${cashReplayEnv.payload.saleId}&select=id`,
+    )
+  ).length,
+  1,
+);
+assert.equal(
+  (
+    await rows(
+      owner.token,
+      'cash_movements',
+      `shop_id=eq.${shopId}&operation_id=eq.${cashReplayEnv.operationId}&select=id,signed_delta_cents`,
+    )
+  ).length,
+  1,
+);
+assert.deepEqual(
+  (
+    await rows(
+      owner.token,
+      'cash_movements',
+      `shop_id=eq.${shopId}&operation_id=eq.${cashReplayEnv.operationId}&select=signed_delta_cents`,
+    )
+  )[0],
+  { signed_delta_cents: '250' },
+);
+for (const fault of [
+  'after_sale_payment',
+  'after_cash_movement',
+  'finish_operation',
+  'deferred',
+  'unknown_unique',
+]) {
+  const saleFaultEnv = {
+    ...envelope('sale.create', {
+      saleId: randomUUID(),
+      lines: [
+        {
+          lineId: randomUUID(),
+          productId: cardProduct,
+          pricingMode: 'entered_at_sale',
+          quantityThousandths: '1000',
+          unitPriceCents: '100',
+        },
+      ],
+      payments: [{ paymentId: randomUUID(), method: 'cash', amountCents: '100' }],
+    }),
+    payloadVersion: 2,
+  };
+  const failed = await rpc(worker.token, 'cash_with_local_fault', {
+    p_envelope: saleFaultEnv,
+    p_fault: fault,
+  });
+  assert.ok(failed.response.status >= 400, `sale ${fault} fault aborts request`);
+  if (fault === 'unknown_unique') assert.equal(failed.body.code, '23505');
+  if (fault === 'deferred') {
+    assert.equal(failed.body.code, 'P0001');
+    assert.match(failed.body.message, /local deferred cash fault/);
+  }
+  for (const [table, queryKey] of [
+    ['operations', 'operation_id'],
+    ['operation_payloads', 'operation_id'],
+    ['sales', 'operation_id'],
+    ['sale_lines', `sale_id=eq.${saleFaultEnv.payload.saleId}&shop_id=eq.${shopId}&select=sale_id`],
+    ['sale_payments', 'operation_id'],
+    ['inventory_movements', 'operation_id'],
+    ['cash_movements', 'operation_id'],
+  ]) {
+    const query = queryKey.includes('=')
+      ? queryKey
+      : `shop_id=eq.${shopId}&${queryKey}=eq.${saleFaultEnv.operationId}&select=${queryKey}`;
+    const found =
+      table === 'operation_payloads'
+        ? await serviceRows(table, query)
+        : await rows(worker.token, table, query);
+    assert.equal(found.length, 0, `${fault} leaves no ${table} row`);
+  }
+  const retry = await call(worker.token, 'create_sale', { p_envelope: saleFaultEnv });
+  assert.equal(retry.state, 'accepted', `${fault} retry accepts the same operation`);
+  const saleReplay = await call(worker.token, 'create_sale', { p_envelope: saleFaultEnv });
+  assert.equal(saleReplay.replayed, true, `${fault} retry replays deterministically`);
+  assert.equal(
+    (
+      await rows(
+        worker.token,
+        'sales',
+        `shop_id=eq.${shopId}&operation_id=eq.${saleFaultEnv.operationId}&select=id`,
+      )
+    ).length,
+    1,
+  );
+  assert.equal(
+    (
+      await rows(
+        worker.token,
+        'sale_lines',
+        `shop_id=eq.${shopId}&sale_id=eq.${saleFaultEnv.payload.saleId}&select=id`,
+      )
+    ).length,
+    1,
+  );
+  assert.equal(
+    (
+      await rows(
+        worker.token,
+        'sale_payments',
+        `shop_id=eq.${shopId}&operation_id=eq.${saleFaultEnv.operationId}&select=id`,
+      )
+    ).length,
+    1,
+  );
+  assert.equal(
+    (
+      await rows(
+        worker.token,
+        'cash_movements',
+        `shop_id=eq.${shopId}&operation_id=eq.${saleFaultEnv.operationId}&select=id`,
+      )
+    ).length,
+    1,
+  );
+  assert.equal(
+    (
+      await rows(
+        worker.token,
+        'inventory_movements',
+        `shop_id=eq.${shopId}&operation_id=eq.${saleFaultEnv.operationId}&select=id`,
+      )
+    ).length,
+    0,
+  );
+}
+const failedThenChangedSale = {
+  ...envelope('sale.create', {
+    saleId: randomUUID(),
+    lines: [
+      {
+        lineId: randomUUID(),
+        productId: cardProduct,
+        pricingMode: 'entered_at_sale',
+        quantityThousandths: '1000',
+        unitPriceCents: '70',
+      },
+    ],
+    payments: [
+      { paymentId: randomUUID(), method: 'card', amountCents: '70', terminalApproved: true },
+    ],
+  }),
+  payloadVersion: 2,
+};
+const failedThenChangedResult = await rpc(worker.token, 'cash_with_local_fault', {
+  p_envelope: failedThenChangedSale,
+  p_fault: 'after_sale_payment',
+});
+assert.ok(failedThenChangedResult.response.status >= 400);
+await assertNoFinancialOperationEffects(
+  failedThenChangedSale,
+  { saleId: failedThenChangedSale.payload.saleId },
+  'failed sale before changed-payload retry',
+);
+const changedAfterFailure = structuredClone(failedThenChangedSale);
+changedAfterFailure.payload.lines[0].unitPriceCents = '71';
+changedAfterFailure.payload.payments[0].amountCents = '71';
+const changedAfterFailureResult = await call(worker.token, 'create_sale', {
+  p_envelope: changedAfterFailure,
+});
+assert.equal(
+  changedAfterFailureResult.state,
+  'accepted',
+  'fully rolled-back operation ID may accept changed payload',
+);
+const changedAfterFailureReplay = await call(worker.token, 'create_sale', {
+  p_envelope: changedAfterFailure,
+});
+assert.equal(changedAfterFailureReplay.replayed, true);
+const changedAfterSuccess = structuredClone(changedAfterFailure);
+changedAfterSuccess.payload.lines[0].unitPriceCents = '72';
+changedAfterSuccess.payload.payments[0].amountCents = '72';
+const successfulPayloadConflict = await rpc(worker.token, 'create_sale', {
+  p_envelope: changedAfterSuccess,
+});
+assert.equal(successfulPayloadConflict.response.status, 200);
+assert.equal(successfulPayloadConflict.body.code, 'operation_id_conflict');
+const physicalSaleFaultEnv = {
+  ...envelope('sale.create', {
+    saleId: randomUUID(),
+    lines: [
+      {
+        lineId: randomUUID(),
+        productId: rollbackPhysicalProduct,
+        pricingMode: 'fixed',
+        priceId: rollbackPhysicalPrice,
+        expectedLineTotalCents: '100',
+        quantityThousandths: '1000',
+      },
+    ],
+    payments: [
+      { paymentId: randomUUID(), method: 'card', amountCents: '100', terminalApproved: true },
+    ],
+  }),
+  payloadVersion: 2,
+};
+const physicalInventoryFault = await rpc(worker.token, 'cash_with_local_fault', {
+  p_envelope: physicalSaleFaultEnv,
+  p_fault: 'after_inventory_movement',
+});
+assert.ok(
+  physicalInventoryFault.response.status >= 400,
+  'physical sale fails after inventory effect',
+);
+await assertNoFinancialOperationEffects(
+  physicalSaleFaultEnv,
+  { saleId: physicalSaleFaultEnv.payload.saleId },
+  'sale after inventory fault',
+);
+const physicalSaleRetry = await call(worker.token, 'create_sale', {
+  p_envelope: physicalSaleFaultEnv,
+});
+assert.equal(physicalSaleRetry.state, 'accepted', 'physical sale retries after inventory rollback');
+assert.equal(
+  (
+    await rows(
+      worker.token,
+      'inventory_movements',
+      `shop_id=eq.${shopId}&operation_id=eq.${physicalSaleFaultEnv.operationId}&select=id`,
+    )
+  ).length,
+  1,
+  'physical sale retry creates one inventory movement',
+);
+assert.equal(
+  (
+    await rows(
+      worker.token,
+      'sales',
+      `shop_id=eq.${shopId}&operation_id=eq.${physicalSaleFaultEnv.operationId}&select=id`,
+    )
+  ).length,
+  1,
+);
+assert.equal(
+  (
+    await rows(
+      worker.token,
+      'sale_lines',
+      `shop_id=eq.${shopId}&sale_id=eq.${physicalSaleFaultEnv.payload.saleId}&select=id`,
+    )
+  ).length,
+  1,
+);
+assert.equal(
+  (
+    await rows(
+      worker.token,
+      'sale_payments',
+      `shop_id=eq.${shopId}&operation_id=eq.${physicalSaleFaultEnv.operationId}&select=id`,
+    )
+  ).length,
+  1,
+);
+assert.equal(
+  (await call(worker.token, 'create_sale', { p_envelope: physicalSaleFaultEnv })).replayed,
+  true,
+);
+assert.equal(
+  (
+    await rows(
+      worker.token,
+      'cash_movements',
+      `shop_id=eq.${shopId}&operation_id=eq.${physicalSaleFaultEnv.operationId}&select=id`,
+    )
+  ).length,
+  0,
+  'physical card sale retry creates no cash movement',
+);
+const expenseEnvelope = envelope('expense.record', {
+  expenseId: randomUUID(),
+  categoryCode: 'utilities',
+  description: 'Shop electricity',
+  amountCents: '500',
+  paymentSource: 'till_cash',
+});
+const injectedExpense = await rpc(worker.token, 'cash_with_local_fault', {
+  p_envelope: expenseEnvelope,
+  p_fault: 'after_expense',
+});
+assert.ok(injectedExpense.response.status >= 400, 'expense insertion fault aborts request');
+await assertNoFinancialOperationEffects(
+  expenseEnvelope,
+  { expenseId: expenseEnvelope.payload.expenseId },
+  'expense after-insert fault',
+);
+assert.equal(
+  (
+    await rows(
+      worker.token,
+      'expenses',
+      `shop_id=eq.${shopId}&id=eq.${expenseEnvelope.payload.expenseId}&select=id`,
+    )
+  ).length,
+  0,
+);
+assert.equal(
+  (
+    await rows(
+      worker.token,
+      'operations',
+      `shop_id=eq.${shopId}&operation_id=eq.${expenseEnvelope.operationId}&select=operation_id`,
+    )
+  ).length,
+  0,
+);
+const expense = await call(worker.token, 'expense_record', { p_envelope: expenseEnvelope });
+assert.equal(expense.state, 'accepted', JSON.stringify(expense));
+assert.equal(expense.code, 'expense_recorded');
+assert.equal(
+  (await call(worker.token, 'expense_record', { p_envelope: expenseEnvelope })).replayed,
+  true,
+);
+assert.equal(
+  (
+    await rows(
+      worker.token,
+      'expenses',
+      `shop_id=eq.${shopId}&id=eq.${expenseEnvelope.payload.expenseId}&select=id`,
+    )
+  ).length,
+  1,
+);
+assert.equal(
+  (
+    await rows(
+      worker.token,
+      'cash_movements',
+      `shop_id=eq.${shopId}&operation_id=eq.${expenseEnvelope.operationId}&select=id`,
+    )
+  ).length,
+  1,
+);
+const finishFaultEnv = envelope('expense.record', {
+  expenseId: randomUUID(),
+  categoryCode: 'other',
+  description: 'Finish fault',
+  amountCents: '10',
+  paymentSource: 'non_till',
+});
+const expenseUnknownUnique = await rpc(worker.token, 'cash_with_local_fault', {
+  p_envelope: finishFaultEnv,
+  p_fault: 'unknown_unique',
+});
+assert.equal(expenseUnknownUnique.response.status, 409);
+assert.equal(expenseUnknownUnique.body.code, '23505');
+for (const [table, query] of [
+  [
+    'operations',
+    `shop_id=eq.${shopId}&operation_id=eq.${finishFaultEnv.operationId}&select=operation_id`,
+  ],
+  [
+    'operation_payloads',
+    `shop_id=eq.${shopId}&operation_id=eq.${finishFaultEnv.operationId}&select=operation_id`,
+  ],
+  ['expenses', `shop_id=eq.${shopId}&id=eq.${finishFaultEnv.payload.expenseId}&select=id`],
+  [
+    'cash_movements',
+    `shop_id=eq.${shopId}&operation_id=eq.${finishFaultEnv.operationId}&select=id`,
+  ],
+]) {
+  const found =
+    table === 'operation_payloads'
+      ? await serviceRows(table, query)
+      : await rows(worker.token, table, query);
+  assert.equal(found.length, 0, `unknown expense unique leaves no ${table}`);
+}
+const finishFault = await rpc(worker.token, 'cash_with_local_fault', {
+  p_envelope: finishFaultEnv,
+  p_fault: 'finish_operation',
+});
+assert.ok(finishFault.response.status >= 400, 'finish_operation fault aborts expense transaction');
+await assertNoFinancialOperationEffects(
+  finishFaultEnv,
+  { expenseId: finishFaultEnv.payload.expenseId },
+  'expense finish fault',
+);
+assert.equal(
+  (
+    await rows(
+      worker.token,
+      'operations',
+      `shop_id=eq.${shopId}&operation_id=eq.${finishFaultEnv.operationId}&select=operation_id`,
+    )
+  ).length,
+  0,
+);
+assert.equal(
+  (await call(worker.token, 'expense_record', { p_envelope: finishFaultEnv })).code,
+  'expense_recorded',
+  'same operation retries after finish rollback',
+);
+assert.equal(
+  (await call(worker.token, 'expense_record', { p_envelope: finishFaultEnv })).replayed,
+  true,
+);
+assert.equal(
+  (
+    await rows(
+      worker.token,
+      'expenses',
+      `shop_id=eq.${shopId}&id=eq.${finishFaultEnv.payload.expenseId}&select=id`,
+    )
+  ).length,
+  1,
+);
+const deferredFaultEnv = envelope('expense.record', {
+  expenseId: randomUUID(),
+  categoryCode: 'other',
+  description: 'Deferred fault',
+  amountCents: '1',
+  paymentSource: 'till_cash',
+});
+const movementFault = await rpc(worker.token, 'cash_with_local_fault', {
+  p_envelope: deferredFaultEnv,
+  p_fault: 'after_movement',
+});
+assert.ok(movementFault.response.status >= 400, 'expense cash movement fault aborts request');
+await assertNoFinancialOperationEffects(
+  deferredFaultEnv,
+  { expenseId: deferredFaultEnv.payload.expenseId },
+  'expense after-movement fault',
+);
+const deferredFault = await rpc(worker.token, 'cash_with_local_fault', {
+  p_envelope: deferredFaultEnv,
+  p_fault: 'deferred',
+});
+assert.ok(
+  deferredFault.response.status >= 400,
+  'deferred cash invariant fault aborts expense transaction',
+);
+assert.equal(deferredFault.body.code, 'P0001');
+assert.match(deferredFault.body.message, /local deferred cash fault/);
+await assertNoFinancialOperationEffects(
+  deferredFaultEnv,
+  { expenseId: deferredFaultEnv.payload.expenseId },
+  'expense deferred fault',
+);
+assert.equal(
+  (
+    await rows(
+      worker.token,
+      'expenses',
+      `shop_id=eq.${shopId}&id=eq.${deferredFaultEnv.payload.expenseId}&select=id`,
+    )
+  ).length,
+  0,
+);
+assert.equal(
+  (await call(worker.token, 'expense_record', { p_envelope: deferredFaultEnv })).code,
+  'expense_recorded',
+  'same operation retries after deferred rollback',
+);
+assert.equal(
+  (await call(worker.token, 'expense_record', { p_envelope: deferredFaultEnv })).replayed,
+  true,
+);
+assert.equal(
+  (
+    await rows(
+      worker.token,
+      'expenses',
+      `shop_id=eq.${shopId}&id=eq.${deferredFaultEnv.payload.expenseId}&select=id`,
+    )
+  ).length,
+  1,
+);
+assert.equal(
+  (
+    await rows(
+      worker.token,
+      'cash_movements',
+      `shop_id=eq.${shopId}&operation_id=eq.${deferredFaultEnv.operationId}&select=id`,
+    )
+  ).length,
+  1,
+);
+const nonTillFaultEnv = envelope('expense.record', {
+  expenseId: randomUUID(),
+  categoryCode: 'utilities',
+  description: 'Non till path rollback',
+  amountCents: '80',
+  paymentSource: 'non_till',
+});
+const nonTillFault = await rpc(worker.token, 'cash_with_local_fault', {
+  p_envelope: nonTillFaultEnv,
+  p_fault: 'after_expense',
+});
+assert.ok(nonTillFault.response.status >= 400);
+await assertNoFinancialOperationEffects(
+  nonTillFaultEnv,
+  { expenseId: nonTillFaultEnv.payload.expenseId },
+  'non-till expense rollback',
+);
+assert.equal(
+  (await call(worker.token, 'expense_record', { p_envelope: nonTillFaultEnv })).code,
+  'expense_recorded',
+);
+assert.equal(
+  (
+    await rows(
+      worker.token,
+      'cash_movements',
+      `shop_id=eq.${shopId}&operation_id=eq.${nonTillFaultEnv.operationId}&select=id`,
+    )
+  ).length,
+  0,
+);
+assert.equal(
+  (await call(worker.token, 'expense_record', { p_envelope: nonTillFaultEnv })).replayed,
+  true,
+);
+const expenseReplayEnv = envelope('expense.record', {
+  expenseId: randomUUID(),
+  categoryCode: 'supplies',
+  description: 'Non-cash replay',
+  amountCents: '250',
+  paymentSource: 'non_till',
+});
+const expenseReplay = await Promise.all(
+  Array.from({ length: 10 }, () =>
+    rpc(worker.token, 'expense_record', { p_envelope: expenseReplayEnv }),
+  ),
+);
+for (const r of expenseReplay) assert.equal(r.response.status, 200, JSON.stringify(r.body));
+assert.equal(
+  (
+    await rows(
+      worker.token,
+      'expenses',
+      `shop_id=eq.${shopId}&id=eq.${expenseReplayEnv.payload.expenseId}&select=id`,
+    )
+  ).length,
+  1,
+);
+assert.equal(
+  (
+    await rows(
+      worker.token,
+      'cash_movements',
+      `shop_id=eq.${shopId}&operation_id=eq.${expenseReplayEnv.operationId}&select=id`,
+    )
+  ).length,
+  0,
+);
+const bankedOn = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Africa/Johannesburg',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+}).format(new Date());
+const firstDepositEnvelope = envelope('bank_deposit.record', {
+  depositId: randomUUID(),
+  amountCents: '60000',
+  bankedOn,
+});
+const depositFault = await rpc(worker.token, 'cash_with_local_fault', {
+  p_envelope: firstDepositEnvelope,
+  p_fault: 'unknown_unique',
+});
+assert.equal(
+  depositFault.response.status,
+  409,
+  'unknown deposit uniqueness remains a raw database error',
+);
+assert.equal(depositFault.body.code, '23505');
+const depositInsertFault = await rpc(worker.token, 'cash_with_local_fault', {
+  p_envelope: firstDepositEnvelope,
+  p_fault: 'after_deposit',
+});
+assert.ok(depositInsertFault.response.status >= 400, 'deposit insertion fault aborts request');
+await assertNoFinancialOperationEffects(
+  firstDepositEnvelope,
+  { depositId: firstDepositEnvelope.payload.depositId },
+  'deposit after-insert fault',
+);
+for (const fault of ['after_movement', 'finish_operation', 'deferred']) {
+  const failed = await rpc(worker.token, 'cash_with_local_fault', {
+    p_envelope: firstDepositEnvelope,
+    p_fault: fault,
+  });
+  assert.ok(failed.response.status >= 400, `deposit ${fault} fault aborts request`);
+  if (fault === 'deferred') {
+    assert.equal(failed.body.code, 'P0001');
+    assert.match(failed.body.message, /local deferred cash fault/);
+  }
+  await assertNoFinancialOperationEffects(
+    firstDepositEnvelope,
+    { depositId: firstDepositEnvelope.payload.depositId },
+    `deposit ${fault} fault`,
+  );
+  assert.equal(
+    (
+      await rows(
+        worker.token,
+        'bank_deposits',
+        `shop_id=eq.${shopId}&id=eq.${firstDepositEnvelope.payload.depositId}&select=id`,
+      )
+    ).length,
+    0,
+  );
+  assert.equal(
+    (
+      await rows(
+        worker.token,
+        'cash_movements',
+        `shop_id=eq.${shopId}&operation_id=eq.${firstDepositEnvelope.operationId}&select=id`,
+      )
+    ).length,
+    0,
+  );
+  assert.equal(
+    (
+      await rows(
+        worker.token,
+        'operations',
+        `shop_id=eq.${shopId}&operation_id=eq.${firstDepositEnvelope.operationId}&select=operation_id`,
+      )
+    ).length,
+    0,
+  );
+  assert.equal(
+    (
+      await serviceRows(
+        'operation_payloads',
+        `shop_id=eq.${shopId}&operation_id=eq.${firstDepositEnvelope.operationId}&select=operation_id`,
+      )
+    ).length,
+    0,
+  );
+}
+assert.equal(
+  (
+    await rows(
+      worker.token,
+      'bank_deposits',
+      `shop_id=eq.${shopId}&id=eq.${firstDepositEnvelope.payload.depositId}&select=id`,
+    )
+  ).length,
+  0,
+);
+const firstDeposit = await call(worker.token, 'bank_deposit_record', {
+  p_envelope: firstDepositEnvelope,
+});
+assert.equal(firstDeposit.state, 'accepted', JSON.stringify(firstDeposit));
+assert.equal(
+  (await call(worker.token, 'bank_deposit_record', { p_envelope: firstDepositEnvelope })).replayed,
+  true,
+);
+assert.equal(
+  (
+    await rows(
+      worker.token,
+      'bank_deposits',
+      `shop_id=eq.${shopId}&id=eq.${firstDepositEnvelope.payload.depositId}&select=id`,
+    )
+  ).length,
+  1,
+);
+assert.equal(
+  (
+    await rows(
+      worker.token,
+      'cash_movements',
+      `shop_id=eq.${shopId}&operation_id=eq.${firstDepositEnvelope.operationId}&select=id`,
+    )
+  ).length,
+  1,
+);
+const parallelDepositEnvelopes = [
+  envelope('bank_deposit.record', { depositId: randomUUID(), amountCents: '10000', bankedOn }),
+  envelope('bank_deposit.record', { depositId: randomUUID(), amountCents: '5000', bankedOn }),
+];
+const parallelDeposits = await Promise.all(
+  parallelDepositEnvelopes.map((p_envelope) =>
+    rpc(worker.token, 'bank_deposit_record', { p_envelope }),
+  ),
+);
+for (const r of parallelDeposits) {
+  assert.equal(r.response.status, 200, JSON.stringify(r.body));
+  assert.equal((Array.isArray(r.body) ? r.body[0] : r.body).state, 'accepted');
+}
+const depositReplayEnv = envelope('bank_deposit.record', {
+  depositId: randomUUID(),
+  amountCents: '100',
+  bankedOn,
+});
+const depositReplays = await Promise.all(
+  Array.from({ length: 10 }, () =>
+    rpc(worker.token, 'bank_deposit_record', { p_envelope: depositReplayEnv }),
+  ),
+);
+for (const r of depositReplays) assert.equal(r.response.status, 200, JSON.stringify(r.body));
+assert.equal(
+  (
+    await rows(
+      worker.token,
+      'bank_deposits',
+      `shop_id=eq.${shopId}&id=eq.${depositReplayEnv.payload.depositId}&select=id`,
+    )
+  ).length,
+  1,
+);
+assert.equal(
+  (
+    await rows(
+      worker.token,
+      'cash_movements',
+      `shop_id=eq.${shopId}&operation_id=eq.${depositReplayEnv.operationId}&select=id`,
+    )
+  ).length,
+  1,
+);
+const deposits = await rows(
+  owner.token,
+  'bank_deposit_view',
+  `shop_id=eq.${shopId}&select=amount_cents,available_before_cents,expected_deposit_cents,variance_cents&order=recorded_at.asc`,
+);
+const snapshots = deposits
+  .map((x) => BigInt(x.expected_deposit_cents))
+  .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+assert.equal(snapshots.length, 4);
+assert.equal(snapshots[0], 25249n);
+assert.equal(snapshots[2], 40249n);
+assert.equal(snapshots[3], 100249n);
+assert.ok(snapshots[1] === 30249n || snapshots[1] === 35249n);
+assert.equal(deposits[0].variance_cents, '-40249');
+await call(owner.token, 'begin_shop_closing', { p_session_id: sessionId });
+const blockedClose = await rpc(owner.token, 'close_shop_session', { p_session_id: sessionId });
+assert.notEqual(blockedClose.response.status, 200, 'cash controlled close is blocked before count');
+const countEnvelope = envelope('cash.count', { countId: randomUUID(), countedCents: '35149' });
+const countUnknownUnique = await rpc(worker.token, 'cash_with_local_fault', {
+  p_envelope: countEnvelope,
+  p_fault: 'unknown_unique',
+});
+assert.equal(countUnknownUnique.response.status, 409);
+assert.equal(countUnknownUnique.body.code, '23505');
+const countFault = await rpc(worker.token, 'cash_with_local_fault', {
+  p_envelope: countEnvelope,
+  p_fault: 'after_count',
+});
+assert.ok(countFault.response.status >= 400, 'count insertion fault aborts request');
+await assertNoFinancialOperationEffects(
+  countEnvelope,
+  { countId: countEnvelope.payload.countId },
+  'count after-insert fault',
+);
+for (const fault of ['finish_operation', 'deferred']) {
+  const failed = await rpc(worker.token, 'cash_with_local_fault', {
+    p_envelope: countEnvelope,
+    p_fault: fault,
+  });
+  assert.ok(failed.response.status >= 400, `count ${fault} fault aborts request`);
+  if (fault === 'deferred') {
+    assert.equal(failed.body.code, 'P0001');
+    assert.match(failed.body.message, /local deferred cash fault/);
+  }
+  await assertNoFinancialOperationEffects(
+    countEnvelope,
+    { countId: countEnvelope.payload.countId },
+    `count ${fault} fault`,
+  );
+  assert.equal(
+    (
+      await rows(
+        worker.token,
+        'cash_counts',
+        `shop_id=eq.${shopId}&id=eq.${countEnvelope.payload.countId}&select=id`,
+      )
+    ).length,
+    0,
+  );
+  assert.equal(
+    (
+      await rows(
+        worker.token,
+        'operations',
+        `shop_id=eq.${shopId}&operation_id=eq.${countEnvelope.operationId}&select=operation_id`,
+      )
+    ).length,
+    0,
+  );
+  assert.equal(
+    (
+      await serviceRows(
+        'operation_payloads',
+        `shop_id=eq.${shopId}&operation_id=eq.${countEnvelope.operationId}&select=operation_id`,
+      )
+    ).length,
+    0,
+  );
+}
+assert.equal(
+  (
+    await rows(
+      worker.token,
+      'cash_counts',
+      `shop_id=eq.${shopId}&id=eq.${countEnvelope.payload.countId}&select=id`,
+    )
+  ).length,
+  0,
+);
+const count = await call(worker.token, 'cash_count', { p_envelope: countEnvelope });
+assert.equal(count.state, 'accepted', JSON.stringify(count));
+assert.equal(count.code, 'cash_counted');
+assert.equal(
+  (await call(worker.token, 'cash_count', { p_envelope: countEnvelope })).replayed,
+  true,
+);
+const countReplays = await Promise.all(
+  Array.from({ length: 10 }, () => rpc(worker.token, 'cash_count', { p_envelope: countEnvelope })),
+);
+for (const replay of countReplays) {
+  assert.equal(replay.response.status, 200);
+  const result = Array.isArray(replay.body) ? replay.body[0] : replay.body;
+  assert.equal(result.state, 'accepted');
+  assert.equal(result.replayed, true);
+}
+assert.equal(
+  (
+    await rows(
+      owner.token,
+      'cash_counts',
+      `shop_id=eq.${shopId}&id=eq.${countEnvelope.payload.countId}&select=id`,
+    )
+  ).length,
+  1,
+  'count replay preserves exactly one immutable anchor',
+);
+const movements = await rows(
+  worker.token,
+  'cash_movements',
+  `shop_id=eq.${shopId}&select=movement_type,signed_delta_cents`,
+);
+assert.equal(movements.length, 12);
+assert.equal(
+  movements.reduce((s, x) => s + BigInt(x.signed_delta_cents), 0n),
+  -74851n,
+);
+const counts = await rows(
+  owner.token,
+  'cash_count_view',
+  `shop_id=eq.${shopId}&select=expected_cents,counted_cents,variance_cents,is_effective_tip`,
+);
+assert.deepEqual(counts, [
+  {
+    expected_cents: '40149',
+    counted_cents: '35149',
+    variance_cents: '-5000',
+    is_effective_tip: true,
+  },
+]);
+const closed = await call(owner.token, 'close_shop_session', { p_session_id: sessionId });
+assert.equal(closed.state, 'closed');
+
+// Use a second session to prove same-entity races and serialized count supersession.
+const nextSessionId = randomUUID();
+await call(owner.token, 'open_shop_session', { p_session_id: nextSessionId, p_shop_id: shopId });
+await call(owner.token, 'activate_shop_session', { p_session_id: nextSessionId });
+const saleBeforeClosingEnv = {
+  ...envelope(
+    'sale.create',
+    {
+      saleId: randomUUID(),
+      lines: [
+        {
+          lineId: randomUUID(),
+          productId: cardProduct,
+          pricingMode: 'entered_at_sale',
+          quantityThousandths: '1000',
+          unitPriceCents: '100',
+        },
+      ],
+      payments: [{ paymentId: randomUUID(), method: 'cash', amountCents: '100' }],
+    },
+    nextSessionId,
+  ),
+  payloadVersion: 2,
+};
+assert.equal(
+  (await call(worker.token, 'create_sale', { p_envelope: saleBeforeClosingEnv })).code,
+  'sale_recorded',
+);
+const sharedExpenseId = randomUUID();
+const sameExpenseOps = [
+  envelope(
+    'expense.record',
+    {
+      expenseId: sharedExpenseId,
+      categoryCode: 'supplies',
+      description: 'Expense ID race',
+      amountCents: '50',
+      paymentSource: 'till_cash',
+    },
+    nextSessionId,
+  ),
+  envelope(
+    'expense.record',
+    {
+      expenseId: sharedExpenseId,
+      categoryCode: 'supplies',
+      description: 'Expense ID race',
+      amountCents: '50',
+      paymentSource: 'till_cash',
+    },
+    nextSessionId,
+  ),
+];
+const sameExpenseResults = await Promise.all(
+  sameExpenseOps.map((p_envelope) => rpc(worker.token, 'expense_record', { p_envelope })),
+);
+for (const result of sameExpenseResults) assert.equal(result.response.status, 200);
+const expenseOutcomes = sameExpenseResults.map((r) => (Array.isArray(r.body) ? r.body[0] : r.body));
+assert.deepEqual(
+  expenseOutcomes.map((x) => [x.state, x.code]).sort((a, b) => a[0].localeCompare(b[0])),
+  [
+    ['accepted', 'expense_recorded'],
+    ['rejected', 'entity_id_conflict'],
+  ],
+);
+assert.equal(
+  (await rows(owner.token, 'expenses', `shop_id=eq.${shopId}&id=eq.${sharedExpenseId}&select=id`))
+    .length,
+  1,
+);
+const sharedDepositId = randomUUID();
+const sameDepositOps = [
+  envelope(
+    'bank_deposit.record',
+    { depositId: sharedDepositId, amountCents: '100', bankedOn },
+    nextSessionId,
+  ),
+  envelope(
+    'bank_deposit.record',
+    { depositId: sharedDepositId, amountCents: '100', bankedOn },
+    nextSessionId,
+  ),
+];
+const sameDepositResults = await Promise.all(
+  sameDepositOps.map((p_envelope) => rpc(worker.token, 'bank_deposit_record', { p_envelope })),
+);
+for (const result of sameDepositResults) assert.equal(result.response.status, 200);
+const depositOutcomes = sameDepositResults.map((r) => (Array.isArray(r.body) ? r.body[0] : r.body));
+assert.deepEqual(
+  depositOutcomes.map((x) => [x.state, x.code]).sort((a, b) => a[0].localeCompare(b[0])),
+  [
+    ['accepted', 'bank_deposit_recorded'],
+    ['rejected', 'entity_id_conflict'],
+  ],
+);
+assert.equal(
+  (
+    await rows(
+      owner.token,
+      'bank_deposits',
+      `shop_id=eq.${shopId}&id=eq.${sharedDepositId}&select=id`,
+    )
+  ).length,
+  1,
+);
+const policyV1BeforeChange = (
+  await rows(
+    owner.token,
+    'bank_deposit_view',
+    `shop_id=eq.${shopId}&id=eq.${sharedDepositId}&select=id,policy_id,petty_cash_target_cents,available_before_cents,expected_deposit_cents,amount_cents,variance_cents`,
+  )
+)[0];
+assert.equal(policyV1BeforeChange.policy_id, policyId);
+assert.equal(policyV1BeforeChange.petty_cash_target_cents, '15000');
+const nextPolicyId = randomUUID();
+await call(owner.token, 'set_cash_policy', {
+  p_shop_id: shopId,
+  p_policy_id: nextPolicyId,
+  p_petty_cash_target_cents: '20000',
+  p_banking_weekdays: [1, 4],
+});
+const policyV2DepositEnv = envelope(
+  'bank_deposit.record',
+  { depositId: randomUUID(), amountCents: '100', bankedOn },
+  nextSessionId,
+);
+assert.equal(
+  (await call(worker.token, 'bank_deposit_record', { p_envelope: policyV2DepositEnv })).code,
+  'bank_deposit_recorded',
+);
+const policySnapshots = await rows(
+  owner.token,
+  'bank_deposit_view',
+  `shop_id=eq.${shopId}&id=in.(${sharedDepositId},${policyV2DepositEnv.payload.depositId})&select=id,policy_id,petty_cash_target_cents,available_before_cents,expected_deposit_cents,variance_cents`,
+);
+assert.deepEqual(
+  policySnapshots
+    .map((x) => [x.id, x.petty_cash_target_cents])
+    .sort((a, b) => a[0].localeCompare(b[0])),
+  [
+    [sharedDepositId, '15000'],
+    [policyV2DepositEnv.payload.depositId, '20000'],
+  ].sort((a, b) => a[0].localeCompare(b[0])),
+  'deposit rows retain their policy snapshots across policy versions',
+);
+const retainedPolicyV1 = policySnapshots.find((x) => x.id === sharedDepositId);
+assert.deepEqual(
+  retainedPolicyV1,
+  {
+    id: sharedDepositId,
+    policy_id: policyV1BeforeChange.policy_id,
+    petty_cash_target_cents: policyV1BeforeChange.petty_cash_target_cents,
+    available_before_cents: policyV1BeforeChange.available_before_cents,
+    expected_deposit_cents: policyV1BeforeChange.expected_deposit_cents,
+    variance_cents: policyV1BeforeChange.variance_cents,
+  },
+  'policy v2 leaves policy v1 deposit target, expected amount and variance unchanged',
+);
+const policyV2Deposit = policySnapshots.find((x) => x.id === policyV2DepositEnv.payload.depositId);
+assert.equal(policyV2Deposit.policy_id, nextPolicyId);
+assert.equal(policyV2Deposit.petty_cash_target_cents, '20000');
+assert.equal(
+  BigInt(policyV2Deposit.expected_deposit_cents),
+  BigInt(policyV2Deposit.available_before_cents ?? '0') > 20000n
+    ? BigInt(policyV2Deposit.available_before_cents) - 20000n
+    : 0n,
+);
+const positionBeforeClose = await rows(
+  owner.token,
+  'cash_position_view',
+  `shop_id=eq.${shopId}&shop_session_id=eq.${nextSessionId}&select=expected_cash_cents,movement_net_cents,basis_cents,basis_source`,
+);
+await call(owner.token, 'begin_shop_closing', { p_session_id: nextSessionId });
+const lateSaleEnv = {
+  ...envelope(
+    'sale.create',
+    {
+      saleId: randomUUID(),
+      lines: [
+        {
+          lineId: randomUUID(),
+          productId: cardProduct,
+          pricingMode: 'entered_at_sale',
+          quantityThousandths: '1000',
+          unitPriceCents: '100',
+        },
+      ],
+      payments: [{ paymentId: randomUUID(), method: 'cash', amountCents: '100' }],
+    },
+    nextSessionId,
+  ),
+  payloadVersion: 2,
+};
+const lateSale = await call(worker.token, 'create_sale', { p_envelope: lateSaleEnv });
+assert.equal(lateSale.state, 'needs_attention');
+assert.equal(lateSale.code, 'session_not_active');
+assert.equal(
+  (
+    await rows(
+      owner.token,
+      'sales',
+      `shop_id=eq.${shopId}&operation_id=eq.${lateSaleEnv.operationId}&select=id`,
+    )
+  ).length,
+  0,
+);
+assert.equal(
+  (
+    await rows(
+      owner.token,
+      'sale_payments',
+      `shop_id=eq.${shopId}&operation_id=eq.${lateSaleEnv.operationId}&select=id`,
+    )
+  ).length,
+  0,
+);
+assert.equal(
+  (
+    await rows(
+      owner.token,
+      'cash_movements',
+      `shop_id=eq.${shopId}&operation_id=eq.${lateSaleEnv.operationId}&select=id`,
+    )
+  ).length,
+  0,
+);
+const movementsBeforeCountRaces = (
+  await rows(owner.token, 'cash_movements', `shop_id=eq.${shopId}&select=id`)
+).length;
+const sharedCountId = randomUUID();
+const countRaceOps = [
+  envelope('cash.count', { countId: sharedCountId, countedCents: '0' }, nextSessionId),
+  envelope('cash.count', { countId: sharedCountId, countedCents: '0' }, nextSessionId),
+];
+const countRaceResults = await Promise.all(
+  countRaceOps.map((p_envelope) => rpc(worker.token, 'cash_count', { p_envelope })),
+);
+for (const result of countRaceResults) assert.equal(result.response.status, 200);
+const countRaceOutcomes = countRaceResults.map((r) => (Array.isArray(r.body) ? r.body[0] : r.body));
+assert.deepEqual(
+  countRaceOutcomes.map((x) => [x.state, x.code]).sort((a, b) => a[0].localeCompare(b[0])),
+  [
+    ['accepted', 'cash_counted'],
+    ['rejected', 'entity_id_conflict'],
+  ],
+);
+const rootCount = (
+  await rows(owner.token, 'cash_counts', `shop_id=eq.${shopId}&id=eq.${sharedCountId}&select=id`)
+)[0];
+assert.ok(rootCount);
+const rootCountSnapshot = await rows(
+  owner.token,
+  'cash_count_view',
+  `shop_id=eq.${shopId}&id=eq.${sharedCountId}&select=expected_cents,movement_net_cents,basis_cents,basis_source`,
+);
+assert.deepEqual(
+  rootCountSnapshot.map((x) => [
+    x.expected_cents,
+    x.movement_net_cents,
+    x.basis_cents,
+    x.basis_source,
+  ]),
+  positionBeforeClose.map((x) => [
+    x.expected_cash_cents,
+    x.movement_net_cents,
+    x.basis_cents,
+    x.basis_source,
+  ]),
+  'expense, sale and deposits committed before count appear in its exact snapshot',
+);
+const recountIds = [randomUUID(), randomUUID()];
+const recountOps = recountIds.map((countId) =>
+  envelope(
+    'cash.count',
+    { countId, countedCents: '0', supersedesCountId: sharedCountId },
+    nextSessionId,
+  ),
+);
+const recountResults = await Promise.all(
+  recountOps.map((p_envelope) => rpc(worker.token, 'cash_count', { p_envelope })),
+);
+for (const result of recountResults) assert.equal(result.response.status, 200);
+const recountOutcomes = recountResults.map((r) => (Array.isArray(r.body) ? r.body[0] : r.body));
+const recountWinner = recountOutcomes.find((x) => x.state === 'accepted');
+const recountLoser = recountOutcomes.find((x) => x.state === 'rejected');
+assert.equal(recountWinner?.code, 'cash_counted');
+assert.equal(recountLoser?.code, 'count_supersession_invalid');
+const recounts = await rows(
+  owner.token,
+  'cash_counts',
+  `shop_id=eq.${shopId}&shop_session_id=eq.${nextSessionId}&select=id,supersedes_count_id&order=recorded_at.asc`,
+);
+assert.equal(recounts.length, 2, 'count ID race leaves one root and recount race one successor');
+assert.equal(recounts[1].supersedes_count_id, sharedCountId);
+assert.ok(
+  recountIds.includes(recounts[1].id),
+  'one concurrent recount becomes the effective successor',
+);
+assert.equal(
+  (await rows(owner.token, 'cash_movements', `shop_id=eq.${shopId}&select=id`)).length,
+  movementsBeforeCountRaces,
+  'count and recount remain zero-movement anchors',
+);
+const effectiveCounts = await rows(
+  owner.token,
+  'cash_count_view',
+  `shop_id=eq.${shopId}&shop_session_id=eq.${nextSessionId}&is_effective_tip=eq.true&select=id`,
+);
+assert.equal(effectiveCounts.length, 1);
+assert.ok(recountIds.includes(effectiveCounts[0].id));
+const lateExpenseEnv = envelope(
+  'expense.record',
+  {
+    expenseId: randomUUID(),
+    categoryCode: 'supplies',
+    description: 'After count',
+    amountCents: '50',
+    paymentSource: 'till_cash',
+  },
+  nextSessionId,
+);
+const lateExpense = await call(worker.token, 'expense_record', { p_envelope: lateExpenseEnv });
+assert.equal(lateExpense.state, 'needs_attention');
+assert.equal(lateExpense.code, 'session_cash_counted');
+assert.equal(
+  (
+    await rows(
+      owner.token,
+      'expenses',
+      `shop_id=eq.${shopId}&id=eq.${lateExpenseEnv.payload.expenseId}&select=id`,
+    )
+  ).length,
+  0,
+);
+const lateDepositEnv = envelope(
+  'bank_deposit.record',
+  {
+    depositId: randomUUID(),
+    amountCents: '50',
+    bankedOn,
+  },
+  nextSessionId,
+);
+const lateDeposit = await call(worker.token, 'bank_deposit_record', { p_envelope: lateDepositEnv });
+assert.equal(lateDeposit.state, 'needs_attention');
+assert.equal(lateDeposit.code, 'session_cash_counted');
+assert.equal(
+  (
+    await rows(
+      owner.token,
+      'bank_deposits',
+      `shop_id=eq.${shopId}&id=eq.${lateDepositEnv.payload.depositId}&select=id`,
+    )
+  ).length,
+  0,
+);
+await call(owner.token, 'close_shop_session', { p_session_id: nextSessionId });
+const closedLateSaleEnvelope = {
+  ...envelope(
+    'sale.create',
+    {
+      saleId: randomUUID(),
+      lines: [
+        {
+          lineId: randomUUID(),
+          productId: cardProduct,
+          pricingMode: 'entered_at_sale',
+          quantityThousandths: '1000',
+          unitPriceCents: '100',
+        },
+      ],
+      payments: [{ paymentId: randomUUID(), method: 'cash', amountCents: '100' }],
+    },
+    nextSessionId,
+  ),
+  payloadVersion: 2,
+};
+const closedLateSale = await call(worker.token, 'create_sale', {
+  p_envelope: closedLateSaleEnvelope,
+});
+assert.equal(closedLateSale.state, 'needs_attention');
+assert.equal(closedLateSale.code, 'session_not_active');
+const closedLateSaleReplay = await call(worker.token, 'create_sale', {
+  p_envelope: closedLateSaleEnvelope,
+});
+assert.equal(closedLateSaleReplay.replayed, true);
+assert.equal(closedLateSaleReplay.state, closedLateSale.state);
+assert.equal(closedLateSaleReplay.code, closedLateSale.code);
+for (const [table, query] of [
+  ['sales', `shop_id=eq.${shopId}&operation_id=eq.${closedLateSaleEnvelope.operationId}&select=id`],
+  [
+    'sale_lines',
+    `shop_id=eq.${shopId}&sale_id=eq.${closedLateSaleEnvelope.payload.saleId}&select=id`,
+  ],
+  [
+    'sale_payments',
+    `shop_id=eq.${shopId}&operation_id=eq.${closedLateSaleEnvelope.operationId}&select=id`,
+  ],
+  [
+    'inventory_movements',
+    `shop_id=eq.${shopId}&operation_id=eq.${closedLateSaleEnvelope.operationId}&select=id`,
+  ],
+  [
+    'cash_movements',
+    `shop_id=eq.${shopId}&operation_id=eq.${closedLateSaleEnvelope.operationId}&select=id`,
+  ],
+])
+  assert.equal(
+    (await rows(owner.token, table, query)).length,
+    0,
+    `closed late sale leaves no ${table}`,
+  );
+const thirdSessionId = randomUUID();
+await call(owner.token, 'open_shop_session', { p_session_id: thirdSessionId, p_shop_id: shopId });
+const priorCountBasis = await rows(
+  owner.token,
+  'cash_position_view',
+  `shop_id=eq.${shopId}&shop_session_id=eq.${thirdSessionId}&select=basis_cents,basis_source`,
+);
+assert.deepEqual(priorCountBasis, [{ basis_cents: '0', basis_source: 'prior_count' }]);
+await call(owner.token, 'activate_shop_session', { p_session_id: thirdSessionId });
+const excessiveDepositEnv = envelope(
+  'bank_deposit.record',
+  {
+    depositId: randomUUID(),
+    amountCents: '100',
+    bankedOn,
+  },
+  thirdSessionId,
+);
+assert.equal(
+  (await call(worker.token, 'bank_deposit_record', { p_envelope: excessiveDepositEnv })).code,
+  'bank_deposit_recorded',
+);
+const excessiveDepositView = await rows(
+  owner.token,
+  'bank_deposit_view',
+  `shop_id=eq.${shopId}&id=eq.${excessiveDepositEnv.payload.depositId}&select=available_before_cents,expected_deposit_cents,amount_cents,exceeds_available`,
+);
+assert.deepEqual(excessiveDepositView, [
+  {
+    available_before_cents: '0',
+    expected_deposit_cents: '0',
+    amount_cents: '100',
+    exceeds_available: true,
+  },
+]);
+const underflowExpenseEnv = envelope(
+  'expense.record',
+  {
+    expenseId: randomUUID(),
+    categoryCode: 'utilities',
+    description: 'Cash underflow',
+    amountCents: '50',
+    paymentSource: 'till_cash',
+  },
+  thirdSessionId,
+);
+assert.equal(
+  (await call(worker.token, 'expense_record', { p_envelope: underflowExpenseEnv })).code,
+  'expense_recorded',
+);
+const negativePosition = await rows(
+  owner.token,
+  'cash_position_view',
+  `shop_id=eq.${shopId}&shop_session_id=eq.${thirdSessionId}&select=expected_cash_cents,is_negative`,
+);
+assert.deepEqual(negativePosition, [{ expected_cash_cents: '-150', is_negative: true }]);
+await call(owner.token, 'begin_shop_closing', { p_session_id: thirdSessionId });
+const attemptOneCount = envelope(
+  'cash.count',
+  { countId: randomUUID(), countedCents: '0' },
+  thirdSessionId,
+);
+assert.equal(
+  (await call(worker.token, 'cash_count', { p_envelope: attemptOneCount })).code,
+  'cash_counted',
+);
+await call(owner.token, 'resume_shop_trading', { p_session_id: thirdSessionId });
+await call(owner.token, 'begin_shop_closing', { p_session_id: thirdSessionId });
+const attemptOneView = await rows(
+  owner.token,
+  'cash_count_view',
+  `shop_id=eq.${shopId}&shop_session_id=eq.${thirdSessionId}&select=is_current_attempt`,
+);
+assert.deepEqual(attemptOneView, [{ is_current_attempt: false }]);
+const closeWithoutAttemptTwoCount = await rpc(owner.token, 'close_shop_session', {
+  p_session_id: thirdSessionId,
+});
+assert.notEqual(closeWithoutAttemptTwoCount.response.status, 200);
+const attemptTwoCount = envelope(
+  'cash.count',
+  { countId: randomUUID(), countedCents: '0' },
+  thirdSessionId,
+);
+assert.equal(
+  (await call(worker.token, 'cash_count', { p_envelope: attemptTwoCount })).code,
+  'cash_counted',
+);
+const attemptTwoView = await rows(
+  owner.token,
+  'cash_count_view',
+  `shop_id=eq.${shopId}&shop_session_id=eq.${thirdSessionId}&select=is_current_attempt,is_effective_tip&order=recorded_at.asc`,
+);
+assert.deepEqual(attemptTwoView, [
+  { is_current_attempt: false, is_effective_tip: true },
+  { is_current_attempt: true, is_effective_tip: true },
+]);
+await call(owner.token, 'close_shop_session', { p_session_id: thirdSessionId });
+
+// Isolated sequential partial deposits: the second snapshot must observe the first actual outflow.
+const partialShopId = randomUUID();
+const partialSessionId = randomUUID();
+assert.equal(
+  (await admin('/rest/v1/shops', 'POST', { id: partialShopId, name: 'Synthetic partial deposits' }))
+    .response.status,
+  201,
+);
+for (const [u, role] of [
+  [owner, 'owner'],
+  [worker, 'worker'],
+])
+  assert.equal(
+    (
+      await admin('/rest/v1/shop_memberships', 'POST', {
+        shop_id: partialShopId,
+        user_id: u.id,
+        role,
+      })
+    ).response.status,
+    201,
+  );
+await call(owner.token, 'open_shop_session', {
+  p_session_id: partialSessionId,
+  p_shop_id: partialShopId,
+});
+await call(owner.token, 'set_cash_policy', {
+  p_shop_id: partialShopId,
+  p_policy_id: randomUUID(),
+  p_petty_cash_target_cents: '15000',
+  p_banking_weekdays: [3, 6],
+});
+await call(owner.token, 'record_opening_cash_float', {
+  p_shop_id: partialShopId,
+  p_float_id: randomUUID(),
+  p_shop_session_id: partialSessionId,
+  p_amount_cents: '115000',
+});
+await call(owner.token, 'activate_shop_session', { p_session_id: partialSessionId });
+const partialEnvelope = (amountCents) => ({
+  ...envelope(
+    'bank_deposit.record',
+    { depositId: randomUUID(), amountCents, bankedOn },
+    partialSessionId,
+  ),
+  shopId: partialShopId,
+});
+const partialOne = partialEnvelope('60000');
+assert.equal(
+  (await call(worker.token, 'bank_deposit_record', { p_envelope: partialOne })).code,
+  'bank_deposit_recorded',
+);
+const partialOneView = (
+  await rows(
+    owner.token,
+    'bank_deposit_view',
+    `shop_id=eq.${partialShopId}&id=eq.${partialOne.payload.depositId}&select=available_before_cents,petty_cash_target_cents,expected_deposit_cents,amount_cents,variance_cents`,
+  )
+)[0];
+assert.deepEqual(partialOneView, {
+  available_before_cents: '115000',
+  petty_cash_target_cents: '15000',
+  expected_deposit_cents: '100000',
+  amount_cents: '60000',
+  variance_cents: '-40000',
+});
+const partialTwo = partialEnvelope('20000');
+assert.equal(
+  (await call(worker.token, 'bank_deposit_record', { p_envelope: partialTwo })).code,
+  'bank_deposit_recorded',
+);
+const partialTwoView = (
+  await rows(
+    owner.token,
+    'bank_deposit_view',
+    `shop_id=eq.${partialShopId}&id=eq.${partialTwo.payload.depositId}&select=available_before_cents,petty_cash_target_cents,expected_deposit_cents,amount_cents,variance_cents`,
+  )
+)[0];
+assert.deepEqual(partialTwoView, {
+  available_before_cents: '55000',
+  petty_cash_target_cents: '15000',
+  expected_deposit_cents: '40000',
+  amount_cents: '20000',
+  variance_cents: '-20000',
+});
+const partialMoves = await rows(
+  owner.token,
+  'cash_movements',
+  `shop_id=eq.${partialShopId}&shop_session_id=eq.${partialSessionId}&select=signed_delta_cents`,
+);
+assert.deepEqual(partialMoves.map((m) => m.signed_delta_cents).sort(), ['-60000', '-20000'].sort());
+assert.deepEqual(
+  await rows(
+    owner.token,
+    'cash_position_view',
+    `shop_id=eq.${partialShopId}&shop_session_id=eq.${partialSessionId}&select=expected_cash_cents`,
+  ),
+  [{ expected_cash_cents: '35000' }],
+);
+
+const largeMoneyEnvelope = envelope(
+  'expense.record',
+  {
+    expenseId: randomUUID(),
+    categoryCode: 'other',
+    description: 'Exact bigint wire probe',
+    amountCents: '9007199254740993',
+    paymentSource: 'non_till',
+  },
+  randomUUID(),
+);
+await call(owner.token, 'open_shop_session', {
+  p_session_id: largeMoneyEnvelope.shopSessionId,
+  p_shop_id: shopId,
+});
+await call(owner.token, 'activate_shop_session', {
+  p_session_id: largeMoneyEnvelope.shopSessionId,
+});
+assert.equal(
+  (await call(worker.token, 'expense_record', { p_envelope: largeMoneyEnvelope })).code,
+  'expense_recorded',
+);
+const largeWire = await rows(
+  owner.token,
+  'expenses',
+  `shop_id=eq.${shopId}&id=eq.${largeMoneyEnvelope.payload.expenseId}&select=id,amount_cents`,
+);
+assert.deepEqual(largeWire, [
+  { id: largeMoneyEnvelope.payload.expenseId, amount_cents: '9007199254740993' },
+]);
+assert.equal(typeof largeWire[0].amount_cents, 'string');
+const bigintMaxEnvelope = envelope(
+  'expense.record',
+  {
+    expenseId: randomUUID(),
+    categoryCode: 'other',
+    description: 'Bigint upper boundary',
+    amountCents: '9223372036854775807',
+    paymentSource: 'non_till',
+  },
+  largeMoneyEnvelope.shopSessionId,
+);
+assert.equal(
+  (await call(worker.token, 'expense_record', { p_envelope: bigintMaxEnvelope })).code,
+  'expense_recorded',
+);
+assert.deepEqual(
+  await rows(
+    owner.token,
+    'expenses',
+    `shop_id=eq.${shopId}&id=eq.${bigintMaxEnvelope.payload.expenseId}&select=amount_cents`,
+  ),
+  [{ amount_cents: '9223372036854775807' }],
+);
+const zeroExpense = envelope(
+  'expense.record',
+  {
+    expenseId: randomUUID(),
+    categoryCode: 'other',
+    description: 'Zero is invalid',
+    amountCents: '0',
+    paymentSource: 'non_till',
+  },
+  largeMoneyEnvelope.shopSessionId,
+);
+assert.equal(
+  (await call(worker.token, 'expense_record', { p_envelope: zeroExpense })).code,
+  'invalid_payload',
+);
+const zeroDeposit = envelope(
+  'bank_deposit.record',
+  { depositId: randomUUID(), amountCents: '0', bankedOn },
+  largeMoneyEnvelope.shopSessionId,
+);
+assert.equal(
+  (await call(worker.token, 'bank_deposit_record', { p_envelope: zeroDeposit })).code,
+  'invalid_payload',
+);
+const overRangeExpense = envelope(
+  'expense.record',
+  {
+    expenseId: randomUUID(),
+    categoryCode: 'other',
+    description: 'Above bigint maximum',
+    amountCents: '9223372036854775808',
+    paymentSource: 'non_till',
+  },
+  largeMoneyEnvelope.shopSessionId,
+);
+assert.equal(
+  (await call(worker.token, 'expense_record', { p_envelope: overRangeExpense })).code,
+  'invalid_payload',
+);
+assert.equal(
+  (
+    await rows(
+      owner.token,
+      'expenses',
+      `shop_id=eq.${shopId}&id=eq.${overRangeExpense.payload.expenseId}&select=id`,
+    )
+  ).length,
+  0,
+);
+const underRangeExpense = envelope(
+  'expense.record',
+  {
+    expenseId: randomUUID(),
+    categoryCode: 'other',
+    description: 'Below bigint minimum',
+    amountCents: '-9223372036854775809',
+    paymentSource: 'till_cash',
+  },
+  largeMoneyEnvelope.shopSessionId,
+);
+assert.equal(
+  (await call(worker.token, 'expense_record', { p_envelope: underRangeExpense })).code,
+  'invalid_payload',
+);
+assert.equal(
+  (
+    await rows(
+      owner.token,
+      'expenses',
+      `shop_id=eq.${shopId}&id=eq.${underRangeExpense.payload.expenseId}&select=id`,
+    )
+  ).length,
+  0,
+);
+
+async function exactMoneyShop(label, openingCents, pettyTargetCents, cashControl = true) {
+  const id = randomUUID();
+  const session = randomUUID();
+  assert.equal((await admin('/rest/v1/shops', 'POST', { id, name: label })).response.status, 201);
+  for (const [member, role] of [
+    [owner, 'owner'],
+    [worker, 'worker'],
+  ])
+    assert.equal(
+      (await admin('/rest/v1/shop_memberships', 'POST', { shop_id: id, user_id: member.id, role }))
+        .response.status,
+      201,
+    );
+  await call(owner.token, 'open_shop_session', { p_session_id: session, p_shop_id: id });
+  if (cashControl) {
+    await call(owner.token, 'set_cash_policy', {
+      p_shop_id: id,
+      p_policy_id: randomUUID(),
+      p_petty_cash_target_cents: pettyTargetCents,
+      p_banking_weekdays: [3, 6],
+    });
+    const floatResult = await call(owner.token, 'record_opening_cash_float', {
+      p_shop_id: id,
+      p_float_id: randomUUID(),
+      p_shop_session_id: session,
+      p_amount_cents: openingCents,
+    });
+    assert.equal(floatResult.amount_cents, String(openingCents));
+  }
+  await call(owner.token, 'activate_shop_session', { p_session_id: session });
+  const productId = randomUUID();
+  await call(owner.token, 'create_product', {
+    p_product_id: productId,
+    p_shop_id: id,
+    p_name: `${label} service`,
+    p_kind: 'digital_service',
+    p_unit_code: 'each',
+    p_pricing_mode: 'entered_at_sale',
+    p_price_id: null,
+    p_price_cents: null,
+  });
+  let localSequence = 0;
+  const makeOperation = (type, payload, payloadVersion = 1) => ({
+    ...envelope(type, payload, session),
+    shopId: id,
+    actorId: worker.id,
+    localSequence: ++localSequence,
+    payloadVersion,
+  });
+  return { id, session, productId, makeOperation };
+}
+const exactShop = await exactMoneyShop(
+  'Synthetic exact cash arithmetic',
+  '9007199254740993',
+  '15000',
+);
+const exactSale = exactShop.makeOperation(
+  'sale.create',
+  {
+    saleId: randomUUID(),
+    lines: [
+      {
+        lineId: randomUUID(),
+        productId: exactShop.productId,
+        pricingMode: 'entered_at_sale',
+        quantityThousandths: '1000',
+        unitPriceCents: '50000',
+      },
+    ],
+    payments: [{ paymentId: randomUUID(), method: 'cash', amountCents: '50000' }],
+  },
+  2,
+);
+assert.equal(
+  (await call(worker.token, 'create_sale', { p_envelope: exactSale })).code,
+  'sale_recorded',
+);
+const exactTillExpense = exactShop.makeOperation('expense.record', {
+  expenseId: randomUUID(),
+  categoryCode: 'supplies',
+  description: 'Exact cash arithmetic',
+  amountCents: '1234',
+  paymentSource: 'till_cash',
+});
+assert.equal(
+  (await call(worker.token, 'expense_record', { p_envelope: exactTillExpense })).code,
+  'expense_recorded',
+);
+const exactBeforeDeposit = (
+  await rows(
+    owner.token,
+    'cash_position_view',
+    `shop_id=eq.${exactShop.id}&shop_session_id=eq.${exactShop.session}&select=expected_cash_cents`,
+  )
+)[0];
+assert.equal(
+  exactBeforeDeposit.expected_cash_cents,
+  (9007199254740993n + 50000n - 1234n).toString(),
+);
+const exactDeposit = exactShop.makeOperation('bank_deposit.record', {
+  depositId: randomUUID(),
+  amountCents: '3000',
+  bankedOn,
+});
+assert.equal(
+  (await call(worker.token, 'bank_deposit_record', { p_envelope: exactDeposit })).code,
+  'bank_deposit_recorded',
+);
+const exactDepositSnapshot = (
+  await rows(
+    owner.token,
+    'bank_deposits',
+    `shop_id=eq.${exactShop.id}&id=eq.${exactDeposit.payload.depositId}&select=available_before_cents,expected_deposit_cents,amount_cents,variance_cents`,
+  )
+)[0];
+assert.deepEqual(exactDepositSnapshot, {
+  available_before_cents: (9007199254740993n + 50000n - 1234n).toString(),
+  expected_deposit_cents: (9007199254740993n + 50000n - 1234n - 15000n).toString(),
+  amount_cents: '3000',
+  variance_cents: (3000n - (9007199254740993n + 50000n - 1234n - 15000n)).toString(),
+});
+await call(owner.token, 'begin_shop_closing', { p_session_id: exactShop.session });
+const exactZeroCount = exactShop.makeOperation('cash.count', {
+  countId: randomUUID(),
+  countedCents: '0',
+});
+assert.equal(
+  (await call(worker.token, 'cash_count', { p_envelope: exactZeroCount })).code,
+  'cash_counted',
+);
+const exactCountRow = (
+  await rows(
+    owner.token,
+    'cash_counts',
+    `shop_id=eq.${exactShop.id}&id=eq.${exactZeroCount.payload.countId}&select=expected_cents,counted_cents,variance_cents`,
+  )
+)[0];
+assert.deepEqual(exactCountRow, {
+  expected_cents: (9007199254740993n + 50000n - 1234n - 3000n).toString(),
+  counted_cents: '0',
+  variance_cents: (-(9007199254740993n + 50000n - 1234n - 3000n)).toString(),
+});
+assert.equal(
+  (
+    await rows(
+      owner.token,
+      'cash_movements',
+      `shop_id=eq.${exactShop.id}&operation_id=eq.${exactZeroCount.operationId}&select=id`,
+    )
+  ).length,
+  0,
+);
+const nearMaxBasis = 9223372036854675807n;
+const nearMaxShop = await exactMoneyShop(
+  'Synthetic near bigint maximum',
+  nearMaxBasis.toString(),
+  '0',
+);
+const nearMaxSale = nearMaxShop.makeOperation(
+  'sale.create',
+  {
+    saleId: randomUUID(),
+    lines: [
+      {
+        lineId: randomUUID(),
+        productId: nearMaxShop.productId,
+        pricingMode: 'entered_at_sale',
+        quantityThousandths: '1000',
+        unitPriceCents: '50000',
+      },
+    ],
+    payments: [{ paymentId: randomUUID(), method: 'cash', amountCents: '50000' }],
+  },
+  2,
+);
+assert.equal(
+  (await call(worker.token, 'create_sale', { p_envelope: nearMaxSale })).code,
+  'sale_recorded',
+);
+const nearMaxExpense = nearMaxShop.makeOperation('expense.record', {
+  expenseId: randomUUID(),
+  categoryCode: 'supplies',
+  description: 'Near maximum expense',
+  amountCents: '25000',
+  paymentSource: 'till_cash',
+});
+assert.equal(
+  (await call(worker.token, 'expense_record', { p_envelope: nearMaxExpense })).code,
+  'expense_recorded',
+);
+const nearMaxAvailable = 9223372036854775807n - 75000n;
+const nearMaxDeposit = nearMaxShop.makeOperation('bank_deposit.record', {
+  depositId: randomUUID(),
+  amountCents: '1000',
+  bankedOn,
+});
+assert.equal(
+  (await call(worker.token, 'bank_deposit_record', { p_envelope: nearMaxDeposit })).code,
+  'bank_deposit_recorded',
+);
+const nearMaxSnapshot = (
+  await rows(
+    owner.token,
+    'bank_deposits',
+    `shop_id=eq.${nearMaxShop.id}&id=eq.${nearMaxDeposit.payload.depositId}&select=available_before_cents,expected_deposit_cents,amount_cents,variance_cents`,
+  )
+)[0];
+assert.deepEqual(nearMaxSnapshot, {
+  available_before_cents: nearMaxAvailable.toString(),
+  expected_deposit_cents: nearMaxAvailable.toString(),
+  amount_cents: '1000',
+  variance_cents: (1000n - nearMaxAvailable).toString(),
+});
+const nearMaxExpected = (
+  await rows(
+    owner.token,
+    'cash_position_view',
+    `shop_id=eq.${nearMaxShop.id}&shop_session_id=eq.${nearMaxShop.session}&select=expected_cash_cents`,
+  )
+)[0].expected_cash_cents;
+assert.equal(nearMaxExpected, (nearMaxAvailable - 1000n).toString());
+await call(owner.token, 'begin_shop_closing', { p_session_id: nearMaxShop.session });
+const nearMaxCount = nearMaxShop.makeOperation('cash.count', {
+  countId: randomUUID(),
+  countedCents: '0',
+});
+assert.equal(
+  (await call(worker.token, 'cash_count', { p_envelope: nearMaxCount })).code,
+  'cash_counted',
+);
+const nearMaxCountRow = (
+  await rows(
+    owner.token,
+    'cash_counts',
+    `shop_id=eq.${nearMaxShop.id}&id=eq.${nearMaxCount.payload.countId}&select=expected_cents,counted_cents,variance_cents`,
+  )
+)[0];
+assert.deepEqual(nearMaxCountRow, {
+  expected_cents: nearMaxExpected,
+  counted_cents: '0',
+  variance_cents: (-BigInt(nearMaxExpected)).toString(),
+});
+const bigConfigValue = '9007199254740993';
+const bigConfigShop = await exactMoneyShop(
+  'Synthetic exact config RPC inputs',
+  bigConfigValue,
+  bigConfigValue,
+);
+assert.equal(
+  (
+    await rows(
+      owner.token,
+      'cash_opening_float_view',
+      `shop_id=eq.${bigConfigShop.id}&shop_session_id=eq.${bigConfigShop.session}&select=amount_cents`,
+    )
+  )[0].amount_cents,
+  bigConfigValue,
+  'opening-float RPC receives and stores above-safe-integer decimal text exactly',
+);
+assert.equal(
+  (
+    await rows(
+      owner.token,
+      'cash_policy_view',
+      `shop_id=eq.${bigConfigShop.id}&select=petty_cash_target_cents`,
+    )
+  )[0].petty_cash_target_cents,
+  bigConfigValue,
+  'cash-policy RPC receives and stores above-safe-integer decimal text exactly',
+);
+const overRangePolicy = await rpc(owner.token, 'set_cash_policy', {
+  p_shop_id: bigConfigShop.id,
+  p_policy_id: randomUUID(),
+  p_petty_cash_target_cents: '9223372036854775808',
+  p_banking_weekdays: [3],
+});
+assert.equal(overRangePolicy.response.status, 400);
+assert.equal(overRangePolicy.body.code, '22003');
+const overRangeFloat = await rpc(owner.token, 'record_opening_cash_float', {
+  p_shop_id: bigConfigShop.id,
+  p_float_id: randomUUID(),
+  p_shop_session_id: bigConfigShop.session,
+  p_amount_cents: '9223372036854775808',
+});
+assert.equal(overRangeFloat.response.status, 400);
+assert.equal(overRangeFloat.body.code, '22003');
+const negativeShop = await exactMoneyShop('Synthetic large negative cash', '1000', '0');
+const largeNegativeExpense = negativeShop.makeOperation('expense.record', {
+  expenseId: randomUUID(),
+  categoryCode: 'other',
+  description: 'Large negative expected cash',
+  amountCents: '9007199254740993',
+  paymentSource: 'till_cash',
+});
+assert.equal(
+  (await call(worker.token, 'expense_record', { p_envelope: largeNegativeExpense })).code,
+  'expense_recorded',
+);
+const largeNegativeExpected = (
+  await rows(
+    owner.token,
+    'cash_position_view',
+    `shop_id=eq.${negativeShop.id}&shop_session_id=eq.${negativeShop.session}&select=expected_cash_cents`,
+  )
+)[0].expected_cash_cents;
+assert.equal(largeNegativeExpected, (1000n - 9007199254740993n).toString());
+assert.equal(typeof largeNegativeExpected, 'string');
+const noBasisOverflowShop = await exactMoneyShop('Synthetic no-basis overflow', '0', '0', false);
+const noBasisFirstExpense = noBasisOverflowShop.makeOperation('expense.record', {
+  expenseId: randomUUID(),
+  categoryCode: 'supplies',
+  description: 'No-basis first large outflow',
+  amountCents: '5000000000000000000',
+  paymentSource: 'till_cash',
+});
+assert.equal(
+  (await call(worker.token, 'expense_record', { p_envelope: noBasisFirstExpense })).code,
+  'expense_recorded',
+);
+const noBasisSecondExpense = noBasisOverflowShop.makeOperation('expense.record', {
+  expenseId: randomUUID(),
+  categoryCode: 'supplies',
+  description: 'No-basis overflowing outflow',
+  amountCents: '5000000000000000000',
+  paymentSource: 'till_cash',
+});
+const noBasisSecondResult = await call(worker.token, 'expense_record', {
+  p_envelope: noBasisSecondExpense,
+});
+assert.deepEqual(
+  [noBasisSecondResult.state, noBasisSecondResult.code],
+  ['rejected', 'amount_out_of_range'],
+);
+assert.deepEqual(
+  (
+    await rows(
+      owner.token,
+      'cash_position_view',
+      `shop_id=eq.${noBasisOverflowShop.id}&shop_session_id=eq.${noBasisOverflowShop.session}&select=basis_cents,basis_source,movement_net_cents`,
+    )
+  )[0],
+  { basis_cents: null, basis_source: 'no_basis', movement_net_cents: '-5000000000000000000' },
+);
+assert.equal(
+  (
+    await rows(
+      owner.token,
+      'expense_view',
+      `shop_id=eq.${noBasisOverflowShop.id}&operation_id=eq.${noBasisSecondExpense.operationId}&select=id`,
+    )
+  ).length,
+  0,
+  'no-basis overflow rejection leaves no expense fact',
+);
+const movementNetExpenseShop = await exactMoneyShop(
+  'Synthetic movement net underflow protection',
+  '9223372036854775807',
+  '0',
+);
+const movementNetExpenseA = movementNetExpenseShop.makeOperation('expense.record', {
+  expenseId: randomUUID(),
+  categoryCode: 'supplies',
+  description: 'First large outflow with near maximum basis',
+  amountCents: '9000000000000000000',
+  paymentSource: 'till_cash',
+});
+assert.equal(
+  (await call(worker.token, 'expense_record', { p_envelope: movementNetExpenseA })).code,
+  'expense_recorded',
+);
+const movementNetExpenseB = movementNetExpenseShop.makeOperation('expense.record', {
+  expenseId: randomUUID(),
+  categoryCode: 'supplies',
+  description: 'Second outflow would underflow movement net',
+  amountCents: '9000000000000000000',
+  paymentSource: 'till_cash',
+});
+const movementNetExpenseFailure = await call(worker.token, 'expense_record', {
+  p_envelope: movementNetExpenseB,
+});
+assert.deepEqual(
+  [movementNetExpenseFailure.state, movementNetExpenseFailure.code],
+  ['rejected', 'amount_out_of_range'],
+  'movement-net underflow rejects even though basis plus proposed net fits bigint',
+);
+const movementNetExpenseReplay = await call(worker.token, 'expense_record', {
+  p_envelope: movementNetExpenseB,
+});
+assert.equal(movementNetExpenseReplay.replayed, true);
+assert.deepEqual(
+  Object.fromEntries(
+    Object.entries(movementNetExpenseReplay).filter(([key]) => key !== 'replayed'),
+  ),
+  Object.fromEntries(
+    Object.entries(movementNetExpenseFailure).filter(([key]) => key !== 'replayed'),
+  ),
+  'movement-net rejection replays the same stored terminal fields',
+);
+assert.equal(
+  (
+    await rows(
+      owner.token,
+      'expense_view',
+      `shop_id=eq.${movementNetExpenseShop.id}&id=eq.${movementNetExpenseB.payload.expenseId}&select=id`,
+    )
+  ).length,
+  0,
+  'movement-net rejected expense leaves no source fact',
+);
+assert.equal(
+  (
+    await rows(
+      owner.token,
+      'cash_movement_view',
+      `shop_id=eq.${movementNetExpenseShop.id}&operation_id=eq.${movementNetExpenseB.operationId}&select=id`,
+    )
+  ).length,
+  0,
+  'movement-net rejected expense leaves no cash movement',
+);
+const movementNetBeforeCount = (
+  await rows(
+    owner.token,
+    'cash_position_view',
+    `shop_id=eq.${movementNetExpenseShop.id}&shop_session_id=eq.${movementNetExpenseShop.session}&select=basis_cents,movement_net_cents,expected_cash_cents`,
+  )
+)[0];
+assert.deepEqual(movementNetBeforeCount, {
+  basis_cents: '9223372036854775807',
+  movement_net_cents: '-9000000000000000000',
+  expected_cash_cents: '223372036854775807',
+});
+await call(owner.token, 'begin_shop_closing', {
+  p_session_id: movementNetExpenseShop.session,
+});
+const movementNetExpenseCount = movementNetExpenseShop.makeOperation('cash.count', {
+  countId: randomUUID(),
+  countedCents: '0',
+});
+assert.equal(
+  (await call(worker.token, 'cash_count', { p_envelope: movementNetExpenseCount })).code,
+  'cash_counted',
+  'a rejected net-overflow expense does not make the session impossible to count',
+);
+
+const movementNetDepositShop = await exactMoneyShop(
+  'Synthetic deposit movement net underflow protection',
+  '9223372036854775807',
+  '0',
+);
+const movementNetDepositExpense = movementNetDepositShop.makeOperation('expense.record', {
+  expenseId: randomUUID(),
+  categoryCode: 'supplies',
+  description: 'Creates a negative movement net while basis offsets projected cash',
+  amountCents: '9000000000000000000',
+  paymentSource: 'till_cash',
+});
+assert.equal(
+  (await call(worker.token, 'expense_record', { p_envelope: movementNetDepositExpense })).code,
+  'expense_recorded',
+);
+const movementNetDeposit = movementNetDepositShop.makeOperation('bank_deposit.record', {
+  depositId: randomUUID(),
+  amountCents: '9000000000000000000',
+  bankedOn,
+});
+const movementNetDepositFailure = await call(worker.token, 'bank_deposit_record', {
+  p_envelope: movementNetDeposit,
+});
+assert.deepEqual(
+  [movementNetDepositFailure.state, movementNetDepositFailure.code],
+  ['rejected', 'amount_out_of_range'],
+  'deposit movement-net underflow rejects despite an in-range projected cash result',
+);
+assert.equal(
+  (
+    await rows(
+      owner.token,
+      'bank_deposit_view',
+      `shop_id=eq.${movementNetDepositShop.id}&id=eq.${movementNetDeposit.payload.depositId}&select=id,amount_cents,expected_deposit_cents,variance_cents`,
+    )
+  ).length,
+  0,
+  'rejected deposit leaves no snapshot fact',
+);
+assert.equal(
+  (
+    await rows(
+      owner.token,
+      'cash_movement_view',
+      `shop_id=eq.${movementNetDepositShop.id}&operation_id=eq.${movementNetDeposit.operationId}&select=id`,
+    )
+  ).length,
+  0,
+  'rejected deposit leaves no cash movement',
+);
+await call(owner.token, 'begin_shop_closing', { p_session_id: movementNetDepositShop.session });
+const movementNetDepositCount = movementNetDepositShop.makeOperation('cash.count', {
+  countId: randomUUID(),
+  countedCents: '0',
+});
+assert.equal(
+  (await call(worker.token, 'cash_count', { p_envelope: movementNetDepositCount })).code,
+  'cash_counted',
+  'a rejected net-overflow deposit leaves the session countable',
+);
+
+const saleMovementNetShop = await exactMoneyShop(
+  'Synthetic sale movement net overflow protection',
+  '0',
+  '0',
+);
+const maximumCashSale = saleMovementNetShop.makeOperation(
+  'sale.create',
+  {
+    saleId: randomUUID(),
+    lines: [
+      {
+        lineId: randomUUID(),
+        productId: saleMovementNetShop.productId,
+        pricingMode: 'entered_at_sale',
+        quantityThousandths: '1000',
+        unitPriceCents: '9223372036854775807',
+      },
+    ],
+    payments: [{ paymentId: randomUUID(), method: 'cash', amountCents: '9223372036854775807' }],
+  },
+  2,
+);
+assert.equal(
+  (await call(worker.token, 'create_sale', { p_envelope: maximumCashSale })).code,
+  'sale_recorded',
+);
+const saleMovementNetOverflow = saleMovementNetShop.makeOperation(
+  'sale.create',
+  {
+    saleId: randomUUID(),
+    lines: [
+      {
+        lineId: randomUUID(),
+        productId: saleMovementNetShop.productId,
+        pricingMode: 'entered_at_sale',
+        quantityThousandths: '1000',
+        unitPriceCents: '1',
+      },
+    ],
+    payments: [{ paymentId: randomUUID(), method: 'cash', amountCents: '1' }],
+  },
+  2,
+);
+const saleMovementNetFailure = await call(worker.token, 'create_sale', {
+  p_envelope: saleMovementNetOverflow,
+});
+assert.deepEqual(
+  [saleMovementNetFailure.state, saleMovementNetFailure.code],
+  ['rejected', 'amount_out_of_range'],
+  'cash sale cannot push movement net above bigint maximum',
+);
+for (const table of [
+  'sales',
+  'sale_lines',
+  'sale_payments',
+  'inventory_movements',
+  'cash_movement_view',
+]) {
+  const query =
+    table === 'sale_lines'
+      ? `shop_id=eq.${saleMovementNetShop.id}&sale_id=eq.${saleMovementNetOverflow.payload.saleId}&select=id`
+      : `shop_id=eq.${saleMovementNetShop.id}&operation_id=eq.${saleMovementNetOverflow.operationId}&select=id`;
+  assert.equal(
+    (await rows(worker.token, table, query)).length,
+    0,
+    `movement-net sale rejection creates no ${table}`,
+  );
+}
+const overflowShop = await exactMoneyShop(
+  'Synthetic derived cash overflow',
+  '9223372036854775807',
+  '0',
+);
+const overflowSale = overflowShop.makeOperation(
+  'sale.create',
+  {
+    saleId: randomUUID(),
+    lines: [
+      {
+        lineId: randomUUID(),
+        productId: overflowShop.productId,
+        pricingMode: 'entered_at_sale',
+        quantityThousandths: '1000',
+        unitPriceCents: '1',
+      },
+    ],
+    payments: [{ paymentId: randomUUID(), method: 'cash', amountCents: '1' }],
+  },
+  2,
+);
+const overflowSaleResult = await call(worker.token, 'create_sale', { p_envelope: overflowSale });
+assert.equal(overflowSaleResult.state, 'rejected');
+assert.equal(overflowSaleResult.code, 'amount_out_of_range');
+for (const table of [
+  'sales',
+  'sale_lines',
+  'sale_payments',
+  'inventory_movements',
+  'cash_movements',
+]) {
+  const query =
+    table === 'sale_lines'
+      ? `shop_id=eq.${overflowShop.id}&sale_id=eq.${overflowSale.payload.saleId}&select=id`
+      : `shop_id=eq.${overflowShop.id}&operation_id=eq.${overflowSale.operationId}&select=id`;
+  assert.equal(
+    (await rows(worker.token, table, query)).length,
+    0,
+    `derived overflow creates no ${table}`,
+  );
+}
+for (const publicView of [
+  'sale_payment_view',
+  'cash_movement_view',
+  'expense_view',
+  'bank_deposit_view',
+  'cash_count_view',
+  'cash_opening_float_view',
+  'cash_policy_view',
+  'sale_tender_view',
+  'cash_position_view',
+  'cash_session_reconciliation_view',
+]) {
+  for (const [role, token] of [
+    ['Owner', owner.token],
+    ['Worker', worker.token],
+  ]) {
+    const viewRows = await rows(token, publicView, `shop_id=eq.${nearMaxShop.id}&select=*`);
+    assert.ok(viewRows.length > 0, `${role} reads exact-money view ${publicView}`);
+    for (const row of viewRows)
+      for (const [key, value] of Object.entries(row))
+        if (/cents/i.test(key) && value !== null)
+          assert.equal(typeof value, 'string', `${role} ${publicView}.${key} remains text`);
+  }
+}
+
+const safeViews = [
+  'sale_payment_view',
+  'cash_movement_view',
+  'expense_view',
+  'bank_deposit_view',
+  'cash_count_view',
+  'cash_opening_float_view',
+  'cash_policy_view',
+  'sale_tender_view',
+  'cash_position_view',
+  'cash_session_reconciliation_view',
+];
+for (const view of safeViews) {
+  for (const [who, token] of [
+    ['owner', owner.token],
+    ['worker', worker.token],
+  ]) {
+    const result = await rows(token, view, `shop_id=eq.${shopId}&select=*`);
+    assert.ok(result.length > 0, `${who} sees same-shop ${view}`);
+    for (const row of result)
+      for (const [field, value] of Object.entries(row))
+        if (/cents/i.test(field) && value !== null)
+          assert.equal(typeof value, 'string', `${view}.${field} is decimal text`);
+  }
+  const serviceResult = await serviceRows(view, `shop_id=eq.${shopId}&select=*`);
+  assert.ok(serviceResult.length > 0, `service_role can use safe ${view}`);
+}
+
+const foreign = await user('foreign');
+const foreignShopId = randomUUID();
+assert.equal(
+  (await admin('/rest/v1/shops', 'POST', { id: foreignShopId, name: 'Foreign cash shop' })).response
+    .status,
+  201,
+);
+assert.equal(
+  (
+    await admin('/rest/v1/shop_memberships', 'POST', {
+      shop_id: foreignShopId,
+      user_id: foreign.id,
+      role: 'owner',
+    })
+  ).response.status,
+  201,
+);
+
+// Establish real same-shop and foreign purchase sources for the private-ID
+// anti-oracle probes. Reuse the active exact-money probe session.
+const antiSessionId = largeMoneyEnvelope.shopSessionId;
+const foreignSessionId = randomUUID();
+await call(foreign.token, 'open_shop_session', {
+  p_session_id: foreignSessionId,
+  p_shop_id: foreignShopId,
+});
+await call(foreign.token, 'set_cash_policy', {
+  p_shop_id: foreignShopId,
+  p_policy_id: randomUUID(),
+  p_petty_cash_target_cents: '15000',
+  p_banking_weekdays: [3, 6],
+});
+await call(foreign.token, 'record_opening_cash_float', {
+  p_shop_id: foreignShopId,
+  p_float_id: randomUUID(),
+  p_shop_session_id: foreignSessionId,
+  p_amount_cents: '115000',
+});
+await call(foreign.token, 'activate_shop_session', { p_session_id: foreignSessionId });
+const localSupplierId = randomUUID();
+const foreignSupplierId = randomUUID();
+await call(owner.token, 'create_supplier', {
+  p_supplier_id: localSupplierId,
+  p_shop_id: shopId,
+  p_name: 'Anti-oracle local supplier',
+});
+await call(foreign.token, 'create_supplier', {
+  p_supplier_id: foreignSupplierId,
+  p_shop_id: foreignShopId,
+  p_name: 'Anti-oracle foreign supplier',
+});
+const localPurchaseProductId = randomUUID();
+await call(owner.token, 'create_product', {
+  p_product_id: localPurchaseProductId,
+  p_shop_id: shopId,
+  p_name: 'Anti-oracle local physical item',
+  p_kind: 'physical',
+  p_unit_code: 'each',
+  p_pricing_mode: 'fixed',
+  p_price_id: randomUUID(),
+  p_price_cents: 100,
+});
+const foreignProductId = randomUUID();
+await call(foreign.token, 'create_product', {
+  p_product_id: foreignProductId,
+  p_shop_id: foreignShopId,
+  p_name: 'Foreign service tender probe',
+  p_kind: 'physical',
+  p_unit_code: 'each',
+  p_pricing_mode: 'fixed',
+  p_price_id: randomUUID(),
+  p_price_cents: 100,
+});
+const foreignSaleProductId = randomUUID();
+await call(foreign.token, 'create_product', {
+  p_product_id: foreignSaleProductId,
+  p_shop_id: foreignShopId,
+  p_name: 'Anti-oracle foreign service',
+  p_kind: 'digital_service',
+  p_unit_code: 'each',
+  p_pricing_mode: 'entered_at_sale',
+  p_price_id: null,
+  p_price_cents: null,
+});
+const submitPurchase = async ({ token, actor, operationShop, session, supplier, product }) => {
+  const purchaseId = randomUUID();
+  const operation = {
+    envelopeVersion: 1,
+    operationId: randomUUID(),
+    operationType: 'purchase.record',
+    payloadVersion: 1,
+    shopId: operationShop,
+    actorId: actor.id,
+    deviceId,
+    localSequence: ++seq,
+    shopSessionId: session,
+    clientCreatedAt: now,
+    timezone: 'Africa/Johannesburg',
+    dependencyIds: [],
+    payload: {
+      purchaseId,
+      supplierId: supplier,
+      purchaseDate: '2026-10-07',
+      lines: [
+        {
+          lineId: randomUUID(),
+          productId: product,
+          quantityThousandths: '1000',
+          lineCostCents: '100',
+        },
+      ],
+    },
+  };
+  const result = await call(token, 'purchase_record', { p_envelope: operation });
+  assert.equal(result.code, 'purchase_recorded');
+  return purchaseId;
+};
+const sameShopPurchaseId = await submitPurchase({
+  token: owner.token,
+  actor: owner,
+  operationShop: shopId,
+  session: antiSessionId,
+  supplier: localSupplierId,
+  product: localPurchaseProductId,
+});
+const foreignPurchaseId = await submitPurchase({
+  token: foreign.token,
+  actor: foreign,
+  operationShop: foreignShopId,
+  session: foreignSessionId,
+  supplier: foreignSupplierId,
+  product: foreignProductId,
+});
+const submitPurchasePayment = async (purchaseId) => {
+  const expenseId = randomUUID();
+  const operation = {
+    ...envelope(
+      'expense.record',
+      {
+        expenseId,
+        categoryCode: 'purchase_payment',
+        description: 'Anti-oracle purchase payment',
+        amountCents: '100',
+        paymentSource: 'till_cash',
+        purchaseId,
+      },
+      antiSessionId,
+    ),
+    actorId: worker.id,
+  };
+  const result = await rpc(worker.token, 'expense_record', { p_envelope: operation });
+  return { status: result.response.status, body: result.body, expenseId };
+};
+const foreignPurchaseResult = await submitPurchasePayment(foreignPurchaseId);
+const missingPurchaseResult = await submitPurchasePayment(randomUUID());
+const externallyVisibleOperationResult = ({ status, body }) => {
+  const result = Array.isArray(body) ? body[0] : body;
+  return {
+    status,
+    keys: Object.keys(result ?? {}).sort(),
+    kind: result?.kind,
+    state: result?.state,
+    code: result?.code,
+    message: result?.message ?? null,
+    metadata: result?.metadata ?? null,
+    entity_refs: result?.entity_refs ?? result?.metadata?.entity_refs ?? null,
+    replayed: result?.replayed,
+  };
+};
+assert.deepEqual(
+  externallyVisibleOperationResult(foreignPurchaseResult),
+  externallyVisibleOperationResult(missingPurchaseResult),
+  'foreign and nonexistent purchase IDs have identical complete observable results',
+);
+assert.equal(externallyVisibleOperationResult(foreignPurchaseResult).code, 'purchase_not_found');
+const validPurchasePayment = await submitPurchasePayment(sameShopPurchaseId);
+assert.equal(validPurchasePayment.status, 200, JSON.stringify(validPurchasePayment.body));
+assert.equal(
+  (Array.isArray(validPurchasePayment.body)
+    ? validPurchasePayment.body[0]
+    : validPurchasePayment.body
+  ).code,
+  'expense_recorded',
+);
+assert.equal(
+  (
+    await rows(
+      owner.token,
+      'expenses',
+      `shop_id=eq.${shopId}&purchase_id=eq.${sameShopPurchaseId}&select=id,payment_source`,
+    )
+  ).length,
+  1,
+  'same-shop purchase payment creates its expense fact',
+);
+assert.deepEqual(
+  await rows(
+    owner.token,
+    'cash_movements',
+    `shop_id=eq.${shopId}&expense_id=eq.${validPurchasePayment.expenseId}&select=signed_delta_cents`,
+  ),
+  [{ signed_delta_cents: '-100' }],
+  'same-shop till-funded purchase payment creates the exact cash outflow',
+);
+
+// The only private linked IDs in Sprint 8 command payloads are purchaseId and
+// supersedesCountId. Create a real foreign count for the latter comparison.
+const foreignSale = {
+  ...{
+    envelopeVersion: 1,
+    operationId: randomUUID(),
+    operationType: 'sale.create',
+    payloadVersion: 2,
+    shopId: foreignShopId,
+    actorId: foreign.id,
+    deviceId,
+    localSequence: ++seq,
+    shopSessionId: foreignSessionId,
+    clientCreatedAt: now,
+    timezone: 'Africa/Johannesburg',
+    dependencyIds: [],
+  },
+  payload: {
+    saleId: randomUUID(),
+    lines: [
+      {
+        lineId: randomUUID(),
+        productId: foreignSaleProductId,
+        pricingMode: 'entered_at_sale',
+        quantityThousandths: '1000',
+        unitPriceCents: '100',
+      },
+    ],
+    payments: [{ paymentId: randomUUID(), method: 'cash', amountCents: '100' }],
+  },
+};
+assert.equal(
+  (await call(foreign.token, 'create_sale', { p_envelope: foreignSale })).code,
+  'sale_recorded',
+);
+const foreignExpense = {
+  envelopeVersion: 1,
+  operationId: randomUUID(),
+  operationType: 'expense.record',
+  payloadVersion: 1,
+  shopId: foreignShopId,
+  actorId: foreign.id,
+  deviceId,
+  localSequence: ++seq,
+  shopSessionId: foreignSessionId,
+  clientCreatedAt: now,
+  timezone: 'Africa/Johannesburg',
+  dependencyIds: [],
+  payload: {
+    expenseId: randomUUID(),
+    categoryCode: 'supplies',
+    description: 'Foreign operational expense',
+    amountCents: '100',
+    paymentSource: 'till_cash',
+  },
+};
+assert.equal(
+  (await call(foreign.token, 'expense_record', { p_envelope: foreignExpense })).code,
+  'expense_recorded',
+);
+const foreignDepositDate = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Africa/Johannesburg',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+}).format(new Date());
+const foreignDeposit = {
+  envelopeVersion: 1,
+  operationId: randomUUID(),
+  operationType: 'bank_deposit.record',
+  payloadVersion: 1,
+  shopId: foreignShopId,
+  actorId: foreign.id,
+  deviceId,
+  localSequence: ++seq,
+  shopSessionId: foreignSessionId,
+  clientCreatedAt: now,
+  timezone: 'Africa/Johannesburg',
+  dependencyIds: [],
+  payload: { depositId: randomUUID(), amountCents: '100', bankedOn: foreignDepositDate },
+};
+assert.equal(
+  (await call(foreign.token, 'bank_deposit_record', { p_envelope: foreignDeposit })).code,
+  'bank_deposit_recorded',
+);
+await call(foreign.token, 'begin_shop_closing', { p_session_id: foreignSessionId });
+const foreignCount = {
+  envelopeVersion: 1,
+  operationId: randomUUID(),
+  operationType: 'cash.count',
+  payloadVersion: 1,
+  shopId: foreignShopId,
+  actorId: foreign.id,
+  deviceId,
+  localSequence: ++seq,
+  shopSessionId: foreignSessionId,
+  clientCreatedAt: now,
+  timezone: 'Africa/Johannesburg',
+  dependencyIds: [],
+  payload: { countId: randomUUID(), countedCents: '0' },
+};
+assert.equal(
+  (await call(foreign.token, 'cash_count', { p_envelope: foreignCount })).code,
+  'cash_counted',
+);
+await call(owner.token, 'begin_shop_closing', { p_session_id: antiSessionId });
+const localCountRoot = {
+  envelopeVersion: 1,
+  operationId: randomUUID(),
+  operationType: 'cash.count',
+  payloadVersion: 1,
+  shopId,
+  actorId: worker.id,
+  deviceId,
+  localSequence: ++seq,
+  shopSessionId: antiSessionId,
+  clientCreatedAt: now,
+  timezone: 'Africa/Johannesburg',
+  dependencyIds: [],
+  payload: { countId: randomUUID(), countedCents: '0' },
+};
+assert.equal(
+  (await call(worker.token, 'cash_count', { p_envelope: localCountRoot })).code,
+  'cash_counted',
+);
+const submitCountReference = async (supersedesCountId) => {
+  const operation = {
+    ...localCountRoot,
+    operationId: randomUUID(),
+    localSequence: ++seq,
+    payload: { countId: randomUUID(), countedCents: '0', supersedesCountId },
+  };
+  const response = await rpc(worker.token, 'cash_count', { p_envelope: operation });
+  return { status: response.response.status, body: response.body };
+};
+const foreignCountResult = await submitCountReference(foreignCount.payload.countId);
+const missingCountResult = await submitCountReference(randomUUID());
+assert.deepEqual(
+  externallyVisibleOperationResult(foreignCountResult),
+  externallyVisibleOperationResult(missingCountResult),
+  'foreign and nonexistent count references have identical complete observable results',
+);
+assert.equal(
+  externallyVisibleOperationResult(foreignCountResult).code,
+  'count_supersession_invalid',
+);
+const validCountRecount = await submitCountReference(localCountRoot.payload.countId);
+assert.equal(validCountRecount.status, 200);
+assert.equal(
+  (Array.isArray(validCountRecount.body) ? validCountRecount.body[0] : validCountRecount.body).code,
+  'cash_counted',
+);
+const staleSameShopCount = await submitCountReference(localCountRoot.payload.countId);
+assert.equal(staleSameShopCount.status, 200);
+assert.equal(
+  (Array.isArray(staleSameShopCount.body) ? staleSameShopCount.body[0] : staleSameShopCount.body)
+    .code,
+  'count_supersession_invalid',
+  'existing same-shop non-tip count has a truthful stale-reference result',
+);
+
+// Exercise config RPCs against fixture-only, intentionally unmapped 23505
+// trigger failures. Production functions have no blanket unique_violation map.
+const unknownPolicyId = randomUUID();
+const unknownPolicyUnique = await rpc(foreign.token, 'cash_set_policy_with_local_fault', {
+  p_shop_id: foreignShopId,
+  p_policy_id: unknownPolicyId,
+  p_petty_cash_target_cents: '987654321',
+  p_banking_weekdays: [1],
+});
+assert.equal(unknownPolicyUnique.response.status, 409);
+assert.equal(unknownPolicyUnique.body.code, '23505');
+assert.equal(unknownPolicyUnique.body.message, 'synthetic unmapped policy unique failure');
+assert.equal(
+  (
+    await rows(
+      foreign.token,
+      'cash_policies',
+      `shop_id=eq.${foreignShopId}&id=eq.${unknownPolicyId}&select=id`,
+    )
+  ).length,
+  0,
+  'unmapped policy uniqueness leaves no partial config row',
+);
+await call(foreign.token, 'set_cash_policy', {
+  p_shop_id: foreignShopId,
+  p_policy_id: unknownPolicyId,
+  p_petty_cash_target_cents: '987654321',
+  p_banking_weekdays: [1],
+});
+
+const floatFaultShopId = randomUUID();
+const floatFaultSessionId = randomUUID();
+assert.equal(
+  (
+    await admin('/rest/v1/shops', 'POST', {
+      id: floatFaultShopId,
+      name: 'Opening float unique probe',
+    })
+  ).response.status,
+  201,
+);
+assert.equal(
+  (
+    await admin('/rest/v1/shop_memberships', 'POST', {
+      shop_id: floatFaultShopId,
+      user_id: owner.id,
+      role: 'owner',
+    })
+  ).response.status,
+  201,
+);
+await call(owner.token, 'open_shop_session', {
+  p_session_id: floatFaultSessionId,
+  p_shop_id: floatFaultShopId,
+});
+const floatRetryId = randomUUID();
+const unknownFloatUnique = await rpc(owner.token, 'cash_record_float_with_local_fault', {
+  p_shop_id: floatFaultShopId,
+  p_float_id: floatRetryId,
+  p_session_id: floatFaultSessionId,
+  p_amount: '987654321',
+});
+assert.equal(unknownFloatUnique.response.status, 409);
+assert.equal(unknownFloatUnique.body.code, '23505');
+assert.equal(unknownFloatUnique.body.message, 'synthetic unmapped opening-float unique failure');
+assert.equal(
+  (await rows(owner.token, 'cash_opening_floats', `shop_id=eq.${floatFaultShopId}&select=id`))
+    .length,
+  0,
+  'unmapped opening-float uniqueness leaves no partial row',
+);
+await call(owner.token, 'record_opening_cash_float', {
+  p_shop_id: floatFaultShopId,
+  p_float_id: floatRetryId,
+  p_shop_session_id: floatFaultSessionId,
+  p_amount_cents: '987654321',
+});
+for (const view of safeViews) {
+  assert.equal(
+    (await rows(foreign.token, view, `shop_id=eq.${shopId}&select=*`)).length,
+    0,
+    `foreign member cannot read ${view}`,
+  );
+  const anonymous = await request(`/rest/v1/${view}?shop_id=eq.${shopId}&select=*`);
+  assert.notEqual(anonymous.response.status, 200, `anon cannot read ${view}`);
+}
+const activeWorker = await user('direct-write-active-worker');
+assert.equal(
+  (
+    await admin('/rest/v1/shop_memberships', 'POST', {
+      shop_id: shopId,
+      user_id: activeWorker.id,
+      role: 'worker',
+    })
+  ).response.status,
+  201,
+);
+assert.equal(
+  (
+    await admin(`/rest/v1/shop_memberships?shop_id=eq.${shopId}&user_id=eq.${worker.id}`, 'PATCH', {
+      revoked_at: new Date().toISOString(),
+    })
+  ).response.status,
+  200,
+);
+for (const view of safeViews)
+  assert.equal(
+    (await rows(worker.token, view, `shop_id=eq.${shopId}&select=*`)).length,
+    0,
+    `revoked member cannot read ${view}`,
+  );
+
+const factTables = [
+  'sale_payments',
+  'cash_movements',
+  'expenses',
+  'bank_deposits',
+  'cash_counts',
+  'cash_opening_floats',
+  'cash_policies',
+];
+const safeViewNames = {
+  sale_payments: 'sale_payment_view',
+  cash_movements: 'cash_movement_view',
+  expenses: 'expense_view',
+  bank_deposits: 'bank_deposit_view',
+  cash_counts: 'cash_count_view',
+  cash_opening_floats: 'cash_opening_float_view',
+  cash_policies: 'cash_policy_view',
+};
+const selects = {
+  sale_payments:
+    'id,shop_id,sale_id,operation_id,shop_session_id,actor_user_id,method,amount_cents,terminal_approved',
+  cash_movements:
+    'id,shop_id,operation_id,shop_session_id,actor_user_id,movement_type,signed_delta_cents,sale_payment_id,expense_id,bank_deposit_id',
+  expenses:
+    'id,shop_id,operation_id,shop_session_id,actor_user_id,category_code,description,amount_cents,payment_source,purchase_id',
+  bank_deposits:
+    'id,shop_id,operation_id,shop_session_id,actor_user_id,amount_cents,banked_on,policy_id,available_before_cents,petty_cash_target_cents,expected_deposit_cents,variance_cents',
+  cash_counts:
+    'id,shop_id,operation_id,shop_session_id,actor_user_id,closing_attempt_seq,basis_cents,basis_source,movement_watermark,movement_net_cents,expected_cents,counted_cents,variance_cents,supersedes_count_id',
+  cash_opening_floats: 'id,shop_id,shop_session_id,amount_cents,actor_user_id',
+  cash_policies: 'id,shop_id,version_number,petty_cash_target_cents,banking_weekdays,created_by',
+};
+const insertBody = (table, row, id) => {
+  if (table === 'sale_payments') return { ...row, id, amount_cents: '1' };
+  if (table === 'cash_movements') {
+    const delta = BigInt(row.signed_delta_cents);
+    return {
+      id,
+      shop_id: row.shop_id,
+      operation_id: row.operation_id,
+      shop_session_id: row.shop_session_id,
+      actor_user_id: row.actor_user_id,
+      movement_type: row.movement_type,
+      amount_cents: '1',
+      direction: delta < 0n ? 'out' : 'in',
+      sale_payment_id: row.sale_payment_id,
+      expense_id: row.expense_id,
+      bank_deposit_id: row.bank_deposit_id,
+    };
+  }
+  if (table === 'expenses') return { ...row, id, amount_cents: '1' };
+  if (table === 'bank_deposits') return { ...row, id, amount_cents: '1' };
+  if (table === 'cash_counts') return { ...row, id, counted_cents: '0' };
+  if (table === 'cash_opening_floats') return { ...row, id, amount_cents: '1' };
+  return { ...row, id, petty_cash_target_cents: '1' };
+};
+const witnessFor = (targetShop) => (targetShop === shopId ? owner : foreign);
+const directRoles = [
+  { label: 'Owner', token: owner.token, key: anonKey, targetShop: shopId },
+  { label: 'Worker', token: activeWorker.token, key: anonKey, targetShop: shopId },
+  { label: 'foreign active member', token: foreign.token, key: anonKey, targetShop: foreignShopId },
+  { label: 'revoked member', token: worker.token, key: anonKey, targetShop: shopId },
+  { label: 'anon', token: anonKey, key: anonKey, targetShop: shopId },
+  { label: 'service_role', token: serviceKey, key: serviceKey, targetShop: shopId },
+];
+const directResults = [];
+const directResult = (role, table, action, result) => {
+  const code = result.body?.code ?? '-';
+  const message = String(result.body?.message ?? '-')
+    .replaceAll(/\s+/g, ' ')
+    .slice(0, 90);
+  return `${role}:${table}:${action}:HTTP ${result.response.status}:code=${code}:message=${message}:mutation=NO`;
+};
+for (const table of factTables) {
+  for (const role of directRoles) {
+    const witness = witnessFor(role.targetShop);
+    const view = safeViewNames[table];
+    const targetRows = await rows(
+      witness.token,
+      view,
+      `shop_id=eq.${role.targetShop}&select=${selects[table]}`,
+    );
+    assert.ok(
+      targetRows.length > 0,
+      `${role.label} direct-write probe has an existing ${table} row`,
+    );
+    const target = targetRows[0];
+    const candidateId = randomUUID();
+    const post = await request(`/rest/v1/${table}?select=id`, {
+      token: role.token,
+      key: role.key,
+      method: 'POST',
+      body: insertBody(table, target, candidateId),
+    });
+    assert.equal(
+      (
+        await rows(
+          witness.token,
+          view,
+          `shop_id=eq.${role.targetShop}&id=eq.${candidateId}&select=id`,
+        )
+      ).length,
+      0,
+      `${role.label} POST did not create ${table}`,
+    );
+    directResults.push(directResult(role.label, table, 'POST', post));
+
+    const before = await rows(
+      witness.token,
+      view,
+      `shop_id=eq.${role.targetShop}&id=eq.${target.id}&select=${selects[table]}`,
+    );
+    assert.equal(before.length, 1);
+    const patchField =
+      table === 'expenses'
+        ? { description: 'unauthorized rewrite' }
+        : table === 'cash_counts'
+          ? { counted_cents: '1' }
+          : table === 'cash_policies'
+            ? { petty_cash_target_cents: '2' }
+            : { amount_cents: '2' };
+    const patch = await request(
+      `/rest/v1/${table}?shop_id=eq.${role.targetShop}&id=eq.${target.id}`,
+      {
+        token: role.token,
+        key: role.key,
+        method: 'PATCH',
+        body: patchField,
+      },
+    );
+    const afterPatch = await rows(
+      witness.token,
+      view,
+      `shop_id=eq.${role.targetShop}&id=eq.${target.id}&select=${selects[table]}`,
+    );
+    assert.deepEqual(afterPatch, before, `${role.label} PATCH did not change ${table}`);
+    directResults.push(directResult(role.label, table, 'PATCH', patch));
+
+    const deletion = await request(
+      `/rest/v1/${table}?shop_id=eq.${role.targetShop}&id=eq.${target.id}`,
+      {
+        token: role.token,
+        key: role.key,
+        method: 'DELETE',
+      },
+    );
+    const afterDelete = await rows(
+      witness.token,
+      view,
+      `shop_id=eq.${role.targetShop}&id=eq.${target.id}&select=${selects[table]}`,
+    );
+    assert.deepEqual(afterDelete, before, `${role.label} DELETE did not remove ${table}`);
+    directResults.push(directResult(role.label, table, 'DELETE', deletion));
+  }
+}
+assert.equal(directResults.length, 6 * 7 * 3);
+
+for (const table of factTables) {
+  for (const [who, token, key] of [
+    ['owner', owner.token, anonKey],
+    ['worker', activeWorker.token, anonKey],
+    ['foreign', foreign.token, anonKey],
+    ['revoked', worker.token, anonKey],
+    ['anon', anonKey, anonKey],
+    ['service_role', serviceKey, serviceKey],
+  ]) {
+    const raw = await request(`/rest/v1/${table}?shop_id=eq.${shopId}&select=*`, { token, key });
+    assert.notEqual(raw.response.status, 200, `${who} cannot read raw ${table}`);
+  }
+}
+
+for (const [name, token] of [
+  ['active Worker', activeWorker.token],
+  ['revoked Worker', worker.token],
+]) {
+  for (const [rpcName, args] of [
+    [
+      'set_cash_policy',
+      {
+        p_shop_id: shopId,
+        p_policy_id: randomUUID(),
+        p_petty_cash_target_cents: '7',
+        p_banking_weekdays: [2],
+      },
+    ],
+    [
+      'record_opening_cash_float',
+      {
+        p_shop_id: shopId,
+        p_float_id: randomUUID(),
+        p_shop_session_id: sessionId,
+        p_amount_cents: '7',
+      },
+    ],
+  ]) {
+    const deniedConfig = await rpc(token, rpcName, args);
+    assert.notEqual(deniedConfig.response.status, 200, `${name} cannot invoke ${rpcName}`);
+  }
+}
+// Trusted local poison fixture: one unrelated shop has individually valid
+// bigint movement rows whose basis-plus-net exceeds bigint. The authenticated
+// Owner's filtered reads must compute only their authorized requested shop.
+assert.equal(
+  (
+    await admin('/rest/v1/shop_memberships', 'POST', {
+      shop_id: foreignShopId,
+      user_id: owner.id,
+      role: 'owner',
+    })
+  ).response.status,
+  201,
+);
+const poisonOperationId = randomUUID();
+const poisonPaymentId = randomUUID();
+const poisonSql = `BEGIN;
+SET LOCAL session_replication_role = replica;
+INSERT INTO public.cash_movements(shop_id,operation_id,shop_session_id,actor_user_id,movement_type,amount_cents,direction,sale_payment_id)
+VALUES ('${foreignShopId}','${poisonOperationId}','${foreignSessionId}','${foreign.id}','cash_sale',9223372036854775807,'in','${poisonPaymentId}');
+COMMIT;`;
+execFileSync('psql', [env.DB_URL, '-X', '-v', 'ON_ERROR_STOP=1', '-c', poisonSql], {
+  stdio: 'pipe',
+});
+for (const view of ['cash_position_view', 'cash_session_reconciliation_view']) {
+  const scoped = await rows(
+    owner.token,
+    view,
+    `shop_id=eq.${shopId}&select=shop_id,shop_session_id,basis_source`,
+  );
+  assert.ok(
+    scoped.length > 0,
+    `healthy shop read succeeds despite poisoned unrelated ${view} history`,
+  );
+  assert.ok(
+    scoped.every((row) => row.shop_id === shopId),
+    `${view} returns only requested shop rows`,
+  );
+}
+const denied = directResults;
+const anonRead = await request(`/rest/v1/cash_movement_view?shop_id=eq.${shopId}&select=id`);
+assert.notEqual(anonRead.response.status, 200);
+console.log(
+  `Cash API passed: anti-oracles, config unique propagation and ${denied.length} direct-write probes (all mutations absent).`,
+);
+console.log(directResults.join('\n'));

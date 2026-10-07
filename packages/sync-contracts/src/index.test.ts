@@ -13,6 +13,10 @@ import {
   quantityThousandthsStringSchema,
   resolvePayloadVersion,
   saleCreatePayloadV1Schema,
+  saleCreatePayloadV2Schema,
+  expenseRecordPayloadV1Schema,
+  bankDepositRecordPayloadV1Schema,
+  cashCountPayloadV1Schema,
   purchaseRecordPayloadV1Schema,
   purchaseReceivePayloadV1Schema,
   emergencyStockPayloadV1Schema,
@@ -98,6 +102,82 @@ describe('operation envelope V1', () => {
   });
 });
 
+describe('operation type grammar', () => {
+  const validNames = [
+    'sale.create',
+    'purchase.record',
+    'purchase.receive',
+    'purchase.record_emergency',
+    'inventory.convert',
+    'inventory.write_off',
+    'inventory.opening_balance',
+    'expense.record',
+    'bank_deposit.record',
+    'cash.count',
+    'group_with_under.score_2.action_more',
+  ];
+  const invalidNames = [
+    'Bank.deposit',
+    'bank-deposit.record',
+    '_bank.record',
+    '1bank.record',
+    'bank..record',
+    'bank.',
+    'bank deposit.record',
+    'bank/deposit.record',
+  ];
+
+  it('accepts canonical existing and Sprint 8 names, preserving multi-segment names', () => {
+    for (const name of validNames) {
+      expect(() =>
+        createOperationTypeRegistry({ [name]: { minPayloadVersion: 1, maxPayloadVersion: 1 } }),
+      ).not.toThrow();
+      expect(
+        operationEnvelopeV1Schema.safeParse({
+          envelopeVersion: 1,
+          operationId: '51000000-0000-4000-8000-000000000001',
+          operationType: name,
+          payloadVersion: 1,
+          shopId: '52000000-0000-4000-8000-000000000001',
+          actorId: '53000000-0000-4000-8000-000000000001',
+          deviceId: '54000000-0000-4000-8000-000000000001',
+          localSequence: 1,
+          shopSessionId: '55000000-0000-4000-8000-000000000001',
+          clientCreatedAt: '2026-10-06T12:00:00+02:00',
+          timezone: 'Africa/Johannesburg',
+          dependencyIds: [],
+          payload: {},
+        }).success,
+      ).toBe(true);
+    }
+  });
+
+  it('rejects uppercase, punctuation, malformed separators and whitespace', () => {
+    for (const name of invalidNames) {
+      expect(() =>
+        createOperationTypeRegistry({ [name]: { minPayloadVersion: 1, maxPayloadVersion: 1 } }),
+      ).toThrow();
+      expect(
+        operationEnvelopeV1Schema.safeParse({
+          envelopeVersion: 1,
+          operationId: '51000000-0000-4000-8000-000000000001',
+          operationType: name,
+          payloadVersion: 1,
+          shopId: '52000000-0000-4000-8000-000000000001',
+          actorId: '53000000-0000-4000-8000-000000000001',
+          deviceId: '54000000-0000-4000-8000-000000000001',
+          localSequence: 1,
+          shopSessionId: '55000000-0000-4000-8000-000000000001',
+          clientCreatedAt: '2026-10-06T12:00:00+02:00',
+          timezone: 'Africa/Johannesburg',
+          dependencyIds: [],
+          payload: {},
+        }).success,
+      ).toBe(false);
+    }
+  });
+});
+
 describe('canonical JSON and semantic identity', () => {
   it('pins canonical semantic text and SHA-256 golden vectors', () => {
     for (const vector of semanticHashGoldenVectors) {
@@ -171,13 +251,13 @@ describe('canonical JSON and semantic identity', () => {
 });
 
 describe('typed values and outcomes', () => {
-  it('declares sale.create payload support as exactly version 1', () => {
+  it('declares sale.create payload support through version 2', () => {
     expect(OPERATION_TYPE_REGISTRY['sale.create']).toEqual({
       minPayloadVersion: 1,
-      maxPayloadVersion: 1,
+      maxPayloadVersion: 2,
     });
     expect(resolvePayloadVersion(OPERATION_TYPE_REGISTRY, 'sale.create', 1)).toBe('supported');
-    expect(resolvePayloadVersion(OPERATION_TYPE_REGISTRY, 'sale.create', 2)).toBe(
+    expect(resolvePayloadVersion(OPERATION_TYPE_REGISTRY, 'sale.create', 3)).toBe(
       'payload_version_unsupported',
     );
   });
@@ -276,6 +356,103 @@ describe('sale.create payload V1', () => {
       }).success,
     ).toBe(false);
     expect(saleCreatePayloadV1Schema.safeParse({ ...payload, lines: [] }).success).toBe(false);
+  });
+});
+
+describe('Sprint 8 cash payload contracts', () => {
+  const id = '42000000-0000-4000-8000-000000000001';
+  const baseLine = {
+    lineId: id,
+    productId: id,
+    pricingMode: 'entered_at_sale' as const,
+    quantityThousandths: '1000' as const,
+    unitPriceCents: '250',
+  };
+  it('validates v2 payment allocation structures and card approval', () => {
+    expect(
+      saleCreatePayloadV2Schema.safeParse({
+        saleId: id,
+        lines: [baseLine],
+        payments: [{ paymentId: id, method: 'cash', amountCents: '250' }],
+      }).success,
+    ).toBe(true);
+    expect(
+      saleCreatePayloadV2Schema.safeParse({
+        saleId: id,
+        lines: [baseLine],
+        payments: [
+          { paymentId: id, method: 'cash', amountCents: '100' },
+          {
+            paymentId: '42000000-0000-4000-8000-000000000002',
+            method: 'card',
+            amountCents: '150',
+            terminalApproved: true,
+          },
+        ],
+      }).success,
+    ).toBe(true);
+    expect(
+      saleCreatePayloadV2Schema.safeParse({
+        saleId: id,
+        lines: [baseLine],
+        payments: [{ paymentId: id, method: 'card', amountCents: '250' }],
+      }).success,
+    ).toBe(false);
+    expect(
+      saleCreatePayloadV2Schema.safeParse({
+        saleId: id,
+        lines: [baseLine],
+        payments: [{ paymentId: id, method: 'cash', amountCents: 250 }],
+      }).success,
+    ).toBe(false);
+  });
+  it('validates expense privacy, purchase semantics, deposits and zero counts', () => {
+    expect(
+      expenseRecordPayloadV1Schema.safeParse({
+        expenseId: id,
+        categoryCode: 'purchase_payment',
+        description: '  shop   purchase ',
+        amountCents: '100',
+        paymentSource: 'till_cash',
+        purchaseId: id,
+      }).success,
+    ).toBe(true);
+    expect(
+      expenseRecordPayloadV1Schema.safeParse({
+        expenseId: id,
+        categoryCode: 'purchase_payment',
+        description: 'purchase',
+        amountCents: '100',
+        paymentSource: 'till_cash',
+      }).success,
+    ).toBe(false);
+    expect(
+      expenseRecordPayloadV1Schema.safeParse({
+        expenseId: id,
+        categoryCode: 'other',
+        description: '1234567890123',
+        amountCents: '100',
+        paymentSource: 'non_till',
+      }).success,
+    ).toBe(false);
+    expect(
+      bankDepositRecordPayloadV1Schema.safeParse({
+        depositId: id,
+        amountCents: '100',
+        bankedOn: '2026-02-30',
+      }).success,
+    ).toBe(false);
+    expect(cashCountPayloadV1Schema.safeParse({ countId: id, countedCents: '0' }).success).toBe(
+      true,
+    );
+    expect(cashCountPayloadV1Schema.safeParse({ countId: id, countedCents: '-1' }).success).toBe(
+      false,
+    );
+  });
+  it('registers exactly the new operation version ranges', () => {
+    for (const type of ['expense.record', 'bank_deposit.record', 'cash.count'])
+      expect(OPERATION_TYPE_REGISTRY[type]).toEqual({ minPayloadVersion: 1, maxPayloadVersion: 1 });
+    expect(resolvePayloadVersion(OPERATION_TYPE_REGISTRY, 'sale.create', 2)).toBe('supported');
   });
 });
 

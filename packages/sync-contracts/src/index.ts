@@ -88,7 +88,7 @@ export const operationEnvelopeV1Schema = z
   .object({
     envelopeVersion: z.literal(1),
     operationId: uuidSchema,
-    operationType: z.string().regex(/^[a-z][a-z0-9]*(\.[a-z][a-z0-9_]*)+$/),
+    operationType: z.string().regex(/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/),
     payloadVersion: z.number().int().min(1).max(2_147_483_647),
     shopId: uuidSchema,
     actorId: uuidSchema,
@@ -217,6 +217,46 @@ export const saleCreatePayloadV1Schema = z
       ctx.addIssue({ code: 'custom', path: ['lines'], message: 'Line IDs must be unique.' });
   });
 export type SaleCreatePayloadV1 = z.infer<typeof saleCreatePayloadV1Schema>;
+const salePaymentV2Schema = z.discriminatedUnion('method', [
+  z
+    .object({
+      paymentId: z.string().uuid(),
+      method: z.literal('cash'),
+      amountCents: positiveCentsStringSchema,
+    })
+    .strict(),
+  z
+    .object({
+      paymentId: z.string().uuid(),
+      method: z.literal('card'),
+      amountCents: positiveCentsStringSchema,
+      terminalApproved: z.literal(true),
+    })
+    .strict(),
+]);
+export const saleCreatePayloadV2Schema = z
+  .object({
+    saleId: z.string().uuid(),
+    lines: saleCreatePayloadV1Schema.shape.lines,
+    payments: z.array(salePaymentV2Schema).min(1).max(2),
+  })
+  .strict()
+  .superRefine(({ lines, payments }, ctx) => {
+    const ids = payments.map(({ paymentId }) => paymentId.toLowerCase());
+    const methods = payments.map(({ method }) => method);
+    if (new Set(ids).size !== ids.length)
+      ctx.addIssue({ code: 'custom', path: ['payments'], message: 'Payment IDs must be unique.' });
+    if (new Set(methods).size !== methods.length)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['payments'],
+        message: 'At most one payment per method.',
+      });
+    const lineIds = lines.map(({ lineId }) => lineId.toLowerCase());
+    if (new Set(lineIds).size !== lineIds.length)
+      ctx.addIssue({ code: 'custom', path: ['lines'], message: 'Line IDs must be unique.' });
+  });
+export type SaleCreatePayloadV2 = z.infer<typeof saleCreatePayloadV2Schema>;
 export interface SaleCreateOperationV1 {
   readonly operationType: 'sale.create';
   readonly payloadVersion: 1;
@@ -241,6 +281,67 @@ export const SALE_RESULT_CODES = [
 ] as const;
 
 const inventoryId = z.string().uuid();
+const safeBusinessText = z
+  .string()
+  .transform((s) => s.trim().replace(/\s+/gu, ' '))
+  .pipe(
+    z
+      .string()
+      .min(1)
+      .max(200)
+      .refine(
+        (s) => !/\p{Cc}/u.test(s) && !/\d{13,}/u.test(s) && !/\b\d{6}-?\d{4}-?\d{3}\b/u.test(s),
+      ),
+  );
+export const expenseRecordPayloadV1Schema = z
+  .object({
+    expenseId: inventoryId,
+    categoryCode: z.enum([
+      'purchase_payment',
+      'purchase_transport',
+      'utilities',
+      'repairs_maintenance',
+      'supplies',
+      'bank_charges',
+      'other',
+    ]),
+    description: safeBusinessText,
+    amountCents: positiveCentsStringSchema,
+    paymentSource: z.enum(['till_cash', 'non_till']),
+    purchaseId: inventoryId.optional(),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (value.categoryCode === 'purchase_payment' && !value.purchaseId)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['purchaseId'],
+        message: 'Purchase payment requires purchaseId.',
+      });
+  });
+export const bankDepositRecordPayloadV1Schema = z
+  .object({
+    depositId: inventoryId,
+    amountCents: positiveCentsStringSchema,
+    bankedOn: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .refine((value) => {
+        const d = new Date(`${value}T00:00:00.000Z`);
+        return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
+      }),
+  })
+  .strict();
+export const cashCountPayloadV1Schema = z
+  .object({
+    countId: inventoryId,
+    countedCents: z
+      .string()
+      .regex(/^(0|[1-9]\d{0,18})$/)
+      .refine((value) => BigInt(value) <= (1n << 63n) - 1n),
+    supersedesCountId: inventoryId.optional(),
+  })
+  .strict();
 const positiveQuantity = positiveQuantityThousandthsStringSchema;
 const lineCost = positiveCentsStringSchema;
 const purchaseRecordLineV1 = z
@@ -479,7 +580,7 @@ export function createOperationTypeRegistry(
   entries: Record<string, OperationTypeVersionRange>,
 ): OperationTypeRegistry {
   for (const [code, range] of Object.entries(entries)) {
-    if (!/^[a-z][a-z0-9]*(\.[a-z][a-z0-9_]*)+$/.test(code))
+    if (!/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/.test(code))
       throw new TypeError(`Invalid operation type: ${code}`);
     if (
       !Number.isSafeInteger(range.minPayloadVersion) ||
@@ -515,7 +616,10 @@ export function resolvePayloadVersion(
 
 /** Production operation payload ranges declared by the typed client contract. */
 export const OPERATION_TYPE_REGISTRY = createOperationTypeRegistry({
-  'sale.create': { minPayloadVersion: 1, maxPayloadVersion: 1 },
+  'sale.create': { minPayloadVersion: 1, maxPayloadVersion: 2 },
+  'expense.record': { minPayloadVersion: 1, maxPayloadVersion: 1 },
+  'bank_deposit.record': { minPayloadVersion: 1, maxPayloadVersion: 1 },
+  'cash.count': { minPayloadVersion: 1, maxPayloadVersion: 1 },
   'purchase.record': { minPayloadVersion: 1, maxPayloadVersion: 1 },
   'purchase.receive': { minPayloadVersion: 1, maxPayloadVersion: 1 },
   'purchase.record_emergency': { minPayloadVersion: 1, maxPayloadVersion: 1 },

@@ -26,10 +26,8 @@ select ok(exists(select 1 from pg_trigger where tgname='sales_guard'),'sales mut
 select ok(exists(select 1 from pg_trigger where tgname='sale_lines_guard'),'line mutation guard exists');
 select ok(exists(select 1 from pg_trigger where tgname='sales_no_truncate'),'sales truncate blocked');
 select ok(exists(select 1 from pg_trigger where tgname='sale_lines_no_truncate'),'sale line truncate blocked');
-select is((select min_payload_version||':'||max_payload_version from public.operation_types where code='sale.create'),'1:1','sale.create initially supports payload v1 only');
+select is((select min_payload_version||':'||max_payload_version from public.operation_types where code='sale.create'),'1:2','sale.create supports historical v1 and new v2 payloads');
 
-select lives_ok($$update public.operation_types set max_payload_version=2 where code='sale.create'$$,'registry permits monotonic maximum widening');
-select is((select max_payload_version from public.operation_types where code='sale.create'),2,'widened maximum is stored');
 select throws_ok($$update public.operation_types set max_payload_version=1 where code='sale.create'$$,'23514',null,'registry rejects maximum decrease');
 select throws_ok($$update public.operation_types set min_payload_version=2 where code='sale.create'$$,'23514',null,'registry rejects minimum change');
 select throws_ok($$update public.operation_types set code='sale.correct' where code='sale.create'$$,'23514',null,'registry rejects code change');
@@ -99,12 +97,12 @@ select lives_ok($$select public.create_product('66000000-0000-4000-8000-00000000
 select lives_ok($$select public.create_product('66000000-0000-4000-8000-000000000004','60000000-0000-4000-8000-000000000001','Entered sale service','digital_service','each','entered_at_sale',null,null)$$,'entered product enables direct quantity coupling check');
 select lives_ok($$select public.create_product('66000000-0000-4000-8000-000000000005','60000000-0000-4000-8000-000000000001','Inventory-only forged sale','physical','each','not_for_sale',null,null)$$,'inventory-only product exists for forged sale-line backstop test');
 select lives_ok($$select public.create_sale(jsonb_build_object(
-  'envelopeVersion',1,'operationId','68000000-0000-4000-8000-000000000001','operationType','sale.create','payloadVersion',1,
+  'envelopeVersion',1,'operationId','68000000-0000-4000-8000-000000000001','operationType','sale.create','payloadVersion',2,
   'shopId','60000000-0000-4000-8000-000000000001','actorId','61000000-0000-4000-8000-000000000001',
   'deviceId','63000000-0000-4000-8000-000000000001','localSequence',2,
   'shopSessionId','62000000-0000-4000-8000-000000000001','clientCreatedAt','2026-10-06T12:00:00+02:00',
   'timezone','Africa/Johannesburg','dependencyIds','[]'::jsonb,
-  'payload',jsonb_build_object('saleId','69000000-0000-4000-8000-000000000001','lines',jsonb_build_array(
+  'payload',jsonb_build_object('saleId','69000000-0000-4000-8000-000000000001','payments',jsonb_build_array(jsonb_build_object('paymentId','6b000000-0000-4000-8000-000000000001','method','cash','amountCents','1200')),'lines',jsonb_build_array(
     jsonb_build_object('lineId','6a000000-0000-4000-8000-000000000001','productId','66000000-0000-4000-8000-000000000001',
       'pricingMode','fixed','quantityThousandths','1000','priceId','67000000-0000-4000-8000-000000000001','expectedLineTotalCents','1200')))))$$,'production RPC creates accepted sale and valid exact amount control');
 reset role;
@@ -114,12 +112,12 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','61000000-0000-4000-8000-000000000002',true);
 select set_config('request.jwt.claims','{"sub":"61000000-0000-4000-8000-000000000002","role":"authenticated","aud":"authenticated"}',true);
 select lives_ok($$select public.create_sale(jsonb_build_object(
-  'envelopeVersion',1,'operationId','68000000-0000-4000-8000-000000000020','operationType','sale.create','payloadVersion',1,
+  'envelopeVersion',1,'operationId','68000000-0000-4000-8000-000000000020','operationType','sale.create','payloadVersion',2,
   'shopId','60000000-0000-4000-8000-000000000001','actorId','61000000-0000-4000-8000-000000000002',
   'deviceId','63000000-0000-4000-8000-000000000002','localSequence',1,
   'shopSessionId','62000000-0000-4000-8000-000000000001','clientCreatedAt','2026-10-06T12:01:00+02:00',
   'timezone','Africa/Johannesburg','dependencyIds','[]'::jsonb,
-  'payload',jsonb_build_object('saleId','69000000-0000-4000-8000-000000000020','lines',jsonb_build_array(
+  'payload',jsonb_build_object('saleId','69000000-0000-4000-8000-000000000020','payments',jsonb_build_array(jsonb_build_object('paymentId','6b000000-0000-4000-8000-000000000020','method','cash','amountCents','1200')),'lines',jsonb_build_array(
     jsonb_build_object('lineId','6a000000-0000-4000-8000-000000000020','productId','66000000-0000-4000-8000-000000000001',
       'pricingMode','fixed','quantityThousandths','1000','priceId','67000000-0000-4000-8000-000000000001','expectedLineTotalCents','1200')))))$$,'Worker creates a sale for database RLS visibility tests');
 select is((select count(*)::integer from public.sales where shop_id='60000000-0000-4000-8000-000000000001' and id='69000000-0000-4000-8000-000000000020'),1,'Worker reads own sale');
