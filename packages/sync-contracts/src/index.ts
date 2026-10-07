@@ -181,7 +181,7 @@ const positiveCentsStringSchema = z
   .regex(/^[1-9]\d{0,18}$/)
   .refine((value) => BigInt(value) <= (1n << 63n) - 1n);
 const positiveQuantityThousandthsStringSchema = quantityThousandthsStringSchema.refine(
-  (value) => BigInt(value) > 0n,
+  (value) => /^(0|[1-9]\d{0,13})$/.test(value) && BigInt(value) > 0n,
 );
 const saleFixedLineV1Schema = z
   .object({
@@ -237,6 +237,237 @@ export const SALE_RESULT_CODES = [
   'price_superseded',
   'line_total_mismatch',
   'session_not_active',
+  'product_not_sellable',
+] as const;
+
+const inventoryId = z.string().uuid();
+const positiveQuantity = positiveQuantityThousandthsStringSchema;
+const lineCost = positiveCentsStringSchema;
+const purchaseRecordLineV1 = z
+  .object({
+    lineId: inventoryId,
+    productId: inventoryId,
+    quantityThousandths: positiveQuantity,
+    lineCostCents: lineCost,
+  })
+  .strict();
+export const purchaseRecordPayloadV1Schema = z
+  .object({
+    purchaseId: inventoryId,
+    supplierId: inventoryId,
+    purchaseDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .refine((value) => {
+        const parsed = new Date(`${value}T00:00:00.000Z`);
+        return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+      }),
+    lines: z.array(purchaseRecordLineV1).min(1).max(100),
+  })
+  .strict();
+export const purchaseReceivePayloadV1Schema = z
+  .object({
+    receiptId: inventoryId,
+    purchaseId: inventoryId,
+    lines: z
+      .array(
+        z
+          .object({
+            receiptLineId: inventoryId,
+            purchaseLineId: inventoryId,
+            quantityThousandths: positiveQuantity,
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(100),
+  })
+  .strict();
+const supplierNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(120)
+  .refine((s) => !/\p{Cc}/u.test(s), 'Control characters are not allowed.')
+  .refine((s) => !/\d{13,}/u.test(s), 'Long digit sequences are not allowed.');
+export const emergencyStockPayloadV1Schema = z
+  .object({
+    purchaseId: inventoryId,
+    receiptId: inventoryId,
+    supplierName: supplierNameSchema,
+    lines: z
+      .array(
+        z
+          .object({
+            purchaseLineId: inventoryId,
+            receiptLineId: inventoryId,
+            productId: inventoryId,
+            quantityThousandths: positiveQuantity,
+            lineCostCents: lineCost.nullable(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(100),
+  })
+  .strict();
+export const inventoryConvertPayloadV1Schema = z
+  .object({
+    conversionId: inventoryId,
+    inputs: z
+      .array(
+        z
+          .object({
+            lineId: inventoryId,
+            productId: inventoryId,
+            quantityThousandths: positiveQuantity,
+            declaredLossThousandths: quantityThousandthsStringSchema,
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(10),
+    outputs: z
+      .array(
+        z
+          .object({
+            lineId: inventoryId,
+            productId: inventoryId,
+            quantityThousandths: positiveQuantity,
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(10),
+  })
+  .strict()
+  .superRefine(({ inputs, outputs }, ctx) => {
+    const allIds = [...inputs, ...outputs].map((line) => line.lineId.toLowerCase());
+    if (new Set(allIds).size !== allIds.length)
+      ctx.addIssue({ code: 'custom', path: ['inputs'], message: 'Line IDs must be unique.' });
+    const inputProducts = new Set(inputs.map((line) => line.productId.toLowerCase()));
+    if (
+      inputProducts.size !== inputs.length ||
+      outputs.some((line) => inputProducts.has(line.productId.toLowerCase())) ||
+      new Set(outputs.map((line) => line.productId.toLowerCase())).size !== outputs.length
+    )
+      ctx.addIssue({
+        code: 'custom',
+        path: ['outputs'],
+        message: 'Conversion products must be unique and in one role.',
+      });
+    if (
+      inputs.some((line) => BigInt(line.declaredLossThousandths) > BigInt(line.quantityThousandths))
+    )
+      ctx.addIssue({
+        code: 'custom',
+        path: ['inputs'],
+        message: 'Declared loss cannot exceed input quantity.',
+      });
+  });
+export const inventoryWriteOffPayloadV1Schema = z
+  .object({
+    writeOffId: inventoryId,
+    lines: z
+      .array(
+        z
+          .object({
+            lineId: inventoryId,
+            productId: inventoryId,
+            quantityThousandths: positiveQuantity,
+            reasonCode: z.enum(['damaged', 'expired', 'lost']),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(100),
+  })
+  .strict();
+export const inventoryOpeningPayloadV1Schema = z
+  .object({
+    openingId: inventoryId,
+    lines: z
+      .array(
+        z
+          .object({
+            lineId: inventoryId,
+            productId: inventoryId,
+            quantityThousandths: positiveQuantity,
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(100),
+  })
+  .strict();
+
+export const PURCHASE_RECORD_RESULT_CODES = [
+  'purchase_recorded',
+  'invalid_payload',
+  'not_authorized',
+  'supplier_not_found',
+  'product_not_found',
+  'product_not_physical',
+  'quantity_invalid_for_unit',
+  'amount_out_of_range',
+  'entity_id_conflict',
+  'session_not_current',
+] as const;
+export const PURCHASE_RECEIVE_RESULT_CODES = [
+  'receipt_recorded',
+  'invalid_payload',
+  'not_authorized',
+  'purchase_not_found',
+  'purchase_line_not_found',
+  'product_not_found',
+  'product_not_physical',
+  'quantity_invalid_for_unit',
+  'entity_id_conflict',
+  'session_not_active',
+] as const;
+export const EMERGENCY_STOCK_RESULT_CODES = [
+  'emergency_stock_recorded',
+  'invalid_payload',
+  'not_authorized',
+  'product_not_found',
+  'product_not_physical',
+  'quantity_invalid_for_unit',
+  'amount_out_of_range',
+  'entity_id_conflict',
+  'session_not_active',
+] as const;
+export const INVENTORY_CONVERT_RESULT_CODES = [
+  'conversion_recorded',
+  'invalid_payload',
+  'not_authorized',
+  'product_not_found',
+  'product_not_physical',
+  'quantity_invalid_for_unit',
+  'conversion_invalid',
+  'entity_id_conflict',
+  'session_not_active',
+] as const;
+export const INVENTORY_WRITE_OFF_RESULT_CODES = [
+  'write_off_recorded',
+  'invalid_payload',
+  'not_authorized',
+  'product_not_found',
+  'product_not_physical',
+  'quantity_invalid_for_unit',
+  'entity_id_conflict',
+  'session_not_active',
+] as const;
+export const INVENTORY_OPENING_RESULT_CODES = [
+  'opening_recorded',
+  'invalid_payload',
+  'not_authorized',
+  'product_not_found',
+  'product_not_physical',
+  'quantity_invalid_for_unit',
+  'opening_already_initialized',
+  'entity_id_conflict',
+  'session_not_active',
+  'session_not_current',
 ] as const;
 
 export interface OperationTypeVersionRange {
@@ -285,6 +516,12 @@ export function resolvePayloadVersion(
 /** Production operation payload ranges declared by the typed client contract. */
 export const OPERATION_TYPE_REGISTRY = createOperationTypeRegistry({
   'sale.create': { minPayloadVersion: 1, maxPayloadVersion: 1 },
+  'purchase.record': { minPayloadVersion: 1, maxPayloadVersion: 1 },
+  'purchase.receive': { minPayloadVersion: 1, maxPayloadVersion: 1 },
+  'purchase.record_emergency': { minPayloadVersion: 1, maxPayloadVersion: 1 },
+  'inventory.convert': { minPayloadVersion: 1, maxPayloadVersion: 1 },
+  'inventory.write_off': { minPayloadVersion: 1, maxPayloadVersion: 1 },
+  'inventory.opening_balance': { minPayloadVersion: 1, maxPayloadVersion: 1 },
 });
 
 export interface SemanticHashInput {

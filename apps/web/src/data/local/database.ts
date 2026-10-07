@@ -27,7 +27,7 @@ export interface CatalogueProductProjection {
   kind: 'physical' | 'digital_service';
   unitCode: string;
   unitMaxDecimals: number;
-  pricingMode: 'fixed' | 'entered_at_sale';
+  pricingMode: 'fixed' | 'entered_at_sale' | 'not_for_sale';
   isActive: boolean;
   priceId: string | null;
   priceCents: string | null;

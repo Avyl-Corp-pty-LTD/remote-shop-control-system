@@ -13,6 +13,12 @@ import {
   quantityThousandthsStringSchema,
   resolvePayloadVersion,
   saleCreatePayloadV1Schema,
+  purchaseRecordPayloadV1Schema,
+  purchaseReceivePayloadV1Schema,
+  emergencyStockPayloadV1Schema,
+  inventoryConvertPayloadV1Schema,
+  inventoryWriteOffPayloadV1Schema,
+  inventoryOpeningPayloadV1Schema,
 } from './index';
 import { semanticHashGoldenVectors } from './golden-vectors';
 
@@ -275,4 +281,183 @@ describe('sale.create payload V1', () => {
 
 it('runs without application or platform-specific globals as dependencies', () => {
   for (const name of ['window', 'document', 'localStorage']) expect(name in globalThis).toBe(false);
+});
+
+describe('Sprint 7 inventory payload contracts', () => {
+  const a = '4f2ecaa2-90f0-4b77-9f4a-857102ae93c1';
+  const b = '4f2ecaa2-90f0-4b77-9f4a-857102ae93c2';
+  const c = '4f2ecaa2-90f0-4b77-9f4a-857102ae93c3';
+  const d = '4f2ecaa2-90f0-4b77-9f4a-857102ae93c4';
+  const valid = [
+    [
+      'purchase.record',
+      purchaseRecordPayloadV1Schema,
+      {
+        purchaseId: a,
+        supplierId: b,
+        purchaseDate: '2026-10-06',
+        lines: [
+          { lineId: c, productId: d, quantityThousandths: '1000', lineCostCents: '500' },
+          {
+            lineId: '4f2ecaa2-90f0-4b77-9f4a-857102ae93c5',
+            productId: d,
+            quantityThousandths: '2000',
+            lineCostCents: '900',
+          },
+        ],
+      },
+    ],
+    [
+      'purchase.receive',
+      purchaseReceivePayloadV1Schema,
+      {
+        receiptId: a,
+        purchaseId: b,
+        lines: [{ receiptLineId: c, purchaseLineId: d, quantityThousandths: '1000' }],
+      },
+    ],
+    [
+      'purchase.record_emergency',
+      emergencyStockPayloadV1Schema,
+      {
+        purchaseId: a,
+        receiptId: b,
+        supplierName: 'Local Supply',
+        lines: [
+          {
+            purchaseLineId: c,
+            receiptLineId: d,
+            productId: '4f2ecaa2-90f0-4b77-9f4a-857102ae93c5',
+            quantityThousandths: '1000',
+            lineCostCents: null,
+          },
+        ],
+      },
+    ],
+    [
+      'inventory.convert',
+      inventoryConvertPayloadV1Schema,
+      {
+        conversionId: a,
+        inputs: [
+          { lineId: b, productId: c, quantityThousandths: '1000', declaredLossThousandths: '100' },
+        ],
+        outputs: [
+          {
+            lineId: d,
+            productId: '4f2ecaa2-90f0-4b77-9f4a-857102ae93c5',
+            quantityThousandths: '900',
+          },
+        ],
+      },
+    ],
+    [
+      'inventory.write_off',
+      inventoryWriteOffPayloadV1Schema,
+      {
+        writeOffId: a,
+        lines: [{ lineId: b, productId: c, quantityThousandths: '1000', reasonCode: 'damaged' }],
+      },
+    ],
+    [
+      'inventory.opening_balance',
+      inventoryOpeningPayloadV1Schema,
+      { openingId: a, lines: [{ lineId: b, productId: c, quantityThousandths: '1000' }] },
+    ],
+  ] as const;
+
+  it.each(valid)(
+    '%s accepts valid payload and rejects unknown top-level fields',
+    (_name, schema, payload) => {
+      expect(schema.safeParse(payload).success).toBe(true);
+      expect(schema.safeParse({ ...payload, unexpected: true }).success).toBe(false);
+      expect(schema.safeParse({}).success).toBe(false);
+    },
+  );
+
+  it('registers all Sprint 7 operation payloads at version 1 only', () => {
+    for (const operationType of [
+      'purchase.record',
+      'purchase.receive',
+      'purchase.record_emergency',
+      'inventory.convert',
+      'inventory.write_off',
+      'inventory.opening_balance',
+    ])
+      expect(OPERATION_TYPE_REGISTRY[operationType]).toEqual({
+        minPayloadVersion: 1,
+        maxPayloadVersion: 1,
+      });
+  });
+
+  it('rejects malformed identifiers, missing data, bad amounts and invalid dates', () => {
+    expect(
+      purchaseRecordPayloadV1Schema.safeParse({
+        purchaseId: a,
+        supplierId: b,
+        purchaseDate: '2026-02-30',
+        lines: [],
+      }).success,
+    ).toBe(false);
+    expect(
+      purchaseRecordPayloadV1Schema.safeParse({
+        purchaseId: 'bad',
+        supplierId: b,
+        purchaseDate: '2026-10-06',
+        lines: [{ lineId: c, productId: d, quantityThousandths: '1000', lineCostCents: '500' }],
+      }).success,
+    ).toBe(false);
+    expect(
+      purchaseReceivePayloadV1Schema.safeParse({
+        receiptId: a,
+        purchaseId: b,
+        lines: [{ receiptLineId: c, purchaseLineId: d, quantityThousandths: '1.5' }],
+      }).success,
+    ).toBe(false);
+    expect(
+      inventoryOpeningPayloadV1Schema.safeParse({
+        openingId: a,
+        lines: [{ lineId: b, productId: c, quantityThousandths: '0' }],
+      }).success,
+    ).toBe(false);
+    expect(
+      inventoryWriteOffPayloadV1Schema.safeParse({
+        writeOffId: a,
+        lines: [{ lineId: b, productId: c, quantityThousandths: '1000', reasonCode: 'unknown' }],
+      }).success,
+    ).toBe(false);
+  });
+
+  it('enforces emergency supplier-name limits and conversion declared-loss/identity rules', () => {
+    const emergency = valid[2][2];
+    for (const supplierName of ['', 'x'.repeat(121), 'bad\u0001name', '1234567890123'])
+      expect(emergencyStockPayloadV1Schema.safeParse({ ...emergency, supplierName }).success).toBe(
+        false,
+      );
+    const conversion = valid[3][2];
+    expect(
+      inventoryConvertPayloadV1Schema.safeParse({
+        ...conversion,
+        inputs: [{ ...conversion.inputs[0], declaredLossThousandths: '1001' }],
+      }).success,
+    ).toBe(false);
+    expect(
+      inventoryConvertPayloadV1Schema.safeParse({
+        ...conversion,
+        inputs: [{ ...conversion.inputs[0], declaredLossThousandths: '-1' }],
+      }).success,
+    ).toBe(false);
+    expect(
+      inventoryConvertPayloadV1Schema.safeParse({
+        ...conversion,
+        outputs: [{ ...conversion.outputs[0], declaredLossThousandths: '0' }],
+      }).success,
+    ).toBe(false);
+    expect(
+      inventoryConvertPayloadV1Schema.safeParse({
+        ...conversion,
+        outputs: [{ ...conversion.outputs[0], productId: c }],
+      }).success,
+    ).toBe(false);
+  });
 });

@@ -95,7 +95,7 @@ export function formatCents(value: bigint | number | string | Cents): string {
 }
 
 export type ProductKind = 'physical' | 'digital_service';
-export type PricingMode = 'fixed' | 'entered_at_sale';
+export type PricingMode = 'fixed' | 'entered_at_sale' | 'not_for_sale';
 export type UnitCode = 'each' | 'litre' | 'pack' | 'tray' | 'bag';
 export interface UnitDefinition {
   readonly code: UnitCode;
@@ -150,7 +150,79 @@ export function validateProductName(name: string): string {
 }
 export function productInvariant(kind: ProductKind, unit: UnitCode, mode: PricingMode): boolean {
   return (
-    (kind !== 'digital_service' || unit === 'each') && (kind !== 'physical' || mode === 'fixed')
+    (kind !== 'digital_service' || (unit === 'each' && mode !== 'not_for_sale')) &&
+    (kind !== 'physical' || mode === 'fixed' || mode === 'not_for_sale')
+  );
+}
+
+export type SignedQuantityThousandths = bigint & { readonly __brand: 'SignedQuantityThousandths' };
+export function parseSignedQuantityThousandths(value: string): SignedQuantityThousandths {
+  if (!/^-?(0|[1-9]\d{0,13})$/.test(value) || value === '-0')
+    throw new RangeError('Signed quantity must be an exact integer thousandths string.');
+  const exact = BigInt(value);
+  if (exact < -99_999_999_999_999n || exact > 99_999_999_999_999n || exact === 0n)
+    throw new RangeError('Signed quantity is outside the database range or zero.');
+  return exact as SignedQuantityThousandths;
+}
+
+export type InventoryMovementType =
+  | 'opening_balance'
+  | 'receipt'
+  | 'conversion_output'
+  | 'sale'
+  | 'conversion_input'
+  | 'write_off';
+export const MOVEMENT_SIGN: Readonly<Record<InventoryMovementType, 1 | -1>> = {
+  opening_balance: 1,
+  receipt: 1,
+  conversion_output: 1,
+  sale: -1,
+  conversion_input: -1,
+  write_off: -1,
+};
+export function sumMovementThousandths(values: readonly bigint[]): bigint {
+  return values.reduce((total, value) => total + value, 0n);
+}
+export function unitCostFromLine(lineCostCents: bigint, quantityThousandths: bigint): bigint {
+  if (lineCostCents <= 0n || quantityThousandths <= 0n)
+    throw new RangeError('Line cost and quantity must be positive.');
+  return (lineCostCents * 1000n + quantityThousandths / 2n) / quantityThousandths;
+}
+export interface ReceiptFulfilment {
+  readonly purchased: bigint;
+  readonly received: bigint;
+  readonly outstanding: bigint;
+  readonly overReceived: bigint;
+}
+export function receiptFulfilment(purchased: bigint, received: bigint): ReceiptFulfilment {
+  if (purchased <= 0n || received < 0n) throw new RangeError('Invalid fulfilment quantities.');
+  return {
+    purchased,
+    received,
+    outstanding: purchased > received ? purchased - received : 0n,
+    overReceived: received > purchased ? received - purchased : 0n,
+  };
+}
+export function validateConversionShape(
+  inputs: readonly {
+    readonly productId: string;
+    readonly quantity: bigint;
+    readonly declaredLoss: bigint;
+  }[],
+  outputs: readonly { readonly productId: string; readonly quantity: bigint }[],
+): boolean {
+  if (inputs.length < 1 || inputs.length > 10 || outputs.length < 1 || outputs.length > 10)
+    return false;
+  const inputIds = new Set(inputs.map((line) => line.productId.toLowerCase()));
+  const outputIds = new Set(outputs.map((line) => line.productId.toLowerCase()));
+  return (
+    inputIds.size === inputs.length &&
+    outputIds.size === outputs.length &&
+    [...inputIds].every((id) => !outputIds.has(id)) &&
+    inputs.every(
+      (line) => line.quantity > 0n && line.declaredLoss >= 0n && line.declaredLoss <= line.quantity,
+    ) &&
+    outputs.every((line) => line.quantity > 0n)
   );
 }
 

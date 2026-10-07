@@ -2,7 +2,7 @@
 
 The Remote Shop Control System is a single installable web application for a shop worker and remote owner. The authoritative product requirements are in [the V1 Product & Engineering Specification](docs/specs/V1_PRODUCT_ENGINEERING_SPEC.md); engineering direction is in [the V1 Technical Architecture](docs/architecture/V1_TECHNICAL_ARCHITECTURE.md).
 
-**Status:** Sprint 6 core sales engine. Sales are a development foundation only; inventory and payment allocation are not implemented, so `sale.create` is not a production checkout flow. No production environment is provisioned.
+**Status:** Sprint 7 inventory foundation. The database records inventory as an immutable movement ledger; expected stock is the exact sum of signed movements. No inventory UI, payment allocation, or production environment is implemented, so `sale.create` remains a development foundation rather than a production checkout flow.
 
 ## Local development
 
@@ -14,7 +14,13 @@ The Remote Shop Control System is a single installable web application for a sho
 
 ## Local Supabase
 
-Run `pnpm supabase:start`, `pnpm supabase:reset`, and `pnpm supabase:test`. The database test command installs the typed `system.probe` RPC only into the isolated local database before pgTAP runs; production migrations contain neither this operation type nor the probe. After provisioning fictional local identities, run `pnpm supabase:test:identity-api`, `pnpm supabase:test:session-api`, `pnpm supabase:test:catalogue-api`, `pnpm supabase:test:operation-api`, and `pnpm supabase:test:sales-api` to exercise authorization and operation idempotency through the local API, including concurrent writes. Sales API tests create synthetic users and a synthetic shop, use real local Auth and PostgREST, and can be rerun without resetting the database. This project uses the isolated local port range **54330–54339**; exact active ports are defined in `supabase/config.toml`. No production environment is provisioned.
+Run `pnpm supabase:start`, `pnpm supabase:reset`, and `pnpm supabase:test`. Local-only operation, sales, and inventory fault fixtures are installed by their API test commands; production migrations contain none of these fixtures. After provisioning fictional local identities, run `pnpm supabase:test:identity-api`, `pnpm supabase:test:session-api`, `pnpm supabase:test:catalogue-api`, `pnpm supabase:test:operation-api`, `pnpm supabase:test:sales-api`, and `pnpm supabase:test:inventory-api`. These tests use real local Auth and PostgREST with synthetic shops, users, and products. The inventory API test can be rerun without resetting the database. This project uses the isolated local port range **54330–54339**; exact active ports are defined in `supabase/config.toml`. No production environment is provisioned.
+
+### Inventory foundation and launch sequencing
+
+Stock is derived from immutable movements: opening balances, receipts, conversion outputs, sales, conversion inputs, and write-offs. Negative expected stock is retained as recorded and is never fabricated or clamped. This sprint adds the database foundation only; there is no inventory UI, valuation, or offline synchronization yet.
+
+For launch setup, configure the catalogue and suppliers, create the first shop session, keep it OPEN, record opening stock, activate the session, and then begin trading. A product can receive an opening balance only before its first inventory movement.
 
 ### Fictional local identity accounts
 

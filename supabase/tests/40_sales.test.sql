@@ -19,6 +19,7 @@ select ok((select prosecdef from pg_proc where oid='public.create_sale(jsonb)'::
 select ok(exists(select 1 from pg_trigger where tgname='operation_sale_guard_from_operation' and tgdeferrable and tginitdeferred),'accepted operation to sale invariant is deferred');
 select ok(exists(select 1 from pg_trigger where tgname='operation_sale_guard_from_sale' and tgdeferrable and tginitdeferred),'sale to operation invariant is deferred');
 select ok(exists(select 1 from pg_constraint where conrelid='public.sale_lines'::regclass and conname='sale_lines_product_snapshot_fkey'),'product snapshots have composite provenance FK');
+select ok(exists(select 1 from pg_constraint where conrelid='public.sale_lines'::regclass and conname='sale_lines_sellable_only_check'),'database forbids forged not_for_sale sale lines');
 select ok(exists(select 1 from pg_constraint where conrelid='public.sale_lines'::regclass and conname='sale_lines_price_provenance_fkey'),'fixed prices have composite provenance FK');
 select ok(exists(select 1 from pg_constraint where conrelid='public.sales'::regclass and conname='sales_operation_fkey'),'sale references stable operation relationship');
 select ok(exists(select 1 from pg_trigger where tgname='sales_guard'),'sales mutation guard exists');
@@ -96,6 +97,7 @@ select lives_ok($$select public.create_product('66000000-0000-4000-8000-00000000
 select lives_ok($$select public.create_product('66000000-0000-4000-8000-000000000002','60000000-0000-4000-8000-000000000001','Alternate sale product','physical','litre','fixed','67000000-0000-4000-8000-000000000002',1300)$$,'alternate product enables price/product FK discrimination');
 select lives_ok($$select public.create_product('66000000-0000-4000-8000-000000000003','60000000-0000-4000-8000-000000000002','Foreign sale product','physical','litre','fixed','67000000-0000-4000-8000-000000000003',1400)$$,'foreign product enables cross-shop price FK discrimination');
 select lives_ok($$select public.create_product('66000000-0000-4000-8000-000000000004','60000000-0000-4000-8000-000000000001','Entered sale service','digital_service','each','entered_at_sale',null,null)$$,'entered product enables direct quantity coupling check');
+select lives_ok($$select public.create_product('66000000-0000-4000-8000-000000000005','60000000-0000-4000-8000-000000000001','Inventory-only forged sale','physical','each','not_for_sale',null,null)$$,'inventory-only product exists for forged sale-line backstop test');
 select lives_ok($$select public.create_sale(jsonb_build_object(
   'envelopeVersion',1,'operationId','68000000-0000-4000-8000-000000000001','operationType','sale.create','payloadVersion',1,
   'shopId','60000000-0000-4000-8000-000000000001','actorId','61000000-0000-4000-8000-000000000001',
@@ -140,15 +142,17 @@ select set_config('avyl.operation_execute','60000000-0000-4000-8000-000000000001
 select set_config('avyl.sale_write','60000000-0000-4000-8000-000000000001:68000000-0000-4000-8000-000000000001',true);
 select lives_ok($$set constraints all immediate$$,'valid sale clears all deferred trigger events before truncate probes');
 set constraints all deferred;
+select throws_ok($$insert into public.sale_lines(id,shop_id,sale_id,line_number,product_id,product_name,product_kind,unit_code,pricing_mode,quantity,unit_price_cents,line_total_cents,product_price_id)
+ values('6a000000-0000-4000-8000-000000000010','60000000-0000-4000-8000-000000000001','69000000-0000-4000-8000-000000000001',2,'66000000-0000-4000-8000-000000000005','Inventory-only forged sale','physical','each','not_for_sale',1,100,100,null)$$,'23514',null,'direct forged sale line for inventory-only product is rejected by database CHECK');
 select throws_ok($$update public.sales set total_cents=1201 where shop_id='60000000-0000-4000-8000-000000000001' and id='69000000-0000-4000-8000-000000000001'$$,'23514','sales are immutable','sales UPDATE reaches and is rejected by mutation guard');
 select throws_ok($$delete from public.sales where shop_id='60000000-0000-4000-8000-000000000001' and id='69000000-0000-4000-8000-000000000001'$$,'23514','sales are immutable','sales DELETE reaches and is rejected by mutation guard');
 select throws_ok($$insert into public.sales(id,shop_id,operation_id,shop_session_id,actor_user_id,total_cents)
  values('69000000-0000-4000-8000-000000000099','60000000-0000-4000-8000-000000000001','68000000-0000-4000-8000-000000000001','62000000-0000-4000-8000-000000000001','61000000-0000-4000-8000-000000000001',1200)$$,'23505','duplicate key value violates unique constraint "sales_shop_operation_unique"','one operation cannot own two sales');
 select throws_ok($$update public.sale_lines set product_name='forged' where shop_id='60000000-0000-4000-8000-000000000001' and id='6a000000-0000-4000-8000-000000000001'$$,'23514','sale lines are immutable','sale line UPDATE reaches and is rejected by mutation guard');
 select throws_ok($$delete from public.sale_lines where shop_id='60000000-0000-4000-8000-000000000001' and id='6a000000-0000-4000-8000-000000000001'$$,'23514','sale lines are immutable','sale line DELETE reaches and is rejected by mutation guard');
-select throws_ok($$truncate table public.sale_lines$$,'23514','sales are immutable','sale line TRUNCATE reaches custom truncate protection');
+select throws_ok($$truncate table public.sale_lines$$,'0A000',null,'sale line TRUNCATE is blocked by the inventory source FK before its trigger');
 select throws_ok($$truncate table public.sales$$,'0A000',null,'sales TRUNCATE is blocked by PostgreSQL FK dependency before its trigger');
-select throws_ok($$truncate table public.sale_lines, public.sales$$,'23514','sales are immutable','combined sales TRUNCATE reaches the custom trigger');
+select throws_ok($$truncate table public.sale_lines, public.sales$$,'0A000',null,'combined sale TRUNCATE is blocked by source FK dependencies');
 
 select throws_ok($$insert into public.sale_lines(id,shop_id,sale_id,line_number,product_id,product_name,product_kind,unit_code,pricing_mode,quantity,unit_price_cents,line_total_cents,product_price_id)
  values('6a000000-0000-4000-8000-000000000002','60000000-0000-4000-8000-000000000001','69000000-0000-4000-8000-000000000001',2,'66000000-0000-4000-8000-000000000001','Sale guard fixture','digital_service','litre','fixed',1,1200,1200,'67000000-0000-4000-8000-000000000001')$$,'23503','insert or update on table "sale_lines" violates foreign key constraint "sale_lines_product_snapshot_fkey"','snapshot kind mismatch is rejected by product snapshot FK');
@@ -163,7 +167,7 @@ select throws_ok($$insert into public.sale_lines(id,shop_id,sale_id,line_number,
 select throws_ok($$insert into public.sale_lines(id,shop_id,sale_id,line_number,product_id,product_name,product_kind,unit_code,pricing_mode,quantity,unit_price_cents,line_total_cents,product_price_id)
  values('6a000000-0000-4000-8000-000000000007','60000000-0000-4000-8000-000000000001','69000000-0000-4000-8000-000000000001',2,'66000000-0000-4000-8000-000000000001','Sale guard fixture','physical','litre','fixed',0.001,1,1,'67000000-0000-4000-8000-000000000001')$$,'23514',null,'zero rounded positive line cannot satisfy positive exact amount CHECK');
 select throws_ok($$insert into public.sale_lines(id,shop_id,sale_id,line_number,product_id,product_name,product_kind,unit_code,pricing_mode,quantity,unit_price_cents,line_total_cents,product_price_id)
- values('6a000000-0000-4000-8000-000000000008','60000000-0000-4000-8000-000000000001','69000000-0000-4000-8000-000000000001',2,'66000000-0000-4000-8000-000000000004','Entered sale service','digital_service','each','entered_at_sale',1.5,1200,1800,null)$$,'23514','new row for relation "sale_lines" violates check constraint "sale_lines_pricing_reference_check"','entered-at-sale quantity mismatch reaches pricing reference CHECK');
+ values('6a000000-0000-4000-8000-000000000008','60000000-0000-4000-8000-000000000001','69000000-0000-4000-8000-000000000001',2,'66000000-0000-4000-8000-000000000004','Entered sale service','digital_service','each','entered_at_sale',1,1200,1200,'67000000-0000-4000-8000-000000000001')$$,'23514','new row for relation "sale_lines" violates check constraint "sale_lines_pricing_reference_check"','entered-at-sale pricing reference mismatch reaches its CHECK');
 select throws_ok($$insert into public.sale_lines(id,shop_id,sale_id,line_number,product_id,product_name,product_kind,unit_code,pricing_mode,quantity,unit_price_cents,line_total_cents,product_price_id)
  values('6a000000-0000-4000-8000-000000000009','60000000-0000-4000-8000-000000000001','69000000-0000-4000-8000-000000000001',2,'66000000-0000-4000-8000-000000000001','Sale guard fixture','physical','litre','fixed',1,1200,1200,null)$$,'23514',null,'fixed line requires a price reference');
 select throws_ok($$insert into public.sale_lines(id,shop_id,sale_id,line_number,product_id,product_name,product_kind,unit_code,pricing_mode,quantity,unit_price_cents,line_total_cents,product_price_id)
@@ -262,7 +266,7 @@ end $x$ $$,'23514','sale requires matching accepted sale.create operation','sale
 select throws_ok($$do $x$ begin
   perform pg_temp.make_sale_invariant_fixture('68000000-0000-4000-8000-000000000033','69000000-0000-4000-8000-000000000033',1200,array[1],'accepted','system.probe');
   set constraints public.operation_sale_guard_from_sale immediate;
-end $x$ $$,'23514','sale requires matching accepted sale.create operation','sale linked to wrong operation type is rejected by deferred invariant');
+end $x$ $$,'23514','sale requires matching accepted sale.create operation','sale linked to wrong operation type is rejected by the deferred source invariant');
 select throws_ok($$select pg_temp.make_sale_invariant_fixture('68000000-0000-4000-8000-000000000010','69000000-0000-4000-8000-000000000010',1199,array[1])$$,'23514','sale total does not equal line total sum','deferred total guard rejects wrong header total');
 select throws_ok($$select pg_temp.make_sale_invariant_fixture('68000000-0000-4000-8000-000000000011','69000000-0000-4000-8000-000000000011',1200,array[]::integer[])$$,'23514','sale requires 1 to 100 contiguous lines','deferred line guard rejects zero lines');
 select throws_ok($$select pg_temp.make_sale_invariant_fixture('68000000-0000-4000-8000-000000000012','69000000-0000-4000-8000-000000000012',1200,array[2])$$,'23514','sale requires 1 to 100 contiguous lines','deferred line guard rejects numbering starting at two');

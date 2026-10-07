@@ -133,3 +133,62 @@ describe('exact sale calculations', () => {
     expect(() => sumLineTotals([MAX_SALE_AMOUNT_CENTS, 1n])).toThrow();
   });
 });
+
+describe('inventory domain arithmetic', () => {
+  it('parses signed thousandths and sums movement deltas exactly', async () => {
+    const { parseSignedQuantityThousandths, sumMovementThousandths, MOVEMENT_SIGN } =
+      await import('./index');
+    expect(parseSignedQuantityThousandths('-333')).toBe(-333n);
+    expect(sumMovementThousandths([1500n, -333n, -167n, 250n])).toBe(1250n);
+    expect(MOVEMENT_SIGN.sale).toBe(-1);
+    expect(MOVEMENT_SIGN.receipt).toBe(1);
+    for (const invalid of ['0', '-0', '1.5', '100000000000000'])
+      expect(() => parseSignedQuantityThousandths(invalid)).toThrow();
+  });
+
+  it('derives rounded unit cents from a line total and thousandths quantity', async () => {
+    const { unitCostFromLine } = await import('./index');
+    // Result unit is cents per whole unit, rounded half-up from exact line economics.
+    expect(unitCostFromLine(1000n, 3000n)).toBe(333n);
+    expect(unitCostFromLine(1001n, 3000n)).toBe(334n);
+    expect(() => unitCostFromLine(0n, 1000n)).toThrow();
+  });
+
+  it('derives partial, complete and over-received fulfilment without floats', async () => {
+    const { receiptFulfilment } = await import('./index');
+    expect(receiptFulfilment(100000n, 80000n)).toEqual({
+      purchased: 100000n,
+      received: 80000n,
+      outstanding: 20000n,
+      overReceived: 0n,
+    });
+    expect(receiptFulfilment(100000n, 105000n)).toEqual({
+      purchased: 100000n,
+      received: 105000n,
+      outstanding: 0n,
+      overReceived: 5000n,
+    });
+  });
+
+  it('validates conversion roles, positive quantities and declared loss bounds', async () => {
+    const { validateConversionShape } = await import('./index');
+    expect(
+      validateConversionShape(
+        [{ productId: 'a', quantity: 1000n, declaredLoss: 100n }],
+        [{ productId: 'b', quantity: 900n }],
+      ),
+    ).toBe(true);
+    expect(
+      validateConversionShape(
+        [{ productId: 'a', quantity: 1000n, declaredLoss: 1001n }],
+        [{ productId: 'b', quantity: 1n }],
+      ),
+    ).toBe(false);
+    expect(
+      validateConversionShape(
+        [{ productId: 'a', quantity: 1000n, declaredLoss: 0n }],
+        [{ productId: 'a', quantity: 1n }],
+      ),
+    ).toBe(false);
+  });
+});

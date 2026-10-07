@@ -253,7 +253,11 @@ const enteredLine = (productId, unitPriceCents, lineId = randomUUID()) => ({
 });
 async function createSale(token, requestEnvelope) {
   const result = await rpc(token, 'create_sale', { p_envelope: requestEnvelope });
-  assert.equal(result.response.status, 200, JSON.stringify(result.body));
+  assert.equal(
+    result.response.status,
+    200,
+    JSON.stringify({ body: result.body, payload: requestEnvelope.payload }),
+  );
   return result.body;
 }
 async function rows(table, query) {
@@ -262,7 +266,8 @@ async function rows(table, query) {
   return result.body;
 }
 
-// The same test-only JSON vectors drive domain Vitest and the production create_sale RPC.
+// The same money-rounding vectors drive domain Vitest and create_sale. Litre supports
+// every thousandth used here, so unit precision does not mask arithmetic behavior.
 for (const vector of roundingVectors) {
   const productId = randomUUID();
   const priceId = randomUUID();
@@ -276,6 +281,16 @@ for (const vector of roundingVectors) {
     p_price_id: priceId,
     p_price_cents: vector.unitPriceCents,
   });
+  const vectorProduct = await request(
+    `/rest/v1/inventory_item_view?shop_id=eq.${shopId}&id=eq.${productId}&select=unit_code`,
+    { token: owner.token },
+  );
+  assert.equal(vectorProduct.response.status, 200, JSON.stringify(vectorProduct.body));
+  assert.equal(
+    vectorProduct.body[0].unit_code,
+    'litre',
+    `${vector.name} uses a decimal-capable unit`,
+  );
   const expected = vector.resultCents ?? '1';
   const payload = {
     saleId: randomUUID(),
@@ -328,7 +343,7 @@ assert.equal(storedSale.length, 1);
 assert.equal(storedSale[0].total_cents, 8125);
 const storedLines = await rows(
   'sale_line_read_view',
-  `shop_id=eq.${shopId}&sale_id=eq.${basePayload.saleId}&select=line_id,line_number,product_name,quantity_thousandths,unit_price_cents,line_total_cents,product_price_id`,
+  `shop_id=eq.${shopId}&sale_id=eq.${basePayload.saleId}&select=line_id,line_number,product_name,quantity_thousandths,unit_price_cents,line_total_cents,product_price_id&order=line_number.asc`,
 );
 assert.equal(storedLines.length, 4);
 assert.deepEqual(
@@ -411,7 +426,7 @@ assert.equal(
   (
     await rows(
       'sale_line_read_view',
-      `shop_id=eq.${shopId}&sale_id=eq.${basePayload.saleId}&select=product_name`,
+      `shop_id=eq.${shopId}&sale_id=eq.${basePayload.saleId}&select=product_name&order=line_number.asc`,
     )
   )[0].product_name,
   'Synthetic paraffin',
