@@ -26,7 +26,7 @@ select ok(exists(select 1 from pg_trigger where tgname='sales_guard'),'sales mut
 select ok(exists(select 1 from pg_trigger where tgname='sale_lines_guard'),'line mutation guard exists');
 select ok(exists(select 1 from pg_trigger where tgname='sales_no_truncate'),'sales truncate blocked');
 select ok(exists(select 1 from pg_trigger where tgname='sale_lines_no_truncate'),'sale line truncate blocked');
-select is((select min_payload_version||':'||max_payload_version from public.operation_types where code='sale.create'),'1:2','sale.create supports historical v1 and new v2 payloads');
+select is((select min_payload_version||':'||max_payload_version from public.operation_types where code='sale.create'),'1:3','sale.create retains v1/v2 and adds v3 payloads');
 
 select throws_ok($$update public.operation_types set max_payload_version=1 where code='sale.create'$$,'23514',null,'registry rejects maximum decrease');
 select throws_ok($$update public.operation_types set min_payload_version=2 where code='sale.create'$$,'23514',null,'registry rejects minimum change');
@@ -106,6 +106,15 @@ select lives_ok($$select public.create_sale(jsonb_build_object(
     jsonb_build_object('lineId','6a000000-0000-4000-8000-000000000001','productId','66000000-0000-4000-8000-000000000001',
       'pricingMode','fixed','quantityThousandths','1000','priceId','67000000-0000-4000-8000-000000000001','expectedLineTotalCents','1200')))))$$,'production RPC creates accepted sale and valid exact amount control');
 reset role;
+select throws_ok($$do $v2credit$
+begin
+  perform set_config('avyl.operation_claim','60000000-0000-4000-8000-000000000001:68000000-0000-4000-8000-000000000001',true);
+  perform set_config('avyl.operation_execute','60000000-0000-4000-8000-000000000001:68000000-0000-4000-8000-000000000001',true);
+  insert into public.sale_payments(id,shop_id,sale_id,method,amount_cents,terminal_approved,operation_id,shop_session_id,actor_user_id)
+  values('6b000000-0000-4000-8000-000000000002','60000000-0000-4000-8000-000000000001','69000000-0000-4000-8000-000000000001','credit',1,null,
+    '68000000-0000-4000-8000-000000000001','62000000-0000-4000-8000-000000000001','61000000-0000-4000-8000-000000000001');
+  set constraints cash_operation_guard_from_payment immediate;
+end $v2credit$ $$,'23514','v2 sale cannot have credit payment','trusted v2 sale write cannot attach a credit tender');
 insert into public.devices(shop_id,id,first_seen_by) values
 ('60000000-0000-4000-8000-000000000001','63000000-0000-4000-8000-000000000002','61000000-0000-4000-8000-000000000002');
 set local role authenticated;

@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import { localSupabaseEnvironment, requireLocalUrl } from './local-supabase-env.mjs';
 
 const env = localSupabaseEnvironment();
 const url = requireLocalUrl(env.API_URL);
+const dbUrl = new URL(env.DB_URL);
 const anonKey = env.ANON_KEY;
 const serviceKey = env.SERVICE_ROLE_KEY;
 assert.ok(anonKey && serviceKey, 'local Supabase keys are required');
@@ -286,6 +288,32 @@ async function rows(table, query) {
   assert.equal(result.response.status, 200, JSON.stringify(result.body));
   return result.body;
 }
+const uuidSql = (value) => {
+  assert.match(value, /^[0-9a-f-]{36}$/i);
+  return `'${value}'::uuid`;
+};
+const sql = (statement) =>
+  execFileSync(
+    'psql',
+    [dbUrl.href, '-X', '-A', '-t', '-q', '-v', 'ON_ERROR_STOP=1', '-c', statement],
+    {
+      encoding: 'utf8',
+    },
+  ).trim();
+function factCounts(operationId, targetShopId = shopId) {
+  const op = uuidSql(operationId);
+  const target = uuidSql(targetShopId);
+  return JSON.parse(
+    sql(`select json_build_object(
+      'sales',(select count(*) from public.sales where shop_id=${target} and operation_id=${op}),
+      'lines',(select count(*) from public.sale_lines where shop_id=${target} and sale_id in(select id from public.sales where shop_id=${target} and operation_id=${op})),
+      'payments',(select count(*) from public.sale_payments where shop_id=${target} and operation_id=${op}),
+      'inventory',(select count(*) from public.inventory_movements where shop_id=${target} and operation_id=${op}),
+      'cash',(select count(*) from public.cash_movements where shop_id=${target} and operation_id=${op}),
+      'obligations',(select count(*) from public.credit_obligations where shop_id=${target} and operation_id=${op} and source='sale')
+    )::text;`),
+  );
+}
 
 // The same money-rounding vectors drive domain Vitest and create_sale. Litre supports
 // every thousandth used here, so unit precision does not mask arithmetic behavior.
@@ -421,6 +449,930 @@ for (const tenderCase of [
     tenderCase.expectedCash,
   );
 }
+
+function syntheticSaId() {
+  const digits = `800101${String(Math.floor(Math.random() * 10000)).padStart(4, '0')}0${Math.floor(Math.random() * 10)}`;
+  let sum = 0;
+  for (let index = 0; index < 12; index += 1) {
+    let digit = Number(digits[index]);
+    if ((index + 1) % 2 === 0) {
+      digit *= 2;
+      if (digit > 9) digit -= 9;
+    }
+    sum += digit;
+  }
+  return `${digits}${(10 - (sum % 10)) % 10}`;
+}
+const creditCustomerId = randomUUID();
+const creditCustomerSaId = syntheticSaId();
+const registered = await mustRpc(owner.token, 'register_customer', {
+  p_shop_id: shopId,
+  p_customer_id: creditCustomerId,
+  p_name: 'Credit',
+  p_surname: `Synthetic ${nonce}`,
+  p_phone: '0821234567',
+  p_id_number: creditCustomerSaId,
+  p_identity_inspected: true,
+});
+assert.equal(registered.code, 'registered');
+const acceptedCreditSales = [];
+for (const creditCase of [
+  {
+    label: 'card only v3',
+    payments: [
+      { paymentId: randomUUID(), method: 'card', amountCents: '2000', terminalApproved: true },
+    ],
+    expectedCash: 0n,
+    expectedCredit: 0n,
+  },
+  {
+    label: 'credit only',
+    payments: [{ paymentId: randomUUID(), method: 'credit', amountCents: '2000' }],
+    expectedCash: 0n,
+    expectedCredit: 2000n,
+  },
+  {
+    label: 'cash plus credit',
+    payments: [
+      { paymentId: randomUUID(), method: 'cash', amountCents: '700' },
+      { paymentId: randomUUID(), method: 'credit', amountCents: '1300' },
+    ],
+    expectedCash: 700n,
+    expectedCredit: 1300n,
+  },
+  {
+    label: 'card plus credit',
+    payments: [
+      { paymentId: randomUUID(), method: 'card', amountCents: '700', terminalApproved: true },
+      { paymentId: randomUUID(), method: 'credit', amountCents: '1300' },
+    ],
+    expectedCash: 0n,
+    expectedCredit: 1300n,
+  },
+  {
+    label: 'cash, card, and credit',
+    payments: [
+      { paymentId: randomUUID(), method: 'cash', amountCents: '500' },
+      { paymentId: randomUUID(), method: 'card', amountCents: '500', terminalApproved: true },
+      { paymentId: randomUUID(), method: 'credit', amountCents: '1000' },
+    ],
+    expectedCash: 500n,
+    expectedCredit: 1000n,
+  },
+]) {
+  const payload = {
+    saleId: randomUUID(),
+    customerId: creditCustomerId,
+    lines: [fixedLine(paraffinId, paraffinPriceId, 1000, 2000)],
+    payments: creditCase.payments,
+  };
+  const saleEnvelope = envelope(payload, { payloadVersion: 3 });
+  const result = await createSale(worker.token, saleEnvelope);
+  assert.equal(result.state, 'accepted', `${creditCase.label}: ${JSON.stringify(result)}`);
+  if (creditCase.expectedCredit > 0n) {
+    acceptedCreditSales.push({ saleId: payload.saleId, operationId: result.operationId });
+  }
+  const factsBeforeReplay = factCounts(result.operationId);
+  const replayResult = await createSale(worker.token, saleEnvelope);
+  assert.equal(replayResult.replayed, true, `${creditCase.label} replay`);
+  assert.deepEqual(
+    factCounts(result.operationId),
+    factsBeforeReplay,
+    `${creditCase.label} replay facts`,
+  );
+  if (creditCase.label === 'credit only') {
+    const conflictPayloads = [
+      ['customer', { ...saleEnvelope.payload, customerId: randomUUID() }],
+      [
+        'credit amount',
+        { ...saleEnvelope.payload, payments: [{ ...creditCase.payments[0], amountCents: '1999' }] },
+      ],
+      [
+        'cash/card/credit split',
+        {
+          ...saleEnvelope.payload,
+          payments: [
+            { paymentId: randomUUID(), method: 'cash', amountCents: '1000' },
+            { paymentId: randomUUID(), method: 'credit', amountCents: '1000' },
+          ],
+        },
+      ],
+      [
+        'payment composition',
+        {
+          ...saleEnvelope.payload,
+          payments: [
+            {
+              paymentId: randomUUID(),
+              method: 'card',
+              amountCents: '1000',
+              terminalApproved: true,
+            },
+            { paymentId: randomUUID(), method: 'credit', amountCents: '1000' },
+          ],
+        },
+      ],
+    ];
+    for (const [label, changedPayload] of conflictPayloads) {
+      const changed = await createSale(worker.token, { ...saleEnvelope, payload: changedPayload });
+      assert.equal(
+        changed.kind,
+        'conflict',
+        `changing ${label} conflicts under the same operation ID`,
+      );
+      assert.deepEqual(
+        factCounts(result.operationId),
+        factsBeforeReplay,
+        `${label} conflict adds no facts`,
+      );
+    }
+  }
+  if (creditCase.label === 'card plus credit') {
+    const changedPayments = creditCase.payments.map((payment) =>
+      payment.method === 'card' ? { ...payment, terminalApproved: false } : payment,
+    );
+    const changedApproval = await createSale(worker.token, {
+      ...saleEnvelope,
+      payload: { ...saleEnvelope.payload, payments: changedPayments },
+    });
+    assert.equal(
+      changedApproval.kind,
+      'conflict',
+      'terminal confirmation participates in operation identity',
+    );
+    assert.deepEqual(factCounts(result.operationId), factsBeforeReplay);
+  }
+  const persistedPayments = await rows(
+    'sale_payment_view',
+    `shop_id=eq.${shopId}&sale_id=eq.${payload.saleId}&select=method,amount_cents,terminal_approved`,
+  );
+  assert.equal(persistedPayments.length, creditCase.payments.length);
+  const creditAmount = persistedPayments
+    .filter((payment) => payment.method === 'credit')
+    .reduce((sum, payment) => sum + BigInt(payment.amount_cents), 0n);
+  assert.equal(creditAmount, creditCase.expectedCredit);
+  assert.equal(
+    persistedPayments.filter((payment) => payment.method === 'credit').length,
+    creditCase.expectedCredit > 0n ? 1 : 0,
+  );
+  assert.equal(factCounts(result.operationId).obligations, creditCase.expectedCredit > 0n ? 1 : 0);
+  const obligationResult = await request(
+    `/rest/v1/credit_obligation_view?shop_id=eq.${shopId}&customer_id=eq.${creditCustomerId}&source=eq.sale&select=obligation_id,original_cents,ageing_basis,issued_on,due_on`,
+    { token: worker.token },
+  );
+  assert.equal(obligationResult.response.status, 200, JSON.stringify(obligationResult.body));
+  if (creditCase.expectedCredit > 0n) {
+    const issued = obligationResult.body.find(
+      (row) => row.original_cents === String(creditCase.expectedCredit),
+    );
+    assert.ok(issued, `${creditCase.label} obligation was readable`);
+    assert.equal(issued.ageing_basis, 'sale_issue');
+    const dueDate = new Date(`${issued.issued_on}T00:00:00.000Z`);
+    dueDate.setUTCDate(dueDate.getUTCDate() + 90);
+    assert.equal(issued.due_on, dueDate.toISOString().slice(0, 10));
+    const provenance = JSON.parse(
+      sql(`select json_build_object(
+      'sale',(select sale_id::text from public.credit_obligations where shop_id=${uuidSql(shopId)} and operation_id=${uuidSql(result.operationId)} and source='sale'),
+      'customer',(select customer_id::text from public.credit_obligations where shop_id=${uuidSql(shopId)} and operation_id=${uuidSql(result.operationId)} and source='sale'),
+      'amount',(select original_cents::text from public.credit_obligations where shop_id=${uuidSql(shopId)} and operation_id=${uuidSql(result.operationId)} and source='sale'),
+      'source',(select source from public.credit_obligations where shop_id=${uuidSql(shopId)} and operation_id=${uuidSql(result.operationId)} and source='sale'),
+      'ageing',(select ageing_basis from public.credit_obligations where shop_id=${uuidSql(shopId)} and operation_id=${uuidSql(result.operationId)} and source='sale'),
+      'date_delta',(select due_on-issued_on from public.credit_obligations where shop_id=${uuidSql(shopId)} and operation_id=${uuidSql(result.operationId)} and source='sale'),
+      'limit',(select effective_limit_cents_applied::text from public.credit_obligations where shop_id=${uuidSql(shopId)} and operation_id=${uuidSql(result.operationId)} and source='sale'),
+      'outstanding_before',(select outstanding_before_cents::text from public.credit_obligations where shop_id=${uuidSql(shopId)} and operation_id=${uuidSql(result.operationId)} and source='sale')
+    )::text;`),
+    );
+    assert.deepEqual(
+      provenance,
+      {
+        sale: payload.saleId,
+        customer: creditCustomerId,
+        amount: String(creditCase.expectedCredit),
+        source: 'sale',
+        ageing: 'sale_issue',
+        date_delta: 90,
+        limit: '20000',
+        outstanding_before: String(
+          [0n, 2000n, 3300n, 4600n][
+            [
+              'credit only',
+              'cash plus credit',
+              'card plus credit',
+              'cash, card, and credit',
+            ].indexOf(creditCase.label)
+          ],
+        ),
+      },
+      `${creditCase.label} structural obligation facts`,
+    );
+  } else {
+    assert.equal(factCounts(result.operationId).obligations, 0);
+  }
+  const effects = await rows(
+    'cash_movement_view',
+    `shop_id=eq.${shopId}&operation_id=eq.${result.operationId}&select=signed_delta_cents`,
+  );
+  assert.equal(
+    effects.reduce((sum, row) => sum + BigInt(row.signed_delta_cents), 0n),
+    creditCase.expectedCash,
+    `${creditCase.label} physical cash effect`,
+  );
+}
+const positionResult = await request(
+  `/rest/v1/customer_credit_position_view?shop_id=eq.${shopId}&customer_id=eq.${creditCustomerId}&select=outstanding_cents,available_headroom_cents,effective_limit_cents`,
+  { token: worker.token },
+);
+assert.equal(positionResult.response.status, 200, JSON.stringify(positionResult.body));
+assert.equal(positionResult.body[0].outstanding_cents, '5600');
+assert.equal(positionResult.body[0].available_headroom_cents, '14400');
+const exactLimit = await mustRpc(owner.token, 'set_customer_credit_limit', {
+  p_shop_id: shopId,
+  p_customer_id: creditCustomerId,
+  p_request_id: randomUUID(),
+  p_limit_cents: '5800',
+});
+assert.equal(exactLimit.code, 'customer_credit_limit_set');
+let canonicalPosition = await mustRpc(worker.token, 'get_customer_credit_position', {
+  p_shop_id: shopId,
+  p_customer_id: creditCustomerId,
+});
+assert.equal(canonicalPosition.eligibilityReason, 'eligible');
+assert.equal(canonicalPosition.availableHeadroomCents, '200');
+const oneCentPayload = {
+  saleId: randomUUID(),
+  customerId: creditCustomerId,
+  lines: [fixedLine(paraffinId, paraffinPriceId, 1000, 2000)],
+  payments: [
+    { paymentId: randomUUID(), method: 'cash', amountCents: '1999' },
+    { paymentId: randomUUID(), method: 'credit', amountCents: '1' },
+  ],
+};
+assert.equal(
+  (await createSale(worker.token, envelope(oneCentPayload, { payloadVersion: 3 }))).state,
+  'accepted',
+);
+canonicalPosition = await mustRpc(worker.token, 'get_customer_credit_position', {
+  p_shop_id: shopId,
+  p_customer_id: creditCustomerId,
+});
+assert.equal(canonicalPosition.availableHeadroomCents, '199');
+const headroomPlusOnePayload = {
+  saleId: randomUUID(),
+  customerId: creditCustomerId,
+  lines: [fixedLine(paraffinId, paraffinPriceId, 1000, 2000)],
+  payments: [
+    { paymentId: randomUUID(), method: 'cash', amountCents: '1800' },
+    { paymentId: randomUUID(), method: 'credit', amountCents: '200' },
+  ],
+};
+const headroomPlusOneResult = await createSale(
+  worker.token,
+  envelope(headroomPlusOnePayload, { payloadVersion: 3 }),
+);
+assert.equal(headroomPlusOneResult.state, 'rejected');
+assert.equal(headroomPlusOneResult.code, 'credit_limit_exceeded');
+const boundaryPayload = {
+  saleId: randomUUID(),
+  customerId: creditCustomerId,
+  lines: [fixedLine(paraffinId, paraffinPriceId, 1000, 2000)],
+  payments: [
+    { paymentId: randomUUID(), method: 'cash', amountCents: '1801' },
+    { paymentId: randomUUID(), method: 'credit', amountCents: '199' },
+  ],
+};
+const boundaryResult = await createSale(
+  worker.token,
+  envelope(boundaryPayload, { payloadVersion: 3 }),
+);
+assert.equal(boundaryResult.state, 'accepted', 'credit exactly at canonical headroom is accepted');
+canonicalPosition = await mustRpc(worker.token, 'get_customer_credit_position', {
+  p_shop_id: shopId,
+  p_customer_id: creditCustomerId,
+});
+assert.equal(canonicalPosition.eligible, false);
+assert.equal(canonicalPosition.eligibilityReason, 'credit_limit_exceeded');
+const overLimitPayload = {
+  saleId: randomUUID(),
+  customerId: creditCustomerId,
+  lines: [fixedLine(paraffinId, paraffinPriceId, 1000, 2000)],
+  payments: [
+    { paymentId: randomUUID(), method: 'cash', amountCents: '1999' },
+    { paymentId: randomUUID(), method: 'credit', amountCents: '1' },
+  ],
+};
+const overLimitResult = await createSale(
+  worker.token,
+  envelope(overLimitPayload, { payloadVersion: 3 }),
+);
+assert.equal(overLimitResult.state, 'rejected');
+assert.equal(overLimitResult.code, 'credit_limit_exceeded');
+assert.equal(
+  (await rows('sales', `shop_id=eq.${shopId}&id=eq.${overLimitPayload.saleId}&select=id`)).length,
+  0,
+  'limit rejection leaves no sale',
+);
+const loweredLimit = await mustRpc(owner.token, 'set_customer_credit_limit', {
+  p_shop_id: shopId,
+  p_customer_id: creditCustomerId,
+  p_request_id: randomUUID(),
+  p_limit_cents: '5700',
+});
+assert.equal(loweredLimit.code, 'customer_credit_limit_set');
+canonicalPosition = await mustRpc(worker.token, 'get_customer_credit_position', {
+  p_shop_id: shopId,
+  p_customer_id: creditCustomerId,
+});
+assert.equal(canonicalPosition.outstandingCents, '5800');
+assert.equal(canonicalPosition.availableHeadroomCents, '0');
+assert.equal(canonicalPosition.eligibilityReason, 'credit_limit_exceeded');
+const aboveLoweredLimit = await createSale(
+  worker.token,
+  envelope(
+    {
+      saleId: randomUUID(),
+      customerId: creditCustomerId,
+      lines: [fixedLine(paraffinId, paraffinPriceId, 1000, 2000)],
+      payments: [
+        { paymentId: randomUUID(), method: 'cash', amountCents: '1999' },
+        { paymentId: randomUUID(), method: 'credit', amountCents: '1' },
+      ],
+    },
+    { payloadVersion: 3 },
+  ),
+);
+assert.equal(aboveLoweredLimit.code, canonicalPosition.eligibilityReason);
+const zeroLimit = await mustRpc(owner.token, 'set_customer_credit_limit', {
+  p_shop_id: shopId,
+  p_customer_id: creditCustomerId,
+  p_request_id: randomUUID(),
+  p_limit_cents: '0',
+});
+assert.equal(zeroLimit.code, 'customer_credit_limit_set');
+canonicalPosition = await mustRpc(worker.token, 'get_customer_credit_position', {
+  p_shop_id: shopId,
+  p_customer_id: creditCustomerId,
+});
+assert.equal(canonicalPosition.effectiveLimitCents, '0');
+assert.equal(canonicalPosition.availableHeadroomCents, '0');
+assert.equal(canonicalPosition.eligibilityReason, 'credit_limit_exceeded');
+const zeroLimitCredit = await createSale(
+  worker.token,
+  envelope(
+    {
+      saleId: randomUUID(),
+      customerId: creditCustomerId,
+      lines: [fixedLine(paraffinId, paraffinPriceId, 1000, 2000)],
+      payments: [
+        { paymentId: randomUUID(), method: 'cash', amountCents: '1999' },
+        { paymentId: randomUUID(), method: 'credit', amountCents: '1' },
+      ],
+    },
+    { payloadVersion: 3 },
+  ),
+);
+assert.equal(zeroLimitCredit.code, canonicalPosition.eligibilityReason);
+const cashUnderZeroLimit = {
+  saleId: randomUUID(),
+  lines: [fixedLine(paraffinId, paraffinPriceId, 1000, 2000)],
+  payments: [{ paymentId: randomUUID(), method: 'cash', amountCents: '2000' }],
+};
+const cashUnderZeroLimitResult = await createSale(
+  worker.token,
+  envelope(cashUnderZeroLimit, { payloadVersion: 3 }),
+);
+assert.equal(
+  cashUnderZeroLimitResult.state,
+  'accepted',
+  'cash sale remains available when the customer limit is zero',
+);
+const cardUnderZeroLimit = envelope(
+  {
+    saleId: randomUUID(),
+    lines: [fixedLine(paraffinId, paraffinPriceId, 1000, 2000)],
+    payments: [
+      { paymentId: randomUUID(), method: 'card', amountCents: '2000', terminalApproved: true },
+    ],
+  },
+  { payloadVersion: 3 },
+);
+const cardUnderZeroLimitResult = await createSale(worker.token, cardUnderZeroLimit);
+assert.equal(
+  cardUnderZeroLimitResult.state,
+  'accepted',
+  'card sale remains available at R0 without a customer',
+);
+assert.equal(factCounts(cardUnderZeroLimitResult.operationId).obligations, 0);
+assert.equal(factCounts(cardUnderZeroLimitResult.operationId).cash, 0);
+const missingCustomerPayload = {
+  saleId: randomUUID(),
+  lines: [fixedLine(paraffinId, paraffinPriceId, 1000, 2000)],
+  payments: [{ paymentId: randomUUID(), method: 'credit', amountCents: '2000' }],
+};
+const missingCustomer = await createSale(
+  worker.token,
+  envelope(missingCustomerPayload, { payloadVersion: 3 }),
+);
+assert.equal(missingCustomer.state, 'rejected');
+assert.equal(missingCustomer.code, 'invalid_payload');
+assert.deepEqual(factCounts(missingCustomer.operationId), {
+  sales: 0,
+  lines: 0,
+  payments: 0,
+  inventory: 0,
+  cash: 0,
+  obligations: 0,
+});
+
+async function rejectedV3(label, payload, expectedCode = 'invalid_payload') {
+  const candidate = { saleId: randomUUID(), ...payload };
+  const result = await createSale(worker.token, envelope(candidate, { payloadVersion: 3 }));
+  assert.equal(result.state, 'rejected', `${label}: ${JSON.stringify(result)}`);
+  assert.equal(result.code, expectedCode, `${label}: ${JSON.stringify(result)}`);
+  assert.deepEqual(
+    factCounts(result.operationId),
+    {
+      sales: 0,
+      lines: 0,
+      payments: 0,
+      inventory: 0,
+      cash: 0,
+      obligations: 0,
+    },
+    `${label} has no partial effects`,
+  );
+}
+const validLine = fixedLine(paraffinId, paraffinPriceId, 1000, 2000);
+const antiOracleCustomerId = randomUUID();
+await mustRpc(owner.token, 'register_customer', {
+  p_shop_id: foreignShopId,
+  p_customer_id: antiOracleCustomerId,
+  p_name: 'Foreign',
+  p_surname: 'Anti-oracle',
+  p_phone: '0821234567',
+  p_id_number: syntheticSaId(),
+  p_identity_inspected: true,
+});
+for (const candidate of [antiOracleCustomerId, randomUUID()]) {
+  const candidateEnvelope = envelope(
+    {
+      saleId: randomUUID(),
+      customerId: candidate,
+      lines: [validLine],
+      payments: [{ paymentId: randomUUID(), method: 'credit', amountCents: '2000' }],
+    },
+    { payloadVersion: 3 },
+  );
+  const candidateResult = await createSale(worker.token, candidateEnvelope);
+  assert.equal(candidateResult.state, 'rejected');
+  assert.equal(
+    candidateResult.code,
+    'customer_unavailable',
+    'foreign and nonexistent customer share the anti-oracle result',
+  );
+  assert.deepEqual(factCounts(candidateResult.operationId), {
+    sales: 0,
+    lines: 0,
+    payments: 0,
+    inventory: 0,
+    cash: 0,
+    obligations: 0,
+  });
+}
+for (const [label, payments] of [
+  [
+    'duplicate cash',
+    [
+      { method: 'cash', amountCents: '1000' },
+      { method: 'cash', amountCents: '1000' },
+    ],
+  ],
+  [
+    'duplicate card',
+    [
+      { method: 'card', amountCents: '1000', terminalApproved: true },
+      { method: 'card', amountCents: '1000', terminalApproved: true },
+    ],
+  ],
+  [
+    'duplicate credit',
+    [
+      { method: 'credit', amountCents: '1000' },
+      { method: 'credit', amountCents: '1000' },
+    ],
+  ],
+  [
+    'duplicate cash with credit',
+    [
+      { method: 'cash', amountCents: '500' },
+      { method: 'cash', amountCents: '500' },
+      { method: 'credit', amountCents: '1000' },
+    ],
+  ],
+  [
+    'duplicate card with cash',
+    [
+      { method: 'card', amountCents: '500', terminalApproved: true },
+      { method: 'card', amountCents: '500', terminalApproved: true },
+      { method: 'cash', amountCents: '1000' },
+    ],
+  ],
+  [
+    'duplicate credit with card',
+    [
+      { method: 'credit', amountCents: '500' },
+      { method: 'credit', amountCents: '500' },
+      { method: 'card', amountCents: '1000', terminalApproved: true },
+    ],
+  ],
+  ['unsupported method', [{ method: 'voucher', amountCents: '2000' }]],
+  ['zero tender', [{ method: 'cash', amountCents: '0' }]],
+  [
+    'zero alongside positive',
+    [
+      { method: 'cash', amountCents: '0' },
+      { method: 'card', amountCents: '2000', terminalApproved: true },
+    ],
+  ],
+  [
+    'negative cash',
+    [
+      { method: 'cash', amountCents: '-1' },
+      { method: 'card', amountCents: '2001', terminalApproved: true },
+    ],
+  ],
+  [
+    'negative card',
+    [
+      { method: 'card', amountCents: '-1', terminalApproved: true },
+      { method: 'cash', amountCents: '2001' },
+    ],
+  ],
+  [
+    'negative credit',
+    [
+      { method: 'credit', amountCents: '-1' },
+      { method: 'cash', amountCents: '2001' },
+    ],
+  ],
+  ['under allocation', [{ method: 'cash', amountCents: '1999' }]],
+  ['over allocation', [{ method: 'cash', amountCents: '2001' }]],
+]) {
+  const credit = payments.some((payment) => payment.method === 'credit');
+  await rejectedV3(
+    label,
+    {
+      ...(credit ? { customerId: creditCustomerId } : {}),
+      lines: [validLine],
+      payments: payments.map((payment) => ({ paymentId: randomUUID(), ...payment })),
+    },
+    label.includes('allocation') ? 'payment_total_mismatch' : 'invalid_payload',
+  );
+}
+for (const [label, payments] of [
+  ['card-only missing approval', [{ method: 'card', amountCents: '2000' }]],
+  ['card-only false approval', [{ method: 'card', amountCents: '2000', terminalApproved: false }]],
+  [
+    'card-credit missing approval',
+    [
+      { method: 'card', amountCents: '1000' },
+      { method: 'credit', amountCents: '1000' },
+    ],
+  ],
+  [
+    'card-credit false approval',
+    [
+      { method: 'card', amountCents: '1000', terminalApproved: false },
+      { method: 'credit', amountCents: '1000' },
+    ],
+  ],
+  [
+    'all-three missing approval',
+    [
+      { method: 'cash', amountCents: '500' },
+      { method: 'card', amountCents: '500' },
+      { method: 'credit', amountCents: '1000' },
+    ],
+  ],
+  [
+    'all-three false approval',
+    [
+      { method: 'cash', amountCents: '500' },
+      { method: 'card', amountCents: '500', terminalApproved: false },
+      { method: 'credit', amountCents: '1000' },
+    ],
+  ],
+]) {
+  await rejectedV3(label, {
+    customerId: creditCustomerId,
+    lines: [validLine],
+    payments: payments.map((payment) => ({ paymentId: randomUUID(), ...payment })),
+  });
+}
+async function registerCreditCustomer(label) {
+  const id = randomUUID();
+  const result = await mustRpc(owner.token, 'register_customer', {
+    p_shop_id: shopId,
+    p_customer_id: id,
+    p_name: 'Boundary',
+    p_surname: `Synthetic ${label}`,
+    p_phone: '0821234567',
+    p_id_number: syntheticSaId(),
+    p_identity_inspected: true,
+  });
+  assert.equal(result.code, 'registered');
+  const limit = await mustRpc(owner.token, 'set_customer_credit_limit', {
+    p_shop_id: shopId,
+    p_customer_id: id,
+    p_request_id: randomUUID(),
+    p_limit_cents: '9223372036854775807',
+  });
+  assert.equal(limit.code, 'customer_credit_limit_set');
+  return id;
+}
+async function issueEnteredCredit(customerId, cents) {
+  const operation = envelope(
+    {
+      saleId: randomUUID(),
+      customerId,
+      lines: [enteredLine(serviceId, cents)],
+      payments: [{ paymentId: randomUUID(), method: 'credit', amountCents: String(cents) }],
+    },
+    { payloadVersion: 3 },
+  );
+  return { operation, result: await createSale(worker.token, operation) };
+}
+const exactMoneyCustomer = await registerCreditCustomer('exact-money');
+const beyondJsSafe = await issueEnteredCredit(exactMoneyCustomer, '9007199254740993');
+assert.equal(
+  beyondJsSafe.result.state,
+  'accepted',
+  'decimal text above JS safe integer persists exactly',
+);
+let exactPositionResponse = await request(
+  `/rest/v1/customer_credit_position_view?shop_id=eq.${shopId}&customer_id=eq.${exactMoneyCustomer}&select=outstanding_cents,effective_limit_cents,available_headroom_cents`,
+  { token: worker.token },
+);
+assert.equal(
+  exactPositionResponse.response.status,
+  200,
+  JSON.stringify(exactPositionResponse.body),
+);
+let exactPosition = exactPositionResponse.body;
+assert.deepEqual(exactPosition[0], {
+  outstanding_cents: '9007199254740993',
+  effective_limit_cents: '9223372036854775807',
+  available_headroom_cents: '9214364837600034814',
+});
+const remainingToMax = (9223372036854775807n - 9007199254740993n).toString();
+const exactAggregate = await issueEnteredCredit(exactMoneyCustomer, remainingToMax);
+assert.equal(
+  exactAggregate.result.state,
+  'accepted',
+  'aggregate exactly at bigint max is accepted',
+);
+exactPositionResponse = await request(
+  `/rest/v1/customer_credit_position_view?shop_id=eq.${shopId}&customer_id=eq.${exactMoneyCustomer}&select=outstanding_cents,effective_limit_cents,available_headroom_cents`,
+  { token: worker.token },
+);
+assert.equal(
+  exactPositionResponse.response.status,
+  200,
+  JSON.stringify(exactPositionResponse.body),
+);
+exactPosition = exactPositionResponse.body;
+assert.deepEqual(exactPosition[0], {
+  outstanding_cents: '9223372036854775807',
+  effective_limit_cents: '9223372036854775807',
+  available_headroom_cents: '0',
+});
+const mixedBoundaryCustomer = await registerCreditCustomer('mixed-bigint-boundary');
+const bigintMax = 9223372036854775807n;
+const mixedBoundaryEnvelope = envelope(
+  {
+    saleId: randomUUID(),
+    customerId: mixedBoundaryCustomer,
+    lines: [enteredLine(serviceId, bigintMax.toString())],
+    payments: [
+      { paymentId: randomUUID(), method: 'cash', amountCents: '1' },
+      { paymentId: randomUUID(), method: 'card', amountCents: '1', terminalApproved: true },
+      { paymentId: randomUUID(), method: 'credit', amountCents: (bigintMax - 2n).toString() },
+    ],
+  },
+  { payloadVersion: 3 },
+);
+const mixedBoundary = await createSale(worker.token, mixedBoundaryEnvelope);
+assert.equal(mixedBoundary.state, 'accepted', 'mixed allocations sum safely at bigint max');
+assert.equal(
+  sql(
+    `select sum(delta_cents)::text from public.cash_movements where shop_id=${uuidSql(shopId)} and operation_id=${uuidSql(mixedBoundary.operationId)};`,
+  ),
+  '1',
+  'only one cash cent enters custody',
+);
+const overflowEnvelope = envelope(
+  {
+    saleId: randomUUID(),
+    customerId: exactMoneyCustomer,
+    lines: [enteredLine(serviceId, '1')],
+    payments: [{ paymentId: randomUUID(), method: 'credit', amountCents: '1' }],
+  },
+  { payloadVersion: 3 },
+);
+const overflow = await createSale(worker.token, overflowEnvelope);
+assert.equal(overflow.code, 'credit_balance_out_of_range');
+assert.deepEqual(factCounts(overflow.operationId), {
+  sales: 0,
+  lines: 0,
+  payments: 0,
+  inventory: 0,
+  cash: 0,
+  obligations: 0,
+});
+await rejectedV3(
+  'above bigint tender',
+  {
+    lines: [enteredLine(serviceId, '9223372036854775808')],
+    payments: [{ paymentId: randomUUID(), method: 'cash', amountCents: '9223372036854775808' }],
+  },
+  'invalid_payload',
+);
+
+// Policy absence is represented in the reader and enforced by credit sale.create.
+const noPolicyShopId = randomUUID();
+assert.equal(
+  (await admin('/rest/v1/shops', 'POST', { id: noPolicyShopId, name: 'No-policy fixture' }))
+    .response.status,
+  201,
+);
+sql(
+  `begin; alter table public.shop_memberships disable trigger seed_shop_credit_policy; insert into public.shop_memberships(id,shop_id,user_id,role) values(${uuidSql(randomUUID())},${uuidSql(noPolicyShopId)},${uuidSql(owner.id)},'owner'); alter table public.shop_memberships enable trigger seed_shop_credit_policy; commit;`,
+);
+assert.equal(
+  (
+    await admin('/rest/v1/shop_memberships', 'POST', {
+      shop_id: noPolicyShopId,
+      user_id: worker.id,
+      role: 'worker',
+    })
+  ).response.status,
+  201,
+);
+const noPolicySessionId = randomUUID();
+await mustRpc(owner.token, 'open_shop_session', {
+  p_session_id: noPolicySessionId,
+  p_shop_id: noPolicyShopId,
+});
+await mustRpc(owner.token, 'activate_shop_session', { p_session_id: noPolicySessionId });
+const noPolicyProductId = randomUUID();
+const noPolicyPriceId = randomUUID();
+await mustRpc(owner.token, 'create_product', {
+  p_product_id: noPolicyProductId,
+  p_shop_id: noPolicyShopId,
+  p_name: 'No-policy item',
+  p_kind: 'physical',
+  p_unit_code: 'each',
+  p_pricing_mode: 'fixed',
+  p_price_id: noPolicyPriceId,
+  p_price_cents: '2000',
+});
+const noPolicyCustomerId = randomUUID();
+await mustRpc(owner.token, 'register_customer', {
+  p_shop_id: noPolicyShopId,
+  p_customer_id: noPolicyCustomerId,
+  p_name: 'No policy',
+  p_surname: 'Synthetic',
+  p_phone: '0821234567',
+  p_id_number: syntheticSaId(),
+  p_identity_inspected: true,
+});
+const noPolicyPosition = await request(
+  `/rest/v1/customer_credit_position_view?shop_id=eq.${noPolicyShopId}&customer_id=eq.${noPolicyCustomerId}&select=limit_configured,effective_limit_cents`,
+  { token: worker.token },
+);
+assert.equal(noPolicyPosition.response.status, 200, JSON.stringify(noPolicyPosition.body));
+assert.deepEqual(noPolicyPosition.body[0], {
+  limit_configured: false,
+  effective_limit_cents: null,
+});
+const noPolicyCanonical = await mustRpc(worker.token, 'get_customer_credit_position', {
+  p_shop_id: noPolicyShopId,
+  p_customer_id: noPolicyCustomerId,
+});
+assert.equal(noPolicyCanonical.policyConfigured, false);
+assert.equal(noPolicyCanonical.effectiveLimitCents, null);
+assert.equal(noPolicyCanonical.availableHeadroomCents, null);
+assert.equal(noPolicyCanonical.eligibilityReason, 'credit_policy_unconfigured');
+const noPolicyPayload = (payments, customerId) =>
+  envelope(
+    {
+      saleId: randomUUID(),
+      ...(customerId ? { customerId } : {}),
+      lines: [fixedLine(noPolicyProductId, noPolicyPriceId, 1000, 2000)],
+      payments,
+    },
+    { payloadVersion: 3, targetShop: noPolicyShopId, targetSession: noPolicySessionId },
+  );
+const noPolicyCreditEnvelope = noPolicyPayload(
+  [{ paymentId: randomUUID(), method: 'credit', amountCents: '2000' }],
+  noPolicyCustomerId,
+);
+const noPolicyCredit = await createSale(worker.token, noPolicyCreditEnvelope);
+assert.equal(noPolicyCredit.state, 'rejected');
+assert.equal(noPolicyCredit.code, noPolicyCanonical.eligibilityReason);
+assert.deepEqual(factCounts(noPolicyCredit.operationId, noPolicyShopId), {
+  sales: 0,
+  lines: 0,
+  payments: 0,
+  inventory: 0,
+  cash: 0,
+  obligations: 0,
+});
+for (const method of ['cash', 'card']) {
+  const envelopeWithoutPolicy = noPolicyPayload([
+    {
+      paymentId: randomUUID(),
+      method,
+      amountCents: '2000',
+      ...(method === 'card' ? { terminalApproved: true } : {}),
+    },
+  ]);
+  const nonCredit = await createSale(worker.token, envelopeWithoutPolicy);
+  assert.equal(
+    nonCredit.state,
+    'accepted',
+    `${method} sale remains valid without a credit policy: ${JSON.stringify(nonCredit)}`,
+  );
+  assert.equal(factCounts(nonCredit.operationId, noPolicyShopId).obligations, 0);
+}
+for (const scenario of [
+  { label: 'cash plus credit 40/60', cash: 4000n, card: 0n, credit: 6000n },
+  { label: 'card plus credit 70/30', cash: 0n, card: 7000n, credit: 3000n },
+  { label: 'all three 20/30/50', cash: 2000n, card: 3000n, credit: 5000n },
+]) {
+  const customerId = await registerCreditCustomer(scenario.label);
+  const total = scenario.cash + scenario.card + scenario.credit;
+  const payments = [];
+  if (scenario.cash > 0n)
+    payments.push({ paymentId: randomUUID(), method: 'cash', amountCents: String(scenario.cash) });
+  if (scenario.card > 0n)
+    payments.push({
+      paymentId: randomUUID(),
+      method: 'card',
+      amountCents: String(scenario.card),
+      terminalApproved: true,
+    });
+  if (scenario.credit > 0n)
+    payments.push({
+      paymentId: randomUUID(),
+      method: 'credit',
+      amountCents: String(scenario.credit),
+    });
+  const saleEnvelope = envelope(
+    {
+      saleId: randomUUID(),
+      customerId,
+      lines: [
+        fixedLine(paraffinId, paraffinPriceId, Number(total / 2000n) * 1000, total.toString()),
+      ],
+      payments,
+    },
+    { payloadVersion: 3 },
+  );
+  const result = await createSale(worker.token, saleEnvelope);
+  assert.equal(result.state, 'accepted', `${scenario.label}: ${JSON.stringify(result)}`);
+  const stored = await rows(
+    'sale_payment_view',
+    `shop_id=eq.${shopId}&sale_id=eq.${saleEnvelope.payload.saleId}&select=method,amount_cents`,
+  );
+  assert.deepEqual(Object.fromEntries(stored.map((row) => [row.method, row.amount_cents])), {
+    ...(scenario.cash > 0n ? { cash: String(scenario.cash) } : {}),
+    ...(scenario.card > 0n ? { card: String(scenario.card) } : {}),
+    ...(scenario.credit > 0n ? { credit: String(scenario.credit) } : {}),
+  });
+  const cashRows = await rows(
+    'cash_movement_view',
+    `shop_id=eq.${shopId}&operation_id=eq.${result.operationId}&select=signed_delta_cents`,
+  );
+  assert.equal(cashRows.length, scenario.cash > 0n ? 1 : 0, `${scenario.label} cash row count`);
+  assert.equal(
+    cashRows.reduce((sum, row) => sum + BigInt(row.signed_delta_cents), 0n),
+    scenario.cash,
+    `${scenario.label} cash custody`,
+  );
+  assert.equal(factCounts(result.operationId).obligations, 1, `${scenario.label} one obligation`);
+  assert.equal(
+    factCounts(result.operationId).inventory,
+    1,
+    `${scenario.label} one full-quantity inventory movement`,
+  );
+  assert.equal(
+    sql(
+      `select original_cents::text from public.credit_obligations where shop_id=${uuidSql(shopId)} and operation_id=${uuidSql(result.operationId)} and source='sale';`,
+    ),
+    String(scenario.credit),
+  );
+}
+
 const legacyV1Payload = {
   saleId: randomUUID(),
   lines: [fixedLine(fixedProductId, fixedPriceId, 1000, 2500)],
@@ -531,6 +1483,245 @@ assert.equal(crossShopReuse.state, 'accepted', 'sale and line UUIDs are scoped b
 assert.equal(
   (await rows('sales', `shop_id=eq.${foreignShopId}&id=eq.${basePayload.saleId}&select=id`)).length,
   1,
+);
+
+// Local trusted-context inserts exercise database constraints independently of the RPC writer.
+function assertSqlReject(label, statement, expected) {
+  let error;
+  try {
+    sql(statement);
+  } catch (caught) {
+    error = caught;
+  }
+  assert.ok(error, `${label}: malformed authoritative insert must fail`);
+  assert.match(
+    `${error.stderr ?? ''} ${error.message ?? error}`,
+    expected,
+    `${label}: ${error.message}`,
+  );
+}
+const validCreditSale = acceptedCreditSales[0];
+const foreignCustomerId = randomUUID();
+await mustRpc(owner.token, 'register_customer', {
+  p_shop_id: foreignShopId,
+  p_customer_id: foreignCustomerId,
+  p_name: 'Foreign',
+  p_surname: 'Synthetic',
+  p_phone: '0821234567',
+  p_id_number: syntheticSaId(),
+  p_identity_inspected: true,
+});
+function obligationInsert({
+  targetShop = shopId,
+  customer = creditCustomerId,
+  sale = validCreditSale.saleId,
+  operation = validCreditSale.operationId,
+  source = 'sale',
+  ageing = 'sale_issue',
+  trustSale = true,
+} = {}) {
+  const saleSql = uuidSql(sale);
+  const operationSql = uuidSql(operation);
+  return `begin;
+    ${trustSale ? `select set_config('avyl.sale_credit_write',${uuidSql(targetShop)}::text||':'||${uuidSql(customer)}::text||':'||${saleSql}::text,true);` : ''}
+    insert into public.credit_obligations(id,shop_id,customer_id,ledger_seq,source,ageing_basis,original_cents,issued_on,due_on,sale_id,operation_id,effective_limit_cents_applied,outstanding_before_cents,recorded_by,recorded_membership_id)
+    values(gen_random_uuid(),${uuidSql(targetShop)},${uuidSql(customer)},999999,'${source}','${ageing}',1,current_date,current_date+90,${saleSql},${operationSql},9223372036854775807,0,${uuidSql(owner.id)},(select id from public.shop_memberships where shop_id=${uuidSql(targetShop)} and user_id=${uuidSql(owner.id)} and revoked_at is null limit 1));
+    commit;`;
+}
+assertSqlReject(
+  'nonexistent sale provenance',
+  obligationInsert({ sale: randomUUID(), operation: randomUUID() }),
+  /credit_obligations_sale_provenance_fkey/,
+);
+assertSqlReject(
+  'cross-shop sale provenance',
+  obligationInsert({ sale: basePayload.saleId, operation: crossShopReuse.operationId }),
+  /credit_obligations_sale_provenance_fkey/,
+);
+assertSqlReject(
+  'foreign customer',
+  obligationInsert({
+    customer: foreignCustomerId,
+    sale: cashUnderZeroLimit.saleId,
+    operation: cashUnderZeroLimitResult.operationId,
+  }),
+  /credit_obligations_(?:shop_id_customer_id|customer_sale)_fkey/,
+);
+assertSqlReject(
+  'sale/customer mismatch',
+  obligationInsert({
+    customer: exactMoneyCustomer,
+    sale: cashUnderZeroLimit.saleId,
+    operation: cashUnderZeroLimitResult.operationId,
+  }),
+  /credit_obligations_customer_sale_fkey/,
+);
+assertSqlReject('duplicate sale obligation', obligationInsert(), /credit_obligations_sale_unique/);
+assertSqlReject(
+  'incompatible sale ageing',
+  obligationInsert({
+    ageing: 'legacy_known_date',
+    sale: cashUnderZeroLimit.saleId,
+    operation: cashUnderZeroLimitResult.operationId,
+  }),
+  /credit_obligations_check/,
+);
+assertSqlReject(
+  'legacy writer cannot forge sale obligation',
+  `begin;
+  select set_config('avyl.legacy_credit_write',${uuidSql(shopId)}::text||':'||${uuidSql(creditCustomerId)}::text||':'||${uuidSql(randomUUID())}::text,true);
+  ${obligationInsert({ trustSale: false }).replace(/^begin;|commit;$/g, '')}
+  rollback;`,
+  /sale obligation insert requires trusted sale.create/,
+);
+
+// The deferred invariant rejects a trusted extra credit payment without a matching obligation.
+const v3CashSaleOperation = cashUnderZeroLimitResult.operationId;
+const cashSaleSession = sessionId;
+assertSqlReject(
+  'credit payment without obligation cannot commit',
+  `begin;
+  select set_config('avyl.operation_claim',${uuidSql(shopId)}::text||':'||${uuidSql(v3CashSaleOperation)}::text,true);
+  select set_config('avyl.operation_execute',${uuidSql(shopId)}::text||':'||${uuidSql(v3CashSaleOperation)}::text,true);
+  select set_config('avyl.cash_write',${uuidSql(shopId)}::text||':'||${uuidSql(v3CashSaleOperation)}::text,true);
+  insert into public.sale_payments(id,shop_id,sale_id,method,amount_cents,terminal_approved,operation_id,shop_session_id,actor_user_id)
+  values(gen_random_uuid(),${uuidSql(shopId)},${uuidSql(cashUnderZeroLimit.saleId)},'credit',1,null,${uuidSql(v3CashSaleOperation)},${uuidSql(cashSaleSession)},${uuidSql(worker.id)});
+  set constraints public.cash_operation_guard_from_payment immediate;
+  commit;`,
+  /sale tender total mismatch/,
+);
+assertSqlReject(
+  'credit payment cannot link obligation from another sale',
+  obligationInsert({ sale: cashUnderZeroLimit.saleId, operation: randomUUID() }),
+  /credit_obligations_sale_provenance_fkey/,
+);
+let invariantSequence = 0;
+function deferredInvariantSale({ payments, obligationAmount = null }) {
+  const opId = randomUUID();
+  const newSaleId = randomUUID();
+  const device = randomUUID();
+  invariantSequence += 1;
+  const scope = `${uuidSql(shopId)}::text||':'||${uuidSql(opId)}::text`;
+  const paymentSql = payments
+    .map(
+      (payment) =>
+        `insert into public.sale_payments(id,shop_id,sale_id,method,amount_cents,terminal_approved,operation_id,shop_session_id,actor_user_id) values(gen_random_uuid(),${uuidSql(shopId)},${uuidSql(newSaleId)},'${payment.method}',${payment.amount},${payment.method === 'card' ? 'true' : 'null'},${uuidSql(opId)},${uuidSql(sessionId)},${uuidSql(worker.id)});`,
+    )
+    .join('\n');
+  const obligationSql =
+    obligationAmount === null
+      ? ''
+      : `select set_config('avyl.sale_credit_write',${uuidSql(shopId)}::text||':'||${uuidSql(creditCustomerId)}::text||':'||${uuidSql(newSaleId)}::text,true);
+    insert into public.credit_obligations(id,shop_id,customer_id,ledger_seq,source,ageing_basis,original_cents,issued_on,due_on,sale_id,operation_id,effective_limit_cents_applied,outstanding_before_cents,recorded_by,recorded_membership_id)
+    values(gen_random_uuid(),${uuidSql(shopId)},${uuidSql(creditCustomerId)},${900000 + invariantSequence},'sale','sale_issue',${obligationAmount},current_date,current_date+90,${uuidSql(newSaleId)},${uuidSql(opId)},9223372036854775807,0,${uuidSql(worker.id)},(select id from public.shop_memberships where shop_id=${uuidSql(shopId)} and user_id=${uuidSql(worker.id)} and revoked_at is null limit 1));`;
+  return `begin;
+    select set_config('avyl.operation_claim',${scope},true);
+    select set_config('avyl.operation_execute',${scope},true);
+    insert into public.devices(shop_id,id,first_seen_by) values(${uuidSql(shopId)},${uuidSql(device)},${uuidSql(worker.id)});
+    insert into public.operations(shop_id,operation_id,operation_type,payload_version,envelope_version,semantic_hash,hash_version,actor_user_id,actor_role,device_id,local_sequence,shop_session_id,client_created_at,timezone,state)
+    values(${uuidSql(shopId)},${uuidSql(opId)},'sale.create',3,1,sha256(convert_to(${uuidSql(opId)}::text,'UTF8')),1,${uuidSql(worker.id)},'worker',${uuidSql(device)},${9000000000000000 + invariantSequence},${uuidSql(sessionId)},clock_timestamp(),'Africa/Johannesburg','claimed');
+    insert into public.operation_payloads(shop_id,operation_id,payload) values(${uuidSql(shopId)},${uuidSql(opId)},jsonb_build_object('saleId',${uuidSql(newSaleId)}::text,'customerId',${uuidSql(creditCustomerId)}::text,'lines','[]'::jsonb,'payments','[]'::jsonb));
+    update public.operations set state='accepted',result_code='sale_recorded',processed_at=clock_timestamp() where shop_id=${uuidSql(shopId)} and operation_id=${uuidSql(opId)};
+    select set_config('avyl.sale_write',${scope},true);
+    insert into public.sales(id,shop_id,operation_id,shop_session_id,actor_user_id,total_cents,credit_customer_id) values(${uuidSql(newSaleId)},${uuidSql(shopId)},${uuidSql(opId)},${uuidSql(sessionId)},${uuidSql(worker.id)},2000,${uuidSql(creditCustomerId)});
+    insert into public.sale_lines(id,shop_id,sale_id,line_number,product_id,product_name,product_kind,unit_code,pricing_mode,quantity,unit_price_cents,line_total_cents,product_price_id)
+    values(gen_random_uuid(),${uuidSql(shopId)},${uuidSql(newSaleId)},1,${uuidSql(serviceId)},'Synthetic digital service','digital_service','each','entered_at_sale',1,2000,2000,null);
+    ${paymentSql}
+    ${obligationSql}
+    set constraints public.cash_operation_guard_from_payment immediate;
+    commit;`;
+}
+assertSqlReject(
+  'deferred credit payment without obligation',
+  deferredInvariantSale({ payments: [{ method: 'credit', amount: 2000 }] }),
+  /sale credit payment and obligation mismatch/,
+);
+assertSqlReject(
+  'deferred obligation without credit payment',
+  deferredInvariantSale({ payments: [{ method: 'card', amount: 2000 }], obligationAmount: 1 }),
+  /sale credit payment and obligation mismatch/,
+);
+assertSqlReject(
+  'deferred mismatched credit amount',
+  deferredInvariantSale({
+    payments: [
+      { method: 'card', amount: 1000 },
+      { method: 'credit', amount: 1000 },
+    ],
+    obligationAmount: 999,
+  }),
+  /sale credit payment and obligation mismatch/,
+);
+const persistedCreditFacts =
+  sql(`select bool_and(fact !~* '(sa.?id|ciphertext|blind.?index|vault.*key)' and position('${creditCustomerSaId}' in fact)=0)::text
+  from (
+    select to_jsonb(s)::text as fact from public.sales s where s.shop_id=${uuidSql(shopId)} and s.operation_id=${uuidSql(validCreditSale.operationId)}
+    union all select to_jsonb(p)::text from public.sale_payments p where p.shop_id=${uuidSql(shopId)} and p.operation_id=${uuidSql(validCreditSale.operationId)}
+    union all select to_jsonb(o)::text from public.credit_obligations o where o.shop_id=${uuidSql(shopId)} and o.operation_id=${uuidSql(validCreditSale.operationId)}
+    union all select to_jsonb(o)::text from public.operations o where o.shop_id=${uuidSql(shopId)} and o.operation_id=${uuidSql(validCreditSale.operationId)}
+    union all select to_jsonb(p)::text from public.operation_payloads p where p.shop_id=${uuidSql(shopId)} and p.operation_id=${uuidSql(validCreditSale.operationId)}
+    union all select to_jsonb(m)::text from public.cash_movements m where m.shop_id=${uuidSql(shopId)} and m.operation_id=${uuidSql(validCreditSale.operationId)}
+    union all select to_jsonb(m)::text from public.inventory_movements m where m.shop_id=${uuidSql(shopId)} and m.operation_id=${uuidSql(validCreditSale.operationId)}
+  ) facts;`);
+assert.equal(
+  persistedCreditFacts,
+  'true',
+  'persisted sale effects and operation facts contain no identity data or ID number',
+);
+for (const table of ['credit_obligations', 'sale_payments']) {
+  const body =
+    table === 'credit_obligations'
+      ? {
+          id: randomUUID(),
+          shop_id: shopId,
+          customer_id: creditCustomerId,
+          ledger_seq: 999999,
+          source: 'sale',
+          ageing_basis: 'sale_issue',
+          original_cents: 1,
+          issued_on: '2026-10-08',
+          due_on: '2027-01-06',
+          sale_id: validCreditSale.saleId,
+          operation_id: validCreditSale.operationId,
+          effective_limit_cents_applied: '20000',
+          outstanding_before_cents: '0',
+          recorded_by: owner.id,
+        }
+      : {
+          id: randomUUID(),
+          shop_id: shopId,
+          sale_id: validCreditSale.saleId,
+          method: 'credit',
+          amount_cents: '1',
+          terminal_approved: null,
+          operation_id: validCreditSale.operationId,
+          shop_session_id: sessionId,
+          actor_user_id: worker.id,
+        };
+  for (const [label, token, service] of [
+    ['authenticated', owner.token, false],
+    ['service_role', serviceKey, true],
+  ]) {
+    const inserted = await request(`/rest/v1/${table}`, { token, service, method: 'POST', body });
+    assert.equal(inserted.response.status, 403, `${label} cannot insert ${table}`);
+    const patched = await request(`/rest/v1/${table}?shop_id=eq.${shopId}`, {
+      token,
+      service,
+      method: 'PATCH',
+      body: table === 'credit_obligations' ? { original_cents: 2 } : { amount_cents: '2' },
+    });
+    assert.equal(patched.response.status, 403, `${label} cannot update ${table}`);
+    const deleted = await request(`/rest/v1/${table}?shop_id=eq.${shopId}`, {
+      token,
+      service,
+      method: 'DELETE',
+    });
+    assert.equal(deleted.response.status, 403, `${label} cannot delete ${table}`);
+  }
+}
+assert.equal(
+  (await request('/rest/v1/credit_obligations', { method: 'POST', body: {} })).response.status,
+  401,
 );
 
 // Changed order changes semantic identity and leaves the original sale untouched.

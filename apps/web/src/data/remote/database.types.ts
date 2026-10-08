@@ -207,6 +207,7 @@ export type Database = {
           movement_type: string
           operation_id: string
           recorded_at: string
+          repayment_id: string | null
           sale_payment_id: string | null
           sale_payment_method: string | null
           shop_id: string
@@ -225,6 +226,7 @@ export type Database = {
           movement_type: string
           operation_id: string
           recorded_at?: string
+          repayment_id?: string | null
           sale_payment_id?: string | null
           sale_payment_method?: string | null
           shop_id: string
@@ -243,12 +245,20 @@ export type Database = {
           movement_type?: string
           operation_id?: string
           recorded_at?: string
+          repayment_id?: string | null
           sale_payment_id?: string | null
           sale_payment_method?: string | null
           shop_id?: string
           shop_session_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "cash_movements_repayment_fk"
+            columns: ["shop_id", "repayment_id"]
+            isOneToOne: false
+            referencedRelation: "credit_repayments"
+            referencedColumns: ["shop_id", "id"]
+          },
           {
             foreignKeyName: "cash_movements_shop_id_bank_deposit_id_operation_id_shop_s_fkey"
             columns: [
@@ -491,6 +501,381 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "units"
             referencedColumns: ["code"]
+          },
+        ]
+      }
+      credit_obligations: {
+        Row: {
+          ageing_basis: string
+          customer_id: string
+          due_on: string
+          effective_limit_cents_applied: number | null
+          id: string
+          issued_on: string | null
+          ledger_seq: number
+          legacy_balance_id: string | null
+          operation_id: string | null
+          original_cents: number
+          outstanding_before_cents: number | null
+          recorded_at: string
+          recorded_by: string
+          recorded_membership_id: string
+          sale_id: string | null
+          shop_id: string
+          source: string
+        }
+        Insert: {
+          ageing_basis: string
+          customer_id: string
+          due_on: string
+          effective_limit_cents_applied?: number | null
+          id: string
+          issued_on?: string | null
+          ledger_seq: number
+          legacy_balance_id?: string | null
+          operation_id?: string | null
+          original_cents: number
+          outstanding_before_cents?: number | null
+          recorded_at?: string
+          recorded_by: string
+          recorded_membership_id: string
+          sale_id?: string | null
+          shop_id: string
+          source: string
+        }
+        Update: {
+          ageing_basis?: string
+          customer_id?: string
+          due_on?: string
+          effective_limit_cents_applied?: number | null
+          id?: string
+          issued_on?: string | null
+          ledger_seq?: number
+          legacy_balance_id?: string | null
+          operation_id?: string | null
+          original_cents?: number
+          outstanding_before_cents?: number | null
+          recorded_at?: string
+          recorded_by?: string
+          recorded_membership_id?: string
+          sale_id?: string | null
+          shop_id?: string
+          source?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "credit_obligations_customer_sale_fkey"
+            columns: ["shop_id", "sale_id", "customer_id"]
+            isOneToOne: false
+            referencedRelation: "sales"
+            referencedColumns: ["shop_id", "id", "credit_customer_id"]
+          },
+          {
+            foreignKeyName: "credit_obligations_recorded_membership_id_shop_id_recorded_fkey"
+            columns: ["recorded_membership_id", "shop_id", "recorded_by"]
+            isOneToOne: false
+            referencedRelation: "shop_memberships"
+            referencedColumns: ["id", "shop_id", "user_id"]
+          },
+          {
+            foreignKeyName: "credit_obligations_sale_provenance_fkey"
+            columns: ["shop_id", "sale_id", "operation_id"]
+            isOneToOne: false
+            referencedRelation: "sale_read_view"
+            referencedColumns: ["shop_id", "sale_id", "operation_id"]
+          },
+          {
+            foreignKeyName: "credit_obligations_sale_provenance_fkey"
+            columns: ["shop_id", "sale_id", "operation_id"]
+            isOneToOne: false
+            referencedRelation: "sales"
+            referencedColumns: ["shop_id", "id", "operation_id"]
+          },
+          {
+            foreignKeyName: "credit_obligations_shop_id_customer_id_fkey"
+            columns: ["shop_id", "customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["shop_id", "id"]
+          },
+        ]
+      }
+      credit_policies: {
+        Row: {
+          default_limit_cents: number
+          recorded_at: string
+          recorded_by: string
+          recorded_membership_id: string
+          request_id: string
+          shop_id: string
+          version_no: number
+        }
+        Insert: {
+          default_limit_cents: number
+          recorded_at?: string
+          recorded_by: string
+          recorded_membership_id: string
+          request_id: string
+          shop_id: string
+          version_no: number
+        }
+        Update: {
+          default_limit_cents?: number
+          recorded_at?: string
+          recorded_by?: string
+          recorded_membership_id?: string
+          request_id?: string
+          shop_id?: string
+          version_no?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "credit_policies_recorded_membership_id_shop_id_recorded_by_fkey"
+            columns: ["recorded_membership_id", "shop_id", "recorded_by"]
+            isOneToOne: false
+            referencedRelation: "shop_memberships"
+            referencedColumns: ["id", "shop_id", "user_id"]
+          },
+          {
+            foreignKeyName: "credit_policies_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      credit_repayment_allocations: {
+        Row: {
+          allocation_seq: number
+          amount_cents: number
+          customer_id: string
+          obligation_id: string
+          recorded_at: string
+          repayment_id: string
+          shop_id: string
+        }
+        Insert: {
+          allocation_seq: number
+          amount_cents: number
+          customer_id: string
+          obligation_id: string
+          recorded_at?: string
+          repayment_id: string
+          shop_id: string
+        }
+        Update: {
+          allocation_seq?: number
+          amount_cents?: number
+          customer_id?: string
+          obligation_id?: string
+          recorded_at?: string
+          repayment_id?: string
+          shop_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "credit_repayment_allocations_shop_id_customer_id_obligatio_fkey"
+            columns: ["shop_id", "customer_id", "obligation_id"]
+            isOneToOne: false
+            referencedRelation: "credit_obligations"
+            referencedColumns: ["shop_id", "customer_id", "id"]
+          },
+          {
+            foreignKeyName: "credit_repayment_allocations_shop_id_repayment_id_customer_fkey"
+            columns: ["shop_id", "repayment_id", "customer_id"]
+            isOneToOne: false
+            referencedRelation: "credit_repayments"
+            referencedColumns: ["shop_id", "id", "customer_id"]
+          },
+        ]
+      }
+      credit_repayments: {
+        Row: {
+          actor_user_id: string
+          amount_cents: number
+          customer_id: string
+          id: string
+          method: string
+          operation_id: string
+          recorded_at: string
+          shop_id: string
+          shop_session_id: string
+          terminal_approved: boolean | null
+        }
+        Insert: {
+          actor_user_id: string
+          amount_cents: number
+          customer_id: string
+          id: string
+          method: string
+          operation_id: string
+          recorded_at?: string
+          shop_id: string
+          shop_session_id: string
+          terminal_approved?: boolean | null
+        }
+        Update: {
+          actor_user_id?: string
+          amount_cents?: number
+          customer_id?: string
+          id?: string
+          method?: string
+          operation_id?: string
+          recorded_at?: string
+          shop_id?: string
+          shop_session_id?: string
+          terminal_approved?: boolean | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "credit_repayments_shop_id_customer_id_fkey"
+            columns: ["shop_id", "customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["shop_id", "id"]
+          },
+          {
+            foreignKeyName: "credit_repayments_shop_id_operation_id_shop_session_id_act_fkey"
+            columns: [
+              "shop_id",
+              "operation_id",
+              "shop_session_id",
+              "actor_user_id",
+            ]
+            isOneToOne: false
+            referencedRelation: "operations"
+            referencedColumns: [
+              "shop_id",
+              "operation_id",
+              "shop_session_id",
+              "actor_user_id",
+            ]
+          },
+          {
+            foreignKeyName: "credit_repayments_shop_session_id_shop_id_fkey"
+            columns: ["shop_session_id", "shop_id"]
+            isOneToOne: false
+            referencedRelation: "shop_sessions"
+            referencedColumns: ["id", "shop_id"]
+          },
+        ]
+      }
+      customer_credit_limits: {
+        Row: {
+          customer_id: string
+          limit_cents: number
+          recorded_at: string
+          recorded_by: string
+          recorded_membership_id: string
+          request_id: string
+          shop_id: string
+          version_no: number
+        }
+        Insert: {
+          customer_id: string
+          limit_cents: number
+          recorded_at?: string
+          recorded_by: string
+          recorded_membership_id: string
+          request_id: string
+          shop_id: string
+          version_no: number
+        }
+        Update: {
+          customer_id?: string
+          limit_cents?: number
+          recorded_at?: string
+          recorded_by?: string
+          recorded_membership_id?: string
+          request_id?: string
+          shop_id?: string
+          version_no?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_credit_limits_recorded_membership_id_shop_id_reco_fkey"
+            columns: ["recorded_membership_id", "shop_id", "recorded_by"]
+            isOneToOne: false
+            referencedRelation: "shop_memberships"
+            referencedColumns: ["id", "shop_id", "user_id"]
+          },
+          {
+            foreignKeyName: "customer_credit_limits_shop_id_customer_id_fkey"
+            columns: ["shop_id", "customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["shop_id", "id"]
+          },
+        ]
+      }
+      customer_profile_versions: {
+        Row: {
+          customer_id: string
+          name: string
+          phone_e164: string
+          recorded_at: string
+          recorded_by: string
+          shop_id: string
+          surname: string
+          version_no: number
+        }
+        Insert: {
+          customer_id: string
+          name: string
+          phone_e164: string
+          recorded_at?: string
+          recorded_by: string
+          shop_id: string
+          surname: string
+          version_no: number
+        }
+        Update: {
+          customer_id?: string
+          name?: string
+          phone_e164?: string
+          recorded_at?: string
+          recorded_by?: string
+          shop_id?: string
+          surname?: string
+          version_no?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_profile_versions_shop_id_customer_id_fkey"
+            columns: ["shop_id", "customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["shop_id", "id"]
+          },
+        ]
+      }
+      customers: {
+        Row: {
+          created_at: string
+          created_by: string
+          id: string
+          shop_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          id: string
+          shop_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          shop_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customers_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -1825,6 +2210,7 @@ export type Database = {
       sales: {
         Row: {
           actor_user_id: string
+          credit_customer_id: string | null
           id: string
           operation_id: string
           recorded_at: string
@@ -1834,6 +2220,7 @@ export type Database = {
         }
         Insert: {
           actor_user_id: string
+          credit_customer_id?: string | null
           id: string
           operation_id: string
           recorded_at?: string
@@ -1843,6 +2230,7 @@ export type Database = {
         }
         Update: {
           actor_user_id?: string
+          credit_customer_id?: string | null
           id?: string
           operation_id?: string
           recorded_at?: string
@@ -1851,6 +2239,13 @@ export type Database = {
           total_cents?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "sales_credit_customer_fkey"
+            columns: ["shop_id", "credit_customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["shop_id", "id"]
+          },
           {
             foreignKeyName: "sales_operation_fkey"
             columns: [
@@ -2384,6 +2779,82 @@ export type Database = {
           },
         ]
       }
+      credit_obligation_view: {
+        Row: {
+          ageing_basis: string | null
+          allocated_cents: string | null
+          customer_id: string | null
+          display_kind: string | null
+          due_on: string | null
+          issued_on: string | null
+          ledger_seq: number | null
+          obligation_id: string | null
+          original_cents: string | null
+          payment_status: string | null
+          recorded_at: string | null
+          remaining_cents: string | null
+          shop_id: string | null
+          source: string | null
+        }
+        Relationships: []
+      }
+      credit_repayment_view: {
+        Row: {
+          allocations: Json | null
+          amount_cents: string | null
+          customer_id: string | null
+          method: string | null
+          recorded_at: string | null
+          repayment_id: string | null
+          shop_id: string | null
+        }
+        Relationships: []
+      }
+      customer_credit_position_view: {
+        Row: {
+          as_of_date: string | null
+          available_headroom_cents: string | null
+          ban_active: boolean | null
+          ban_started_on: string | null
+          ban_until_exclusive: string | null
+          customer_id: string | null
+          effective_limit_cents: string | null
+          eligibility_reason: string | null
+          eligible: boolean | null
+          has_unpaid_overdue: boolean | null
+          limit_configured: boolean | null
+          oldest_open_due_on: string | null
+          open_obligation_count: number | null
+          outstanding_cents: string | null
+          overdue_outstanding_cents: string | null
+          shop_id: string | null
+        }
+        Relationships: []
+      }
+      customer_directory: {
+        Row: {
+          customer_id: string | null
+          identity_verified: boolean | null
+          name: string | null
+          phone_e164: string | null
+          shop_id: string | null
+          surname: string | null
+          verified_at: string | null
+        }
+        Relationships: []
+      }
+      customer_identity_reveal_audit_view: {
+        Row: {
+          actor_role: Database["public"]["Enums"]["shop_role"] | null
+          actor_user_id: string | null
+          customer_id: string | null
+          outcome: string | null
+          reveal_context: string | null
+          revealed_at: string | null
+          shop_id: string | null
+        }
+        Relationships: []
+      }
       expense_view: {
         Row: {
           actor_user_id: string | null
@@ -2863,6 +3334,7 @@ export type Database = {
           actor_user_id: string | null
           card_amount_cents: string | null
           cash_amount_cents: string | null
+          credit_amount_cents: string | null
           legacy_v1_untendered: boolean | null
           operation_id: string | null
           sale_id: string | null
@@ -3077,9 +3549,36 @@ export type Database = {
         }
       }
       expense_record: { Args: { p_envelope: Json }; Returns: Json }
+      get_credit_repayment_detail: {
+        Args: { p_repayment_id: string; p_shop_id: string }
+        Returns: Json
+      }
+      get_customer_credit_position: {
+        Args: { p_customer_id: string; p_shop_id: string }
+        Returns: Json
+      }
       inventory_convert: { Args: { p_envelope: Json }; Returns: Json }
       inventory_opening_balance: { Args: { p_envelope: Json }; Returns: Json }
       inventory_write_off: { Args: { p_envelope: Json }; Returns: Json }
+      list_customer_credit_obligations: {
+        Args: {
+          p_after_cursor?: string
+          p_customer_id: string
+          p_limit?: number
+          p_shop_id: string
+          p_status?: string
+        }
+        Returns: Json
+      }
+      list_customer_credit_repayments: {
+        Args: {
+          p_after_cursor?: string
+          p_customer_id: string
+          p_limit?: number
+          p_shop_id: string
+        }
+        Returns: Json
+      }
       open_shop_session: {
         Args: { p_session_id: string; p_shop_id: string }
         Returns: {
@@ -3103,12 +3602,36 @@ export type Database = {
       purchase_receive: { Args: { p_envelope: Json }; Returns: Json }
       purchase_record: { Args: { p_envelope: Json }; Returns: Json }
       purchase_record_emergency: { Args: { p_envelope: Json }; Returns: Json }
+      record_credit_repayment: { Args: { p_envelope: Json }; Returns: Json }
+      record_legacy_credit_balance: {
+        Args: {
+          p_amount_cents: string
+          p_customer_id: string
+          p_cutover_due_on: string
+          p_known_issued_on: string
+          p_legacy_balance_id: string
+          p_shop_id: string
+        }
+        Returns: Json
+      }
       record_opening_cash_float: {
         Args: {
           p_amount_cents: string
           p_float_id: string
           p_shop_id: string
           p_shop_session_id: string
+        }
+        Returns: Json
+      }
+      register_customer: {
+        Args: {
+          p_customer_id: string
+          p_id_number: string
+          p_identity_inspected: boolean
+          p_name: string
+          p_phone: string
+          p_shop_id: string
+          p_surname: string
         }
         Returns: Json
       }
@@ -3173,11 +3696,44 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      reveal_customer_id_number: {
+        Args: { p_context: string; p_customer_id: string; p_shop_id: string }
+        Returns: Json
+      }
+      revise_customer: {
+        Args: {
+          p_customer_id: string
+          p_id_number?: string
+          p_identity_inspected?: boolean
+          p_name: string
+          p_phone: string
+          p_shop_id: string
+          p_surname: string
+        }
+        Returns: Json
+      }
       set_cash_policy: {
         Args: {
           p_banking_weekdays: number[]
           p_petty_cash_target_cents: string
           p_policy_id: string
+          p_shop_id: string
+        }
+        Returns: Json
+      }
+      set_credit_policy: {
+        Args: {
+          p_default_limit_cents: string
+          p_request_id: string
+          p_shop_id: string
+        }
+        Returns: Json
+      }
+      set_customer_credit_limit: {
+        Args: {
+          p_customer_id: string
+          p_limit_cents: string
+          p_request_id: string
           p_shop_id: string
         }
         Returns: Json

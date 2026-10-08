@@ -2520,7 +2520,7 @@ const revokedUpdate = await admin(
   `/rest/v1/shop_memberships?id=eq.${revokedMembershipId}`,
   'PATCH',
   {
-    revoked_at: new Date().toISOString(),
+    revoked_at: new Date(Date.now() + 1_000).toISOString(),
   },
 );
 assert.equal(revokedUpdate.response.status, 200);

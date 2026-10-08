@@ -94,6 +94,8 @@ export function formatCents(value: bigint | number | string | Cents): string {
   return `${sign}R${absolute / 100n}.${String(absolute % 100n).padStart(2, '0')}`;
 }
 
+export * from './credit.js';
+
 export type ProductKind = 'physical' | 'digital_service';
 export type PricingMode = 'fixed' | 'entered_at_sale' | 'not_for_sale';
 export type UnitCode = 'each' | 'litre' | 'pack' | 'tray' | 'bag';
