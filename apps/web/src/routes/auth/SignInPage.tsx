@@ -3,7 +3,7 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { useAccess } from '../../auth/useAccess';
 
 export default function SignInPage() {
-  const { access, signIn } = useAccess();
+  const { access, account, capabilities, signIn } = useAccess();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -11,8 +11,12 @@ export default function SignInPage() {
   const [error, setError] = useState('');
   const [fieldError, setFieldError] = useState('');
 
-  if (access.kind === 'owner_ready') return <Navigate to="/owner" replace />;
-  if (access.kind === 'worker_ready') return <Navigate to="/worker" replace />;
+  if (capabilities.canAccessOwnerOnlineRoutes) return <Navigate to="/owner" replace />;
+  if (
+    capabilities.canUseCachedWorkerShell ||
+    (capabilities.canViewOperationalProjection && account?.role === 'worker')
+  )
+    return <Navigate to="/worker" replace />;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -79,10 +83,7 @@ export default function SignInPage() {
         />
         {fieldError && <p role="alert">{fieldError}</p>}
         {error && <p role="alert">{error}</p>}
-        <button
-          type="submit"
-          disabled={busy || access.kind === 'configuration_error' || !navigator.onLine}
-        >
+        <button type="submit" disabled={busy || access.kind === 'configuration_error'}>
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
       </form>

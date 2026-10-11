@@ -2275,12 +2275,26 @@ assert.equal(revokedLineRead.body.length, 0);
 const revokedWrite = await rpc(worker.token, 'create_sale', {
   p_envelope: baseEnvelope,
 });
-assert.equal(revokedWrite.response.status, 403);
-assert.equal(revokedWrite.body.message, 'not_authorized');
-assert.equal(
-  revokedWrite.body.state,
-  undefined,
-  'revoked actor receives no historical operation result',
+assert.equal(revokedWrite.response.status, 200, JSON.stringify(revokedWrite.body));
+assert.equal(revokedWrite.body.state, 'accepted');
+assert.equal(revokedWrite.body.code, 'sale_recorded');
+assert.equal(revokedWrite.body.replayed, true);
+assert.deepEqual(
+  { ...revokedWrite.body, replayed: false },
+  { ...accepted, replayed: false },
+  'revoked original actor receives the unchanged canonical terminal result',
+);
+assert.deepEqual(
+  factCounts(baseEnvelope.operationId),
+  {
+    sales: 1,
+    lines: 4,
+    payments: 1,
+    inventory: 1,
+    cash: 1,
+    obligations: 0,
+  },
+  'revoked terminal replay creates no duplicate sale effects',
 );
 
 // Closing race is intentionally last because a winning close leaves the session closing.

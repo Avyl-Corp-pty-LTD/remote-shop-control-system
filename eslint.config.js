@@ -6,7 +6,13 @@ import reactRefresh from 'eslint-plugin-react-refresh';
 
 export default tseslint.config(
   {
-    ignores: ['**/dist/**', '**/node_modules/**', 'pnpm-lock.yaml', 'supabase/.temp/**'],
+    ignores: [
+      '**/dist/**',
+      '**/dist-e2e/**',
+      '**/node_modules/**',
+      'pnpm-lock.yaml',
+      'supabase/.temp/**',
+    ],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

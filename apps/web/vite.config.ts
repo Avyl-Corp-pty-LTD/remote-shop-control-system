@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
+  build: { outDir: process.env.VITE_AVYL_E2E === 'true' ? 'dist-e2e' : 'dist' },
   plugins: [
     react(),
     VitePWA({

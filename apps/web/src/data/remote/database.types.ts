@@ -879,6 +879,45 @@ export type Database = {
           },
         ]
       }
+      device_actors: {
+        Row: {
+          actor_user_id: string
+          device_id: string
+          first_seen_at: string
+          membership_id: string
+          shop_id: string
+        }
+        Insert: {
+          actor_user_id: string
+          device_id: string
+          first_seen_at?: string
+          membership_id: string
+          shop_id: string
+        }
+        Update: {
+          actor_user_id?: string
+          device_id?: string
+          first_seen_at?: string
+          membership_id?: string
+          shop_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "device_actors_membership_id_shop_id_actor_user_id_fkey"
+            columns: ["membership_id", "shop_id", "actor_user_id"]
+            isOneToOne: false
+            referencedRelation: "shop_memberships"
+            referencedColumns: ["id", "shop_id", "user_id"]
+          },
+          {
+            foreignKeyName: "device_actors_shop_id_device_id_fkey"
+            columns: ["shop_id", "device_id"]
+            isOneToOne: false
+            referencedRelation: "devices"
+            referencedColumns: ["shop_id", "id"]
+          },
+        ]
+      }
       devices: {
         Row: {
           first_seen_at: string
@@ -3455,6 +3494,15 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      authorize_revoked_local_recovery: {
+        Args: {
+          p_actor_membership_id?: string
+          p_device_id: string
+          p_revoked_actor_user_id: string
+          p_shop_id: string
+        }
+        Returns: Json
+      }
       bank_deposit_record: { Args: { p_envelope: Json }; Returns: Json }
       begin_shop_closing: {
         Args: { p_session_id: string }
@@ -3635,6 +3683,10 @@ export type Database = {
         }
         Returns: Json
       }
+      register_device_actor: {
+        Args: { p_device_id: string; p_shop_id: string }
+        Returns: Json
+      }
       rename_product: {
         Args: { p_name: string; p_product_id: string }
         Returns: {
@@ -3801,6 +3853,15 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      worker_sync_snapshot: {
+        Args: {
+          p_relevant_operation_ids?: string[]
+          p_relevant_product_ids?: string[]
+          p_relevant_session_ids?: string[]
+          p_shop_id: string
+        }
+        Returns: Json
       }
     }
     Enums: {

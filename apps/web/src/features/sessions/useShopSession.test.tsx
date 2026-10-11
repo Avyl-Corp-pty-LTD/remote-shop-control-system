@@ -17,6 +17,19 @@ const mocks = vi.hoisted(() => ({
     verifiedAt?: string;
     membership?: { shopId: string; role: 'worker' | 'owner' };
   },
+  account: { shopId: 'shop-session-test', role: 'worker' } as {
+    shopId: string;
+    role: string;
+  } | null,
+  capabilities: {
+    canViewOperationalProjection: true,
+    canSync: false,
+    canUseCachedWorkerShell: true,
+  } as {
+    canViewOperationalProjection: boolean;
+    canSync: boolean;
+    canUseCachedWorkerShell: boolean;
+  },
   clientState: { kind: 'configuration_error', message: 'not configured' } as
     | { kind: 'configuration_error'; message: string }
     | {
@@ -34,7 +47,13 @@ const mocks = vi.hoisted(() => ({
   rpc: vi.fn(),
 }));
 
-vi.mock('../../auth/useAccess', () => ({ useAccess: () => ({ access: mocks.access }) }));
+vi.mock('../../auth/useAccess', () => ({
+  useAccess: () => ({
+    access: mocks.access,
+    account: mocks.account,
+    capabilities: mocks.capabilities,
+  }),
+}));
 vi.mock('../../data/remote/client', () => ({ getSupabaseClient: () => mocks.clientState }));
 
 import { useShopSession } from './useShopSession';
@@ -53,6 +72,12 @@ describe('useShopSession projection restoration', () => {
       shopId: 'shop-session-test',
       verifiedAt: '2026-10-05T00:00:00Z',
     };
+    mocks.account = { shopId: 'shop-session-test', role: 'worker' };
+    mocks.capabilities = {
+      canViewOperationalProjection: true,
+      canSync: false,
+      canUseCachedWorkerShell: true,
+    };
     mocks.clientState = { kind: 'configuration_error', message: 'not configured' };
     mocks.remoteSession = null;
     mocks.rpc.mockReset();
@@ -66,11 +91,11 @@ describe('useShopSession projection restoration', () => {
     queryClient.clear();
   });
 
-  it('restores Dexie last-known session, then replaces it with online authoritative state', async () => {
+  it('restores Dexie last-known session and keeps online query results out of canonical cache', async () => {
     await localDatabase.sessions.put({
       id: 'cached-session',
       shopId: 'shop-session-test',
-      state: 'closing',
+      state: 'active',
       businessDate: '2026-10-05',
       openedAt: '2026-10-05T16:00:00Z',
       updatedAt: '2026-10-05T16:00:00Z',
@@ -78,7 +103,7 @@ describe('useShopSession projection restoration', () => {
     });
     const { result, rerender } = renderHook(() => useShopSession(), { wrapper });
     await waitFor(() => expect(result.current.session?.id).toBe('cached-session'));
-    expect(result.current.session?.state).toBe('closing');
+    expect(result.current.session?.state).toBe('active');
     expect(result.current.stale).toBe(true);
 
     const sessionQuery = {
@@ -118,19 +143,26 @@ describe('useShopSession projection restoration', () => {
       shopId: 'shop-session-test',
       membership: { shopId: 'shop-session-test', role: 'worker' },
     };
+    mocks.account = { shopId: 'shop-session-test', role: 'worker' };
+    mocks.capabilities = {
+      canViewOperationalProjection: true,
+      canSync: true,
+      canUseCachedWorkerShell: false,
+    };
     rerender();
     await waitFor(() => expect(mocks.from).toHaveBeenCalled());
     await waitFor(() => expect(result.current.session?.id).toBe('server-session'));
     expect(result.current.session?.state).toBe('active');
     expect(result.current.stale).toBe(false);
-    expect(await localDatabase.sessions.get('server-session')).toMatchObject({ state: 'active' });
+    expect(await localDatabase.sessions.get('server-session')).toBeUndefined();
+    expect(await localDatabase.sessions.get('cached-session')).toMatchObject({ state: 'active' });
   });
 
   it('retains an explicitly stale projection when the authoritative read fails', async () => {
     await localDatabase.sessions.put({
       id: 'cached-session',
       shopId: 'shop-session-test',
-      state: 'open',
+      state: 'active',
       businessDate: '2026-10-05',
       openedAt: '2026-10-05T16:00:00Z',
       updatedAt: '2026-10-05T16:00:00Z',
@@ -156,9 +188,30 @@ describe('useShopSession projection restoration', () => {
       shopId: 'shop-session-test',
       membership: { shopId: 'shop-session-test', role: 'worker' },
     };
+    mocks.account = { shopId: 'shop-session-test', role: 'worker' };
+    mocks.capabilities = {
+      canViewOperationalProjection: true,
+      canSync: true,
+      canUseCachedWorkerShell: false,
+    };
     const { result } = renderHook(() => useShopSession(), { wrapper });
     await waitFor(() => expect(result.current.stale).toBe(true));
     expect(result.current.session?.id).toBe('cached-session');
+  });
+
+  it('does not expose a cached closed session as the current offline session', async () => {
+    await localDatabase.sessions.put({
+      id: 'historical-session',
+      shopId: 'shop-session-test',
+      state: 'closed',
+      businessDate: '2026-10-04',
+      openedAt: '2026-10-04T16:00:00Z',
+      updatedAt: '2026-10-04T18:00:00Z',
+      serverSyncedAt: '2026-10-04T18:00:00Z',
+    });
+    const { result } = renderHook(() => useShopSession(), { wrapper });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.session).toBeNull();
   });
 });
 
@@ -199,6 +252,12 @@ describe('useShopSession actions', () => {
       role: 'worker',
       shopId,
       membership: { shopId, role: 'worker' },
+    };
+    mocks.account = { shopId, role: 'worker' };
+    mocks.capabilities = {
+      canViewOperationalProjection: true,
+      canSync: true,
+      canUseCachedWorkerShell: false,
     };
     mocks.clientState = { kind: 'ready', client: { from: mocks.from, rpc: mocks.rpc } };
   }
@@ -276,8 +335,12 @@ describe('useShopSession actions', () => {
   });
 
   it('does not call the RPC when run is invoked offline and surfaces the reconnect message', async () => {
-    Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
     configureReady(null);
+    mocks.capabilities = {
+      canViewOperationalProjection: true,
+      canSync: false,
+      canUseCachedWorkerShell: true,
+    };
     const { result } = renderHook(() => useShopSession(), { wrapper });
     act(() => result.current.run('open'));
     await waitFor(() =>

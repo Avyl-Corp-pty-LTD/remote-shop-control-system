@@ -18,13 +18,8 @@ const emptyProduct = {
 };
 
 export function CatalogueWorkspace({ owner }: Props) {
-  const { access } = useAccess();
-  const shopId =
-    access.kind === 'owner_ready' || access.kind === 'worker_ready'
-      ? access.membership.shopId
-      : access.kind === 'offline_unverified'
-        ? access.shopId
-        : null;
+  const { capabilities, account } = useAccess();
+  const shopId = capabilities.canViewOperationalProjection ? (account?.shopId ?? null) : null;
   const [rows, setRows] = useState<readonly CatalogueProductProjection[]>([]);
   const [history, setHistory] = useState<
     readonly {
@@ -39,20 +34,10 @@ export function CatalogueWorkspace({ owner }: Props) {
   const [rename, setRename] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [online, setOnline] = useState(typeof navigator === 'undefined' || navigator.onLine);
-  const canWrite = owner && access.kind === 'owner_ready' && online;
+  const online = capabilities.canSync;
+  const canWrite = owner && capabilities.canAccessOwnerOnlineRoutes;
   const [loading, setLoading] = useState(true);
   const clientState = useMemo(() => getSupabaseClient(), []);
-
-  useEffect(() => {
-    const update = () => setOnline(navigator.onLine);
-    window.addEventListener('online', update);
-    window.addEventListener('offline', update);
-    return () => {
-      window.removeEventListener('online', update);
-      window.removeEventListener('offline', update);
-    };
-  }, []);
 
   const refresh = useCallback(async () => {
     if (!shopId) {
@@ -178,7 +163,7 @@ export function CatalogueWorkspace({ owner }: Props) {
   }
   async function showHistory(productId: string) {
     setSelected(productId);
-    if (!online || clientState.kind !== 'ready') return;
+    if (!capabilities.canSync || clientState.kind !== 'ready') return;
     try {
       const { data, error: readError } = await clientState.client
         .from('shop_product_price_history')
@@ -223,7 +208,7 @@ export function CatalogueWorkspace({ owner }: Props) {
         </p>
       </header>
       {error && <p role="alert">{error}</p>}
-      {owner && access.kind !== 'owner_ready' && (
+      {owner && !capabilities.canAccessOwnerOnlineRoutes && (
         <p role="status">Reconnect and verify Owner access to edit products.</p>
       )}
       {owner && canWrite && (

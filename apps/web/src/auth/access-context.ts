@@ -1,6 +1,7 @@
 import { createContext } from 'react';
-import type { Session } from '@supabase/supabase-js';
 import type { MembershipRecord, ShopRole } from '@avyl/domain';
+import type { StartupCapabilities, StartupState } from '@avyl/sync';
+import type { SafeAccountContext } from '../startup/startup-coordinator';
 
 export type AccessState =
   | { readonly kind: 'loading' }
@@ -19,11 +20,20 @@ export type AccessState =
   | { readonly kind: 'no_active_membership' }
   | { readonly kind: 'revoked' }
   | { readonly kind: 'ambiguous' }
-  | { readonly kind: 'retryable_error'; readonly message: string };
+  | { readonly kind: 'retryable_error'; readonly message: string }
+  | { readonly kind: 'account_changed' }
+  | { readonly kind: 'needs_verification' }
+  | { readonly kind: 'local_state_incompatible' }
+  | { readonly kind: 'fatal_startup_error' }
+  | { readonly kind: 'unsupported_browser'; readonly diagnostic?: string }
+  | { readonly kind: 'app_update_required' }
+  | { readonly kind: 'storage_unavailable' };
 
 export interface AccessContextValue {
   readonly access: AccessState;
-  readonly session: Session | null;
+  readonly startupState: StartupState;
+  readonly capabilities: StartupCapabilities;
+  readonly account: SafeAccountContext | null;
   readonly signOutError: string | null;
   readonly signIn: (
     email: string,

@@ -11,6 +11,21 @@ const fixtures = vi.hoisted(() => ({
     shopId?: string;
     role?: string;
   },
+  account: { shopId: 'catalogue-test-shop', role: 'owner' } as {
+    shopId: string;
+    role: string;
+  } | null,
+  capabilities: {
+    canViewOperationalProjection: true,
+    canSync: true,
+    canAccessOwnerOnlineRoutes: true,
+    canUseCachedWorkerShell: false,
+  } as {
+    canViewOperationalProjection: boolean;
+    canSync: boolean;
+    canAccessOwnerOnlineRoutes: boolean;
+    canUseCachedWorkerShell: boolean;
+  },
   data: [] as Record<string, unknown>[],
   history: [] as Record<string, unknown>[],
   rpc: vi.fn(async (name?: string, args?: unknown) => {
@@ -20,7 +35,13 @@ const fixtures = vi.hoisted(() => ({
   }),
 }));
 
-vi.mock('../../auth/useAccess', () => ({ useAccess: () => ({ access: fixtures.access }) }));
+vi.mock('../../auth/useAccess', () => ({
+  useAccess: () => ({
+    access: fixtures.access,
+    account: fixtures.account,
+    capabilities: fixtures.capabilities,
+  }),
+}));
 vi.mock('../../data/remote/client', () => ({
   getSupabaseClient: () => ({
     kind: 'ready',
@@ -94,6 +115,13 @@ describe('catalogue surfaces', () => {
     fixtures.access = {
       kind: 'owner_ready',
       membership: { shopId: 'catalogue-test-shop', role: 'owner' },
+    };
+    fixtures.account = { shopId: 'catalogue-test-shop', role: 'owner' };
+    fixtures.capabilities = {
+      canViewOperationalProjection: true,
+      canSync: true,
+      canAccessOwnerOnlineRoutes: true,
+      canUseCachedWorkerShell: false,
     };
     fixtures.data = products;
     fixtures.history = [
@@ -216,6 +244,13 @@ describe('catalogue surfaces', () => {
       })),
     );
     fixtures.access = { kind: 'offline_unverified', role: 'worker', shopId: 'catalogue-test-shop' };
+    fixtures.account = { shopId: 'catalogue-test-shop', role: 'worker' };
+    fixtures.capabilities = {
+      canViewOperationalProjection: true,
+      canSync: false,
+      canAccessOwnerOnlineRoutes: false,
+      canUseCachedWorkerShell: true,
+    };
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
     render(<CatalogueWorkspace owner={false} />);
     expect(await screen.findByText('Paraffin')).toBeInTheDocument();

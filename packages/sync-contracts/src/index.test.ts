@@ -450,8 +450,12 @@ describe('Sprint 8 cash payload contracts', () => {
     );
   });
   it('registers exactly the new operation version ranges', () => {
-    for (const type of ['expense.record', 'bank_deposit.record', 'cash.count'])
+    for (const type of ['bank_deposit.record', 'cash.count'])
       expect(OPERATION_TYPE_REGISTRY[type]).toEqual({ minPayloadVersion: 1, maxPayloadVersion: 1 });
+    expect(OPERATION_TYPE_REGISTRY['expense.record']).toEqual({
+      minPayloadVersion: 1,
+      maxPayloadVersion: 2,
+    });
     expect(resolvePayloadVersion(OPERATION_TYPE_REGISTRY, 'sale.create', 2)).toBe('supported');
   });
 });

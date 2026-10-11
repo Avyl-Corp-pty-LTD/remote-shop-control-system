@@ -34,14 +34,34 @@ vi.mock('../auth/AccessProvider', () => ({
 }));
 
 vi.mock('../auth/useAccess', () => ({
-  useAccess: () => ({
-    access: mocks.access,
-    session: null,
-    signIn: mocks.signIn,
-    signOut: mocks.signOut,
-    signOutError: null,
-    retry: mocks.retry,
-  }),
+  useAccess: () => {
+    const online = mocks.access.kind === 'owner_ready' || mocks.access.kind === 'worker_ready';
+    const offline = mocks.access.kind === 'offline_unverified';
+    const role =
+      mocks.access.role ?? (mocks.access.membership as { role?: string } | undefined)?.role ?? null;
+    const shopId =
+      mocks.access.shopId ??
+      (mocks.access.membership as { shopId?: string } | undefined)?.shopId ??
+      null;
+    return {
+      access: mocks.access,
+      startupState: online ? 'ONLINE_READY' : offline ? 'OFFLINE_READY' : 'SIGNED_OUT',
+      capabilities: {
+        canViewOperationalProjection: online || offline,
+        canCreateOfflineOperation: online || offline,
+        canSync: online,
+        canAccessOwnerOnlineRoutes: online && role === 'owner',
+        canUseCachedWorkerShell: offline,
+        requiresVerification: false,
+      },
+      account: online || offline ? { role, shopId } : null,
+      session: null,
+      signIn: mocks.signIn,
+      signOut: mocks.signOut,
+      signOutError: null,
+      retry: mocks.retry,
+    };
+  },
 }));
 
 vi.mock('../features/sessions/useShopSession', () => ({
@@ -126,6 +146,18 @@ describe('authentication and access routes', () => {
     expect(
       await screen.findByText(/Offline\. Showing last known session state/),
     ).toBeInTheDocument();
+  });
+
+  it('keeps an offline owner in the role-neutral Worker shell', async () => {
+    mocks.access = {
+      kind: 'offline_unverified',
+      role: 'owner',
+      shopId: 's1',
+      verifiedAt: '2026-10-05T00:00:00Z',
+    };
+    renderAt('/owner');
+    expect(await screen.findByRole('heading', { name: 'Shop session' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Owner home' })).not.toBeInTheDocument();
   });
 
   it.each([

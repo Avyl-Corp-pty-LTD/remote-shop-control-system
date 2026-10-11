@@ -34,6 +34,24 @@ vi.mock('../../features/sessions/useShopSession', () => ({
 vi.mock('../../auth/useAccess', () => ({
   useAccess: () => ({
     access: { kind: 'worker_ready', membership: { shopId: 'test-shop', role: 'worker' } },
+    startupState: 'ONLINE_READY',
+    capabilities: {
+      canViewOperationalProjection: true,
+      canCreateOfflineOperation: true,
+      canSync: true,
+      canAccessOwnerOnlineRoutes: false,
+      canUseCachedWorkerShell: true,
+      requiresVerification: false,
+    },
+    account: {
+      userId: 'test-user',
+      shopId: 'test-shop',
+      membershipId: 'test-membership',
+      role: 'worker',
+      deviceId: 'test-device',
+      shopName: 'Test shop',
+      verifiedAt: '2026-10-05T07:00:00.000Z',
+    },
   }),
 }));
 

@@ -231,11 +231,30 @@ for (const table of [
   assert.equal(rows.body.length, 0, `${table} has no rows for typed mismatch`);
 }
 const conflictActor = await submit(workerToken, { ...one, actorId: workerUserId });
+assert.equal(conflictActor.response.status, 200);
 assert.deepEqual(conflictActor.body, {
   kind: 'conflict',
   operationId: one.operationId,
   code: 'operation_id_conflict',
 });
+assert.equal(conflictActor.body.state, undefined);
+assert.equal(conflictActor.body.code, 'operation_id_conflict');
+const nonexistentIdAttempt = await submit(
+  workerToken,
+  envelope({
+    actorId: workerUserId,
+    deviceId: randomUUID(),
+    localSequence: 1,
+    operationId: randomUUID(),
+  }),
+);
+assert.equal(nonexistentIdAttempt.response.status, 200);
+assert.equal(nonexistentIdAttempt.body.kind, 'result');
+assert.equal(
+  ['state', 'result', 'actorId', 'payload'].some((key) => key in conflictActor.body),
+  false,
+  'cross-actor collision classification does not disclose the stored operation or result',
+);
 assert.equal(
   (
     await request(
@@ -578,6 +597,13 @@ assert.equal(
   'not_authorized',
   'membership authorization precedes expected-type validation',
 );
+assert.equal(
+  ['operationId', 'state', 'result', 'actorId', 'payload'].some(
+    (key) => key in unauthorizedWrongType.body,
+  ),
+  false,
+  'generic denials contain no operation/result details',
+);
 const unauthorizedTypeRows = await admin(
   `/rest/v1/operations?shop_id=eq.${shopId}&operation_id=eq.${unauthorizedWrongTypeEnvelope.operationId}&select=operation_id`,
   'GET',
@@ -688,8 +714,14 @@ const revokedHistoricalRetry = await submit(
     payload: { historical: true },
   }),
 );
-assert.equal(revokedHistoricalRetry.response.status, 403);
-assert.equal(revokedHistoricalRetry.body.message, 'not_authorized');
+assert.equal(revokedHistoricalRetry.response.status, 200);
+assert.equal(revokedHistoricalRetry.body.state, 'accepted');
+assert.equal(revokedHistoricalRetry.body.replayed, true);
+assert.deepEqual(
+  { ...revokedHistoricalRetry.body, replayed: false },
+  { ...revokedHistorical.body, replayed: false },
+  'revoked actor receives only their own unchanged canonical terminal result',
+);
 
 const runtimeProbe = await request('/rest/v1/operation_types?code=eq.system.probe&select=code', {
   service: true,

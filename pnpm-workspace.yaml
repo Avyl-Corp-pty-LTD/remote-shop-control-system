@@ -2,6 +2,7 @@ packages:
   - apps/web
   - packages/domain
   - packages/sync-contracts
+  - packages/sync
 
 allowBuilds:
   esbuild: true

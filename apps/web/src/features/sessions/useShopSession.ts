@@ -14,52 +14,42 @@ const RPC_BY_ACTION = {
 export type SessionAction = keyof typeof RPC_BY_ACTION;
 
 export function useShopSession() {
-  const { access } = useAccess();
+  const { capabilities, account } = useAccess();
   const clientState = getSupabaseClient();
   const queryClient = useQueryClient();
   const [offlineProjection, setOfflineProjection] = useState<SessionProjection | null>(null);
-  const [isOnline, setIsOnline] = useState(navigator.onLine);
-  const available = access.kind === 'owner_ready' || access.kind === 'worker_ready';
-  const shopId = available
-    ? access.membership.shopId
-    : access.kind === 'offline_unverified'
-      ? access.shopId
-      : null;
-  const role = available
-    ? access.membership.role
-    : access.kind === 'offline_unverified'
-      ? access.role
-      : null;
+  const isOnline = capabilities.canSync;
+  const shopId = capabilities.canViewOperationalProjection ? (account?.shopId ?? null) : null;
+  const role = capabilities.canViewOperationalProjection ? (account?.role ?? null) : null;
 
   useEffect(() => {
-    const online = () => setIsOnline(true);
-    const offline = () => setIsOnline(false);
-    window.addEventListener('online', online);
-    window.addEventListener('offline', offline);
-    return () => {
-      window.removeEventListener('online', online);
-      window.removeEventListener('offline', offline);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!shopId) return;
+    if (!shopId || !capabilities.canViewOperationalProjection) return;
     let alive = true;
-    void localDatabase.sessions
-      .where('shopId')
-      .equals(shopId)
-      .first()
-      .then((row) => {
-        if (alive) setOfflineProjection(row ?? null);
-      });
+    const load = () => {
+      void localDatabase.sessions
+        .where('shopId')
+        .equals(shopId)
+        .filter((row) => row.state === 'active')
+        .first()
+        .then((row) => {
+          if (alive) setOfflineProjection(row ?? null);
+        });
+    };
+    const onProjectionChanged = () => {
+      load();
+      void queryClient.invalidateQueries({ queryKey: ['shop-session', shopId] });
+    };
+    load();
+    window.addEventListener('avyl:projection-changed', onProjectionChanged);
     return () => {
       alive = false;
+      window.removeEventListener('avyl:projection-changed', onProjectionChanged);
     };
-  }, [shopId]);
+  }, [shopId, capabilities.canViewOperationalProjection, queryClient]);
 
   const sessionQuery = useQuery({
     queryKey: ['shop-session', shopId],
-    enabled: Boolean(shopId && available && isOnline && clientState.kind === 'ready'),
+    enabled: Boolean(shopId && capabilities.canSync && clientState.kind === 'ready'),
     queryFn: async () => {
       if (!shopId || clientState.kind !== 'ready') return null;
       const { data, error } = await clientState.client
@@ -80,18 +70,15 @@ export function useShopSession() {
             serverSyncedAt: new Date().toISOString(),
           }
         : null;
-      if (projection) await localDatabase.sessions.put(projection);
-      else await localDatabase.sessions.where('shopId').equals(shopId).delete();
-      setOfflineProjection(projection);
       return projection;
     },
-    refetchOnWindowFocus: 'always',
-    refetchOnReconnect: 'always',
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     staleTime: 0,
   });
   const historyQuery = useQuery({
     queryKey: ['shop-session-history', sessionQuery.data?.id],
-    enabled: Boolean(sessionQuery.data?.id && available && isOnline),
+    enabled: Boolean(sessionQuery.data?.id && capabilities.canSync),
     queryFn: async () => {
       if (!sessionQuery.data || clientState.kind !== 'ready') return [];
       const { data, error } = await clientState.client
@@ -105,7 +92,7 @@ export function useShopSession() {
   });
   const transition = useMutation({
     mutationFn: async (action: SessionAction) => {
-      if (!isOnline || clientState.kind !== 'ready' || !shopId)
+      if (!capabilities.canSync || clientState.kind !== 'ready' || !shopId)
         throw new Error('Reconnect before changing the session.');
       if (action === 'open') {
         const { data, error } = await clientState.client.rpc('open_shop_session', {
@@ -144,12 +131,12 @@ export function useShopSession() {
     isOnline,
     session:
       sessionQuery.data ??
-      (sessionQuery.isError || !isOnline || !available
+      (sessionQuery.isError || !capabilities.canSync
         ? offlineProjection?.shopId === shopId
           ? offlineProjection
           : null
         : null),
-    stale: !isOnline || !available || sessionQuery.isError,
+    stale: !capabilities.canSync || sessionQuery.isError,
     history: historyQuery.data ?? [],
     loading: sessionQuery.isLoading,
     error: errorMessage,

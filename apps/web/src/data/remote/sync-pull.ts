@@ -1,0 +1,508 @@
+import { z } from 'zod';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { canonicalizeUuid, PROJECTION_SCOPE_LIMITS } from '@avyl/sync';
+import type { Database } from './database.types';
+import { directRpcHeaders } from './direct-rpc-headers';
+
+const uuid = z
+  .string()
+  .uuid()
+  .transform((value) => value.toLowerCase());
+const cents = z
+  .string()
+  .regex(/^-?(0|[1-9]\d{0,18})$/)
+  .refine((value) => {
+    const amount = BigInt(value);
+    return amount >= -(1n << 63n) && amount <= (1n << 63n) - 1n;
+  });
+const thousandths = z.string().regex(/^-?(0|[1-9]\d{0,16})$/);
+const timestamp = z.string().datetime({ offset: true });
+const catalogueRowSchema = z
+  .object({
+    product_id: uuid,
+    shop_id: uuid,
+    name: z.string().min(1).max(200),
+    kind: z.enum(['physical', 'digital_service']),
+    unit_code: z.string().min(1).max(32),
+    unit_max_decimals: z.number().int().min(0).max(3),
+    pricing_mode: z.enum(['fixed', 'entered_at_sale', 'not_for_sale']),
+    is_active: z.boolean(),
+    price_id: uuid.nullable(),
+    price_cents: cents.nullable(),
+    price_effective_from: timestamp.nullable(),
+    updated_at: timestamp,
+  })
+  .strict();
+const sessionSchema = z
+  .object({
+    id: uuid,
+    shop_id: uuid,
+    state: z.enum(['open', 'active', 'closing', 'closed']),
+    business_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    opened_at: timestamp,
+    created_at: timestamp,
+  })
+  .strict();
+const inventoryRowSchema = z
+  .object({
+    product_id: uuid,
+    shop_id: uuid,
+    expected_quantity_thousandths: thousandths,
+    is_active: z.boolean(),
+    is_sellable: z.boolean(),
+    unit_code: z.string().min(1).max(32),
+  })
+  .strict();
+const movementSchema = z.object({ shop_id: uuid, operation_id: uuid.nullable() }).strict();
+const cashPositionSchema = z
+  .object({
+    shop_id: uuid,
+    shop_session_id: uuid,
+    state: z.enum(['open', 'active', 'closing', 'closed']),
+    expected_cash_cents: cents.nullable(),
+    basis_cents: cents.nullable(),
+    movement_net_cents: cents.nullable(),
+  })
+  .strict();
+const projectionReferenceSchema = z
+  .object({
+    product_id: uuid,
+    shop_id: uuid,
+    product_kind: z.enum(['physical', 'digital_service']),
+  })
+  .strict();
+
+export interface WorkerCatalogueItem {
+  readonly productId: string;
+  readonly name: string;
+  readonly kind: 'physical' | 'digital_service';
+  readonly unitCode: string;
+  readonly unitMaxDecimals: number;
+  readonly pricingMode: 'fixed' | 'entered_at_sale' | 'not_for_sale';
+  readonly isActive: boolean;
+  readonly priceId: string | null;
+  readonly priceCents: string | null;
+  readonly priceEffectiveFrom: string | null;
+}
+export interface WorkerSession {
+  readonly id: string;
+  readonly state: 'open' | 'active' | 'closing' | 'closed';
+  readonly businessDate: string;
+  readonly openedAt: string;
+}
+export interface WorkerPullSnapshot {
+  readonly shopId: string;
+  readonly fetchedAt: string;
+  readonly catalogue: readonly WorkerCatalogueItem[];
+  readonly projectionProductReferences: readonly {
+    readonly productId: string;
+    readonly productKind: 'physical' | 'digital_service';
+  }[];
+  readonly sessions: readonly WorkerSession[];
+  readonly inventory: {
+    readonly items: readonly { productId: string; quantityThousandths: string }[];
+    readonly movementOperationIds: readonly string[];
+  };
+  readonly cash: {
+    readonly sessionId: string | null;
+    readonly expectedCents: string | null;
+    readonly movementOperationIds: readonly string[];
+  };
+}
+
+export interface WorkerPullAuthorization {
+  /** User identity and access token are read from the same Supabase session. */
+  readonly actorId: string;
+  /** In-memory credential resolved before acquiring the durable pull lease. */
+  readonly accessToken: string;
+}
+
+export const workerPullSnapshotSchema = z
+  .object({
+    shopId: uuid,
+    fetchedAt: timestamp,
+    catalogue: z
+      .array(
+        z
+          .object({
+            productId: uuid,
+            name: z.string().min(1).max(200),
+            kind: z.enum(['physical', 'digital_service']),
+            unitCode: z.string().min(1).max(32),
+            unitMaxDecimals: z.number().int().min(0).max(3),
+            pricingMode: z.enum(['fixed', 'entered_at_sale', 'not_for_sale']),
+            isActive: z.boolean(),
+            priceId: uuid.nullable(),
+            priceCents: cents.nullable(),
+            priceEffectiveFrom: timestamp.nullable(),
+          })
+          .strict(),
+      )
+      .max(PROJECTION_SCOPE_LIMITS.catalogueProducts),
+    projectionProductReferences: z
+      .array(
+        z
+          .object({ productId: uuid, productKind: z.enum(['physical', 'digital_service']) })
+          .strict(),
+      )
+      .max(PROJECTION_SCOPE_LIMITS.productIds),
+    sessions: z
+      .array(
+        z
+          .object({
+            id: uuid,
+            state: z.enum(['open', 'active', 'closing', 'closed']),
+            businessDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+            openedAt: timestamp,
+          })
+          .strict(),
+      )
+      .max(PROJECTION_SCOPE_LIMITS.sessions),
+    inventory: z
+      .object({
+        items: z
+          .array(z.object({ productId: uuid, quantityThousandths: thousandths }).strict())
+          .max(PROJECTION_SCOPE_LIMITS.inventoryBalances),
+        movementOperationIds: z.array(uuid).max(PROJECTION_SCOPE_LIMITS.operationIds),
+      })
+      .strict(),
+    cash: z
+      .object({
+        sessionId: uuid.nullable(),
+        expectedCents: cents.nullable(),
+        movementOperationIds: z.array(uuid).max(PROJECTION_SCOPE_LIMITS.operationIds),
+      })
+      .strict(),
+  })
+  .strict();
+
+export interface WorkerPullSource {
+  resolveAuthorization?(): Promise<WorkerPullAuthorization | null>;
+  readSnapshot?(
+    shopId: string,
+    relevantSessionIds: readonly string[],
+    relevantOperationIds: readonly string[],
+    relevantProductIds: readonly string[],
+    authorization?: WorkerPullAuthorization,
+    signal?: AbortSignal,
+  ): Promise<unknown>;
+  catalogue?(shopId: string): Promise<unknown>;
+  sessions?(shopId: string, relevantSessionIds: readonly string[]): Promise<unknown>;
+  inventory?(shopId: string): Promise<{ readonly balances: unknown; readonly movements: unknown }>;
+  cash?(
+    shopId: string,
+    sessionId: string | null,
+  ): Promise<{ readonly position: unknown; readonly movements: unknown }>;
+}
+
+export class WorkerPullError extends Error {
+  readonly code:
+    | 'remote_read_failed'
+    | 'request_timeout'
+    | 'malformed_remote_data'
+    | 'authorization_denied'
+    | 'auth_unavailable'
+    | 'projection_scope_exceeded';
+  readonly status: number | undefined;
+  readonly remoteCode: string | undefined;
+  constructor(
+    code: WorkerPullError['code'],
+    details: { status?: number; remoteCode?: string } = {},
+  ) {
+    super(code);
+    this.name = 'WorkerPullError';
+    this.code = code;
+    this.status = details.status;
+    this.remoteCode = details.remoteCode;
+  }
+}
+
+export const WORKER_PULL_REQUEST_TIMEOUT_MS = 20_000;
+export const WORKER_PULL_AUTH_TIMEOUT_MS = 5_000;
+
+function remoteFailure(error: unknown, status?: number): WorkerPullError {
+  const message =
+    error && typeof error === 'object' && 'code' in error
+      ? String((error as { code: unknown }).code)
+      : '';
+  return new WorkerPullError(
+    status === 401 || message === '42501' || message === 'PGRST301'
+      ? 'authorization_denied'
+      : message === '22023'
+        ? 'projection_scope_exceeded'
+        : 'remote_read_failed',
+    { ...(status === undefined ? {} : { status }), ...(message ? { remoteCode: message } : {}) },
+  );
+}
+
+/** One server statement reads existing worker views and their operation IDs coherently. */
+export function createSupabaseWorkerPullSource(
+  client: SupabaseClient<Database>,
+  fetchRequest: typeof fetch = globalThis.fetch.bind(globalThis),
+): WorkerPullSource {
+  // Do not use client.rpc here: supabase-js fetchWithAuth obtains a session for
+  // every request and can refresh after the durable pull lease is held.
+  const configuration = client as unknown as {
+    readonly supabaseUrl: string;
+    readonly supabaseKey: string;
+    readonly headers: Record<string, string>;
+    readonly rest: { readonly schemaName?: string };
+  };
+  return {
+    async resolveAuthorization() {
+      const { data, error } = await client.auth.getSession();
+      if (error) throw new WorkerPullError('auth_unavailable');
+      const session = data.session;
+      if (!session?.user.id || !session.access_token) return null;
+      try {
+        return {
+          actorId: canonicalizeUuid(session.user.id, 'session.user.id'),
+          accessToken: session.access_token,
+        };
+      } catch {
+        return null;
+      }
+    },
+    async readSnapshot(
+      shopId,
+      relevantSessionIds,
+      relevantOperationIds,
+      relevantProductIds,
+      authorization,
+    ) {
+      if (!authorization?.accessToken) throw new WorkerPullError('auth_unavailable');
+      const controller = new AbortController();
+      let timedOut = false;
+      const timeout = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, WORKER_PULL_REQUEST_TIMEOUT_MS);
+      let response: Response;
+      let data: unknown = null;
+      try {
+        const headers = directRpcHeaders(
+          {
+            supabaseKey: configuration.supabaseKey,
+            headers: configuration.headers,
+            ...(configuration.rest.schemaName ? { schemaName: configuration.rest.schemaName } : {}),
+          },
+          authorization.accessToken,
+        );
+        response = await fetchRequest(
+          `${configuration.supabaseUrl.replace(/\/+$/u, '')}/rest/v1/rpc/worker_sync_snapshot`,
+          {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              p_shop_id: shopId,
+              p_relevant_session_ids: [...relevantSessionIds],
+              p_relevant_operation_ids: [...relevantOperationIds],
+              p_relevant_product_ids: [...relevantProductIds],
+            }),
+            signal: controller.signal,
+          },
+        );
+        try {
+          data = await response.json();
+        } catch {
+          // Preserve HTTP status. The snapshot validator rejects missing or
+          // malformed JSON on a successful response.
+        }
+      } catch (error) {
+        if (timedOut) throw new WorkerPullError('request_timeout');
+        throw error;
+      } finally {
+        clearTimeout(timeout);
+      }
+      if (timedOut) throw new WorkerPullError('request_timeout');
+      if (!response.ok) {
+        const body = typeof data === 'object' && data !== null ? data : {};
+        throw remoteFailure(body, response.status);
+      }
+      return data;
+    },
+  };
+}
+
+export async function pullWorkerSnapshot(
+  source: WorkerPullSource,
+  rawShopId: string,
+  relevantSessionIds: readonly string[],
+  fetchedAt = new Date().toISOString(),
+  relevantOperationIds: readonly string[] = [],
+  relevantProductIds: readonly string[] = [],
+  authorization?: WorkerPullAuthorization,
+): Promise<WorkerPullSnapshot> {
+  try {
+    const shopId = canonicalizeUuid(rawShopId, 'shopId');
+    const sessionsRequested = [
+      ...new Set(relevantSessionIds.map((id) => canonicalizeUuid(id, 'sessionId'))),
+    ];
+    const operationsRequested = [
+      ...new Set(relevantOperationIds.map((id) => canonicalizeUuid(id, 'operationId'))),
+    ];
+    const productsRequested = [
+      ...new Set(relevantProductIds.map((id) => canonicalizeUuid(id, 'productId'))),
+    ];
+    if (
+      sessionsRequested.length > PROJECTION_SCOPE_LIMITS.sessionIds ||
+      operationsRequested.length > PROJECTION_SCOPE_LIMITS.operationIds ||
+      productsRequested.length > PROJECTION_SCOPE_LIMITS.productIds
+    )
+      throw new WorkerPullError('projection_scope_exceeded');
+    const time = timestamp.parse(fetchedAt);
+    let rawCatalogue: unknown;
+    let rawSessions: unknown;
+    let rawProjectionReferences: unknown = null;
+    let rawInventory: { readonly balances: unknown; readonly movements: unknown };
+    let rawCash: { readonly position: unknown; readonly movements: unknown };
+    if (source.readSnapshot) {
+      const atomic = z
+        .object({
+          shop_id: uuid,
+          catalogue: z.unknown(),
+          sessions: z.unknown(),
+          projection_product_references: z
+            .array(projectionReferenceSchema)
+            .max(PROJECTION_SCOPE_LIMITS.productIds),
+          inventory: z.object({ balances: z.unknown(), movements: z.unknown() }).strict(),
+          cash: z.object({ position: z.unknown(), movements: z.unknown() }).strict(),
+        })
+        .strict()
+        .parse(
+          await source.readSnapshot(
+            shopId,
+            sessionsRequested,
+            operationsRequested,
+            productsRequested,
+            authorization,
+          ),
+        );
+      if (atomic.shop_id !== shopId)
+        throw new TypeError('Remote snapshot is outside requested shop scope.');
+      rawCatalogue = atomic.catalogue;
+      rawSessions = atomic.sessions;
+      rawProjectionReferences = atomic.projection_product_references;
+      rawInventory = atomic.inventory;
+      rawCash = atomic.cash;
+    } else if (source.catalogue && source.sessions && source.inventory && source.cash) {
+      [rawCatalogue, rawSessions, rawInventory, rawCash] = await Promise.all([
+        source.catalogue(shopId),
+        source.sessions(shopId, sessionsRequested),
+        source.inventory(shopId),
+        source.cash(shopId, null),
+      ]);
+    } else {
+      throw new TypeError('Worker pull source is incomplete.');
+    }
+    const catalogue = z
+      .array(catalogueRowSchema)
+      .max(PROJECTION_SCOPE_LIMITS.catalogueProducts)
+      .parse(rawCatalogue);
+    const sessions = z
+      .array(sessionSchema)
+      .max(PROJECTION_SCOPE_LIMITS.sessions)
+      .parse(rawSessions);
+    const projectionReferences =
+      rawProjectionReferences === null
+        ? catalogue
+            .filter((row) => productsRequested.includes(row.product_id))
+            .map((row) => ({
+              product_id: row.product_id,
+              shop_id: row.shop_id,
+              product_kind: row.kind,
+            }))
+        : z
+            .array(projectionReferenceSchema)
+            .max(PROJECTION_SCOPE_LIMITS.productIds)
+            .parse(rawProjectionReferences);
+    if (catalogue.some((row) => !row.is_active || row.pricing_mode === 'not_for_sale'))
+      throw new TypeError('Worker catalogue contains a non-sellable product.');
+    if (projectionReferences.some((row) => !productsRequested.includes(row.product_id)))
+      throw new TypeError('Projection reference is outside the requested product scope.');
+    const activeSessions = sessions.filter((row) => row.state === 'active');
+    if (activeSessions.length > 1)
+      throw new TypeError('More than one authoritative active session was returned.');
+    const active = activeSessions[0];
+    const cashRaw = rawCash;
+    const balances = z
+      .array(inventoryRowSchema)
+      .max(PROJECTION_SCOPE_LIMITS.inventoryBalances)
+      .parse(rawInventory.balances);
+    const inventoryMovements = z
+      .array(movementSchema)
+      .max(PROJECTION_SCOPE_LIMITS.operationIds)
+      .parse(rawInventory.movements);
+    const cashPosition = cashPositionSchema.nullable().parse(cashRaw.position);
+    const cashMovements = z
+      .array(movementSchema)
+      .max(PROJECTION_SCOPE_LIMITS.operationIds)
+      .parse(cashRaw.movements);
+    const ensureScope = (row: { shop_id: string }) => {
+      if (row.shop_id !== shopId)
+        throw new TypeError('Remote row is outside requested shop scope.');
+    };
+    for (const row of [
+      ...catalogue,
+      ...sessions,
+      ...projectionReferences,
+      ...balances,
+      ...inventoryMovements,
+      ...cashMovements,
+    ])
+      ensureScope(row);
+    if (cashPosition) ensureScope(cashPosition);
+    if (cashPosition && active && cashPosition.shop_session_id !== active.id)
+      throw new TypeError('Cash position does not match the authoritative active session.');
+    const operationIds = (rows: readonly z.infer<typeof movementSchema>[]) =>
+      [...new Set(rows.flatMap((row) => (row.operation_id ? [row.operation_id] : [])))].sort();
+    return workerPullSnapshotSchema.parse({
+      shopId,
+      fetchedAt: time,
+      catalogue: catalogue.map((row) => ({
+        productId: row.product_id,
+        name: row.name,
+        kind: row.kind,
+        unitCode: row.unit_code,
+        unitMaxDecimals: row.unit_max_decimals,
+        pricingMode: row.pricing_mode,
+        isActive: row.is_active,
+        priceId: row.price_id,
+        priceCents: row.price_cents,
+        priceEffectiveFrom: row.price_effective_from,
+      })),
+      projectionProductReferences: projectionReferences
+        .map((row) => ({ productId: row.product_id, productKind: row.product_kind }))
+        .sort((a, b) => (a.productId < b.productId ? -1 : a.productId > b.productId ? 1 : 0)),
+      sessions: sessions
+        .map((row) => ({
+          id: row.id,
+          state: row.state,
+          businessDate: row.business_date,
+          openedAt: row.opened_at,
+        }))
+        .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
+      inventory: {
+        items: balances
+          .map((row) => ({
+            productId: row.product_id,
+            quantityThousandths: row.expected_quantity_thousandths,
+          }))
+          .sort((a, b) => (a.productId < b.productId ? -1 : a.productId > b.productId ? 1 : 0)),
+        movementOperationIds: operationIds(inventoryMovements),
+      },
+      cash: {
+        sessionId: cashPosition?.shop_session_id ?? active?.id ?? null,
+        expectedCents: cashPosition?.expected_cash_cents ?? null,
+        movementOperationIds: operationIds(cashMovements),
+      },
+    });
+  } catch (error) {
+    if (error instanceof WorkerPullError) throw error;
+    throw new WorkerPullError(
+      error instanceof z.ZodError || error instanceof TypeError
+        ? 'malformed_remote_data'
+        : 'remote_read_failed',
+    );
+  }
+}

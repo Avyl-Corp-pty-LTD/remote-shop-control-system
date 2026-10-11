@@ -17,7 +17,11 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'shared-packages',
-          include: ['packages/domain/**/*.test.ts', 'packages/sync-contracts/**/*.test.ts'],
+          include: [
+            'packages/domain/**/*.test.ts',
+            'packages/sync-contracts/**/*.test.ts',
+            'packages/sync/**/*.test.ts',
+          ],
           environment: 'node',
         },
       },

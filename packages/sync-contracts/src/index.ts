@@ -100,6 +100,8 @@ export const operationEnvelopeV1Schema = z
     dependencyIds: dependencyListSchema,
     payload: payloadSchema,
     clientAppVersion: z.string().max(128).optional(),
+    /** Server-checked historical actor provenance; excluded from semantic hash. */
+    actorMembershipId: uuidSchema.optional(),
   })
   .strict()
   .superRefine((envelope, ctx) => {
@@ -319,6 +321,45 @@ export const expenseRecordPayloadV1Schema = z
         message: 'Purchase payment requires purchaseId.',
       });
   });
+// Thirteen or more ASCII digits joined only by single ordinary separators
+// (space, no-break space, hyphen/dash, period, slash, underscore). Mirrors
+// private.contains_id_like_digits on the server.
+const ID_LIKE_DIGIT_SEQUENCE = /\d(?:[ \u00a0._/\u2010-\u2014-]?\d){12}/u;
+/**
+ * Defense-in-depth serialization guard against South African ID-like digit
+ * sequences in offline-eligible free text. It does not guarantee identity privacy.
+ */
+export function containsIdLikeDigitSequence(value: string): boolean {
+  return ID_LIKE_DIGIT_SEQUENCE.test(value);
+}
+const offlineSafeBusinessText = safeBusinessText.refine(
+  (s) => !containsIdLikeDigitSequence(s),
+  'ID-like digit sequences are not allowed.',
+);
+/** Expense categories representable without authoritative purchase/payment state. */
+export const OFFLINE_EXPENSE_CATEGORY_CODES = [
+  'purchase_transport',
+  'utilities',
+  'repairs_maintenance',
+  'supplies',
+  'bank_charges',
+  'other',
+] as const;
+/**
+ * The offline-eligible expense subset: no purchase linkage, the stricter
+ * ID-like description guard, and server execution only while the original
+ * session is still ACTIVE.
+ */
+export const expenseRecordPayloadV2Schema = z
+  .object({
+    expenseId: inventoryId,
+    categoryCode: z.enum(OFFLINE_EXPENSE_CATEGORY_CODES),
+    description: offlineSafeBusinessText,
+    amountCents: positiveCentsStringSchema,
+    paymentSource: z.enum(['till_cash', 'non_till']),
+  })
+  .strict();
+export type ExpenseRecordPayloadV2 = z.infer<typeof expenseRecordPayloadV2Schema>;
 export const bankDepositRecordPayloadV1Schema = z
   .object({
     depositId: inventoryId,
@@ -617,7 +658,7 @@ export function resolvePayloadVersion(
 /** Production operation payload ranges declared by the typed client contract. */
 export const OPERATION_TYPE_REGISTRY = createOperationTypeRegistry({
   'sale.create': { minPayloadVersion: 1, maxPayloadVersion: 2 },
-  'expense.record': { minPayloadVersion: 1, maxPayloadVersion: 1 },
+  'expense.record': { minPayloadVersion: 1, maxPayloadVersion: 2 },
   'bank_deposit.record': { minPayloadVersion: 1, maxPayloadVersion: 1 },
   'cash.count': { minPayloadVersion: 1, maxPayloadVersion: 1 },
   'purchase.record': { minPayloadVersion: 1, maxPayloadVersion: 1 },
@@ -626,7 +667,74 @@ export const OPERATION_TYPE_REGISTRY = createOperationTypeRegistry({
   'inventory.convert': { minPayloadVersion: 1, maxPayloadVersion: 1 },
   'inventory.write_off': { minPayloadVersion: 1, maxPayloadVersion: 1 },
   'inventory.opening_balance': { minPayloadVersion: 1, maxPayloadVersion: 1 },
+  'credit.repayment.record': { minPayloadVersion: 1, maxPayloadVersion: 1 },
 });
+
+export interface OfflineEligibleOperation {
+  readonly operationType: string;
+  readonly payloadVersion: number;
+}
+/**
+ * Sprint 10 offline eligibility, distinct from the known-operation registry: a
+ * known type is not offline-eligible merely because it has an envelope.
+ * sale.create v2 is the cash/card-only sale version; expense.record v2 is the
+ * offline expense subset. Everything else requires connectivity.
+ */
+export const OFFLINE_ELIGIBLE_OPERATIONS: readonly OfflineEligibleOperation[] = Object.freeze([
+  Object.freeze({ operationType: 'sale.create', payloadVersion: 2 }),
+  Object.freeze({ operationType: 'expense.record', payloadVersion: 2 }),
+]);
+const offlinePayloadSchemas: Readonly<Record<string, z.ZodType>> = Object.freeze({
+  'sale.create@2': saleCreatePayloadV2Schema,
+  'expense.record@2': expenseRecordPayloadV2Schema,
+});
+/** Mirrors private.offline_operation_eligible: type, version and payload content must all qualify. */
+export function isOfflineEligibleOperation(operation: {
+  readonly operationType: string;
+  readonly payloadVersion: number;
+  readonly payload: unknown;
+}): boolean {
+  const schema = offlinePayloadSchemas[`${operation.operationType}@${operation.payloadVersion}`];
+  return schema !== undefined && schema.safeParse(operation.payload).success;
+}
+
+/** Offline sales require catalogue context; a valid payload alone cannot establish physical stock. */
+export function isOfflineEligibleWithProductKinds(
+  operation: {
+    readonly operationType: string;
+    readonly payloadVersion: number;
+    readonly payload: unknown;
+  },
+  productKinds: ReadonlyMap<string, 'physical' | 'digital_service'>,
+): boolean {
+  if (!isOfflineEligibleOperation(operation)) return false;
+  if (operation.operationType !== 'sale.create') return true;
+  const parsed = saleCreatePayloadV2Schema.safeParse(operation.payload);
+  return (
+    parsed.success &&
+    parsed.data.lines.every((line) => productKinds.get(line.productId.toLowerCase()) === 'physical')
+  );
+}
+
+/** Stable Needs Attention codes produced by the Sprint 10 late/revoked server semantics. */
+export const OFFLINE_NEEDS_ATTENTION_CODES = [
+  'actor_membership_revoked',
+  'session_not_active',
+] as const;
+export type OfflineNeedsAttentionCode = (typeof OFFLINE_NEEDS_ATTENTION_CODES)[number];
+
+/** Result of public.register_device_actor; enrollment confers no business authority. */
+export const deviceActorEnrollmentSchema = z
+  .object({
+    kind: z.literal('device_actor'),
+    shopId: uuidSchema,
+    deviceId: uuidSchema,
+    actorId: uuidSchema,
+    firstSeenAt: offsetTimestampSchema,
+    replayed: z.boolean(),
+  })
+  .strict();
+export type DeviceActorEnrollment = z.infer<typeof deviceActorEnrollmentSchema>;
 
 export interface SemanticHashInput {
   readonly operationType: string;

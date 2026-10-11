@@ -302,10 +302,26 @@ with baseline(signature) as (values
  'public.revise_customer(uuid,uuid,text,text,text,text,boolean)'::regprocedure,
  'public.set_credit_policy(uuid,uuid,text)'::regprocedure,
  'public.set_customer_credit_limit(uuid,uuid,uuid,text)'::regprocedure
+]::oid[])), sprint10_1(oid) as (select unnest(array[
+ -- Sprint 10.1 adds exactly one definer: the authenticated device enrollment RPC.
+ -- Its ACL is pinned in 140_offline_ingestion.test.sql.
+ 'public.register_device_actor(uuid,uuid)'::regprocedure
+]::oid[])), sprint10_4(oid) as (select unnest(array[
+ -- Sprint 10.4 adds one shop-authorized statement-snapshot pull RPC.
+ 'public.worker_sync_snapshot(uuid,uuid[],uuid[],uuid[])'::regprocedure
+]::oid[])), sprint10_5(oid) as (select unnest(array[
+ -- Sprint 10.5 adds one authenticated Owner authorization-only local recovery RPC.
+ 'public.authorize_revoked_local_recovery(uuid,uuid,uuid,uuid)'::regprocedure
 ]::oid[])), expected(signature) as (
  select signature from baseline
  union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
  from sprint9 s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
+ union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
+ from sprint10_1 s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
+ union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
+ from sprint10_4 s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
+ union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
+ from sprint10_5 s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
 ), actual(signature) as (
  select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
  from pg_proc p join pg_namespace n on n.oid=p.pronamespace
@@ -314,7 +330,7 @@ with baseline(signature) as (values
 )
 select ok(not exists(select signature from expected except select signature from actual)
  and not exists(select signature from actual except select signature from expected),
- 'all public/private SECURITY DEFINER signatures equal frozen Sprint 8 baseline UNION explicit Sprint 9 manifest');
+ 'all public/private SECURITY DEFINER signatures equal frozen Sprint 8 baseline UNION explicit Sprint 9, Sprint 10.1, Sprint 10.4, and Sprint 10.5 manifests');
 
 with expected(oid,authenticated_exec) as (select x.oid,
  n.nspname='public' or (n.nspname='private' and p.proname like 'read_%')
@@ -359,7 +375,9 @@ with expected(oid,authenticated_exec) as (select x.oid,
  'public.reveal_customer_id_number(uuid,uuid,text)'::regprocedure,
  'public.revise_customer(uuid,uuid,text,text,text,text,boolean)'::regprocedure,
  'public.set_credit_policy(uuid,uuid,text)'::regprocedure,
- 'public.set_customer_credit_limit(uuid,uuid,uuid,text)'::regprocedure
+ 'public.set_customer_credit_limit(uuid,uuid,uuid,text)'::regprocedure,
+ 'public.worker_sync_snapshot(uuid,uuid[],uuid[],uuid[])'::regprocedure
+ ,'public.authorize_revoked_local_recovery(uuid,uuid,uuid,uuid)'::regprocedure
  ]::oid[]) x(oid) join pg_proc p on p.oid=x.oid join pg_namespace n on n.oid=p.pronamespace)
 select ok(not exists(select 1 from expected e join pg_proc p on p.oid=e.oid
  where not p.prosecdef or not (p.proconfig @> array['search_path=""'])

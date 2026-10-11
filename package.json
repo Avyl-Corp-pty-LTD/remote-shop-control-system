@@ -42,6 +42,10 @@
     "supabase:test:repayment-concurrency": "node scripts/repayment-concurrency.test.mjs",
     "supabase:test:repayment-lock-mutation": "node scripts/repayment-lock-mutation.test.mjs",
     "supabase:test:repayment-fifo-mutation": "node scripts/repayment-fifo-mutation.test.mjs",
+    "supabase:test:offline-ingestion-api": "node scripts/offline-ingestion-api.test.mjs",
+    "supabase:test:offline-ingestion-concurrency": "node scripts/offline-ingestion-concurrency.test.mjs",
+    "supabase:test:offline-sync-transport": "node scripts/offline-sync-transport.test.mjs",
+    "supabase:test:pull-rebase": "eval \"$(pnpm exec supabase status -o env)\" && RUN_LOCAL_SUPABASE_INTEGRATION=1 pnpm exec vitest run apps/web/src/offline/sync-pull-rebase.integration.test.ts",
     "supabase:types": "node scripts/database-types.mjs --write",
     "supabase:types:check": "node scripts/database-types.mjs"
   },
