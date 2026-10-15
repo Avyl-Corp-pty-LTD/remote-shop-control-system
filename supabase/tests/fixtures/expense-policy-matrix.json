@@ -1,0 +1,141 @@
+{
+  "$comment": "Sprint 11.3 expense policy matrix. The fixture only drives cases and states the frozen expected outcome (first matching rule wins). Implementation truth is the real SQL helpers/RPC and the real TypeScript guard, both exercised against these cases.",
+  "dimensions": {
+    "category": [
+      "purchase_payment",
+      "purchase_transport",
+      "utilities",
+      "repairs_maintenance",
+      "supplies",
+      "bank_charges",
+      "other",
+      "mystery"
+    ],
+    "role": ["worker", "owner"],
+    "version": [1, 2],
+    "source": ["till_cash", "non_till"],
+    "purchaseId": ["absent", "present"],
+    "deps": ["empty", "non_empty"]
+  },
+  "descriptions": {
+    "worker": {
+      "purchase_payment": "Pay supplier",
+      "purchase_transport": "Transport",
+      "utilities": "Utilities",
+      "repairs_maintenance": "Repairs and maintenance",
+      "supplies": "Supplies",
+      "bank_charges": "Bank charges",
+      "other": "Other: Matrix note",
+      "mystery": "Mystery"
+    },
+    "owner": {
+      "purchase_payment": "Pay supplier",
+      "purchase_transport": "Matrix text",
+      "utilities": "Matrix text",
+      "repairs_maintenance": "Matrix text",
+      "supplies": "Matrix text",
+      "bank_charges": "Matrix text",
+      "other": "Matrix text",
+      "mystery": "Mystery"
+    }
+  },
+  "rules": [
+    {
+      "when": {
+        "role": "worker",
+        "version": 1
+      },
+      "outcome": "rejected/not_authorized"
+    },
+    {
+      "when": {
+        "role": "owner",
+        "version": 1,
+        "deps": "non_empty"
+      },
+      "outcome": "awaiting_dependencies/dependencies_pending"
+    },
+    {
+      "when": {
+        "role": "owner",
+        "version": 1,
+        "category": "mystery"
+      },
+      "outcome": "rejected/invalid_payload"
+    },
+    {
+      "when": {
+        "role": "owner",
+        "version": 1,
+        "category": "purchase_payment",
+        "purchaseId": "absent"
+      },
+      "outcome": "rejected/invalid_payload"
+    },
+    {
+      "when": {
+        "role": "owner",
+        "version": 1
+      },
+      "outcome": "accepted/expense_recorded"
+    },
+    {
+      "when": {
+        "version": 2,
+        "deps": "non_empty"
+      },
+      "outcome": "rejected/invalid_payload"
+    },
+    {
+      "when": {
+        "version": 2,
+        "category": "purchase_payment"
+      },
+      "outcome": "rejected/invalid_payload"
+    },
+    {
+      "when": {
+        "version": 2,
+        "category": "mystery"
+      },
+      "outcome": "rejected/invalid_payload"
+    },
+    {
+      "when": {
+        "version": 2,
+        "purchaseId": "present"
+      },
+      "outcome": "rejected/invalid_payload"
+    },
+    {
+      "when": {
+        "version": 2,
+        "role": "owner"
+      },
+      "outcome": "accepted/expense_recorded"
+    },
+    {
+      "when": {
+        "version": 2,
+        "role": "worker",
+        "source": "non_till"
+      },
+      "outcome": "rejected/not_authorized"
+    },
+    {
+      "when": {
+        "version": 2,
+        "role": "worker",
+        "category": "bank_charges"
+      },
+      "outcome": "needs_attention/not_authorized"
+    },
+    {
+      "when": {
+        "version": 2,
+        "role": "worker"
+      },
+      "outcome": "accepted/expense_recorded"
+    }
+  ]
+}

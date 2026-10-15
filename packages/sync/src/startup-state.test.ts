@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   advanceDeviceClock,
+  effectiveOfflineAuthorityTime,
   hasClockRollback,
   isOfflineLeaseValid,
   isLegalStartupTransition,
@@ -96,7 +97,10 @@ describe('startup state and authorization lease', () => {
       lastObservedAt: '2026-01-01T00:00:00.000Z',
     };
     const highWater = Date.parse(record.lastObservedAt);
-    expect(hasClockRollback(record, highWater - 1)).toBe(true);
+    expect(hasClockRollback(record, highWater - 1)).toBe(false);
+    expect(effectiveOfflineAuthorityTime(record, highWater - 119_000)).toBe(highWater);
+    expect(hasClockRollback(record, highWater - 120_001)).toBe(true);
+    expect(effectiveOfflineAuthorityTime(record, highWater - 121_000)).toBeNull();
     expect(hasClockRollback(record, highWater)).toBe(false);
     expect(advanceDeviceClock(record, record.deviceId, highWater - 1)).toEqual(record);
     expect(advanceDeviceClock(record, record.deviceId, highWater + 5)).toEqual({

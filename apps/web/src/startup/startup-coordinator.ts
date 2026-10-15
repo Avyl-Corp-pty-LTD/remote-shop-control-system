@@ -13,10 +13,19 @@ import {
   authContextSchema,
   compareAndSetCurrentAuthContext,
   noteLiveAuthIdentity,
+  purgeSensitiveShopProjection,
   readAuthContext,
   setAuthOperationalState,
 } from '../data/local/auth-context';
 import { deviceClockSchema, observeDeviceClock, readDeviceClock } from '../data/local/device-clock';
+import {
+  grantRuntimeOfflineCreation,
+  runtimeOfflineCreationGrantMatches,
+} from '../data/local/runtime-authority';
+import {
+  effectiveRuntimeOfflineAuthorityTime,
+  rebaseRuntimeClock,
+} from '../data/local/runtime-clock';
 import {
   checkLocalIntegrity,
   ensureStableDeviceIdentity,
@@ -28,9 +37,13 @@ import {
   refreshAndRebase,
   RefreshRebaseError,
 } from '../offline/projection-coordinator';
-import { createSupabaseWorkerPullSource, workerPullSnapshotSchema } from '../data/remote/sync-pull';
+import {
+  createSupabaseWorkerPullSource,
+  parseWorkerPullSnapshotByVersion,
+} from '../data/remote/sync-pull';
 import { createSupabaseOperationTransport } from '../data/remote/operation-transport';
 import { verifyCurrentMembership } from '../data/remote/membership-access';
+import { historicalMembershipRecord } from '../data/local/historical-memberships';
 import type { VerifiedMembership } from '../data/remote/membership-access';
 import { registerDeviceActor } from '../data/remote/device-actor-registration';
 import { authorizeRevokedLocalRecovery } from '../data/remote/revoked-local-recovery';
@@ -224,8 +237,7 @@ async function offlineEvaluation(
     binding.status !== 'active' ||
     binding.enrollment !== 'enrolled' ||
     binding.userId !== userId ||
-    binding.verifiedAt === null ||
-    !isOfflineLeaseValid(binding.verifiedAt, now)
+    binding.verifiedAt === null
   )
     return null;
   const identity = await db.syncMetadata.get(`device_identity:${binding.shopId}`);
@@ -233,15 +245,28 @@ async function offlineEvaluation(
   const deviceState = await db.deviceStates.get(`${binding.shopId}:${binding.deviceId}`);
   if (!deviceState || deviceState.deviceId !== binding.deviceId) return null;
   const clockResult = await readDeviceClock(db, binding.deviceId);
-  if (clockResult.kind !== 'valid' || now < Date.parse(clockResult.clock.lastObservedAt))
+  if (clockResult.kind !== 'valid') return null;
+  const authorityNow = effectiveRuntimeOfflineAuthorityTime(clockResult.clock, now);
+  if (
+    authorityNow === null ||
+    !isOfflineLeaseValid(binding.verifiedAt, authorityNow) ||
+    !runtimeOfflineCreationGrantMatches({
+      userId,
+      membershipId: binding.membershipId,
+      shopId: binding.shopId,
+      deviceId: binding.deviceId,
+      role: binding.role,
+      generation: authRead.context.generation,
+      verifiedAt: binding.verifiedAt,
+    })
+  )
     return null;
   await observeDeviceClock(db, binding.deviceId, now);
   let snapshot;
   try {
     snapshot = await loadWorkerSnapshot(db, binding.shopId);
     if (!snapshot || snapshot.shopId !== binding.shopId) return null;
-    const validated = workerPullSnapshotSchema.safeParse(snapshot);
-    if (!validated.success) return null;
+    parseWorkerPullSnapshotByVersion(snapshot);
   } catch {
     return null;
   }
@@ -259,6 +284,7 @@ async function currentIdentityConfirmed(
   if (
     marker.kind !== 'valid' ||
     marker.context.status !== 'authenticated' ||
+    marker.context.logoutIntent !== 'none' ||
     marker.context.userId !== userId ||
     marker.context.generation !== generation
   )
@@ -284,6 +310,7 @@ async function persistedIdentityConfirmed(
   return (
     marker.kind === 'valid' &&
     marker.context.status === 'authenticated' &&
+    marker.context.logoutIntent === 'none' &&
     marker.context.userId === userId &&
     marker.context.generation === generation &&
     marker.context.operationalState === 'ready'
@@ -298,19 +325,12 @@ async function persistedRevokedIdentityConfirmed(
   generation: number,
 ): Promise<boolean> {
   if (!stillCurrent(options)) return false;
-  const [marker, binding] = await Promise.all([
-    readAuthContext(db),
-    db.accountBindings.get('current'),
-  ]);
-  const parsedBinding = accountBindingSchema.safeParse(binding);
+  const marker = await readAuthContext(db);
   return (
     marker.kind === 'valid' &&
     marker.context.status === 'authenticated' &&
     marker.context.userId === userId &&
-    marker.context.generation === generation &&
-    parsedBinding.success &&
-    parsedBinding.data.userId === userId &&
-    parsedBinding.data.status === 'revoked'
+    marker.context.generation === generation
   );
 }
 
@@ -319,30 +339,51 @@ async function markRevokedIfCurrent(
   userId: string,
   generation: number,
   statusAt: string,
-): Promise<boolean> {
-  return db.transaction('rw', [db.authContexts, db.accountBindings], async () => {
-    const marker = authContextSchema.safeParse(await db.authContexts.get('current'));
-    if (
-      !marker.success ||
-      marker.data.userId !== userId ||
-      marker.data.status !== 'authenticated' ||
-      marker.data.generation !== generation
-    )
-      return false;
-    const binding = accountBindingSchema.safeParse(await db.accountBindings.get('current'));
-    if (binding.success && binding.data.userId === userId) {
-      await db.accountBindings.put(
-        accountBindingSchema.parse({
-          ...binding.data,
-          status: 'revoked',
-          verifiedAt: null,
-          statusAt,
-        }),
-      );
-    }
-    await db.authContexts.put({ ...marker.data, operationalState: 'unready' });
-    return true;
-  });
+): Promise<number | null> {
+  return db.transaction(
+    'rw',
+    [
+      db.authContexts,
+      db.accountBindings,
+      db.snapshots,
+      db.referenceSnapshots,
+      db.acknowledgements,
+      db.stockProjectionState,
+      db.cashProjectionState,
+      db.customerReferences,
+      db.syncMetadata,
+    ],
+    async () => {
+      const marker = authContextSchema.safeParse(await db.authContexts.get('current'));
+      if (
+        !marker.success ||
+        marker.data.logoutIntent !== 'none' ||
+        marker.data.userId !== userId ||
+        marker.data.status !== 'authenticated' ||
+        marker.data.generation !== generation
+      )
+        return null;
+      const binding = accountBindingSchema.safeParse(await db.accountBindings.get('current'));
+      if (binding.success && binding.data.userId === userId) {
+        await db.accountBindings.put(
+          accountBindingSchema.parse({
+            ...binding.data,
+            status: 'revoked',
+            verifiedAt: null,
+            statusAt,
+          }),
+        );
+        await purgeSensitiveShopProjection(db, binding.data.shopId);
+      }
+      const nextGeneration = marker.data.generation + 1;
+      await db.authContexts.put({
+        ...marker.data,
+        generation: nextGeneration,
+        operationalState: 'unready',
+      });
+      return nextGeneration;
+    },
+  );
 }
 
 async function persistVerifiedAuthority(
@@ -353,65 +394,94 @@ async function persistVerifiedAuthority(
   deviceId: string,
   verifiedAt: string,
   clockAtVerificationStart: string | null,
-): Promise<AccountBinding | null> {
-  return db.transaction('rw', [db.authContexts, db.accountBindings, db.deviceClock], async () => {
-    const marker = authContextSchema.safeParse(await db.authContexts.get('current'));
-    if (
-      !marker.success ||
-      marker.data.status !== 'authenticated' ||
-      marker.data.userId !== userId ||
-      marker.data.generation !== generation
-    )
-      return null;
-    const rawClock: unknown = await db.deviceClock.get(deviceId);
-    const existingClock = rawClock === undefined ? null : deviceClockSchema.parse(rawClock);
-    const priorBinding = accountBindingSchema.safeParse(await db.accountBindings.get('current'));
-    const concurrentClockAdvance =
-      existingClock !== null && existingClock.lastObservedAt !== clockAtVerificationStart;
-    const clockHighWater =
-      concurrentClockAdvance && existingClock
-        ? Date.parse(existingClock.lastObservedAt) > Date.parse(verifiedAt)
-          ? existingClock.lastObservedAt
-          : verifiedAt
-        : verifiedAt;
-    const clockRecord = deviceClockSchema.parse({
-      id: deviceId,
-      schemaVersion: 1,
-      deviceId,
-      lastObservedAt: clockHighWater,
-    });
-    const binding = accountBindingSchema.parse({
-      id: 'current',
-      schemaVersion: 1,
-      userId,
-      shopId: membership.shopId,
-      membershipId: membership.id,
-      role: membership.role,
-      deviceId,
-      enrollment: 'enrolled',
-      verifiedAt,
-      status: 'active',
-      statusAt: verifiedAt,
-    });
-    // Online verification may rebase an older pre-request high-water, but it
-    // cannot lower an observation that another tab wrote during the RPC.
-    await db.deviceClock.put(clockRecord);
-    await db.accountBindings.put(binding);
-    const sameAuthority =
-      priorBinding.success &&
-      priorBinding.data.status === 'active' &&
-      priorBinding.data.enrollment === 'enrolled' &&
-      priorBinding.data.userId === binding.userId &&
-      priorBinding.data.shopId === binding.shopId &&
-      priorBinding.data.membershipId === binding.membershipId &&
-      priorBinding.data.role === binding.role &&
-      priorBinding.data.deviceId === binding.deviceId;
-    await db.authContexts.put({
-      ...marker.data,
-      operationalState: sameAuthority ? marker.data.operationalState : 'unready',
-    });
-    return binding;
-  });
+  historicalMembershipIds: readonly string[] = [],
+): Promise<{ readonly binding: AccountBinding; readonly generation: number } | null> {
+  return db.transaction(
+    'rw',
+    [
+      db.authContexts,
+      db.accountBindings,
+      db.deviceClock,
+      db.syncMetadata,
+      db.snapshots,
+      db.referenceSnapshots,
+      db.acknowledgements,
+      db.stockProjectionState,
+      db.cashProjectionState,
+      db.customerReferences,
+    ],
+    async () => {
+      const marker = authContextSchema.safeParse(await db.authContexts.get('current'));
+      if (
+        !marker.success ||
+        marker.data.logoutIntent !== 'none' ||
+        marker.data.status !== 'authenticated' ||
+        marker.data.userId !== userId ||
+        marker.data.generation !== generation
+      )
+        return null;
+      const rawClock: unknown = await db.deviceClock.get(deviceId);
+      const existingClock = rawClock === undefined ? null : deviceClockSchema.parse(rawClock);
+      const priorBinding = accountBindingSchema.safeParse(await db.accountBindings.get('current'));
+      const concurrentClockAdvance =
+        existingClock !== null && existingClock.lastObservedAt !== clockAtVerificationStart;
+      const clockHighWater =
+        concurrentClockAdvance && existingClock
+          ? Date.parse(existingClock.lastObservedAt) > Date.parse(verifiedAt)
+            ? existingClock.lastObservedAt
+            : verifiedAt
+          : verifiedAt;
+      const clockRecord = deviceClockSchema.parse({
+        id: deviceId,
+        schemaVersion: 1,
+        deviceId,
+        lastObservedAt: clockHighWater,
+      });
+      const binding = accountBindingSchema.parse({
+        id: 'current',
+        schemaVersion: 1,
+        userId,
+        shopId: membership.shopId,
+        membershipId: membership.id,
+        role: membership.role,
+        deviceId,
+        enrollment: 'enrolled',
+        verifiedAt,
+        status: 'active',
+        statusAt: verifiedAt,
+      });
+      // Online verification may rebase an older pre-request high-water, but it
+      // cannot lower an observation that another tab wrote during the RPC.
+      await db.deviceClock.put(clockRecord);
+      await db.accountBindings.put(binding);
+      await db.syncMetadata.put(
+        historicalMembershipRecord(membership.shopId, userId, historicalMembershipIds, verifiedAt),
+      );
+      const sameAuthority =
+        priorBinding.success &&
+        priorBinding.data.status === 'active' &&
+        priorBinding.data.enrollment === 'enrolled' &&
+        priorBinding.data.userId === binding.userId &&
+        priorBinding.data.shopId === binding.shopId &&
+        priorBinding.data.membershipId === binding.membershipId &&
+        priorBinding.data.role === binding.role &&
+        priorBinding.data.deviceId === binding.deviceId;
+      const authorityBoundaryChanged =
+        priorBinding.success && priorBinding.data.userId === userId && !sameAuthority;
+      const authorityGeneration = marker.data.generation + (authorityBoundaryChanged ? 1 : 0);
+      if (authorityBoundaryChanged && priorBinding.success) {
+        await purgeSensitiveShopProjection(db, priorBinding.data.shopId);
+        if (membership.shopId !== priorBinding.data.shopId)
+          await purgeSensitiveShopProjection(db, membership.shopId);
+      }
+      await db.authContexts.put({
+        ...marker.data,
+        generation: authorityGeneration,
+        operationalState: sameAuthority ? marker.data.operationalState : 'unready',
+      });
+      return { binding, generation: authorityGeneration };
+    },
+  );
 }
 
 async function pullStartupProjection(
@@ -556,6 +626,18 @@ export async function coordinateStartup(
     }
 
     const sessionResult = await resolveCurrentSession(options.client);
+    // Once logout has durably invalidated the actor, even an auth-js session that
+    // survived cleanup or races into this startup is inert. Explicit sign-in has
+    // already cleared the intent in its controlled transaction before reaching
+    // startup, so this branch cannot reject a legitimate new sign-in.
+    if (
+      startupIdentity.kind === 'valid' &&
+      startupIdentity.context.status === 'signed_out' &&
+      startupIdentity.context.logoutIntent !== 'none'
+    ) {
+      move('SIGNED_OUT');
+      return makeResult(stateBox.current, null, null, null);
+    }
     if (sessionResult.kind === 'signed_out') {
       const identity = await compareAndSetCurrentAuthContext(
         db,
@@ -568,6 +650,10 @@ export async function coordinateStartup(
       return makeResult(stateBox.current, null, null, null);
     }
     if (sessionResult.kind === 'expired') {
+      if (startupIdentity.kind === 'valid' && startupIdentity.context.status === 'signed_out') {
+        move('SIGNED_OUT');
+        return makeResult(stateBox.current, null, null, null);
+      }
       const identity = await compareAndSetCurrentAuthContext(
         db,
         null,
@@ -689,9 +775,15 @@ export async function coordinateStartup(
     }
     if (membershipResult.kind === 'revoked' || membershipResult.kind === 'none') {
       const revokedAt = new Date(now()).toISOString();
+      const revokedGeneration = await markRevokedIfCurrent(
+        db,
+        userId,
+        marker.generation,
+        revokedAt,
+      );
       if (
-        !(await markRevokedIfCurrent(db, userId, marker.generation, revokedAt)) ||
-        !(await currentIdentityConfirmed(options, db, userId, marker.generation))
+        revokedGeneration === null ||
+        !(await currentIdentityConfirmed(options, db, userId, revokedGeneration))
       )
         return supersededResult(stateBox.current, session);
       let syncResult: SyncPassResult | undefined;
@@ -719,9 +811,9 @@ export async function coordinateStartup(
                 db,
                 transport: createSupabaseOperationTransport(options.client),
                 now,
-                expectedAuthGeneration: marker.generation,
+                expectedAuthGeneration: revokedGeneration,
                 isCurrent: () =>
-                  persistedRevokedIdentityConfirmed(options, db, userId, marker.generation),
+                  persistedRevokedIdentityConfirmed(options, db, userId, revokedGeneration),
                 revokedActorDrain: true,
               },
               {
@@ -806,7 +898,7 @@ export async function coordinateStartup(
       });
     }
     const verifiedAt = new Date(now()).toISOString();
-    const binding = await persistVerifiedAuthority(
+    const persistedAuthority = await persistVerifiedAuthority(
       db,
       userId,
       marker.generation,
@@ -814,15 +906,33 @@ export async function coordinateStartup(
       deviceId,
       verifiedAt,
       clockAtVerificationStart,
+      (membershipResult.historicalMemberships ?? [])
+        .filter((item) => item.shopId === verified.shopId)
+        .map((item) => item.id),
     );
-    if (!binding) return supersededResult(stateBox.current, session);
-    if (!(await currentIdentityConfirmed(options, db, userId, marker.generation)))
+    if (!persistedAuthority || persistedAuthority.binding.verifiedAt === null)
       return supersededResult(stateBox.current, session);
+    const binding = persistedAuthority.binding;
+    const authorityVerifiedAt = binding.verifiedAt;
+    if (authorityVerifiedAt === null) return supersededResult(stateBox.current, session);
+    const authorityGeneration = persistedAuthority.generation;
+    if (!(await currentIdentityConfirmed(options, db, userId, authorityGeneration)))
+      return supersededResult(stateBox.current, session);
+    grantRuntimeOfflineCreation({
+      userId,
+      membershipId: binding.membershipId,
+      shopId: binding.shopId,
+      deviceId: binding.deviceId,
+      role: binding.role,
+      generation: authorityGeneration,
+      verifiedAt: authorityVerifiedAt,
+    });
+    rebaseRuntimeClock(Date.parse(authorityVerifiedAt));
     // Lifecycle observation after the server round trip advances time monotonically
     // unless the successful verification above already rebased a prior rollback.
     await observeDeviceClock(db, deviceId, now());
-    const account = safeAccount(userId, verified, deviceId, verifiedAt, marker.generation);
-    const isCurrent = () => currentIdentityConfirmed(options, db, userId, marker.generation);
+    const account = safeAccount(userId, verified, deviceId, verifiedAt, authorityGeneration);
+    const isCurrent = () => currentIdentityConfirmed(options, db, userId, authorityGeneration);
     if (!(await isCurrent())) return supersededResult(stateBox.current, session);
     if (verified.role === 'owner') {
       await recoverRevokedForeignHeads(
@@ -831,7 +941,7 @@ export async function coordinateStartup(
         verified.shopId,
         userId,
         deviceId,
-        marker.generation,
+        authorityGeneration,
         now,
       );
       if (!(await isCurrent())) return supersededResult(stateBox.current, session);
@@ -842,8 +952,8 @@ export async function coordinateStartup(
         db,
         transport,
         now,
-        isCurrent: () => persistedIdentityConfirmed(options, db, userId, marker.generation),
-        expectedAuthGeneration: marker.generation,
+        isCurrent: () => persistedIdentityConfirmed(options, db, userId, authorityGeneration),
+        expectedAuthGeneration: authorityGeneration,
       },
       { shopId: verified.shopId, actorId: userId, deviceId, membershipId: binding.membershipId },
     );
@@ -876,7 +986,7 @@ export async function coordinateStartup(
             createSupabaseWorkerPullSource(options.client),
             verified.shopId,
             userId,
-            marker.generation,
+            authorityGeneration,
             now,
           );
       pullResult = pullOutcome;
@@ -927,7 +1037,7 @@ export async function coordinateStartup(
     }
     await checkLocalIntegrity(db);
     if (!(await isCurrent())) return supersededResult(stateBox.current, session);
-    const ready = await setAuthOperationalState(db, userId, marker.generation, 'ready');
+    const ready = await setAuthOperationalState(db, userId, authorityGeneration, 'ready');
     if (!ready || !(await isCurrent())) return supersededResult(stateBox.current, session);
     move('ONLINE_READY');
     return makeResult(stateBox.current, verified.role, session, account, {

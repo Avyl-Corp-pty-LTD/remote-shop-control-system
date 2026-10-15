@@ -265,36 +265,46 @@ await rpc(owner.token, 'create_product', {
   p_price_cents: null,
 });
 async function submitCreditSale(customer, cents) {
+  const operation = {
+    envelopeVersion: 1,
+    operationId: randomUUID(),
+    operationType: 'sale.create',
+    payloadVersion: 3,
+    shopId,
+    actorId: worker.id,
+    deviceId: randomUUID(),
+    localSequence: 1,
+    shopSessionId: rangeSessionId,
+    clientCreatedAt: new Date().toISOString(),
+    timezone: 'Africa/Johannesburg',
+    dependencyIds: [],
+    payload: {
+      saleId: randomUUID(),
+      customerId: customer,
+      lines: [
+        {
+          lineId: randomUUID(),
+          productId: rangeProductId,
+          pricingMode: 'entered_at_sale',
+          quantityThousandths: '1000',
+          unitPriceCents: String(cents),
+        },
+      ],
+      payments: [{ paymentId: randomUUID(), method: 'credit', amountCents: String(cents) }],
+    },
+  };
+  const reservation = unwrap(
+    await rpc(worker.token, 'reserve_credit_sale_operation', {
+      p_shop_id: shopId,
+      p_reservation_request_id: randomUUID(),
+      p_operation_type: operation.operationType,
+      p_payload_version: operation.payloadVersion,
+    }),
+  );
+  operation.operationId = reservation.operationId;
   return unwrap(
     await rpc(worker.token, 'create_sale', {
-      p_envelope: {
-        envelopeVersion: 1,
-        operationId: randomUUID(),
-        operationType: 'sale.create',
-        payloadVersion: 3,
-        shopId,
-        actorId: worker.id,
-        deviceId: randomUUID(),
-        localSequence: 1,
-        shopSessionId: rangeSessionId,
-        clientCreatedAt: new Date().toISOString(),
-        timezone: 'Africa/Johannesburg',
-        dependencyIds: [],
-        payload: {
-          saleId: randomUUID(),
-          customerId: customer,
-          lines: [
-            {
-              lineId: randomUUID(),
-              productId: rangeProductId,
-              pricingMode: 'entered_at_sale',
-              quantityThousandths: '1000',
-              unitPriceCents: String(cents),
-            },
-          ],
-          payments: [{ paymentId: randomUUID(), method: 'credit', amountCents: String(cents) }],
-        },
-      },
+      p_envelope: operation,
     }),
   );
 }

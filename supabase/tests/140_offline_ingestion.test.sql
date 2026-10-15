@@ -1,5 +1,5 @@
 begin;
-select plan(175);
+select plan(185);
 
 -- Sprint 10.1 permanent manifest: offline eligibility, actor-device enrollment,
 -- zero-effect revoked-member preservation and strict late-session semantics.
@@ -7,12 +7,17 @@ select plan(175);
 create function pg_temp.uid(prefix text, n integer) returns uuid language sql immutable as
 $$ select (prefix || '-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid $$;
 
+-- Sprint 11.3: expense.record v2 requires membership provenance. The helper
+-- carries the actor's CURRENT active membership for expense v2 only; actors
+-- without one (revoked) keep the original envelope shape.
 create function pg_temp.env(op uuid, op_type text, version integer, actor uuid, device uuid, seq bigint, session uuid, payload jsonb,
   deps jsonb default '[]'::jsonb, shop uuid default 'a0000000-0000-4000-8000-00000000000a')
-returns jsonb language sql immutable as $$
+returns jsonb language sql stable as $$
   select jsonb_build_object('envelopeVersion',1,'operationId',op,'operationType',op_type,'payloadVersion',version,
     'shopId',shop,'actorId',actor,'deviceId',device,'localSequence',seq,'shopSessionId',session,
     'clientCreatedAt','2026-10-09T10:00:00+02:00','timezone','Africa/Johannesburg','dependencyIds',deps,'payload',payload)
+  || coalesce((select jsonb_build_object('actorMembershipId',m.id) from public.shop_memberships m
+        where op_type='expense.record' and version=2 and m.shop_id=shop and m.user_id=actor and m.revoked_at is null),'{}'::jsonb)
 $$;
 
 create function pg_temp.sale(n integer, method text default 'cash') returns jsonb language sql immutable as $$
@@ -24,7 +29,7 @@ create function pg_temp.sale(n integer, method text default 'cash') returns json
       else jsonb_build_object('paymentId',pg_temp.uid('a9000000',n),'method','cash','amountCents','1200') end))
 $$;
 
-create function pg_temp.expense(n integer, category text default 'supplies', description text default 'Cleaning supplies',
+create function pg_temp.expense(n integer, category text default 'supplies', description text default 'Supplies',
   source text default 'till_cash') returns jsonb language sql immutable as $$
   select jsonb_build_object('expenseId',pg_temp.uid('aa000000',n),'categoryCode',category,'description',description,
     'amountCents','500','paymentSource',source)
@@ -162,6 +167,42 @@ select pg_temp.act(pg_temp.uid('a1000000',1));
 select lives_ok($$select public.create_product('a4000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-00000000000a','Offline paraffin','physical','litre','fixed','a5000000-0000-4000-8000-000000000001',1200)$$,'owner creates a fixed-price product');
 select lives_ok($$select public.open_shop_session(pg_temp.uid('a2000000',1),'a0000000-0000-4000-8000-00000000000a')$$,'owner opens shop A session');
 select lives_ok($$select public.activate_shop_session(pg_temp.uid('a2000000',1))$$,'shop A session is active');
+-- Canonical stock opening precedes physical sales (Sprint 11.4 initialization guard).
+-- A dedicated device keeps the shared device enrollment fixture unchanged (claims auto-enroll the actor).
+reset role;
+insert into public.devices(shop_id,id,first_seen_by) values('a0000000-0000-4000-8000-00000000000a',pg_temp.uid('a3000000',9),pg_temp.uid('a1000000',1));
+set local role authenticated;
+select lives_ok($$select public.inventory_opening_balance(pg_temp.env(pg_temp.uid('ab000000',1),'inventory.opening_balance',1,pg_temp.uid('a1000000',1),pg_temp.uid('a3000000',9),900,pg_temp.uid('a2000000',1),jsonb_build_object('openingId',pg_temp.uid('ab000000',2),'lines',jsonb_build_array(jsonb_build_object('lineId',pg_temp.uid('ab000000',3),'productId','a4000000-0000-4000-8000-000000000001','quantityThousandths','5000')))))$$,'owner opens shop A paraffin stock before sales');
+
+-- Sprint 11.4 I11: the server decides an offline physical Sale from canonical initialization. The offline
+-- envelope carries no initialization input, so no device-side claim can override server truth.
+create function pg_temp.sale2(n integer) returns jsonb language sql immutable as $$
+  select jsonb_set(jsonb_set(pg_temp.sale(n),'{lines,0,productId}',to_jsonb(pg_temp.uid('a4000000',2))),'{lines,0,priceId}',to_jsonb(pg_temp.uid('a5000000',2)))
+$$;
+select pg_temp.act(pg_temp.uid('a1000000',1));
+select lives_ok($$select public.create_product('a4000000-0000-4000-8000-000000000002','a0000000-0000-4000-8000-00000000000a','Offline uninitialized','physical','each','fixed','a5000000-0000-4000-8000-000000000002',1200)$$,'owner creates an uninitialized physical product for offline ingestion');
+reset role;
+insert into public.devices(shop_id,id,first_seen_by) values('a0000000-0000-4000-8000-00000000000a',pg_temp.uid('a3000000',10),pg_temp.uid('a1000000',1));
+select set_config('avyl.test.i11_effects', pg_temp.effects(), true);
+set local role authenticated;
+select pg_temp.act(pg_temp.uid('a1000000',2));
+select is(public.create_sale(pg_temp.env(pg_temp.uid('a6000000',9040),'sale.create',2,pg_temp.uid('a1000000',2),pg_temp.uid('a3000000',10),1,pg_temp.uid('a2000000',1),pg_temp.sale2(40)))->>'code','inventory_not_initialized','offline physical sale for an uninitialized product is refused by the server');
+select is(public.create_sale(pg_temp.env(pg_temp.uid('a6000000',9040),'sale.create',2,pg_temp.uid('a1000000',2),pg_temp.uid('a3000000',10),1,pg_temp.uid('a2000000',1),pg_temp.sale2(40)))->>'state','rejected','the refused offline sale is terminal rejected, not awaiting');
+reset role;
+select is(pg_temp.effects(), current_setting('avyl.test.i11_effects'), 'refused offline sale has zero sale, tender, movement, cash and expense effects');
+set local role authenticated;
+select pg_temp.act(pg_temp.uid('a1000000',2));
+select is(public.create_sale(pg_temp.env(pg_temp.uid('a6000000',9041),'sale.create',2,pg_temp.uid('a1000000',2),pg_temp.uid('a3000000',10),2,pg_temp.uid('a2000000',1),jsonb_set(pg_temp.sale2(41),'{lines,0,inventoryInitialized}','true'::jsonb)))->>'code','invalid_payload','a client-supplied initialization claim is not an authority input and is rejected');
+reset role;
+select is(pg_temp.effects(), current_setting('avyl.test.i11_effects'), 'the forged-claim offline sale also has zero effects');
+set local role authenticated;
+select pg_temp.act(pg_temp.uid('a1000000',1));
+select is(public.inventory_opening_balance(pg_temp.env(pg_temp.uid('ab000000',7),'inventory.opening_balance',1,pg_temp.uid('a1000000',1),pg_temp.uid('a3000000',9),902,pg_temp.uid('a2000000',1),jsonb_build_object('openingId',pg_temp.uid('ab000000',8),'lines',jsonb_build_array(jsonb_build_object('lineId',pg_temp.uid('ab000000',9),'productId','a4000000-0000-4000-8000-000000000002','quantityThousandths','0')))))->>'code','opening_recorded','canonical zero opening initializes the uninitialized product');
+select pg_temp.act(pg_temp.uid('a1000000',2));
+select is(public.create_sale(pg_temp.env(pg_temp.uid('a6000000',9042),'sale.create',2,pg_temp.uid('a1000000',2),pg_temp.uid('a3000000',10),3,pg_temp.uid('a2000000',1),pg_temp.sale2(42)))->>'code','sale_recorded','the same offline sale is accepted only after canonical initialization');
+reset role;
+select is((select coalesce(sum(quantity_delta),0)::text from public.inventory_movements where product_id='a4000000-0000-4000-8000-000000000002'),'-1.000','initialized zero stock sold once is exact negative expected stock, not clamped');
+set local role authenticated;
 select pg_temp.act(pg_temp.uid('a1000000',6));
 select lives_ok($$select public.open_shop_session(pg_temp.uid('a2000000',2),'a0000000-0000-4000-8000-00000000000b')$$,'shop B owner opens a session');
 
@@ -244,8 +285,8 @@ select is((select state||'/'||result_code from pg_temp.op(5)),'needs_attention/s
 select is((select state||'/'||result_code from pg_temp.op(6)),'needs_attention/session_not_active','late expense is durable Needs Attention');
 select is(pg_temp.effects(),(select value from effects_before_closing),'late sale and expense created zero domain effects');
 set local role authenticated;
-select pg_temp.act(pg_temp.uid('a1000000',2));
-select is(public.expense_record(pg_temp.env(pg_temp.uid('a6000000',7),'expense.record',1,pg_temp.uid('a1000000',2),pg_temp.uid('a3000000',1),5,pg_temp.uid('a2000000',1),pg_temp.expense(7,'utilities','Generator fuel','non_till')))->>'code','expense_recorded','online expense v1 keeps its CLOSING acceptance');
+select pg_temp.act(pg_temp.uid('a1000000',1));
+select is(public.expense_record(pg_temp.env(pg_temp.uid('a6000000',7),'expense.record',1,pg_temp.uid('a1000000',1),pg_temp.uid('a3000000',1),5,pg_temp.uid('a2000000',1),pg_temp.expense(7,'utilities','Generator fuel','non_till')))->>'code','expense_recorded','Owner online expense v1 keeps its CLOSING acceptance');
 select pg_temp.act(pg_temp.uid('a1000000',1));
 select lives_ok($$select public.resume_shop_trading(pg_temp.uid('a2000000',1))$$,'session resumes ACTIVE');
 reset role;

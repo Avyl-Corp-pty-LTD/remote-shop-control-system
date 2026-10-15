@@ -29,7 +29,7 @@ describe('sanitized physical projection inputs', () => {
     databases.push(db);
     const operationId = crypto.randomUUID();
     const expenseId = crypto.randomUUID();
-    const privateDescription = 'A private supplier instruction for Worker A';
+    const privateDescription = 'Supplies';
     await enqueueAuthorizedTestOperation(persistEnqueueOperation, db, {
       operationId,
       operationType: 'expense.record',
@@ -45,6 +45,7 @@ describe('sanitized physical projection inputs', () => {
         amountCents: '500',
         paymentSource: 'till_cash',
       },
+      bindingRole: 'worker',
     });
     const rows = await db.outbox.toArray();
     const projectionInputs = toSanitizedProjectionInputs(
@@ -109,10 +110,11 @@ describe('sanitized physical projection inputs', () => {
       payload: {
         expenseId: crypto.randomUUID(),
         categoryCode: 'supplies',
-        description: 'Worker A private instruction',
+        description: 'Supplies',
         amountCents: '500',
         paymentSource: 'till_cash',
       },
+      bindingRole: 'worker',
     });
     await enqueueAuthorizedTestOperation(persistEnqueueOperation, db, {
       operationId: operationB,
@@ -126,10 +128,11 @@ describe('sanitized physical projection inputs', () => {
       payload: {
         expenseId: crypto.randomUUID(),
         categoryCode: 'supplies',
-        description: 'Worker B private instruction',
+        description: 'Supplies',
         amountCents: '200',
         paymentSource: 'till_cash',
       },
+      bindingRole: 'worker',
     });
     const [rowA, rowB] = await db.outbox.orderBy('localSequence').toArray();
     expect(rowA).toMatchObject({

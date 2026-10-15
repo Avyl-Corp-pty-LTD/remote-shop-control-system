@@ -327,6 +327,14 @@ const allowedSale = envelope(
   },
   3,
 );
+const saleReservation = await rpc(activeWorker.token, 'reserve_credit_sale_operation', {
+  p_shop_id: allowedSale.shopId,
+  p_reservation_request_id: randomUUID(),
+  p_operation_type: allowedSale.operationType,
+  p_payload_version: allowedSale.payloadVersion,
+});
+assert.equal(saleReservation.response.status, 200, saleReservation.raw);
+allowedSale.operationId = saleReservation.body.operationId;
 const saleAllowed = await rpc(activeWorker.token, 'create_sale', { p_envelope: allowedSale });
 assert.equal(saleAllowed.body.state, 'accepted', saleAllowed.raw);
 const repaymentAId = randomUUID();

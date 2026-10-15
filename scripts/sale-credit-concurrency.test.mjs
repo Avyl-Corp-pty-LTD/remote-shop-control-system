@@ -105,6 +105,28 @@ await rpc(owner.token, 'create_product', {
   p_price_id: priceId,
   p_price_cents: '10000',
 });
+// Canonical stock opening (Sprint 11.4): the race must reach the customer lock, not the initialization guard.
+const openingOutcome = await rpc(owner.token, 'inventory_opening_balance', {
+  p_envelope: {
+    envelopeVersion: 1,
+    operationId: randomUUID(),
+    operationType: 'inventory.opening_balance',
+    payloadVersion: 1,
+    shopId,
+    actorId: owner.id,
+    deviceId: randomUUID(),
+    localSequence: 1,
+    shopSessionId: sessionId,
+    clientCreatedAt: new Date().toISOString(),
+    timezone: 'Africa/Johannesburg',
+    dependencyIds: [],
+    payload: {
+      openingId: randomUUID(),
+      lines: [{ lineId: randomUUID(), productId, quantityThousandths: '0' }],
+    },
+  },
+});
+assert.equal(openingOutcome.code, 'opening_recorded', JSON.stringify(openingOutcome));
 async function customer(label, limitCents) {
   const customerId = randomUUID();
   const registered = await rpc(owner.token, 'register_customer', {
@@ -165,7 +187,22 @@ function saleEnvelope(customerId, amountCents, { operationId = randomUUID(), cas
     },
   };
 }
-const createSale = (envelope) => rpc(worker.token, 'create_sale', { p_envelope: envelope });
+const reservationRequestIds = new WeakMap();
+const createSale = async (envelope) => {
+  let reservationRequestId = reservationRequestIds.get(envelope);
+  if (!reservationRequestId) {
+    reservationRequestId = randomUUID();
+    reservationRequestIds.set(envelope, reservationRequestId);
+  }
+  const reservation = await rpc(worker.token, 'reserve_credit_sale_operation', {
+    p_shop_id: envelope.shopId,
+    p_reservation_request_id: reservationRequestId,
+    p_operation_type: envelope.operationType,
+    p_payload_version: envelope.payloadVersion,
+  });
+  envelope.operationId = reservation.operationId;
+  return rpc(worker.token, 'create_sale', { p_envelope: envelope });
+};
 const rawRpc = (token, name, args) =>
   request(`/rest/v1/rpc/${name}`, { token, method: 'POST', body: args });
 function gateCustomerLock(customerId) {

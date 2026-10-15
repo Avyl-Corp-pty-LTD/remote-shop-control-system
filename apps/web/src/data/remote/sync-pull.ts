@@ -176,7 +176,76 @@ export const workerPullSnapshotSchema = z
   })
   .strict();
 
+/**
+ * Snapshot contract v2 (Sprint 11.4): explicit `contractVersion: 2`, canonical per-product initialization,
+ * threshold value and version, and the safe in-transit quantity. It carries no cost, supplier identity or
+ * actor data, and it never changes the v1 shape.
+ */
+const initializationStateSchema = z.enum([
+  'not_initialized',
+  'negative_expected',
+  'out_of_stock',
+  'low_stock',
+  'in_stock',
+]);
+export const workerPullSnapshotV2Schema = workerPullSnapshotSchema
+  .extend({
+    contractVersion: z.literal(2),
+    inventory: z
+      .object({
+        items: z
+          .array(z.object({ productId: uuid, quantityThousandths: thousandths }).strict())
+          .max(PROJECTION_SCOPE_LIMITS.inventoryBalances),
+        movementOperationIds: z.array(uuid).max(PROJECTION_SCOPE_LIMITS.operationIds),
+        initialization: z
+          .array(
+            z
+              .object({
+                productId: uuid,
+                isInitialized: z.boolean(),
+                isActive: z.boolean(),
+                isSellable: z.boolean(),
+                expectedQuantityThousandths: thousandths,
+                lowStockThresholdThousandths: thousandths.nullable(),
+                thresholdVersion: z.number().int().min(1).nullable(),
+                inTransitThousandths: thousandths,
+                state: initializationStateSchema,
+              })
+              .strict(),
+          )
+          .max(PROJECTION_SCOPE_LIMITS.catalogueProducts),
+      })
+      .strict(),
+  })
+  .strict();
+export type WorkerPullSnapshotV2 = z.infer<typeof workerPullSnapshotV2Schema>;
+
+/**
+ * Parses either contract. A payload without `contractVersion` is a legacy version 1 snapshot, so existing
+ * persisted projections keep working; unknown versions and mixed shapes are rejected, never guessed.
+ */
+export function parseWorkerPullSnapshotByVersion(
+  input: unknown,
+):
+  | { readonly contractVersion: 1; readonly snapshot: WorkerPullSnapshot }
+  | { readonly contractVersion: 2; readonly snapshot: WorkerPullSnapshotV2 } {
+  const version =
+    typeof input === 'object' && input !== null && 'contractVersion' in input
+      ? (input as { contractVersion: unknown }).contractVersion
+      : 1;
+  if (version === 2)
+    return { contractVersion: 2, snapshot: workerPullSnapshotV2Schema.parse(input) };
+  if (version === 1)
+    return {
+      contractVersion: 1,
+      snapshot: workerPullSnapshotSchema.parse(input) as WorkerPullSnapshot,
+    };
+  throw new TypeError('Unsupported worker snapshot contract version.');
+}
+
 export interface WorkerPullSource {
+  /** Contract requested from the server. Absent means version 1 (test and legacy sources). */
+  readonly contractVersion?: 1 | 2;
   resolveAuthorization?(): Promise<WorkerPullAuthorization | null>;
   readSnapshot?(
     shopId: string,
@@ -188,7 +257,12 @@ export interface WorkerPullSource {
   ): Promise<unknown>;
   catalogue?(shopId: string): Promise<unknown>;
   sessions?(shopId: string, relevantSessionIds: readonly string[]): Promise<unknown>;
-  inventory?(shopId: string): Promise<{ readonly balances: unknown; readonly movements: unknown }>;
+  inventory?(shopId: string): Promise<{
+    readonly balances: unknown;
+    readonly movements: unknown;
+    /** Required for the version 2 contract; forbidden for version 1. */
+    readonly initialization?: unknown;
+  }>;
   cash?(
     shopId: string,
     sessionId: string | null,
@@ -239,7 +313,11 @@ function remoteFailure(error: unknown, status?: number): WorkerPullError {
 export function createSupabaseWorkerPullSource(
   client: SupabaseClient<Database>,
   fetchRequest: typeof fetch = globalThis.fetch.bind(globalThis),
+  options: { readonly contractVersion?: 1 | 2 } = {},
 ): WorkerPullSource {
+  // Production requests the version 2 contract; version 1 stays available for compatibility.
+  const contractVersion = options.contractVersion ?? 2;
+  const rpcName = contractVersion === 2 ? 'worker_sync_snapshot_v2' : 'worker_sync_snapshot';
   // Do not use client.rpc here: supabase-js fetchWithAuth obtains a session for
   // every request and can refresh after the durable pull lease is held.
   const configuration = client as unknown as {
@@ -249,6 +327,7 @@ export function createSupabaseWorkerPullSource(
     readonly rest: { readonly schemaName?: string };
   };
   return {
+    contractVersion,
     async resolveAuthorization() {
       const { data, error } = await client.auth.getSession();
       if (error) throw new WorkerPullError('auth_unavailable');
@@ -289,7 +368,7 @@ export function createSupabaseWorkerPullSource(
           authorization.accessToken,
         );
         response = await fetchRequest(
-          `${configuration.supabaseUrl.replace(/\/+$/u, '')}/rest/v1/rpc/worker_sync_snapshot`,
+          `${configuration.supabaseUrl.replace(/\/+$/u, '')}/rest/v1/rpc/${rpcName}`,
           {
             method: 'POST',
             headers,
@@ -324,6 +403,13 @@ export function createSupabaseWorkerPullSource(
   };
 }
 
+/** The contract a persisted or freshly pulled snapshot was produced under. */
+export function snapshotContractVersion(
+  snapshot: WorkerPullSnapshot | WorkerPullSnapshotV2,
+): 1 | 2 {
+  return 'contractVersion' in snapshot && snapshot.contractVersion === 2 ? 2 : 1;
+}
+
 export async function pullWorkerSnapshot(
   source: WorkerPullSource,
   rawShopId: string,
@@ -332,7 +418,7 @@ export async function pullWorkerSnapshot(
   relevantOperationIds: readonly string[] = [],
   relevantProductIds: readonly string[] = [],
   authorization?: WorkerPullAuthorization,
-): Promise<WorkerPullSnapshot> {
+): Promise<WorkerPullSnapshot | WorkerPullSnapshotV2> {
   try {
     const shopId = canonicalizeUuid(rawShopId, 'shopId');
     const sessionsRequested = [
@@ -354,18 +440,30 @@ export async function pullWorkerSnapshot(
     let rawCatalogue: unknown;
     let rawSessions: unknown;
     let rawProjectionReferences: unknown = null;
-    let rawInventory: { readonly balances: unknown; readonly movements: unknown };
+    let rawInventory: {
+      readonly balances: unknown;
+      readonly movements: unknown;
+      readonly initialization?: unknown;
+    };
+    let rawSnapshotVersion: 1 | 2 | undefined;
     let rawCash: { readonly position: unknown; readonly movements: unknown };
     if (source.readSnapshot) {
       const atomic = z
         .object({
           shop_id: uuid,
+          snapshot_version: z.union([z.literal(1), z.literal(2)]).optional(),
           catalogue: z.unknown(),
           sessions: z.unknown(),
           projection_product_references: z
             .array(projectionReferenceSchema)
             .max(PROJECTION_SCOPE_LIMITS.productIds),
-          inventory: z.object({ balances: z.unknown(), movements: z.unknown() }).strict(),
+          inventory: z
+            .object({
+              balances: z.unknown(),
+              movements: z.unknown(),
+              initialization: z.unknown().optional(),
+            })
+            .strict(),
           cash: z.object({ position: z.unknown(), movements: z.unknown() }).strict(),
         })
         .strict()
@@ -380,6 +478,16 @@ export async function pullWorkerSnapshot(
         );
       if (atomic.shop_id !== shopId)
         throw new TypeError('Remote snapshot is outside requested shop scope.');
+      // The version must match what was requested; a mixed or unversioned v2 payload is rejected.
+      const requested = source.contractVersion ?? 1;
+      const hasInitialization = atomic.inventory.initialization !== undefined;
+      if (requested === 2) {
+        if (atomic.snapshot_version !== 2 || !hasInitialization)
+          throw new TypeError('Remote snapshot does not match the requested contract version.');
+      } else if (atomic.snapshot_version !== undefined || hasInitialization) {
+        throw new TypeError('Remote snapshot does not match the requested contract version.');
+      }
+      rawSnapshotVersion = requested;
       rawCatalogue = atomic.catalogue;
       rawSessions = atomic.sessions;
       rawProjectionReferences = atomic.projection_product_references;
@@ -392,6 +500,13 @@ export async function pullWorkerSnapshot(
         source.inventory(shopId),
         source.cash(shopId, null),
       ]);
+      // The split adapter applies the same contract rule as the single-statement path: version 2 needs
+      // the canonical initialization, and version 1 must not carry it.
+      const requested = source.contractVersion ?? 1;
+      const hasInitialization = rawInventory.initialization !== undefined;
+      if (requested === 2 ? !hasInitialization : hasInitialization)
+        throw new TypeError('Remote snapshot does not match the requested contract version.');
+      rawSnapshotVersion = requested;
     } else {
       throw new TypeError('Worker pull source is incomplete.');
     }
@@ -456,7 +571,7 @@ export async function pullWorkerSnapshot(
       throw new TypeError('Cash position does not match the authoritative active session.');
     const operationIds = (rows: readonly z.infer<typeof movementSchema>[]) =>
       [...new Set(rows.flatMap((row) => (row.operation_id ? [row.operation_id] : [])))].sort();
-    return workerPullSnapshotSchema.parse({
+    const base = {
       shopId,
       fetchedAt: time,
       catalogue: catalogue.map((row) => ({
@@ -496,7 +611,32 @@ export async function pullWorkerSnapshot(
         expectedCents: cashPosition?.expected_cash_cents ?? null,
         movementOperationIds: operationIds(cashMovements),
       },
-    });
+    };
+    if (rawSnapshotVersion === 2) {
+      // Version 2 initialization is the canonical expected quantity; balance rows omit zero and
+      // uninitialized products, so the projection base is taken from it.
+      const initialization = rawInventory.initialization;
+      const canonicalItems = Array.isArray(initialization)
+        ? initialization.map(
+            (entry: { productId: string; expectedQuantityThousandths: string }) => ({
+              productId: entry.productId,
+              quantityThousandths: entry.expectedQuantityThousandths,
+            }),
+          )
+        : [];
+      return workerPullSnapshotV2Schema.parse({
+        ...base,
+        contractVersion: 2,
+        inventory: {
+          ...base.inventory,
+          items: canonicalItems
+            .slice()
+            .sort((a, b) => (a.productId < b.productId ? -1 : a.productId > b.productId ? 1 : 0)),
+          initialization,
+        },
+      });
+    }
+    return workerPullSnapshotSchema.parse(base);
   } catch (error) {
     if (error instanceof WorkerPullError) throw error;
     throw new WorkerPullError(

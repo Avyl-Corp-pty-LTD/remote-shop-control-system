@@ -1,7 +1,8 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SignOutWorkInspection } from '../data/local/sign-out-inspection';
 import { App } from './App';
 
 const mocks = vi.hoisted(() => ({
@@ -26,6 +27,16 @@ const mocks = vi.hoisted(() => ({
       | 'auth_error';
   }),
   signOut: vi.fn(async () => {}),
+  inspectSignOutWork: vi.fn(
+    async (): Promise<SignOutWorkInspection> => ({
+      status: 'CLEAR' as 'CLEAR' | 'PENDING_SYNC' | 'LOCAL_RECOVERY_OR_ATTENTION',
+      inspectionAvailable: true,
+      unresolvedCount: 0,
+      pendingSyncCount: 0,
+      recoveryOrAttentionCount: 0,
+    }),
+  ),
+  confirm: vi.fn(() => true),
   retry: vi.fn(),
 }));
 
@@ -54,10 +65,22 @@ vi.mock('../auth/useAccess', () => ({
         canUseCachedWorkerShell: offline,
         requiresVerification: false,
       },
-      account: online || offline ? { role, shopId } : null,
+      account:
+        online || offline
+          ? {
+              role,
+              shopId,
+              userId: 'test-user',
+              shopName: 'Test Shop',
+              membershipId: 'test-membership',
+              deviceId: 'test-device',
+              verifiedAt: '2026-10-05T00:00:00Z',
+            }
+          : null,
       session: null,
       signIn: mocks.signIn,
       signOut: mocks.signOut,
+      inspectSignOutWork: mocks.inspectSignOutWork,
       signOutError: null,
       retry: mocks.retry,
     };
@@ -78,6 +101,20 @@ vi.mock('../features/sessions/useShopSession', () => ({
   }),
 }));
 
+vi.mock('../routes/worker/worker-home-data', () => ({
+  readWorkerHomeData: async () => ({
+    cash: { sessionId: null, projectedCurrentCashCents: null },
+    stock: { available: false, tracked: 0, outOfStock: 0 },
+    work: {
+      status: 'CLEAR',
+      inspectionAvailable: true,
+      unresolvedCount: 0,
+      pendingSyncCount: 0,
+      recoveryOrAttentionCount: 0,
+    },
+  }),
+}));
+
 function renderAt(path: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -90,12 +127,24 @@ function renderAt(path: string) {
 }
 
 describe('authentication and access routes', () => {
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
   beforeEach(() => {
     mocks.access = { kind: 'unauthenticated' };
     mocks.signIn.mockReset();
     mocks.signIn.mockResolvedValue('invalid_credentials');
     mocks.signOut.mockReset();
+    mocks.inspectSignOutWork.mockReset().mockResolvedValue({
+      status: 'CLEAR',
+      inspectionAvailable: true,
+      unresolvedCount: 0,
+      pendingSyncCount: 0,
+      recoveryOrAttentionCount: 0,
+    });
+    mocks.confirm.mockReset().mockReturnValue(true);
+    vi.stubGlobal('confirm', mocks.confirm);
   });
 
   it('shows the authentication restoration loading state', async () => {
@@ -109,6 +158,21 @@ describe('authentication and access routes', () => {
   it('redirects unauthenticated protected navigation to sign in', async () => {
     renderAt('/owner');
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+  });
+
+  it('keeps the Worker route behind the startup authority gate', async () => {
+    mocks.access = { kind: 'loading' };
+    renderAt('/worker');
+    expect(await screen.findByRole('heading', { name: 'Starting AVYL…' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /Today at/ })).not.toBeInTheDocument();
+  });
+
+  it('explains that a fresh sign-in needs internet access', async () => {
+    mocks.access = { kind: 'offline_blocked' };
+    renderAt('/worker');
+    expect(
+      await screen.findByRole('heading', { name: 'Internet needed to sign in' }),
+    ).toBeInTheDocument();
   });
 
   it('shows only the resolved Owner or Worker surface', async () => {
@@ -131,7 +195,7 @@ describe('authentication and access routes', () => {
       },
     };
     renderAt('/owner');
-    expect(await screen.findByRole('heading', { name: 'Shop session' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Today at Test Shop' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Owner home' })).not.toBeInTheDocument();
   });
 
@@ -143,8 +207,9 @@ describe('authentication and access routes', () => {
       verifiedAt: '2026-10-05T00:00:00Z',
     };
     renderAt('/worker');
+    expect(await screen.findAllByText('Offline ready')).not.toHaveLength(0);
     expect(
-      await screen.findByText(/Offline\. Showing last known session state/),
+      await screen.findByText('Saved work will sync when the internet returns.'),
     ).toBeInTheDocument();
   });
 
@@ -156,7 +221,7 @@ describe('authentication and access routes', () => {
       verifiedAt: '2026-10-05T00:00:00Z',
     };
     renderAt('/owner');
-    expect(await screen.findByRole('heading', { name: 'Shop session' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Today at Test Shop' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Owner home' })).not.toBeInTheDocument();
   });
 
@@ -220,7 +285,93 @@ describe('authentication and access routes', () => {
       },
     };
     renderAt('/worker');
+    fireEvent.click(await screen.findByRole('button', { name: 'Account' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
-    expect(mocks.signOut).toHaveBeenCalledOnce();
+    expect(mocks.inspectSignOutWork).toHaveBeenCalledOnce();
+    expect(mocks.confirm).not.toHaveBeenCalled();
+    await waitFor(() => expect(mocks.signOut).toHaveBeenCalledOnce());
+  });
+
+  it('warns about pending sync and allows the user to stay signed in', async () => {
+    mocks.access = {
+      kind: 'worker_ready',
+      membership: {
+        id: 'm2',
+        shopId: 's1',
+        shopName: 'Test Shop',
+        role: 'worker',
+        revokedAt: null,
+      },
+    };
+    mocks.inspectSignOutWork.mockResolvedValueOnce({
+      status: 'PENDING_SYNC',
+      inspectionAvailable: true,
+      unresolvedCount: 2,
+      pendingSyncCount: 2,
+      recoveryOrAttentionCount: 0,
+    });
+    mocks.confirm.mockReturnValue(false);
+    renderAt('/worker');
+    fireEvent.click(await screen.findByRole('button', { name: 'Account' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByText(/Some work is still waiting to sync \(2\)/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Stay signed in' }));
+    expect(mocks.confirm).not.toHaveBeenCalled();
+    expect(mocks.signOut).not.toHaveBeenCalled();
+  });
+
+  it('warns that Owner review may be required and still permits sign-out', async () => {
+    mocks.access = {
+      kind: 'worker_ready',
+      membership: {
+        id: 'm2',
+        shopId: 's1',
+        shopName: 'Test Shop',
+        role: 'worker',
+        revokedAt: null,
+      },
+    };
+    mocks.inspectSignOutWork.mockResolvedValueOnce({
+      status: 'LOCAL_RECOVERY_OR_ATTENTION',
+      inspectionAvailable: true,
+      unresolvedCount: 1,
+      pendingSyncCount: 0,
+      recoveryOrAttentionCount: 1,
+    });
+    mocks.confirm.mockReturnValue(true);
+    renderAt('/worker');
+    fireEvent.click(await screen.findByRole('button', { name: 'Account' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+    expect(await screen.findByText(/Some work needs Owner review/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out anyway' }));
+    await waitFor(() => expect(mocks.signOut).toHaveBeenCalledOnce());
+  });
+
+  it('warns and remains safe when sign-out inspection has no current actor', async () => {
+    mocks.access = {
+      kind: 'worker_ready',
+      membership: {
+        id: 'm2',
+        shopId: 's1',
+        shopName: 'Test Shop',
+        role: 'worker',
+        revokedAt: null,
+      },
+    };
+    mocks.inspectSignOutWork.mockResolvedValueOnce({
+      status: 'LOCAL_RECOVERY_OR_ATTENTION',
+      inspectionAvailable: false,
+      unresolvedCount: null,
+      pendingSyncCount: null,
+      recoveryOrAttentionCount: null,
+    });
+    mocks.confirm.mockReturnValue(false);
+    renderAt('/worker');
+    fireEvent.click(await screen.findByRole('button', { name: 'Account' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+    expect(await screen.findByText(/AVYL could not check saved work/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Stay signed in' }));
+    expect(mocks.signOut).not.toHaveBeenCalled();
   });
 });

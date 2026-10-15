@@ -91,6 +91,33 @@ for (const [user, role] of [
 const sessionId = randomUUID();
 await mustRpc(owner.token, 'open_shop_session', { p_session_id: sessionId, p_shop_id: shopId });
 await mustRpc(owner.token, 'activate_shop_session', { p_session_id: sessionId });
+const deviceId = randomUUID();
+let sequence = 0;
+// Canonical stock opening (Sprint 11.4): physical Sales require one. Zero keeps balances unchanged.
+async function openStock(productId, { targetShop = shopId, targetSession = sessionId } = {}) {
+  sequence += 1;
+  const opened = await mustRpc(owner.token, 'inventory_opening_balance', {
+    p_envelope: {
+      envelopeVersion: 1,
+      operationId: randomUUID(),
+      operationType: 'inventory.opening_balance',
+      payloadVersion: 1,
+      shopId: targetShop,
+      actorId: owner.id,
+      deviceId,
+      localSequence: sequence,
+      shopSessionId: targetSession,
+      clientCreatedAt: new Date().toISOString(),
+      timezone: 'Africa/Johannesburg',
+      dependencyIds: [],
+      payload: {
+        openingId: randomUUID(),
+        lines: [{ lineId: randomUUID(), productId, quantityThousandths: '0' }],
+      },
+    },
+  });
+  assert.equal(opened.code, 'opening_recorded', JSON.stringify(opened));
+}
 
 const paraffinId = randomUUID();
 const paraffinPriceId = randomUUID();
@@ -104,6 +131,7 @@ await mustRpc(owner.token, 'create_product', {
   p_price_id: paraffinPriceId,
   p_price_cents: 2000,
 });
+await openStock(paraffinId);
 const serviceId = randomUUID();
 await mustRpc(owner.token, 'create_product', {
   p_product_id: serviceId,
@@ -187,6 +215,7 @@ await mustRpc(owner.token, 'create_product', {
   p_price_id: lowPriceId,
   p_price_cents: 1,
 });
+await openStock(lowPriceProductId);
 const maximumCents = '9223372036854775807';
 const highPriceProductId = randomUUID();
 const highPriceId = randomUUID();
@@ -200,9 +229,8 @@ await mustRpc(owner.token, 'create_product', {
   p_price_id: highPriceId,
   p_price_cents: maximumCents,
 });
+await openStock(highPriceProductId);
 
-const deviceId = randomUUID();
-let sequence = 0;
 function envelope(
   payload,
   {
@@ -274,12 +302,35 @@ const enteredLine = (productId, unitPriceCents, lineId = randomUUID()) => ({
   quantityThousandths: '1000',
   unitPriceCents: String(unitPriceCents),
 });
+const reservationRequestIds = new WeakMap();
+const reservedCreditOperationIds = new Set();
 async function createSale(token, requestEnvelope) {
+  if (
+    requestEnvelope.payloadVersion === 3 &&
+    !reservedCreditOperationIds.has(requestEnvelope.operationId)
+  ) {
+    let reservationRequestId = reservationRequestIds.get(requestEnvelope);
+    if (!reservationRequestId) {
+      reservationRequestId = randomUUID();
+      reservationRequestIds.set(requestEnvelope, reservationRequestId);
+    }
+    const reservation = await rpc(token, 'reserve_credit_sale_operation', {
+      p_shop_id: requestEnvelope.shopId,
+      p_reservation_request_id: reservationRequestId,
+      p_operation_type: requestEnvelope.operationType,
+      p_payload_version: requestEnvelope.payloadVersion,
+    });
+    assert.equal(reservation.response.status, 200, JSON.stringify(reservation.body));
+    const reservationOutcome = reservation.body;
+    assert.equal(reservationOutcome.kind, 'reserved', JSON.stringify(reservationOutcome));
+    requestEnvelope.operationId = reservationOutcome.operationId;
+    reservedCreditOperationIds.add(reservationOutcome.operationId);
+  }
   const result = await rpc(token, 'create_sale', { p_envelope: requestEnvelope });
   assert.equal(
     result.response.status,
     200,
-    JSON.stringify({ body: result.body, payload: requestEnvelope.payload }),
+    JSON.stringify({ body: result.body, envelope: requestEnvelope }),
   );
   return result.body;
 }
@@ -330,6 +381,7 @@ for (const vector of roundingVectors) {
     p_price_id: priceId,
     p_price_cents: vector.unitPriceCents,
   });
+  await openStock(productId);
   const vectorProduct = await request(
     `/rest/v1/inventory_item_view?shop_id=eq.${shopId}&id=eq.${productId}&select=unit_code`,
     { token: owner.token },
@@ -478,14 +530,6 @@ assert.equal(registered.code, 'registered');
 const acceptedCreditSales = [];
 for (const creditCase of [
   {
-    label: 'card only v3',
-    payments: [
-      { paymentId: randomUUID(), method: 'card', amountCents: '2000', terminalApproved: true },
-    ],
-    expectedCash: 0n,
-    expectedCredit: 0n,
-  },
-  {
     label: 'credit only',
     payments: [{ paymentId: randomUUID(), method: 'credit', amountCents: '2000' }],
     expectedCash: 0n,
@@ -501,22 +545,21 @@ for (const creditCase of [
     expectedCredit: 1300n,
   },
   {
-    label: 'card plus credit',
+    label: 'cash plus credit second',
     payments: [
-      { paymentId: randomUUID(), method: 'card', amountCents: '700', terminalApproved: true },
+      { paymentId: randomUUID(), method: 'cash', amountCents: '700' },
       { paymentId: randomUUID(), method: 'credit', amountCents: '1300' },
     ],
-    expectedCash: 0n,
+    expectedCash: 700n,
     expectedCredit: 1300n,
   },
   {
-    label: 'cash, card, and credit',
+    label: 'cash plus credit third',
     payments: [
-      { paymentId: randomUUID(), method: 'cash', amountCents: '500' },
-      { paymentId: randomUUID(), method: 'card', amountCents: '500', terminalApproved: true },
+      { paymentId: randomUUID(), method: 'cash', amountCents: '1000' },
       { paymentId: randomUUID(), method: 'credit', amountCents: '1000' },
     ],
-    expectedCash: 500n,
+    expectedCash: 1000n,
     expectedCredit: 1000n,
   },
 ]) {
@@ -657,8 +700,8 @@ for (const creditCase of [
             [
               'credit only',
               'cash plus credit',
-              'card plus credit',
-              'cash, card, and credit',
+              'cash plus credit second',
+              'cash plus credit third',
             ].indexOf(creditCase.label)
           ],
         ),
@@ -678,6 +721,86 @@ for (const creditCase of [
     `${creditCase.label} physical cash effect`,
   );
 }
+
+for (const [label, payments] of [
+  [
+    'card only v3',
+    [{ paymentId: randomUUID(), method: 'card', amountCents: '2000', terminalApproved: true }],
+  ],
+  [
+    'card plus credit',
+    [
+      { paymentId: randomUUID(), method: 'card', amountCents: '700', terminalApproved: true },
+      { paymentId: randomUUID(), method: 'credit', amountCents: '1300' },
+    ],
+  ],
+  [
+    'cash, card, and credit',
+    [
+      { paymentId: randomUUID(), method: 'cash', amountCents: '500' },
+      { paymentId: randomUUID(), method: 'card', amountCents: '500', terminalApproved: true },
+      { paymentId: randomUUID(), method: 'credit', amountCents: '1000' },
+    ],
+  ],
+  [
+    'duplicate payment method',
+    [
+      { paymentId: randomUUID(), method: 'credit', amountCents: '1000' },
+      { paymentId: randomUUID(), method: 'credit', amountCents: '1000' },
+    ],
+  ],
+]) {
+  const rejected = await createSale(
+    worker.token,
+    envelope(
+      {
+        saleId: randomUUID(),
+        customerId: creditCustomerId,
+        lines: [fixedLine(paraffinId, paraffinPriceId, 1000, 2000)],
+        payments,
+      },
+      { payloadVersion: 3 },
+    ),
+  );
+  assert.deepEqual(
+    { state: rejected.state, code: rejected.code },
+    { state: 'rejected', code: 'invalid_payload' },
+    `${label} is outside the supported v3 credit shapes`,
+  );
+  assert.deepEqual(factCounts(rejected.operationId), {
+    sales: 0,
+    lines: 0,
+    payments: 0,
+    inventory: 0,
+    cash: 0,
+    obligations: 0,
+  });
+}
+const paymentMismatch = await createSale(
+  worker.token,
+  envelope(
+    {
+      saleId: randomUUID(),
+      customerId: creditCustomerId,
+      lines: [fixedLine(paraffinId, paraffinPriceId, 1000, 2000)],
+      payments: [{ paymentId: randomUUID(), method: 'credit', amountCents: '1999' }],
+    },
+    { payloadVersion: 3 },
+  ),
+);
+assert.deepEqual(
+  { state: paymentMismatch.state, code: paymentMismatch.code },
+  { state: 'rejected', code: 'payment_total_mismatch' },
+  'payment sum mismatch is rejected before business effects',
+);
+assert.deepEqual(factCounts(paymentMismatch.operationId), {
+  sales: 0,
+  lines: 0,
+  payments: 0,
+  inventory: 0,
+  cash: 0,
+  obligations: 0,
+});
 const positionResult = await request(
   `/rest/v1/customer_credit_position_view?shop_id=eq.${shopId}&customer_id=eq.${creditCustomerId}&select=outstanding_cents,available_headroom_cents,effective_limit_cents`,
   { token: worker.token },
@@ -838,7 +961,7 @@ const cashUnderZeroLimit = {
 };
 const cashUnderZeroLimitResult = await createSale(
   worker.token,
-  envelope(cashUnderZeroLimit, { payloadVersion: 3 }),
+  envelope(cashUnderZeroLimit, { payloadVersion: 2 }),
 );
 assert.equal(
   cashUnderZeroLimitResult.state,
@@ -853,7 +976,7 @@ const cardUnderZeroLimit = envelope(
       { paymentId: randomUUID(), method: 'card', amountCents: '2000', terminalApproved: true },
     ],
   },
-  { payloadVersion: 3 },
+  { payloadVersion: 2 },
 );
 const cardUnderZeroLimitResult = await createSale(worker.token, cardUnderZeroLimit);
 assert.equal(
@@ -902,6 +1025,23 @@ async function rejectedV3(label, payload, expectedCode = 'invalid_payload') {
   );
 }
 const validLine = fixedLine(paraffinId, paraffinPriceId, 1000, 2000);
+const allocationCustomerId = randomUUID();
+const allocationCustomerResult = await mustRpc(owner.token, 'register_customer', {
+  p_shop_id: shopId,
+  p_customer_id: allocationCustomerId,
+  p_name: 'Allocation',
+  p_surname: `Synthetic ${nonce}`,
+  p_phone: '0821234568',
+  p_id_number: syntheticSaId(),
+  p_identity_inspected: true,
+});
+assert.equal(allocationCustomerResult.code, 'registered');
+await mustRpc(owner.token, 'set_customer_credit_limit', {
+  p_shop_id: shopId,
+  p_customer_id: allocationCustomerId,
+  p_request_id: randomUUID(),
+  p_limit_cents: '1000000',
+});
 const antiOracleCustomerId = randomUUID();
 await mustRpc(owner.token, 'register_customer', {
   p_shop_id: foreignShopId,
@@ -1014,14 +1154,28 @@ for (const [label, payments] of [
       { method: 'cash', amountCents: '2001' },
     ],
   ],
-  ['under allocation', [{ method: 'cash', amountCents: '1999' }]],
-  ['over allocation', [{ method: 'cash', amountCents: '2001' }]],
+  [
+    'under allocation',
+    [
+      { method: 'cash', amountCents: '1998' },
+      { method: 'credit', amountCents: '1' },
+    ],
+  ],
+  [
+    'over allocation',
+    [
+      { method: 'cash', amountCents: '1999' },
+      { method: 'credit', amountCents: '2' },
+    ],
+  ],
 ]) {
   const credit = payments.some((payment) => payment.method === 'credit');
   await rejectedV3(
     label,
     {
-      ...(credit ? { customerId: creditCustomerId } : {}),
+      ...(credit
+        ? { customerId: label.includes('allocation') ? allocationCustomerId : creditCustomerId }
+        : {}),
       lines: [validLine],
       payments: payments.map((payment) => ({ paymentId: randomUUID(), ...payment })),
     },
@@ -1154,8 +1308,7 @@ const mixedBoundaryEnvelope = envelope(
     lines: [enteredLine(serviceId, bigintMax.toString())],
     payments: [
       { paymentId: randomUUID(), method: 'cash', amountCents: '1' },
-      { paymentId: randomUUID(), method: 'card', amountCents: '1', terminalApproved: true },
-      { paymentId: randomUUID(), method: 'credit', amountCents: (bigintMax - 2n).toString() },
+      { paymentId: randomUUID(), method: 'credit', amountCents: (bigintMax - 1n).toString() },
     ],
   },
   { payloadVersion: 3 },
@@ -1235,6 +1388,10 @@ await mustRpc(owner.token, 'create_product', {
   p_price_id: noPolicyPriceId,
   p_price_cents: '2000',
 });
+await openStock(noPolicyProductId, {
+  targetShop: noPolicyShopId,
+  targetSession: noPolicySessionId,
+});
 const noPolicyCustomerId = randomUUID();
 await mustRpc(owner.token, 'register_customer', {
   p_shop_id: noPolicyShopId,
@@ -1262,7 +1419,7 @@ assert.equal(noPolicyCanonical.policyConfigured, false);
 assert.equal(noPolicyCanonical.effectiveLimitCents, null);
 assert.equal(noPolicyCanonical.availableHeadroomCents, null);
 assert.equal(noPolicyCanonical.eligibilityReason, 'credit_policy_unconfigured');
-const noPolicyPayload = (payments, customerId) =>
+const noPolicyPayload = (payments, customerId, payloadVersion = 3) =>
   envelope(
     {
       saleId: randomUUID(),
@@ -1270,7 +1427,7 @@ const noPolicyPayload = (payments, customerId) =>
       lines: [fixedLine(noPolicyProductId, noPolicyPriceId, 1000, 2000)],
       payments,
     },
-    { payloadVersion: 3, targetShop: noPolicyShopId, targetSession: noPolicySessionId },
+    { payloadVersion, targetShop: noPolicyShopId, targetSession: noPolicySessionId },
   );
 const noPolicyCreditEnvelope = noPolicyPayload(
   [{ paymentId: randomUUID(), method: 'credit', amountCents: '2000' }],
@@ -1288,14 +1445,18 @@ assert.deepEqual(factCounts(noPolicyCredit.operationId, noPolicyShopId), {
   obligations: 0,
 });
 for (const method of ['cash', 'card']) {
-  const envelopeWithoutPolicy = noPolicyPayload([
-    {
-      paymentId: randomUUID(),
-      method,
-      amountCents: '2000',
-      ...(method === 'card' ? { terminalApproved: true } : {}),
-    },
-  ]);
+  const envelopeWithoutPolicy = noPolicyPayload(
+    [
+      {
+        paymentId: randomUUID(),
+        method,
+        amountCents: '2000',
+        ...(method === 'card' ? { terminalApproved: true } : {}),
+      },
+    ],
+    undefined,
+    2,
+  );
   const nonCredit = await createSale(worker.token, envelopeWithoutPolicy);
   assert.equal(
     nonCredit.state,
@@ -1306,8 +1467,7 @@ for (const method of ['cash', 'card']) {
 }
 for (const scenario of [
   { label: 'cash plus credit 40/60', cash: 4000n, card: 0n, credit: 6000n },
-  { label: 'card plus credit 70/30', cash: 0n, card: 7000n, credit: 3000n },
-  { label: 'all three 20/30/50', cash: 2000n, card: 3000n, credit: 5000n },
+  { label: 'credit only', cash: 0n, card: 0n, credit: 10000n },
 ]) {
   const customerId = await registerCreditCustomer(scenario.label);
   const total = scenario.cash + scenario.card + scenario.credit;
@@ -1575,11 +1735,11 @@ assertSqlReject(
   /sale obligation insert requires trusted sale.create/,
 );
 
-// The deferred invariant rejects a trusted extra credit payment without a matching obligation.
+// The existing cash-only v2 sale path cannot be retrofitted with a credit payment.
 const v3CashSaleOperation = cashUnderZeroLimitResult.operationId;
 const cashSaleSession = sessionId;
 assertSqlReject(
-  'credit payment without obligation cannot commit',
+  'credit payment cannot be attached to a v2 sale',
   `begin;
   select set_config('avyl.operation_claim',${uuidSql(shopId)}::text||':'||${uuidSql(v3CashSaleOperation)}::text,true);
   select set_config('avyl.operation_execute',${uuidSql(shopId)}::text||':'||${uuidSql(v3CashSaleOperation)}::text,true);
@@ -1588,7 +1748,7 @@ assertSqlReject(
   values(gen_random_uuid(),${uuidSql(shopId)},${uuidSql(cashUnderZeroLimit.saleId)},'credit',1,null,${uuidSql(v3CashSaleOperation)},${uuidSql(cashSaleSession)},${uuidSql(worker.id)});
   set constraints public.cash_operation_guard_from_payment immediate;
   commit;`,
-  /sale tender total mismatch/,
+  /v2 sale cannot have credit payment/,
 );
 assertSqlReject(
   'credit payment cannot link obligation from another sale',
@@ -2092,6 +2252,7 @@ for (let iteration = 0; iteration < 3; iteration += 1) {
     p_price_id: oldPriceId,
     p_price_cents: oldPriceCents,
   });
+  await openStock(productId);
   const payload = {
     saleId: randomUUID(),
     lines: [fixedLine(productId, oldPriceId, 1000, oldPriceCents)],

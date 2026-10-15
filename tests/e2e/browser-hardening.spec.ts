@@ -158,7 +158,7 @@ async function installCoordinatedStartupRoutes(
       }),
     });
   });
-  await context.route('**/rest/v1/rpc/worker_sync_snapshot', async (route) => {
+  await context.route('**/rest/v1/rpc/worker_sync_snapshot_v2', async (route) => {
     pullCount++;
     if (pullCount === 1) {
       firstPullEntered = true;
@@ -174,10 +174,11 @@ async function installCoordinatedStartupRoutes(
       contentType: 'application/json',
       body: JSON.stringify({
         shop_id: body.p_shop_id,
+        snapshot_version: 2,
         catalogue: [],
         projection_product_references: [],
         sessions: [],
-        inventory: { balances: [], movements: [] },
+        inventory: { balances: [], movements: [], initialization: [] },
         cash: { position: null, movements: [] },
       }),
     });
@@ -375,6 +376,58 @@ test('auth-js account A to B transition is observed cross-tab and stale producti
   expect(await bridgeCall<number>(second, 'readStartupRunCount')).toBeLessThanOrEqual(
     startupRunsBeforeSwitch + 2,
   );
+});
+
+test('a stale Owner tab clears sensitive query state after a silent Worker switch', async ({
+  page,
+  context,
+}) => {
+  await enableManualProductionStartup(context);
+  await context.addInitScript(() => {
+    class LostBroadcastChannel {
+      constructor(readonly name: string) {}
+      onmessage: ((event: MessageEvent) => void) | null = null;
+      addEventListener() {}
+      removeEventListener() {}
+      postMessage() {}
+      close() {}
+    }
+    Object.defineProperty(window, 'BroadcastChannel', {
+      configurable: true,
+      value: LostBroadcastChannel,
+    });
+  });
+  const second = await openPair(page, context);
+  const owner = await bridgeCall<{
+    userId: string;
+    shopId: string;
+    membershipId: string;
+    deviceId: string;
+    sessionId: string;
+    productId: string;
+    authGeneration: number;
+    role: 'owner';
+  }>(page, 'seedOwnerAuthority');
+  await bridgeCall(second, 'adoptWorkerAuthority', owner);
+  await bridgeCall(page, 'seedSensitiveQueryForTest');
+  expect(await bridgeCall(page, 'readSensitiveQueryForTest')).toBe('OWNER_PRIVATE_SENTINEL');
+
+  await bridgeCall(second, 'seedWorkerAuthority', true, false, {
+    userId: crypto.randomUUID(),
+    shopId: owner.shopId,
+    deviceId: owner.deviceId,
+  });
+  await expect
+    .poll(() => bridgeCall(page, 'readSensitiveQueryForTest'), { timeout: 20_000 })
+    .toBeNull();
+  await expect
+    .poll(() =>
+      bridgeCall<{ account?: { role?: string } | null }>(page, 'readStartupState').then(
+        (state) => state.account?.role ?? null,
+      ),
+    )
+    .toBeNull();
+  await expect(page.locator('body')).not.toContainText('OWNER_PRIVATE_SENTINEL');
 });
 
 test('production sign-out persists first, broadcasts, and denies stale enqueue in the other tab', async ({
@@ -759,6 +812,10 @@ test('production reload and durable lane recovery complete after a claimed opera
   await page.reload();
   await page.waitForFunction(() => Boolean((window as Window & { __avylE2E?: unknown }).__avylE2E));
   await bridgeCall(page, 'ready');
+  expect(await bridgeCall<unknown>(page, 'readAuthContext')).toMatchObject({
+    kind: 'valid',
+    context: { userId: null, status: 'signed_out', logoutIntent: 'none' },
+  });
   await bridgeCall(page, 'requestStartup');
   await expect
     .poll(() => bridgeCall<{ state: string }>(page, 'readStartupState'))
@@ -780,6 +837,50 @@ test('production reload and durable lane recovery complete after a claimed opera
   ]);
 });
 
+test('a crash after the durable logout boundary never restores the old local session', async ({
+  page,
+}) => {
+  await enableManualProductionStartup(page.context());
+  await page.goto('/');
+  await page.waitForFunction(() => Boolean((window as Window & { __avylE2E?: unknown }).__avylE2E));
+  await bridgeCall(page, 'ready');
+  await bridgeCall(page, 'seedWorkerAuthority');
+  await bridgeCall(page, 'enqueueSale');
+  await bridgeCall(page, 'beginCrashSafeLogoutForTest');
+  await page.addInitScript(() => {
+    localStorage.setItem('avyl-remote-shop-auth-v1', 'stale-session-material');
+    (window as Window & { __avylAuthAtDocumentStart?: string | null }).__avylAuthAtDocumentStart =
+      localStorage.getItem('avyl-remote-shop-auth-v1');
+  });
+
+  await page.reload();
+  await page.waitForFunction(() => Boolean((window as Window & { __avylE2E?: unknown }).__avylE2E));
+  await bridgeCall(page, 'ready');
+  expect(
+    await page.evaluate(
+      () =>
+        (window as Window & { __avylAuthAtDocumentStart?: string | null })
+          .__avylAuthAtDocumentStart,
+    ),
+  ).toBe('stale-session-material');
+  expect(await bridgeCall<unknown>(page, 'readAuthContext')).toMatchObject({
+    kind: 'valid',
+    context: { userId: null, status: 'signed_out', logoutIntent: 'complete' },
+  });
+  await bridgeCall(page, 'requestStartup');
+  await expect
+    .poll(() => bridgeCall<{ state: string }>(page, 'readStartupState'))
+    .toMatchObject({ state: 'SIGNED_OUT' });
+  expect(await bridgeCall<string | null>(page, 'readAuthStorageForTest')).toBeNull();
+  expect(await bridgeCall<unknown>(page, 'readAuthContext')).toMatchObject({
+    kind: 'valid',
+    context: { userId: null, logoutIntent: 'complete' },
+  });
+  expect(await bridgeCall<Array<{ deliveryState: string }>>(page, 'readOutbox')).toEqual([
+    expect.objectContaining({ deliveryState: 'QUEUED' }),
+  ]);
+});
+
 test('real service worker waits, production UpdatePrompt activates it, and reload is safe with queued work', async ({
   page,
 }) => {
@@ -792,6 +893,7 @@ test('real service worker waits, production UpdatePrompt activates it, and reloa
       state: 'SIGNED_OUT',
     });
   const authority = await bridgeCall<Record<string, unknown>>(page, 'seedWorkerAuthority');
+  await bridgeCall(page, 'enqueueSale');
   await bridgeCall(page, 'enqueueSale');
   await page.evaluate(async () => {
     const registration = await navigator.serviceWorker.register('/e2e-update/worker-v1.js', {
@@ -821,6 +923,7 @@ test('real service worker waits, production UpdatePrompt activates it, and reloa
   await expect
     .poll(() => page.evaluate(() => navigator.serviceWorker.controller?.scriptURL ?? ''))
     .toContain('worker-v1.js');
+  // Preserve a second operation while the update is still only a candidate.
   await page.evaluate(async () => {
     await navigator.serviceWorker.register('/e2e-update/worker-v2.js', {
       scope: '/e2e-update/',
@@ -864,18 +967,18 @@ test('real service worker waits, production UpdatePrompt activates it, and reloa
       ),
     ),
   ).toBe(true);
-  const synced = await bridgeCall<{ submitted: number }>(page, 'requestProductionSync');
+  const synced = await bridgeCall<{ submitted: number }>(page, 'requestProductionSync', 1);
   expect(synced.submitted).toBe(0);
   // This fixture lease is released through the production lane on a one-second expiry.
   await page.waitForTimeout(1_100);
-  const progressed = await bridgeCall<{ submitted: number }>(page, 'requestProductionSync');
+  const progressed = await bridgeCall<{ submitted: number }>(page, 'requestProductionSync', 1);
   expect(progressed.submitted).toBe(1);
-  await bridgeCall(page, 'enqueueSale');
   const previousUrl = page.url();
   await Promise.all([
     page.waitForNavigation({ waitUntil: 'load' }),
     page.getByRole('button', { name: 'Restart to update' }).click(),
   ]);
+  await page.waitForFunction(() => Boolean((window as Window & { __avylE2E?: unknown }).__avylE2E));
   expect(page.url()).toBe(previousUrl);
   await page.waitForFunction(() => Boolean((window as Window & { __avylE2E?: unknown }).__avylE2E));
   await bridgeCall(page, 'ready');
@@ -981,6 +1084,7 @@ test('blocked production update stays local, then a safe update blocks the other
     page.getByRole('button', { name: 'Restart to update' }).click(),
   ]);
   expect(page.url()).toBe(previousUrl);
+  await page.waitForFunction(() => Boolean((window as Window & { __avylE2E?: unknown }).__avylE2E));
   await expect
     .poll(() =>
       second.evaluate(
@@ -997,7 +1101,6 @@ test('blocked production update stays local, then a safe update blocks the other
   await expect
     .poll(() => bridgeCall<{ state: string; diagnostic?: string }>(second, 'readStartupState'))
     .toMatchObject({ state: 'FATAL_STARTUP_ERROR', diagnostic: 'app_update_required' });
-  await page.waitForFunction(() => Boolean((window as Window & { __avylE2E?: unknown }).__avylE2E));
   await expect
     .poll(() => page.evaluate(() => navigator.serviceWorker.controller?.scriptURL ?? ''))
     .toContain('worker-v2.js');

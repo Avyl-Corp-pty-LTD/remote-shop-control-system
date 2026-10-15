@@ -91,60 +91,142 @@ export type Database = {
       }
       cash_counts: {
         Row: {
+          actor_role: Database["public"]["Enums"]["shop_role"] | null
           actor_user_id: string
-          basis_cents: number
+          basis_cents: number | null
           basis_source: string
+          blind_context_id: string | null
           closing_attempt_seq: number
           closing_state: Database["public"]["Enums"]["shop_session_state"]
+          count_regime: number
           counted_cents: number
-          expected_cents: number
+          device_attested_awaiting_dependencies_count: number | null
+          device_attested_leased_count: number | null
+          device_attested_local_recovery_count: number | null
+          device_attested_needs_attention_count: number | null
+          device_attested_queued_count: number | null
+          device_attested_rejected_count: number | null
+          expected_cents: number | null
+          expected_deposit_cents: number | null
           id: string
+          known_unresolved_cash_op_count: number
+          local_unresolved_physical_count: number | null
+          membership_id: string | null
           movement_net_cents: number
           movement_watermark: number
           operation_id: string
+          petty_cash_target_cents: number | null
+          policy_id: string | null
           recorded_at: string
+          retained_expected_cents: number | null
           shop_id: string
           shop_session_id: string
           supersedes_count_id: string | null
-          variance_cents: number
+          variance_cents: number | null
+          visibility_generation: number | null
         }
         Insert: {
+          actor_role?: Database["public"]["Enums"]["shop_role"] | null
           actor_user_id: string
-          basis_cents: number
+          basis_cents?: number | null
           basis_source: string
+          blind_context_id?: string | null
           closing_attempt_seq: number
           closing_state?: Database["public"]["Enums"]["shop_session_state"]
+          count_regime?: number
           counted_cents: number
-          expected_cents: number
+          device_attested_awaiting_dependencies_count?: number | null
+          device_attested_leased_count?: number | null
+          device_attested_local_recovery_count?: number | null
+          device_attested_needs_attention_count?: number | null
+          device_attested_queued_count?: number | null
+          device_attested_rejected_count?: number | null
+          expected_cents?: number | null
+          expected_deposit_cents?: number | null
           id: string
+          known_unresolved_cash_op_count?: number
+          local_unresolved_physical_count?: number | null
+          membership_id?: string | null
           movement_net_cents: number
           movement_watermark: number
           operation_id: string
+          petty_cash_target_cents?: number | null
+          policy_id?: string | null
           recorded_at?: string
+          retained_expected_cents?: number | null
           shop_id: string
           shop_session_id: string
           supersedes_count_id?: string | null
-          variance_cents: number
+          variance_cents?: number | null
+          visibility_generation?: number | null
         }
         Update: {
+          actor_role?: Database["public"]["Enums"]["shop_role"] | null
           actor_user_id?: string
-          basis_cents?: number
+          basis_cents?: number | null
           basis_source?: string
+          blind_context_id?: string | null
           closing_attempt_seq?: number
           closing_state?: Database["public"]["Enums"]["shop_session_state"]
+          count_regime?: number
           counted_cents?: number
-          expected_cents?: number
+          device_attested_awaiting_dependencies_count?: number | null
+          device_attested_leased_count?: number | null
+          device_attested_local_recovery_count?: number | null
+          device_attested_needs_attention_count?: number | null
+          device_attested_queued_count?: number | null
+          device_attested_rejected_count?: number | null
+          expected_cents?: number | null
+          expected_deposit_cents?: number | null
           id?: string
+          known_unresolved_cash_op_count?: number
+          local_unresolved_physical_count?: number | null
+          membership_id?: string | null
           movement_net_cents?: number
           movement_watermark?: number
           operation_id?: string
+          petty_cash_target_cents?: number | null
+          policy_id?: string | null
           recorded_at?: string
+          retained_expected_cents?: number | null
           shop_id?: string
           shop_session_id?: string
           supersedes_count_id?: string | null
-          variance_cents?: number
+          variance_cents?: number | null
+          visibility_generation?: number | null
         }
         Relationships: [
+          {
+            foreignKeyName: "cash_counts_context_fk"
+            columns: [
+              "shop_id",
+              "shop_session_id",
+              "closing_attempt_seq",
+              "blind_context_id",
+            ]
+            isOneToOne: false
+            referencedRelation: "closing_attempt_contexts"
+            referencedColumns: [
+              "shop_id",
+              "session_id",
+              "closing_attempt_seq",
+              "context_id",
+            ]
+          },
+          {
+            foreignKeyName: "cash_counts_membership_fk"
+            columns: ["shop_id", "membership_id"]
+            isOneToOne: false
+            referencedRelation: "shop_memberships"
+            referencedColumns: ["shop_id", "id"]
+          },
+          {
+            foreignKeyName: "cash_counts_policy_fk"
+            columns: ["shop_id", "policy_id"]
+            isOneToOne: false
+            referencedRelation: "cash_policies"
+            referencedColumns: ["shop_id", "id"]
+          },
           {
             foreignKeyName: "cash_counts_shop_id_operation_id_shop_session_id_actor_use_fkey"
             columns: [
@@ -382,6 +464,13 @@ export type Database = {
             foreignKeyName: "cash_opening_floats_shop_id_fkey"
             columns: ["shop_id"]
             isOneToOne: true
+            referencedRelation: "closing_regime_rollout_status"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "cash_opening_floats_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: true
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -427,6 +516,198 @@ export type Database = {
             foreignKeyName: "cash_policies_shop_id_fkey"
             columns: ["shop_id"]
             isOneToOne: false
+            referencedRelation: "closing_regime_rollout_status"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "cash_policies_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      closing_attempt_contexts: {
+        Row: {
+          closing_attempt_seq: number
+          context_id: string
+          created_at: string
+          session_id: string
+          shop_id: string
+          visibility_generation: number
+        }
+        Insert: {
+          closing_attempt_seq: number
+          context_id?: string
+          created_at?: string
+          session_id: string
+          shop_id: string
+          visibility_generation: number
+        }
+        Update: {
+          closing_attempt_seq?: number
+          context_id?: string
+          created_at?: string
+          session_id?: string
+          shop_id?: string
+          visibility_generation?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "closing_attempt_contexts_session_id_shop_id_closing_attemp_fkey"
+            columns: ["session_id", "shop_id", "closing_attempt_seq"]
+            isOneToOne: false
+            referencedRelation: "shop_session_state_history"
+            referencedColumns: ["session_id", "shop_id", "seq"]
+          },
+          {
+            foreignKeyName: "closing_attempt_contexts_session_id_shop_id_fkey"
+            columns: ["session_id", "shop_id"]
+            isOneToOne: false
+            referencedRelation: "shop_sessions"
+            referencedColumns: ["id", "shop_id"]
+          },
+        ]
+      }
+      closing_regime_activation_gate: {
+        Row: {
+          capability_version: string
+          enabled_at: string
+          enabled_by: string
+          id: boolean
+        }
+        Insert: {
+          capability_version: string
+          enabled_at?: string
+          enabled_by: string
+          id?: boolean
+        }
+        Update: {
+          capability_version?: string
+          enabled_at?: string
+          enabled_by?: string
+          id?: boolean
+        }
+        Relationships: []
+      }
+      closing_regime_activations: {
+        Row: {
+          activated_at: string
+          activated_by: string
+          boundary_closing_attempt_seq: number | null
+          boundary_history_seq: number | null
+          boundary_session_id: string | null
+          capability_version: string
+          shop_id: string
+        }
+        Insert: {
+          activated_at?: string
+          activated_by: string
+          boundary_closing_attempt_seq?: number | null
+          boundary_history_seq?: number | null
+          boundary_session_id?: string | null
+          capability_version: string
+          shop_id: string
+        }
+        Update: {
+          activated_at?: string
+          activated_by?: string
+          boundary_closing_attempt_seq?: number | null
+          boundary_history_seq?: number | null
+          boundary_session_id?: string | null
+          capability_version?: string
+          shop_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "closing_regime_activations_boundary_session_id_shop_id_bou_fkey"
+            columns: ["boundary_session_id", "shop_id", "boundary_history_seq"]
+            isOneToOne: false
+            referencedRelation: "shop_session_state_history"
+            referencedColumns: ["session_id", "shop_id", "seq"]
+          },
+          {
+            foreignKeyName: "closing_regime_activations_boundary_session_id_shop_id_fkey"
+            columns: ["boundary_session_id", "shop_id"]
+            isOneToOne: false
+            referencedRelation: "shop_sessions"
+            referencedColumns: ["id", "shop_id"]
+          },
+          {
+            foreignKeyName: "closing_regime_activations_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: true
+            referencedRelation: "closing_regime_rollout_status"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "closing_regime_activations_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: true
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      closing_regime_cutover_classification: {
+        Row: {
+          classification: string
+          classified_at: string
+          closed_sessions_count: number
+          closing_attempt_in_progress: boolean
+          closing_context_present: boolean
+          old_boundary_attempt_seq: number | null
+          old_boundary_session_id: string | null
+          session_counters_present: boolean
+          session_state_at_m_a:
+            | Database["public"]["Enums"]["shop_session_state"]
+            | null
+          shop_id: string
+          stock_counts_count: number
+        }
+        Insert: {
+          classification: string
+          classified_at?: string
+          closed_sessions_count: number
+          closing_attempt_in_progress: boolean
+          closing_context_present: boolean
+          old_boundary_attempt_seq?: number | null
+          old_boundary_session_id?: string | null
+          session_counters_present: boolean
+          session_state_at_m_a?:
+            | Database["public"]["Enums"]["shop_session_state"]
+            | null
+          shop_id: string
+          stock_counts_count: number
+        }
+        Update: {
+          classification?: string
+          classified_at?: string
+          closed_sessions_count?: number
+          closing_attempt_in_progress?: boolean
+          closing_context_present?: boolean
+          old_boundary_attempt_seq?: number | null
+          old_boundary_session_id?: string | null
+          session_counters_present?: boolean
+          session_state_at_m_a?:
+            | Database["public"]["Enums"]["shop_session_state"]
+            | null
+          shop_id?: string
+          stock_counts_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "closing_regime_cutover_classification_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: true
+            referencedRelation: "closing_regime_rollout_status"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "closing_regime_cutover_classification_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: true
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -635,6 +916,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "shop_memberships"
             referencedColumns: ["id", "shop_id", "user_id"]
+          },
+          {
+            foreignKeyName: "credit_policies_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "closing_regime_rollout_status"
+            referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "credit_policies_shop_id_fkey"
@@ -874,6 +1162,13 @@ export type Database = {
             foreignKeyName: "customers_shop_id_fkey"
             columns: ["shop_id"]
             isOneToOne: false
+            referencedRelation: "closing_regime_rollout_status"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "customers_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -938,6 +1233,13 @@ export type Database = {
           shop_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "devices_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "closing_regime_rollout_status"
+            referencedColumns: ["shop_id"]
+          },
           {
             foreignKeyName: "devices_shop_id_fkey"
             columns: ["shop_id"]
@@ -1127,6 +1429,7 @@ export type Database = {
           product_kind: Database["public"]["Enums"]["product_kind"]
           quantity_delta: number
           receipt_line_id: string | null
+          reconciliation_line_id: string | null
           recorded_at: string
           sale_line_id: string | null
           shop_id: string
@@ -1145,6 +1448,7 @@ export type Database = {
           product_kind?: Database["public"]["Enums"]["product_kind"]
           quantity_delta: number
           receipt_line_id?: string | null
+          reconciliation_line_id?: string | null
           recorded_at?: string
           sale_line_id?: string | null
           shop_id: string
@@ -1163,6 +1467,7 @@ export type Database = {
           product_kind?: Database["public"]["Enums"]["product_kind"]
           quantity_delta?: number
           receipt_line_id?: string | null
+          reconciliation_line_id?: string | null
           recorded_at?: string
           sale_line_id?: string | null
           shop_id?: string
@@ -1171,6 +1476,25 @@ export type Database = {
           write_off_line_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "inventory_movements_adjustment_source_fkey"
+            columns: [
+              "shop_id",
+              "reconciliation_line_id",
+              "product_id",
+              "unit_code",
+              "quantity_delta",
+            ]
+            isOneToOne: false
+            referencedRelation: "stock_reconciliation_decision_lines"
+            referencedColumns: [
+              "shop_id",
+              "id",
+              "product_id",
+              "unit_code",
+              "approved_delta",
+            ]
+          },
           {
             foreignKeyName: "inventory_movements_product_id_shop_id_product_kind_unit_c_fkey"
             columns: ["product_id", "shop_id", "product_kind", "unit_code"]
@@ -1404,6 +1728,13 @@ export type Database = {
             referencedRelation: "operations"
             referencedColumns: ["shop_id", "operation_id"]
           },
+          {
+            foreignKeyName: "operation_conflicts_shop_id_operation_id_fkey"
+            columns: ["shop_id", "operation_id"]
+            isOneToOne: true
+            referencedRelation: "stock_unresolved_physical_op_association_view"
+            referencedColumns: ["shop_id", "operation_id"]
+          },
         ]
       }
       operation_dependencies: {
@@ -1428,6 +1759,13 @@ export type Database = {
             columns: ["shop_id", "operation_id"]
             isOneToOne: false
             referencedRelation: "operations"
+            referencedColumns: ["shop_id", "operation_id"]
+          },
+          {
+            foreignKeyName: "operation_dependencies_shop_id_operation_id_fkey"
+            columns: ["shop_id", "operation_id"]
+            isOneToOne: false
+            referencedRelation: "stock_unresolved_physical_op_association_view"
             referencedColumns: ["shop_id", "operation_id"]
           },
         ]
@@ -1456,6 +1794,13 @@ export type Database = {
             referencedRelation: "operations"
             referencedColumns: ["shop_id", "operation_id"]
           },
+          {
+            foreignKeyName: "operation_payloads_shop_id_operation_id_fkey"
+            columns: ["shop_id", "operation_id"]
+            isOneToOne: true
+            referencedRelation: "stock_unresolved_physical_op_association_view"
+            referencedColumns: ["shop_id", "operation_id"]
+          },
         ]
       }
       operation_types: {
@@ -1482,20 +1827,23 @@ export type Database = {
           actor_user_id: string
           client_app_version: string | null
           client_created_at: string
-          device_id: string
+          device_id: string | null
           envelope_version: number
           hash_version: number
-          local_sequence: number
+          local_sequence: number | null
           operation_id: string
           operation_type: string
           payload_version: number
           processed_at: string | null
           received_at: string
+          reservation_expires_at: string | null
+          reservation_membership_id: string | null
+          reservation_request_id: string | null
           result_code: string | null
           result_metadata: Json
           semantic_hash: string
           shop_id: string
-          shop_session_id: string
+          shop_session_id: string | null
           state: string
           timezone: string
         }
@@ -1504,20 +1852,23 @@ export type Database = {
           actor_user_id: string
           client_app_version?: string | null
           client_created_at: string
-          device_id: string
+          device_id?: string | null
           envelope_version: number
           hash_version: number
-          local_sequence: number
+          local_sequence?: number | null
           operation_id: string
           operation_type: string
           payload_version: number
           processed_at?: string | null
           received_at?: string
+          reservation_expires_at?: string | null
+          reservation_membership_id?: string | null
+          reservation_request_id?: string | null
           result_code?: string | null
           result_metadata?: Json
           semantic_hash: string
           shop_id: string
-          shop_session_id: string
+          shop_session_id?: string | null
           state: string
           timezone: string
         }
@@ -1526,20 +1877,23 @@ export type Database = {
           actor_user_id?: string
           client_app_version?: string | null
           client_created_at?: string
-          device_id?: string
+          device_id?: string | null
           envelope_version?: number
           hash_version?: number
-          local_sequence?: number
+          local_sequence?: number | null
           operation_id?: string
           operation_type?: string
           payload_version?: number
           processed_at?: string | null
           received_at?: string
+          reservation_expires_at?: string | null
+          reservation_membership_id?: string | null
+          reservation_request_id?: string | null
           result_code?: string | null
           result_metadata?: Json
           semantic_hash?: string
           shop_id?: string
-          shop_session_id?: string
+          shop_session_id?: string | null
           state?: string
           timezone?: string
         }
@@ -1552,11 +1906,25 @@ export type Database = {
             referencedColumns: ["code"]
           },
           {
+            foreignKeyName: "operations_reservation_membership_id_fkey"
+            columns: ["reservation_membership_id"]
+            isOneToOne: false
+            referencedRelation: "shop_memberships"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "operations_shop_id_device_id_fkey"
             columns: ["shop_id", "device_id"]
             isOneToOne: false
             referencedRelation: "devices"
             referencedColumns: ["shop_id", "id"]
+          },
+          {
+            foreignKeyName: "operations_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "closing_regime_rollout_status"
+            referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "operations_shop_id_fkey"
@@ -1629,6 +1997,79 @@ export type Database = {
           },
         ]
       }
+      product_stock_threshold_history: {
+        Row: {
+          changed_by: string
+          effective_at: string
+          low_stock_threshold: number | null
+          product_id: string
+          product_kind: Database["public"]["Enums"]["product_kind"]
+          shop_id: string
+          version: number
+        }
+        Insert: {
+          changed_by: string
+          effective_at?: string
+          low_stock_threshold?: number | null
+          product_id: string
+          product_kind?: Database["public"]["Enums"]["product_kind"]
+          shop_id: string
+          version: number
+        }
+        Update: {
+          changed_by?: string
+          effective_at?: string
+          low_stock_threshold?: number | null
+          product_id?: string
+          product_kind?: Database["public"]["Enums"]["product_kind"]
+          shop_id?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_stock_threshold_history_product_id_product_kind_fkey"
+            columns: ["product_id", "product_kind"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id", "kind"]
+          },
+          {
+            foreignKeyName: "product_stock_threshold_history_product_id_product_kind_fkey"
+            columns: ["product_id", "product_kind"]
+            isOneToOne: false
+            referencedRelation: "shop_catalogue_current"
+            referencedColumns: ["product_id", "kind"]
+          },
+          {
+            foreignKeyName: "product_stock_threshold_history_product_id_shop_id_fkey"
+            columns: ["product_id", "shop_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_balance_view"
+            referencedColumns: ["product_id", "shop_id"]
+          },
+          {
+            foreignKeyName: "product_stock_threshold_history_product_id_shop_id_fkey"
+            columns: ["product_id", "shop_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_item_view"
+            referencedColumns: ["id", "shop_id"]
+          },
+          {
+            foreignKeyName: "product_stock_threshold_history_product_id_shop_id_fkey"
+            columns: ["product_id", "shop_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id", "shop_id"]
+          },
+          {
+            foreignKeyName: "product_stock_threshold_history_product_id_shop_id_fkey"
+            columns: ["product_id", "shop_id"]
+            isOneToOne: false
+            referencedRelation: "shop_catalogue_current"
+            referencedColumns: ["product_id", "shop_id"]
+          },
+        ]
+      }
       products: {
         Row: {
           created_at: string
@@ -1670,6 +2111,13 @@ export type Database = {
           updated_by?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "products_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "closing_regime_rollout_status"
+            referencedColumns: ["shop_id"]
+          },
           {
             foreignKeyName: "products_shop_id_fkey"
             columns: ["shop_id"]
@@ -1870,6 +2318,95 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "shop_sessions"
             referencedColumns: ["id", "shop_id"]
+          },
+        ]
+      }
+      receipt_excess_attention: {
+        Row: {
+          actor_user_id: string
+          operation_id: string
+          product_id: string
+          purchase_id: string
+          purchase_line_id: string
+          recorded_at: string
+          remaining_thousandths: number
+          shop_id: string
+          shop_session_id: string
+          submitted_thousandths: number
+        }
+        Insert: {
+          actor_user_id: string
+          operation_id: string
+          product_id: string
+          purchase_id: string
+          purchase_line_id: string
+          recorded_at?: string
+          remaining_thousandths: number
+          shop_id: string
+          shop_session_id: string
+          submitted_thousandths: number
+        }
+        Update: {
+          actor_user_id?: string
+          operation_id?: string
+          product_id?: string
+          purchase_id?: string
+          purchase_line_id?: string
+          recorded_at?: string
+          remaining_thousandths?: number
+          shop_id?: string
+          shop_session_id?: string
+          submitted_thousandths?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "receipt_excess_attention_shop_id_operation_id_fkey"
+            columns: ["shop_id", "operation_id"]
+            isOneToOne: false
+            referencedRelation: "operations"
+            referencedColumns: ["shop_id", "operation_id"]
+          },
+          {
+            foreignKeyName: "receipt_excess_attention_shop_id_operation_id_fkey"
+            columns: ["shop_id", "operation_id"]
+            isOneToOne: false
+            referencedRelation: "stock_unresolved_physical_op_association_view"
+            referencedColumns: ["shop_id", "operation_id"]
+          },
+          {
+            foreignKeyName: "receipt_excess_attention_shop_id_purchase_id_fkey"
+            columns: ["shop_id", "purchase_id"]
+            isOneToOne: false
+            referencedRelation: "purchase_fulfilment_view"
+            referencedColumns: ["shop_id", "purchase_id"]
+          },
+          {
+            foreignKeyName: "receipt_excess_attention_shop_id_purchase_id_fkey"
+            columns: ["shop_id", "purchase_id"]
+            isOneToOne: false
+            referencedRelation: "purchase_line_cost_view"
+            referencedColumns: ["shop_id", "purchase_id"]
+          },
+          {
+            foreignKeyName: "receipt_excess_attention_shop_id_purchase_id_fkey"
+            columns: ["shop_id", "purchase_id"]
+            isOneToOne: false
+            referencedRelation: "purchases"
+            referencedColumns: ["shop_id", "id"]
+          },
+          {
+            foreignKeyName: "receipt_excess_attention_shop_id_purchase_line_id_fkey"
+            columns: ["shop_id", "purchase_line_id"]
+            isOneToOne: false
+            referencedRelation: "purchase_line_fulfilment_view"
+            referencedColumns: ["shop_id", "purchase_line_id"]
+          },
+          {
+            foreignKeyName: "receipt_excess_attention_shop_id_purchase_line_id_fkey"
+            columns: ["shop_id", "purchase_line_id"]
+            isOneToOne: false
+            referencedRelation: "purchase_lines"
+            referencedColumns: ["shop_id", "id"]
           },
         ]
       }
@@ -2313,6 +2850,13 @@ export type Database = {
             foreignKeyName: "sales_shop_id_fkey"
             columns: ["shop_id"]
             isOneToOne: false
+            referencedRelation: "closing_regime_rollout_status"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "sales_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -2348,6 +2892,230 @@ export type Database = {
             foreignKeyName: "shop_memberships_shop_id_fkey"
             columns: ["shop_id"]
             isOneToOne: false
+            referencedRelation: "closing_regime_rollout_status"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "shop_memberships_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      shop_session_close_exception_items: {
+        Row: {
+          close_id: string
+          item_code: string
+          shop_id: string
+        }
+        Insert: {
+          close_id: string
+          item_code: string
+          shop_id: string
+        }
+        Update: {
+          close_id?: string
+          item_code?: string
+          shop_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shop_session_close_exception_items_shop_id_close_id_fkey"
+            columns: ["shop_id", "close_id"]
+            isOneToOne: false
+            referencedRelation: "shop_session_close_exceptions"
+            referencedColumns: ["shop_id", "close_id"]
+          },
+        ]
+      }
+      shop_session_close_exceptions: {
+        Row: {
+          authorized_at: string
+          authorized_by: string
+          authorizing_role: Database["public"]["Enums"]["shop_role"]
+          close_id: string
+          note: string | null
+          reason_code: string
+          shop_id: string
+        }
+        Insert: {
+          authorized_at?: string
+          authorized_by: string
+          authorizing_role?: Database["public"]["Enums"]["shop_role"]
+          close_id: string
+          note?: string | null
+          reason_code: string
+          shop_id: string
+        }
+        Update: {
+          authorized_at?: string
+          authorized_by?: string
+          authorizing_role?: Database["public"]["Enums"]["shop_role"]
+          close_id?: string
+          note?: string | null
+          reason_code?: string
+          shop_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shop_session_close_exceptions_shop_id_close_id_fkey"
+            columns: ["shop_id", "close_id"]
+            isOneToOne: true
+            referencedRelation: "shop_session_closes"
+            referencedColumns: ["shop_id", "close_id"]
+          },
+        ]
+      }
+      shop_session_closes: {
+        Row: {
+          cash_count_id: string | null
+          cash_status: string
+          close_id: string
+          closed_history_seq: number
+          closed_to_state: Database["public"]["Enums"]["shop_session_state"]
+          closing_attempt_seq: number
+          closing_to_state: Database["public"]["Enums"]["shop_session_state"]
+          created_at: string
+          mode: string
+          request_hash: string
+          session_id: string
+          shop_id: string
+          stock_count_id: string | null
+          stock_status: string
+        }
+        Insert: {
+          cash_count_id?: string | null
+          cash_status: string
+          close_id: string
+          closed_history_seq: number
+          closed_to_state?: Database["public"]["Enums"]["shop_session_state"]
+          closing_attempt_seq: number
+          closing_to_state?: Database["public"]["Enums"]["shop_session_state"]
+          created_at?: string
+          mode: string
+          request_hash: string
+          session_id: string
+          shop_id: string
+          stock_count_id?: string | null
+          stock_status: string
+        }
+        Update: {
+          cash_count_id?: string | null
+          cash_status?: string
+          close_id?: string
+          closed_history_seq?: number
+          closed_to_state?: Database["public"]["Enums"]["shop_session_state"]
+          closing_attempt_seq?: number
+          closing_to_state?: Database["public"]["Enums"]["shop_session_state"]
+          created_at?: string
+          mode?: string
+          request_hash?: string
+          session_id?: string
+          shop_id?: string
+          stock_count_id?: string | null
+          stock_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shop_session_closes_session_id_shop_id_closed_history_seq__fkey"
+            columns: [
+              "session_id",
+              "shop_id",
+              "closed_history_seq",
+              "closed_to_state",
+            ]
+            isOneToOne: false
+            referencedRelation: "shop_session_state_history"
+            referencedColumns: ["session_id", "shop_id", "seq", "to_state"]
+          },
+          {
+            foreignKeyName: "shop_session_closes_session_id_shop_id_closing_attempt_seq_fkey"
+            columns: [
+              "session_id",
+              "shop_id",
+              "closing_attempt_seq",
+              "closing_to_state",
+            ]
+            isOneToOne: false
+            referencedRelation: "shop_session_state_history"
+            referencedColumns: ["session_id", "shop_id", "seq", "to_state"]
+          },
+          {
+            foreignKeyName: "shop_session_closes_session_id_shop_id_fkey"
+            columns: ["session_id", "shop_id"]
+            isOneToOne: false
+            referencedRelation: "shop_sessions"
+            referencedColumns: ["id", "shop_id"]
+          },
+          {
+            foreignKeyName: "shop_session_closes_shop_id_cash_count_id_session_id_closi_fkey"
+            columns: [
+              "shop_id",
+              "cash_count_id",
+              "session_id",
+              "closing_attempt_seq",
+            ]
+            isOneToOne: false
+            referencedRelation: "cash_counts"
+            referencedColumns: [
+              "shop_id",
+              "id",
+              "shop_session_id",
+              "closing_attempt_seq",
+            ]
+          },
+          {
+            foreignKeyName: "shop_session_closes_shop_id_stock_count_id_session_id_clos_fkey"
+            columns: [
+              "shop_id",
+              "stock_count_id",
+              "session_id",
+              "closing_attempt_seq",
+            ]
+            isOneToOne: false
+            referencedRelation: "stock_counts"
+            referencedColumns: [
+              "shop_id",
+              "id",
+              "shop_session_id",
+              "closing_attempt_seq",
+            ]
+          },
+        ]
+      }
+      shop_session_counters: {
+        Row: {
+          last_count_ordinal: number
+          last_session_ordinal: number
+          shop_id: string
+          visibility_generation: number
+        }
+        Insert: {
+          last_count_ordinal?: number
+          last_session_ordinal?: number
+          shop_id: string
+          visibility_generation?: number
+        }
+        Update: {
+          last_count_ordinal?: number
+          last_session_ordinal?: number
+          shop_id?: string
+          visibility_generation?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shop_session_counters_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: true
+            referencedRelation: "closing_regime_rollout_status"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "shop_session_counters_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: true
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -2399,8 +3167,47 @@ export type Database = {
             foreignKeyName: "shop_session_state_history_shop_id_fkey"
             columns: ["shop_id"]
             isOneToOne: false
+            referencedRelation: "closing_regime_rollout_status"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "shop_session_state_history_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      shop_session_visibility_signals: {
+        Row: {
+          changed_at: string
+          session_id: string
+          shop_id: string
+          state: Database["public"]["Enums"]["shop_session_state"]
+          visibility_generation: number
+        }
+        Insert: {
+          changed_at?: string
+          session_id: string
+          shop_id: string
+          state: Database["public"]["Enums"]["shop_session_state"]
+          visibility_generation: number
+        }
+        Update: {
+          changed_at?: string
+          session_id?: string
+          shop_id?: string
+          state?: Database["public"]["Enums"]["shop_session_state"]
+          visibility_generation?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shop_session_visibility_signals_session_id_shop_id_fkey"
+            columns: ["session_id", "shop_id"]
+            isOneToOne: false
+            referencedRelation: "shop_sessions"
+            referencedColumns: ["id", "shop_id"]
           },
         ]
       }
@@ -2413,6 +3220,8 @@ export type Database = {
           id: string
           opened_at: string
           opened_by: string
+          session_order_basis: string
+          session_ordinal: number | null
           shop_id: string
           state: Database["public"]["Enums"]["shop_session_state"]
         }
@@ -2424,6 +3233,8 @@ export type Database = {
           id: string
           opened_at: string
           opened_by: string
+          session_order_basis?: string
+          session_ordinal?: number | null
           shop_id: string
           state: Database["public"]["Enums"]["shop_session_state"]
         }
@@ -2435,10 +3246,19 @@ export type Database = {
           id?: string
           opened_at?: string
           opened_by?: string
+          session_order_basis?: string
+          session_ordinal?: number | null
           shop_id?: string
           state?: Database["public"]["Enums"]["shop_session_state"]
         }
         Relationships: [
+          {
+            foreignKeyName: "shop_sessions_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "closing_regime_rollout_status"
+            referencedColumns: ["shop_id"]
+          },
           {
             foreignKeyName: "shop_sessions_shop_id_fkey"
             columns: ["shop_id"]
@@ -2465,6 +3285,580 @@ export type Database = {
           name?: string
         }
         Relationships: []
+      }
+      stock_count_line_unresolved_ops: {
+        Row: {
+          count_id: string
+          count_line_product_id: string
+          derived_physical_quantity: number | null
+          observed_result_code: string
+          observed_state: string
+          operation_id: string
+          operation_type: string
+          original_session_id: string
+          payload_semantic_hash: string
+          product_id: string
+          quantity_provenance_status: string
+          shop_id: string
+        }
+        Insert: {
+          count_id: string
+          count_line_product_id: string
+          derived_physical_quantity?: number | null
+          observed_result_code: string
+          observed_state: string
+          operation_id: string
+          operation_type: string
+          original_session_id: string
+          payload_semantic_hash: string
+          product_id: string
+          quantity_provenance_status?: string
+          shop_id: string
+        }
+        Update: {
+          count_id?: string
+          count_line_product_id?: string
+          derived_physical_quantity?: number | null
+          observed_result_code?: string
+          observed_state?: string
+          operation_id?: string
+          operation_type?: string
+          original_session_id?: string
+          payload_semantic_hash?: string
+          product_id?: string
+          quantity_provenance_status?: string
+          shop_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stock_count_line_unresolved_o_shop_id_count_id_count_line__fkey"
+            columns: ["shop_id", "count_id", "count_line_product_id"]
+            isOneToOne: false
+            referencedRelation: "stock_count_lines"
+            referencedColumns: ["shop_id", "count_id", "product_id"]
+          },
+          {
+            foreignKeyName: "stock_count_line_unresolved_op_original_session_id_shop_id_fkey"
+            columns: ["original_session_id", "shop_id"]
+            isOneToOne: false
+            referencedRelation: "shop_sessions"
+            referencedColumns: ["id", "shop_id"]
+          },
+          {
+            foreignKeyName: "stock_count_line_unresolved_ops_product_id_shop_id_fkey"
+            columns: ["product_id", "shop_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_balance_view"
+            referencedColumns: ["product_id", "shop_id"]
+          },
+          {
+            foreignKeyName: "stock_count_line_unresolved_ops_product_id_shop_id_fkey"
+            columns: ["product_id", "shop_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_item_view"
+            referencedColumns: ["id", "shop_id"]
+          },
+          {
+            foreignKeyName: "stock_count_line_unresolved_ops_product_id_shop_id_fkey"
+            columns: ["product_id", "shop_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id", "shop_id"]
+          },
+          {
+            foreignKeyName: "stock_count_line_unresolved_ops_product_id_shop_id_fkey"
+            columns: ["product_id", "shop_id"]
+            isOneToOne: false
+            referencedRelation: "shop_catalogue_current"
+            referencedColumns: ["product_id", "shop_id"]
+          },
+          {
+            foreignKeyName: "stock_count_line_unresolved_ops_shop_id_operation_id_fkey"
+            columns: ["shop_id", "operation_id"]
+            isOneToOne: false
+            referencedRelation: "operations"
+            referencedColumns: ["shop_id", "operation_id"]
+          },
+          {
+            foreignKeyName: "stock_count_line_unresolved_ops_shop_id_operation_id_fkey"
+            columns: ["shop_id", "operation_id"]
+            isOneToOne: false
+            referencedRelation: "stock_unresolved_physical_op_association_view"
+            referencedColumns: ["shop_id", "operation_id"]
+          },
+        ]
+      }
+      stock_count_lines: {
+        Row: {
+          count_id: string
+          counted_quantity: number
+          difference: number | null
+          entry_marker: string
+          expected_quantity: number
+          is_decidable: boolean | null
+          product_id: string
+          shop_id: string
+          unit_code: string
+        }
+        Insert: {
+          count_id: string
+          counted_quantity: number
+          difference?: number | null
+          entry_marker: string
+          expected_quantity: number
+          is_decidable?: boolean | null
+          product_id: string
+          shop_id: string
+          unit_code: string
+        }
+        Update: {
+          count_id?: string
+          counted_quantity?: number
+          difference?: number | null
+          entry_marker?: string
+          expected_quantity?: number
+          is_decidable?: boolean | null
+          product_id?: string
+          shop_id?: string
+          unit_code?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stock_count_lines_product_id_shop_id_fkey"
+            columns: ["product_id", "shop_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_balance_view"
+            referencedColumns: ["product_id", "shop_id"]
+          },
+          {
+            foreignKeyName: "stock_count_lines_product_id_shop_id_fkey"
+            columns: ["product_id", "shop_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_item_view"
+            referencedColumns: ["id", "shop_id"]
+          },
+          {
+            foreignKeyName: "stock_count_lines_product_id_shop_id_fkey"
+            columns: ["product_id", "shop_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id", "shop_id"]
+          },
+          {
+            foreignKeyName: "stock_count_lines_product_id_shop_id_fkey"
+            columns: ["product_id", "shop_id"]
+            isOneToOne: false
+            referencedRelation: "shop_catalogue_current"
+            referencedColumns: ["product_id", "shop_id"]
+          },
+          {
+            foreignKeyName: "stock_count_lines_shop_id_count_id_fkey"
+            columns: ["shop_id", "count_id"]
+            isOneToOne: false
+            referencedRelation: "stock_counts"
+            referencedColumns: ["shop_id", "id"]
+          },
+          {
+            foreignKeyName: "stock_count_lines_unit_code_fkey"
+            columns: ["unit_code"]
+            isOneToOne: false
+            referencedRelation: "shop_catalogue_current"
+            referencedColumns: ["unit_code"]
+          },
+          {
+            foreignKeyName: "stock_count_lines_unit_code_fkey"
+            columns: ["unit_code"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      stock_count_regime_activations: {
+        Row: {
+          activated_at: string
+          activated_by: string
+          boundary_history_seq: number | null
+          boundary_session_id: string | null
+          shop_id: string
+        }
+        Insert: {
+          activated_at?: string
+          activated_by: string
+          boundary_history_seq?: number | null
+          boundary_session_id?: string | null
+          shop_id: string
+        }
+        Update: {
+          activated_at?: string
+          activated_by?: string
+          boundary_history_seq?: number | null
+          boundary_session_id?: string | null
+          shop_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stock_count_regime_activation_boundary_session_id_boundary_fkey"
+            columns: ["boundary_session_id", "boundary_history_seq"]
+            isOneToOne: false
+            referencedRelation: "shop_session_state_history"
+            referencedColumns: ["session_id", "seq"]
+          },
+          {
+            foreignKeyName: "stock_count_regime_activations_boundary_session_id_shop_id_fkey"
+            columns: ["boundary_session_id", "shop_id"]
+            isOneToOne: false
+            referencedRelation: "shop_sessions"
+            referencedColumns: ["id", "shop_id"]
+          },
+          {
+            foreignKeyName: "stock_count_regime_activations_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: true
+            referencedRelation: "closing_regime_rollout_status"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "stock_count_regime_activations_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: true
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      stock_count_scope_exclusions: {
+        Row: {
+          count_id: string
+          evaluated_expected_quantity: number
+          exclusion_reason: string
+          product_id: string
+          shop_id: string
+        }
+        Insert: {
+          count_id: string
+          evaluated_expected_quantity: number
+          exclusion_reason: string
+          product_id: string
+          shop_id: string
+        }
+        Update: {
+          count_id?: string
+          evaluated_expected_quantity?: number
+          exclusion_reason?: string
+          product_id?: string
+          shop_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stock_count_scope_exclusions_product_id_shop_id_fkey"
+            columns: ["product_id", "shop_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_balance_view"
+            referencedColumns: ["product_id", "shop_id"]
+          },
+          {
+            foreignKeyName: "stock_count_scope_exclusions_product_id_shop_id_fkey"
+            columns: ["product_id", "shop_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_item_view"
+            referencedColumns: ["id", "shop_id"]
+          },
+          {
+            foreignKeyName: "stock_count_scope_exclusions_product_id_shop_id_fkey"
+            columns: ["product_id", "shop_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id", "shop_id"]
+          },
+          {
+            foreignKeyName: "stock_count_scope_exclusions_product_id_shop_id_fkey"
+            columns: ["product_id", "shop_id"]
+            isOneToOne: false
+            referencedRelation: "shop_catalogue_current"
+            referencedColumns: ["product_id", "shop_id"]
+          },
+          {
+            foreignKeyName: "stock_count_scope_exclusions_shop_id_count_id_fkey"
+            columns: ["shop_id", "count_id"]
+            isOneToOne: false
+            referencedRelation: "stock_counts"
+            referencedColumns: ["shop_id", "id"]
+          },
+        ]
+      }
+      stock_counts: {
+        Row: {
+          actor_membership_id: string
+          actor_user_id: string
+          blind_context_id: string
+          closing_attempt_seq: number
+          closing_history_id: string
+          closing_to_state: Database["public"]["Enums"]["shop_session_state"]
+          device_id: string
+          id: string
+          local_unsynced_physical_count: number | null
+          operation_id: string
+          recorded_at: string
+          shop_count_ordinal: number
+          shop_id: string
+          shop_session_id: string
+          validity: string
+          visibility_generation: number
+        }
+        Insert: {
+          actor_membership_id: string
+          actor_user_id: string
+          blind_context_id: string
+          closing_attempt_seq: number
+          closing_history_id: string
+          closing_to_state?: Database["public"]["Enums"]["shop_session_state"]
+          device_id: string
+          id: string
+          local_unsynced_physical_count?: number | null
+          operation_id: string
+          recorded_at?: string
+          shop_count_ordinal: number
+          shop_id: string
+          shop_session_id: string
+          validity?: string
+          visibility_generation: number
+        }
+        Update: {
+          actor_membership_id?: string
+          actor_user_id?: string
+          blind_context_id?: string
+          closing_attempt_seq?: number
+          closing_history_id?: string
+          closing_to_state?: Database["public"]["Enums"]["shop_session_state"]
+          device_id?: string
+          id?: string
+          local_unsynced_physical_count?: number | null
+          operation_id?: string
+          recorded_at?: string
+          shop_count_ordinal?: number
+          shop_id?: string
+          shop_session_id?: string
+          validity?: string
+          visibility_generation?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stock_counts_closing_history_id_shop_session_id_shop_id_cl_fkey"
+            columns: [
+              "closing_history_id",
+              "shop_session_id",
+              "shop_id",
+              "closing_attempt_seq",
+              "closing_to_state",
+            ]
+            isOneToOne: false
+            referencedRelation: "shop_session_state_history"
+            referencedColumns: [
+              "id",
+              "session_id",
+              "shop_id",
+              "seq",
+              "to_state",
+            ]
+          },
+          {
+            foreignKeyName: "stock_counts_shop_id_actor_membership_id_fkey"
+            columns: ["shop_id", "actor_membership_id"]
+            isOneToOne: false
+            referencedRelation: "shop_memberships"
+            referencedColumns: ["shop_id", "id"]
+          },
+          {
+            foreignKeyName: "stock_counts_shop_id_device_id_fkey"
+            columns: ["shop_id", "device_id"]
+            isOneToOne: false
+            referencedRelation: "devices"
+            referencedColumns: ["shop_id", "id"]
+          },
+          {
+            foreignKeyName: "stock_counts_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "closing_regime_rollout_status"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "stock_counts_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_counts_shop_id_operation_id_shop_session_id_actor_us_fkey"
+            columns: [
+              "shop_id",
+              "operation_id",
+              "shop_session_id",
+              "actor_user_id",
+            ]
+            isOneToOne: false
+            referencedRelation: "operations"
+            referencedColumns: [
+              "shop_id",
+              "operation_id",
+              "shop_session_id",
+              "actor_user_id",
+            ]
+          },
+          {
+            foreignKeyName: "stock_counts_shop_session_id_shop_id_fkey"
+            columns: ["shop_session_id", "shop_id"]
+            isOneToOne: false
+            referencedRelation: "shop_sessions"
+            referencedColumns: ["id", "shop_id"]
+          },
+        ]
+      }
+      stock_reconciliation_decision_lines: {
+        Row: {
+          approved_delta: number | null
+          count_id: string
+          decision: string
+          decision_id: string
+          difference: number
+          id: string
+          is_decidable: boolean
+          product_id: string
+          reason_code: string
+          shop_id: string
+          unit_code: string
+        }
+        Insert: {
+          approved_delta?: number | null
+          count_id: string
+          decision: string
+          decision_id: string
+          difference: number
+          id: string
+          is_decidable?: boolean
+          product_id: string
+          reason_code: string
+          shop_id: string
+          unit_code: string
+        }
+        Update: {
+          approved_delta?: number | null
+          count_id?: string
+          decision?: string
+          decision_id?: string
+          difference?: number
+          id?: string
+          is_decidable?: boolean
+          product_id?: string
+          reason_code?: string
+          shop_id?: string
+          unit_code?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stock_reconciliation_decision_lines_decision_count_fkey"
+            columns: ["shop_id", "decision_id", "count_id"]
+            isOneToOne: false
+            referencedRelation: "stock_reconciliation_decisions"
+            referencedColumns: ["shop_id", "id", "count_id"]
+          },
+          {
+            foreignKeyName: "stock_reconciliation_decision_shop_id_count_id_product_id__fkey"
+            columns: [
+              "shop_id",
+              "count_id",
+              "product_id",
+              "unit_code",
+              "difference",
+              "is_decidable",
+            ]
+            isOneToOne: false
+            referencedRelation: "stock_count_lines"
+            referencedColumns: [
+              "shop_id",
+              "count_id",
+              "product_id",
+              "unit_code",
+              "difference",
+              "is_decidable",
+            ]
+          },
+        ]
+      }
+      stock_reconciliation_decisions: {
+        Row: {
+          actor_membership_id: string
+          actor_user_id: string
+          count_id: string
+          id: string
+          operation_id: string
+          recorded_at: string
+          shop_id: string
+        }
+        Insert: {
+          actor_membership_id: string
+          actor_user_id: string
+          count_id: string
+          id: string
+          operation_id: string
+          recorded_at?: string
+          shop_id: string
+        }
+        Update: {
+          actor_membership_id?: string
+          actor_user_id?: string
+          count_id?: string
+          id?: string
+          operation_id?: string
+          recorded_at?: string
+          shop_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stock_reconciliation_decisions_shop_id_actor_membership_id_fkey"
+            columns: ["shop_id", "actor_membership_id"]
+            isOneToOne: false
+            referencedRelation: "shop_memberships"
+            referencedColumns: ["shop_id", "id"]
+          },
+          {
+            foreignKeyName: "stock_reconciliation_decisions_shop_id_count_id_fkey"
+            columns: ["shop_id", "count_id"]
+            isOneToOne: false
+            referencedRelation: "stock_counts"
+            referencedColumns: ["shop_id", "id"]
+          },
+          {
+            foreignKeyName: "stock_reconciliation_decisions_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "closing_regime_rollout_status"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "stock_reconciliation_decisions_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_reconciliation_decisions_shop_id_operation_id_fkey"
+            columns: ["shop_id", "operation_id"]
+            isOneToOne: true
+            referencedRelation: "operations"
+            referencedColumns: ["shop_id", "operation_id"]
+          },
+          {
+            foreignKeyName: "stock_reconciliation_decisions_shop_id_operation_id_fkey"
+            columns: ["shop_id", "operation_id"]
+            isOneToOne: true
+            referencedRelation: "stock_unresolved_physical_op_association_view"
+            referencedColumns: ["shop_id", "operation_id"]
+          },
+        ]
       }
       stock_write_off_lines: {
         Row: {
@@ -2616,6 +4010,13 @@ export type Database = {
             foreignKeyName: "suppliers_shop_id_fkey"
             columns: ["shop_id"]
             isOneToOne: false
+            referencedRelation: "closing_regime_rollout_status"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "suppliers_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -2761,6 +4162,20 @@ export type Database = {
         }
         Relationships: []
       }
+      closing_regime_rollout_status: {
+        Row: {
+          closing_regime_activated: boolean | null
+          compatibility_classification: string | null
+          current_session_state_at_m_a:
+            | Database["public"]["Enums"]["shop_session_state"]
+            | null
+          deployment_enabled: boolean | null
+          outstanding_action: string | null
+          shop_id: string | null
+          stock_regime_activated: boolean | null
+        }
+        Relationships: []
+      }
       conversion_line_view: {
         Row: {
           actor_user_id: string | null
@@ -2873,12 +4288,9 @@ export type Database = {
       customer_directory: {
         Row: {
           customer_id: string | null
-          identity_verified: boolean | null
           name: string | null
           phone_e164: string | null
-          shop_id: string | null
           surname: string | null
-          verified_at: string | null
         }
         Relationships: []
       }
@@ -2932,6 +4344,13 @@ export type Database = {
             foreignKeyName: "products_shop_id_fkey"
             columns: ["shop_id"]
             isOneToOne: false
+            referencedRelation: "closing_regime_rollout_status"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "products_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -2962,6 +4381,13 @@ export type Database = {
           unit_code: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "products_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "closing_regime_rollout_status"
+            referencedColumns: ["shop_id"]
+          },
           {
             foreignKeyName: "products_shop_id_fkey"
             columns: ["shop_id"]
@@ -3092,6 +4518,46 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "units"
             referencedColumns: ["code"]
+          },
+        ]
+      }
+      product_stock_threshold_current_view: {
+        Row: {
+          changed_by: string | null
+          effective_at: string | null
+          low_stock_threshold: number | null
+          product_id: string | null
+          shop_id: string | null
+          version: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_stock_threshold_history_product_id_shop_id_fkey"
+            columns: ["product_id", "shop_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_balance_view"
+            referencedColumns: ["product_id", "shop_id"]
+          },
+          {
+            foreignKeyName: "product_stock_threshold_history_product_id_shop_id_fkey"
+            columns: ["product_id", "shop_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_item_view"
+            referencedColumns: ["id", "shop_id"]
+          },
+          {
+            foreignKeyName: "product_stock_threshold_history_product_id_shop_id_fkey"
+            columns: ["product_id", "shop_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id", "shop_id"]
+          },
+          {
+            foreignKeyName: "product_stock_threshold_history_product_id_shop_id_fkey"
+            columns: ["product_id", "shop_id"]
+            isOneToOne: false
+            referencedRelation: "shop_catalogue_current"
+            referencedColumns: ["product_id", "shop_id"]
           },
         ]
       }
@@ -3363,6 +4829,13 @@ export type Database = {
             foreignKeyName: "sales_shop_id_fkey"
             columns: ["shop_id"]
             isOneToOne: false
+            referencedRelation: "closing_regime_rollout_status"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "sales_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -3401,6 +4874,13 @@ export type Database = {
           updated_at: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "products_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "closing_regime_rollout_status"
+            referencedColumns: ["shop_id"]
+          },
           {
             foreignKeyName: "products_shop_id_fkey"
             columns: ["shop_id"]
@@ -3472,6 +4952,50 @@ export type Database = {
           },
         ]
       }
+      stock_unresolved_physical_op_association_view: {
+        Row: {
+          count_id: string | null
+          count_line_product_id: string | null
+          count_session_ordinal: number | null
+          current_result_code: string | null
+          current_state: string | null
+          derived_physical_quantity: number | null
+          difference: number | null
+          operation_id: string | null
+          operation_session_ordinal: number | null
+          operation_type: string | null
+          original_session_id: string | null
+          payload_semantic_hash: string | null
+          product_id: string | null
+          quantity_provenance_status: string | null
+          represented_by_count_adjustment: boolean | null
+          session_order_unknown: boolean | null
+          shop_id: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "operations_operation_type_fkey"
+            columns: ["operation_type"]
+            isOneToOne: false
+            referencedRelation: "operation_types"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "operations_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "closing_regime_rollout_status"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "operations_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
       activate_shop_session: {
@@ -3484,6 +5008,8 @@ export type Database = {
           id: string
           opened_at: string
           opened_by: string
+          session_order_basis: string
+          session_ordinal: number | null
           shop_id: string
           state: Database["public"]["Enums"]["shop_session_state"]
         }
@@ -3493,6 +5019,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      activate_stock_count_regime: {
+        Args: { p_activated_by: string; p_shop_id: string }
+        Returns: Json
       }
       authorize_revoked_local_recovery: {
         Args: {
@@ -3514,6 +5044,30 @@ export type Database = {
           id: string
           opened_at: string
           opened_by: string
+          session_order_basis: string
+          session_ordinal: number | null
+          shop_id: string
+          state: Database["public"]["Enums"]["shop_session_state"]
+        }
+        SetofOptions: {
+          from: "*"
+          to: "shop_sessions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      begin_shop_closing_v2: {
+        Args: { p_blind_contract: number; p_session_id: string }
+        Returns: {
+          business_date: string
+          closed_at: string | null
+          closed_by: string | null
+          created_at: string
+          id: string
+          opened_at: string
+          opened_by: string
+          session_order_basis: string
+          session_ordinal: number | null
           shop_id: string
           state: Database["public"]["Enums"]["shop_session_state"]
         }
@@ -3535,6 +5089,8 @@ export type Database = {
           id: string
           opened_at: string
           opened_by: string
+          session_order_basis: string
+          session_ordinal: number | null
           shop_id: string
           state: Database["public"]["Enums"]["shop_session_state"]
         }
@@ -3544,6 +5100,26 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      close_shop_session_v2: {
+        Args: {
+          p_blind_contract: Json
+          p_close_id: string
+          p_closing_attempt_seq: number
+          p_session_id: string
+        }
+        Returns: Json
+      }
+      close_shop_session_with_exception: {
+        Args: {
+          p_acknowledged_items: string[]
+          p_close_id: string
+          p_closing_attempt_seq: number
+          p_note: string
+          p_reason_code: string
+          p_session_id: string
+        }
+        Returns: Json
       }
       create_product: {
         Args: {
@@ -3596,7 +5172,27 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      enable_closing_regime_activation: {
+        Args: { p_capability_version: string; p_enabled_by: string }
+        Returns: Json
+      }
       expense_record: { Args: { p_envelope: Json }; Returns: Json }
+      get_cash_count_context: {
+        Args: { p_session_id: string; p_shop_id: string }
+        Returns: Json
+      }
+      get_cash_count_result: {
+        Args: { p_session_id: string; p_shop_id: string }
+        Returns: Json
+      }
+      get_cash_count_submit_status: {
+        Args: { p_operation_id: string; p_shop_id: string }
+        Returns: Json
+      }
+      get_cash_visibility_state: {
+        Args: { p_session_id: string; p_shop_id: string }
+        Returns: Json
+      }
       get_credit_repayment_detail: {
         Args: { p_repayment_id: string; p_shop_id: string }
         Returns: Json
@@ -3605,9 +5201,33 @@ export type Database = {
         Args: { p_customer_id: string; p_shop_id: string }
         Returns: Json
       }
+      get_session_close_prerequisites: {
+        Args: { p_session_id: string; p_shop_id: string }
+        Returns: Json
+      }
+      get_session_close_result: {
+        Args: { p_session_id: string; p_shop_id: string }
+        Returns: Json
+      }
+      get_stock_count_result: {
+        Args: { p_count_id: string; p_shop_id: string }
+        Returns: Json
+      }
+      get_stock_count_submit_status: {
+        Args: { p_operation_id: string; p_shop_id: string }
+        Returns: Json
+      }
+      get_stock_reconciliation_status: {
+        Args: { p_operation_id: string; p_shop_id: string }
+        Returns: Json
+      }
       inventory_convert: { Args: { p_envelope: Json }; Returns: Json }
       inventory_opening_balance: { Args: { p_envelope: Json }; Returns: Json }
       inventory_write_off: { Args: { p_envelope: Json }; Returns: Json }
+      list_count_scope: {
+        Args: { p_session_id: string; p_shop_id: string }
+        Returns: Json
+      }
       list_customer_credit_obligations: {
         Args: {
           p_after_cursor?: string
@@ -3627,6 +5247,26 @@ export type Database = {
         }
         Returns: Json
       }
+      list_emergency_cost_attention: {
+        Args: { p_shop_id: string }
+        Returns: Json
+      }
+      list_excess_delivery_attention: {
+        Args: { p_cursor?: Json; p_limit?: number; p_shop_id: string }
+        Returns: Json
+      }
+      list_owner_expense_attention: {
+        Args: {
+          p_after_operation_id?: string
+          p_after_received_at?: string
+          p_limit?: number
+          p_shop_id: string
+        }
+        Returns: Json
+      }
+      list_receiving_lines: { Args: { p_shop_id: string }; Returns: Json }
+      list_stock_products: { Args: { p_shop_id: string }; Returns: Json }
+      list_stock_reconciliation: { Args: { p_shop_id: string }; Returns: Json }
       open_shop_session: {
         Args: { p_session_id: string; p_shop_id: string }
         Returns: {
@@ -3637,6 +5277,8 @@ export type Database = {
           id: string
           opened_at: string
           opened_by: string
+          session_order_basis: string
+          session_ordinal: number | null
           shop_id: string
           state: Database["public"]["Enums"]["shop_session_state"]
         }
@@ -3728,6 +5370,19 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      reserve_credit_sale_operation: {
+        Args: {
+          p_operation_type: string
+          p_payload_version: number
+          p_reservation_request_id: string
+          p_shop_id: string
+        }
+        Returns: Json
+      }
+      resolve_credit_sale: {
+        Args: { p_operation_id: string; p_shop_id: string }
+        Returns: Json
+      }
       resume_shop_trading: {
         Args: { p_session_id: string }
         Returns: {
@@ -3738,6 +5393,8 @@ export type Database = {
           id: string
           opened_at: string
           opened_by: string
+          session_order_basis: string
+          session_ordinal: number | null
           shop_id: string
           state: Database["public"]["Enums"]["shop_session_state"]
         }
@@ -3763,6 +5420,15 @@ export type Database = {
           p_surname: string
         }
         Returns: Json
+      }
+      search_worker_credit_customers: {
+        Args: { p_search: string; p_shop_id: string }
+        Returns: {
+          customer_id: string
+          name: string
+          phone_e164: string
+          surname: string
+        }[]
       }
       set_cash_policy: {
         Args: {
@@ -3812,6 +5478,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      set_product_low_stock_threshold: {
+        Args: { p_product_id: string; p_shop_id: string; p_threshold: string }
+        Returns: Json
+      }
       set_product_price: {
         Args: {
           p_price_cents: number
@@ -3854,7 +5524,27 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      stock_count_submit: { Args: { p_envelope: Json }; Returns: Json }
+      stock_reconciliation_decide: { Args: { p_envelope: Json }; Returns: Json }
       worker_sync_snapshot: {
+        Args: {
+          p_relevant_operation_ids?: string[]
+          p_relevant_product_ids?: string[]
+          p_relevant_session_ids?: string[]
+          p_shop_id: string
+        }
+        Returns: Json
+      }
+      worker_sync_snapshot_v2: {
+        Args: {
+          p_relevant_operation_ids?: string[]
+          p_relevant_product_ids?: string[]
+          p_relevant_session_ids?: string[]
+          p_shop_id: string
+        }
+        Returns: Json
+      }
+      worker_sync_snapshot_v3: {
         Args: {
           p_relevant_operation_ids?: string[]
           p_relevant_product_ids?: string[]

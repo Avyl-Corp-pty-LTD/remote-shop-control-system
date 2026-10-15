@@ -14,6 +14,7 @@ import { createSupabaseWorkerPullSource } from '../data/remote/sync-pull';
 import { loadWorkerSnapshot, refreshAndRebase } from './projection-coordinator';
 import {
   enqueueAuthorizedTestOperation,
+  setTestAuthority,
   persistClaimedResultForTest,
 } from '../test/support/enqueue';
 
@@ -124,6 +125,7 @@ integration('local Supabase worker pull/rebase integration', () => {
       name: `Pull integration ${shopId}`,
     });
     assert.equal(shop.response.status, 201, shop.raw);
+    const membershipIds = new Map<string, string>();
     for (const [user, role] of [
       [owner, 'owner'],
       [worker, 'worker'],
@@ -134,6 +136,7 @@ integration('local Supabase worker pull/rebase integration', () => {
         role,
       });
       assert.equal(membership.response.status, 201, membership.raw);
+      membershipIds.set(user.id, (membership.data as { id: string }[])[0]!.id);
     }
     const ownerClient = clientForUser(owner, 'owner');
     const workerClient = clientForUser(worker, 'worker');
@@ -158,16 +161,46 @@ integration('local Supabase worker pull/rebase integration', () => {
       p_amount_cents: '10000',
     });
     await rpc(owner.token, 'activate_shop_session', { p_session_id: sessionId });
+    // Canonical opening (Sprint 11.4): physical Sales require an initialized product; zero keeps balances unchanged.
+    const opening = await rpc<{ code: string }>(owner.token, 'inventory_opening_balance', {
+      p_envelope: {
+        envelopeVersion: 1,
+        operationId: randomUUID(),
+        operationType: 'inventory.opening_balance',
+        payloadVersion: 1,
+        shopId,
+        actorId: owner.id,
+        deviceId: randomUUID(),
+        localSequence: 1,
+        shopSessionId: sessionId,
+        clientCreatedAt: new Date().toISOString(),
+        timezone: 'Africa/Johannesburg',
+        dependencyIds: [],
+        payload: {
+          openingId: randomUUID(),
+          lines: [{ lineId: randomUUID(), productId, quantityThousandths: '0' }],
+        },
+      },
+    });
+    assert.equal(opening.code, 'opening_recorded');
 
     const db = new ShopLocalDatabase(`pull-rebase-integration-${randomUUID()}`);
     await db.open();
     const pullSource = createSupabaseWorkerPullSource(workerClient as never);
     const ownerPullSource = createSupabaseWorkerPullSource(ownerClient as never);
+    const deviceId = randomUUID();
+    // Sprint 11.6: a pull requires a durable authenticated identity plus an active account binding.
+    // Each pull below first installs the identity of the principal that owns the pull source.
+    const bindLocalIdentity = (user: { id: string }) =>
+      setTestAuthority(db, shopId, user.id, deviceId, membershipIds.get(user.id) ?? user.id);
+    await bindLocalIdentity(worker);
     const initial = await refreshAndRebase(db, pullSource, shopId);
     console.log('pull/rebase integration: base loaded');
     assert.equal(initial.inventory.quantitiesThousandths[productId] ?? '0', '0');
     assert.equal(initial.cash.projectedCurrentCashCents, '10000');
+    await bindLocalIdentity(owner);
     assert.equal((await refreshAndRebase(db, ownerPullSource, shopId)).snapshot.shopId, shopId);
+    await bindLocalIdentity(worker);
     assert.equal(
       (await refreshAndRebase(db, pullSource, shopId)).cash.projectedCurrentCashCents,
       '10000',
@@ -181,7 +214,6 @@ integration('local Supabase worker pull/rebase integration', () => {
     assert.equal((await loadWorkerSnapshot(db, shopId))?.cash.expectedCents, '10000');
 
     let sequence = 0;
-    const deviceId = randomUUID();
     function envelope(
       type: 'sale.create' | 'expense.record',
       operationId: string,
@@ -230,10 +262,12 @@ integration('local Supabase worker pull/rebase integration', () => {
       const op = envelope(type, randomUUID(), payload);
       await enqueueOperation(db, {
         ...op,
+        // Sprint 11.3: expense.record v2 carries the real current membership provenance.
+        membershipId: membershipIds.get(worker.id)!,
         ...(type === 'sale.create'
           ? { catalogueProductKinds: { [productId]: 'physical' as const } }
           : {}),
-      });
+      } as Parameters<typeof enqueueOperation>[1]);
       const stored = await db.outbox
         .where('[shopId+operationId]')
         .equals([shopId, op.operationId])
@@ -288,8 +322,12 @@ integration('local Supabase worker pull/rebase integration', () => {
       timezone: 'Africa/Johannesburg';
       dependencyIds: string[];
       payload: unknown;
+      actorMembershipId?: string;
     }) {
       return {
+        ...(op.operationType === 'expense.record' && op.actorMembershipId
+          ? { actorMembershipId: op.actorMembershipId }
+          : {}),
         envelopeVersion: op.envelopeVersion,
         operationId: op.operationId,
         operationType: op.operationType,
@@ -317,13 +355,14 @@ integration('local Supabase worker pull/rebase integration', () => {
     // Server acceptance and the RPC pull are real; this wrapper deliberately omits movement
     // proof once to exercise the accepted-unobserved client projection branch.
     const omitSaleMovement = {
+      contractVersion: 2 as const,
       readSnapshot: async (
         id: string,
         sessions: readonly string[],
         operations: readonly string[],
         products: readonly string[],
       ) => {
-        const { data, error } = await workerClient.rpc('worker_sync_snapshot', {
+        const { data, error } = await workerClient.rpc('worker_sync_snapshot_v2', {
           p_shop_id: id,
           p_relevant_session_ids: [...sessions],
           p_relevant_operation_ids: [...operations],
@@ -375,7 +414,7 @@ integration('local Supabase worker pull/rebase integration', () => {
     const expense = await queue('expense.record', {
       expenseId: randomUUID(),
       categoryCode: 'supplies',
-      description: 'Offline till expense',
+      description: 'Supplies',
       amountCents: '125',
       paymentSource: 'till_cash',
     });
@@ -501,6 +540,7 @@ integration('local Supabase worker pull/rebase integration', () => {
       [revokedResult.state, revokedResult.code],
       ['needs_attention', 'actor_membership_revoked'],
     );
+    await bindLocalIdentity(owner);
     const unresolved = await refreshAndRebase(db, ownerPullSource, shopId);
     assert.equal(unresolved.inventory.quantitiesThousandths[productId], '-5000');
     assert.equal(unresolved.cash.projectedCurrentCashCents, null);

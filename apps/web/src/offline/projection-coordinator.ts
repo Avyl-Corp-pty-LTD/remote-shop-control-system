@@ -20,10 +20,12 @@ import type {
 import type { ShopLocalDatabase } from '../data/local/database';
 import { getSnapshot, putSnapshot } from '../data/local/outbox-repository';
 import { authContextSchema } from '../data/local/auth-context';
+import { accountBindingSchema } from '../data/local/account-binding';
 import {
+  parseWorkerPullSnapshotByVersion,
   pullWorkerSnapshot,
+  snapshotContractVersion,
   WORKER_PULL_AUTH_TIMEOUT_MS,
-  workerPullSnapshotSchema,
   WorkerPullError,
 } from '../data/remote/sync-pull';
 import type {
@@ -123,6 +125,7 @@ async function acquirePullLease(
       if (
         !auth.success ||
         auth.data.status !== 'authenticated' ||
+        auth.data.logoutIntent !== 'none' ||
         auth.data.userId !== expectedIdentity.userId ||
         auth.data.generation !== expectedIdentity.generation
       )
@@ -341,6 +344,26 @@ export async function refreshAndRebase(
   } catch {
     throw new RefreshRebaseError('malformed_remote_data');
   }
+  let pullIdentity = startupIdentity;
+  if (!pullIdentity) {
+    const [rawAuth, rawBinding] = await Promise.all([
+      db.authContexts.get('current'),
+      db.accountBindings.get('current'),
+    ]);
+    const auth = authContextSchema.safeParse(rawAuth);
+    const binding = accountBindingSchema.safeParse(rawBinding);
+    if (
+      !auth.success ||
+      auth.data.status !== 'authenticated' ||
+      auth.data.logoutIntent !== 'none' ||
+      !binding.success ||
+      binding.data.status !== 'active' ||
+      binding.data.userId !== auth.data.userId ||
+      binding.data.shopId !== shopId
+    )
+      throw new RefreshRebaseError('authorization_denied');
+    pullIdentity = { userId: auth.data.userId!, generation: auth.data.generation };
+  }
   let authorization: WorkerPullAuthorization | undefined;
   if (source.resolveAuthorization) {
     let resolved: WorkerPullAuthorization | null;
@@ -356,7 +379,7 @@ export async function refreshAndRebase(
     if (!resolved?.accessToken) throw new RefreshRebaseError('auth_unavailable');
     try {
       const actorId = canonicalizeUuid(resolved.actorId, 'pullAuthorization.actorId');
-      if (startupIdentity && actorId !== canonicalizeUuid(startupIdentity.userId, 'userId'))
+      if (actorId !== canonicalizeUuid(pullIdentity.userId, 'userId'))
         throw new RefreshRebaseError('authorization_denied');
       authorization = { actorId, accessToken: resolved.accessToken };
     } catch (error) {
@@ -364,20 +387,21 @@ export async function refreshAndRebase(
       throw new RefreshRebaseError('auth_unavailable');
     }
   }
-  if (startupIdentity) {
+  if (pullIdentity) {
     const auth = authContextSchema.safeParse(await db.authContexts.get('current'));
     if (
       !auth.success ||
       auth.data.status !== 'authenticated' ||
-      auth.data.userId !== startupIdentity.userId ||
-      auth.data.generation !== startupIdentity.generation
+      auth.data.logoutIntent !== 'none' ||
+      auth.data.userId !== pullIdentity.userId ||
+      auth.data.generation !== pullIdentity.generation
     )
       throw new RefreshRebaseError('authorization_denied');
   }
   const priorRecord = await getSnapshot(db, shopId, 'worker_projection');
   let prior: WorkerPullSnapshot | null = null;
   try {
-    prior = priorRecord ? workerPullSnapshotSchema.parse(priorRecord.payload) : null;
+    prior = priorRecord ? parseWorkerPullSnapshotByVersion(priorRecord.payload).snapshot : null;
   } catch {
     // A worker projection snapshot is derived cache data. Keep the bad row until
     // the authenticated pull/rebase transaction can replace it atomically.
@@ -400,7 +424,7 @@ export async function refreshAndRebase(
     throw new RefreshRebaseError('projection_scope_exceeded');
   }
   const now = coordination.now ?? Date.now;
-  const pullLease = await acquirePullLease(db, shopId, coordination, startupIdentity);
+  const pullLease = await acquirePullLease(db, shopId, coordination, pullIdentity);
   if (!pullLease) throw new RefreshRebaseError('coordinated_elsewhere');
   let snapshot: WorkerPullSnapshot;
   try {
@@ -429,24 +453,42 @@ export async function refreshAndRebase(
   try {
     const committed = await db.transaction(
       'rw',
-      startupIdentity
+      pullIdentity
         ? [
             db.outbox,
             db.operationResults,
             db.snapshots,
             db.sessions,
+            db.catalogueProducts,
             db.authContexts,
+            db.accountBindings,
             db.syncMetadata,
           ]
-        : [db.outbox, db.operationResults, db.snapshots, db.sessions, db.syncMetadata],
+        : [
+            db.outbox,
+            db.operationResults,
+            db.snapshots,
+            db.sessions,
+            db.catalogueProducts,
+            db.syncMetadata,
+          ],
       async () => {
-        if (startupIdentity) {
+        if (pullIdentity) {
           const auth = authContextSchema.safeParse(await db.authContexts.get('current'));
           if (
             !auth.success ||
             auth.data.status !== 'authenticated' ||
-            auth.data.userId !== startupIdentity.userId ||
-            auth.data.generation !== startupIdentity.generation
+            auth.data.logoutIntent !== 'none' ||
+            auth.data.userId !== pullIdentity.userId ||
+            auth.data.generation !== pullIdentity.generation
+          )
+            throw new RefreshRebaseError('authorization_denied');
+          const binding = accountBindingSchema.safeParse(await db.accountBindings.get('current'));
+          if (
+            !binding.success ||
+            binding.data.status !== 'active' ||
+            binding.data.userId !== pullIdentity.userId ||
+            binding.data.shopId !== shopId
           )
             throw new RefreshRebaseError('authorization_denied');
         }
@@ -517,7 +559,40 @@ export async function refreshAndRebase(
           resourceType: 'worker_projection',
           payload: snapshot,
           fetchedAt: snapshot.fetchedAt,
+          contractVersion: snapshotContractVersion(snapshot),
         });
+        if (pullIdentity) {
+          const binding = accountBindingSchema.safeParse(await db.accountBindings.get('current'));
+          if (!binding.success) throw new RefreshRebaseError('authorization_denied');
+          await db.syncMetadata.put({
+            id: `snapshot_identity:${shopId}:worker_projection`,
+            shopId,
+            updatedAt: snapshot.fetchedAt,
+            value: {
+              userId: pullIdentity.userId,
+              generation: pullIdentity.generation,
+              role: binding.data.role,
+              membershipId: binding.data.membershipId,
+            },
+          });
+        }
+        const catalogueRows = snapshot.catalogue.map((item) => ({
+          id: item.productId,
+          shopId,
+          name: item.name,
+          kind: item.kind,
+          unitCode: item.unitCode,
+          unitMaxDecimals: item.unitMaxDecimals,
+          pricingMode: item.pricingMode,
+          isActive: item.isActive,
+          priceId: item.priceId,
+          priceCents: item.priceCents,
+          priceEffectiveFrom: item.priceEffectiveFrom,
+          updatedAt: snapshot.fetchedAt,
+          fetchedAt: snapshot.fetchedAt,
+        }));
+        await db.catalogueProducts.where('shopId').equals(shopId).delete();
+        await db.catalogueProducts.bulkPut(catalogueRows);
         const cachedSessions = await db.sessions.where('shopId').equals(shopId).toArray();
         const activeReturned = new Set(snapshot.sessions.map((session) => session.id));
         for (const session of cachedSessions) {
@@ -545,7 +620,18 @@ export async function refreshAndRebase(
         return result;
       },
     );
+    if (pullIdentity) {
+      const current = authContextSchema.safeParse(await db.authContexts.get('current'));
+      if (
+        !current.success ||
+        current.data.logoutIntent !== 'none' ||
+        current.data.userId !== pullIdentity.userId ||
+        current.data.generation !== pullIdentity.generation
+      )
+        throw new RefreshRebaseError('authorization_denied');
+    }
     publishCoordinationEvent({ event: 'PROJECTION_CHANGED', shopId });
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('avyl:projection-changed'));
     return committed;
   } catch (error) {
     await releasePullLease(db, shopId, pullLease);
@@ -562,6 +648,46 @@ export async function loadWorkerSnapshot(
   rawShopId: string,
 ): Promise<WorkerPullSnapshot | null> {
   const shopId = canonicalizeUuid(rawShopId, 'shopId');
+  const [auth, binding, identity] = await Promise.all([
+    db.authContexts.get('current'),
+    db.accountBindings.get('current'),
+    db.syncMetadata.get(`snapshot_identity:${shopId}:worker_projection`),
+  ]);
+  const parsedAuth = authContextSchema.safeParse(auth);
+  const parsedBinding = accountBindingSchema.safeParse(binding);
+  const provenance = identity?.value as
+    | { userId?: unknown; generation?: unknown; role?: unknown; membershipId?: unknown }
+    | undefined;
+  if (
+    !parsedAuth.success ||
+    parsedAuth.data.status !== 'authenticated' ||
+    parsedAuth.data.logoutIntent !== 'none' ||
+    !parsedBinding.success ||
+    parsedBinding.data.status !== 'active' ||
+    parsedBinding.data.userId !== parsedAuth.data.userId ||
+    parsedBinding.data.shopId !== shopId ||
+    provenance?.userId !== parsedAuth.data.userId ||
+    provenance.generation !== parsedAuth.data.generation ||
+    provenance.role !== parsedBinding.data.role ||
+    provenance.membershipId !== parsedBinding.data.membershipId
+  )
+    return null;
   const record = await getSnapshot(db, shopId, 'worker_projection');
-  return record ? workerPullSnapshotSchema.parse(record.payload) : null;
+  return record ? parseWorkerPullSnapshotByVersion(record.payload).snapshot : null;
+}
+
+/**
+ * Reads the cached canonical projection and reapplies the current sanitized local
+ * physical operations. This is a read-only display path; it never exposes outbox
+ * payloads or creates a second projection policy.
+ */
+export async function loadWorkerOperationalProjection(
+  db: ShopLocalDatabase,
+  rawShopId: string,
+): Promise<RefreshRebaseResult | null> {
+  const shopId = canonicalizeUuid(rawShopId, 'shopId');
+  const snapshot = await loadWorkerSnapshot(db, shopId);
+  if (!snapshot) return null;
+  const local = await capture(db, shopId);
+  return rebase(snapshot, relevance(local.operations, snapshot));
 }

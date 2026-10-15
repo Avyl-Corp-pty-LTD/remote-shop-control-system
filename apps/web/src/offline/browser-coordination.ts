@@ -21,6 +21,7 @@ export type CoordinationEventType =
   | 'SYNC_COMPLETED'
   | 'PROJECTION_CHANGED'
   | 'REFRESH_REQUESTED'
+  | 'CREDIT_RECOVERY_CHANGED'
   | 'APP_UPDATE_REQUIRED';
 
 export interface CoordinationMessage {
@@ -104,6 +105,7 @@ function isCoordinationEvent(value: unknown): value is CoordinationMessage {
     'SYNC_COMPLETED',
     'PROJECTION_CHANGED',
     'REFRESH_REQUESTED',
+    'CREDIT_RECOVERY_CHANGED',
     'APP_UPDATE_REQUIRED',
   ];
   const validOpaqueId = (candidate: unknown) =>

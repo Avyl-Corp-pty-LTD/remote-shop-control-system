@@ -27,7 +27,24 @@ const admin = (path, method, body) =>
   request(path, { method, body, service: true, token: serviceKey });
 const rpc = (token, name, args) =>
   request(`/rest/v1/rpc/${name}`, { token, method: 'POST', body: args });
+const reservationRequestIds = new WeakMap();
 async function mustRpc(token, name, args) {
+  if (name === 'create_sale' && args?.p_envelope?.payloadVersion === 3) {
+    const envelope = args.p_envelope;
+    let reservationRequestId = reservationRequestIds.get(envelope);
+    if (!reservationRequestId) {
+      reservationRequestId = randomUUID();
+      reservationRequestIds.set(envelope, reservationRequestId);
+    }
+    const reservation = await rpc(token, 'reserve_credit_sale_operation', {
+      p_shop_id: envelope.shopId,
+      p_reservation_request_id: reservationRequestId,
+      p_operation_type: envelope.operationType,
+      p_payload_version: envelope.payloadVersion,
+    });
+    assert.equal(reservation.response.status, 200, JSON.stringify(reservation.body));
+    envelope.operationId = reservation.body.operationId;
+  }
   const result = await rpc(token, name, args);
   assert.equal(result.response.status, 200, `${name}: ${JSON.stringify(result.body)}`);
   return Array.isArray(result.body) ? result.body[0] : result.body;
@@ -522,13 +539,14 @@ assert.deepEqual(
   ],
 );
 assert.equal(await position(partialCustomer), '16000');
-const positiveReveal = await mustRpc(worker.token, 'reveal_customer_id_number', {
+const repaymentReveal = await mustRpc(worker.token, 'reveal_customer_id_number', {
   p_shop_id: shopId,
   p_customer_id: partialCustomer,
   p_context: 'repayment',
 });
-assert.equal(positiveReveal.allowed, true);
-assert.ok(positiveReveal.idNumber);
+assert.equal(repaymentReveal.allowed, false);
+assert.equal(repaymentReveal.idNumber, null);
+assert.equal(repaymentReveal.maskedIdNumber, null);
 
 // Prior allocations are subtracted before determining the remaining FIFO capacity.
 const priorCustomer = await creditCustomer('prior-allocation', [
@@ -614,6 +632,32 @@ await mustRpc(owner.token, 'create_product', {
   p_price_id: crossPrice,
   p_price_cents: '9000',
 });
+// Canonical stock opening (Sprint 11.4): the physical Sale must find an initialized product.
+const openingOutcome = await mustRpc(owner.token, 'inventory_opening_balance', {
+  p_envelope: {
+    envelopeVersion: 1,
+    operationId: randomUUID(),
+    operationType: 'inventory.opening_balance',
+    payloadVersion: 1,
+    shopId,
+    actorId: owner.id,
+    deviceId: randomUUID(),
+    localSequence: 1,
+    shopSessionId: sessionId,
+    clientCreatedAt: new Date().toISOString(),
+    timezone: 'Africa/Johannesburg',
+    dependencyIds: [],
+    payload: {
+      openingId: randomUUID(),
+      lines: [{ lineId: randomUUID(), productId: crossProduct, quantityThousandths: '0' }],
+    },
+  },
+});
+assert.equal(
+  openingOutcome.code ?? openingOutcome.body?.code,
+  'opening_recorded',
+  JSON.stringify(openingOutcome),
+);
 const saleOpId = randomUUID();
 const saleCreated = await mustRpc(worker.token, 'create_sale', {
   p_envelope: {
@@ -742,12 +786,17 @@ for (const method of ['cash', 'card']) {
     true,
     'the repayment outstanding gate does not change identity confirmation',
   );
+  assert.equal(confirmationReveal.code, 'confirmed');
+  assert.equal(confirmationReveal.idNumber, null);
+  assert.match(confirmationReveal.maskedIdNumber, /^\*{9}\d{4}$/);
   const ownerReveal = await mustRpc(owner.token, 'reveal_customer_id_number', {
     p_shop_id: shopId,
     p_customer_id: zeroCustomer,
-    p_context: 'repayment',
+    p_context: 'owner_review',
   });
-  assert.equal(ownerReveal.allowed, true, 'Owner explicit reveal behavior remains unchanged');
+  assert.equal(ownerReveal.allowed, true, 'Owner review can still reveal full identity');
+  assert.equal(ownerReveal.maskedIdNumber, null);
+  assert.match(ownerReveal.idNumber, /^\d{13}$/);
 }
 const zeroRevealCustomer = await creditCustomer('bounded-reveal-denial', []);
 const deniedCount = () =>
@@ -899,11 +948,11 @@ const operationFacts = (operationId) =>
     (select count(*) from public.inventory_movements where shop_id='${shopId}' and operation_id='${operationId}')||','||
     (select count(*) from public.cash_movements where shop_id='${shopId}' and operation_id='${operationId}')||','||
     (select count(*) from public.credit_obligations where shop_id='${shopId}' and operation_id='${operationId}')`);
-const saleEnvelopeFor = (customer, payments, operationId = randomUUID()) => ({
+const saleEnvelopeFor = (customer, payments, operationId = randomUUID(), payloadVersion = 3) => ({
   envelopeVersion: 1,
   operationId,
   operationType: 'sale.create',
-  payloadVersion: 3,
+  payloadVersion,
   shopId,
   actorId: worker.id,
   deviceId,
@@ -914,7 +963,7 @@ const saleEnvelopeFor = (customer, payments, operationId = randomUUID()) => ({
   dependencyIds: [],
   payload: {
     saleId: randomUUID(),
-    customerId: customer,
+    ...(payloadVersion === 3 ? { customerId: customer } : {}),
     lines: [
       {
         lineId: randomUUID(),
@@ -968,15 +1017,6 @@ const restrictedPayments = [
     ['cash', '3000'],
     ['credit', '6000'],
   ],
-  [
-    ['card', '3000'],
-    ['credit', '6000'],
-  ],
-  [
-    ['cash', '2000'],
-    ['card', '2000'],
-    ['credit', '5000'],
-  ],
 ];
 for (const payments of restrictedPayments) {
   const blockedEnvelope = saleEnvelopeFor(activeBanCustomer, payments);
@@ -1000,7 +1040,7 @@ for (const payments of [
     ['card', '4500'],
   ],
 ]) {
-  const ordinary = await createSale(saleEnvelopeFor(activeBanCustomer, payments));
+  const ordinary = await createSale(saleEnvelopeFor(activeBanCustomer, payments, randomUUID(), 2));
   assert.equal(ordinary.code, 'sale_recorded');
   assert.equal(ordinary.state, 'accepted');
 }

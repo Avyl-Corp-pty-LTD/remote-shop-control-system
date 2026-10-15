@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { OperationEnvelopeV1 } from '@avyl/sync-contracts';
+import { isOfflineEligibleOperation, type OperationEnvelopeV1 } from '@avyl/sync-contracts';
 import {
+  createOnlineCreditSaleTransport,
   createOperationTransport,
   OPERATION_RPC_TIMEOUT_MS,
   type OperationRpcPort,
@@ -105,6 +106,49 @@ describe('operation transport adapter', () => {
       kind: 'unsupported',
     });
     expect(fake.calls).toHaveLength(0);
+  });
+
+  it('sends credit v3 only through the online credit route and keeps it out of offline sync', async () => {
+    const base = envelope();
+    const credit = {
+      ...base,
+      payloadVersion: 3,
+      payload: {
+        saleId: '61000000-0000-4000-8000-000000000002',
+        customerId: '6b000000-0000-4000-8000-000000000001',
+        lines: [
+          {
+            lineId: '62000000-0000-4000-8000-000000000002',
+            productId: '63000000-0000-4000-8000-000000000001',
+            pricingMode: 'fixed',
+            quantityThousandths: '1000',
+            priceId: '64000000-0000-4000-8000-000000000001',
+            expectedLineTotalCents: '1200',
+          },
+        ],
+        payments: [
+          {
+            paymentId: '6a000000-0000-4000-8000-000000000002',
+            method: 'credit',
+            amountCents: '1200',
+          },
+        ],
+      },
+    } as OperationEnvelopeV1;
+    expect(isOfflineEligibleOperation(credit)).toBe(false);
+
+    const blocked = port();
+    expect(await submit(createOperationTransport(blocked.value), credit)).toEqual({
+      kind: 'unsupported',
+    });
+    expect(blocked.calls).toHaveLength(0);
+
+    const direct = port();
+    expect(await submit(createOnlineCreditSaleTransport(direct.value), credit)).toMatchObject({
+      kind: 'outcome',
+      outcome: { state: 'accepted' },
+    });
+    expect(direct.calls).toEqual([{ rpcName: 'create_sale', envelope: credit }]);
   });
 
   it('classifies a real-shaped PostgREST 401 without refreshing under the operation lease', async () => {

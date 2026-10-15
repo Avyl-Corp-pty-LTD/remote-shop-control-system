@@ -175,27 +175,33 @@ function envelope(type, payload) {
     payload,
   };
 }
-function sale(customerId) {
-  return rpc(worker.token, 'create_sale', {
-    p_envelope: {
-      ...envelope('sale.create', {}),
-      payloadVersion: 3,
-      payload: {
-        saleId: randomUUID(),
-        customerId,
-        lines: [
-          {
-            lineId: randomUUID(),
-            productId,
-            pricingMode: 'entered_at_sale',
-            quantityThousandths: '1000',
-            unitPriceCents: '1000',
-          },
-        ],
-        payments: [{ paymentId: randomUUID(), method: 'credit', amountCents: '1000' }],
-      },
+async function sale(customerId) {
+  const operation = {
+    ...envelope('sale.create', {}),
+    payloadVersion: 3,
+    payload: {
+      saleId: randomUUID(),
+      customerId,
+      lines: [
+        {
+          lineId: randomUUID(),
+          productId,
+          pricingMode: 'entered_at_sale',
+          quantityThousandths: '1000',
+          unitPriceCents: '1000',
+        },
+      ],
+      payments: [{ paymentId: randomUUID(), method: 'credit', amountCents: '1000' }],
     },
+  };
+  const reservation = await rpc(worker.token, 'reserve_credit_sale_operation', {
+    p_shop_id: shopId,
+    p_reservation_request_id: randomUUID(),
+    p_operation_type: operation.operationType,
+    p_payload_version: operation.payloadVersion,
   });
+  operation.operationId = reservation.operationId;
+  return rpc(worker.token, 'create_sale', { p_envelope: operation });
 }
 function repayment(customerId, amount) {
   return rpc(worker.token, 'record_credit_repayment', {

@@ -12,3 +12,4 @@ test-results/
 .vite/
 .supabase/
 supabase/.temp/
+docs/reference/

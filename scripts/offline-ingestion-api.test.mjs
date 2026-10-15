@@ -74,6 +74,9 @@ async function newUser(label) {
   assert.equal(login.response.status, 200, login.raw);
   return { id: created.body.id, token: login.body.access_token };
 }
+// Sprint 11.3: expense.record v2 carries the actor's CURRENT membership id; a revoked
+// actor carries none (the preservation path handles it as before).
+const currentMembership = new Map();
 async function member(shop, user, role) {
   const made = await admin('/rest/v1/shop_memberships', 'POST', {
     shop_id: shop,
@@ -81,6 +84,7 @@ async function member(shop, user, role) {
     role,
   });
   assert.equal(made.response.status, 201, made.raw);
+  currentMembership.set(`${shop}:${user.id}`, made.body[0].id);
   return made.body[0].id;
 }
 async function revoke(shop, user) {
@@ -91,6 +95,7 @@ async function revoke(shop, user) {
   );
   assert.equal(result.response.status, 200, result.raw);
   assert.equal(result.body.length, 1);
+  currentMembership.delete(`${shop}:${user.id}`);
 }
 
 // Every domain fact table a typed writer can touch, scoped to one shop.
@@ -223,6 +228,28 @@ await ok(owner.token, 'create_product', {
   p_price_id: priceId,
   p_price_cents: 1200,
 });
+// Canonical stock opening (Sprint 11.4): physical Sales require it; zero keeps balances unchanged.
+const openingBody = await ok(owner.token, 'inventory_opening_balance', {
+  p_envelope: {
+    envelopeVersion: 1,
+    operationId: randomUUID(),
+    operationType: 'inventory.opening_balance',
+    payloadVersion: 1,
+    shopId: shopA,
+    actorId: owner.id,
+    deviceId: randomUUID(),
+    localSequence: 1,
+    shopSessionId: sessionA,
+    clientCreatedAt: new Date().toISOString(),
+    timezone: 'Africa/Johannesburg',
+    dependencyIds: [],
+    payload: {
+      openingId: randomUUID(),
+      lines: [{ lineId: randomUUID(), productId: productId, quantityThousandths: '0' }],
+    },
+  },
+});
+assert.equal(openingBody.code, 'opening_recorded', JSON.stringify(openingBody));
 
 const sharedDevice = randomUUID();
 const unenrolledDevice = randomUUID();
@@ -243,6 +270,14 @@ function envelope(operationType, payload, options = {}) {
     timezone: 'Africa/Johannesburg',
     dependencyIds: options.dependencyIds ?? [],
     payload,
+    ...(operationType === 'expense.record' &&
+    currentMembership.has(`${options.shop ?? shopA}:${options.actor ?? worker.id}`)
+      ? {
+          actorMembershipId: currentMembership.get(
+            `${options.shop ?? shopA}:${options.actor ?? worker.id}`,
+          ),
+        }
+      : {}),
   };
 }
 const sale = (method = 'cash') => ({
@@ -263,10 +298,11 @@ const sale = (method = 'cash') => ({
       : { paymentId: randomUUID(), method: 'cash', amountCents: '1200' },
   ],
 });
-const expense = (overrides = {}) => ({
+// Canonical Worker v2 expense. A free-text description becomes an Other note.
+const expense = ({ description, ...overrides } = {}) => ({
   expenseId: randomUUID(),
-  categoryCode: 'supplies',
-  description: 'Cleaning supplies',
+  categoryCode: description === undefined ? 'supplies' : 'other',
+  description: description === undefined ? 'Supplies' : `Other: ${description}`,
   amountCents: '500',
   paymentSource: 'till_cash',
   ...overrides,
@@ -338,7 +374,16 @@ const serviceEnroll = await request('/rest/v1/rpc/register_device_actor', {
   body: { p_shop_id: shopA, p_device_id: randomUUID() },
 });
 assert.notEqual(serviceEnroll.response.status, 200, 'service_role has no enrollment RPC path');
-assert.equal(kernel(shopA).enrollments, 2, 'two actors enrolled on the shared device');
+// Count the shared device only: the Sprint 11.4 opening fixture uses its own device.
+assert.equal(
+  Number(
+    sql(
+      `select count(*) from public.device_actors where shop_id=${q(shopA)} and device_id=${q(sharedDevice)}`,
+    ).trim(),
+  ),
+  2,
+  'two actors enrolled on the shared device',
+);
 
 // ---------------------------------------------------------------------------
 // A. Active member + ACTIVE session + cash sale -> accepted
@@ -374,7 +419,11 @@ assert.deepEqual(
 const nonTill = await ok(worker.token, 'expense_record', {
   p_envelope: envelope('expense.record', expense({ paymentSource: 'non_till' })),
 });
-assert.equal(nonTill.code, 'expense_recorded');
+assert.deepEqual(
+  [nonTill.state, nonTill.code],
+  ['rejected', 'not_authorized'],
+  'Sprint 11.3: a Worker v2 non_till expense is denied by the server',
+);
 
 // Cross-actor operation-ID reuse returns only a stable conflict disposition.
 // Neither actor can read the other actor's canonical result or payload.
@@ -628,15 +677,26 @@ assert.deepEqual(
   'J: offline-eligible expense requires the original session to still be ACTIVE',
 );
 zero(shopA, before, 'B/J late sale and expense');
-const onlineClosingExpense = await ok(worker.token, 'expense_record', {
+const workerClosingExpense = await ok(worker.token, 'expense_record', {
   p_envelope: envelope('expense.record', expense({ paymentSource: 'non_till' }), {
     payloadVersion: 1,
+  }),
+});
+assert.deepEqual(
+  [workerClosingExpense.state, workerClosingExpense.code],
+  ['rejected', 'not_authorized'],
+  'Sprint 11.3: Worker expense v1 is denied even on a CLOSING session',
+);
+const onlineClosingExpense = await ok(owner.token, 'expense_record', {
+  p_envelope: envelope('expense.record', expense({ paymentSource: 'non_till' }), {
+    payloadVersion: 1,
+    actor: owner.id,
   }),
 });
 assert.equal(
   onlineClosingExpense.code,
   'expense_recorded',
-  'online expense v1 keeps its existing CLOSING acceptance',
+  'Owner online expense v1 keeps its existing CLOSING acceptance',
 );
 await ok(owner.token, 'resume_shop_trading', { p_session_id: sessionA });
 

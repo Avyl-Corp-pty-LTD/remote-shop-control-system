@@ -38,10 +38,15 @@ create or replace function private.cash_local_transition_hold() returns trigger
 language plpgsql security definer set search_path='' as $function$
 declare hold_kind text:=current_setting('avyl.cash_transition_hold',true);
 begin
+ if tg_table_name='shop_session_state_history' and hold_kind='resume' then
+  if new.to_state='active' then perform pg_catalog.pg_advisory_xact_lock(82183201,1); end if;
+  return new;
+ end if;
  if (tg_table_name='expenses' and hold_kind='expense')
     or (tg_table_name='bank_deposits' and hold_kind='deposit')
     or (tg_table_name='cash_counts' and hold_kind='count')
-    or (tg_table_name='cash_movements' and hold_kind='sale') then
+    or (tg_table_name='cash_movements' and hold_kind in ('sale','repayment','emergency'))
+    or (tg_table_name='shop_session_closes' and hold_kind='close') then
    perform pg_catalog.pg_advisory_xact_lock(82183201,1);
  end if;
  return new;
@@ -76,6 +81,10 @@ drop trigger if exists cash_local_transition_hold_count on public.cash_counts;
 create trigger cash_local_transition_hold_count after insert on public.cash_counts for each row execute function private.cash_local_transition_hold();
 drop trigger if exists cash_local_transition_hold_sale on public.cash_movements;
 create trigger cash_local_transition_hold_sale after insert on public.cash_movements for each row execute function private.cash_local_transition_hold();
+drop trigger if exists cash_local_transition_hold_close on public.shop_session_closes;
+create trigger cash_local_transition_hold_close after insert on public.shop_session_closes for each row execute function private.cash_local_transition_hold();
+drop trigger if exists cash_local_transition_hold_resume on public.shop_session_state_history;
+create trigger cash_local_transition_hold_resume after insert on public.shop_session_state_history for each row execute function private.cash_local_transition_hold();
 
 create or replace function public.cash_with_local_fault(p_envelope jsonb,p_fault text)
 returns jsonb language plpgsql security definer set search_path='' as $function$
@@ -106,11 +115,13 @@ create or replace function public.cash_with_session_hold_local(p_envelope jsonb,
 returns jsonb language plpgsql security definer set search_path='' as $function$
 declare op_type text:=p_envelope->>'operationType'; result jsonb;
 begin
- if p_hold_kind not in ('expense','deposit','count','sale')
+ if p_hold_kind not in ('expense','deposit','count','sale','repayment','emergency')
    or (p_hold_kind='expense' and op_type<>'expense.record')
    or (p_hold_kind='deposit' and op_type<>'bank_deposit.record')
    or (p_hold_kind='count' and op_type<>'cash.count')
    or (p_hold_kind='sale' and op_type<>'sale.create')
+   or (p_hold_kind='repayment' and op_type<>'credit.repayment.record')
+   or (p_hold_kind='emergency' and op_type<>'purchase.record_emergency')
    or not exists(select 1 from public.shop_memberships m where m.shop_id=(p_envelope->>'shopId')::uuid and m.user_id=(select auth.uid()) and m.revoked_at is null)
  then raise exception 'invalid local session-transition hold request' using errcode='42501'; end if;
  perform set_config('avyl.cash_transition_hold',p_hold_kind,true);
@@ -119,12 +130,28 @@ begin
   when 'bank_deposit.record' then result:=public.bank_deposit_record(p_envelope);
   when 'cash.count' then result:=public.cash_count(p_envelope);
   when 'sale.create' then result:=public.create_sale(p_envelope);
+  when 'credit.repayment.record' then result:=public.record_credit_repayment(p_envelope);
+  when 'purchase.record_emergency' then result:=public.purchase_record_emergency(p_envelope);
   else raise exception 'unsupported local cash hold operation' using errcode='22023';
  end case;
  return result;
 end $function$;
-revoke all on function private.cash_local_fault(),private.cash_local_deferred_fault(),private.cash_local_transition_hold(),public.cash_with_local_fault(jsonb,text),public.cash_set_policy_with_local_fault(uuid,uuid,text,smallint[]),public.cash_record_float_with_local_fault(uuid,uuid,uuid,text),public.cash_with_session_hold_local(jsonb,text) from public,anon;
-grant execute on function public.cash_with_local_fault(jsonb,text),public.cash_set_policy_with_local_fault(uuid,uuid,text,smallint[]),public.cash_record_float_with_local_fault(uuid,uuid,uuid,text),public.cash_with_session_hold_local(jsonb,text) to authenticated;
+create or replace function public.close_with_session_hold_local(p_session_id uuid,p_attempt integer,p_close_id uuid,p_reason text,p_acknowledged text[])
+returns jsonb language plpgsql security definer set search_path='' as $function$
+begin
+ if not exists(select 1 from public.shop_memberships m join public.shop_sessions s on s.shop_id=m.shop_id where s.id=p_session_id and m.user_id=(select auth.uid()) and m.role='owner' and m.revoked_at is null) then raise exception 'not_authorized' using errcode='42501'; end if;
+ perform set_config('avyl.cash_transition_hold','close',true);
+ return public.close_shop_session_with_exception(p_session_id,p_attempt,p_close_id,p_reason,null,p_acknowledged);
+end $function$;
+create or replace function public.resume_with_session_hold_local(p_session_id uuid)
+returns public.shop_sessions language plpgsql security definer set search_path='' as $function$
+begin
+ if not exists(select 1 from public.shop_memberships m join public.shop_sessions s on s.shop_id=m.shop_id where s.id=p_session_id and m.user_id=(select auth.uid()) and m.role='owner' and m.revoked_at is null) then raise exception 'not_authorized' using errcode='42501'; end if;
+ perform set_config('avyl.cash_transition_hold','resume',true);
+ return public.resume_shop_trading(p_session_id);
+end $function$;
+revoke all on function private.cash_local_fault(),private.cash_local_deferred_fault(),private.cash_local_transition_hold(),public.cash_with_local_fault(jsonb,text),public.cash_set_policy_with_local_fault(uuid,uuid,text,smallint[]),public.cash_record_float_with_local_fault(uuid,uuid,uuid,text),public.cash_with_session_hold_local(jsonb,text),public.close_with_session_hold_local(uuid,integer,uuid,text,text[]),public.resume_with_session_hold_local(uuid) from public,anon;
+grant execute on function public.cash_with_local_fault(jsonb,text),public.cash_set_policy_with_local_fault(uuid,uuid,text,smallint[]),public.cash_record_float_with_local_fault(uuid,uuid,uuid,text),public.cash_with_session_hold_local(jsonb,text),public.close_with_session_hold_local(uuid,integer,uuid,text,text[]),public.resume_with_session_hold_local(uuid) to authenticated;
 
 notify pgrst, 'reload schema';
 

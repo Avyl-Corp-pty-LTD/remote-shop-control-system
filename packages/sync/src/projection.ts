@@ -84,6 +84,12 @@ export interface CashProjection {
   readonly authoritativeCurrentCashCents: string | null;
   readonly currentCashOverlayCents: string;
   readonly projectedCurrentCashCents: string | null;
+  /**
+   * The part of the current overlay that is a synchronized unresolved physical
+   * effect (REJECTED / NEEDS_ATTENTION with no canonical movement) in the active
+   * session. It is already included in the overlay and is never double counted.
+   */
+  readonly currentUnresolvedCashCents: string;
   readonly historicalUnresolvedCashCents: string;
   readonly historicalUnresolvedCashBySession: Readonly<Record<string, string>>;
   readonly unresolvedOperationIds: readonly string[];
@@ -116,6 +122,8 @@ export const OFFLINE_EXPENSE_REJECTED_CODES = [
 ] as const;
 export const OFFLINE_PHYSICAL_NEEDS_ATTENTION_CODES = [
   'session_not_active',
+  'session_unresolved',
+  'amount_out_of_range',
   'actor_membership_revoked',
   'dependency_failed',
   'session_cash_counted',
@@ -504,6 +512,7 @@ export function buildCashProjection(
     base.movementOperationIds.map((id) => canonicalizeUuid(id, 'movementOperationId')),
   );
   let currentOverlay = 0n;
+  let currentUnresolved = 0n;
   let historicalTotal = 0n;
   const historical = new Map<string, bigint>();
   const unresolved = new Set<string>();
@@ -531,13 +540,17 @@ export function buildCashProjection(
       local.observedPhysicalDomains?.includes('cash') === true
     )
       continue;
-    const unresolvedPhysical = resolution === 'unresolved_physical';
+    // A LOCAL_RECOVERY row (for example proof-less provenance) keeps its physical effect and
+    // is unresolved by definition even though the server returned no outcome.
+    const unresolvedPhysical =
+      resolution === 'unresolved_physical' || local.deliveryState === 'LOCAL_RECOVERY';
     const localSession = canonicalizeUuid(
       metadata?.shopSessionId ?? envelope!.shopSessionId,
       'shopSessionId',
     );
     if (sessionId && localSession === sessionId) {
       currentOverlay += effect;
+      if (unresolvedPhysical) currentUnresolved += effect;
     } else {
       historicalTotal += effect;
       historical.set(localSession, (historical.get(localSession) ?? 0n) + effect);
@@ -552,6 +565,7 @@ export function buildCashProjection(
     currentCashOverlayCents: currentOverlay.toString(),
     projectedCurrentCashCents:
       base.expectedCents === null ? null : (BigInt(base.expectedCents) + currentOverlay).toString(),
+    currentUnresolvedCashCents: currentUnresolved.toString(),
     historicalUnresolvedCashCents: historicalTotal.toString(),
     historicalUnresolvedCashBySession: Object.fromEntries(
       [...historical.entries()]

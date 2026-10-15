@@ -13,6 +13,7 @@ const snapshotInputSchema = z
     payload: z.unknown(),
     fetchedAt: z.string().datetime({ offset: true }),
     operationIds: z.array(uuid).max(2048).optional(),
+    contractVersion: z.union([z.literal(1), z.literal(2)]).optional(),
   })
   .strict();
 
@@ -29,5 +30,6 @@ export function parseSnapshotInput(input: unknown): Omit<SnapshotRecord, 'id'> {
     payload: parsed.payload,
     fetchedAt: new Date(parsed.fetchedAt).toISOString(),
     ...(operationIds ? { operationIds } : {}),
+    ...(parsed.contractVersion ? { contractVersion: parsed.contractVersion } : {}),
   };
 }

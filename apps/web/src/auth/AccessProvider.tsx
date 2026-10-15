@@ -1,22 +1,41 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { discardActorPreparedInventoryAttempts } from '../data/local/inventory-attempts';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { Session } from '@supabase/supabase-js';
 import type { MembershipRecord } from '@avyl/domain';
 import { startupCapabilities } from '@avyl/sync';
-import { getSupabaseClient } from '../data/remote/client';
+import { getSupabaseClient, type SupabaseClientState } from '../data/remote/client';
 import { localDatabase, openLocalDatabase } from '../data/local/database';
 import {
   noteLiveAuthIdentity,
   readAuthContext,
   setCurrentAuthContext,
+  beginDurableLogout,
+  completeDurableLogout,
+  beginExplicitSignIn,
+  completeExplicitSignIn,
+  IdentityWriteBlockedError,
 } from '../data/local/auth-context';
 import { coordinateStartup, type StartupResult } from '../startup/startup-coordinator';
 import { AccessContext, type AccessState } from './access-context';
 import { classifySignInError } from './error-classification';
 import {
+  inspectCurrentActorSignOutWork,
+  type SignOutWorkInspection,
+} from '../data/local/sign-out-inspection';
+import {
   createCoalescedRequest,
   createCoordinationChannel,
   getBrowserCapabilities,
+  getRuntimeId,
   setAppUpdateActivationPending,
 } from '../offline/browser-coordination';
 import { createSupabaseOperationTransport } from '../data/remote/operation-transport';
@@ -24,6 +43,11 @@ import { createSupabaseWorkerPullSource } from '../data/remote/sync-pull';
 import { syncUntilBlocked } from '../offline/sync-coordinator';
 import { refreshAndRebase, RefreshRebaseError } from '../offline/projection-coordinator';
 import { classifyLocalStorageError } from '../data/local/storage-errors';
+import { revokeRuntimeOfflineCreation } from '../data/local/runtime-authority';
+import { clearAllSaleDrafts } from '../features/sales/sale-draft-store';
+import { clearAllExpenseDrafts } from '../features/expenses/expense-draft-store';
+import { accountBindingSchema } from '../data/local/account-binding';
+import { observeDeviceClock } from '../data/local/device-clock';
 
 type StartupUiState = Pick<StartupResult, 'state' | 'capabilities' | 'account'> &
   Partial<Pick<StartupResult, 'diagnostic' | 'pullResult'>>;
@@ -112,8 +136,32 @@ function retireLegacySnapshot(userId: string | undefined): void {
   }
 }
 
+async function eraseStoredAuthSessionUnlessAnotherSignInAttemptIsLive(
+  attemptId: string,
+): Promise<void> {
+  let anotherAttemptIsLive: boolean;
+  try {
+    const persisted = await readAuthContext(localDatabase);
+    const attempt = persisted.kind === 'valid' ? persisted.context.signInAttempt : null;
+    anotherAttemptIsLive =
+      attempt !== null &&
+      Date.parse(attempt.expiresAt) > Date.now() &&
+      (attempt.attemptId !== attemptId || attempt.ownerRuntimeId !== getRuntimeId());
+  } catch {
+    // If durable ownership cannot be read, preserve shared auth-js storage. The
+    // logout intent remains the authority gate and startup will fail closed.
+    return;
+  }
+  if (anotherAttemptIsLive) return;
+  try {
+    localStorage.removeItem('avyl-remote-shop-auth-v1');
+  } catch {
+    // Auth state remains durably fenced even when storage cleanup is unavailable.
+  }
+}
+
 export function AccessProvider({ children }: { readonly children: ReactNode }) {
-  const [clientState] = useState(getSupabaseClient);
+  const [clientState, setClientState] = useState<SupabaseClientState | null>(null);
   const queryClient = useQueryClient();
   const [startup, setStartup] = useState<StartupUiState>(() => emptyStartup('BOOTING'));
   const startupRef = useRef(startup);
@@ -128,6 +176,7 @@ export function AccessProvider({ children }: { readonly children: ReactNode }) {
     [],
   );
   const [signOutError, setSignOutError] = useState<string | null>(null);
+  const [identityRevalidationPending, setIdentityRevalidationPending] = useState(false);
   const currentSession = useRef<Session | null>(null);
   const authEventVersion = useRef(0);
   const runId = useRef(0);
@@ -142,6 +191,71 @@ export function AccessProvider({ children }: { readonly children: ReactNode }) {
   const startupRunCount = useRef(0);
   const appUpdateRequiredObserved = useRef(false);
 
+  // Durable logout recovery runs before Supabase Auth is constructed, so auth-js
+  // cannot restore or refresh a session while a logout intent is outstanding.
+  useLayoutEffect(() => {
+    const root = document.getElementById('root');
+    if (identityRevalidationPending) {
+      document.documentElement.dataset.identityRevalidation = 'pending';
+      root?.setAttribute('aria-busy', 'true');
+      root?.setAttribute('aria-hidden', 'true');
+    } else {
+      delete document.documentElement.dataset.identityRevalidation;
+      root?.removeAttribute('aria-busy');
+      root?.removeAttribute('aria-hidden');
+    }
+    return () => {
+      delete document.documentElement.dataset.identityRevalidation;
+      root?.removeAttribute('aria-busy');
+      root?.removeAttribute('aria-hidden');
+    };
+  }, [identityRevalidationPending]);
+
+  useEffect(() => {
+    let active = true;
+    let retry: ReturnType<typeof setTimeout> | null = null;
+    const bootstrap = async () => {
+      try {
+        await openLocalDatabase();
+        const auth = await readAuthContext(localDatabase);
+        if (auth.kind === 'valid' && auth.context.logoutIntent !== 'none') {
+          const liveAttempt =
+            auth.context.signInAttempt !== null &&
+            Date.parse(auth.context.signInAttempt.expiresAt) > Date.now();
+          if (liveAttempt) {
+            if (active) retry = setTimeout(() => void bootstrap(), 1_000);
+            return;
+          }
+          try {
+            localStorage.removeItem('avyl-remote-shop-auth-v1');
+          } catch {
+            if (active) {
+              updateStartup({
+                ...emptyStartup('FATAL_STARTUP_ERROR'),
+                diagnostic: 'storage_unavailable',
+              });
+              return;
+            }
+          }
+          await completeDurableLogout(localDatabase);
+        }
+        if (active) setClientState(getSupabaseClient());
+      } catch (error) {
+        if (!active) return;
+        const storageCode = classifyLocalStorageError(error);
+        updateStartup({
+          ...emptyStartup('FATAL_STARTUP_ERROR'),
+          diagnostic: storageCode ?? 'local_state_incompatible',
+        });
+      }
+    };
+    void bootstrap();
+    return () => {
+      active = false;
+      if (retry !== null) clearTimeout(retry);
+    };
+  }, [updateStartup]);
+
   const runStartup = useCallback(
     (isActive: () => boolean = () => true, resumeCoordinatedPull = false): Promise<void> => {
       startupRunCount.current++;
@@ -150,7 +264,7 @@ export function AccessProvider({ children }: { readonly children: ReactNode }) {
         clearTimeout(startupRetryTimer.current);
         startupRetryTimer.current = null;
       }
-      if (clientState.kind !== 'ready') {
+      if (!clientState || clientState.kind !== 'ready') {
         updateStartup(emptyStartup('FATAL_STARTUP_ERROR'));
         return Promise.resolve();
       }
@@ -161,6 +275,7 @@ export function AccessProvider({ children }: { readonly children: ReactNode }) {
         do {
           rerunRequested.current = false;
           const id = ++runId.current;
+          const previousAccount = startupRef.current.account;
           updateStartup((current) => {
             const interimState =
               current.state === 'BOOTING' || current.state === 'FATAL_STARTUP_ERROR'
@@ -184,6 +299,20 @@ export function AccessProvider({ children }: { readonly children: ReactNode }) {
           if (id === runId.current && isActive()) {
             currentSession.current = result.session;
             retireLegacySnapshot(result.session?.user.id);
+            const nextAccount = result.account;
+            if (
+              previousAccount &&
+              nextAccount &&
+              (previousAccount.userId !== nextAccount.userId ||
+                previousAccount.shopId !== nextAccount.shopId ||
+                previousAccount.membershipId !== nextAccount.membershipId ||
+                previousAccount.role !== nextAccount.role ||
+                previousAccount.authGeneration !== nextAccount.authGeneration)
+            ) {
+              queryClient.clear();
+              clearAllSaleDrafts();
+              clearAllExpenseDrafts();
+            }
             const nextStartup: StartupUiState = {
               state: result.state,
               capabilities: result.capabilities,
@@ -219,7 +348,7 @@ export function AccessProvider({ children }: { readonly children: ReactNode }) {
       startupFlight.current = flight;
       return flight;
     },
-    [clientState, updateStartup],
+    [clientState, queryClient, updateStartup],
   );
 
   useEffect(() => {
@@ -234,7 +363,7 @@ export function AccessProvider({ children }: { readonly children: ReactNode }) {
     // E2E exercises the production lifecycle/coalescer boundary without making
     // external network services part of the browser harness.
     if (import.meta.env.VITE_AVYL_E2E === 'true') return;
-    if (clientState.kind !== 'ready') return;
+    if (!clientState || clientState.kind !== 'ready') return;
     const current = startupRef.current;
     const account = current.account;
     if (
@@ -320,16 +449,15 @@ export function AccessProvider({ children }: { readonly children: ReactNode }) {
   }, [clientState, queryClient, runStartup, updateStartup]);
 
   useEffect(() => {
-    if (clientState.kind !== 'ready') return;
+    if (!clientState || clientState.kind !== 'ready') return;
     let alive = true;
     const { data: listener } = clientState.client.auth.onAuthStateChange((event, session) => {
       if (!alive || event === 'INITIAL_SESSION' || appUpdateRequiredObserved.current) return;
       const eventVersion = ++authEventVersion.current;
       const startupWasActive = startupFlight.current !== null;
+      const priorStartup = startupRef.current;
       const priorUser = currentSession.current?.user.id;
       const nextUser = session?.user.id;
-      noteLiveAuthIdentity(nextUser ?? null);
-      currentSession.current = session;
       const identityChanged = (priorUser ?? null) !== (nextUser ?? null);
       if (identityChanged) {
         runId.current++;
@@ -340,15 +468,117 @@ export function AccessProvider({ children }: { readonly children: ReactNode }) {
         try {
           await openLocalDatabase();
           if (!alive || eventVersion !== authEventVersion.current) return;
+          if (!session) {
+            const [persisted, latestSession] = await Promise.all([
+              readAuthContext(localDatabase),
+              clientState.client.auth.getSession(),
+            ]);
+            if (
+              persisted.kind === 'valid' &&
+              persisted.context.logoutIntent === 'none' &&
+              persisted.context.status === 'authenticated' &&
+              latestSession.data.session?.user.id === persisted.context.userId
+            ) {
+              const restored = latestSession.data.session;
+              noteLiveAuthIdentity(restored.user.id);
+              currentSession.current = restored;
+              if (priorUser !== restored.user.id) {
+                revokeRuntimeOfflineCreation();
+                queryClient.clear();
+                clearAllSaleDrafts();
+                clearAllExpenseDrafts();
+                if (!manualE2EStartup()) await runStartup(() => alive);
+              } else updateStartup(priorStartup);
+              return;
+            }
+            if (
+              persisted.kind === 'valid' &&
+              persisted.context.logoutIntent === 'none' &&
+              persisted.context.status === 'authenticated' &&
+              latestSession.data.session &&
+              latestSession.data.session.user.id !== persisted.context.userId
+            ) {
+              revokeRuntimeOfflineCreation();
+              currentSession.current = null;
+              queryClient.clear();
+              clearAllSaleDrafts();
+              clearAllExpenseDrafts();
+              try {
+                localStorage.removeItem('avyl-remote-shop-auth-v1');
+              } catch {
+                // The durable actor marker still prevents mismatched-session adoption.
+              }
+              updateStartup(emptyStartup('ACCOUNT_CHANGED'));
+              return;
+            }
+            const expectedIdentity =
+              persisted.kind === 'valid' &&
+              persisted.context.status === 'authenticated' &&
+              persisted.context.userId
+                ? {
+                    userId: persisted.context.userId,
+                    generation: persisted.context.generation,
+                  }
+                : undefined;
+            const logout = expectedIdentity
+              ? await beginDurableLogout(localDatabase, new Date().toISOString(), expectedIdentity)
+              : await beginDurableLogout(localDatabase, new Date().toISOString());
+            if (!logout) return;
+            revokeRuntimeOfflineCreation();
+            currentSession.current = null;
+            queryClient.clear();
+            clearAllSaleDrafts();
+            clearAllExpenseDrafts();
+            await completeDurableLogout(localDatabase);
+            updateStartup(emptyStartup('SIGNED_OUT'));
+            return;
+          }
           await setCurrentAuthContext(localDatabase, nextUser ?? null, new Date().toISOString());
           if (!alive || eventVersion !== authEventVersion.current) return;
+          noteLiveAuthIdentity(nextUser ?? null);
+          currentSession.current = session;
           if (identityChanged)
             updateStartup(emptyStartup(session ? 'ACCOUNT_CHANGED' : 'SIGNED_OUT'));
-          if (localSignOutPending.current && !session) return;
+          if (identityChanged) {
+            revokeRuntimeOfflineCreation();
+            queryClient.clear();
+            clearAllSaleDrafts();
+            clearAllExpenseDrafts();
+          }
           if (identityChanged && !manualE2EStartup()) await runStartup(() => alive);
           else if (!identityChanged && !startupWasActive && !manualE2EStartup())
             coalescer.request();
         } catch (error) {
+          if (error instanceof IdentityWriteBlockedError) {
+            const persisted = await readAuthContext(localDatabase).catch(() => ({
+              kind: 'invalid' as const,
+            }));
+            const liveAttempt =
+              persisted.kind === 'valid' &&
+              persisted.context.logoutIntent !== 'none' &&
+              persisted.context.signInAttempt !== null &&
+              Date.parse(persisted.context.signInAttempt.expiresAt) > Date.now();
+            const latestSession = await clientState.client.auth.getSession().catch(() => null);
+            const sessionMatchesDurableIdentity =
+              persisted.kind === 'valid' &&
+              persisted.context.logoutIntent === 'none' &&
+              persisted.context.status === 'authenticated' &&
+              latestSession?.data.session?.user.id === persisted.context.userId;
+            revokeRuntimeOfflineCreation();
+            currentSession.current = null;
+            queryClient.clear();
+            clearAllSaleDrafts();
+            clearAllExpenseDrafts();
+            if (!liveAttempt && !sessionMatchesDurableIdentity && latestSession?.data.session) {
+              try {
+                localStorage.removeItem('avyl-remote-shop-auth-v1');
+              } catch {
+                // The durable marker still prevents this passive event from authorizing a user.
+              }
+            }
+            updateStartup(emptyStartup('ACCOUNT_CHANGED'));
+            return;
+          }
           if (alive) {
             const storageCode = classifyLocalStorageError(error);
             if (storageCode === 'app_update_required') {
@@ -431,51 +661,230 @@ export function AccessProvider({ children }: { readonly children: ReactNode }) {
     };
   }, [clientState, queryClient, runStartup, runRuntimeRefresh, updateStartup]);
 
+  useEffect(() => {
+    const account = startup.account;
+    if (
+      !account ||
+      account.role !== 'worker' ||
+      (startup.state !== 'ONLINE_READY' && startup.state !== 'OFFLINE_READY')
+    )
+      return;
+    const persistClock = () => {
+      if (document.visibilityState !== 'visible') return;
+      void observeDeviceClock(localDatabase, account.deviceId, Date.now()).catch(() => undefined);
+    };
+    const heartbeat = setInterval(persistClock, 5 * 60_000);
+    window.addEventListener('focus', persistClock);
+    window.addEventListener('pagehide', persistClock);
+    document.addEventListener('visibilitychange', persistClock);
+    return () => {
+      clearInterval(heartbeat);
+      window.removeEventListener('focus', persistClock);
+      window.removeEventListener('pagehide', persistClock);
+      document.removeEventListener('visibilitychange', persistClock);
+    };
+  }, [startup.account, startup.state]);
+
+  useLayoutEffect(() => {
+    let active = true;
+    let checking = false;
+    const revalidate = async () => {
+      if (!active || checking || localSignOutPending.current) return;
+      const protectedStartup = startupRef.current;
+      const account = protectedStartup.account;
+      if (
+        !account ||
+        (protectedStartup.state !== 'ONLINE_READY' && protectedStartup.state !== 'OFFLINE_READY')
+      )
+        return;
+      checking = true;
+      // Remove the prior tree before awaiting IndexedDB. This prevents already-rendered
+      // Owner/Worker private values from remaining visible during a slow revalidation.
+      setIdentityRevalidationPending(true);
+      try {
+        const [auth, rawBinding] = await Promise.all([
+          readAuthContext(localDatabase),
+          localDatabase.accountBindings.get('current'),
+        ]);
+        const binding = accountBindingSchema.safeParse(rawBinding);
+        const matches =
+          auth.kind === 'valid' &&
+          auth.context.logoutIntent === 'none' &&
+          auth.context.status === 'authenticated' &&
+          auth.context.userId === account.userId &&
+          auth.context.generation === account.authGeneration &&
+          binding.success &&
+          binding.data.status === 'active' &&
+          binding.data.userId === account.userId &&
+          binding.data.shopId === account.shopId &&
+          binding.data.membershipId === account.membershipId &&
+          binding.data.role === account.role &&
+          currentSession.current?.user.id === account.userId;
+        if (matches) {
+          if (active) setIdentityRevalidationPending(false);
+        } else if (active) {
+          revokeRuntimeOfflineCreation();
+          queryClient.clear();
+          clearAllSaleDrafts();
+          clearAllExpenseDrafts();
+          updateStartup(emptyStartup('ACCOUNT_CHANGED'));
+          setIdentityRevalidationPending(false);
+          void runStartup();
+        }
+      } catch {
+        if (active) {
+          updateStartup({
+            ...emptyStartup('FATAL_STARTUP_ERROR'),
+            diagnostic: 'storage_unavailable',
+          });
+          setIdentityRevalidationPending(false);
+        }
+      } finally {
+        checking = false;
+      }
+    };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void revalidate();
+    };
+    const backstop = setInterval(() => {
+      if (document.visibilityState === 'visible') void revalidate();
+    }, 15_000);
+    void revalidate();
+    window.addEventListener('focus', onVisible);
+    window.addEventListener('pageshow', onVisible);
+    window.addEventListener('avyl:sensitive-reveal', onVisible);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      active = false;
+      clearInterval(backstop);
+      window.removeEventListener('focus', onVisible);
+      window.removeEventListener('pageshow', onVisible);
+      window.removeEventListener('avyl:sensitive-reveal', onVisible);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [queryClient, runStartup, startup.account?.authGeneration, startup.state, updateStartup]);
+
   const signIn = useCallback(
     async (email: string, password: string) => {
-      if (clientState.kind !== 'ready') return 'configuration' as const;
+      if (!clientState || clientState.kind !== 'ready') return 'configuration' as const;
+      let activeSignInAttemptId: string | null = null;
       try {
-        const { error } = await clientState.client.auth.signInWithPassword({ email, password });
-        if (!error) {
+        await openLocalDatabase();
+        const existing = await readAuthContext(localDatabase);
+        if (existing.kind !== 'valid') return 'auth_error' as const;
+        const attemptId = crypto.randomUUID();
+        activeSignInAttemptId = attemptId;
+        const now = new Date().toISOString();
+        if (existing.context.logoutIntent === 'none') await beginDurableLogout(localDatabase, now);
+        await beginExplicitSignIn(localDatabase, attemptId, now);
+        revokeRuntimeOfflineCreation();
+        const { data, error } = await clientState.client.auth.signInWithPassword({
+          email,
+          password,
+        });
+        if (!error && data.session) {
+          const marker = await completeExplicitSignIn(
+            localDatabase,
+            attemptId,
+            data.session.user.id,
+            new Date().toISOString(),
+          );
+          if (!marker) return 'auth_error' as const;
+          noteLiveAuthIdentity(data.session.user.id);
+          currentSession.current = data.session;
           void runStartup();
           return 'ok' as const;
         }
+        await completeDurableLogout(localDatabase, attemptId);
+        await eraseStoredAuthSessionUnlessAnotherSignInAttemptIsLive(attemptId);
         return classifySignInError(error, navigator.onLine);
       } catch (error) {
+        if (activeSignInAttemptId) {
+          await completeDurableLogout(localDatabase, activeSignInAttemptId);
+          await eraseStoredAuthSessionUnlessAnotherSignInAttemptIsLive(activeSignInAttemptId);
+        }
         return classifySignInError(error, navigator.onLine);
       }
     },
     [clientState, runStartup],
   );
 
+  const inspectSignOutWork = useCallback(async (): Promise<SignOutWorkInspection> => {
+    try {
+      await openLocalDatabase();
+      return await inspectCurrentActorSignOutWork(localDatabase);
+    } catch {
+      return {
+        status: 'LOCAL_RECOVERY_OR_ATTENTION',
+        inspectionAvailable: false,
+        unresolvedCount: null,
+        pendingSyncCount: null,
+        recoveryOrAttentionCount: null,
+      };
+    }
+  }, []);
+
+  const discardUnsentStockEntries = useCallback(async (): Promise<number> => {
+    await openLocalDatabase();
+    const auth = await readAuthContext(localDatabase);
+    if (auth.kind !== 'valid' || auth.context.status !== 'authenticated' || !auth.context.userId)
+      return 0;
+    return discardActorPreparedInventoryAttempts(localDatabase, auth.context.userId);
+  }, []);
+
   const signOut = useCallback(async () => {
-    if (clientState.kind !== 'ready') return;
+    if (!clientState || clientState.kind !== 'ready') return;
+    const expectedAccount = startupRef.current.account;
     noteLiveAuthIdentity(null);
     localSignOutPending.current = true;
     runId.current++;
     rerunRequested.current = false;
     try {
       await openLocalDatabase();
-      await setCurrentAuthContext(localDatabase, null, new Date().toISOString());
+      const logout =
+        expectedAccount?.authGeneration !== undefined
+          ? await beginDurableLogout(localDatabase, new Date().toISOString(), {
+              userId: expectedAccount.userId,
+              generation: expectedAccount.authGeneration,
+            })
+          : await beginDurableLogout(localDatabase, new Date().toISOString());
+      if (!logout) {
+        noteLiveAuthIdentity(startupRef.current.account?.userId ?? null);
+        updateStartup(emptyStartup('ACCOUNT_CHANGED'));
+        void runStartup();
+        return;
+      }
+      revokeRuntimeOfflineCreation();
       currentSession.current = null;
       updateStartup(emptyStartup('SIGNED_OUT'));
       queryClient.clear();
-      const { error } = await clientState.client.auth.signOut({ scope: 'local' });
-      if (error) throw error;
+      clearAllSaleDrafts();
+      clearAllExpenseDrafts();
+      try {
+        localStorage.removeItem('avyl-remote-shop-auth-v1');
+      } catch {
+        // The durable logout intent keeps future startup signed out.
+      }
+      try {
+        await clientState.client.auth.signOut({ scope: 'local' });
+      } catch {
+        // Remote revocation is best-effort; local identity is already durably invalidated.
+      }
+      await completeDurableLogout(localDatabase);
       setSignOutError(null);
     } catch {
       setSignOutError('Could not sign out. Check your connection and try again.');
     } finally {
       localSignOutPending.current = false;
     }
-  }, [clientState, queryClient, updateStartup]);
+  }, [clientState, queryClient, runStartup, updateStartup]);
 
   const retry = useCallback(() => void runStartup(), [runStartup]);
   const access = useMemo(
     () =>
       accessFromStartup(
         startup,
-        clientState.kind === 'configuration_error' ? clientState.message : undefined,
+        clientState?.kind === 'configuration_error' ? clientState.message : undefined,
       ),
     [clientState, startup],
   );
@@ -487,14 +896,25 @@ export function AccessProvider({ children }: { readonly children: ReactNode }) {
       account: startup.account,
       signIn,
       signOut,
+      inspectSignOutWork,
+      discardUnsentStockEntries,
       signOutError,
       retry,
     }),
-    [access, retry, signOut, signOutError, signIn, startup],
+    [
+      access,
+      retry,
+      signOut,
+      inspectSignOutWork,
+      discardUnsentStockEntries,
+      signOutError,
+      signIn,
+      startup,
+    ],
   );
 
   useEffect(() => {
-    if (import.meta.env.VITE_AVYL_E2E !== 'true') return;
+    if (import.meta.env.VITE_AVYL_E2E !== 'true' || !clientState) return;
     let disposed = false;
     void import('../e2e/avyl-test-bridge').then(({ createAvylTestBridge }) => {
       if (disposed) return;
@@ -503,6 +923,7 @@ export function AccessProvider({ children }: { readonly children: ReactNode }) {
         clientState,
         startup: () => startupRef.current,
         installReady: (account, session) => {
+          noteLiveAuthIdentity(account.userId);
           currentSession.current = session;
           const ready = {
             state: 'ONLINE_READY' as const,
@@ -511,19 +932,38 @@ export function AccessProvider({ children }: { readonly children: ReactNode }) {
           };
           updateStartup(ready);
         },
+        installOfflineReady: () => {
+          const account = startupRef.current.account;
+          if (!account || account.role !== 'worker') return;
+          updateStartup({
+            state: 'OFFLINE_READY',
+            capabilities: startupCapabilities('OFFLINE_READY', 'worker'),
+            account,
+          });
+        },
+        installAuthExpired: () =>
+          updateStartup({
+            state: 'AUTH_EXPIRED',
+            capabilities: startupCapabilities('AUTH_EXPIRED', null),
+            account: null,
+          }),
         signOut,
         runStartup: () => runStartup(),
         runRuntimeRefresh,
         runtimeRefreshCount: () => runtimeRefreshCount.current,
         startupRunCount: () => startupRunCount.current,
         appUpdateRequiredObserved: () => appUpdateRequiredObserved.current,
+        seedSensitiveQueryForTest: () =>
+          queryClient.setQueryData(['e2e-owner-private-sensitive'], 'OWNER_PRIVATE_SENTINEL'),
+        readSensitiveQueryForTest: () =>
+          queryClient.getQueryData(['e2e-owner-private-sensitive']) ?? null,
       });
     });
     return () => {
       disposed = true;
       delete (window as Window & { __avylE2E?: unknown }).__avylE2E;
     };
-  }, [clientState, runRuntimeRefresh, runStartup, signOut, updateStartup]);
+  }, [clientState, queryClient, runRuntimeRefresh, runStartup, signOut, updateStartup]);
 
   return <AccessContext.Provider value={value}>{children}</AccessContext.Provider>;
 }

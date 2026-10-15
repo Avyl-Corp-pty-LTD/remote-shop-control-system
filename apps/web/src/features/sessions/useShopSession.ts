@@ -7,13 +7,14 @@ import { getSupabaseClient } from '../../data/remote/client';
 const RPC_BY_ACTION = {
   open: 'open_shop_session',
   activate: 'activate_shop_session',
-  begin_closing: 'begin_shop_closing',
+  begin_closing: 'begin_shop_closing_v2',
   resume: 'resume_shop_trading',
   close: 'close_shop_session',
 } as const;
 export type SessionAction = keyof typeof RPC_BY_ACTION;
 
-export function useShopSession() {
+export function useShopSession(options: { readonly includeClosed?: boolean } = {}) {
+  const includeClosed = options.includeClosed ?? false;
   const { capabilities, account } = useAccess();
   const clientState = getSupabaseClient();
   const queryClient = useQueryClient();
@@ -29,10 +30,11 @@ export function useShopSession() {
       void localDatabase.sessions
         .where('shopId')
         .equals(shopId)
-        .filter((row) => row.state === 'active')
-        .first()
-        .then((row) => {
-          if (alive) setOfflineProjection(row ?? null);
+        .toArray()
+        .then((rows) => {
+          const candidates = includeClosed ? rows : rows.filter((row) => row.state !== 'closed');
+          candidates.sort((left, right) => right.openedAt.localeCompare(left.openedAt));
+          if (alive) setOfflineProjection(candidates[0] ?? null);
         });
     };
     const onProjectionChanged = () => {
@@ -45,18 +47,18 @@ export function useShopSession() {
       alive = false;
       window.removeEventListener('avyl:projection-changed', onProjectionChanged);
     };
-  }, [shopId, capabilities.canViewOperationalProjection, queryClient]);
+  }, [shopId, capabilities.canViewOperationalProjection, queryClient, includeClosed]);
 
   const sessionQuery = useQuery({
-    queryKey: ['shop-session', shopId],
+    queryKey: ['shop-session', shopId, includeClosed],
     enabled: Boolean(shopId && capabilities.canSync && clientState.kind === 'ready'),
     queryFn: async () => {
       if (!shopId || clientState.kind !== 'ready') return null;
-      const { data, error } = await clientState.client
-        .from('shop_sessions')
-        .select('*')
-        .eq('shop_id', shopId)
-        .neq('state', 'closed')
+      const baseQuery = clientState.client.from('shop_sessions').select('*').eq('shop_id', shopId);
+      const stateQuery = includeClosed ? baseQuery : baseQuery.neq('state', 'closed');
+      const { data, error } = await stateQuery
+        .order('created_at', { ascending: false })
+        .limit(1)
         .maybeSingle();
       if (error) throw error;
       const projection: SessionProjection | null = data
@@ -104,9 +106,11 @@ export function useShopSession() {
       }
       if (!sessionQuery.data) throw new Error('No current session is available.');
       const name = RPC_BY_ACTION[action];
-      const { data, error } = await clientState.client.rpc(name, {
-        p_session_id: sessionQuery.data.id,
-      });
+      const args =
+        action === 'begin_closing'
+          ? { p_session_id: sessionQuery.data.id, p_blind_contract: 3 }
+          : { p_session_id: sessionQuery.data.id };
+      const { data, error } = await clientState.client.rpc(name, args);
       if (error) throw error;
       return data;
     },

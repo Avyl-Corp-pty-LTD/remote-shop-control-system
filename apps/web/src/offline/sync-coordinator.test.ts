@@ -36,8 +36,10 @@ import {
   revokedActorDrain,
   SYNC_AUTH_LOOKUP_TIMEOUT_MS,
   syncUntilBlocked,
+  immutableEnvelope,
 } from './sync-coordinator';
 import { toSanitizedProjectionInputs } from './projection-input-repository';
+import { historicalMembershipRecord } from '../data/local/historical-memberships';
 
 const ids = {
   shop: '77000000-0000-4000-8000-000000000001',
@@ -244,6 +246,104 @@ describe('offline sync coordinator', () => {
       deliveryState: 'DELIVERED',
       businessOutcome: 'ACCEPTED',
     });
+  });
+
+  it('Owner authority cannot drain a Worker foreign head from the shared device lane', async () => {
+    const workerRow = await enqueueOperation(
+      db,
+      request('a1000000-0000-4000-8000-000000000004', ids.actorA),
+    );
+    await setTestAuthority(db, ids.shop, ids.actorB, workerRow.deviceId);
+    await db.accountBindings.update('current', { role: 'owner' });
+    const sent: OperationEnvelopeV1[] = [];
+
+    const result = await syncUntilBlocked(
+      { db, transport: transport(ids.actorB, acceptedSender, sent) },
+      { shopId: ids.shop, actorId: ids.actorB, deviceId: workerRow.deviceId },
+    );
+
+    expect(result).toMatchObject({ processed: 0, blockReason: 'blocked_other_actor' });
+    expect(sent).toEqual([]);
+    expect(await db.outbox.get(workerRow.id)).toMatchObject({
+      actorId: ids.actorA,
+      deliveryState: 'QUEUED',
+      businessOutcome: 'NONE',
+    });
+    expect(await db.operationResults.count()).toBe(0);
+  });
+
+  it('replays a legacy row after the original actor verifies without sending local authority provenance', async () => {
+    const operation = await enqueueOperation(
+      db,
+      request('a1000000-0000-4000-8000-000000000030', ids.actorA),
+    );
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.backendDB().transaction('outbox', 'readwrite');
+      const store = transaction.objectStore('outbox');
+      const get = store.get(operation.id);
+      get.onsuccess = () => store.put({ ...get.result, authorityVerifiedAt: null });
+      get.onerror = () => reject(get.error);
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () =>
+        reject(transaction.error ?? new Error('Legacy row write aborted.'));
+    });
+    const seen: OperationEnvelopeV1[] = [];
+    const result = await syncUntilBlocked(
+      { db, transport: transport(ids.actorA, acceptedSender, seen) },
+      { shopId: ids.shop, actorId: ids.actorA, deviceId: operation.deviceId },
+    );
+    expect(result).toMatchObject({ processed: 1, blockReason: 'empty' });
+    expect(await db.outbox.get(operation.id)).toMatchObject({
+      actorId: ids.actorA,
+      authorityVerifiedAt: null,
+      deliveryState: 'DELIVERED',
+      businessOutcome: 'ACCEPTED',
+    });
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toMatchObject({
+      actorId: ids.actorA,
+      shopSessionId: operation.shopSessionId,
+      deviceId: operation.deviceId,
+      localSequence: operation.localSequence,
+    });
+    expect(immutableEnvelope((await db.outbox.get(operation.id))!)).not.toHaveProperty(
+      'authorityVerifiedAt',
+    );
+  });
+
+  it('keeps a legacy row isolated from a different actor on the shared device', async () => {
+    const operation = await enqueueOperation(
+      db,
+      request('a1000000-0000-4000-8000-000000000031', ids.actorA),
+    );
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.backendDB().transaction('outbox', 'readwrite');
+      const store = transaction.objectStore('outbox');
+      const get = store.get(operation.id);
+      get.onsuccess = () => store.put({ ...get.result, authorityVerifiedAt: null });
+      get.onerror = () => reject(get.error);
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () =>
+        reject(transaction.error ?? new Error('Legacy row write aborted.'));
+    });
+    await setTestAuthority(db, ids.shop, ids.actorB, operation.deviceId);
+    const sent: OperationEnvelopeV1[] = [];
+    const result = await syncUntilBlocked(
+      { db, transport: transport(ids.actorB, acceptedSender, sent) },
+      { shopId: ids.shop, actorId: ids.actorB, deviceId: operation.deviceId },
+    );
+    expect(result).toMatchObject({ processed: 0, blockReason: 'blocked_other_actor' });
+    expect(sent).toEqual([]);
+    expect(await db.outbox.get(operation.id)).toMatchObject({
+      actorId: ids.actorA,
+      shopSessionId: operation.shopSessionId,
+      localSequence: operation.localSequence,
+      authorityVerifiedAt: null,
+      deliveryState: 'QUEUED',
+    });
+    expect(await db.operationResults.count()).toBe(0);
   });
 
   it('classifies an operation ID conflict locally and advances the shared device lane', async () => {
@@ -1085,16 +1185,18 @@ describe('offline sync coordinator', () => {
       db,
       request('a1000000-0000-4000-8000-000000000031', ids.actorA),
     );
+    await setTestAuthority(db, ids.shop, ids.actorB, ids.deviceB);
+    const binding = await db.accountBindings.get('current');
     const other = {
       ...blocked,
       id: `${ids.shop}:${'a1000000-0000-4000-8000-000000000032'}`,
       operationId: 'a1000000-0000-4000-8000-000000000032',
       actorId: ids.actorB,
       actorMembershipId: ids.actorB,
+      authorityVerifiedAt: binding?.verifiedAt ?? null,
       deviceId: ids.deviceB,
       localSequence: 1,
     };
-    await setTestAuthority(db, ids.shop, ids.actorB, ids.deviceB);
     await db.outbox.add(other);
     await seedDeviceLaneMetadataForTest(db, other);
     const seen: OperationEnvelopeV1[] = [];
@@ -1498,10 +1600,11 @@ describe('offline sync coordinator', () => {
         membershipId: membershipA,
         shopSessionId: ids.session,
         dependencyIds: [],
+        bindingRole: 'worker',
         payload: {
           expenseId: 'a8000000-0000-4000-8000-000000000141',
           categoryCode: 'supplies',
-          description: 'private note must not enter the descriptor',
+          description: 'Supplies',
           amountCents: '1200',
           paymentSource: 'till_cash',
         },
@@ -1564,5 +1667,191 @@ describe('offline sync coordinator', () => {
       businessOutcome: 'NONE',
     });
     expect(await db.operationResults.get(first.id)).toBeUndefined();
+  });
+});
+
+describe('Sprint 11.3 expense membership preservation (scheduler)', () => {
+  const dbName = `sync-expense-rotation-${crypto.randomUUID()}`;
+  let db: ShopLocalDatabase;
+  const membershipOld = '76000000-0000-4000-8000-000000000201';
+  const membershipNew = '76000000-0000-4000-8000-000000000202';
+  const membershipOther = '76000000-0000-4000-8000-000000000203';
+
+  beforeEach(() => {
+    db = new ShopLocalDatabase(dbName + Math.random().toString(36).slice(2));
+  });
+  afterEach(async () => {
+    db.close();
+    await db.delete();
+  });
+
+  const expenseRequest = (operationId: string, bindingRole: 'owner' | 'worker' = 'worker') => ({
+    operationId,
+    operationType: 'expense.record',
+    payloadVersion: 2,
+    shopId: ids.shop,
+    actorId: ids.actorA,
+    shopSessionId: ids.session,
+    dependencyIds: [],
+    bindingRole,
+    payload: {
+      expenseId: crypto.randomUUID(),
+      categoryCode: 'supplies',
+      description: 'Supplies',
+      amountCents: '500',
+      paymentSource: 'till_cash',
+    },
+  });
+  const revokedResult = (operationId: string) => ({
+    ...result(operationId, 'needs_attention'),
+    code: 'actor_membership_revoked',
+  });
+  const storeHistory = (membershipIds: string[]) =>
+    db.syncMetadata.put(
+      historicalMembershipRecord(ids.shop, ids.actorA, membershipIds, new Date().toISOString()),
+    );
+  const rotate = async (operationId: string) => {
+    const first = await enqueueAuthorizedTestOperation(
+      persistEnqueueOperation,
+      db,
+      { ...expenseRequest(operationId), membershipId: membershipOld },
+      new Date().toISOString(),
+    );
+    await setTestAuthority(db, ids.shop, ids.actorA, first.deviceId, membershipNew);
+    return first;
+  };
+  const sync = (deviceId: string, send: Send, seen: OperationEnvelopeV1[] = []) =>
+    syncUntilBlocked(
+      { db, transport: transport(ids.actorA, send, seen), now: () => Date.now() },
+      { shopId: ids.shop, actorId: ids.actorA, deviceId, membershipId: membershipNew },
+    );
+
+  it('submits an Expense v2 row under a verified historical membership unchanged and keeps the server result', async () => {
+    const first = await rotate('a1000000-0000-4000-8000-000000000301');
+    await storeHistory([membershipOld]);
+    const seen: OperationEnvelopeV1[] = [];
+    const outcome = await sync(
+      first.deviceId,
+      async (operation) => ({ kind: 'outcome', outcome: revokedResult(operation.operationId) }),
+      seen,
+    );
+    expect(outcome).toMatchObject({ processed: 1, blockReason: 'empty' });
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toMatchObject({
+      operationId: first.operationId,
+      actorId: ids.actorA,
+      actorMembershipId: membershipOld,
+      shopSessionId: ids.session,
+    });
+    expect(await db.outbox.get(first.id)).toMatchObject({
+      actorMembershipId: membershipOld,
+      deliveryState: 'DELIVERED',
+      businessOutcome: 'NEEDS_ATTENTION',
+    });
+    expect(await db.operationResults.get(first.id)).toMatchObject({
+      resultCode: 'actor_membership_revoked',
+    });
+  });
+
+  it('keeps Expense v2 in LOCAL_RECOVERY, never submitted, when there is no verified historical proof (D-2)', async () => {
+    const first = await rotate('a1000000-0000-4000-8000-000000000302');
+    const seen: OperationEnvelopeV1[] = [];
+    const outcome = await sync(first.deviceId, acceptedSender, seen);
+    expect(outcome).toMatchObject({ processed: 1, blockReason: 'empty' });
+    expect(seen).toEqual([]);
+    expect(await db.outbox.get(first.id)).toMatchObject({
+      deliveryState: 'LOCAL_RECOVERY',
+      businessOutcome: 'NONE',
+      lastTransportMessageCode: 'membership_provenance_unavailable',
+    });
+    expect(await db.operationResults.get(first.id)).toBeUndefined();
+  });
+
+  it('does not submit a membership that is not in the verified historical set', async () => {
+    const first = await rotate('a1000000-0000-4000-8000-000000000303');
+    await storeHistory([membershipOther]);
+    const seen: OperationEnvelopeV1[] = [];
+    await sync(first.deviceId, acceptedSender, seen);
+    expect(seen).toEqual([]);
+    expect(await db.outbox.get(first.id)).toMatchObject({ deliveryState: 'LOCAL_RECOVERY' });
+  });
+
+  it('never submits a Sale under a historical membership: the client Sale fence is unchanged (D-1)', async () => {
+    const sale = await enqueueAuthorizedTestOperation(
+      persistEnqueueOperation,
+      db,
+      { ...request('a1000000-0000-4000-8000-000000000304'), membershipId: membershipOld },
+      new Date().toISOString(),
+    );
+    await setTestAuthority(db, ids.shop, ids.actorA, sale.deviceId, membershipNew);
+    await storeHistory([membershipOld]);
+    const seen: OperationEnvelopeV1[] = [];
+    await sync(sale.deviceId, acceptedSender, seen);
+    expect(seen).toEqual([]);
+    expect(await db.outbox.get(sale.id)).toMatchObject({
+      deliveryState: 'LOCAL_RECOVERY',
+      lastTransportMessageCode: 'membership_provenance_unavailable',
+    });
+  });
+
+  it('classifies a proof-less legacy Expense row without membership provenance as LOCAL_RECOVERY', async () => {
+    const first = await rotate('a1000000-0000-4000-8000-000000000305');
+    await storeHistory([membershipOld]);
+    const { actorMembershipId: _removed, ...legacy } = {
+      ...first,
+      id: `${ids.shop}:a1000000-0000-4000-8000-000000000306`,
+      operationId: 'a1000000-0000-4000-8000-000000000306',
+      localSequence: 2,
+    };
+    void _removed;
+    await db.outbox.add(legacy);
+    await seedDeviceLaneMetadataForTest(db, legacy);
+    await db.deviceStates.update(`${ids.shop}:${first.deviceId}`, { nextLocalSequence: 3 });
+    const seen: OperationEnvelopeV1[] = [];
+    await sync(
+      first.deviceId,
+      async (operation) => ({
+        kind: 'outcome',
+        outcome: revokedResult(operation.operationId),
+      }),
+      seen,
+    );
+    expect(seen.map((operation) => operation.operationId)).toEqual([first.operationId]);
+    expect(await db.outbox.get(legacy.id)).toMatchObject({
+      deliveryState: 'LOCAL_RECOVERY',
+      lastTransportMessageCode: 'legacy_membership_provenance_missing',
+    });
+  });
+
+  it('turns an authorization failure in preservation mode into LOCAL_RECOVERY and releases the lane', async () => {
+    const first = await rotate('a1000000-0000-4000-8000-000000000307');
+    await storeHistory([membershipOld]);
+    const second = await enqueueAuthorizedTestOperation(
+      persistEnqueueOperation,
+      db,
+      { ...request('a1000000-0000-4000-8000-000000000308'), membershipId: membershipNew },
+      new Date().toISOString(),
+    );
+    const seen: OperationEnvelopeV1[] = [];
+    const outcome = await sync(
+      first.deviceId,
+      async (operation) =>
+        operation.operationId === first.operationId
+          ? {
+              kind: 'failure',
+              failureClass: 'authorization',
+              retryable: false,
+              messageCode: 'authorization_denied',
+            }
+          : { kind: 'outcome', outcome: result(operation.operationId) },
+      seen,
+    );
+    expect(outcome.processed).toBe(2);
+    expect(await db.outbox.get(first.id)).toMatchObject({
+      deliveryState: 'LOCAL_RECOVERY',
+      lastTransportMessageCode: 'revoked_preservation_unavailable',
+    });
+    expect(second.localSequence).toBe(first.localSequence + 1);
+    expect(await db.outbox.get(second.id)).toMatchObject({ deliveryState: 'DELIVERED' });
   });
 });

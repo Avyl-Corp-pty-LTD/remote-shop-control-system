@@ -1,12 +1,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ShopLocalDatabase } from './database';
-import {
-  accountBindingSchema,
-  markAccountRevoked,
-  markAccountSignedOut,
-  persistVerifiedAccountBinding,
-} from './account-binding';
+import { accountBindingSchema } from './account-binding';
 import { observeDeviceClock, readDeviceClock } from './device-clock';
 
 const actor = 'a1000000-0000-4000-8000-000000000001';
@@ -34,19 +29,19 @@ describe('local authorization records', () => {
   });
 
   it('accepts only strict canonical non-sensitive account binding fields', async () => {
-    const db = await createDb();
-    const binding = await persistVerifiedAccountBinding(
-      db,
-      {
-        userId: actor,
-        shopId: shop,
-        membershipId: membership,
-        role: 'worker',
-        deviceId: device,
-        enrollment: 'unproven',
-      },
+    const binding = accountBindingSchema.parse({
+      id: 'current',
+      schemaVersion: 1,
+      userId: actor,
+      shopId: shop,
+      membershipId: membership,
+      role: 'worker',
+      deviceId: device,
+      enrollment: 'unproven',
       verifiedAt,
-    );
+      status: 'active',
+      statusAt: verifiedAt,
+    });
     expect(Object.keys(binding).sort()).toEqual(
       [
         'id',
@@ -76,73 +71,13 @@ describe('local authorization records', () => {
     );
   });
 
-  it('marks logout and revocation without dropping membership or device provenance', async () => {
-    const db = await createDb();
-    await persistVerifiedAccountBinding(
-      db,
-      {
-        userId: actor,
-        shopId: shop,
-        membershipId: membership,
-        role: 'owner',
-        deviceId: device,
-        enrollment: 'enrolled',
-      },
-      verifiedAt,
-    );
-    const highWater = '2026-10-10T08:00:00.000Z';
-    await db.deviceClock.put({
-      id: device,
-      schemaVersion: 1,
-      deviceId: device,
-      lastObservedAt: highWater,
-    });
-    await markAccountSignedOut(db, highWater);
-    expect(await db.accountBindings.get('current')).toMatchObject({
-      userId: actor,
-      shopId: shop,
-      membershipId: membership,
-      role: 'owner',
-      deviceId: device,
-      enrollment: 'enrolled',
-      status: 'signed_out',
-      verifiedAt: null,
-      statusAt: highWater,
-    });
-    await persistVerifiedAccountBinding(
-      db,
-      {
-        userId: actor,
-        shopId: shop,
-        membershipId: membership,
-        role: 'owner',
-        deviceId: device,
-        enrollment: 'enrolled',
-      },
-      verifiedAt,
-    );
-    await markAccountRevoked(db, highWater);
-    expect(await db.accountBindings.get('current')).toMatchObject({
-      membershipId: membership,
-      deviceId: device,
-      enrollment: 'enrolled',
-      status: 'revoked',
-      verifiedAt: null,
-      statusAt: highWater,
-    });
-    expect(await readDeviceClock(db, device)).toMatchObject({
-      kind: 'valid',
-      clock: { lastObservedAt: highWater },
-    });
-  });
-
   it('keeps the device clock monotonic and requires verification after rollback', async () => {
     const db = await createDb();
     const first = await observeDeviceClock(db, device, Date.parse(verifiedAt));
     expect(first).toMatchObject({ rollback: false, clock: { lastObservedAt: verifiedAt } });
     const advancedAt = Date.parse('2026-10-10T08:00:00.000Z');
     await observeDeviceClock(db, device, advancedAt);
-    const rolledBack = await observeDeviceClock(db, device, advancedAt - 1);
+    const rolledBack = await observeDeviceClock(db, device, advancedAt - 120_001);
     expect(rolledBack).toMatchObject({
       rollback: true,
       clock: { lastObservedAt: '2026-10-10T08:00:00.000Z' },

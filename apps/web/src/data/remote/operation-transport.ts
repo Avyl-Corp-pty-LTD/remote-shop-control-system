@@ -1,6 +1,7 @@
 import {
   isOfflineEligibleOperation,
   operationOutcomeSchema,
+  saleCreatePayloadV3Schema,
   type OperationEnvelopeV1,
   type OperationOutcome,
 } from '@avyl/sync-contracts';
@@ -94,6 +95,14 @@ function rpcFor(envelope: OperationEnvelopeV1): 'create_sale' | 'expense_record'
   return undefined;
 }
 
+function onlineCreditRpcFor(envelope: OperationEnvelopeV1): 'create_sale' | undefined {
+  if (envelope.operationType !== 'sale.create' || envelope.payloadVersion !== 3) return undefined;
+  const payload = saleCreatePayloadV3Schema.safeParse(envelope.payload);
+  return payload.success && payload.data.payments.some((payment) => payment.method === 'credit')
+    ? 'create_sale'
+    : undefined;
+}
+
 function responseError(error: RpcFailure, nowMs: number): OperationTransportResult {
   const localSequenceConflict =
     error.status === 409 && error.code === '23505' && error.message === 'local_sequence_conflict';
@@ -145,10 +154,13 @@ function isAbortError(error: unknown): boolean {
   );
 }
 
-export function createOperationTransport(
+function createOperationTransportWithRoute(
   port: OperationRpcPort,
   now: () => number = Date.now,
   timeoutMs = OPERATION_RPC_TIMEOUT_MS,
+  routeFor: (
+    envelope: OperationEnvelopeV1,
+  ) => 'create_sale' | 'expense_record' | undefined = rpcFor,
 ): OperationTransport {
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1)
     throw new RangeError('timeoutMs must be a positive integer.');
@@ -181,7 +193,7 @@ export function createOperationTransport(
     resolveAuthorization: () => port.resolveAuthorization(),
     async submit(input, authorization) {
       const envelope = toEnvelope(input);
-      const rpcName = rpcFor(envelope);
+      const rpcName = routeFor(envelope);
       if (!rpcName) return { kind: 'unsupported' };
       try {
         if (
@@ -255,11 +267,31 @@ export function createOperationTransport(
   };
 }
 
+export function createOperationTransport(
+  port: OperationRpcPort,
+  now: () => number = Date.now,
+  timeoutMs = OPERATION_RPC_TIMEOUT_MS,
+): OperationTransport {
+  return createOperationTransportWithRoute(port, now, timeoutMs, rpcFor);
+}
+
+/** Separate online-only entry point; v3 never becomes claimable by the offline sync lane. */
+export function createOnlineCreditSaleTransport(
+  port: OperationRpcPort,
+  now: () => number = Date.now,
+  timeoutMs = OPERATION_RPC_TIMEOUT_MS,
+): OperationTransport {
+  return createOperationTransportWithRoute(port, now, timeoutMs, onlineCreditRpcFor);
+}
+
 /** Browser adapter bound to the repository's typed Supabase client. */
-export function createSupabaseOperationTransport(
+function createSupabaseTransport(
   client: SupabaseClient<Database>,
   fetchRequest: typeof fetch = globalThis.fetch.bind(globalThis),
   timeoutMs = OPERATION_RPC_TIMEOUT_MS,
+  routeFor: (
+    envelope: OperationEnvelopeV1,
+  ) => 'create_sale' | 'expense_record' | undefined = rpcFor,
 ): OperationTransport {
   // SupabaseClient's `fetch` is deliberately auth-bound: in supabase-js 2.86 it
   // calls `_getAccessToken()` for every request, which calls auth.getSession().
@@ -271,7 +303,7 @@ export function createSupabaseOperationTransport(
     readonly headers: Record<string, string>;
     readonly rest: { readonly schemaName?: string };
   };
-  return createOperationTransport(
+  return createOperationTransportWithRoute(
     {
       async resolveAuthorization() {
         const { data, error } = await client.auth.getSession();
@@ -328,5 +360,22 @@ export function createSupabaseOperationTransport(
     },
     Date.now,
     timeoutMs,
+    routeFor,
   );
+}
+
+export function createSupabaseOperationTransport(
+  client: SupabaseClient<Database>,
+  fetchRequest: typeof fetch = globalThis.fetch.bind(globalThis),
+  timeoutMs = OPERATION_RPC_TIMEOUT_MS,
+): OperationTransport {
+  return createSupabaseTransport(client, fetchRequest, timeoutMs, rpcFor);
+}
+
+export function createSupabaseOnlineCreditSaleTransport(
+  client: SupabaseClient<Database>,
+  fetchRequest: typeof fetch = globalThis.fetch.bind(globalThis),
+  timeoutMs = OPERATION_RPC_TIMEOUT_MS,
+): OperationTransport {
+  return createSupabaseTransport(client, fetchRequest, timeoutMs, onlineCreditRpcFor);
 }

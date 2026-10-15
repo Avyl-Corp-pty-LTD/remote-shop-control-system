@@ -10,35 +10,124 @@ import {
 } from '../../data/local/outbox-repository';
 import {
   authContextSchema,
+  beginDurableLogout,
+  beginExplicitSignIn,
+  completeExplicitSignIn,
+  completeDurableLogout,
   noteLiveAuthIdentity,
   setAuthOperationalState,
   setCurrentAuthContext,
 } from '../../data/local/auth-context';
+import { grantRuntimeOfflineCreation } from '../../data/local/runtime-authority';
+import { rebaseRuntimeClock } from '../../data/local/runtime-clock';
 
 type EnqueueWithoutAuthorization = Omit<EnqueueInput, 'authorization'>;
 type EnqueueTestInput = EnqueueWithoutAuthorization & {
   readonly membershipId?: string;
+  /** Binding role. Defaults to worker, or owner for a free-text expense a Worker may not queue. */
+  readonly bindingRole?: 'owner' | 'worker';
   readonly catalogueProductKinds?: Readonly<Record<string, 'physical' | 'digital_service'>>;
 };
 type EnqueueFunction = (db: ShopLocalDatabase, input: EnqueueInput) => Promise<OutboxRecord>;
 
-export async function enqueueAuthorizedTestOperation(
-  _persist: EnqueueFunction,
+export async function setTestAuthIdentity(db: ShopLocalDatabase, actorId: string, now: string) {
+  const existing = authContextSchema.safeParse(await db.authContexts.get('current'));
+  if (
+    existing.success &&
+    existing.data.status === 'authenticated' &&
+    existing.data.userId === actorId &&
+    existing.data.logoutIntent === 'none'
+  ) {
+    noteLiveAuthIdentity(actorId);
+    return existing.data;
+  }
+  if (!existing.success) return setCurrentAuthContext(db, actorId, now);
+  if (existing.data.logoutIntent === 'none' || existing.data.status === 'authenticated')
+    await beginDurableLogout(db, now);
+  await completeDurableLogout(db);
+  const attemptId = crypto.randomUUID();
+  await beginExplicitSignIn(db, attemptId, now);
+  const next = await completeExplicitSignIn(db, attemptId, actorId, now);
+  if (!next) throw new Error('Test explicit identity transition was fenced.');
+  noteLiveAuthIdentity(actorId);
+  return next;
+}
+
+export interface SeedTestAuthorityInput {
+  readonly shopId: string;
+  readonly actorId: string;
+  readonly shopSessionId: string;
+  readonly deviceId?: string;
+  readonly membershipId?: string;
+  readonly bindingRole: 'owner' | 'worker';
+  readonly catalogueProductKinds?: Readonly<Record<string, 'physical' | 'digital_service'>>;
+  readonly sessionState?: 'open' | 'active' | 'closing' | 'closed';
+}
+
+/**
+ * Seeds a version 2 worker projection in which every listed product is initialized, active and sellable.
+ * Returns true only when this call created the row, so a caller can remove exactly what it added.
+ */
+export async function seedInitializedPhysicalStockForTest(
   db: ShopLocalDatabase,
-  input: EnqueueTestInput | EnqueueInput,
+  rawShopId: string,
+  rawProductIds: readonly string[],
+  now: string,
+): Promise<boolean> {
+  const shopId = canonicalizeUuid(rawShopId, 'shopId');
+  const productIds = [
+    ...new Set(rawProductIds.map((id) => canonicalizeUuid(id, 'test.productId'))),
+  ];
+  if (productIds.length === 0 || (await db.snapshots.get(`${shopId}:worker_projection`)))
+    return false;
+  await db.snapshots.put({
+    id: `${shopId}:worker_projection`,
+    shopId,
+    resourceType: 'worker_projection',
+    contractVersion: 2,
+    fetchedAt: now,
+    payload: {
+      shopId,
+      fetchedAt: now,
+      contractVersion: 2,
+      catalogue: [],
+      projectionProductReferences: [],
+      sessions: [],
+      inventory: {
+        items: [],
+        movementOperationIds: [],
+        initialization: productIds.map((productId) => ({
+          productId,
+          isInitialized: true,
+          isActive: true,
+          isSellable: true,
+          expectedQuantityThousandths: '0',
+          lowStockThresholdThousandths: null,
+          thresholdVersion: null,
+          inTransitThousandths: '0',
+          state: 'out_of_stock',
+        })),
+      },
+      cash: { sessionId: null, expectedCents: null, movementOperationIds: [] },
+    },
+  });
+  return true;
+}
+
+/** Seeds the persisted authority the production enqueue transaction requires and returns it. */
+export async function seedTestEnqueueAuthority(
+  db: ShopLocalDatabase,
+  input: SeedTestAuthorityInput,
   now = new Date().toISOString(),
 ) {
-  void _persist;
   await db.openSafely();
   const shopId = canonicalizeUuid(input.shopId, 'shopId');
   const actorId = canonicalizeUuid(input.actorId, 'actorId');
   noteLiveAuthIdentity(actorId);
   const sessionId = canonicalizeUuid(input.shopSessionId, 'shopSessionId');
-  const legacyKinds = (input as EnqueueTestInput).catalogueProductKinds ?? {};
+  const legacyKinds = input.catalogueProductKinds ?? {};
   const requestedDeviceId =
-    'deviceId' in input && typeof input.deviceId === 'string'
-      ? canonicalizeUuid(input.deviceId, 'deviceId')
-      : undefined;
+    input.deviceId !== undefined ? canonicalizeUuid(input.deviceId, 'deviceId') : undefined;
   let deviceId = '';
   await db.transaction('rw', [db.syncMetadata, db.deviceStates], async () => {
     const key = `device_identity:${shopId}`;
@@ -58,23 +147,17 @@ export async function enqueueAuthorizedTestOperation(
       });
   });
   const membershipId =
-    'membershipId' in input && typeof input.membershipId === 'string'
+    input.membershipId !== undefined
       ? canonicalizeUuid(input.membershipId, 'membershipId')
       : actorId;
-  const existingAuthContext = authContextSchema.safeParse(await db.authContexts.get('current'));
-  const authContext =
-    existingAuthContext.success &&
-    existingAuthContext.data.status === 'authenticated' &&
-    existingAuthContext.data.userId === actorId
-      ? existingAuthContext.data
-      : await setCurrentAuthContext(db, actorId, now);
+  const authContext = await setTestAuthIdentity(db, actorId, now);
   await db.accountBindings.put({
     id: 'current',
     schemaVersion: 1,
     userId: actorId,
     shopId,
     membershipId,
-    role: 'worker',
+    role: input.bindingRole,
     deviceId,
     enrollment: 'enrolled',
     verifiedAt: now,
@@ -92,7 +175,7 @@ export async function enqueueAuthorizedTestOperation(
   await db.sessions.put({
     id: sessionId,
     shopId,
-    state: 'active',
+    state: input.sessionState ?? 'active',
     businessDate: now.slice(0, 10),
     openedAt: now,
     updatedAt: now,
@@ -118,17 +201,16 @@ export async function enqueueAuthorizedTestOperation(
       fetchedAt: now,
     });
   }
-  const {
-    membershipId: _testMembershipId,
-    catalogueProductKinds: _testKinds,
-    ...request
-  } = input as EnqueueTestInput;
-  void _testMembershipId;
-  void _testKinds;
-  const role = 'worker';
+  // Offline physical sales need a version 2 projection proving each physical product is initialized.
+  // The persisted catalogue is authorization input; a caller supplied kind map is inert and
+  // must not alter fixture stock readiness either.
+  const physicalProductIds = (await db.catalogueProducts.where('shopId').equals(shopId).toArray())
+    .filter((product) => product.kind === 'physical')
+    .map((product) => product.id);
+  await seedInitializedPhysicalStockForTest(db, shopId, physicalProductIds, now);
   const authorization = {
     state: 'OFFLINE_READY' as const,
-    capabilities: startupCapabilities('OFFLINE_READY', role),
+    capabilities: startupCapabilities('OFFLINE_READY', input.bindingRole),
     userId: actorId,
     membershipId,
     deviceId,
@@ -138,6 +220,65 @@ export async function enqueueAuthorizedTestOperation(
     const setReady = await setAuthOperationalState(db, actorId, authContext.generation, 'ready');
     if (!setReady) throw new Error('Test auth context was superseded.');
   }
+  grantRuntimeOfflineCreation({
+    userId: actorId,
+    membershipId,
+    shopId,
+    deviceId,
+    role: input.bindingRole,
+    generation: authContext.generation,
+    verifiedAt: now,
+  });
+  rebaseRuntimeClock(Date.parse(now));
+  return authorization;
+}
+
+export async function enqueueAuthorizedTestOperation(
+  _persist: EnqueueFunction,
+  db: ShopLocalDatabase,
+  input: EnqueueTestInput | EnqueueInput,
+  now = new Date().toISOString(),
+) {
+  void _persist;
+  const requestedRole = (input as EnqueueTestInput).bindingRole;
+  const bindingRole: 'owner' | 'worker' =
+    requestedRole ??
+    (input.operationType === 'expense.record' &&
+    !isOfflineEligibleOperation({
+      operationType: input.operationType,
+      payloadVersion: input.payloadVersion,
+      payload: input.payload,
+      dependencyIds: input.dependencyIds,
+      role: 'worker',
+    })
+      ? 'owner'
+      : 'worker');
+  const requestedDeviceId =
+    'deviceId' in input && typeof input.deviceId === 'string' ? input.deviceId : undefined;
+  const authorization = await seedTestEnqueueAuthority(
+    db,
+    {
+      shopId: input.shopId,
+      actorId: input.actorId,
+      shopSessionId: input.shopSessionId,
+      ...(requestedDeviceId === undefined ? {} : { deviceId: requestedDeviceId }),
+      ...('membershipId' in input && typeof input.membershipId === 'string'
+        ? { membershipId: input.membershipId }
+        : {}),
+      bindingRole,
+      catalogueProductKinds: (input as EnqueueTestInput).catalogueProductKinds ?? {},
+    },
+    now,
+  );
+  const {
+    membershipId: _testMembershipId,
+    catalogueProductKinds: _testKinds,
+    bindingRole: _testBindingRole,
+    ...request
+  } = input as EnqueueTestInput;
+  void _testMembershipId;
+  void _testKinds;
+  void _testBindingRole;
   return enqueueAtTestTime(db, { ...request, authorization }, now);
 }
 
@@ -169,40 +310,71 @@ export async function setTestAuthority(
   actorId = canonicalizeUuid(actorId, 'actorId');
   deviceId = canonicalizeUuid(deviceId, 'deviceId');
   membershipId = canonicalizeUuid(membershipId, 'membershipId');
-  const auth = await setCurrentAuthContext(db, actorId, now);
+  const auth = await setTestAuthIdentity(db, actorId, now);
   if (status === 'active' && auth.operationalState !== 'ready')
     await setAuthOperationalState(db, actorId, auth.generation, 'ready');
   const prior = await db.accountBindings.get('current');
-  await db.transaction('rw', [db.accountBindings, db.deviceStates, db.syncMetadata], async () => {
-    await db.accountBindings.put({
-      id: 'current',
-      schemaVersion: 1,
-      userId: actorId,
-      shopId,
-      membershipId,
-      role: prior?.role ?? 'worker',
-      deviceId,
-      enrollment: 'enrolled',
-      verifiedAt: prior?.verifiedAt ?? now,
-      status,
-      statusAt: now,
-    });
-    const stateId = `${shopId}:${deviceId}`;
-    if (!(await db.deviceStates.get(stateId)))
-      await db.deviceStates.add({
-        id: stateId,
+  const sameVerifiedIdentity =
+    prior?.userId === actorId &&
+    prior.shopId === shopId &&
+    prior.membershipId === membershipId &&
+    prior.deviceId === deviceId &&
+    prior.status === 'active';
+  await db.transaction(
+    'rw',
+    [db.accountBindings, db.deviceStates, db.deviceClock, db.syncMetadata],
+    async () => {
+      await db.accountBindings.put({
+        id: 'current',
+        schemaVersion: 1,
+        userId: actorId,
         shopId,
+        membershipId,
+        role: prior?.role ?? 'worker',
         deviceId,
-        nextLocalSequence: 1,
-        createdAt: now,
+        enrollment: 'enrolled',
+        verifiedAt: sameVerifiedIdentity ? (prior.verifiedAt ?? now) : now,
+        status,
+        statusAt: now,
       });
-    await db.syncMetadata.put({
-      id: `device_identity:${shopId}`,
+      const stateId = `${shopId}:${deviceId}`;
+      if (!(await db.deviceStates.get(stateId)))
+        await db.deviceStates.add({
+          id: stateId,
+          shopId,
+          deviceId,
+          nextLocalSequence: 1,
+          createdAt: now,
+        });
+      await db.syncMetadata.put({
+        id: `device_identity:${shopId}`,
+        shopId,
+        updatedAt: now,
+        value: deviceId,
+      });
+      const clock = await db.deviceClock.get(deviceId);
+      if (!clock || Date.parse(now) >= Date.parse(clock.lastObservedAt))
+        await db.deviceClock.put({
+          id: deviceId,
+          schemaVersion: 1,
+          deviceId,
+          lastObservedAt: now,
+        });
+    },
+  );
+  const binding = await db.accountBindings.get('current');
+  if (status === 'active' && binding?.verifiedAt)
+    grantRuntimeOfflineCreation({
+      userId: actorId,
+      membershipId,
       shopId,
-      updatedAt: now,
-      value: deviceId,
+      deviceId,
+      role: binding.role,
+      generation: auth.generation,
+      verifiedAt: binding.verifiedAt,
     });
-  });
+  if (status === 'active' && binding?.verifiedAt)
+    rebaseRuntimeClock(Date.parse(binding.verifiedAt));
 }
 
 /** Test-only server-result injection through the same durable lease fence as production sync. */

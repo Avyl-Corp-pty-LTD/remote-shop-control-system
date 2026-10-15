@@ -42,6 +42,15 @@ const expense = {
 };
 
 describe('known operation registry', () => {
+  it('registers stock count operations as known but online-only', () => {
+    for (const operationType of ['stock.count_submit', 'stock.reconciliation_decide'] as const) {
+      expect(resolvePayloadVersion(OPERATION_TYPE_REGISTRY, operationType, 1)).toBe('supported');
+      expect(isOfflineEligibleOperation({ operationType, payloadVersion: 1, payload: {} })).toBe(
+        false,
+      );
+    }
+  });
+
   it('includes the server credit repayment operation without making it offline-eligible', () => {
     expect(OPERATION_TYPE_REGISTRY['credit.repayment.record']).toEqual({
       minPayloadVersion: 1,
@@ -174,6 +183,7 @@ describe('offline eligibility policy', () => {
     expect(OFFLINE_NEEDS_ATTENTION_CODES).toEqual([
       'actor_membership_revoked',
       'session_not_active',
+      'session_unresolved',
     ]);
   });
 });

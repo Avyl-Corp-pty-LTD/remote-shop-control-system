@@ -111,6 +111,7 @@ async function member(shop, actor, role = 'worker') {
     role,
   });
   assert.equal(result.response.status, 201, result.raw);
+  return result.data[0].id;
 }
 const owner = await user('owner');
 const actor = await user('actor');
@@ -120,7 +121,7 @@ const shop = randomUUID();
 const shopMade = await admin('/rest/v1/shops', 'POST', { id: shop, name: `Sync ${shop}` });
 assert.equal(shopMade.response.status, 201, shopMade.raw);
 await member(shop, owner, 'owner');
-await member(shop, actor);
+const actorMembershipId = await member(shop, actor);
 await member(shop, other);
 const session = randomUUID();
 await call(owner.token, 'open_shop_session', { p_session_id: session, p_shop_id: shop });
@@ -137,6 +138,28 @@ await call(owner.token, 'create_product', {
   p_price_id: price,
   p_price_cents: 1200,
 });
+// Canonical stock opening (Sprint 11.4): physical Sales require it; zero keeps balances unchanged.
+const openingBody = await call(owner.token, 'inventory_opening_balance', {
+  p_envelope: {
+    envelopeVersion: 1,
+    operationId: randomUUID(),
+    operationType: 'inventory.opening_balance',
+    payloadVersion: 1,
+    shopId: shop,
+    actorId: owner.id,
+    deviceId: randomUUID(),
+    localSequence: 1,
+    shopSessionId: session,
+    clientCreatedAt: new Date().toISOString(),
+    timezone: 'Africa/Johannesburg',
+    dependencyIds: [],
+    payload: {
+      openingId: randomUUID(),
+      lines: [{ lineId: randomUUID(), productId: product, quantityThousandths: '0' }],
+    },
+  },
+});
+assert.equal(openingBody.code, 'opening_recorded', JSON.stringify(openingBody));
 const device = randomUUID();
 let sequence = 0;
 const envelope = (type, payload, options = {}) => ({
@@ -153,6 +176,10 @@ const envelope = (type, payload, options = {}) => ({
   timezone: 'Africa/Johannesburg',
   dependencyIds: options.dependencyIds ?? [],
   payload,
+  // Sprint 11.3: expense.record v2 carries the actor's current membership provenance.
+  ...(type === 'expense.record' && (options.actorId ?? actor.id) === actor.id
+    ? { actorMembershipId }
+    : {}),
 });
 const sale = (method = 'cash') => ({
   saleId: randomUUID(),
@@ -178,7 +205,7 @@ const sale = (method = 'cash') => ({
 const expense = () => ({
   expenseId: randomUUID(),
   categoryCode: 'supplies',
-  description: 'Transport integration test',
+  description: 'Supplies',
   amountCents: '500',
   paymentSource: 'till_cash',
 });

@@ -84,12 +84,16 @@ assert.equal(
 for (const [user, role] of [
   [owner, 'owner'],
   [worker, 'worker'],
-])
-  assert.equal(
-    (await admin('/rest/v1/shop_memberships', 'POST', { shop_id: shopId, user_id: user.id, role }))
-      .response.status,
-    201,
-  );
+]) {
+  const membership = await admin('/rest/v1/shop_memberships', 'POST', {
+    shop_id: shopId,
+    user_id: user.id,
+    role,
+  });
+  assert.equal(membership.response.status, 201);
+  // Ordinary receipt requires the current membership identity as provenance (Sprint 11.4 I14).
+  user.membershipId = membership.body[0].id;
+}
 const sessionId = randomUUID();
 await call(owner.token, 'open_shop_session', { p_session_id: sessionId, p_shop_id: shopId });
 await call(owner.token, 'activate_shop_session', { p_session_id: sessionId });
@@ -157,12 +161,40 @@ const openingProduct = await product('Opening stock');
 const secondOpeningProduct = await product('Second opening stock');
 
 let seq = 0;
+const submittedCountOperations = new Map();
 const deviceId = randomUUID();
-function envelope(
-  operationType,
-  payload,
-  { operationId = randomUUID(), actor = worker, dependencies = [], session = sessionId } = {},
-) {
+// Shared physical fixtures are initialized before any movement (Sprint 11.4 initialization).
+// Sale, conversion output and write-off products open at exact zero, so later oversell or write-off is negative expected stock.
+for (const [target, quantityThousandths] of [
+  [saleProduct, '0'],
+  [tray, '50000'],
+  [output, '0'],
+  [writeOffProduct, '0'],
+  [inventoryOnly, '0'],
+]) {
+  assert.equal(
+    (
+      await call(owner.token, 'inventory_opening_balance', {
+        p_envelope: envelope(
+          'inventory.opening_balance',
+          {
+            openingId: randomUUID(),
+            lines: [{ lineId: randomUUID(), productId: target.id, quantityThousandths }],
+          },
+          { actor: owner },
+        ),
+      })
+    ).code,
+    'opening_recorded',
+  );
+}
+function envelope(operationType, payload, options = {}) {
+  const { operationId = randomUUID(), actor, dependencies = [], session = sessionId } = options;
+  const operationActor =
+    actor ??
+    (operationType === 'inventory.convert' || operationType === 'inventory.write_off'
+      ? owner
+      : worker);
   seq += 1;
   const saleTotal = (payload?.lines ?? []).reduce(
     (sum, line) => sum + BigInt(line.expectedLineTotalCents ?? line.unitPriceCents ?? '0'),
@@ -181,17 +213,25 @@ function envelope(
             terminalApproved: true,
           },
         ];
+  // Emergency purchase v2 (Sprint 11.4): controlled reason, payment source and exact paid amount are required.
+  const emergencyDefaults =
+    operationType === 'purchase.record_emergency'
+      ? { reason: 'urgent_restock', paymentSource: 'non_till', paymentAmountCents: '100' }
+      : {};
   const salePayload =
     operationType === 'sale.create' && payload?.payments === undefined
       ? { ...payload, payments: autoPayments }
-      : payload;
+      : operationType === 'purchase.record_emergency'
+        ? { ...emergencyDefaults, ...payload }
+        : payload;
   return {
     envelopeVersion: 1,
     operationId,
     operationType,
-    payloadVersion: operationType === 'sale.create' ? 2 : 1,
+    payloadVersion:
+      operationType === 'sale.create' || operationType === 'purchase.record_emergency' ? 2 : 1,
     shopId,
-    actorId: actor.id,
+    actorId: operationActor.id,
     deviceId,
     localSequence: seq,
     shopSessionId: session,
@@ -199,14 +239,49 @@ function envelope(
     timezone: 'Africa/Johannesburg',
     dependencyIds: dependencies,
     payload: salePayload,
+    ...(operationType === 'purchase.receive' ||
+    operationType === 'purchase.record_emergency' ||
+    operationType === 'stock.count_submit' ||
+    operationType === 'stock.reconciliation_decide'
+      ? { actorMembershipId: operationActor.membershipId }
+      : {}),
   };
 }
+// A product whose first canonical event is an explicit owner opening (zero by default).
+async function initializedProduct(name, unit = 'each', mode = 'fixed', quantityThousandths = '0') {
+  const created = await product(name, unit, mode);
+  assert.equal(
+    (
+      await call(owner.token, 'inventory_opening_balance', {
+        p_envelope: envelope(
+          'inventory.opening_balance',
+          {
+            openingId: randomUUID(),
+            lines: [{ lineId: randomUUID(), productId: created.id, quantityThousandths }],
+          },
+          { actor: owner },
+        ),
+      })
+    ).code,
+    'opening_recorded',
+  );
+  return created;
+}
+const movementsOfType = async (productId, type) =>
+  (await movementRows(productId)).filter((move) => move.movement_type === type);
 const movementRows = async (productId) =>
   rows(
     'inventory_movement_view',
     `shop_id=eq.${shopId}&product_id=eq.${productId}&select=id,quantity_delta_thousandths,movement_type,recorded_at,sale_line_id,receipt_line_id,conversion_line_id,write_off_line_id,opening_line_id,operation_id,shop_session_id,actor_user_id,product_id`,
   );
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+function exactThousandths(value) {
+  const text = String(value);
+  const negative = text.startsWith('-');
+  const [whole, fraction = ''] = (negative ? text.slice(1) : text).split('.');
+  const result = BigInt(whole) * 1000n + BigInt(fraction.padEnd(3, '0').slice(0, 3));
+  return negative ? -result : result;
+}
 async function recordPurchase(
   productId,
   quantityThousandths,
@@ -323,7 +398,10 @@ assert.equal(
   'sale_recorded',
 );
 assert.equal((await call(worker.token, 'create_sale', { p_envelope: saleEnv })).replayed, true);
-let saleMoves = await movementRows(saleProduct.id);
+// The canonical opening is also a movement for this product; the Sale effect is the one checked here.
+let saleMoves = (await movementRows(saleProduct.id)).filter(
+  (move) => move.movement_type === 'sale',
+);
 assert.equal(saleMoves.length, 1);
 assert.equal(saleMoves[0].quantity_delta_thousandths, '-2000');
 const saleRows = await rows(
@@ -350,7 +428,11 @@ assert.equal(
   (await call(worker.token, 'create_sale', { p_envelope: changedSale })).code,
   'operation_id_conflict',
 );
-assert.equal((await movementRows(saleProduct.id)).length, 1, 'changed payload adds no movement');
+assert.equal(
+  (await movementsOfType(saleProduct.id, 'sale')).length,
+  1,
+  'changed payload adds no movement',
+);
 assert.equal((await rows('sales', `shop_id=eq.${shopId}&id=eq.${saleId}&select=id`)).length, 1);
 assert.equal(
   (await rows('sale_lines', `shop_id=eq.${shopId}&sale_id=eq.${saleId}&select=id`)).length,
@@ -382,7 +464,7 @@ assert.equal((await movementRows(digitalProductId)).length, 0, 'digital sale has
 const balance = await rows(
   'inventory_balance_view',
   `shop_id=eq.${shopId}&product_id=eq.${saleProduct.id}&select=expected_quantity_thousandths,is_negative`,
-  worker.token,
+  owner.token,
   false,
 );
 assert.equal(balance[0].expected_quantity_thousandths, '-2000');
@@ -501,15 +583,30 @@ assert.equal(
   (await call(worker.token, 'purchase_receive', { p_envelope: receiptEnv1 })).code,
   'receipt_recorded',
 );
+// Sprint 11.4: remaining is 4000, so 5000 is rejected whole (no clipping, no stock effect).
 const receipt2 = {
   receiptId: randomUUID(),
   purchaseId,
   lines: [{ receiptLineId: randomUUID(), purchaseLineId, quantityThousandths: '5000' }],
 };
+const overReceipt = await call(worker.token, 'purchase_receive', {
+  p_envelope: envelope('purchase.receive', receipt2),
+});
+assert.equal(overReceipt.code, 'quantity_exceeds_remaining');
+assert.equal(
+  (await movementsOfType(saleProduct.id, 'receipt')).length,
+  1,
+  'rejected over-receipt adds no movement',
+);
+const receipt3 = {
+  receiptId: randomUUID(),
+  purchaseId,
+  lines: [{ receiptLineId: randomUUID(), purchaseLineId, quantityThousandths: '4000' }],
+};
 assert.equal(
   (
     await call(worker.token, 'purchase_receive', {
-      p_envelope: envelope('purchase.receive', receipt2),
+      p_envelope: envelope('purchase.receive', receipt3),
     })
   ).code,
   'receipt_recorded',
@@ -520,9 +617,9 @@ const fulfil = await rows(
 );
 assert.deepEqual(fulfil[0], {
   purchased_thousandths: '10000',
-  received_thousandths: '11000',
+  received_thousandths: '10000',
   outstanding_thousandths: '0',
-  over_received_thousandths: '1000',
+  over_received_thousandths: '0',
 });
 assert.equal((await movementRows(saleProduct.id)).length, 3);
 const ownerLineCosts = await request(
@@ -568,9 +665,28 @@ const workerPurchaseLines = await request(
 assert.equal(workerPurchaseLines.response.status, 200);
 assert.equal(
   workerPurchaseLines.body.length,
-  1,
-  'Worker retains required receiving quantity visibility',
+  0,
+  'Sprint 11.4: Worker raw purchase lines are denied by RLS; the receiving reader serves the quantity',
 );
+const workerReceiving = await rpc(worker.token, 'list_receiving_lines', { p_shop_id: shopId });
+assert.equal(workerReceiving.response.status, 200, JSON.stringify(workerReceiving.body));
+// This line is already fully received earlier in the suite, so the outstanding-only reader must exclude it.
+assert.equal(
+  workerReceiving.body.some((row) => row.purchaseLineId === purchaseLineId),
+  false,
+  'a fully received line is not outstanding',
+);
+for (const row of workerReceiving.body) {
+  assert.equal(
+    Object.keys(row).includes('line_cost_cents'),
+    false,
+    'receiving reader carries no cost',
+  );
+  assert.ok(
+    BigInt(row.remainingThousandths) > 0n,
+    'receiving reader lists only outstanding quantity',
+  );
+}
 const ownerSuppliers = await request(
   `/rest/v1/suppliers?shop_id=eq.${shopId}&id=eq.${supplierId}&select=id,name`,
   { token: owner.token },
@@ -645,7 +761,7 @@ const emergencyEnv = envelope('purchase.record_emergency', emergencyPayload, {
 const emergencyResult = await call(worker.token, 'purchase_record_emergency', {
   p_envelope: emergencyEnv,
 });
-assert.equal(emergencyResult.code, 'emergency_stock_recorded');
+assert.equal(emergencyResult.code, 'emergency_purchase_recorded');
 assert.equal(
   (await call(worker.token, 'purchase_record_emergency', { p_envelope: emergencyEnv })).replayed,
   true,
@@ -720,14 +836,14 @@ const conversionPayload = {
 };
 assert.equal(
   (
-    await call(worker.token, 'inventory_convert', {
+    await call(owner.token, 'inventory_convert', {
       p_envelope: envelope('inventory.convert', conversionPayload),
     })
   ).code,
   'conversion_recorded',
 );
-assert.equal((await movementRows(tray.id)).length, 1);
-assert.equal((await movementRows(output.id)).length, 1);
+assert.equal((await movementsOfType(tray.id, 'conversion_input')).length, 1);
+assert.equal((await movementsOfType(output.id, 'conversion_output')).length, 1);
 assert.equal(
   (
     await rows(
@@ -738,12 +854,15 @@ assert.equal(
   1,
 );
 
-assert.equal((await movementRows(tray.id))[0].quantity_delta_thousandths, '-1000');
+assert.equal(
+  (await movementsOfType(tray.id, 'conversion_input'))[0].quantity_delta_thousandths,
+  '-1000',
+);
 for (const [lossValue, expectedCode] of [
   ['1001', 'conversion_invalid'],
   ['-1', 'invalid_payload'],
 ]) {
-  const invalidLoss = await call(worker.token, 'inventory_convert', {
+  const invalidLoss = await call(owner.token, 'inventory_convert', {
     p_envelope: envelope('inventory.convert', {
       conversionId: randomUUID(),
       inputs: [
@@ -760,11 +879,11 @@ for (const [lossValue, expectedCode] of [
   assert.equal(invalidLoss.state, 'rejected');
   assert.equal(invalidLoss.code, expectedCode);
 }
-const equalLossInput = await product('Declared loss equals input', 'litre');
-const equalLossOutput = await product('Declared loss equal output', 'litre');
+const equalLossInput = await initializedProduct('Declared loss equals input', 'litre');
+const equalLossOutput = await initializedProduct('Declared loss equal output', 'litre');
 assert.equal(
   (
-    await call(worker.token, 'inventory_convert', {
+    await call(owner.token, 'inventory_convert', {
       p_envelope: envelope('inventory.convert', {
         conversionId: randomUUID(),
         inputs: [
@@ -784,9 +903,12 @@ assert.equal(
   'conversion_recorded',
 );
 assert.equal((await movementRows(equalLossInput.id))[0].quantity_delta_thousandths, '-1000');
-const invalidLossPrecisionInput = await product('Declared loss precision', 'each');
-const invalidLossPrecisionOutput = await product('Declared loss precision output', 'each');
-const invalidLossPrecision = await call(worker.token, 'inventory_convert', {
+const invalidLossPrecisionInput = await initializedProduct('Declared loss precision', 'each');
+const invalidLossPrecisionOutput = await initializedProduct(
+  'Declared loss precision output',
+  'each',
+);
+const invalidLossPrecision = await call(owner.token, 'inventory_convert', {
   p_envelope: envelope('inventory.convert', {
     conversionId: randomUUID(),
     inputs: [
@@ -809,10 +931,11 @@ const invalidLossPrecision = await call(worker.token, 'inventory_convert', {
 assert.equal(invalidLossPrecision.state, 'rejected');
 assert.equal(invalidLossPrecision.code, 'quantity_invalid_for_unit');
 
-// Worker write-off posts immediately and may produce negative stock.
-const writeOff = await call(worker.token, 'inventory_write_off', {
+// Active Owner write-off posts immediately and may produce negative stock.
+const writeOffId = randomUUID();
+const writeOff = await call(owner.token, 'inventory_write_off', {
   p_envelope: envelope('inventory.write_off', {
-    writeOffId: randomUUID(),
+    writeOffId,
     lines: [
       {
         lineId: randomUUID(),
@@ -825,6 +948,77 @@ const writeOff = await call(worker.token, 'inventory_write_off', {
 });
 assert.equal(writeOff.code, 'write_off_recorded');
 assert.equal((await movementRows(writeOffProduct.id))[0].quantity_delta_thousandths, '-2000');
+
+const workerWriteOffProduct = await initializedProduct('Worker write-off denied');
+const workerWriteOffId = randomUUID();
+const workerWriteOff = await call(worker.token, 'inventory_write_off', {
+  p_envelope: envelope(
+    'inventory.write_off',
+    {
+      writeOffId: workerWriteOffId,
+      lines: [
+        {
+          lineId: randomUUID(),
+          productId: workerWriteOffProduct.id,
+          quantityThousandths: '1000',
+          reasonCode: 'damaged',
+        },
+      ],
+    },
+    { actor: worker },
+  ),
+});
+assert.equal(workerWriteOff.state, 'rejected');
+assert.equal(workerWriteOff.code, 'not_authorized');
+assert.deepEqual(workerWriteOff.metadata, {});
+assert.equal((await movementRows(workerWriteOffProduct.id)).length, 0);
+assert.equal(
+  (await rows('stock_write_offs', `shop_id=eq.${shopId}&id=eq.${workerWriteOffId}&select=id`))
+    .length,
+  0,
+);
+
+const workerConversionInput = await initializedProduct('Worker conversion input denied');
+const workerConversionOutput = await initializedProduct('Worker conversion output denied');
+const workerConversionId = randomUUID();
+const workerConversion = await call(worker.token, 'inventory_convert', {
+  p_envelope: envelope(
+    'inventory.convert',
+    {
+      conversionId: workerConversionId,
+      inputs: [
+        {
+          lineId: randomUUID(),
+          productId: workerConversionInput.id,
+          quantityThousandths: '1000',
+          declaredLossThousandths: '0',
+        },
+      ],
+      outputs: [
+        {
+          lineId: randomUUID(),
+          productId: workerConversionOutput.id,
+          quantityThousandths: '1000',
+        },
+      ],
+    },
+    { actor: worker },
+  ),
+});
+assert.equal(workerConversion.state, 'rejected');
+assert.equal(workerConversion.code, 'not_authorized');
+assert.deepEqual(workerConversion.metadata, {});
+assert.equal((await movementRows(workerConversionInput.id)).length, 0);
+assert.equal((await movementRows(workerConversionOutput.id)).length, 0);
+assert.equal(
+  (
+    await rows(
+      'inventory_conversions',
+      `shop_id=eq.${shopId}&id=eq.${workerConversionId}&select=id`,
+    )
+  ).length,
+  0,
+);
 
 // Bootstrap opening succeeds exactly once; history blocks a second opening atomically.
 const openingId = randomUUID();
@@ -874,17 +1068,30 @@ const ownerCosts = await request(
 );
 assert.equal(ownerCosts.response.status, 200);
 assert.equal(ownerCosts.body[0].line_cost_cents, '8000');
-const workerBalance = await request(
+const ownerBalance = await request(
+  `/rest/v1/inventory_balance_view?shop_id=eq.${shopId}&product_id=eq.${saleProduct.id}&select=expected_quantity_thousandths`,
+  { token: owner.token },
+);
+assert.equal(ownerBalance.response.status, 200);
+// Receipts total exactly the ordered 10000 (no over-receipt); the Sale removed 2000.
+assert.equal(ownerBalance.body[0].expected_quantity_thousandths, '8000');
+// Sprint 11.4 Migration D: the Worker raw balance view is denied by RLS and the narrow reader serves the same value.
+const workerRawBalance = await request(
   `/rest/v1/inventory_balance_view?shop_id=eq.${shopId}&product_id=eq.${saleProduct.id}&select=expected_quantity_thousandths`,
   { token: worker.token },
 );
-assert.equal(workerBalance.response.status, 200);
-assert.equal(workerBalance.body[0].expected_quantity_thousandths, '9000');
+assert.equal(workerRawBalance.response.status, 200);
+assert.deepEqual(workerRawBalance.body, [], 'worker raw inventory balance is denied by RLS');
+const workerStockResult = await rpc(worker.token, 'list_stock_products', { p_shop_id: shopId });
+assert.equal(workerStockResult.response.status, 200, JSON.stringify(workerStockResult.body));
+const workerStock = workerStockResult.body;
+const workerStockRow = workerStock.find((row) => row.productId === saleProduct.id);
+assert.equal(workerStockRow.expectedQuantityThousandths, '8000');
 const noAdjust = await admin('/rest/v1/rpc/adjust_inventory', 'POST', {});
 assert.equal(noAdjust.response.status, 404);
 
 // Receipt replay and receipt-ID uniqueness under real concurrent PostgREST calls.
-const replayProduct = await product('Receipt replay race');
+const replayProduct = await initializedProduct('Receipt replay race');
 const replayPurchase = await recordPurchase(replayProduct.id, '10000');
 const replayReceipt = makeReceipt(replayPurchase, '2000');
 const replayEnvelope = envelope('purchase.receive', replayReceipt);
@@ -906,7 +1113,7 @@ assert.equal(replayReceiptLines.length, 1);
 assert.equal((await movementRows(replayProduct.id)).length, 1);
 assert.equal((await movementRows(replayProduct.id))[0].receipt_line_id, replayReceiptLines[0].id);
 
-const conflictProduct = await product('Receipt ID conflict race');
+const conflictProduct = await initializedProduct('Receipt ID conflict race');
 const conflictPurchase = await recordPurchase(conflictProduct.id, '10000');
 const sharedReceiptId = randomUUID();
 const conflictRace = await Promise.all(
@@ -935,37 +1142,106 @@ assert.equal(
 assert.equal(conflictReceiptLines.length, 1);
 assert.equal((await movementRows(conflictProduct.id)).length, 1);
 
-// Concurrent over-receipts both post physical reality without clipping.
-const overReceiptProduct = await product('Concurrent over receipt');
+// Concurrent receipts against one remaining quantity: exactly one wins, the other is rejected
+// whole with no clipping (Sprint 11.4 I19, I24). Either order is acceptable; both are checked.
+const overReceiptProduct = await initializedProduct('Concurrent over receipt');
 const overReceiptPurchase = await recordPurchase(overReceiptProduct.id, '100000');
 const overReceipts = await Promise.all([
   receiptResult(envelope('purchase.receive', makeReceipt(overReceiptPurchase, '60000'))),
   receiptResult(envelope('purchase.receive', makeReceipt(overReceiptPurchase, '60000'))),
 ]);
-assert.deepEqual(
-  overReceipts.map((x) => x.code),
-  ['receipt_recorded', 'receipt_recorded'],
-);
+assert.deepEqual(overReceipts.map((x) => x.code).sort(), [
+  'quantity_exceeds_remaining',
+  'receipt_recorded',
+]);
 const overFulfilment = await rows(
   'purchase_line_fulfilment_view',
   `shop_id=eq.${shopId}&purchase_line_id=eq.${overReceiptPurchase.lineId}&select=purchased_thousandths,received_thousandths,outstanding_thousandths,over_received_thousandths`,
 );
 assert.deepEqual(overFulfilment[0], {
   purchased_thousandths: '100000',
-  received_thousandths: '120000',
-  outstanding_thousandths: '0',
-  over_received_thousandths: '20000',
+  received_thousandths: '60000',
+  outstanding_thousandths: '40000',
+  over_received_thousandths: '0',
 });
+assert.equal((await movementsOfType(overReceiptProduct.id, 'receipt')).length, 1);
 assert.equal(
-  (await movementRows(overReceiptProduct.id)).reduce(
+  (await movementsOfType(overReceiptProduct.id, 'receipt')).reduce(
     (n, x) => n + BigInt(x.quantity_delta_thousandths),
     0n,
   ),
-  120000n,
+  60000n,
 );
 
+// Opposite multi-line receipt order: both receipts reach the same two purchase lines in opposite payload order.
+// Lines and products are locked in sorted order, so neither can deadlock; each receipt is all-or-nothing.
+const crossA = await initializedProduct('Cross order A');
+const crossB = await initializedProduct('Cross order B');
+const crossPurchaseId = randomUUID();
+const crossLineA = randomUUID();
+const crossLineB = randomUUID();
+assert.equal(
+  (
+    await call(owner.token, 'purchase_record', {
+      p_envelope: envelope(
+        'purchase.record',
+        {
+          purchaseId: crossPurchaseId,
+          supplierId,
+          purchaseDate: '2026-10-06',
+          lines: [
+            {
+              lineId: crossLineA,
+              productId: crossA.id,
+              quantityThousandths: '10000',
+              lineCostCents: '1000',
+            },
+            {
+              lineId: crossLineB,
+              productId: crossB.id,
+              quantityThousandths: '10000',
+              lineCostCents: '1000',
+            },
+          ],
+        },
+        { actor: owner },
+      ),
+    })
+  ).code,
+  'purchase_recorded',
+);
+const crossReceipt = (order, receiptId) => ({
+  receiptId,
+  purchaseId: crossPurchaseId,
+  lines: order.map((purchaseLineId) => ({
+    receiptLineId: randomUUID(),
+    purchaseLineId,
+    quantityThousandths: '6000',
+  })),
+});
+const crossRace = await Promise.all([
+  receiptResult(envelope('purchase.receive', crossReceipt([crossLineA, crossLineB], randomUUID()))),
+  receiptResult(envelope('purchase.receive', crossReceipt([crossLineB, crossLineA], randomUUID()))),
+]);
+assert.deepEqual(
+  crossRace.map((x) => x.code).sort(),
+  ['quantity_exceeds_remaining', 'receipt_recorded'],
+  'opposite-order receipts neither deadlock nor both succeed',
+);
+const crossLines = await rows(
+  'receipt_lines',
+  `shop_id=eq.${shopId}&purchase_line_id=in.(${crossLineA},${crossLineB})&select=purchase_line_id,quantity`,
+);
+assert.equal(
+  crossLines.length,
+  2,
+  'the winning receipt commits both lines and the loser commits none',
+);
+for (const line of crossLines)
+  assert.equal(Number(line.quantity), 6, 'no partial line from the rejected receipt');
+
 // Twenty repeated sale/receipt races prove both writers can commit without a balance lock.
-const saleReceiptProduct = await product('Sale receipt race');
+const saleReceiptProduct = await initializedProduct('Sale receipt race');
 const saleReceiptPurchase = await recordPurchase(saleReceiptProduct.id, '20000');
 for (let i = 0; i < 20; i += 1) {
   const sale = envelope('sale.create', {
@@ -1001,7 +1277,8 @@ assert.equal(
 );
 
 async function heldOperation(env, productIds, lock = 'share', seconds = 1) {
-  return rpc(owner.token, 'submit_inventory_while_holding_products_local', {
+  const token = env.actorId === worker.id ? worker.token : owner.token;
+  return rpc(token, 'submit_inventory_while_holding_products_local', {
     p_envelope: env,
     p_product_ids: productIds,
     p_lock: lock,
@@ -1010,7 +1287,7 @@ async function heldOperation(env, productIds, lock = 'share', seconds = 1) {
 }
 async function controlledRace(heldEnv, productIds, lock, contender) {
   const held = heldOperation(heldEnv, productIds, lock, 1.2);
-  await delay(120);
+  await waitForLocalFunctionSleep('submit_inventory_while_holding_products_local');
   const competing = contender();
   const [heldResult, competingResult] = await Promise.all([held, competing]);
   assert.equal(heldResult.response.status, 200, JSON.stringify(heldResult.body));
@@ -1019,6 +1296,56 @@ async function controlledRace(heldEnv, productIds, lock, contender) {
     held: Array.isArray(heldResult.body) ? heldResult.body[0] : heldResult.body,
     competing: Array.isArray(competingResult.body) ? competingResult.body[0] : competingResult.body,
   };
+}
+async function waitForLocalFunctionSleep(functionName) {
+  const escaped = functionName.replaceAll("'", "''");
+  const deadline = Date.now() + 6000;
+  while (Date.now() < deadline) {
+    const found = execFileSync(
+      'psql',
+      [
+        env.DB_URL,
+        '-X',
+        '-A',
+        '-t',
+        '-v',
+        'ON_ERROR_STOP=1',
+        '-c',
+        `select count(*) from pg_stat_activity where wait_event='PgSleep' and query ilike '%${escaped}%' and pid<>pg_backend_pid()`,
+      ],
+      { encoding: 'utf8' },
+    ).trim();
+    if (Number(found) > 0) return;
+    await delay(25);
+  }
+  throw new Error(
+    `Timed out waiting for ${functionName} to acquire its locks and reach the barrier`,
+  );
+}
+async function waitForLocalFunctionLock(functionName) {
+  const escaped = functionName.replaceAll("'", "''");
+  const deadline = Date.now() + 6000;
+  while (Date.now() < deadline) {
+    const found = execFileSync(
+      'psql',
+      [
+        env.DB_URL,
+        '-X',
+        '-A',
+        '-t',
+        '-v',
+        'ON_ERROR_STOP=1',
+        '-c',
+        `select count(*) from pg_stat_activity where wait_event_type='Lock' and query ilike '%${escaped}%' and pid<>pg_backend_pid()`,
+      ],
+      { encoding: 'utf8' },
+    ).trim();
+    if (Number(found) > 0) return;
+    await delay(25);
+  }
+  throw new Error(
+    `Timed out waiting for ${functionName} to block behind the held reconciliation locks`,
+  );
 }
 function openingEnvelope(productId, session = sessionId) {
   return envelope(
@@ -1060,25 +1387,19 @@ const saleFirst = await controlledRace(
   'share',
   () => rpc(owner.token, 'inventory_opening_balance', { p_envelope: saleFirstOpeningEnv }),
 );
-assert.equal(saleFirst.held.code, 'sale_recorded');
-assert.equal(saleFirst.competing.code, 'opening_already_initialized');
+// Sprint 11.4: a Sale that reads an uninitialized product is rejected; it never initializes it.
+// The opening then records after the Sale releases its lock.
+assert.equal(saleFirst.held.code, 'inventory_not_initialized');
+assert.equal(saleFirst.competing.code, 'opening_recorded');
 assert.equal(
-  (
-    await rows(
-      'inventory_openings',
-      `shop_id=eq.${shopId}&id=eq.${saleFirstOpeningEnv.payload.openingId}&select=id`,
-    )
-  ).length,
+  (await movementsOfType(saleFirstProduct.id, 'sale')).length,
   0,
+  'rejected first Sale leaves no sale movement',
 );
 assert.equal(
-  (await movementRows(saleFirstProduct.id)).filter((x) => x.movement_type === 'sale').length,
+  (await movementsOfType(saleFirstProduct.id, 'opening_balance')).length,
   1,
-);
-assert.equal(
-  (await movementRows(saleFirstProduct.id)).filter((x) => x.movement_type === 'opening_balance')
-    .length,
-  0,
+  'the opening alone initializes the product',
 );
 
 // Controlled opening-first: sale waits for FOR UPDATE, then sees the opening.
@@ -1108,8 +1429,9 @@ const receiptFirst = await controlledRace(
       p_envelope: openingEnvelope(receiptFirstProduct.id),
     }),
 );
-assert.equal(receiptFirst.held.code, 'receipt_recorded');
-assert.equal(receiptFirst.competing.code, 'opening_already_initialized');
+// Sprint 11.4: a receipt on an uninitialized product is rejected; the opening is the only initializer.
+assert.equal(receiptFirst.held.code, 'inventory_not_initialized');
+assert.equal(receiptFirst.competing.code, 'opening_recorded');
 const openingReceiptProduct = await product('Opening receipt opening first');
 const openingReceiptPurchase = await recordPurchase(openingReceiptProduct.id, '10000');
 const openingReceiptFirst = await controlledRace(
@@ -1126,8 +1448,8 @@ const openingReceiptFirst = await controlledRace(
 assert.equal(openingReceiptFirst.held.code, 'opening_recorded');
 assert.equal(openingReceiptFirst.competing.code, 'receipt_recorded');
 
-// Conversion input and output each initialize products; an opening queued behind
-// either conversion must reject after the conversion commits.
+// Sprint 11.4: conversion input AND output must already be initialized. A conversion that finds
+// either side uninitialized is rejected and never initializes it; the opening then records.
 for (const role of ['input', 'output']) {
   const target = await product(`Opening conversion ${role}`);
   const peer = await product(`Opening conversion ${role} peer`);
@@ -1156,8 +1478,13 @@ for (const role of ['input', 'output']) {
   const race = await controlledRace(conversionEnv, [target.id, peer.id], 'share', () =>
     rpc(owner.token, 'inventory_opening_balance', { p_envelope: openingEnvelope(target.id) }),
   );
-  assert.equal(race.held.code, 'conversion_recorded');
-  assert.equal(race.competing.code, 'opening_already_initialized');
+  assert.equal(race.held.code, 'inventory_not_initialized');
+  assert.equal(race.competing.code, 'opening_recorded');
+  assert.equal(
+    (await movementsOfType(target.id, role === 'input' ? 'conversion_input' : 'conversion_output'))
+      .length,
+    0,
+  );
 }
 
 // Opening-first conversion races cover both roles: the conversion waits for the
@@ -1166,6 +1493,12 @@ for (const role of ['input', 'output']) {
   const target = await product(`Opening first conversion ${role}`);
   const peer = await product(`Opening first conversion ${role} peer`);
   const openingEnv = openingEnvelope(target.id);
+  // Both conversion sides need a canonical opening; the peer is opened before the race.
+  assert.equal(
+    (await call(owner.token, 'inventory_opening_balance', { p_envelope: openingEnvelope(peer.id) }))
+      .code,
+    'opening_recorded',
+  );
   const conversionEnv = envelope(
     'inventory.convert',
     {
@@ -1236,8 +1569,9 @@ const writeOffFirst = await controlledRace(
       p_envelope: openingEnvelope(writeOffRaceProduct.id),
     }),
 );
-assert.equal(writeOffFirst.held.code, 'write_off_recorded');
-assert.equal(writeOffFirst.competing.code, 'opening_already_initialized');
+// Sprint 11.4: a write-off on an uninitialized product is rejected; the opening is the only initializer.
+assert.equal(writeOffFirst.held.code, 'inventory_not_initialized');
+assert.equal(writeOffFirst.competing.code, 'opening_recorded');
 
 // Two openings and reversed multi-product payload order must serialize safely.
 const twoOpeningProduct = await product('Two opening race');
@@ -1262,8 +1596,8 @@ assert.equal(
   1,
 );
 
-const reverseA = await product('Reverse lock A');
-const reverseB = await product('Reverse lock B');
+const reverseA = await initializedProduct('Reverse lock A');
+const reverseB = await initializedProduct('Reverse lock B');
 const reversedOpening = envelope(
   'inventory.opening_balance',
   {
@@ -1311,47 +1645,49 @@ assert.equal(
 for (let i = 0; i < 20; i += 1) {
   const p = await product(`Unforced opening stress ${i}`);
   const opening = openingEnvelope(p.id);
-  const writeOffEnv = envelope('inventory.write_off', {
-    writeOffId: randomUUID(),
-    lines: [
-      { lineId: randomUUID(), productId: p.id, quantityThousandths: '1000', reasonCode: 'lost' },
-    ],
-  });
+  const writeOffEnv = envelope(
+    'inventory.write_off',
+    {
+      writeOffId: randomUUID(),
+      lines: [
+        { lineId: randomUUID(), productId: p.id, quantityThousandths: '1000', reasonCode: 'lost' },
+      ],
+    },
+    { actor: owner },
+  );
   const results = await Promise.all([
     rpc(owner.token, 'inventory_opening_balance', { p_envelope: opening }),
-    rpc(worker.token, 'inventory_write_off', { p_envelope: writeOffEnv }),
+    rpc(owner.token, 'inventory_write_off', { p_envelope: writeOffEnv }),
   ]);
   assert.ok(
     results.every((x) => x.response.status === 200),
     JSON.stringify(results.map((x) => x.body)),
   );
-  const resultBodies = results.map((x) => (Array.isArray(x.body) ? x.body[0] : x.body));
-  assert.equal(resultBodies.filter((x) => x.code === 'write_off_recorded').length, 1);
-  assert.ok(
-    resultBodies.some(
-      (x) => x.code === 'opening_recorded' || x.code === 'opening_already_initialized',
-    ),
-  );
+  const [openBody, offBody] = results.map((x) => (Array.isArray(x.body) ? x.body[0] : x.body));
+  // The opening always records (nothing initialized the product earlier). The write-off either
+  // follows the committed opening, or was rejected because it read the product uninitialized.
+  assert.equal(openBody.code, 'opening_recorded');
+  assert.ok(['write_off_recorded', 'inventory_not_initialized'].includes(offBody.code));
   const history = await movementRows(p.id);
   const openMove = history.find((x) => x.movement_type === 'opening_balance');
   const offMove = history.find((x) => x.movement_type === 'write_off');
-  if (openMove) {
+  if (offBody.code === 'write_off_recorded') {
     assert.ok(offMove);
     assert.ok(new Date(openMove.recorded_at).getTime() <= new Date(offMove.recorded_at).getTime());
   } else {
-    assert.ok(resultBodies.some((x) => x.code === 'opening_already_initialized'));
+    assert.equal(offMove, undefined, 'rejected first write-off leaves no movement');
   }
 }
 
 // Competing operation IDs for one conversion ID produce one complete winner.
-const conversionRaceInput = await product('Conversion ID race input');
-const conversionRaceOutput = await product('Conversion ID race output');
+const conversionRaceInput = await initializedProduct('Conversion ID race input');
+const conversionRaceOutput = await initializedProduct('Conversion ID race output');
 const racedConversionId = randomUUID();
 const racedInputLine = randomUUID();
 const racedOutputLine = randomUUID();
 const conversionRace = await Promise.all(
   Array.from({ length: 10 }, () =>
-    call(worker.token, 'inventory_convert', {
+    call(owner.token, 'inventory_convert', {
       p_envelope: envelope('inventory.convert', {
         conversionId: racedConversionId,
         inputs: [
@@ -1454,7 +1790,7 @@ assert.equal(
 
 // Movement, finish, and deferred faults roll back the operation payload and all
 // source/movement rows; each original operation ID remains retryable.
-const faultSaleProduct = await product('Sale movement fault');
+const faultSaleProduct = await initializedProduct('Sale movement fault');
 const faultSaleEnv = saleEnvelope(faultSaleProduct);
 await faulted(faultSaleEnv, 'movement_insert', owner.token);
 assert.equal(
@@ -1477,7 +1813,7 @@ assert.equal(
   'sale_recorded',
 );
 
-const faultReceiptProduct = await product('Receipt movement fault');
+const faultReceiptProduct = await initializedProduct('Receipt movement fault');
 const faultReceiptPurchase = await recordPurchase(faultReceiptProduct.id, '10000');
 const faultReceiptPayload = makeReceipt(faultReceiptPurchase, '2000');
 const faultReceiptEnv = envelope('purchase.receive', faultReceiptPayload, { actor: owner });
@@ -1502,7 +1838,11 @@ assert.equal(
   'receipt_recorded',
 );
 
-const faultEmergencyProduct = await product('Emergency movement fault', 'each', 'not_for_sale');
+const faultEmergencyProduct = await initializedProduct(
+  'Emergency movement fault',
+  'each',
+  'not_for_sale',
+);
 const faultEmergencyPayload = {
   purchaseId: randomUUID(),
   receiptId: randomUUID(),
@@ -1560,11 +1900,11 @@ assert.equal(
 assert.equal((await movementRows(faultEmergencyProduct.id)).length, 0);
 assert.equal(
   (await call(owner.token, 'purchase_record_emergency', { p_envelope: faultEmergencyEnv })).code,
-  'emergency_stock_recorded',
+  'emergency_purchase_recorded',
 );
 
-const faultConversionInput = await product('Conversion movement fault input');
-const faultConversionOutput = await product('Conversion movement fault output');
+const faultConversionInput = await initializedProduct('Conversion movement fault input');
+const faultConversionOutput = await initializedProduct('Conversion movement fault output');
 const faultConversionPayload = {
   conversionId: randomUUID(),
   inputs: [
@@ -1606,7 +1946,7 @@ assert.equal(
   'conversion_recorded',
 );
 
-const faultWriteOffProduct = await product('Writeoff finish fault');
+const faultWriteOffProduct = await initializedProduct('Writeoff finish fault');
 const faultWriteOffPayload = {
   writeOffId: randomUUID(),
   lines: [
@@ -1669,7 +2009,7 @@ assert.equal((await movementRows(faultOpeningProduct.id)).length, 0);
 const uninitialized = await rows(
   'inventory_balance_view',
   `shop_id=eq.${shopId}&product_id=eq.${faultOpeningProduct.id}&select=is_initialized,movement_count`,
-  worker.token,
+  owner.token,
   false,
 );
 assert.equal(uninitialized[0].is_initialized, false);
@@ -1680,7 +2020,7 @@ assert.equal(
 );
 
 // Finish and deferred faults on receipt/conversion also roll back every effect.
-const finishReceiptProduct = await product('Receipt finish fault');
+const finishReceiptProduct = await initializedProduct('Receipt finish fault');
 const finishReceiptPurchase = await recordPurchase(finishReceiptProduct.id, '10000');
 const finishReceiptEnv = envelope('purchase.receive', makeReceipt(finishReceiptPurchase, '1000'), {
   actor: owner,
@@ -1701,8 +2041,8 @@ assert.equal(
   'receipt_recorded',
 );
 
-const finishConversionInput = await product('Conversion finish fault input');
-const finishConversionOutput = await product('Conversion finish fault output');
+const finishConversionInput = await initializedProduct('Conversion finish fault input');
+const finishConversionOutput = await initializedProduct('Conversion finish fault output');
 const finishConversionPayload = {
   conversionId: randomUUID(),
   inputs: [
@@ -1755,8 +2095,8 @@ assert.equal(
   'opening_recorded',
 );
 
-const deferredInput = await product('Deferred fault input');
-const deferredOutput = await product('Deferred fault output');
+const deferredInput = await initializedProduct('Deferred fault input');
+const deferredOutput = await initializedProduct('Deferred fault output');
 const deferredPayload = {
   conversionId: randomUUID(),
   inputs: [
@@ -1797,7 +2137,7 @@ assert.equal(
 );
 
 // Product activation races preserve Sprint 6 sale policy and physical receipt truth.
-const activationSaleProduct = await product('Activation sale race');
+const activationSaleProduct = await initializedProduct('Activation sale race');
 const activationSaleEnv = saleEnvelope(activationSaleProduct, '1000', worker);
 const activationSaleRace = await Promise.all([
   rpc(owner.token, 'set_product_active', {
@@ -1832,7 +2172,11 @@ if (activationSaleResult.code === 'sale_recorded') {
   assert.equal((await movementRows(activationSaleProduct.id)).length, 0);
 }
 
-const activationReceiptProduct = await product('Activation receipt race', 'each', 'not_for_sale');
+const activationReceiptProduct = await initializedProduct(
+  'Activation receipt race',
+  'each',
+  'not_for_sale',
+);
 const activationReceiptPurchase = await recordPurchase(activationReceiptProduct.id, '10000');
 const activationReceiptEnv = envelope(
   'purchase.receive',
@@ -1894,14 +2238,14 @@ assert.ok(invalidDigitalInventoryOnly.response.status >= 400);
 const nfsPurchase = await recordPurchase(inventoryOnly.id, '10000');
 const nfsReceipt = envelope('purchase.receive', makeReceipt(nfsPurchase, '1000'));
 assert.equal((await receiptResult(nfsReceipt)).code, 'receipt_recorded');
-const nfsConversionOutput = await product(
+const nfsConversionOutput = await initializedProduct(
   'Inventory only conversion output',
   'each',
   'not_for_sale',
 );
 assert.equal(
   (
-    await call(worker.token, 'inventory_convert', {
+    await call(owner.token, 'inventory_convert', {
       p_envelope: envelope('inventory.convert', {
         conversionId: randomUUID(),
         inputs: [
@@ -1920,10 +2264,14 @@ assert.equal(
   ).code,
   'conversion_recorded',
 );
-const nfsConversionInput = await product('Inventory only conversion input', 'each', 'not_for_sale');
+const nfsConversionInput = await initializedProduct(
+  'Inventory only conversion input',
+  'each',
+  'not_for_sale',
+);
 assert.equal(
   (
-    await call(worker.token, 'inventory_convert', {
+    await call(owner.token, 'inventory_convert', {
       p_envelope: envelope('inventory.convert', {
         conversionId: randomUUID(),
         inputs: [
@@ -1940,10 +2288,10 @@ assert.equal(
   ).code,
   'conversion_recorded',
 );
-const nfsWriteoff = await product('Inventory only writeoff', 'each', 'not_for_sale');
+const nfsWriteoff = await initializedProduct('Inventory only writeoff', 'each', 'not_for_sale');
 assert.equal(
   (
-    await call(worker.token, 'inventory_write_off', {
+    await call(owner.token, 'inventory_write_off', {
       p_envelope: envelope('inventory.write_off', {
         writeOffId: randomUUID(),
         lines: [
@@ -1979,7 +2327,7 @@ for (const initialized of [
   openingProduct,
   inventoryOnly,
 ]) {
-  assert.ok((await movementRows(initialized.id)).length > 0);
+  // Every listed product is initialized (opening or zero opening); a second opening is refused.
   assert.equal(
     (
       await call(owner.token, 'inventory_opening_balance', {
@@ -2005,12 +2353,12 @@ assert.equal(
   'opening_recorded',
 );
 for (const [loss, outputProduct] of [
-  ['333', await product('Fractional out 333', 'litre')],
-  ['167', await product('Fractional out 167', 'litre')],
+  ['333', await initializedProduct('Fractional out 333', 'litre')],
+  ['167', await initializedProduct('Fractional out 167', 'litre')],
 ]) {
   assert.equal(
     (
-      await call(worker.token, 'inventory_convert', {
+      await call(owner.token, 'inventory_convert', {
         p_envelope: envelope('inventory.convert', {
           conversionId: randomUUID(),
           inputs: [
@@ -2038,7 +2386,7 @@ assert.equal(
 const fractionalBalance = await rows(
   'inventory_balance_view',
   `shop_id=eq.${shopId}&product_id=eq.${fractional.id}&select=expected_quantity_thousandths,movement_count,is_negative,is_initialized`,
-  worker.token,
+  owner.token,
   false,
 );
 assert.deepEqual(fractionalBalance[0], {
@@ -2048,21 +2396,26 @@ assert.deepEqual(fractionalBalance[0], {
   is_initialized: true,
 });
 const fulfilment100 = await recordPurchase(saleProduct.id, '100000');
-for (const qty of ['80000', '20000', '5000']) {
+for (const qty of ['80000', '20000']) {
   assert.equal(
     (await receiptResult(envelope('purchase.receive', makeReceipt(fulfilment100, qty)))).code,
     'receipt_recorded',
   );
 }
+// Fully received: any further quantity is rejected whole, never recorded as over-receipt.
+assert.equal(
+  (await receiptResult(envelope('purchase.receive', makeReceipt(fulfilment100, '5000')))).code,
+  'quantity_exceeds_remaining',
+);
 const exactFulfilment = await rows(
   'purchase_line_fulfilment_view',
   `shop_id=eq.${shopId}&purchase_line_id=eq.${fulfilment100.lineId}&select=purchased_thousandths,received_thousandths,outstanding_thousandths,over_received_thousandths`,
 );
 assert.deepEqual(exactFulfilment[0], {
   purchased_thousandths: '100000',
-  received_thousandths: '105000',
+  received_thousandths: '100000',
   outstanding_thousandths: '0',
-  over_received_thousandths: '5000',
+  over_received_thousandths: '0',
 });
 
 // Foreign-shop and nonexistent identifiers are indistinguishable to typed RPC callers.
@@ -2317,7 +2670,12 @@ function freshConversionPayload(inputId, outputId) {
     outputs: [{ lineId: randomUUID(), productId: outputId, quantityThousandths: '1000' }],
   };
 }
-async function expectInactiveSessionMatrix(targetSession, expectedCode, blockOpening = false) {
+async function expectInactiveSessionMatrix(
+  targetSession,
+  expectedCode,
+  blockOpening = false,
+  closingProducts = null,
+) {
   const receivePurchase = await recordPurchase(saleProduct.id, '1000', randomUUID(), targetSession);
   await expectSessionCode(
     'purchase.receive',
@@ -2335,17 +2693,20 @@ async function expectInactiveSessionMatrix(targetSession, expectedCode, blockOpe
     targetSession,
     expectedCode,
   );
-  const inProduct = await product(`Session conversion input ${randomUUID()}`);
-  const outProduct = await product(`Session conversion output ${randomUUID()}`);
+  const inProduct =
+    closingProducts?.inProduct ?? (await product(`Session conversion input ${randomUUID()}`));
+  const outProduct =
+    closingProducts?.outProduct ?? (await product(`Session conversion output ${randomUUID()}`));
   await expectSessionCode(
     'inventory.convert',
     'inventory_convert',
     freshConversionPayload(inProduct.id, outProduct.id),
-    worker,
+    owner,
     targetSession,
     expectedCode,
   );
-  const woProduct = await product(`Session writeoff ${randomUUID()}`);
+  const woProduct =
+    closingProducts?.woProduct ?? (await product(`Session writeoff ${randomUUID()}`));
   await expectSessionCode(
     'inventory.write_off',
     'inventory_write_off',
@@ -2360,12 +2721,13 @@ async function expectInactiveSessionMatrix(targetSession, expectedCode, blockOpe
         },
       ],
     },
-    worker,
+    owner,
     targetSession,
     expectedCode,
   );
   if (blockOpening) {
-    const openProduct = await product(`Session opening ${randomUUID()}`);
+    const openProduct =
+      closingProducts?.openProduct ?? (await product(`Session opening ${randomUUID()}`));
     await expectSessionCode(
       'inventory.opening_balance',
       'inventory_opening_balance',
@@ -2380,8 +2742,14 @@ async function expectInactiveSessionMatrix(targetSession, expectedCode, blockOpe
   }
 }
 
+const closingMatrixProducts = {
+  inProduct: await product(`Session conversion input ${randomUUID()}`),
+  outProduct: await product(`Session conversion output ${randomUUID()}`),
+  woProduct: await product(`Session writeoff ${randomUUID()}`),
+  openProduct: await product(`Session opening ${randomUUID()}`),
+};
 await transition('begin_shop_closing', sessionId);
-await expectInactiveSessionMatrix(sessionId, 'session_not_active', true);
+await expectInactiveSessionMatrix(sessionId, 'session_not_active', true, closingMatrixProducts);
 await transition('resume_shop_trading', sessionId);
 await transition('begin_shop_closing', sessionId);
 await transition('close_shop_session', sessionId);
@@ -2616,6 +2984,1427 @@ const anonAttempt = await rpc(anonKey, 'inventory_write_off', {
   ),
 });
 assert.ok(anonAttempt.response.status >= 400);
+
+// Sprint 11.4b: this path crosses real PostgREST transactions, including the deferred
+// approved-decision-to-adjustment assertion at commit.
+const countSessionId = openSessionId;
+const countProduct = await product(`Count variance ${nonce.slice(0, 8)}`);
+const zeroProduct = await product(`Count explicit zero ${nonce.slice(0, 8)}`);
+const supersededByLineProduct = await product(`Superseded by newer line ${nonce.slice(0, 8)}`);
+const supersededByLineAfterRaceProduct = await product(
+  `Superseded by newer line after race ${nonce.slice(0, 8)}`,
+);
+const supersededByExclusionProduct = await product(
+  `Superseded by inactive zero ${nonce.slice(0, 8)}`,
+);
+const multiDecisionProducts = [];
+for (let index = 0; index < 6; index += 1) {
+  multiDecisionProducts.push(await product(`Multi decision ${index + 1} ${nonce.slice(0, 8)}`));
+}
+const opening = envelope(
+  'inventory.opening_balance',
+  {
+    openingId: randomUUID(),
+    lines: [
+      { lineId: randomUUID(), productId: countProduct.id, quantityThousandths: '3000' },
+      { lineId: randomUUID(), productId: zeroProduct.id, quantityThousandths: '0' },
+      { lineId: randomUUID(), productId: supersededByLineProduct.id, quantityThousandths: '3000' },
+      {
+        lineId: randomUUID(),
+        productId: supersededByLineAfterRaceProduct.id,
+        quantityThousandths: '3000',
+      },
+      {
+        lineId: randomUUID(),
+        productId: supersededByExclusionProduct.id,
+        quantityThousandths: '3000',
+      },
+      ...multiDecisionProducts.map((target) => ({
+        lineId: randomUUID(),
+        productId: target.id,
+        quantityThousandths: '0',
+      })),
+    ],
+  },
+  { actor: owner, session: countSessionId },
+);
+assert.equal(
+  (await call(owner.token, 'inventory_opening_balance', { p_envelope: opening })).code,
+  'opening_recorded',
+);
+await call(owner.token, 'begin_shop_closing_v2', {
+  p_session_id: countSessionId,
+  p_blind_contract: 3,
+});
+const countScope = await call(worker.token, 'list_count_scope', {
+  p_shop_id: shopId,
+  p_session_id: countSessionId,
+});
+const countOperation = envelope(
+  'stock.count_submit',
+  {
+    countId: randomUUID(),
+    closingAttemptSeq: countScope.blindContext.closingAttemptSeq,
+    blindContext: countScope.blindContext,
+    localUnsyncedPhysicalCount: 0,
+    lines: countScope.products.map((item) =>
+      item.productId === zeroProduct.id
+        ? {
+            productId: item.productId,
+            unitCode: item.unitCode,
+            entryMarker: 'zero_confirmed',
+            countedQuantityThousandths: '0',
+          }
+        : {
+            productId: item.productId,
+            unitCode: item.unitCode,
+            entryMarker: 'entered',
+            countedQuantityThousandths: item.productId === countProduct.id ? '5000' : '1000',
+          },
+    ),
+  },
+  { actor: worker, session: countSessionId },
+);
+const countResult = await call(worker.token, 'stock_count_submit', { p_envelope: countOperation });
+assert.equal(countResult.code, 'stock_count_recorded');
+const sameCountReplay = await call(worker.token, 'stock_count_submit', {
+  p_envelope: countOperation,
+});
+assert.equal(sameCountReplay.replayed, true, 'same count operation and payload replay durably');
+const changedCountReplay = structuredClone(countOperation);
+changedCountReplay.payload.lines[0].countedQuantityThousandths = '2000';
+assert.equal(
+  (await call(worker.token, 'stock_count_submit', { p_envelope: changedCountReplay })).code,
+  'operation_id_conflict',
+  'same count operation ID with a changed payload is a canonical conflict',
+);
+const competingCount = structuredClone(countOperation);
+competingCount.operationId = randomUUID();
+competingCount.deviceId = randomUUID();
+competingCount.localSequence = 1;
+competingCount.payload.countId = randomUUID();
+assert.equal(
+  (await call(worker.token, 'stock_count_submit', { p_envelope: competingCount })).code,
+  'count_already_submitted',
+  'a different operation cannot submit a second count for one closing attempt',
+);
+assert.equal(
+  (
+    await call(worker.token, 'get_stock_count_submit_status', {
+      p_shop_id: shopId,
+      p_operation_id: countOperation.operationId,
+    })
+  ).state,
+  'accepted',
+);
+const postCount = await call(worker.token, 'get_stock_count_result', {
+  p_shop_id: shopId,
+  p_count_id: countOperation.payload.countId,
+});
+assert.equal(postCount.visibility, 'revealed_post_window');
+assert.equal(
+  postCount.lines.find((line) => line.productId === countProduct.id).differenceThousandths,
+  '2000',
+);
+assert.equal(
+  postCount.lines
+    .find((line) => line.productId === countProduct.id)
+    .productName.startsWith('Count variance'),
+  true,
+);
+const ownerReadResponse = await rpc(owner.token, 'list_stock_reconciliation', {
+  p_shop_id: shopId,
+});
+assert.equal(ownerReadResponse.response.status, 200, JSON.stringify(ownerReadResponse.body));
+const ownerRead = ownerReadResponse.body;
+const ownerCount = ownerRead.find((count) => count.countId === countOperation.payload.countId);
+assert.equal(ownerCount.lines.find((line) => line.productId === countProduct.id).state, 'pending');
+assert.equal(JSON.stringify(ownerCount).includes('actor_user_id'), false);
+assert.equal(JSON.stringify(ownerCount).includes('payload'), false);
+const decisionOperation = envelope(
+  'stock.reconciliation_decide',
+  {
+    decisionId: randomUUID(),
+    countId: countOperation.payload.countId,
+    lines: [
+      {
+        decisionLineId: randomUUID(),
+        countLineProductId: countProduct.id,
+        decision: 'approve',
+        seenDifferenceThousandths: '2000',
+        reasonCode: 'count_confirmed',
+      },
+    ],
+  },
+  { actor: owner, session: countSessionId },
+);
+const decisionResult = await call(owner.token, 'stock_reconciliation_decide', {
+  p_envelope: decisionOperation,
+});
+assert.equal(decisionResult.code, 'reconciliation_decided');
+const decisionReplay = await call(owner.token, 'stock_reconciliation_decide', {
+  p_envelope: decisionOperation,
+});
+assert.equal(
+  decisionReplay.replayed,
+  true,
+  'same Owner decision operation and payload replay durably',
+);
+const changedDecisionReplay = structuredClone(decisionOperation);
+changedDecisionReplay.payload.lines[0].reasonCode = 'other_recorded_stock';
+assert.equal(
+  (
+    await call(owner.token, 'stock_reconciliation_decide', {
+      p_envelope: changedDecisionReplay,
+    })
+  ).code,
+  'operation_id_conflict',
+  'same decision operation ID with changed metadata is a canonical conflict',
+);
+assert.equal(
+  (
+    await call(owner.token, 'get_stock_reconciliation_status', {
+      p_shop_id: shopId,
+      p_operation_id: decisionOperation.operationId,
+    })
+  ).state,
+  'accepted',
+);
+const adjustment = await rows(
+  'inventory_movements',
+  `shop_id=eq.${shopId}&operation_id=eq.${decisionOperation.operationId}&movement_type=eq.count_adjustment&select=product_id,quantity_delta,reconciliation_line_id`,
+);
+assert.equal(adjustment.length, 1);
+assert.equal(adjustment[0].product_id, countProduct.id);
+assert.equal(adjustment[0].quantity_delta, 2);
+await call(owner.token, 'close_shop_session', { p_session_id: countSessionId });
+async function insertLateSaleProvenance(operationId, originalSession, localSequence) {
+  const payload = JSON.stringify({
+    saleId: randomUUID(),
+    lines: [
+      {
+        lineId: randomUUID(),
+        productId: countProduct.id,
+        productKind: 'physical',
+        quantityThousandths: '1000',
+      },
+    ],
+  });
+  const sql = `begin; select set_config('avyl.operation_claim','${shopId}:${operationId}',true); insert into public.operations(shop_id,operation_id,operation_type,payload_version,envelope_version,semantic_hash,hash_version,actor_user_id,actor_role,device_id,local_sequence,shop_session_id,client_created_at,timezone,state) values('${shopId}','${operationId}','sale.create',2,1,sha256(convert_to('${operationId}','UTF8')),1,'${worker.id}','worker','${deviceId}',${localSequence},'${originalSession}','2026-10-13T10:00:00+02:00','Africa/Johannesburg','claimed'); insert into public.operation_payloads(shop_id,operation_id,payload) values('${shopId}','${operationId}','${payload}'::jsonb); update public.operations set state='needs_attention',result_code='session_not_active',processed_at=clock_timestamp() where shop_id='${shopId}' and operation_id='${operationId}'; select set_config('avyl.operation_claim','',true); commit;`;
+  execFileSync('psql', [env.DB_URL, '-X', '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'pipe' });
+}
+const representedLateOperation = randomUUID();
+await insertLateSaleProvenance(representedLateOperation, countSessionId, 50000);
+const representedRows = JSON.parse(
+  execFileSync(
+    'psql',
+    [
+      env.DB_URL,
+      '-X',
+      '-A',
+      '-t',
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-c',
+      `select coalesce(json_agg(to_jsonb(v)),'[]'::json)::text from public.stock_unresolved_physical_op_association_view v where v.shop_id='${shopId}' and v.operation_id='${representedLateOperation}' and v.count_id='${countOperation.payload.countId}'`,
+    ],
+    { encoding: 'utf8' },
+  ).trim(),
+);
+assert.equal(
+  representedRows.length,
+  1,
+  'late unresolved Sale is durably associated with the earlier count line',
+);
+assert.equal(
+  representedRows[0].represented_by_count_adjustment,
+  true,
+  'approved adjustment makes the Sprint 13 overlap classification provable',
+);
+assert.equal(representedRows[0].derived_physical_quantity, 1);
+assert.equal(representedRows[0].original_session_id, countSessionId);
+assert.equal(
+  Object.hasOwn(representedRows[0], 'payload'),
+  false,
+  'safe association view contains no raw operation payload',
+);
+const multiDecisionEnvelope = (products, opId = randomUUID()) =>
+  envelope(
+    'stock.reconciliation_decide',
+    {
+      decisionId: randomUUID(),
+      countId: countOperation.payload.countId,
+      lines: products.map((productId) => ({
+        decisionLineId: randomUUID(),
+        countLineProductId: productId,
+        decision: 'approve',
+        seenDifferenceThousandths: '1000',
+        reasonCode: 'count_confirmed',
+      })),
+    },
+    { actor: owner, session: countSessionId, operationId: opId },
+  );
+for (let round = 0; round < 3; round += 1) {
+  const [firstProduct, secondProduct] = multiDecisionProducts.slice(round * 2, round * 2 + 2);
+  const firstEnv = multiDecisionEnvelope([firstProduct.id, secondProduct.id]);
+  const secondEnv = multiDecisionEnvelope([secondProduct.id, firstProduct.id]);
+  const firstDecision = rpc(owner.token, 'decide_stock_reconciliation_while_holding_shop_local', {
+    p_envelope: firstEnv,
+    p_seconds: 1.2,
+  });
+  await waitForLocalFunctionSleep('decide_stock_reconciliation_while_holding_shop_local');
+  const secondDecision = call(owner.token, 'stock_reconciliation_decide', {
+    p_envelope: secondEnv,
+  });
+  await waitForLocalFunctionLock('stock_reconciliation_decide');
+  const [firstResponse, secondResult] = await Promise.race([
+    Promise.all([firstDecision, secondDecision]),
+    delay(10000).then(() => {
+      throw new Error('opposite-order reconciliation decisions deadlocked or exceeded 10 seconds');
+    }),
+  ]);
+  assert.equal(firstResponse.response.status, 200, JSON.stringify(firstResponse.body));
+  assert.equal(firstResponse.body.code, 'reconciliation_decided');
+  assert.equal(secondResult.code, 'line_already_decided');
+  for (const target of [firstProduct, secondProduct]) {
+    const moves = await rows(
+      'inventory_movements',
+      `shop_id=eq.${shopId}&product_id=eq.${target.id}&movement_type=eq.count_adjustment&select=id,quantity_delta`,
+    );
+    assert.equal(moves.length, 1, 'opposite-order operation creates one adjustment per line');
+    assert.equal(moves[0].quantity_delta, 1);
+  }
+}
+const zeroDecision = envelope(
+  'stock.reconciliation_decide',
+  {
+    decisionId: randomUUID(),
+    countId: countOperation.payload.countId,
+    lines: [
+      {
+        decisionLineId: randomUUID(),
+        countLineProductId: zeroProduct.id,
+        decision: 'approve',
+        seenDifferenceThousandths: '0',
+        reasonCode: 'count_confirmed',
+      },
+    ],
+  },
+  { actor: owner, session: countSessionId },
+);
+const zeroOutcome = await call(owner.token, 'stock_reconciliation_decide', {
+  p_envelope: zeroDecision,
+});
+assert.equal(zeroOutcome.code, 'line_not_decidable');
+
+// The rejected API attempt is not the DB proof: this privileged harness directly tries malformed
+// source facts, forces deferred constraints, catches the integrity failure, then commits no rows.
+const malformedLineId = randomUUID();
+const malformedDecisionId = randomUUID();
+const psqlSql = `
+begin;
+set constraints all immediate;
+select set_config('avyl.stock_count_write','trusted',true);
+do $test$
+declare failed boolean := false;
+begin
+  begin
+    insert into public.stock_reconciliation_decisions(shop_id,id,count_id,operation_id,actor_user_id,actor_membership_id)
+    values('${shopId}','${malformedDecisionId}','${countOperation.payload.countId}','${zeroDecision.operationId}','${owner.id}','${owner.membershipId}');
+    insert into public.stock_reconciliation_decision_lines(shop_id,id,decision_id,count_id,product_id,unit_code,difference,is_decidable,decision,approved_delta,reason_code)
+    values('${shopId}','${malformedLineId}','${malformedDecisionId}','${countOperation.payload.countId}','${zeroProduct.id}','each',0,true,'approve',1,'count_confirmed');
+    set constraints all immediate;
+  exception when check_violation or foreign_key_violation then failed := true;
+  end;
+  if not failed then raise exception 'zero-difference decision line unexpectedly committed'; end if;
+end $test$;
+select set_config('avyl.operation_claim','${shopId}:${zeroDecision.operationId}',true);
+select set_config('avyl.operation_execute','${shopId}:${zeroDecision.operationId}',true);
+select set_config('avyl.inventory_write','${shopId}:${zeroDecision.operationId}',true);
+do $test$
+declare failed boolean := false;
+begin
+  begin
+    insert into public.inventory_movements(shop_id,product_id,product_kind,unit_code,quantity_delta,movement_type,reconciliation_line_id,operation_id,shop_session_id,actor_user_id)
+    values('${shopId}','${zeroProduct.id}','physical','each',1,'count_adjustment','${malformedLineId}','${zeroDecision.operationId}','${countSessionId}','${owner.id}');
+    set constraints all immediate;
+  exception when foreign_key_violation or check_violation then failed := true;
+  end;
+  if not failed then raise exception 'orphan zero-difference adjustment unexpectedly committed'; end if;
+  if exists(select 1 from public.inventory_movements where shop_id='${shopId}' and reconciliation_line_id='${malformedLineId}') then
+    raise exception 'malformed zero-difference adjustment persisted';
+  end if;
+end $test$;
+commit;`;
+execFileSync('psql', [env.DB_URL, '-X', '-v', 'ON_ERROR_STOP=1', '-c', psqlSql], { stdio: 'pipe' });
+
+// A newer valid count line supersedes older evidence for the same product.
+// A newer inactive_zero_expected evaluation also supersedes without a line;
+// arbitrary omission is not used because the totality assertion requires the
+// explicit immutable evaluation. This is a later session, so the old attempt
+// remains valid evidence rather than being invalidated by Owner resume.
+const makeOldLineDecision = (productId) =>
+  envelope(
+    'stock.reconciliation_decide',
+    {
+      decisionId: randomUUID(),
+      countId: countOperation.payload.countId,
+      lines: [
+        {
+          decisionLineId: randomUUID(),
+          countLineProductId: productId,
+          decision: 'approve',
+          seenDifferenceThousandths: '-2000',
+          reasonCode: 'count_confirmed',
+        },
+      ],
+    },
+    { actor: owner, session: countSessionId },
+  );
+
+// Owner wins the shop lock. CLOSING waits, then the new count sees the committed adjustment.
+const decisionWinnerSessionId = await startActiveRaceSession();
+const decisionWinnerOperation = makeOldLineDecision(supersededByLineProduct.id);
+const heldDecision = rpc(owner.token, 'decide_stock_reconciliation_while_holding_shop_local', {
+  p_envelope: decisionWinnerOperation,
+  p_seconds: 1.2,
+});
+await waitForLocalFunctionSleep('decide_stock_reconciliation_while_holding_shop_local');
+const waitingClose = rpc(owner.token, 'begin_shop_closing_v2', {
+  p_session_id: decisionWinnerSessionId,
+  p_blind_contract: 3,
+});
+const [decisionWinnerResponse, decisionWinnerClose] = await Promise.all([
+  heldDecision,
+  waitingClose,
+]);
+assert.equal(
+  decisionWinnerResponse.response.status,
+  200,
+  JSON.stringify(decisionWinnerResponse.body),
+);
+assert.equal(decisionWinnerResponse.body.code, 'reconciliation_decided');
+assert.equal(decisionWinnerClose.response.status, 200);
+const decisionWinnerExpected = await submitAllZeroCountFor(
+  decisionWinnerSessionId,
+  'reconciliation wins before blind-window start',
+  supersededByLineProduct.id,
+);
+const decisionWinnerLedger = (await movementRows(supersededByLineProduct.id)).reduce(
+  (sum, row) => sum + BigInt(row.quantity_delta_thousandths),
+  0n,
+);
+assert.equal(
+  exactThousandths(decisionWinnerExpected),
+  decisionWinnerLedger,
+  'new count Expected includes the adjustment committed before CLOSING',
+);
+await call(owner.token, 'close_shop_session', { p_session_id: decisionWinnerSessionId });
+
+const supersedingSessionId = await startActiveRaceSession();
+assert.equal(
+  (
+    await call(owner.token, 'inventory_write_off', {
+      p_envelope: envelope(
+        'inventory.write_off',
+        {
+          writeOffId: randomUUID(),
+          lines: [
+            {
+              lineId: randomUUID(),
+              productId: supersededByExclusionProduct.id,
+              quantityThousandths: '3000',
+              reasonCode: 'damaged',
+            },
+          ],
+        },
+        { actor: owner, session: supersedingSessionId },
+      ),
+    })
+  ).code,
+  'write_off_recorded',
+);
+await call(owner.token, 'set_product_active', {
+  p_product_id: supersededByExclusionProduct.id,
+  p_is_active: false,
+});
+const blindClose = rpc(owner.token, 'begin_shop_closing_while_holding_session_local', {
+  p_session_id: supersedingSessionId,
+  p_blind_contract: 3,
+  p_seconds: 1.2,
+});
+await waitForLocalFunctionSleep('begin_shop_closing_while_holding_session_local');
+const blockedOldDecision = await call(owner.token, 'stock_reconciliation_decide', {
+  p_envelope: makeOldLineDecision(supersededByExclusionProduct.id),
+});
+const blindCloseResult = await blindClose;
+assert.equal(blindCloseResult.response.status, 200);
+assert.equal(blockedOldDecision.state, 'needs_attention');
+assert.equal(
+  blockedOldDecision.code,
+  'reconciliation_unavailable_during_count',
+  'shop-wide blind window blocks adjustment of an older closed count',
+);
+assert.equal(
+  (await movementRows(supersededByExclusionProduct.id)).filter(
+    (row) => row.movement_type === 'count_adjustment',
+  ).length,
+  0,
+  'blind-window refusal creates no adjustment',
+);
+const supersedingExpected = await submitAllZeroCountFor(
+  supersedingSessionId,
+  'blind-window close-first count',
+  supersededByExclusionProduct.id,
+);
+assert.equal(supersedingExpected, null, 'inactive zero product is excluded from newer line scope');
+const supersedingCount = submittedCountOperations.get(supersedingSessionId);
+const supersedingCountId = supersedingCount.payload.countId;
+const inactiveZeroEvaluation = execFileSync(
+  'psql',
+  [
+    env.DB_URL,
+    '-X',
+    '-A',
+    '-t',
+    '-v',
+    'ON_ERROR_STOP=1',
+    '-c',
+    `select exclusion_reason from public.stock_count_scope_exclusions where shop_id='${shopId}' and count_id='${supersedingCountId}' and product_id='${supersededByExclusionProduct.id}'`,
+  ],
+  { encoding: 'utf8' },
+).trim();
+assert.equal(
+  inactiveZeroEvaluation,
+  'inactive_zero_expected',
+  'newer count persists the qualifying inactive-zero scope evaluation',
+);
+for (const productId of [supersededByLineAfterRaceProduct.id, supersededByExclusionProduct.id]) {
+  const staleDecision = envelope(
+    'stock.reconciliation_decide',
+    {
+      decisionId: randomUUID(),
+      countId: countOperation.payload.countId,
+      lines: [
+        {
+          decisionLineId: randomUUID(),
+          countLineProductId: productId,
+          decision: 'approve',
+          seenDifferenceThousandths: '-2000',
+          reasonCode: 'count_confirmed',
+        },
+      ],
+    },
+    { actor: owner, session: countSessionId },
+  );
+  assert.equal(
+    (await call(owner.token, 'stock_reconciliation_decide', { p_envelope: staleDecision })).code,
+    'line_superseded',
+    'older line is superseded by a newer line or qualifying inactive-zero evaluation',
+  );
+  const staleAdjustments = await rows(
+    'inventory_movements',
+    `shop_id=eq.${shopId}&product_id=eq.${productId}&movement_type=eq.count_adjustment&select=id`,
+  );
+  assert.equal(staleAdjustments.length, 0, 'superseded physical evidence creates no adjustment');
+}
+
+// Two independent Worker devices race to submit the same newly closed attempt.
+// The session lock gives one canonical winner; the other receives the terminal
+// already-submitted result without a second header or scope evaluation.
+await call(owner.token, 'resume_shop_trading', { p_session_id: supersedingSessionId });
+assert.equal(
+  (
+    await call(worker.token, 'get_stock_count_result', {
+      p_shop_id: shopId,
+      p_count_id: supersedingCount.payload.countId,
+    })
+  ).visibility,
+  'blind',
+  'Owner resume invalidates the prior attempt reveal before re-close',
+);
+await call(owner.token, 'begin_shop_closing_v2', {
+  p_session_id: supersedingSessionId,
+  p_blind_contract: 3,
+});
+const staleGenerationCount = envelope(
+  'stock.count_submit',
+  structuredClone(supersedingCount.payload),
+  { actor: worker, session: supersedingSessionId },
+);
+assert.equal(
+  (await call(worker.token, 'stock_count_submit', { p_envelope: staleGenerationCount })).code,
+  'blind_context_invalid',
+  'a device holding the previous attempt context cannot submit after Owner resume and re-close',
+);
+const racedScope = await call(worker.token, 'list_count_scope', {
+  p_shop_id: shopId,
+  p_session_id: supersedingSessionId,
+});
+const racedCountEnvelopes = [1, 2].map((index) => {
+  const candidate = envelope(
+    'stock.count_submit',
+    {
+      countId: randomUUID(),
+      closingAttemptSeq: racedScope.blindContext.closingAttemptSeq,
+      blindContext: racedScope.blindContext,
+      localUnsyncedPhysicalCount: 0,
+      lines: racedScope.products.map((item) => ({
+        productId: item.productId,
+        unitCode: item.unitCode,
+        entryMarker: 'zero_confirmed',
+        countedQuantityThousandths: '0',
+      })),
+    },
+    { actor: worker, session: supersedingSessionId },
+  );
+  candidate.deviceId = randomUUID();
+  candidate.localSequence = index;
+  return candidate;
+});
+const racedCountResults = await Promise.all(
+  racedCountEnvelopes.map((p_envelope) => call(worker.token, 'stock_count_submit', { p_envelope })),
+);
+assert.equal(
+  racedCountResults.filter((result) => result.code === 'stock_count_recorded').length,
+  1,
+  'one concurrent count submission wins canonically',
+);
+assert.equal(
+  racedCountResults.filter((result) => result.code === 'count_already_submitted').length,
+  1,
+  'the concurrent losing count receives count_already_submitted',
+);
+const racedAttemptCount = execFileSync(
+  'psql',
+  [
+    env.DB_URL,
+    '-X',
+    '-A',
+    '-t',
+    '-v',
+    'ON_ERROR_STOP=1',
+    '-c',
+    `select count(*) from public.stock_counts where shop_id='${shopId}' and shop_session_id='${supersedingSessionId}' and closing_attempt_seq=${racedScope.blindContext.closingAttemptSeq}`,
+  ],
+  { encoding: 'utf8' },
+).trim();
+assert.equal(racedAttemptCount, '1', 'the concurrent attempt persists one count only');
+const racedCountId =
+  racedCountEnvelopes[
+    racedCountResults.findIndex((result) => result.code === 'stock_count_recorded')
+  ].payload.countId;
+await call(owner.token, 'close_shop_session', { p_session_id: supersedingSessionId });
+const closedSnapshot = await call(worker.token, 'worker_sync_snapshot_v3', {
+  p_shop_id: shopId,
+});
+assert.equal(closedSnapshot.inventory.visibility.state, 'closed');
+assert.equal(
+  closedSnapshot.inventory.visibility.postCount.countId,
+  racedCountId,
+  'CLOSED v3 context carries the canonical latest attempt count',
+);
+assert.equal(
+  (
+    await call(worker.token, 'get_stock_count_result', {
+      p_shop_id: shopId,
+      p_count_id: racedCountId,
+    })
+  ).visibility,
+  'revealed_post_window',
+  'confirmed CLOSED preserves the current attempt count result without an ACTIVE grant',
+);
+const countlessClosedSession = await startActiveRaceSession();
+await call(owner.token, 'begin_shop_closing_v2', {
+  p_session_id: countlessClosedSession,
+  p_blind_contract: 3,
+});
+await call(owner.token, 'close_shop_session', { p_session_id: countlessClosedSession });
+const confirmedClosedWithoutCount = await call(worker.token, 'worker_sync_snapshot_v3', {
+  p_shop_id: shopId,
+});
+assert.equal(confirmedClosedWithoutCount.inventory.visibility.state, 'closed');
+assert.equal(confirmedClosedWithoutCount.inventory.visibility.postCount, null);
+assert.ok(
+  Array.isArray(confirmedClosedWithoutCount.inventory.balances),
+  'confirmed CLOSED without a latest count returns the canonical Expected projection per R-8',
+);
+const unknownOrderSession = randomUUID();
+execFileSync(
+  'psql',
+  [
+    env.DB_URL,
+    '-X',
+    '-v',
+    'ON_ERROR_STOP=1',
+    '-c',
+    `begin; alter table public.shop_sessions disable trigger user; insert into public.shop_sessions(id,shop_id,state,opened_at,opened_by,business_date,closed_at,closed_by,session_ordinal,session_order_basis) values('${unknownOrderSession}','${shopId}','closed','2026-10-13T10:00:00+02:00','${owner.id}','2026-10-13','2026-10-13T18:00:00+02:00','${owner.id}',null,'unknown'); alter table public.shop_sessions enable trigger user; commit;`,
+  ],
+  { stdio: 'pipe' },
+);
+const unknownLateOperation = randomUUID();
+await insertLateSaleProvenance(unknownLateOperation, unknownOrderSession, 50001);
+const unknownRows = JSON.parse(
+  execFileSync(
+    'psql',
+    [
+      env.DB_URL,
+      '-X',
+      '-A',
+      '-t',
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-c',
+      `select coalesce(json_agg(to_jsonb(v)),'[]'::json)::text from public.stock_unresolved_physical_op_association_view v where v.shop_id='${shopId}' and v.operation_id='${unknownLateOperation}' and v.count_id='${countOperation.payload.countId}'`,
+    ],
+    { encoding: 'utf8' },
+  ).trim(),
+);
+assert.equal(unknownRows.length, 1, 'unknown-order late Sale remains linked to its count line');
+assert.equal(
+  unknownRows[0].session_order_unknown,
+  true,
+  'overlap chronology with unknown order fails closed for Sprint 13',
+);
+assert.equal(unknownRows[0].operation_session_ordinal, null);
+assert.equal(unknownRows[0].represented_by_count_adjustment, true);
+const representedSaleEffects = execFileSync(
+  'psql',
+  [
+    env.DB_URL,
+    '-X',
+    '-A',
+    '-t',
+    '-v',
+    'ON_ERROR_STOP=1',
+    '-c',
+    `select concat_ws(':',(select count(*) from public.sales where shop_id='${shopId}' and operation_id in ('${representedLateOperation}','${unknownLateOperation}')),(select count(*) from public.sale_payments where shop_id='${shopId}' and sale_id in (select id from public.sales where operation_id in ('${representedLateOperation}','${unknownLateOperation}'))),(select count(*) from public.inventory_movements where shop_id='${shopId}' and operation_id in ('${representedLateOperation}','${unknownLateOperation}')))`,
+  ],
+  { encoding: 'utf8' },
+).trim();
+assert.equal(
+  representedSaleEffects,
+  '0:0:0',
+  '11.4b provenance creates no future Sale business effect or duplicate movement',
+);
+const countOrdinals = execFileSync(
+  'psql',
+  [
+    env.DB_URL,
+    '-X',
+    '-A',
+    '-t',
+    '-v',
+    'ON_ERROR_STOP=1',
+    '-c',
+    `select count(*)||':'||count(distinct shop_count_ordinal)||':'||(max(shop_count_ordinal)>min(shop_count_ordinal))::text from public.stock_counts where shop_id='${shopId}'`,
+  ],
+  { encoding: 'utf8' },
+).trim();
+const [committedCountTotal, distinctCountOrdinals, countOrdinalRangeOrdered] =
+  countOrdinals.split(':');
+assert.ok(Number(committedCountTotal) > 1, 'the fixture commits multiple stock counts');
+assert.equal(distinctCountOrdinals, committedCountTotal, 'committed count ordinals are unique');
+assert.equal(
+  countOrdinalRangeOrdered,
+  'true',
+  'committed count ordinals have a canonical increasing range',
+);
+
+// CLOSING serializes against a canonical inventory writer in both lock orders.
+const boundarySessionId = randomUUID();
+await call(owner.token, 'open_shop_session', {
+  p_session_id: boundarySessionId,
+  p_shop_id: shopId,
+});
+await call(owner.token, 'activate_shop_session', { p_session_id: boundarySessionId });
+const writerWinsProduct = await product('Closing boundary writer wins');
+const writerWinsOpening = openingEnvelope(writerWinsProduct.id, boundarySessionId);
+const writerFirst = await controlledRace(writerWinsOpening, [writerWinsProduct.id], 'share', () =>
+  rpc(owner.token, 'begin_shop_closing_v2', {
+    p_session_id: boundarySessionId,
+    p_blind_contract: 3,
+  }),
+);
+assert.equal(writerFirst.held.code, 'opening_recorded');
+assert.equal(writerFirst.competing.state, 'closing');
+assert.equal(
+  (
+    await rows(
+      'inventory_movements',
+      `shop_id=eq.${shopId}&product_id=eq.${writerWinsProduct.id}&select=movement_type,quantity_delta`,
+    )
+  ).length,
+  1,
+  'writer that acquired canonical locks first contributes to the closing-boundary Expected',
+);
+
+await call(owner.token, 'resume_shop_trading', { p_session_id: boundarySessionId });
+const closingWinsProduct = await product('Closing boundary transition wins');
+const closingWinsOpening = openingEnvelope(closingWinsProduct.id, boundarySessionId);
+const closingWinner = rpc(owner.token, 'begin_shop_closing_while_holding_session_local', {
+  p_session_id: boundarySessionId,
+  p_blind_contract: 3,
+  p_seconds: 1.2,
+});
+await waitForLocalFunctionSleep('begin_shop_closing_while_holding_session_local');
+const blockedWriter = await call(owner.token, 'inventory_opening_balance', {
+  p_envelope: closingWinsOpening,
+});
+const closeWinnerResult = await closingWinner;
+assert.equal(closeWinnerResult.response.status, 200, JSON.stringify(closeWinnerResult.body));
+assert.equal(closeWinnerResult.body.state, 'closing');
+assert.equal(blockedWriter.code, 'session_not_active');
+assert.equal(
+  (
+    await rows(
+      'inventory_movements',
+      `shop_id=eq.${shopId}&product_id=eq.${closingWinsProduct.id}&select=id`,
+    )
+  ).length,
+  0,
+  'writer that observes CLOSING creates zero inventory effect',
+);
+
+async function startActiveRaceSession() {
+  const id = randomUUID();
+  await call(owner.token, 'open_shop_session', { p_session_id: id, p_shop_id: shopId });
+  await call(owner.token, 'activate_shop_session', { p_session_id: id });
+  return id;
+}
+async function submitAllZeroCountFor(session, label, expectedProduct) {
+  const scope = await call(worker.token, 'list_count_scope', {
+    p_shop_id: shopId,
+    p_session_id: session,
+  });
+  const operation = envelope(
+    'stock.count_submit',
+    {
+      countId: randomUUID(),
+      closingAttemptSeq: scope.blindContext.closingAttemptSeq,
+      blindContext: scope.blindContext,
+      localUnsyncedPhysicalCount: 0,
+      lines: scope.products.map((item) => ({
+        productId: item.productId,
+        unitCode: item.unitCode,
+        entryMarker: 'zero_confirmed',
+        countedQuantityThousandths: '0',
+      })),
+    },
+    { actor: worker, session },
+  );
+  assert.equal(
+    (await call(worker.token, 'stock_count_submit', { p_envelope: operation })).code,
+    'stock_count_recorded',
+    label,
+  );
+  submittedCountOperations.set(session, operation);
+  const countId = operation.payload.countId;
+  if (expectedProduct === null) expectedProduct = scope.products[0]?.productId;
+  assert.ok(expectedProduct, `${label}: fixture has a count line for its count assertion`);
+  if (!scope.products.some((item) => item.productId === expectedProduct)) {
+    const exclusionCount = execFileSync(
+      'psql',
+      [
+        env.DB_URL,
+        '-X',
+        '-A',
+        '-t',
+        '-v',
+        'ON_ERROR_STOP=1',
+        '-c',
+        `select count(*) from public.stock_count_scope_exclusions where shop_id='${shopId}' and count_id='${countId}' and product_id='${expectedProduct}'`,
+      ],
+      { encoding: 'utf8' },
+    ).trim();
+    assert.equal(
+      exclusionCount,
+      '1',
+      `${label}: out-of-scope product has an explicit immutable exclusion`,
+    );
+    return null;
+  }
+  const line = execFileSync(
+    'psql',
+    [
+      env.DB_URL,
+      '-X',
+      '-A',
+      '-t',
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-c',
+      `select count(*)||':'||coalesce(max(expected_quantity)::text,'') from public.stock_count_lines where shop_id='${shopId}' and count_id='${countId}' and product_id='${expectedProduct}'`,
+    ],
+    { encoding: 'utf8' },
+  )
+    .trim()
+    .split(':');
+  assert.equal(line[0], '1', `${label}: expected product has one canonical count line`);
+  return line[1];
+}
+await submitAllZeroCountFor(boundarySessionId, 'opening close-first', closingWinsProduct.id);
+await call(owner.token, 'close_shop_session', { p_session_id: boundarySessionId });
+async function physicalWriterCase(kind, closingWins) {
+  const session = await startActiveRaceSession();
+  const name = `CLOSING ${kind} ${closingWins ? 'close-first' : 'writer-first'}`;
+  const target = await product(name);
+  const peer = kind === 'conversion' ? await product(`${name} peer`) : null;
+  const opened =
+    kind === 'opening'
+      ? null
+      : await call(owner.token, 'inventory_opening_balance', {
+          p_envelope: openingEnvelope(target.id, session),
+        });
+  if (kind !== 'opening') assert.equal(opened.code, 'opening_recorded');
+  if (kind === 'conversion') {
+    assert.equal(
+      (
+        await call(owner.token, 'inventory_opening_balance', {
+          p_envelope: openingEnvelope(peer.id, session),
+        })
+      ).code,
+      'opening_recorded',
+    );
+  }
+
+  let operation;
+  let rpcName;
+  let token;
+  let productIds = [target.id];
+  let lock = 'share';
+  if (kind === 'sale' || kind === 'offline_sale_ingestion') {
+    operation = saleEnvelope(target, '1000', kind === 'sale' ? owner : worker);
+    operation.shopSessionId = session;
+    if (kind === 'offline_sale_ingestion') operation.clientCreatedAt = '2026-10-01T08:00:00+02:00';
+    rpcName = 'create_sale';
+    token = kind === 'sale' ? owner.token : worker.token;
+  } else if (kind === 'receipt') {
+    const purchase = await recordPurchase(target.id, '2000', randomUUID(), session);
+    operation = envelope('purchase.receive', makeReceipt(purchase, '1000'), {
+      actor: worker,
+      session,
+    });
+    rpcName = 'purchase_receive';
+    token = worker.token;
+  } else if (kind === 'emergency') {
+    operation = envelope(
+      'purchase.record_emergency',
+      {
+        purchaseId: randomUUID(),
+        receiptId: randomUUID(),
+        supplierName: 'Local supplier',
+        lines: [
+          {
+            purchaseLineId: randomUUID(),
+            receiptLineId: randomUUID(),
+            productId: target.id,
+            quantityThousandths: '1000',
+            lineCostCents: null,
+          },
+        ],
+      },
+      { actor: worker, session },
+    );
+    rpcName = 'purchase_record_emergency';
+    token = worker.token;
+  } else if (kind === 'conversion') {
+    productIds = [target.id, peer.id];
+    operation = envelope(
+      'inventory.convert',
+      {
+        conversionId: randomUUID(),
+        inputs: [
+          {
+            lineId: randomUUID(),
+            productId: target.id,
+            quantityThousandths: '1000',
+            declaredLossThousandths: '0',
+          },
+        ],
+        outputs: [{ lineId: randomUUID(), productId: peer.id, quantityThousandths: '1000' }],
+      },
+      { actor: owner, session },
+    );
+    rpcName = 'inventory_convert';
+    token = owner.token;
+  } else if (kind === 'write_off') {
+    operation = envelope(
+      'inventory.write_off',
+      {
+        writeOffId: randomUUID(),
+        lines: [
+          {
+            lineId: randomUUID(),
+            productId: target.id,
+            quantityThousandths: '1000',
+            reasonCode: 'damaged',
+          },
+        ],
+      },
+      { actor: owner, session },
+    );
+    rpcName = 'inventory_write_off';
+    token = owner.token;
+  } else {
+    operation = openingEnvelope(target.id, session);
+    rpcName = 'inventory_opening_balance';
+    token = owner.token;
+    lock = 'update';
+  }
+  const before = (await movementRows(target.id)).length;
+  if (!closingWins) {
+    const race = await controlledRace(operation, productIds, lock, () =>
+      rpc(owner.token, 'begin_shop_closing_v2', { p_session_id: session, p_blind_contract: 3 }),
+    );
+    const accepted = [
+      'sale_recorded',
+      'receipt_recorded',
+      'emergency_purchase_recorded',
+      'conversion_recorded',
+      'write_off_recorded',
+      'opening_recorded',
+    ];
+    assert.ok(
+      accepted.includes(race.held.code),
+      `${kind} writer completes before CLOSING: ${JSON.stringify(race.held)}`,
+    );
+    assert.equal(race.competing.state, 'closing', `${kind}: CLOSING proceeds after writer commit`);
+    assert.ok(
+      (await movementRows(target.id)).length > before,
+      `${kind}: writer movement exists once`,
+    );
+    const expected = await submitAllZeroCountFor(session, kind, target.id);
+    const movementBalance = (await movementRows(target.id)).reduce(
+      (sum, row) => sum + BigInt(row.quantity_delta_thousandths),
+      0n,
+    );
+    assert.equal(
+      exactThousandths(expected),
+      movementBalance,
+      `${kind}: count Expected includes writer-winner ledger effect`,
+    );
+    await call(owner.token, 'close_shop_session', { p_session_id: session });
+  } else {
+    const closing = rpc(owner.token, 'begin_shop_closing_while_holding_session_local', {
+      p_session_id: session,
+      p_blind_contract: 3,
+      p_seconds: 1.2,
+    });
+    await waitForLocalFunctionSleep('begin_shop_closing_while_holding_session_local');
+    const denied = await call(token, rpcName, { p_envelope: operation });
+    const result = await closing;
+    assert.equal(result.response.status, 200, JSON.stringify(result.body));
+    assert.equal(result.body.state, 'closing');
+    assert.equal(denied.code, 'session_not_active', `${kind}: CLOSING winner denies later writer`);
+    assert.equal(
+      (await movementRows(target.id)).length,
+      before,
+      `${kind}: CLOSING winner leaves no movement`,
+    );
+    await submitAllZeroCountFor(session, `${kind} close-first`, target.id);
+    await call(owner.token, 'close_shop_session', { p_session_id: session });
+  }
+}
+for (const writer of [
+  'sale',
+  'offline_sale_ingestion',
+  'receipt',
+  'emergency',
+  'conversion',
+  'write_off',
+  'opening',
+]) {
+  await physicalWriterCase(writer, false);
+  await physicalWriterCase(writer, true);
+}
+
+async function catalogueRace(action, closingWins) {
+  const session = await startActiveRaceSession();
+  const productId = randomUUID();
+  const name = `Catalogue ${action} ${closingWins ? 'close-first' : 'catalogue-first'} ${nonce.slice(0, 8)}`;
+  if (action !== 'create_physical') {
+    await call(owner.token, 'create_product', {
+      p_product_id: productId,
+      p_shop_id: shopId,
+      p_name: name,
+      p_kind: 'physical',
+      p_unit_code: 'each',
+      p_pricing_mode: 'fixed',
+      p_price_id: randomUUID(),
+      p_price_cents: 100,
+    });
+    assert.equal(
+      (
+        await call(owner.token, 'inventory_opening_balance', {
+          p_envelope: openingEnvelope(productId, session),
+        })
+      ).code,
+      'opening_recorded',
+    );
+    assert.equal(
+      (
+        await call(owner.token, 'inventory_write_off', {
+          p_envelope: envelope(
+            'inventory.write_off',
+            {
+              writeOffId: randomUUID(),
+              lines: [
+                {
+                  lineId: randomUUID(),
+                  productId,
+                  quantityThousandths: '5000',
+                  reasonCode: 'damaged',
+                },
+              ],
+            },
+            { actor: owner, session },
+          ),
+        })
+      ).code,
+      'write_off_recorded',
+      'catalogue race fixture returns initialized Expected to zero',
+    );
+    if (action === 'activate')
+      await call(owner.token, 'set_product_active', {
+        p_product_id: productId,
+        p_is_active: false,
+      });
+  }
+  const desired = action !== 'deactivate';
+  if (closingWins) {
+    const closing = rpc(owner.token, 'begin_shop_closing_while_holding_session_local', {
+      p_session_id: session,
+      p_blind_contract: 3,
+      p_seconds: 1.2,
+    });
+    await waitForLocalFunctionSleep('begin_shop_closing_while_holding_session_local');
+    const mutation =
+      action === 'create_physical'
+        ? await rpc(owner.token, 'create_product', {
+            p_product_id: productId,
+            p_shop_id: shopId,
+            p_name: name,
+            p_kind: 'physical',
+            p_unit_code: 'each',
+            p_pricing_mode: 'fixed',
+            p_price_id: randomUUID(),
+            p_price_cents: 100,
+          })
+        : await rpc(owner.token, 'set_product_active', {
+            p_product_id: productId,
+            p_is_active: desired,
+          });
+    const close = await closing;
+    assert.equal(close.response.status, 200);
+    assert.equal(mutation.response.status, 400, `${action}: closing winner rejects scope mutation`);
+    assert.match(mutation.body.message, /catalogue_scope_frozen/);
+  } else {
+    const mutation = rpc(owner.token, 'mutate_catalogue_while_holding_shop_local', {
+      p_action: action,
+      p_shop_id: shopId,
+      p_product_id: productId,
+      p_name: name,
+      p_active: desired,
+      p_seconds: 1.2,
+    });
+    await waitForLocalFunctionSleep('mutate_catalogue_while_holding_shop_local');
+    const closingAttempt = rpc(owner.token, 'begin_shop_closing_v2', {
+      p_session_id: session,
+      p_blind_contract: 3,
+    });
+    await waitForLocalFunctionLock('begin_shop_closing_v2');
+    const result = await mutation;
+    const closing = await closingAttempt;
+    assert.equal(result.response.status, 200, JSON.stringify(result.body));
+    assert.equal(closing.response.status, 200, JSON.stringify(closing.body));
+    assert.equal(closing.body.state, 'closing');
+  }
+  if (action === 'create_physical' && closingWins) {
+    assert.equal(
+      (await rows('products', `shop_id=eq.${shopId}&id=eq.${productId}&select=id`)).length,
+      0,
+    );
+    await submitAllZeroCountFor(session, `${action} close-first`, null);
+  } else {
+    const expected = await submitAllZeroCountFor(
+      session,
+      `${action} ${closingWins ? 'close-first' : 'catalogue-first'}`,
+      productId,
+    );
+    if (action === 'create_physical') {
+      assert.equal(expected, null);
+      const countId = execFileSync(
+        'psql',
+        [
+          env.DB_URL,
+          '-X',
+          '-A',
+          '-t',
+          '-v',
+          'ON_ERROR_STOP=1',
+          '-c',
+          `select count_id from public.stock_count_scope_exclusions where shop_id='${shopId}' and product_id='${productId}' order by count_id desc limit 1`,
+        ],
+        { encoding: 'utf8' },
+      ).trim();
+      const reason = execFileSync(
+        'psql',
+        [
+          env.DB_URL,
+          '-X',
+          '-A',
+          '-t',
+          '-v',
+          'ON_ERROR_STOP=1',
+          '-c',
+          `select exclusion_reason from public.stock_count_scope_exclusions where shop_id='${shopId}' and product_id='${productId}' and count_id='${countId}'`,
+        ],
+        { encoding: 'utf8' },
+      ).trim();
+      assert.equal(reason, 'not_initialized');
+    } else if (action === 'activate') {
+      assert.equal(
+        expected === null,
+        closingWins,
+        `${action}: only the winning mutation changes count inclusion`,
+      );
+    } else if (action === 'deactivate') {
+      assert.equal(
+        expected === null,
+        !closingWins,
+        `${action}: only the winning mutation changes count inclusion`,
+      );
+    }
+    if (action !== 'create_physical') {
+      const countId = execFileSync(
+        'psql',
+        [
+          env.DB_URL,
+          '-X',
+          '-A',
+          '-t',
+          '-v',
+          'ON_ERROR_STOP=1',
+          '-c',
+          `select id from public.stock_counts where shop_id='${shopId}' and shop_session_id='${session}' order by shop_count_ordinal desc limit 1`,
+        ],
+        { encoding: 'utf8' },
+      ).trim();
+      const exclusionReason = execFileSync(
+        'psql',
+        [
+          env.DB_URL,
+          '-X',
+          '-A',
+          '-t',
+          '-v',
+          'ON_ERROR_STOP=1',
+          '-c',
+          `select exclusion_reason from public.stock_count_scope_exclusions where shop_id='${shopId}' and count_id='${countId}' and product_id='${productId}'`,
+        ],
+        { encoding: 'utf8' },
+      ).trim();
+      if ((action === 'activate' && closingWins) || (action === 'deactivate' && !closingWins))
+        assert.equal(exclusionReason, 'inactive_zero_expected');
+      else assert.equal(exclusionReason, '', `${action}: included product has no exclusion`);
+    }
+  }
+  await call(owner.token, 'close_shop_session', { p_session_id: session });
+}
+for (const action of ['create_physical', 'activate', 'deactivate']) {
+  await catalogueRace(action, false);
+  await catalogueRace(action, true);
+}
+
+async function createResumeRaceEvidence(label) {
+  const session = await startActiveRaceSession();
+  const target = await product(`Resume race ${label} ${nonce.slice(0, 8)}`);
+  assert.equal(
+    (
+      await call(owner.token, 'inventory_opening_balance', {
+        p_envelope: envelope(
+          'inventory.opening_balance',
+          {
+            openingId: randomUUID(),
+            lines: [{ lineId: randomUUID(), productId: target.id, quantityThousandths: '2000' }],
+          },
+          { actor: owner, session },
+        ),
+      })
+    ).code,
+    'opening_recorded',
+  );
+  await call(owner.token, 'begin_shop_closing_v2', { p_session_id: session, p_blind_contract: 3 });
+  await submitAllZeroCountFor(session, `resume race count ${label}`, target.id);
+  const countId = execFileSync(
+    'psql',
+    [
+      env.DB_URL,
+      '-X',
+      '-A',
+      '-t',
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-c',
+      `select id from public.stock_counts where shop_id='${shopId}' and shop_session_id='${session}' order by shop_count_ordinal desc limit 1`,
+    ],
+    { encoding: 'utf8' },
+  ).trim();
+  return { session, target, countId };
+}
+function approveResumeRaceEvidence({ session, target, countId }) {
+  return envelope(
+    'stock.reconciliation_decide',
+    {
+      decisionId: randomUUID(),
+      countId,
+      lines: [
+        {
+          decisionLineId: randomUUID(),
+          countLineProductId: target.id,
+          decision: 'approve',
+          seenDifferenceThousandths: '-2000',
+          reasonCode: 'count_confirmed',
+        },
+      ],
+    },
+    { actor: owner, session },
+  );
+}
+
+// Decision owns the transition locks first: its adjustment remains permanent, then Owner resume invalidates the count attempt.
+const decisionResumeEvidence = await createResumeRaceEvidence('decision-wins');
+const decisionBeforeResume = approveResumeRaceEvidence(decisionResumeEvidence);
+const heldBeforeResume = rpc(owner.token, 'decide_stock_reconciliation_while_holding_shop_local', {
+  p_envelope: decisionBeforeResume,
+  p_seconds: 1.2,
+});
+await waitForLocalFunctionSleep('decide_stock_reconciliation_while_holding_shop_local');
+const resumeWaiter = rpc(owner.token, 'resume_shop_trading', {
+  p_session_id: decisionResumeEvidence.session,
+});
+await waitForLocalFunctionLock('resume_shop_trading');
+const [decisionBeforeResumeResult, resumeAfterDecision] = await Promise.all([
+  heldBeforeResume,
+  resumeWaiter,
+]);
+assert.equal(decisionBeforeResumeResult.response.status, 200);
+assert.equal(decisionBeforeResumeResult.body.code, 'reconciliation_decided');
+assert.equal(resumeAfterDecision.response.status, 200);
+assert.equal(
+  (await movementRows(decisionResumeEvidence.target.id)).filter(
+    (row) => row.movement_type === 'count_adjustment',
+  ).length,
+  1,
+  'committed decision movement survives Owner resume',
+);
+await call(owner.token, 'begin_shop_closing_v2', {
+  p_session_id: decisionResumeEvidence.session,
+  p_blind_contract: 3,
+});
+await submitAllZeroCountFor(
+  decisionResumeEvidence.session,
+  'decision-wins resumed attempt',
+  decisionResumeEvidence.target.id,
+);
+await call(owner.token, 'close_shop_session', { p_session_id: decisionResumeEvidence.session });
+
+// Resume owns the shop lock first: stale attempt decision fails closed and writes no adjustment.
+const resumeDecisionEvidence = await createResumeRaceEvidence('resume-wins');
+const staleAfterResumeEnvelope = approveResumeRaceEvidence(resumeDecisionEvidence);
+const heldResume = rpc(owner.token, 'resume_shop_trading_while_holding_session_local', {
+  p_session_id: resumeDecisionEvidence.session,
+  p_seconds: 1.2,
+});
+await waitForLocalFunctionSleep('resume_shop_trading_while_holding_session_local');
+const staleAfterResume = call(owner.token, 'stock_reconciliation_decide', {
+  p_envelope: staleAfterResumeEnvelope,
+});
+await waitForLocalFunctionLock('stock_reconciliation_decide');
+const [resumeFirstResult, staleAfterResumeResult] = await Promise.all([
+  heldResume,
+  staleAfterResume,
+]);
+assert.equal(resumeFirstResult.response.status, 200);
+assert.equal(
+  staleAfterResumeResult.code,
+  'count_invalidated',
+  'resume-winning reconciliation observes the invalidated attempt',
+);
+assert.equal(
+  (await movementRows(resumeDecisionEvidence.target.id)).filter(
+    (row) => row.movement_type === 'count_adjustment',
+  ).length,
+  0,
+  'stale decision after resume has zero inventory effect',
+);
+await call(owner.token, 'begin_shop_closing_v2', {
+  p_session_id: resumeDecisionEvidence.session,
+  p_blind_contract: 3,
+});
+await submitAllZeroCountFor(
+  resumeDecisionEvidence.session,
+  'resume-wins fresh attempt',
+  resumeDecisionEvidence.target.id,
+);
+await call(owner.token, 'close_shop_session', { p_session_id: resumeDecisionEvidence.session });
+
+// An invalidated newer count must not supersede a valid older count. The target
+// product is created after prior count fixtures so this is its only newer evidence.
+const resumeSupersessionProduct = await product('Resume invalidated supersession target');
+const validOlderCountSession = await startActiveRaceSession();
+await call(owner.token, 'inventory_opening_balance', {
+  p_envelope: openingEnvelope(resumeSupersessionProduct.id, validOlderCountSession),
+});
+await call(owner.token, 'begin_shop_closing_v2', {
+  p_session_id: validOlderCountSession,
+  p_blind_contract: 3,
+});
+await submitAllZeroCountFor(
+  validOlderCountSession,
+  'valid older supersession count',
+  resumeSupersessionProduct.id,
+);
+const validOlderCount = submittedCountOperations.get(validOlderCountSession);
+await call(owner.token, 'close_shop_session', { p_session_id: validOlderCountSession });
+const resumeInvalidatedNewerSession = await startActiveRaceSession();
+await call(owner.token, 'begin_shop_closing_v2', {
+  p_session_id: resumeInvalidatedNewerSession,
+  p_blind_contract: 3,
+});
+await submitAllZeroCountFor(
+  resumeInvalidatedNewerSession,
+  'newer supersession candidate',
+  resumeSupersessionProduct.id,
+);
+await call(owner.token, 'resume_shop_trading', { p_session_id: resumeInvalidatedNewerSession });
+const decideValidOlderCount = envelope(
+  'stock.reconciliation_decide',
+  {
+    decisionId: randomUUID(),
+    countId: validOlderCount.payload.countId,
+    lines: [
+      {
+        decisionLineId: randomUUID(),
+        countLineProductId: resumeSupersessionProduct.id,
+        decision: 'approve',
+        seenDifferenceThousandths: '-5000',
+        reasonCode: 'count_confirmed',
+      },
+    ],
+  },
+  { actor: owner, session: validOlderCountSession },
+);
+assert.equal(
+  (await call(owner.token, 'stock_reconciliation_decide', { p_envelope: decideValidOlderCount }))
+    .code,
+  'reconciliation_decided',
+  'a newer count invalidated by Owner resume no longer supersedes older valid evidence',
+);
+console.log(
+  'Sprint 11.4b API flow passed: Worker count, replay/conflict, concurrent submission, canonical status/reveal, sanitized Owner read, committed Owner adjustment, deferred integrity, and seven physical-writer/CLOSING matrices with both lock winners.',
+);
 
 console.log(
   'Inventory API tests passed: 10-way receipt races, over-receipt, 20 sale/receipt races, opening races/stress, faults, inventory-only operations, and exact fractional aggregates.',

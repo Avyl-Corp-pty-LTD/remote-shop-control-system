@@ -10,16 +10,21 @@ import {
   operationEnvelopeV1Schema,
   operationOutcomeSchema,
   OPERATION_TYPE_REGISTRY,
+  isOfflineEligibleOperation,
   quantityThousandthsStringSchema,
   resolvePayloadVersion,
   saleCreatePayloadV1Schema,
   saleCreatePayloadV2Schema,
+  saleCreatePayloadV3Schema,
   expenseRecordPayloadV1Schema,
   bankDepositRecordPayloadV1Schema,
   cashCountPayloadV1Schema,
   purchaseRecordPayloadV1Schema,
   purchaseReceivePayloadV1Schema,
   emergencyStockPayloadV1Schema,
+  emergencyStockPayloadV2Schema,
+  EMERGENCY_PURCHASE_V2_RESULT_CODES,
+  PURCHASE_RECEIVE_RESULT_CODES,
   inventoryConvertPayloadV1Schema,
   inventoryWriteOffPayloadV1Schema,
   inventoryOpeningPayloadV1Schema,
@@ -251,15 +256,16 @@ describe('canonical JSON and semantic identity', () => {
 });
 
 describe('typed values and outcomes', () => {
-  it('declares sale.create payload support through version 2', () => {
+  it('declares online credit sale support without enabling it for offline sync', () => {
     expect(OPERATION_TYPE_REGISTRY['sale.create']).toEqual({
       minPayloadVersion: 1,
-      maxPayloadVersion: 2,
+      maxPayloadVersion: 3,
     });
     expect(resolvePayloadVersion(OPERATION_TYPE_REGISTRY, 'sale.create', 1)).toBe('supported');
-    expect(resolvePayloadVersion(OPERATION_TYPE_REGISTRY, 'sale.create', 3)).toBe(
-      'payload_version_unsupported',
-    );
+    expect(resolvePayloadVersion(OPERATION_TYPE_REGISTRY, 'sale.create', 3)).toBe('supported');
+    expect(
+      isOfflineEligibleOperation({ operationType: 'sale.create', payloadVersion: 3, payload: {} }),
+    ).toBe(false);
   });
   it('accepts bounded integer cents strings and thousandths strings', () => {
     expect(centsStringSchema.safeParse('9223372036854775807').success).toBe(true);
@@ -405,6 +411,45 @@ describe('Sprint 8 cash payload contracts', () => {
         payments: [{ paymentId: id, method: 'cash', amountCents: 250 }],
       }).success,
     ).toBe(false);
+  });
+  it('limits v3 credit payments to credit only or cash plus credit', () => {
+    const payment = (method: 'cash' | 'card' | 'credit', suffix: string) =>
+      method === 'card'
+        ? {
+            paymentId: `42000000-0000-4000-8000-${suffix}`,
+            method,
+            amountCents: '100',
+            terminalApproved: true as const,
+          }
+        : {
+            paymentId: `42000000-0000-4000-8000-${suffix}`,
+            method,
+            amountCents: '100',
+          };
+    const base = { saleId: id, customerId: id, lines: [baseLine] };
+    expect(
+      saleCreatePayloadV3Schema.safeParse({
+        ...base,
+        payments: [payment('credit', '000000000001')],
+      }).success,
+    ).toBe(true);
+    expect(
+      saleCreatePayloadV3Schema.safeParse({
+        ...base,
+        payments: [payment('cash', '000000000002'), payment('credit', '000000000003')],
+      }).success,
+    ).toBe(true);
+    for (const payments of [
+      [payment('card', '000000000004'), payment('credit', '000000000005')],
+      [
+        payment('cash', '000000000006'),
+        payment('card', '000000000007'),
+        payment('credit', '000000000008'),
+      ],
+      [payment('credit', '000000000009'), payment('credit', '000000000010')],
+    ]) {
+      expect(saleCreatePayloadV3Schema.safeParse({ ...base, payments }).success).toBe(false);
+    }
   });
   it('validates expense privacy, purchase semantics, deposits and zero counts', () => {
     expect(
@@ -556,11 +601,17 @@ describe('Sprint 7 inventory payload contracts', () => {
     },
   );
 
+  it('registers the emergency purchase at versions one and two (Sprint 11.4)', () => {
+    expect(OPERATION_TYPE_REGISTRY['purchase.record_emergency']).toEqual({
+      minPayloadVersion: 1,
+      maxPayloadVersion: 2,
+    });
+  });
+
   it('registers all Sprint 7 operation payloads at version 1 only', () => {
     for (const operationType of [
       'purchase.record',
       'purchase.receive',
-      'purchase.record_emergency',
       'inventory.convert',
       'inventory.write_off',
       'inventory.opening_balance',
@@ -640,5 +691,64 @@ describe('Sprint 7 inventory payload contracts', () => {
         outputs: [{ ...conversion.outputs[0], productId: c }],
       }).success,
     ).toBe(false);
+  });
+});
+
+describe('emergency purchase v2 contract (Sprint 11.4)', () => {
+  const base = {
+    purchaseId: '8f2c4b0e-1c3a-4d5e-9f60-7a8b9c0d1e2f',
+    receiptId: '9a3d5c1f-2d4b-4e6f-8a71-8b9c0d1e2f30',
+    supplierName: 'Corner Supply',
+    reason: 'urgent_restock',
+    paymentSource: 'till_cash',
+    paymentAmountCents: '1200',
+    lines: [
+      {
+        purchaseLineId: '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d',
+        receiptLineId: '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e',
+        productId: '4f2ecaa2-90f0-4b77-9f4a-857102ae93c5',
+        quantityThousandths: '2000',
+        lineCostCents: '1200',
+      },
+    ],
+  };
+
+  it('accepts exact cents and an explicit unknown line cost', () => {
+    expect(emergencyStockPayloadV2Schema.safeParse(base).success).toBe(true);
+    const unknown = {
+      ...base,
+      paymentSource: 'non_till',
+      lines: [{ ...base.lines[0]!, lineCostCents: null }],
+    };
+    expect(emergencyStockPayloadV2Schema.safeParse(unknown).success).toBe(true);
+  });
+
+  it('rejects a zero or numeric cost, free-text reason, missing paid amount and extra fields', () => {
+    expect(
+      emergencyStockPayloadV2Schema.safeParse({
+        ...base,
+        lines: [{ ...base.lines[0]!, lineCostCents: '0' }],
+      }).success,
+    ).toBe(false);
+    expect(
+      emergencyStockPayloadV2Schema.safeParse({
+        ...base,
+        lines: [{ ...base.lines[0]!, lineCostCents: 1200 }],
+      }).success,
+    ).toBe(false);
+    expect(emergencyStockPayloadV2Schema.safeParse({ ...base, reason: 'free text' }).success).toBe(
+      false,
+    );
+    const withoutAmount: Partial<typeof base> = { ...base };
+    delete withoutAmount.paymentAmountCents;
+    expect(emergencyStockPayloadV2Schema.safeParse(withoutAmount).success).toBe(false);
+    expect(emergencyStockPayloadV2Schema.safeParse({ ...base, note: 'extra' }).success).toBe(false);
+  });
+
+  it('exposes the v2 outcome codes and the receive codes for the new frozen refusals', () => {
+    expect(EMERGENCY_PURCHASE_V2_RESULT_CODES).toContain('purchase_payment_amount_mismatch');
+    expect(EMERGENCY_PURCHASE_V2_RESULT_CODES).toContain('inventory_not_initialized');
+    expect(PURCHASE_RECEIVE_RESULT_CODES).toContain('quantity_exceeds_remaining');
+    expect(PURCHASE_RECEIVE_RESULT_CODES).toContain('inventory_not_initialized');
   });
 });

@@ -24,7 +24,12 @@ export interface VerifiedMembership {
 }
 
 export type MembershipVerification =
-  | { readonly kind: 'active'; readonly membership: VerifiedMembership }
+  | {
+      readonly kind: 'active';
+      readonly membership: VerifiedMembership;
+      /** This user's revoked memberships (any shop), newest revocation first. */
+      readonly historicalMemberships?: readonly VerifiedMembership[];
+    }
   | {
       readonly kind: 'revoked';
       /** Latest deterministic fallback plus the full set for immutable row matching. */
@@ -105,13 +110,14 @@ export async function verifyCurrentMembership(
     const memberships = rows as VerifiedMembership[];
     const active = memberships.filter((membership) => membership.revokedAt === null);
     if (active.length > 1) return { kind: 'ambiguous' };
-    if (active.length === 1) return { kind: 'active', membership: active[0]! };
     const revoked = memberships
       .filter((membership) => membership.revokedAt !== null)
       .sort((a, b) => {
         const timeOrder = Date.parse(b.revokedAt!) - Date.parse(a.revokedAt!);
         return timeOrder || b.id.localeCompare(a.id);
       });
+    if (active.length === 1)
+      return { kind: 'active', membership: active[0]!, historicalMemberships: revoked };
     return revoked.length
       ? { kind: 'revoked', membership: revoked[0]!, memberships: revoked }
       : { kind: 'none' };

@@ -106,7 +106,7 @@ async function assertNoFinancialOperationEffects(operation, ids, label) {
     const result =
       table === 'operation_payloads'
         ? await serviceRows(table, query)
-        : await rows(worker.token, table, query);
+        : await rows(owner.token, table, query);
     assert.equal(result.length, 0, `${label} leaves no ${table}`);
   }
 }
@@ -219,6 +219,12 @@ function envelope(type, payload, envelopeSession = sessionId) {
     payload,
   };
 }
+// Sprint 11.3: Worker expense.record v1 is denied. The v1 ledger semantics below
+// (overflow, non_till, faults, replay) are exercised as Owner v1, which is unchanged.
+const ownerEnvelope = (type, payload, envelopeSession = sessionId) => ({
+  ...envelope(type, payload, envelopeSession),
+  actorId: owner.id,
+});
 const cardProduct = randomUUID();
 await call(owner.token, 'create_product', {
   p_product_id: cardProduct,
@@ -278,7 +284,7 @@ assert.equal(cardSale.state, 'accepted', JSON.stringify(cardSale));
 assert.equal(
   (
     await rows(
-      worker.token,
+      owner.token,
       'cash_movements',
       `shop_id=eq.${shopId}&operation_id=eq.${cardSale.operationId}&select=id`,
     )
@@ -395,7 +401,7 @@ for (const fault of [
     const found =
       table === 'operation_payloads'
         ? await serviceRows(table, query)
-        : await rows(worker.token, table, query);
+        : await rows(owner.token, table, query);
     assert.equal(found.length, 0, `${fault} leaves no ${table} row`);
   }
   const retry = await call(worker.token, 'create_sale', { p_envelope: saleFaultEnv });
@@ -435,7 +441,7 @@ for (const fault of [
   assert.equal(
     (
       await rows(
-        worker.token,
+        owner.token,
         'cash_movements',
         `shop_id=eq.${shopId}&operation_id=eq.${saleFaultEnv.operationId}&select=id`,
       )
@@ -445,7 +451,7 @@ for (const fault of [
   assert.equal(
     (
       await rows(
-        worker.token,
+        owner.token,
         'inventory_movements',
         `shop_id=eq.${shopId}&operation_id=eq.${saleFaultEnv.operationId}&select=id`,
       )
@@ -543,7 +549,7 @@ assert.equal(physicalSaleRetry.state, 'accepted', 'physical sale retries after i
 assert.equal(
   (
     await rows(
-      worker.token,
+      owner.token,
       'inventory_movements',
       `shop_id=eq.${shopId}&operation_id=eq.${physicalSaleFaultEnv.operationId}&select=id`,
     )
@@ -588,7 +594,7 @@ assert.equal(
 assert.equal(
   (
     await rows(
-      worker.token,
+      owner.token,
       'cash_movements',
       `shop_id=eq.${shopId}&operation_id=eq.${physicalSaleFaultEnv.operationId}&select=id`,
     )
@@ -596,14 +602,14 @@ assert.equal(
   0,
   'physical card sale retry creates no cash movement',
 );
-const expenseEnvelope = envelope('expense.record', {
+const expenseEnvelope = ownerEnvelope('expense.record', {
   expenseId: randomUUID(),
   categoryCode: 'utilities',
   description: 'Shop electricity',
   amountCents: '500',
   paymentSource: 'till_cash',
 });
-const injectedExpense = await rpc(worker.token, 'cash_with_local_fault', {
+const injectedExpense = await rpc(owner.token, 'cash_with_local_fault', {
   p_envelope: expenseEnvelope,
   p_fault: 'after_expense',
 });
@@ -616,7 +622,7 @@ await assertNoFinancialOperationEffects(
 assert.equal(
   (
     await rows(
-      worker.token,
+      owner.token,
       'expenses',
       `shop_id=eq.${shopId}&id=eq.${expenseEnvelope.payload.expenseId}&select=id`,
     )
@@ -633,17 +639,17 @@ assert.equal(
   ).length,
   0,
 );
-const expense = await call(worker.token, 'expense_record', { p_envelope: expenseEnvelope });
+const expense = await call(owner.token, 'expense_record', { p_envelope: expenseEnvelope });
 assert.equal(expense.state, 'accepted', JSON.stringify(expense));
 assert.equal(expense.code, 'expense_recorded');
 assert.equal(
-  (await call(worker.token, 'expense_record', { p_envelope: expenseEnvelope })).replayed,
+  (await call(owner.token, 'expense_record', { p_envelope: expenseEnvelope })).replayed,
   true,
 );
 assert.equal(
   (
     await rows(
-      worker.token,
+      owner.token,
       'expenses',
       `shop_id=eq.${shopId}&id=eq.${expenseEnvelope.payload.expenseId}&select=id`,
     )
@@ -653,21 +659,21 @@ assert.equal(
 assert.equal(
   (
     await rows(
-      worker.token,
+      owner.token,
       'cash_movements',
       `shop_id=eq.${shopId}&operation_id=eq.${expenseEnvelope.operationId}&select=id`,
     )
   ).length,
   1,
 );
-const finishFaultEnv = envelope('expense.record', {
+const finishFaultEnv = ownerEnvelope('expense.record', {
   expenseId: randomUUID(),
   categoryCode: 'other',
   description: 'Finish fault',
   amountCents: '10',
   paymentSource: 'non_till',
 });
-const expenseUnknownUnique = await rpc(worker.token, 'cash_with_local_fault', {
+const expenseUnknownUnique = await rpc(owner.token, 'cash_with_local_fault', {
   p_envelope: finishFaultEnv,
   p_fault: 'unknown_unique',
 });
@@ -691,10 +697,10 @@ for (const [table, query] of [
   const found =
     table === 'operation_payloads'
       ? await serviceRows(table, query)
-      : await rows(worker.token, table, query);
+      : await rows(owner.token, table, query);
   assert.equal(found.length, 0, `unknown expense unique leaves no ${table}`);
 }
-const finishFault = await rpc(worker.token, 'cash_with_local_fault', {
+const finishFault = await rpc(owner.token, 'cash_with_local_fault', {
   p_envelope: finishFaultEnv,
   p_fault: 'finish_operation',
 });
@@ -715,32 +721,32 @@ assert.equal(
   0,
 );
 assert.equal(
-  (await call(worker.token, 'expense_record', { p_envelope: finishFaultEnv })).code,
+  (await call(owner.token, 'expense_record', { p_envelope: finishFaultEnv })).code,
   'expense_recorded',
   'same operation retries after finish rollback',
 );
 assert.equal(
-  (await call(worker.token, 'expense_record', { p_envelope: finishFaultEnv })).replayed,
+  (await call(owner.token, 'expense_record', { p_envelope: finishFaultEnv })).replayed,
   true,
 );
 assert.equal(
   (
     await rows(
-      worker.token,
+      owner.token,
       'expenses',
       `shop_id=eq.${shopId}&id=eq.${finishFaultEnv.payload.expenseId}&select=id`,
     )
   ).length,
   1,
 );
-const deferredFaultEnv = envelope('expense.record', {
+const deferredFaultEnv = ownerEnvelope('expense.record', {
   expenseId: randomUUID(),
   categoryCode: 'other',
   description: 'Deferred fault',
   amountCents: '1',
   paymentSource: 'till_cash',
 });
-const movementFault = await rpc(worker.token, 'cash_with_local_fault', {
+const movementFault = await rpc(owner.token, 'cash_with_local_fault', {
   p_envelope: deferredFaultEnv,
   p_fault: 'after_movement',
 });
@@ -750,7 +756,7 @@ await assertNoFinancialOperationEffects(
   { expenseId: deferredFaultEnv.payload.expenseId },
   'expense after-movement fault',
 );
-const deferredFault = await rpc(worker.token, 'cash_with_local_fault', {
+const deferredFault = await rpc(owner.token, 'cash_with_local_fault', {
   p_envelope: deferredFaultEnv,
   p_fault: 'deferred',
 });
@@ -768,7 +774,7 @@ await assertNoFinancialOperationEffects(
 assert.equal(
   (
     await rows(
-      worker.token,
+      owner.token,
       'expenses',
       `shop_id=eq.${shopId}&id=eq.${deferredFaultEnv.payload.expenseId}&select=id`,
     )
@@ -776,18 +782,18 @@ assert.equal(
   0,
 );
 assert.equal(
-  (await call(worker.token, 'expense_record', { p_envelope: deferredFaultEnv })).code,
+  (await call(owner.token, 'expense_record', { p_envelope: deferredFaultEnv })).code,
   'expense_recorded',
   'same operation retries after deferred rollback',
 );
 assert.equal(
-  (await call(worker.token, 'expense_record', { p_envelope: deferredFaultEnv })).replayed,
+  (await call(owner.token, 'expense_record', { p_envelope: deferredFaultEnv })).replayed,
   true,
 );
 assert.equal(
   (
     await rows(
-      worker.token,
+      owner.token,
       'expenses',
       `shop_id=eq.${shopId}&id=eq.${deferredFaultEnv.payload.expenseId}&select=id`,
     )
@@ -797,21 +803,21 @@ assert.equal(
 assert.equal(
   (
     await rows(
-      worker.token,
+      owner.token,
       'cash_movements',
       `shop_id=eq.${shopId}&operation_id=eq.${deferredFaultEnv.operationId}&select=id`,
     )
   ).length,
   1,
 );
-const nonTillFaultEnv = envelope('expense.record', {
+const nonTillFaultEnv = ownerEnvelope('expense.record', {
   expenseId: randomUUID(),
   categoryCode: 'utilities',
   description: 'Non till path rollback',
   amountCents: '80',
   paymentSource: 'non_till',
 });
-const nonTillFault = await rpc(worker.token, 'cash_with_local_fault', {
+const nonTillFault = await rpc(owner.token, 'cash_with_local_fault', {
   p_envelope: nonTillFaultEnv,
   p_fault: 'after_expense',
 });
@@ -822,13 +828,13 @@ await assertNoFinancialOperationEffects(
   'non-till expense rollback',
 );
 assert.equal(
-  (await call(worker.token, 'expense_record', { p_envelope: nonTillFaultEnv })).code,
+  (await call(owner.token, 'expense_record', { p_envelope: nonTillFaultEnv })).code,
   'expense_recorded',
 );
 assert.equal(
   (
     await rows(
-      worker.token,
+      owner.token,
       'cash_movements',
       `shop_id=eq.${shopId}&operation_id=eq.${nonTillFaultEnv.operationId}&select=id`,
     )
@@ -836,10 +842,10 @@ assert.equal(
   0,
 );
 assert.equal(
-  (await call(worker.token, 'expense_record', { p_envelope: nonTillFaultEnv })).replayed,
+  (await call(owner.token, 'expense_record', { p_envelope: nonTillFaultEnv })).replayed,
   true,
 );
-const expenseReplayEnv = envelope('expense.record', {
+const expenseReplayEnv = ownerEnvelope('expense.record', {
   expenseId: randomUUID(),
   categoryCode: 'supplies',
   description: 'Non-cash replay',
@@ -848,14 +854,14 @@ const expenseReplayEnv = envelope('expense.record', {
 });
 const expenseReplay = await Promise.all(
   Array.from({ length: 10 }, () =>
-    rpc(worker.token, 'expense_record', { p_envelope: expenseReplayEnv }),
+    rpc(owner.token, 'expense_record', { p_envelope: expenseReplayEnv }),
   ),
 );
 for (const r of expenseReplay) assert.equal(r.response.status, 200, JSON.stringify(r.body));
 assert.equal(
   (
     await rows(
-      worker.token,
+      owner.token,
       'expenses',
       `shop_id=eq.${shopId}&id=eq.${expenseReplayEnv.payload.expenseId}&select=id`,
     )
@@ -865,7 +871,7 @@ assert.equal(
 assert.equal(
   (
     await rows(
-      worker.token,
+      owner.token,
       'cash_movements',
       `shop_id=eq.${shopId}&operation_id=eq.${expenseReplayEnv.operationId}&select=id`,
     )
@@ -921,7 +927,7 @@ for (const fault of ['after_movement', 'finish_operation', 'deferred']) {
   assert.equal(
     (
       await rows(
-        worker.token,
+        owner.token,
         'bank_deposits',
         `shop_id=eq.${shopId}&id=eq.${firstDepositEnvelope.payload.depositId}&select=id`,
       )
@@ -931,7 +937,7 @@ for (const fault of ['after_movement', 'finish_operation', 'deferred']) {
   assert.equal(
     (
       await rows(
-        worker.token,
+        owner.token,
         'cash_movements',
         `shop_id=eq.${shopId}&operation_id=eq.${firstDepositEnvelope.operationId}&select=id`,
       )
@@ -961,7 +967,7 @@ for (const fault of ['after_movement', 'finish_operation', 'deferred']) {
 assert.equal(
   (
     await rows(
-      worker.token,
+      owner.token,
       'bank_deposits',
       `shop_id=eq.${shopId}&id=eq.${firstDepositEnvelope.payload.depositId}&select=id`,
     )
@@ -979,7 +985,7 @@ assert.equal(
 assert.equal(
   (
     await rows(
-      worker.token,
+      owner.token,
       'bank_deposits',
       `shop_id=eq.${shopId}&id=eq.${firstDepositEnvelope.payload.depositId}&select=id`,
     )
@@ -989,7 +995,7 @@ assert.equal(
 assert.equal(
   (
     await rows(
-      worker.token,
+      owner.token,
       'cash_movements',
       `shop_id=eq.${shopId}&operation_id=eq.${firstDepositEnvelope.operationId}&select=id`,
     )
@@ -1023,7 +1029,7 @@ for (const r of depositReplays) assert.equal(r.response.status, 200, JSON.string
 assert.equal(
   (
     await rows(
-      worker.token,
+      owner.token,
       'bank_deposits',
       `shop_id=eq.${shopId}&id=eq.${depositReplayEnv.payload.depositId}&select=id`,
     )
@@ -1033,7 +1039,7 @@ assert.equal(
 assert.equal(
   (
     await rows(
-      worker.token,
+      owner.token,
       'cash_movements',
       `shop_id=eq.${shopId}&operation_id=eq.${depositReplayEnv.operationId}&select=id`,
     )
@@ -1092,7 +1098,7 @@ for (const fault of ['finish_operation', 'deferred']) {
   assert.equal(
     (
       await rows(
-        worker.token,
+        owner.token,
         'cash_counts',
         `shop_id=eq.${shopId}&id=eq.${countEnvelope.payload.countId}&select=id`,
       )
@@ -1122,7 +1128,7 @@ for (const fault of ['finish_operation', 'deferred']) {
 assert.equal(
   (
     await rows(
-      worker.token,
+      owner.token,
       'cash_counts',
       `shop_id=eq.${shopId}&id=eq.${countEnvelope.payload.countId}&select=id`,
     )
@@ -1157,7 +1163,7 @@ assert.equal(
   'count replay preserves exactly one immutable anchor',
 );
 const movements = await rows(
-  worker.token,
+  owner.token,
   'cash_movements',
   `shop_id=eq.${shopId}&select=movement_type,signed_delta_cents`,
 );
@@ -1212,7 +1218,7 @@ assert.equal(
 );
 const sharedExpenseId = randomUUID();
 const sameExpenseOps = [
-  envelope(
+  ownerEnvelope(
     'expense.record',
     {
       expenseId: sharedExpenseId,
@@ -1223,7 +1229,7 @@ const sameExpenseOps = [
     },
     nextSessionId,
   ),
-  envelope(
+  ownerEnvelope(
     'expense.record',
     {
       expenseId: sharedExpenseId,
@@ -1236,7 +1242,7 @@ const sameExpenseOps = [
   ),
 ];
 const sameExpenseResults = await Promise.all(
-  sameExpenseOps.map((p_envelope) => rpc(worker.token, 'expense_record', { p_envelope })),
+  sameExpenseOps.map((p_envelope) => rpc(owner.token, 'expense_record', { p_envelope })),
 );
 for (const result of sameExpenseResults) assert.equal(result.response.status, 200);
 const expenseOutcomes = sameExpenseResults.map((r) => (Array.isArray(r.body) ? r.body[0] : r.body));
@@ -1492,7 +1498,7 @@ const effectiveCounts = await rows(
 );
 assert.equal(effectiveCounts.length, 1);
 assert.ok(recountIds.includes(effectiveCounts[0].id));
-const lateExpenseEnv = envelope(
+const lateExpenseEnv = ownerEnvelope(
   'expense.record',
   {
     expenseId: randomUUID(),
@@ -1503,7 +1509,7 @@ const lateExpenseEnv = envelope(
   },
   nextSessionId,
 );
-const lateExpense = await call(worker.token, 'expense_record', { p_envelope: lateExpenseEnv });
+const lateExpense = await call(owner.token, 'expense_record', { p_envelope: lateExpenseEnv });
 assert.equal(lateExpense.state, 'needs_attention');
 assert.equal(lateExpense.code, 'session_cash_counted');
 assert.equal(
@@ -1629,7 +1635,7 @@ assert.deepEqual(excessiveDepositView, [
     exceeds_available: true,
   },
 ]);
-const underflowExpenseEnv = envelope(
+const underflowExpenseEnv = ownerEnvelope(
   'expense.record',
   {
     expenseId: randomUUID(),
@@ -1641,7 +1647,7 @@ const underflowExpenseEnv = envelope(
   thirdSessionId,
 );
 assert.equal(
-  (await call(worker.token, 'expense_record', { p_envelope: underflowExpenseEnv })).code,
+  (await call(owner.token, 'expense_record', { p_envelope: underflowExpenseEnv })).code,
   'expense_recorded',
 );
 const negativePosition = await rows(
@@ -1792,7 +1798,7 @@ assert.deepEqual(
   [{ expected_cash_cents: '35000' }],
 );
 
-const largeMoneyEnvelope = envelope(
+const largeMoneyEnvelope = ownerEnvelope(
   'expense.record',
   {
     expenseId: randomUUID(),
@@ -1811,7 +1817,7 @@ await call(owner.token, 'activate_shop_session', {
   p_session_id: largeMoneyEnvelope.shopSessionId,
 });
 assert.equal(
-  (await call(worker.token, 'expense_record', { p_envelope: largeMoneyEnvelope })).code,
+  (await call(owner.token, 'expense_record', { p_envelope: largeMoneyEnvelope })).code,
   'expense_recorded',
 );
 const largeWire = await rows(
@@ -1823,7 +1829,7 @@ assert.deepEqual(largeWire, [
   { id: largeMoneyEnvelope.payload.expenseId, amount_cents: '9007199254740993' },
 ]);
 assert.equal(typeof largeWire[0].amount_cents, 'string');
-const bigintMaxEnvelope = envelope(
+const bigintMaxEnvelope = ownerEnvelope(
   'expense.record',
   {
     expenseId: randomUUID(),
@@ -1835,7 +1841,7 @@ const bigintMaxEnvelope = envelope(
   largeMoneyEnvelope.shopSessionId,
 );
 assert.equal(
-  (await call(worker.token, 'expense_record', { p_envelope: bigintMaxEnvelope })).code,
+  (await call(owner.token, 'expense_record', { p_envelope: bigintMaxEnvelope })).code,
   'expense_recorded',
 );
 assert.deepEqual(
@@ -1846,7 +1852,7 @@ assert.deepEqual(
   ),
   [{ amount_cents: '9223372036854775807' }],
 );
-const zeroExpense = envelope(
+const zeroExpense = ownerEnvelope(
   'expense.record',
   {
     expenseId: randomUUID(),
@@ -1858,7 +1864,7 @@ const zeroExpense = envelope(
   largeMoneyEnvelope.shopSessionId,
 );
 assert.equal(
-  (await call(worker.token, 'expense_record', { p_envelope: zeroExpense })).code,
+  (await call(owner.token, 'expense_record', { p_envelope: zeroExpense })).code,
   'invalid_payload',
 );
 const zeroDeposit = envelope(
@@ -1870,7 +1876,7 @@ assert.equal(
   (await call(worker.token, 'bank_deposit_record', { p_envelope: zeroDeposit })).code,
   'invalid_payload',
 );
-const overRangeExpense = envelope(
+const overRangeExpense = ownerEnvelope(
   'expense.record',
   {
     expenseId: randomUUID(),
@@ -1882,7 +1888,7 @@ const overRangeExpense = envelope(
   largeMoneyEnvelope.shopSessionId,
 );
 assert.equal(
-  (await call(worker.token, 'expense_record', { p_envelope: overRangeExpense })).code,
+  (await call(owner.token, 'expense_record', { p_envelope: overRangeExpense })).code,
   'invalid_payload',
 );
 assert.equal(
@@ -1895,7 +1901,7 @@ assert.equal(
   ).length,
   0,
 );
-const underRangeExpense = envelope(
+const underRangeExpense = ownerEnvelope(
   'expense.record',
   {
     expenseId: randomUUID(),
@@ -1907,7 +1913,7 @@ const underRangeExpense = envelope(
   largeMoneyEnvelope.shopSessionId,
 );
 assert.equal(
-  (await call(worker.token, 'expense_record', { p_envelope: underRangeExpense })).code,
+  (await call(owner.token, 'expense_record', { p_envelope: underRangeExpense })).code,
   'invalid_payload',
 );
 assert.equal(
@@ -1966,7 +1972,7 @@ async function exactMoneyShop(label, openingCents, pettyTargetCents, cashControl
   const makeOperation = (type, payload, payloadVersion = 1) => ({
     ...envelope(type, payload, session),
     shopId: id,
-    actorId: worker.id,
+    actorId: type === 'expense.record' ? owner.id : worker.id,
     localSequence: ++localSequence,
     payloadVersion,
   });
@@ -2006,7 +2012,7 @@ const exactTillExpense = exactShop.makeOperation('expense.record', {
   paymentSource: 'till_cash',
 });
 assert.equal(
-  (await call(worker.token, 'expense_record', { p_envelope: exactTillExpense })).code,
+  (await call(owner.token, 'expense_record', { p_envelope: exactTillExpense })).code,
   'expense_recorded',
 );
 const exactBeforeDeposit = (
@@ -2108,7 +2114,7 @@ const nearMaxExpense = nearMaxShop.makeOperation('expense.record', {
   paymentSource: 'till_cash',
 });
 assert.equal(
-  (await call(worker.token, 'expense_record', { p_envelope: nearMaxExpense })).code,
+  (await call(owner.token, 'expense_record', { p_envelope: nearMaxExpense })).code,
   'expense_recorded',
 );
 const nearMaxAvailable = 9223372036854775807n - 75000n;
@@ -2216,7 +2222,7 @@ const largeNegativeExpense = negativeShop.makeOperation('expense.record', {
   paymentSource: 'till_cash',
 });
 assert.equal(
-  (await call(worker.token, 'expense_record', { p_envelope: largeNegativeExpense })).code,
+  (await call(owner.token, 'expense_record', { p_envelope: largeNegativeExpense })).code,
   'expense_recorded',
 );
 const largeNegativeExpected = (
@@ -2237,7 +2243,7 @@ const noBasisFirstExpense = noBasisOverflowShop.makeOperation('expense.record', 
   paymentSource: 'till_cash',
 });
 assert.equal(
-  (await call(worker.token, 'expense_record', { p_envelope: noBasisFirstExpense })).code,
+  (await call(owner.token, 'expense_record', { p_envelope: noBasisFirstExpense })).code,
   'expense_recorded',
 );
 const noBasisSecondExpense = noBasisOverflowShop.makeOperation('expense.record', {
@@ -2247,7 +2253,7 @@ const noBasisSecondExpense = noBasisOverflowShop.makeOperation('expense.record',
   amountCents: '5000000000000000000',
   paymentSource: 'till_cash',
 });
-const noBasisSecondResult = await call(worker.token, 'expense_record', {
+const noBasisSecondResult = await call(owner.token, 'expense_record', {
   p_envelope: noBasisSecondExpense,
 });
 assert.deepEqual(
@@ -2288,7 +2294,7 @@ const movementNetExpenseA = movementNetExpenseShop.makeOperation('expense.record
   paymentSource: 'till_cash',
 });
 assert.equal(
-  (await call(worker.token, 'expense_record', { p_envelope: movementNetExpenseA })).code,
+  (await call(owner.token, 'expense_record', { p_envelope: movementNetExpenseA })).code,
   'expense_recorded',
 );
 const movementNetExpenseB = movementNetExpenseShop.makeOperation('expense.record', {
@@ -2298,7 +2304,7 @@ const movementNetExpenseB = movementNetExpenseShop.makeOperation('expense.record
   amountCents: '9000000000000000000',
   paymentSource: 'till_cash',
 });
-const movementNetExpenseFailure = await call(worker.token, 'expense_record', {
+const movementNetExpenseFailure = await call(owner.token, 'expense_record', {
   p_envelope: movementNetExpenseB,
 });
 assert.deepEqual(
@@ -2306,7 +2312,7 @@ assert.deepEqual(
   ['rejected', 'amount_out_of_range'],
   'movement-net underflow rejects even though basis plus proposed net fits bigint',
 );
-const movementNetExpenseReplay = await call(worker.token, 'expense_record', {
+const movementNetExpenseReplay = await call(owner.token, 'expense_record', {
   p_envelope: movementNetExpenseB,
 });
 assert.equal(movementNetExpenseReplay.replayed, true);
@@ -2379,7 +2385,7 @@ const movementNetDepositExpense = movementNetDepositShop.makeOperation('expense.
   paymentSource: 'till_cash',
 });
 assert.equal(
-  (await call(worker.token, 'expense_record', { p_envelope: movementNetDepositExpense })).code,
+  (await call(owner.token, 'expense_record', { p_envelope: movementNetDepositExpense })).code,
   'expense_recorded',
 );
 const movementNetDeposit = movementNetDepositShop.makeOperation('bank_deposit.record', {
@@ -2491,7 +2497,7 @@ for (const table of [
       ? `shop_id=eq.${saleMovementNetShop.id}&sale_id=eq.${saleMovementNetOverflow.payload.saleId}&select=id`
       : `shop_id=eq.${saleMovementNetShop.id}&operation_id=eq.${saleMovementNetOverflow.operationId}&select=id`;
   assert.equal(
-    (await rows(worker.token, table, query)).length,
+    (await rows(owner.token, table, query)).length,
     0,
     `movement-net sale rejection creates no ${table}`,
   );
@@ -2533,11 +2539,12 @@ for (const table of [
       ? `shop_id=eq.${overflowShop.id}&sale_id=eq.${overflowSale.payload.saleId}&select=id`
       : `shop_id=eq.${overflowShop.id}&operation_id=eq.${overflowSale.operationId}&select=id`;
   assert.equal(
-    (await rows(worker.token, table, query)).length,
+    (await rows(owner.token, table, query)).length,
     0,
     `derived overflow creates no ${table}`,
   );
 }
+const ownRowsViews = new Set(['cash_movement_view', 'bank_deposit_view', 'cash_count_view']);
 for (const publicView of [
   'sale_payment_view',
   'cash_movement_view',
@@ -2555,7 +2562,15 @@ for (const publicView of [
     ['Worker', worker.token],
   ]) {
     const viewRows = await rows(token, publicView, `shop_id=eq.${nearMaxShop.id}&select=*`);
-    assert.ok(viewRows.length > 0, `${role} reads exact-money view ${publicView}`);
+    // Sprint 11.3: expense detail is Owner-only; actor-bearing sibling views are own-rows for a Worker.
+    if (role === 'Worker' && publicView === 'expense_view')
+      assert.equal(viewRows.length, 0, 'Worker reads zero expense detail');
+    else if (role === 'Worker' && ownRowsViews.has(publicView))
+      assert.ok(
+        viewRows.every((row) => row.actor_user_id === worker.id),
+        `Worker only reads own rows of ${publicView}`,
+      );
+    else assert.ok(viewRows.length > 0, `${role} reads exact-money view ${publicView}`);
     for (const row of viewRows)
       for (const [key, value] of Object.entries(row))
         if (/cents/i.test(key) && value !== null)
@@ -2581,7 +2596,14 @@ for (const view of safeViews) {
     ['worker', worker.token],
   ]) {
     const result = await rows(token, view, `shop_id=eq.${shopId}&select=*`);
-    assert.ok(result.length > 0, `${who} sees same-shop ${view}`);
+    if (who === 'worker' && view === 'expense_view')
+      assert.equal(result.length, 0, 'worker reads zero expense detail');
+    else if (who === 'worker' && ownRowsViews.has(view))
+      assert.ok(
+        result.every((row) => row.actor_user_id === worker.id),
+        `worker only reads own rows of ${view}`,
+      );
+    else assert.ok(result.length > 0, `${who} sees same-shop ${view}`);
     for (const row of result)
       for (const [field, value] of Object.entries(row))
         if (/cents/i.test(field) && value !== null)
@@ -2724,10 +2746,10 @@ const foreignPurchaseId = await submitPurchase({
   supplier: foreignSupplierId,
   product: foreignProductId,
 });
-const submitPurchasePayment = async (purchaseId) => {
+const submitPurchasePayment = async (purchaseId, actor = owner) => {
   const expenseId = randomUUID();
   const operation = {
-    ...envelope(
+    ...ownerEnvelope(
       'expense.record',
       {
         expenseId,
@@ -2739,11 +2761,33 @@ const submitPurchasePayment = async (purchaseId) => {
       },
       antiSessionId,
     ),
-    actorId: worker.id,
+    actorId: actor.id,
   };
-  const result = await rpc(worker.token, 'expense_record', { p_envelope: operation });
+  const result = await rpc(actor.token, 'expense_record', { p_envelope: operation });
   return { status: result.response.status, body: result.body, expenseId };
 };
+// Sprint 11.3: a Worker v1 purchase payment is denied before any purchase lookup, so
+// foreign, missing and same-shop purchases are indistinguishable and none consumes the slot.
+const workerForeignPurchase = await submitPurchasePayment(foreignPurchaseId, worker);
+const workerMissingPurchase = await submitPurchasePayment(randomUUID(), worker);
+const workerOwnPurchase = await submitPurchasePayment(sameShopPurchaseId, worker);
+for (const attempt of [workerForeignPurchase, workerMissingPurchase, workerOwnPurchase]) {
+  const outcome = Array.isArray(attempt.body) ? attempt.body[0] : attempt.body;
+  assert.equal(attempt.status, 200, JSON.stringify(attempt.body));
+  assert.equal(outcome.state, 'rejected');
+  assert.equal(outcome.code, 'not_authorized');
+}
+assert.equal(
+  (
+    await rows(
+      owner.token,
+      'expenses',
+      `shop_id=eq.${shopId}&purchase_id=eq.${sameShopPurchaseId}&select=id`,
+    )
+  ).length,
+  0,
+  'Worker v1 purchase payment created no expense and left the purchase slot free',
+);
 const foreignPurchaseResult = await submitPurchasePayment(foreignPurchaseId);
 const missingPurchaseResult = await submitPurchasePayment(randomUUID());
 const externallyVisibleOperationResult = ({ status, body }) => {
@@ -3309,7 +3353,485 @@ for (const view of ['cash_position_view', 'cash_session_reconciliation_view']) {
 const denied = directResults;
 const anonRead = await request(`/rest/v1/cash_movement_view?shop_id=eq.${shopId}&select=id`);
 assert.notEqual(anonRead.response.status, 200);
+
+// Real Worker-token privacy probe for the activated CLOSING pre-count state.
+// The distinctive opening amount would reveal the basis if any reader bypassed
+// the central server visibility predicate.
+const privacyShopId = randomUUID();
+const privacySessionId = randomUUID();
+assert.equal(
+  (await admin('/rest/v1/shops', 'POST', { id: privacyShopId, name: '11.5 privacy probe' }))
+    .response.status,
+  201,
+);
+for (const [u, role] of [
+  [owner, 'owner'],
+  [worker, 'worker'],
+])
+  assert.equal(
+    (
+      await admin('/rest/v1/shop_memberships', 'POST', {
+        shop_id: privacyShopId,
+        user_id: u.id,
+        role,
+      })
+    ).response.status,
+    201,
+  );
+const privacyWorkerMembership = (
+  await serviceRows(
+    'shop_memberships',
+    `shop_id=eq.${privacyShopId}&user_id=eq.${worker.id}&select=id`,
+  )
+)[0].id;
+await call(owner.token, 'open_shop_session', {
+  p_session_id: privacySessionId,
+  p_shop_id: privacyShopId,
+});
+await call(owner.token, 'set_cash_policy', {
+  p_shop_id: privacyShopId,
+  p_policy_id: randomUUID(),
+  p_petty_cash_target_cents: '10000',
+  p_banking_weekdays: [1, 3, 6],
+});
+await call(owner.token, 'record_opening_cash_float', {
+  p_shop_id: privacyShopId,
+  p_float_id: randomUUID(),
+  p_shop_session_id: privacySessionId,
+  p_amount_cents: '73129',
+});
+await call(owner.token, 'activate_shop_session', { p_session_id: privacySessionId });
+const enabled = await admin('/rest/v1/rpc/enable_closing_regime_activation', 'POST', {
+  p_capability_version: '11.5-worker-privacy-api',
+  p_enabled_by: owner.id,
+});
+assert.equal(enabled.response.status, 200, JSON.stringify(enabled.body));
+const activated = await admin('/rest/v1/rpc/activate_stock_count_regime', 'POST', {
+  p_shop_id: privacyShopId,
+  p_activated_by: owner.id,
+});
+assert.equal(activated.response.status, 200, JSON.stringify(activated.body));
+const activeCash = await rows(
+  worker.token,
+  'cash_position_view',
+  `shop_id=eq.${privacyShopId}&shop_session_id=eq.${privacySessionId}&select=basis_cents,expected_cash_cents`,
+);
+assert.deepEqual(
+  activeCash,
+  [{ basis_cents: '73129', expected_cash_cents: '73129' }],
+  'ACTIVE Worker reads the authorized opening-float basis',
+);
+await call(worker.token, 'begin_shop_closing_v2', {
+  p_session_id: privacySessionId,
+  p_blind_contract: 3,
+});
+for (const [view, query] of [
+  ['cash_position_view', `shop_id=eq.${privacyShopId}&select=*`],
+  ['cash_session_reconciliation_view', `shop_id=eq.${privacyShopId}&select=*`],
+  ['cash_movement_view', `shop_id=eq.${privacyShopId}&select=*`],
+  ['cash_count_view', `shop_id=eq.${privacyShopId}&select=*`],
+  ['expense_view', `shop_id=eq.${privacyShopId}&select=*`],
+  ['sale_tender_view', `shop_id=eq.${privacyShopId}&select=*`],
+  ['sale_payment_view', `shop_id=eq.${privacyShopId}&select=*`],
+  ['bank_deposit_view', `shop_id=eq.${privacyShopId}&select=*`],
+  ['cash_opening_float_view', `shop_id=eq.${privacyShopId}&select=*`],
+]) {
+  const hidden = await rows(worker.token, view, query);
+  assert.deepEqual(hidden, [], `Worker CLOSING pre-count returns no rows from ${view}`);
+}
+const workerCashPolicy = await rows(
+  worker.token,
+  'cash_policy_view',
+  `shop_id=eq.${privacyShopId}&select=petty_cash_target_cents`,
+);
+assert.deepEqual(workerCashPolicy, [{ petty_cash_target_cents: '10000' }]);
+assert.ok(
+  !JSON.stringify(workerCashPolicy).includes('73129'),
+  'allowed cash policy target does not reveal Expected',
+);
+const blindCountResult = await call(worker.token, 'get_cash_count_result', {
+  p_shop_id: privacyShopId,
+  p_session_id: privacySessionId,
+});
+assert.deepEqual(
+  blindCountResult,
+  { visibility: 'blind' },
+  'Worker cash count result is blind before count',
+);
+const preCountCloseResult = await call(worker.token, 'get_session_close_result', {
+  p_shop_id: privacyShopId,
+  p_session_id: privacySessionId,
+});
+assert.equal(
+  preCountCloseResult.state,
+  'closing',
+  'Worker receives current CLOSING state without financial result',
+);
+assert.equal(
+  preCountCloseResult.closeResult,
+  null,
+  'Worker close result omits financial values before cash count',
+);
+const workerSnapshots = [];
+for (const rpcName of [
+  'worker_sync_snapshot',
+  'worker_sync_snapshot_v2',
+  'worker_sync_snapshot_v3',
+]) {
+  const snapshot = await rpc(worker.token, rpcName, {
+    p_shop_id: privacyShopId,
+    p_relevant_session_ids: [privacySessionId],
+    p_relevant_operation_ids: [],
+    p_relevant_product_ids: [],
+  });
+  if (snapshot.response.status === 200) workerSnapshots.push([rpcName, snapshot.body]);
+  else assert.match(String(snapshot.body.message), /stock_hidden_during_count/);
+}
+const sensitiveCashKey =
+  /(?:expected|basis|variance|available|bankable|movement[_-]?net|counted|deposit[_-]?derived)/i;
+function collectCashFields(value, path = '$', found = []) {
+  if (Array.isArray(value))
+    value.forEach((item, index) => collectCashFields(item, `${path}[${index}]`, found));
+  else if (value && typeof value === 'object') {
+    for (const [key, child] of Object.entries(value)) {
+      if (sensitiveCashKey.test(key)) found.push(`${path}.${key}`);
+      collectCashFields(child, `${path}.${key}`, found);
+    }
+  }
+  return found;
+}
+for (const [rpcName, snapshot] of workerSnapshots) {
+  assert.deepEqual(
+    collectCashFields(snapshot),
+    [],
+    `${rpcName} contains no Expected-derived fields during CLOSING pre-count`,
+  );
+  assert.ok(
+    !JSON.stringify(snapshot).includes('73129'),
+    `${rpcName} does not reveal the distinctive 73129-cent cash basis`,
+  );
+}
+const privacyDeviceId = randomUUID();
+await call(worker.token, 'register_device_actor', {
+  p_shop_id: privacyShopId,
+  p_device_id: privacyDeviceId,
+});
+const blindContext = await call(worker.token, 'get_cash_count_context', {
+  p_shop_id: privacyShopId,
+  p_session_id: privacySessionId,
+});
+const privacyCountId = randomUUID();
+const privacyCountEnvelope = {
+  envelopeVersion: 1,
+  operationId: randomUUID(),
+  operationType: 'cash.count',
+  payloadVersion: 2,
+  shopId: privacyShopId,
+  actorId: worker.id,
+  deviceId: privacyDeviceId,
+  localSequence: 1,
+  shopSessionId: privacySessionId,
+  clientCreatedAt: new Date().toISOString(),
+  timezone: 'Africa/Johannesburg',
+  dependencyIds: [],
+  payload: {
+    countId: privacyCountId,
+    countedCents: '70000',
+    blindContext,
+    localPhysicalOperationAttestation: {
+      queued: 0,
+      leased: 0,
+      awaitingDependencies: 0,
+      needsAttention: 0,
+      rejected: 0,
+      localRecovery: 0,
+    },
+  },
+};
+const privacyCount = await call(worker.token, 'cash_count', { p_envelope: privacyCountEnvelope });
+assert.equal(privacyCount.code, 'cash_counted');
+const revealedCount = await call(worker.token, 'get_cash_count_result', {
+  p_shop_id: privacyShopId,
+  p_session_id: privacySessionId,
+});
+assert.equal(
+  revealedCount.expectedCents,
+  '73129',
+  'post-count Worker reveal uses server-derived Expected',
+);
+assert.equal(
+  revealedCount.countedCents,
+  '70000',
+  'post-count Worker reveal returns the submitted physical actual',
+);
+assert.equal(
+  revealedCount.varianceCents,
+  '-3129',
+  'post-count Worker variance equals actual minus Expected',
+);
+const revealedCashPosition = await rows(
+  worker.token,
+  'cash_position_view',
+  `shop_id=eq.${privacyShopId}&shop_session_id=eq.${privacySessionId}&select=basis_cents,expected_cash_cents`,
+);
+assert.deepEqual(revealedCashPosition, [{ basis_cents: '73129', expected_cash_cents: '73129' }]);
+const ownerException = await call(owner.token, 'close_shop_session_with_exception', {
+  p_session_id: privacySessionId,
+  p_closing_attempt_seq: 3,
+  p_close_id: randomUUID(),
+  p_reason_code: 'worker_unavailable',
+  p_note: null,
+  p_acknowledged_items: ['stock_count_missing'],
+});
+assert.equal(ownerException.state, 'closed');
+const latestWorkerClose = await call(worker.token, 'get_session_close_result', {
+  p_shop_id: privacyShopId,
+  p_session_id: privacySessionId,
+});
+assert.equal(
+  latestWorkerClose.countedCents,
+  '70000',
+  'Worker can recover only the latest exact close result',
+);
+const ownerHistoricalClose = await call(owner.token, 'get_session_close_result', {
+  p_shop_id: privacyShopId,
+  p_session_id: privacySessionId,
+});
+assert.equal(
+  ownerHistoricalClose.countedCents,
+  '70000',
+  'Owner can read authorized historical close detail',
+);
+const nextPrivacySession = randomUUID();
+await call(owner.token, 'open_shop_session', {
+  p_session_id: nextPrivacySession,
+  p_shop_id: privacyShopId,
+});
+await call(owner.token, 'activate_shop_session', { p_session_id: nextPrivacySession });
+await call(worker.token, 'begin_shop_closing_v2', {
+  p_session_id: nextPrivacySession,
+  p_blind_contract: 3,
+});
+const historicalWorkerResult = await rpc(worker.token, 'get_session_close_result', {
+  p_shop_id: privacyShopId,
+  p_session_id: privacySessionId,
+});
+assert.equal(historicalWorkerResult.response.status, 403);
+assert.equal(historicalWorkerResult.body.message, 'not_authorized');
+const historicalWorkerCount = await call(worker.token, 'get_cash_count_result', {
+  p_shop_id: privacyShopId,
+  p_session_id: privacySessionId,
+});
+assert.deepEqual(
+  historicalWorkerCount,
+  { visibility: 'blind' },
+  'Worker historical count result is redacted after a newer session exists',
+);
+await call(owner.token, 'resume_shop_trading', { p_session_id: nextPrivacySession });
+const resumedWorkerCash = await rows(
+  worker.token,
+  'cash_position_view',
+  `shop_id=eq.${privacyShopId}&shop_session_id=eq.${nextPrivacySession}&select=basis_cents,expected_cash_cents`,
+);
+assert.deepEqual(
+  resumedWorkerCash,
+  [{ basis_cents: '70000', expected_cash_cents: '70000' }],
+  'future basis derives from prior Actual, not prior Expected',
+);
+const carriedExpense = await call(worker.token, 'expense_record', {
+  p_envelope: {
+    envelopeVersion: 1,
+    operationId: randomUUID(),
+    operationType: 'expense.record',
+    payloadVersion: 2,
+    shopId: privacyShopId,
+    actorId: worker.id,
+    deviceId: privacyDeviceId,
+    localSequence: 2,
+    shopSessionId: nextPrivacySession,
+    clientCreatedAt: new Date().toISOString(),
+    timezone: 'Africa/Johannesburg',
+    dependencyIds: [],
+    actorMembershipId: privacyWorkerMembership,
+    payload: {
+      expenseId: randomUUID(),
+      categoryCode: 'supplies',
+      description: 'Supplies',
+      amountCents: '129',
+      paymentSource: 'till_cash',
+    },
+  },
+});
+assert.equal(carriedExpense.code, 'expense_recorded');
+const carriedDeposit = await call(worker.token, 'bank_deposit_record', {
+  p_envelope: {
+    envelopeVersion: 1,
+    operationId: randomUUID(),
+    operationType: 'bank_deposit.record',
+    payloadVersion: 1,
+    shopId: privacyShopId,
+    actorId: worker.id,
+    deviceId: privacyDeviceId,
+    localSequence: 3,
+    shopSessionId: nextPrivacySession,
+    clientCreatedAt: new Date().toISOString(),
+    timezone: 'Africa/Johannesburg',
+    dependencyIds: [],
+    actorMembershipId: privacyWorkerMembership,
+    payload: {
+      depositId: randomUUID(),
+      amountCents: '500',
+      bankedOn: '2026-10-14',
+    },
+  },
+});
+assert.equal(carriedDeposit.code, 'bank_deposit_recorded');
+await call(worker.token, 'begin_shop_closing_v2', {
+  p_session_id: nextPrivacySession,
+  p_blind_contract: 3,
+});
+const staleAttemptCount = await call(worker.token, 'get_cash_count_result', {
+  p_shop_id: privacyShopId,
+  p_session_id: nextPrivacySession,
+});
+assert.deepEqual(staleAttemptCount, { visibility: 'blind' });
+const sessionBException = await call(owner.token, 'close_shop_session_with_exception', {
+  p_session_id: nextPrivacySession,
+  p_closing_attempt_seq: 5,
+  p_close_id: randomUUID(),
+  p_reason_code: 'physical_count_unavailable',
+  p_note: null,
+  p_acknowledged_items: ['cash_count_missing', 'stock_count_missing'],
+});
+assert.equal(sessionBException.state, 'closed');
+const sessionC = randomUUID();
+await call(owner.token, 'open_shop_session', { p_session_id: sessionC, p_shop_id: privacyShopId });
+await call(owner.token, 'activate_shop_session', { p_session_id: sessionC });
+const carriedBasis = await rows(
+  worker.token,
+  'cash_position_view',
+  `shop_id=eq.${privacyShopId}&shop_session_id=eq.${sessionC}&select=basis_cents,basis_source,expected_cash_cents`,
+);
+assert.deepEqual(
+  carriedBasis,
+  [{ basis_cents: '69371', basis_source: 'carried_uncounted', expected_cash_cents: '69371' }],
+  'exception-closed session carries prior Actual plus all intervening canonical movements',
+);
+await call(worker.token, 'begin_shop_closing_v2', { p_session_id: sessionC, p_blind_contract: 3 });
+for (const view of [
+  'cash_position_view',
+  'cash_session_reconciliation_view',
+  'cash_movement_view',
+  'cash_count_view',
+  'expense_view',
+  'sale_tender_view',
+  'sale_payment_view',
+  'bank_deposit_view',
+  'cash_opening_float_view',
+]) {
+  const hidden = await rows(worker.token, view, `shop_id=eq.${privacyShopId}&select=*`);
+  assert.deepEqual(
+    hidden,
+    [],
+    `Worker cannot reconstruct prior count plus expense/deposit through ${view}`,
+  );
+}
+const priorCloseDuringCurrentBlind = await rpc(worker.token, 'get_session_close_result', {
+  p_shop_id: privacyShopId,
+  p_session_id: nextPrivacySession,
+});
+assert.equal(
+  priorCloseDuringCurrentBlind.response.status,
+  403,
+  'Worker cannot read prior close while current attempt is blind',
+);
+const sessionCSnapshots = [];
+for (const rpcName of [
+  'worker_sync_snapshot',
+  'worker_sync_snapshot_v2',
+  'worker_sync_snapshot_v3',
+]) {
+  const snapshot = await rpc(worker.token, rpcName, {
+    p_shop_id: privacyShopId,
+    p_relevant_session_ids: [nextPrivacySession, sessionC],
+    p_relevant_operation_ids: [],
+    p_relevant_product_ids: [],
+  });
+  if (snapshot.response.status === 200) sessionCSnapshots.push([rpcName, snapshot.body]);
+  else assert.match(String(snapshot.body.message), /stock_hidden_during_count/);
+}
+for (const [rpcName, snapshot] of sessionCSnapshots) {
+  assert.deepEqual(
+    collectCashFields(snapshot),
+    [],
+    `${rpcName} cannot reconstruct basis or movement net`,
+  );
+  assert.ok(
+    !JSON.stringify(snapshot).includes('69371'),
+    `${rpcName} hides distinctive 69371-cent carried Expected`,
+  );
+}
+const sessionCContext = await call(worker.token, 'get_cash_count_context', {
+  p_shop_id: privacyShopId,
+  p_session_id: sessionC,
+});
+const sessionCCount = await call(worker.token, 'cash_count', {
+  p_envelope: {
+    envelopeVersion: 1,
+    operationId: randomUUID(),
+    operationType: 'cash.count',
+    payloadVersion: 2,
+    shopId: privacyShopId,
+    actorId: worker.id,
+    deviceId: privacyDeviceId,
+    localSequence: 4,
+    shopSessionId: sessionC,
+    clientCreatedAt: new Date().toISOString(),
+    timezone: 'Africa/Johannesburg',
+    dependencyIds: [],
+    actorMembershipId: privacyWorkerMembership,
+    payload: {
+      countId: randomUUID(),
+      countedCents: '70000',
+      blindContext: sessionCContext,
+      localPhysicalOperationAttestation: {
+        queued: 0,
+        leased: 0,
+        awaitingDependencies: 0,
+        needsAttention: 0,
+        rejected: 0,
+        localRecovery: 0,
+      },
+    },
+  },
+});
+assert.equal(sessionCCount.code, 'cash_counted');
+const sessionCResult = await call(worker.token, 'get_cash_count_result', {
+  p_shop_id: privacyShopId,
+  p_session_id: sessionC,
+});
+assert.equal(
+  sessionCResult.expectedCents,
+  '69371',
+  'next session Expected uses carried Actual plus movement net',
+);
+assert.equal(
+  sessionCResult.countedCents,
+  '70000',
+  'next session preserves the newly submitted Actual',
+);
+assert.equal(
+  sessionCResult.varianceCents,
+  '629',
+  'next session variance uses corrected carried Expected',
+);
+const ownerCash = await rows(
+  owner.token,
+  'cash_position_view',
+  `shop_id=eq.${privacyShopId}&shop_session_id=eq.${sessionC}&select=basis_cents,expected_cash_cents`,
+);
+assert.deepEqual(ownerCash, [{ basis_cents: '69371', expected_cash_cents: '69371' }]);
 console.log(
-  `Cash API passed: anti-oracles, config unique propagation and ${denied.length} direct-write probes (all mutations absent).`,
+  `Cash API passed: anti-oracles, activated Worker pre-count reader privacy, config unique propagation and ${denied.length} direct-write probes (all mutations absent).`,
 );
 console.log(directResults.join('\n'));

@@ -1,0 +1,42 @@
+begin;
+select no_plan();
+
+select has_table('public','closing_regime_activation_gate','11.5 deployment gate is distinct');
+select has_table('public','closing_regime_activations','per-shop closing activation is distinct');
+select has_table('public','stock_count_regime_activations','11.4b history remains present');
+select has_table('public','shop_session_closes','immutable close result exists');
+select has_table('public','shop_session_close_exceptions','exception header exists');
+select has_table('public','shop_session_close_exception_items','exact exception items exist');
+select ok(not exists(select 1 from public.closing_regime_activation_gate),'normal migration does not enable activation');
+select ok(not exists(select 1 from public.closing_regime_activations),'normal migration activates no shops');
+select ok((select relrowsecurity from pg_class where oid='public.cash_counts'::regclass),'cash counts have RLS');
+select ok((select relrowsecurity from pg_class where oid='public.shop_session_closes'::regclass),'close results have RLS');
+select ok(not has_table_privilege('authenticated','public.cash_counts','insert'),'clients cannot insert cash count facts directly');
+select ok(not has_table_privilege('authenticated','public.cash_counts','update'),'clients cannot update cash count facts');
+select ok(not has_table_privilege('authenticated','public.cash_counts','delete'),'clients cannot delete cash count facts');
+select ok(not has_table_privilege('service_role','public.cash_counts','insert'),'trusted clients still cannot insert cash count facts directly');
+select ok(not has_table_privilege('authenticated','public.shop_session_closes','insert'),'clients cannot insert close facts directly');
+select ok(not has_table_privilege('authenticated','public.shop_session_close_exceptions','update'),'clients cannot rewrite exception evidence');
+select ok(not has_table_privilege('authenticated','public.closing_regime_activations','insert'),'clients cannot activate shops directly');
+select lives_ok('select private.assert_exact_attempt_bindings()','exact attempt catalog links match');
+select lives_ok('select private.assert_required_check_semantics()','CK1 through CK23 and F16-1 manifests match');
+select lives_ok('select private.assert_closing_regime_capabilities()','STOP 4 capability preflight is structurally complete');
+select ok((select convalidated from pg_constraint where conrelid='public.cash_counts'::regclass and conname='cash_counts_device_attestation_ck'),'device attestation has a validated structural constraint');
+select ok((select attnotnull is false from pg_attribute where attrelid='public.cash_counts'::regclass and attname='local_unresolved_physical_count' and not attisdropped),'legacy attestation summary is not fabricated as zero');
+
+select ok((select relrowsecurity from pg_class where oid='public.shop_session_close_exceptions'::regclass),'exception headers have RLS');
+select ok((select relrowsecurity from pg_class where oid='public.shop_session_close_exception_items'::regclass),'exception items have RLS');
+select ok((select relrowsecurity from pg_class where oid='public.closing_regime_activations'::regclass),'per-shop activation has RLS');
+select ok((select relrowsecurity from pg_class where oid='public.closing_regime_activation_gate'::regclass),'deployment gate has RLS');
+select ok(not has_table_privilege('anon','public.cash_counts','insert') and not has_table_privilege('anon','public.shop_session_closes','insert'),'anon cannot insert cash or close evidence');
+select ok(not has_table_privilege('anon','public.shop_session_close_exceptions','insert') and not has_table_privilege('anon','public.shop_session_close_exception_items','insert'),'anon cannot insert exception evidence');
+select ok(not has_table_privilege('anon','public.closing_regime_activation_gate','insert') and not has_table_privilege('anon','public.closing_regime_activations','insert'),'anon cannot write either activation boundary');
+select ok(not has_table_privilege('service_role','public.shop_session_closes','insert') and not has_table_privilege('service_role','public.shop_session_closes','update') and not has_table_privilege('service_role','public.shop_session_closes','delete'),'trusted clients cannot directly mutate immutable close results');
+select ok(not has_table_privilege('service_role','public.shop_session_close_exceptions','insert') and not has_table_privilege('service_role','public.shop_session_close_exception_items','insert'),'trusted clients cannot directly insert exception evidence');
+select ok(not has_table_privilege('service_role','public.closing_regime_activation_gate','insert') and not has_table_privilege('service_role','public.closing_regime_activation_gate','delete'),'trusted clients must use monotonic enablement for the deployment gate');
+select ok(not has_table_privilege('service_role','public.closing_regime_activations','insert') and not has_table_privilege('service_role','public.closing_regime_activations','update') and not has_table_privilege('service_role','public.closing_regime_activations','delete'),'trusted clients must use the canonical shop activation endpoint');
+select ok(not has_table_privilege('authenticated','public.shop_session_close_exception_items','insert') and not has_table_privilege('authenticated','public.shop_session_close_exception_items','delete'),'authenticated roles cannot mutate exact exception items directly');
+select ok(not has_table_privilege('authenticated','public.closing_regime_activation_gate','update') and not has_table_privilege('authenticated','public.closing_regime_activation_gate','delete'),'authenticated roles cannot alter or disable the deployment gate');
+
+select * from finish();
+rollback;

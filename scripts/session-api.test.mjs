@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { localSupabaseEnvironment, requireLocalUrl } from './local-supabase-env.mjs';
 
@@ -157,6 +158,16 @@ for (const item of openings.filter(({ response }) => !response.ok)) {
 }
 const opened = Array.isArray(successes[0].body) ? successes[0].body[0] : successes[0].body;
 assert.equal(opened.state, 'open');
+assert.equal(
+  typeof opened.session_ordinal,
+  'number',
+  'new session receives its server-owned ordinal',
+);
+assert.equal(
+  opened.session_order_basis,
+  'allocated',
+  'new session records allocated order provenance',
+);
 const sessionId = opened.id;
 const actorConflict = await rpc(ownerToken, 'open_shop_session', {
   p_session_id: sessionId,
@@ -240,6 +251,29 @@ assert.equal(
   6,
   'session history remains readable after auth restoration',
 );
+const nextSessionId = randomUUID();
+const nextOpen = await rpc(workerToken, 'open_shop_session', {
+  p_session_id: nextSessionId,
+  p_shop_id: shopId,
+});
+assert.equal(nextOpen.response.status, 200, JSON.stringify(nextOpen.body));
+const nextSession = Array.isArray(nextOpen.body) ? nextOpen.body[0] : nextOpen.body;
+assert.ok(
+  nextSession.session_ordinal > opened.session_ordinal,
+  'next committed session receives a strictly greater canonical ordinal',
+);
+for (const [name, args] of [
+  ['activate_shop_session', { p_session_id: nextSessionId }],
+  ['begin_shop_closing', { p_session_id: nextSessionId }],
+  ['close_shop_session', { p_session_id: nextSessionId }],
+]) {
+  const transition = await rpc(workerToken, name, args);
+  assert.equal(
+    transition.response.status,
+    200,
+    `${name} failed: ${JSON.stringify(transition.body)}`,
+  );
+}
 
 const workerLiveSessionId = randomUUID();
 for (const [name, args] of [
@@ -312,6 +346,58 @@ const revokedOwnerTransition = await rpc(ownerToken, 'begin_shop_closing', {
 assert.equal(revokedOwnerTransition.response.status, 403);
 assert.equal(revokedOwnerTransition.body.code, '42501');
 assert.equal(revokedOwnerTransition.body.message, 'not_authorized');
+
+// The session ordinal counter is transactional. A rolled-back open leaves no
+// committed session, and the tentative ordinal may be assigned to the next one.
+await rpc(outsiderToken, 'activate_shop_session', { p_session_id: outsiderSessionId });
+await rpc(outsiderToken, 'begin_shop_closing', { p_session_id: outsiderSessionId });
+await rpc(outsiderToken, 'close_shop_session', { p_session_id: outsiderSessionId });
+const rolledBackSessionId = randomUUID();
+const tentativeOrdinal = Number(
+  execFileSync(
+    'psql',
+    [
+      local.DB_URL,
+      '-X',
+      '-A',
+      '-t',
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-c',
+      `begin; set local role authenticated; select set_config('request.jwt.claim.sub','${outsiderId}',true); select set_config('request.jwt.claims','{"sub":"${outsiderId}","role":"authenticated","aud":"authenticated"}',true); select (public.open_shop_session('${rolledBackSessionId}','${otherShopId}')).session_ordinal; rollback;`,
+    ],
+    { encoding: 'utf8' },
+  )
+    .trim()
+    .split(/\r?\n/)
+    .at(-2),
+);
+const noRolledBackSession = await request(
+  `/rest/v1/shop_sessions?id=eq.${rolledBackSessionId}&select=id`,
+  { service: true, token: serviceKey },
+);
+assert.equal(noRolledBackSession.body.length, 0, 'rollback leaves no committed session fact');
+const committedAfterRollbackId = randomUUID();
+const committedAfterRollbackResponse = await rpc(outsiderToken, 'open_shop_session', {
+  p_session_id: committedAfterRollbackId,
+  p_shop_id: otherShopId,
+});
+assert.equal(
+  committedAfterRollbackResponse.response.status,
+  200,
+  JSON.stringify(committedAfterRollbackResponse.body),
+);
+const committedAfterRollback = Array.isArray(committedAfterRollbackResponse.body)
+  ? committedAfterRollbackResponse.body[0]
+  : committedAfterRollbackResponse.body;
+assert.equal(
+  committedAfterRollback.session_ordinal,
+  tentativeOrdinal,
+  'next committed session may take the rolled-back tentative ordinal',
+);
+await rpc(outsiderToken, 'activate_shop_session', { p_session_id: committedAfterRollbackId });
+await rpc(outsiderToken, 'begin_shop_closing', { p_session_id: committedAfterRollbackId });
+await rpc(outsiderToken, 'close_shop_session', { p_session_id: committedAfterRollbackId });
 const anonCall = await rpc(anonKey, 'open_shop_session', {
   p_session_id: randomUUID(),
   p_shop_id: shopId,

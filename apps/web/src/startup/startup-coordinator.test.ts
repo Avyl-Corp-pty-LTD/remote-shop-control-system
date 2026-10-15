@@ -1,8 +1,22 @@
 import 'fake-indexeddb/auto';
+import Dexie from 'dexie';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ShopLocalDatabase } from '../data/local/database';
-import { setAuthOperationalState, setCurrentAuthContext } from '../data/local/auth-context';
-import { enqueueAuthorizedTestOperation } from '../test/support/enqueue';
+import {
+  beginDurableLogout,
+  setAuthOperationalState,
+  setCurrentAuthContext,
+} from '../data/local/auth-context';
+import {
+  grantRuntimeOfflineCreation,
+  resetRuntimeOfflineCreationForTests,
+} from '../data/local/runtime-authority';
+import { rebaseRuntimeClock, resetRuntimeClockForTests } from '../data/local/runtime-clock';
+import {
+  enqueueAuthorizedTestOperation,
+  setTestAuthIdentity,
+  seedInitializedPhysicalStockForTest,
+} from '../test/support/enqueue';
 import { enqueueOperation as persistEnqueueOperation } from '../data/local/outbox-repository';
 import { publishCoordinationEvent } from '../offline/browser-coordination';
 import { RefreshRebaseError } from '../offline/projection-coordinator';
@@ -43,11 +57,11 @@ vi.mock('../data/remote/operation-transport', () => ({
 }));
 vi.mock('../data/remote/sync-pull', () => ({
   createSupabaseWorkerPullSource: () => ({}),
-  workerPullSnapshotSchema: {
-    safeParse: (value: unknown) => ({
-      success: Boolean(value && typeof value === 'object' && 'shopId' in value),
-      data: value,
-    }),
+  parseWorkerPullSnapshotByVersion: (value: unknown) => {
+    if (!(value && typeof value === 'object' && 'shopId' in value))
+      throw new TypeError('invalid worker snapshot');
+    const version = 'contractVersion' in value && value.contractVersion === 2 ? 2 : 1;
+    return { contractVersion: version, snapshot: value };
   },
 }));
 vi.mock('../offline/projection-coordinator', () => ({
@@ -143,9 +157,20 @@ describe('startup coordinator', () => {
     });
     const context = await setCurrentAuthContext(db, userId, verifiedAt);
     await setAuthOperationalState(db, userId, context.generation, 'ready');
+    grantRuntimeOfflineCreation({
+      userId,
+      membershipId: membership,
+      shopId: shop,
+      deviceId: device,
+      role: 'worker',
+      generation: context.generation,
+      verifiedAt,
+    });
+    rebaseRuntimeClock(Date.parse(verifiedAt));
   }
 
   beforeEach(() => {
+    resetRuntimeClockForTests();
     mocks.callOrder.length = 0;
     mocks.resolveSession.mockReset().mockResolvedValue({
       kind: 'session',
@@ -402,6 +427,9 @@ describe('startup coordinator', () => {
     const refresh = coordinateStartup({ client: {} as never, db: tabB, now: () => now });
     await membershipStarted;
     const productId = crypto.randomUUID();
+    // Tab A enqueues at real time: the offline lease is measured from the verified-at instant.
+    const enqueueAt = new Date().toISOString();
+    await seedInitializedPhysicalStockForTest(tabA, shop, [productId], enqueueAt);
     const row = await enqueueAuthorizedTestOperation(
       persistEnqueueOperation,
       tabA,
@@ -429,7 +457,7 @@ describe('startup coordinator', () => {
         },
         catalogueProductKinds: { [productId]: 'physical' },
       },
-      instant,
+      enqueueAt,
     );
     expect(row.localSequence).toBe(1);
     finishMembership();
@@ -437,31 +465,116 @@ describe('startup coordinator', () => {
     expect(await tabB.authContexts.get('current')).toMatchObject({ operationalState: 'ready' });
   });
 
-  it('restores a matching returning actor offline within the lease without sync or pull', async () => {
+  it('requires online verification after runtime restart even when the persisted lease is unexpired', async () => {
     const db = await createDb();
     await seedReturningActor(db);
+    resetRuntimeOfflineCreationForTests();
+    resetRuntimeClockForTests();
     mocks.verifyMembership.mockResolvedValue({ kind: 'retryable_failure' });
     const result = await coordinateStartup({ client: {} as never, db, now: () => now });
-    expect(result.state).toBe('OFFLINE_READY');
+    expect(result.state).toBe('NEEDS_VERIFICATION');
     expect(result.capabilities).toMatchObject({
-      canViewOperationalProjection: true,
-      canCreateOfflineOperation: true,
+      canViewOperationalProjection: false,
+      canCreateOfflineOperation: false,
       canSync: false,
       canAccessOwnerOnlineRoutes: false,
     });
-    expect(result.account).toMatchObject({ userId: actor, shopId: shop, membershipId: membership });
+    expect(result.account).toBeNull();
     expect(mocks.sync).not.toHaveBeenCalled();
     expect(mocks.pull).not.toHaveBeenCalled();
   });
 
-  it('uses the identity-only marker after retryable expired-token restoration fails offline', async () => {
+  it('does not persist verified binding or readiness when logout commits during device enrollment', async () => {
     const db = await createDb();
     await seedReturningActor(db);
+    resetRuntimeOfflineCreationForTests();
+    let notifyAuthorityWriteStarted!: () => void;
+    let finishAuthorityWrite!: () => void;
+    const authorityWriteStarted = new Promise<void>(
+      (resolve) => (notifyAuthorityWriteStarted = resolve),
+    );
+    const authorityWriteGate = new Promise<void>((resolve) => (finishAuthorityWrite = resolve));
+    const transaction = db.transaction.bind(db);
+    const transactionSpy = vi.spyOn(db, 'transaction').mockImplementation((...args) => {
+      const tables = args[1];
+      if (
+        args[0] === 'rw' &&
+        Array.isArray(tables) &&
+        tables.includes(db.deviceClock) &&
+        tables.includes(db.accountBindings) &&
+        tables.includes(db.customerReferences)
+      ) {
+        notifyAuthorityWriteStarted();
+        return Dexie.Promise.resolve(authorityWriteGate).then(() => transaction(...args));
+      }
+      return transaction(...args);
+    });
+
+    const startup = coordinateStartup({ client: {} as never, db, now: () => now });
+    await authorityWriteStarted;
+    const current = (await db.authContexts.get('current'))!;
+    const logout = await beginDurableLogout(db, instant, {
+      userId: actor,
+      generation: current.generation,
+    });
+    expect(logout).not.toBeNull();
+    finishAuthorityWrite();
+
+    const result = await startup;
+    transactionSpy.mockRestore();
+    expect(result.state).not.toBe('ONLINE_READY');
+    expect(await db.authContexts.get('current')).toMatchObject({
+      userId: null,
+      status: 'signed_out',
+      generation: current.generation + 1,
+      operationalState: 'unready',
+      logoutIntent: 'pending',
+    });
+    expect(await db.accountBindings.get('current')).toMatchObject({
+      userId: actor,
+      status: 'signed_out',
+      verifiedAt: null,
+    });
+    expect(await db.deviceClock.get(device)).toMatchObject({ lastObservedAt: instant });
+  });
+
+  it('keeps a crash-recovered durable logout signed out when auth restoration is unreadable', async () => {
+    const db = await createDb();
+    await db.authContexts.put({
+      id: 'current',
+      schemaVersion: 1,
+      userId: null,
+      status: 'signed_out',
+      generation: 3,
+      operationalState: 'unready',
+      logoutIntent: 'complete',
+      signInAttempt: null,
+    });
     mocks.resolveSession.mockResolvedValue({ kind: 'retryable_failure' });
     const result = await coordinateStartup({ client: {} as never, db, now: () => now });
-    expect(result.state).toBe('OFFLINE_READY');
+    expect(result.state).toBe('SIGNED_OUT');
+    expect(result.account).toBeNull();
+    expect(result.capabilities).toMatchObject({
+      canViewOperationalProjection: false,
+      canCreateOfflineOperation: false,
+      canSync: false,
+      canAccessOwnerOnlineRoutes: false,
+    });
+    expect(mocks.verifyMembership).not.toHaveBeenCalled();
+    expect(mocks.sync).not.toHaveBeenCalled();
+    expect(mocks.pull).not.toHaveBeenCalled();
+  });
+
+  it('does not use an identity-only marker to restore creation authority after restart', async () => {
+    const db = await createDb();
+    await seedReturningActor(db);
+    resetRuntimeOfflineCreationForTests();
+    resetRuntimeClockForTests();
+    mocks.resolveSession.mockResolvedValue({ kind: 'retryable_failure' });
+    const result = await coordinateStartup({ client: {} as never, db, now: () => now });
+    expect(result.state).toBe('NEEDS_VERIFICATION');
     expect(result.session).toBeNull();
-    expect(result.account?.userId).toBe(actor);
+    expect(result.account).toBeNull();
     expect(mocks.verifyMembership).not.toHaveBeenCalled();
     expect(mocks.sync).not.toHaveBeenCalled();
     expect(mocks.pull).not.toHaveBeenCalled();
@@ -480,7 +593,7 @@ describe('startup coordinator', () => {
       'cached user mismatch',
       async (db: ShopLocalDatabase) => {
         await seedReturningActor(db);
-        await setCurrentAuthContext(db, otherActor, instant);
+        await setTestAuthIdentity(db, otherActor, instant);
       },
     ],
     [
@@ -528,7 +641,7 @@ describe('startup coordinator', () => {
 
   it.each([
     ['lease expiry', { verifiedAt: new Date(now - 72 * 60 * 60 * 1000).toISOString() }],
-    ['clock rollback', { lastObservedAt: new Date(now + 1).toISOString() }],
+    ['clock rollback', { lastObservedAt: new Date(now + 121_000).toISOString() }],
   ])('requires online verification after %s', async (_label, overrides) => {
     const db = await createDb();
     await seedReturningActor(db, overrides);
@@ -554,7 +667,7 @@ describe('startup coordinator', () => {
     expect(mocks.pull).toHaveBeenCalledTimes(1);
   });
 
-  it('does not reuse the previous user binding when the restored user changed offline', async () => {
+  it('does not adopt a mismatched stored session or reuse the prior binding', async () => {
     const db = await createDb();
     await seedReturningActor(db);
     const changedSession = {
@@ -567,22 +680,26 @@ describe('startup coordinator', () => {
     });
     mocks.verifyMembership.mockResolvedValue({ kind: 'retryable_failure' });
     const result = await coordinateStartup({ client: {} as never, db, now: () => now });
-    expect(result.state).toBe('ACCOUNT_CHANGED');
+    expect(result.state).toBe('NEEDS_VERIFICATION');
     expect(result.account).toBeNull();
     expect(result.capabilities.canViewOperationalProjection).toBe(false);
     expect(result.capabilities.canCreateOfflineOperation).toBe(false);
     expect(mocks.sync).not.toHaveBeenCalled();
     expect(mocks.pull).not.toHaveBeenCalled();
-    expect(await db.accountBindings.get('current')).toMatchObject({ userId: actor });
     expect(await db.accountBindings.get('current')).toMatchObject({
-      status: 'signed_out',
-      verifiedAt: null,
+      userId: actor,
+      status: 'active',
+    });
+    expect(await db.authContexts.get('current')).toMatchObject({
+      userId: actor,
+      operationalState: 'ready',
     });
   });
 
   it('invalidates actor A before membership verification can grant actor B authority', async () => {
     const db = await createDb();
     await seedReturningActor(db);
+    await setTestAuthIdentity(db, otherActor, instant);
     const changedSession = { ...session, user: { ...session.user, id: otherActor } } as Session;
     mocks.resolveSession.mockResolvedValue({ kind: 'session', session: changedSession });
     mocks.verifyMembership.mockImplementationOnce(async () => {
@@ -615,7 +732,7 @@ describe('startup coordinator', () => {
     await seedReturningActor(db);
     let current = true;
     mocks.verifyMembership.mockImplementationOnce(async () => {
-      await setCurrentAuthContext(db, otherActor, instant);
+      await setTestAuthIdentity(db, otherActor, instant);
       current = false;
       return { kind: 'active', membership: activeMembership };
     });
@@ -640,7 +757,7 @@ describe('startup coordinator', () => {
     mocks.resolveSession
       .mockResolvedValueOnce({ kind: 'session', session })
       .mockImplementationOnce(async () => {
-        await setCurrentAuthContext(db, otherActor, instant);
+        await setTestAuthIdentity(db, otherActor, instant);
         return { kind: 'session', session };
       });
     const result = await coordinateStartup({ client: {} as never, db, now: () => now });
@@ -676,14 +793,14 @@ describe('startup coordinator', () => {
         payload: {
           expenseId: 'a8000000-0000-4000-8000-000000000041',
           categoryCode: 'supplies',
-          description: 'A private expense note',
+          description: 'Supplies',
           amountCents: '500',
           paymentSource: 'till_cash',
         },
       },
       instant,
     );
-    await setCurrentAuthContext(db, otherActor, instant);
+    await setTestAuthIdentity(db, otherActor, instant);
     await db.accountBindings.put({
       id: 'current',
       schemaVersion: 1,
@@ -697,6 +814,7 @@ describe('startup coordinator', () => {
       status: 'active',
       statusAt: instant,
     });
+    await setTestAuthIdentity(db, actor, instant);
     mocks.verifyMembership.mockResolvedValue({
       kind: 'revoked',
       membership: { ...activeMembership, revokedAt: instant },
@@ -738,7 +856,7 @@ describe('startup coordinator', () => {
       payload: {
         expenseId: `a8000000-0000-4000-8000-${String(sequence).padStart(12, '0')}`,
         categoryCode: 'supplies',
-        description: `private note ${sequence}`,
+        description: 'Supplies',
         amountCents: String(sequence * 100),
         paymentSource: 'till_cash',
       },
@@ -768,7 +886,7 @@ describe('startup coordinator', () => {
       },
       instant,
     );
-    await setCurrentAuthContext(db, otherActor, instant);
+    await setTestAuthIdentity(db, otherActor, instant);
     const ownerMembershipId = 'a3000000-0000-4000-8000-000000000002';
     await db.accountBindings.put({
       id: 'current',
@@ -843,7 +961,7 @@ describe('startup coordinator', () => {
     expect(mocks.sync).toHaveBeenCalledTimes(1);
     expect(mocks.pull).toHaveBeenCalledTimes(1);
 
-    await setCurrentAuthContext(db, workerB, instant);
+    await setTestAuthIdentity(db, workerB, instant);
     await db.accountBindings.put({
       id: 'current',
       schemaVersion: 1,
@@ -922,7 +1040,7 @@ describe('startup coordinator', () => {
     await seedReturningActor(db);
     const changedSession = { ...session, user: { ...session.user, id: otherActor } } as Session;
     mocks.verifyMembership.mockImplementationOnce(async () => {
-      await setCurrentAuthContext(db, otherActor, instant);
+      await setTestAuthIdentity(db, otherActor, instant);
       mocks.resolveSession.mockResolvedValue({ kind: 'session', session: changedSession });
       return { kind: 'none' };
     });
@@ -1005,7 +1123,7 @@ describe('startup coordinator', () => {
         payload: {
           expenseId: 'a8000000-0000-4000-8000-000000000001',
           categoryCode: 'supplies',
-          description: 'private text',
+          description: 'Supplies',
           amountCents: '500',
           paymentSource: 'till_cash',
         },

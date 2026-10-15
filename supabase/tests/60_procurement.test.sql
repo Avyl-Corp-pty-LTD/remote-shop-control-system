@@ -28,7 +28,7 @@ select ok((select reloptions @> array['security_invoker=true'] from pg_class whe
 select ok(not exists(select 1 from information_schema.columns where table_schema='public' and table_name='purchase_line_fulfilment_view' and column_name like '%cost%'),'worker fulfilment projection has no economics');
 select is((select min_payload_version||':'||max_payload_version from public.operation_types where code='purchase.record'),'1:1','purchase.record is v1 only');
 select is((select min_payload_version||':'||max_payload_version from public.operation_types where code='purchase.receive'),'1:1','purchase.receive is v1 only');
-select is((select min_payload_version||':'||max_payload_version from public.operation_types where code='purchase.record_emergency'),'1:1','emergency purchase is v1 only');
+select is((select min_payload_version||':'||max_payload_version from public.operation_types where code='purchase.record_emergency'),'1:2','emergency purchase accepts v1 (terminal/cutover) and v2 (Sprint 11.4)');
 select is((select min_payload_version||':'||max_payload_version from public.operation_types where code='inventory.convert'),'1:1','conversion is v1 only');
 select is((select min_payload_version||':'||max_payload_version from public.operation_types where code='inventory.write_off'),'1:1','write-off is v1 only');
 select is((select min_payload_version||':'||max_payload_version from public.operation_types where code='inventory.opening_balance'),'1:1','opening is v1 only');
@@ -462,7 +462,7 @@ select is((select line_cost_cents from public.purchase_line_cost_view where shop
 select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000002',true);
 select set_config('request.jwt.claims','{"sub":"71000000-0000-4000-8000-000000000002","role":"authenticated","aud":"authenticated"}',true);
 select is((select count(*)::int from public.purchase_line_cost_view where shop_id='72000000-0000-4000-8000-000000000001' and purchase_line_id='79000000-0000-4000-8000-000000000001'),0,'worker receives no cost-view row');
-select is((select count(*)::int from public.purchase_lines where shop_id='72000000-0000-4000-8000-000000000001' and id='79000000-0000-4000-8000-000000000001'),1,'worker retains operational purchase-line visibility');
+select is((select count(*)::int from public.purchase_lines where shop_id='72000000-0000-4000-8000-000000000001' and id='79000000-0000-4000-8000-000000000001'),0,'Sprint 11.4 Worker raw purchase-line read is denied by RLS (narrow readers serve Worker stock and receiving)');
 select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000003',true);
 select set_config('request.jwt.claims','{"sub":"71000000-0000-4000-8000-000000000003","role":"authenticated","aud":"authenticated"}',true);
 select is((select count(*)::int from public.purchase_line_cost_view where shop_id='72000000-0000-4000-8000-000000000001'),0,'different worker receives no cost rows');
@@ -490,14 +490,23 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000001',true);
 select set_config('request.jwt.claims','{"sub":"71000000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}',true);
 select lives_ok($$select public.activate_shop_session('74000000-0000-4000-8000-000000000004')$$,'older business-date session becomes active');
+create function pg_temp.open_stock(target_shop uuid,target_session uuid,target_device uuid,target_actor uuid,target_operation uuid,target_opening uuid,target_line uuid,target_product uuid,target_quantity_thousandths text,target_sequence bigint)
+returns jsonb language sql as $f$
+select public.inventory_opening_balance(jsonb_build_object(
+  'envelopeVersion',1,'operationId',target_operation,'operationType','inventory.opening_balance','payloadVersion',1,
+  'shopId',target_shop,'actorId',target_actor,'deviceId',target_device,'localSequence',target_sequence,
+  'shopSessionId',target_session,'clientCreatedAt','2026-10-06T12:00:00+02:00','timezone','Africa/Johannesburg','dependencyIds','[]'::jsonb,
+  'payload',jsonb_build_object('openingId',target_opening,'lines',jsonb_build_array(jsonb_build_object('lineId',target_line,'productId',target_product,'quantityThousandths',target_quantity_thousandths)))))
+$f$;
 select lives_ok($$select public.create_product('75000000-0000-4000-8000-000000000007','72000000-0000-4000-8000-000000000003','Delayed emergency item','physical','each','not_for_sale',null,null)$$,'delayed emergency fixture product created');
+select lives_ok($$select pg_temp.open_stock('72000000-0000-4000-8000-000000000003','74000000-0000-4000-8000-000000000004','76000000-0000-4000-8000-000000000003','71000000-0000-4000-8000-000000000001','77000000-0000-4000-8000-000000000301','7e000000-0000-4000-8000-000000000301','7f000000-0000-4000-8000-000000000301','75000000-0000-4000-8000-000000000007','0',2)$$,'zero stock opening initializes the delayed emergency item (no movement)');
 set constraints inventory_source_operation_guard, inventory_source_movement_guard, opening_earliest_guard deferred;
 select is((public.purchase_record_emergency(jsonb_build_object(
- 'envelopeVersion',1,'operationId','77000000-0000-4000-8000-000000000201','operationType','purchase.record_emergency','payloadVersion',1,
+ 'envelopeVersion',1,'operationId','77000000-0000-4000-8000-000000000201','operationType','purchase.record_emergency','payloadVersion',2,
  'shopId','72000000-0000-4000-8000-000000000003','actorId','71000000-0000-4000-8000-000000000001','deviceId','76000000-0000-4000-8000-000000000003','localSequence',1,
- 'shopSessionId','74000000-0000-4000-8000-000000000004','clientCreatedAt','2026-10-06T23:30:00+02:00','timezone','Africa/Johannesburg','dependencyIds','[]'::jsonb,
- 'payload',jsonb_build_object('purchaseId','78000000-0000-4000-8000-000000000201','receiptId','78000000-0000-4000-8000-000000000202','supplierName','Late Local Supply','lines',jsonb_build_array(jsonb_build_object('purchaseLineId','79000000-0000-4000-8000-000000000201','receiptLineId','79000000-0000-4000-8000-000000000202','productId','75000000-0000-4000-8000-000000000007','quantityThousandths','1000','lineCostCents',null)))
-)))->>'code','emergency_stock_recorded','late emergency submission is accepted');
+ 'shopSessionId','74000000-0000-4000-8000-000000000004','clientCreatedAt','2026-10-06T23:30:00+02:00','timezone','Africa/Johannesburg','dependencyIds','[]'::jsonb,'actorMembershipId',(select m.id from public.shop_memberships m where m.shop_id='72000000-0000-4000-8000-000000000003' and m.user_id='71000000-0000-4000-8000-000000000001' and m.revoked_at is null),
+ 'payload',jsonb_build_object('purchaseId','78000000-0000-4000-8000-000000000201','receiptId','78000000-0000-4000-8000-000000000202','supplierName','Late Local Supply','reason','urgent_restock','paymentSource','non_till','paymentAmountCents','1000','lines',jsonb_build_array(jsonb_build_object('purchaseLineId','79000000-0000-4000-8000-000000000201','receiptLineId','79000000-0000-4000-8000-000000000202','productId','75000000-0000-4000-8000-000000000007','quantityThousandths','1000','lineCostCents',null)))
+)))->>'code','emergency_purchase_recorded','late emergency submission (v2) is accepted');
 select is((select purchase_date from public.purchases where shop_id='72000000-0000-4000-8000-000000000003' and id='78000000-0000-4000-8000-000000000201'),(select business_date from public.shop_sessions where id='74000000-0000-4000-8000-000000000004'),'emergency purchase uses bound session business date');
 select ok((select (o.received_at at time zone 'Africa/Johannesburg')::date<>s.business_date from public.operations o join public.shop_sessions s on s.id=o.shop_session_id where o.shop_id='72000000-0000-4000-8000-000000000003' and o.operation_id='77000000-0000-4000-8000-000000000201'),'server receipt date differs from session date in delayed submission control');
 reset role;

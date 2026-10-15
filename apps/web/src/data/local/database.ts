@@ -1,4 +1,4 @@
-import Dexie, { type EntityTable } from 'dexie';
+import Dexie, { type EntityTable, type Table } from 'dexie';
 import { canonicalJsonText } from '@avyl/sync-contracts';
 import { canonicalizeUuid } from '@avyl/sync';
 import type { OutboxRecord, OperationResultRecord, SnapshotRecord } from '@avyl/sync';
@@ -22,6 +22,25 @@ export interface DeviceStateRecord {
   deviceId: string;
   nextLocalSequence: number;
   createdAt: string;
+}
+
+/** Safe Worker-entered observations only; this record deliberately has no Expected fields. */
+export interface StockCountDraftRecord {
+  readonly id: string;
+  readonly shopId: string;
+  readonly actorId: string;
+  readonly sessionId: string;
+  readonly closingAttemptSeq: number;
+  /** Stable online attempt identity; safe to persist beside entry data for uncertainty recovery. */
+  readonly attemptId?: string;
+  readonly countId?: string;
+  readonly lines: readonly {
+    readonly productId: string;
+    readonly unitCode: string;
+    readonly quantityText: string;
+    readonly explicitlyConfirmedZero: boolean;
+  }[];
+  readonly updatedAt: string;
 }
 export interface AccountBindingRecord {
   readonly id: 'current';
@@ -49,6 +68,12 @@ export interface AuthContextRecord {
   readonly status: 'authenticated' | 'signed_out';
   readonly generation: number;
   readonly operationalState: 'unready' | 'ready';
+  readonly logoutIntent: 'none' | 'pending' | 'complete';
+  readonly signInAttempt: {
+    readonly attemptId: string;
+    readonly ownerRuntimeId: string;
+    readonly expiresAt: string;
+  } | null;
 }
 /** Derived, payload-free scheduling metadata. The outbox remains the sole claim ledger. */
 export interface DeviceLaneMetadataRecord {
@@ -72,6 +97,108 @@ export interface DeviceLaneMetadataRecord {
   readonly lastTransportClass: string | null;
   readonly lastTransportMessageCode: string | null;
 }
+
+/** Payload-free, actor/shop-scoped owner of the one active credit recovery flow. */
+export interface CreditRecoveryClaimRecord {
+  readonly id: string;
+  readonly shopId: string;
+  readonly actorId: string;
+  readonly pointerKind: 'reservation_request' | 'operation';
+  readonly pointerId: string;
+  readonly updatedAt: string;
+}
+/** Cleanup-only ownership marker for a known operation that could not be terminalized immediately. */
+export interface PendingCreditFenceRecord {
+  readonly id: string;
+  readonly shopId: string;
+  readonly actorId: string;
+  readonly operationId: string;
+  readonly createdAt: string;
+}
+/**
+ * Sprint 11.3 durable prepared Worker expense. PREPARED has zero physical,
+ * sequence, outbox and projection effect; QUEUED means the canonical outbox row
+ * was committed in the same transaction. Identity is (shop, actor, attemptId);
+ * the attemptId is opaque and is neither the operation ID nor the expense ID.
+ * No customer data, national IDs, evidence or credentials are stored.
+ */
+/**
+ * Online inventory operation attempt (Sprint 11.4). Created PREPARED before any network call, moved to
+ * SUBMITTED before the first irreversible send, then to TERMINAL by a canonical result. It never enters the
+ * offline outbox and carries no local stock or cash effect. The frozen envelope lives only here.
+ */
+export interface InventoryOperationAttemptRecord {
+  readonly shopId: string;
+  readonly actorId: string;
+  readonly attemptId: string;
+  readonly operationId: string;
+  readonly operationType:
+    | 'purchase.receive'
+    | 'purchase.record_emergency'
+    | 'stock.count_submit'
+    | 'cash.count'
+    | 'stock.reconciliation_decide';
+  readonly payloadVersion: 1 | 2;
+  readonly deviceId: string;
+  readonly localSequence: number;
+  readonly shopSessionId: string;
+  readonly membershipId: string;
+  /** Exact frozen request envelope; identity and payload never change after the first send. */
+  readonly envelope: Record<string, unknown>;
+  readonly state: 'PREPARED' | 'SUBMITTED' | 'TERMINAL' | 'CANCELLED_NEVER_SENT';
+  /** Canonical terminal outcome; null until the server has answered with a committed or refused result. */
+  readonly terminalOutcome: 'ACCEPTED' | 'REJECTED' | 'NEEDS_ATTENTION' | 'NOT_RECORDED' | null;
+  readonly resultCode: string | null;
+  readonly createdAt: string;
+  readonly submittedAt: string | null;
+  readonly closedAt: string | null;
+}
+
+/**
+ * Owner-visible discovery metadata for a device-local attempt. It mirrors only safe identifiers and state;
+ * it never copies the envelope, supplier, quantities, costs, payment or notes.
+ */
+export interface InventoryAttemptRecoveryRecord {
+  readonly shopId: string;
+  readonly attemptId: string;
+  readonly operationId: string;
+  readonly operationType:
+    | 'purchase.receive'
+    | 'purchase.record_emergency'
+    | 'stock.count_submit'
+    | 'cash.count'
+    | 'stock.reconciliation_decide';
+  readonly originActorId: string;
+  readonly deviceId: string;
+  readonly state: 'PREPARED' | 'SUBMITTED' | 'TERMINAL' | 'CANCELLED_NEVER_SENT';
+  readonly ownerState: 'open' | 'closed';
+  readonly createdAt: string;
+  readonly submittedAt: string | null;
+  readonly safeStatusCode: string | null;
+}
+
+export interface ExpenseAttemptRecord {
+  readonly shopId: string;
+  readonly actorId: string;
+  readonly attemptId: string;
+  readonly createdUnderMembershipId: string;
+  readonly sessionId: string;
+  readonly operationId: string;
+  readonly expenseId: string;
+  readonly categoryCode:
+    | 'purchase_transport'
+    | 'supplies'
+    | 'repairs_maintenance'
+    | 'utilities'
+    | 'other';
+  /** Frozen canonical description (`Other: <note>` or the fixed label). */
+  readonly description: string;
+  readonly amountCents: string;
+  readonly paymentSource: 'till_cash';
+  readonly state: 'PREPARED' | 'QUEUED';
+  readonly createdAt: string;
+  readonly queuedAt: string | null;
+}
 export interface DependencyRecord {
   id: string;
   shopId: string;
@@ -93,6 +220,7 @@ export interface SessionProjection {
 }
 
 export interface CatalogueProductProjection {
+  /** Canonical shop-scoped operational catalogue row used by sale eligibility. */
   id: string;
   shopId: string;
   name: string;
@@ -118,6 +246,7 @@ export class ShopLocalDatabase extends Dexie {
   stockProjectionState!: EntityTable<LocalRecord, 'id'>;
   cashProjectionState!: EntityTable<LocalRecord, 'id'>;
   customerReferences!: EntityTable<LocalRecord, 'id'>;
+  /** Canonical local operational catalogue; startup pulls are its authoritative writer. */
   catalogueProducts!: EntityTable<CatalogueProductProjection, 'id'>;
   deviceStates!: EntityTable<DeviceStateRecord, 'id'>;
   dependencies!: EntityTable<DependencyRecord, 'id'>;
@@ -127,6 +256,12 @@ export class ShopLocalDatabase extends Dexie {
   deviceClock!: EntityTable<DeviceClockRecord, 'id'>;
   authContexts!: EntityTable<AuthContextRecord, 'id'>;
   deviceLaneMetadata!: EntityTable<DeviceLaneMetadataRecord, 'id'>;
+  creditRecoveryClaims!: EntityTable<CreditRecoveryClaimRecord, 'id'>;
+  pendingCreditFences!: EntityTable<PendingCreditFenceRecord, 'id'>;
+  expenseAttempts!: Table<ExpenseAttemptRecord, [string, string, string]>;
+  inventoryOperationAttempts!: Table<InventoryOperationAttemptRecord, [string, string, string]>;
+  inventoryAttemptRecoveryIndex!: Table<InventoryAttemptRecoveryRecord, [string, string]>;
+  stockCountDrafts!: Table<StockCountDraftRecord, string>;
 
   constructor(name = 'avyl-remote-shop-control') {
     super(name);
@@ -362,9 +497,193 @@ export class ShopLocalDatabase extends Dexie {
           });
         }
       });
+    this.version(9).stores({
+      referenceSnapshots: 'id, shopId, updatedAt',
+      sessions: 'id, shopId, state, businessDate, updatedAt, serverSyncedAt',
+      outbox:
+        'id, updatedAt, shopId, actorId, deviceId, localSequence, deliveryState, businessOutcome, &[shopId+operationId], &[shopId+deviceId+localSequence], [shopId+actorId+deliveryState]',
+      acknowledgements: 'id, shopId, operationId, updatedAt',
+      syncMetadata: 'id, shopId, updatedAt',
+      stockProjectionState: 'id, shopId, updatedAt',
+      cashProjectionState: 'id, shopId, updatedAt',
+      customerReferences: 'id, shopId, updatedAt',
+      catalogueProducts: 'id, shopId, isActive, name',
+      deviceStates: 'id, &[shopId+deviceId]',
+      dependencies:
+        'id, shopId, operationId, dependsOnOperationId, &[shopId+operationId+dependsOnOperationId], [shopId+operationId], [shopId+dependsOnOperationId]',
+      operationResults: 'id, shopId, operationId, businessOutcome, &[shopId+operationId]',
+      snapshots: 'id, shopId, resourceType, fetchedAt, &[shopId+resourceType+id]',
+      accountBindings: 'id, userId, shopId, membershipId, deviceId, status',
+      deviceClock: 'id, deviceId',
+      authContexts: 'id, userId, status, generation',
+      deviceLaneMetadata:
+        'id, shopId, deviceId, actorId, actorMembershipId, localSequence, deliveryState, &[shopId+deviceId+localSequence]',
+      creditRecoveryClaims: 'id, shopId, actorId, updatedAt',
+    });
+    this.version(10).stores({
+      referenceSnapshots: 'id, shopId, updatedAt',
+      sessions: 'id, shopId, state, businessDate, updatedAt, serverSyncedAt',
+      outbox:
+        'id, updatedAt, shopId, actorId, deviceId, localSequence, deliveryState, businessOutcome, &[shopId+operationId], &[shopId+deviceId+localSequence], [shopId+actorId+deliveryState]',
+      acknowledgements: 'id, shopId, operationId, updatedAt',
+      syncMetadata: 'id, shopId, updatedAt',
+      stockProjectionState: 'id, shopId, updatedAt',
+      cashProjectionState: 'id, shopId, updatedAt',
+      customerReferences: 'id, shopId, updatedAt',
+      catalogueProducts: 'id, shopId, isActive, name',
+      deviceStates: 'id, &[shopId+deviceId]',
+      dependencies:
+        'id, shopId, operationId, dependsOnOperationId, &[shopId+operationId+dependsOnOperationId], [shopId+operationId], [shopId+dependsOnOperationId]',
+      operationResults: 'id, shopId, operationId, businessOutcome, &[shopId+operationId]',
+      snapshots: 'id, shopId, resourceType, fetchedAt, &[shopId+resourceType+id]',
+      accountBindings: 'id, userId, shopId, membershipId, deviceId, status',
+      deviceClock: 'id, deviceId',
+      authContexts: 'id, userId, status, generation',
+      deviceLaneMetadata:
+        'id, shopId, deviceId, actorId, actorMembershipId, localSequence, deliveryState, &[shopId+deviceId+localSequence]',
+      creditRecoveryClaims: 'id, shopId, actorId, updatedAt',
+      pendingCreditFences:
+        'id, shopId, actorId, operationId, createdAt, [shopId+actorId], &[shopId+actorId+operationId]',
+    });
+    this.version(11).stores({
+      referenceSnapshots: 'id, shopId, updatedAt',
+      sessions: 'id, shopId, state, businessDate, updatedAt, serverSyncedAt',
+      outbox:
+        'id, updatedAt, shopId, actorId, deviceId, localSequence, deliveryState, businessOutcome, &[shopId+operationId], &[shopId+deviceId+localSequence], [shopId+actorId+deliveryState]',
+      acknowledgements: 'id, shopId, operationId, updatedAt',
+      syncMetadata: 'id, shopId, updatedAt',
+      stockProjectionState: 'id, shopId, updatedAt',
+      cashProjectionState: 'id, shopId, updatedAt',
+      customerReferences: 'id, shopId, updatedAt',
+      catalogueProducts: 'id, shopId, isActive, name',
+      deviceStates: 'id, &[shopId+deviceId]',
+      dependencies:
+        'id, shopId, operationId, dependsOnOperationId, &[shopId+operationId+dependsOnOperationId], [shopId+operationId], [shopId+dependsOnOperationId]',
+      operationResults: 'id, shopId, operationId, businessOutcome, &[shopId+operationId]',
+      snapshots: 'id, shopId, resourceType, fetchedAt, &[shopId+resourceType+id]',
+      accountBindings: 'id, userId, shopId, membershipId, deviceId, status',
+      deviceClock: 'id, deviceId',
+      authContexts: 'id, userId, status, generation',
+      deviceLaneMetadata:
+        'id, shopId, deviceId, actorId, actorMembershipId, localSequence, deliveryState, &[shopId+deviceId+localSequence]',
+      creditRecoveryClaims: 'id, shopId, actorId, updatedAt',
+      pendingCreditFences:
+        'id, shopId, actorId, operationId, createdAt, [shopId+actorId], &[shopId+actorId+operationId]',
+      expenseAttempts: '[shopId+actorId+attemptId], [shopId+actorId+state], [shopId+operationId]',
+    });
+    // Additive: online inventory attempts and their Owner recovery index; existing stores and rows are untouched.
+    // Worker projections written before this version are contract version 1 (their payload is not rewritten).
+    this.version(12)
+      .stores({
+        inventoryOperationAttempts:
+          '[shopId+actorId+attemptId], [shopId+operationId], [shopId+deviceId+localSequence], [shopId+actorId+state]',
+        inventoryAttemptRecoveryIndex:
+          '[shopId+attemptId], [shopId+ownerState], [shopId+originActorId]',
+      })
+      .upgrade(async (transaction) => {
+        await transaction
+          .table('snapshots')
+          .toCollection()
+          .modify((row: { contractVersion?: number }) => {
+            if (row.contractVersion === undefined) row.contractVersion = 1;
+          });
+      });
+    // Count drafts are actor and attempt scoped, observational input only, and never outbox rows.
+    this.version(13).stores({
+      stockCountDrafts:
+        'id, shopId, actorId, sessionId, closingAttemptSeq, [shopId+actorId+sessionId+closingAttemptSeq]',
+    });
+    // Additive auth-fencing metadata. Existing outbox, result, snapshot and draft rows are preserved.
+    this.version(14)
+      .stores({
+        referenceSnapshots: 'id, shopId, updatedAt',
+        sessions: 'id, shopId, state, businessDate, updatedAt, serverSyncedAt',
+        outbox:
+          'id, updatedAt, shopId, actorId, deviceId, localSequence, deliveryState, businessOutcome, &[shopId+operationId], &[shopId+deviceId+localSequence], [shopId+actorId+deliveryState]',
+        acknowledgements: 'id, shopId, operationId, updatedAt',
+        syncMetadata: 'id, shopId, updatedAt',
+        stockProjectionState: 'id, shopId, updatedAt',
+        cashProjectionState: 'id, shopId, updatedAt',
+        customerReferences: 'id, shopId, updatedAt',
+        catalogueProducts: 'id, shopId, isActive, name',
+        deviceStates: 'id, &[shopId+deviceId]',
+        dependencies:
+          'id, shopId, operationId, dependsOnOperationId, &[shopId+operationId+dependsOnOperationId], [shopId+operationId], [shopId+dependsOnOperationId]',
+        operationResults: 'id, shopId, operationId, businessOutcome, &[shopId+operationId]',
+        snapshots: 'id, shopId, resourceType, fetchedAt, &[shopId+resourceType+id]',
+        accountBindings: 'id, userId, shopId, membershipId, deviceId, status',
+        deviceClock: 'id, deviceId',
+        authContexts: 'id, userId, status, generation',
+        deviceLaneMetadata:
+          'id, shopId, deviceId, actorId, actorMembershipId, localSequence, deliveryState, &[shopId+deviceId+localSequence]',
+        creditRecoveryClaims: 'id, shopId, actorId, updatedAt',
+        pendingCreditFences:
+          'id, shopId, actorId, operationId, createdAt, [shopId+actorId], &[shopId+actorId+operationId]',
+        expenseAttempts: '[shopId+actorId+attemptId], [shopId+actorId+state], [shopId+operationId]',
+        inventoryOperationAttempts:
+          '[shopId+actorId+attemptId], [shopId+operationId], [shopId+deviceId+localSequence], [shopId+actorId+state]',
+        inventoryAttemptRecoveryIndex:
+          '[shopId+attemptId], [shopId+ownerState], [shopId+originActorId]',
+        stockCountDrafts:
+          'id, shopId, actorId, sessionId, closingAttemptSeq, [shopId+actorId+sessionId+closingAttemptSeq]',
+      })
+      .upgrade(async (transaction) => {
+        await transaction
+          .table('authContexts')
+          .toCollection()
+          .modify((row: Record<string, unknown>) => {
+            if (row.logoutIntent === undefined)
+              row.logoutIntent = row.status === 'signed_out' ? 'complete' : 'none';
+            if (row.signInAttempt === undefined) row.signInAttempt = null;
+          });
+      });
+    // Preserve historical rows exactly; absence means their creation-time authority
+    // verification was never captured and must not be inferred from a later binding.
+    this.version(15)
+      .stores({
+        referenceSnapshots: 'id, shopId, updatedAt',
+        sessions: 'id, shopId, state, businessDate, updatedAt, serverSyncedAt',
+        outbox:
+          'id, updatedAt, shopId, actorId, deviceId, localSequence, deliveryState, businessOutcome, &[shopId+operationId], &[shopId+deviceId+localSequence], [shopId+actorId+deliveryState]',
+        acknowledgements: 'id, shopId, operationId, updatedAt',
+        syncMetadata: 'id, shopId, updatedAt',
+        stockProjectionState: 'id, shopId, updatedAt',
+        cashProjectionState: 'id, shopId, updatedAt',
+        customerReferences: 'id, shopId, updatedAt',
+        catalogueProducts: 'id, shopId, isActive, name',
+        deviceStates: 'id, &[shopId+deviceId]',
+        dependencies:
+          'id, shopId, operationId, dependsOnOperationId, &[shopId+operationId+dependsOnOperationId], [shopId+operationId], [shopId+dependsOnOperationId]',
+        operationResults: 'id, shopId, operationId, businessOutcome, &[shopId+operationId]',
+        snapshots: 'id, shopId, resourceType, fetchedAt, &[shopId+resourceType+id]',
+        accountBindings: 'id, userId, shopId, membershipId, deviceId, status',
+        deviceClock: 'id, deviceId',
+        authContexts: 'id, userId, status, generation',
+        deviceLaneMetadata:
+          'id, shopId, deviceId, actorId, actorMembershipId, localSequence, deliveryState, &[shopId+deviceId+localSequence]',
+        creditRecoveryClaims: 'id, shopId, actorId, updatedAt',
+        pendingCreditFences:
+          'id, shopId, actorId, operationId, createdAt, [shopId+actorId], &[shopId+actorId+operationId]',
+        expenseAttempts: '[shopId+actorId+attemptId], [shopId+actorId+state], [shopId+operationId]',
+        inventoryOperationAttempts:
+          '[shopId+actorId+attemptId], [shopId+operationId], [shopId+deviceId+localSequence], [shopId+actorId+state]',
+        inventoryAttemptRecoveryIndex:
+          '[shopId+attemptId], [shopId+ownerState], [shopId+originActorId]',
+        stockCountDrafts:
+          'id, shopId, actorId, sessionId, closingAttemptSeq, [shopId+actorId+sessionId+closingAttemptSeq]',
+      })
+      .upgrade(async (transaction) => {
+        await transaction
+          .table('outbox')
+          .toCollection()
+          .modify((row: Record<string, unknown>) => {
+            if (row.authorityVerifiedAt === undefined) row.authorityVerifiedAt = null;
+          });
+      });
     const immutableFields = new Set([
       'operationId',
       'actorMembershipId',
+      'authorityVerifiedAt',
       'operationType',
       'payloadVersion',
       'envelopeVersion',
@@ -411,8 +730,18 @@ export class ShopLocalDatabase extends Dexie {
             ? (current as Record<string, unknown>)[part]
             : undefined;
         }, original);
-        const priorText = prior === undefined ? '__undefined__' : canonicalJsonText(prior);
-        const nextText = value === undefined ? '__undefined__' : canonicalJsonText(value);
+        // The migration's null is the only safe representation of absent historical
+        // authority provenance. Treat both as the same unavailable fact, while still
+        // rejecting any attempt to replace it with a timestamp.
+        const normalize = (candidate: unknown) =>
+          root === 'authorityVerifiedAt' && (candidate === undefined || candidate === null)
+            ? null
+            : candidate;
+        const priorValue = normalize(prior);
+        const nextValue = normalize(value);
+        const priorText =
+          priorValue === undefined ? '__undefined__' : canonicalJsonText(priorValue);
+        const nextText = nextValue === undefined ? '__undefined__' : canonicalJsonText(nextValue);
         if (priorText !== nextText)
           throw new TypeError('Queued operation semantic fields are immutable.');
       }
@@ -433,7 +762,7 @@ export class ShopLocalDatabase extends Dexie {
   }
 }
 
-export const LOCAL_DATABASE_VERSION = 8;
+export const LOCAL_DATABASE_VERSION = 15;
 export const localDatabase = new ShopLocalDatabase();
 
 /** Open the versioned local database without clearing or rewriting existing records. */
@@ -445,22 +774,4 @@ export async function openLocalDatabase(): Promise<ShopLocalDatabase> {
   } catch (error) {
     throw mapLocalStorageError(error);
   }
-}
-
-/** Fetch first; a rejected/offline refresh leaves the prior shop snapshot untouched. */
-export async function refreshCatalogueSnapshot(
-  db: ShopLocalDatabase,
-  shopId: string,
-  fetchSnapshot: () => Promise<readonly Omit<CatalogueProductProjection, 'fetchedAt'>[]>,
-  fetchedAt = new Date().toISOString(),
-): Promise<readonly CatalogueProductProjection[]> {
-  const remoteRows = await fetchSnapshot();
-  const localRows = remoteRows
-    .filter((row) => row.shopId === shopId)
-    .map((row) => ({ ...row, fetchedAt }));
-  await db.transaction('rw', db.catalogueProducts, async () => {
-    await db.catalogueProducts.where('shopId').equals(shopId).delete();
-    await db.catalogueProducts.bulkPut(localRows);
-  });
-  return localRows;
 }

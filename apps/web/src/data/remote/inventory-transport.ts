@@ -1,0 +1,98 @@
+import type { InventoryTransportOutcome } from '../local/inventory-attempts';
+
+/** Online inventory and stock-count operation RPCs. Routing is by operation type only. */
+export const INVENTORY_RPC_NAMES = {
+  'purchase.receive': 'purchase_receive',
+  'purchase.record_emergency': 'purchase_record_emergency',
+  'stock.count_submit': 'stock_count_submit',
+  'cash.count': 'cash_count',
+  'stock.reconciliation_decide': 'stock_reconciliation_decide',
+} as const;
+
+export interface InventoryRpcFailure {
+  readonly status?: number;
+  readonly code?: string;
+  readonly message?: string;
+}
+
+export interface InventoryRpcPort {
+  invoke(
+    rpcName: (typeof INVENTORY_RPC_NAMES)[keyof typeof INVENTORY_RPC_NAMES],
+    envelope: Record<string, unknown>,
+  ): Promise<{
+    readonly data: unknown;
+    readonly error: InventoryRpcFailure | null;
+    readonly status?: number;
+  }>;
+}
+
+/** SQLSTATEs that prove the server rolled the attempt back deterministically (no commit). */
+const DETERMINISTIC_NO_COMMIT_SQLSTATES = new Set([
+  '42501',
+  '22023',
+  '23514',
+  'P0001',
+  'P0002',
+  'PGRST202',
+  'PGRST204',
+]);
+
+/**
+ * SQLSTATEs and transport conditions where the outcome is uncertain or transient: the identity stays
+ * recoverable and nothing is re-minted. Anything unrecognized is treated as uncertain, never as "not sent".
+ */
+const UNCERTAIN_SQLSTATE_PREFIXES = ['40', '53', '08', '57', '55'];
+
+const COMMITTED_STATES = new Set(['accepted', 'rejected', 'needs_attention']);
+
+/** A returned canonical result (committed or refused by the server) is terminal. */
+export function classifyInventoryRpcResponse(data: unknown): InventoryTransportOutcome {
+  const body = Array.isArray(data) ? data[0] : data;
+  if (typeof body !== 'object' || body === null)
+    return { kind: 'unknown', code: 'malformed_response' };
+  const record = body as { state?: unknown; code?: unknown };
+  if (
+    typeof record.state !== 'string' ||
+    typeof record.code !== 'string' ||
+    !COMMITTED_STATES.has(record.state)
+  )
+    return { kind: 'unknown', code: 'malformed_response' };
+  if (record.state === 'accepted')
+    return { kind: 'canonical', outcome: 'ACCEPTED', code: record.code };
+  if (record.state === 'rejected')
+    return { kind: 'canonical', outcome: 'REJECTED', code: record.code };
+  return { kind: 'canonical', outcome: 'NEEDS_ATTENTION', code: record.code };
+}
+
+/** A raised error is classified by its SQLSTATE. Only a proven deterministic refusal is a no-commit. */
+export function classifyInventoryRpcError(
+  error: InventoryRpcFailure | null,
+  status?: number,
+): InventoryTransportOutcome {
+  const code = error?.code ?? '';
+  if (code && DETERMINISTIC_NO_COMMIT_SQLSTATES.has(code))
+    return { kind: 'no_commit', code: 'raised_no_commit' };
+  if (code && UNCERTAIN_SQLSTATE_PREFIXES.some((prefix) => code.startsWith(prefix)))
+    return { kind: 'unknown', code: 'transient_or_uncertain' };
+  if (status === undefined || status >= 500 || status === 0)
+    return { kind: 'unknown', code: 'transport_outcome_unknown' };
+  return { kind: 'unknown', code: 'transport_outcome_unknown' };
+}
+
+/** Builds the transport used by runInventoryAttempt. The envelope is sent exactly as frozen. */
+export function createInventoryOperationTransport(port: InventoryRpcPort) {
+  return async (envelope: Record<string, unknown>): Promise<InventoryTransportOutcome> => {
+    const operationType = envelope.operationType;
+    if (
+      operationType !== 'purchase.receive' &&
+      operationType !== 'purchase.record_emergency' &&
+      operationType !== 'stock.count_submit' &&
+      operationType !== 'cash.count' &&
+      operationType !== 'stock.reconciliation_decide'
+    )
+      return { kind: 'no_commit', code: 'unsupported_operation' };
+    const { data, error, status } = await port.invoke(INVENTORY_RPC_NAMES[operationType], envelope);
+    if (error) return classifyInventoryRpcError(error, status);
+    return classifyInventoryRpcResponse(data);
+  };
+}

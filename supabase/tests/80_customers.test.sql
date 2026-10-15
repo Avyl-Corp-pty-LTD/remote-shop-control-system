@@ -1,6 +1,6 @@
 begin;
 -- All 13-digit values in this file are synthetic checksum fixtures, not real IDs.
-select plan(77);
+select plan(90);
 
 select has_table('public','customers','customer skeleton exists');
 select has_table('public','customer_profile_versions','append-only profile versions exist');
@@ -17,7 +17,9 @@ select ok(has_function_privilege('authenticated','public.register_customer(uuid,
 select ok((select prosecdef and proconfig @> array['search_path=""'] from pg_proc where oid='public.register_customer(uuid,uuid,text,text,text,text,boolean)'::regprocedure),'registration is SECURITY DEFINER with empty search path');
 select ok((select prosecdef and proconfig @> array['search_path=""'] from pg_proc where oid='public.reveal_customer_id_number(uuid,uuid,text)'::regprocedure),'reveal is SECURITY DEFINER with empty search path');
 select ok((select reloptions @> array['security_invoker=true'] from pg_class where oid='public.customer_directory'::regclass) and (select reloptions @> array['security_invoker=true'] from pg_class where oid='public.customer_identity_reveal_audit_view'::regclass),'customer projections use security-invoker views');
-select ok(exists(select 1 from information_schema.columns where table_schema='public' and table_name='customer_directory' and column_name='phone_e164') and not exists(select 1 from information_schema.columns where table_schema='public' and table_name='customer_directory' and column_name ilike '%id_number%'),'directory exposes contact data without the ID');
+select ok((select array_agg(column_name::text order by column_name::text) from information_schema.columns where table_schema='public' and table_name='customer_directory')=array['customer_id','name','phone_e164','surname'],'directory schema contains only the four safe display fields');
+select ok(not has_table_privilege('authenticated','public.customer_directory','select') and not has_table_privilege('service_role','public.customer_directory','select'),'direct directory access is closed in favor of shop-scoped search');
+select ok((select prosecdef and proconfig @> array['search_path=""'] from pg_proc where oid='public.search_worker_credit_customers(uuid,text)'::regprocedure) and has_function_privilege('authenticated','public.search_worker_credit_customers(uuid,text)','execute') and not has_function_privilege('public','public.search_worker_credit_customers(uuid,text)','execute') and not has_function_privilege('anon','public.search_worker_credit_customers(uuid,text)','execute') and not has_function_privilege('service_role','public.search_worker_credit_customers(uuid,text)','execute'),'Worker customer search is an authenticated-only pinned SECURITY DEFINER RPC');
 select is(private.normalize_sa_id('8001015009087'),'8001015009087','valid synthetic SA ID passes');
 select is(private.normalize_sa_id(' 8001015009087 '),'8001015009087','outer whitespace is trimmed');
 select is(private.normalize_sa_id('8001015009088'),null,'invalid Luhn digit fails generically');
@@ -87,6 +89,12 @@ insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,r
 values('81000000-0000-4000-8000-000000000002','authenticated','authenticated','customer-worker@example.test','',now(),'{}','{}');
 insert into public.shop_memberships(id,shop_id,user_id,role)
 values('83000000-0000-4000-8000-000000000002','82000000-0000-4000-8000-000000000001','81000000-0000-4000-8000-000000000002','worker');
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
+create temporary table worker_customer_search as
+select * from public.search_worker_credit_customers('82000000-0000-4000-8000-000000000001','Ada');
+select is((select count(*)::integer from worker_customer_search),1,'Worker can search the active shop customer directory');
+select ok(not exists(select 1 from worker_customer_search d where to_jsonb(d) ?| array['shop_id','identity_verified','verified_at','id_ciphertext','blind_index','id_number']),'Worker search exposes no tenancy or identity internals');
+select throws_ok($$select * from public.search_worker_credit_customers('82000000-0000-4000-8000-000000000002','Ada')$$,'42501','not_authorized','Worker cannot search a different shop');
 select set_config('avyl.session_lifecycle','trusted',true);
 insert into public.shop_sessions(id,shop_id,state,opened_at,opened_by,business_date)
 values('85000000-0000-4000-8000-000000000001','82000000-0000-4000-8000-000000000001','open',clock_timestamp(),'81000000-0000-4000-8000-000000000002',(clock_timestamp() at time zone 'Africa/Johannesburg')::date);
@@ -98,18 +106,32 @@ values('85000000-0000-4000-8000-000000000001','82000000-0000-4000-8000-000000000
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
 select is(public.record_legacy_credit_balance('82000000-0000-4000-8000-000000000001','86000000-0000-4000-8000-000000000001','84000000-0000-4000-8000-000000000001','100',null,current_date::text)->>'code','legacy_credit_recorded','fixture gives repayment-context reveal a current outstanding balance');
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
-select is(public.reveal_customer_id_number('82000000-0000-4000-8000-000000000001','84000000-0000-4000-8000-000000000001','repayment')->>'code','revealed','Worker repayment reveal requires and accepts active shop session');
-select is(public.reveal_customer_id_number('82000000-0000-4000-8000-000000000001','84000000-0000-4000-8000-000000000001','identity_confirmation')->>'code','revealed','Worker identity-confirmation reveal is allowed');
+select is(public.reveal_customer_id_number('82000000-0000-4000-8000-000000000001','84000000-0000-4000-8000-000000000001','repayment')->>'code','not_authorized','Worker repayment context never returns national ID');
+create temporary table worker_identity_confirmation as
+select public.reveal_customer_id_number('82000000-0000-4000-8000-000000000001','84000000-0000-4000-8000-000000000001','identity_confirmation') as result;
+select is((select result->>'code' from worker_identity_confirmation),'confirmed','Worker identity confirmation returns only a masked value');
+select is((select result->>'maskedIdNumber' from worker_identity_confirmation),'*********9095','Worker confirmation is masked to the last four digits');
+select is((select result->>'idNumber' from worker_identity_confirmation),null,'Worker confirmation does not include the full ID field');
 select is(public.reveal_customer_id_number('82000000-0000-4000-8000-000000000001','84000000-0000-4000-8000-000000000001','owner_review')->>'code','not_authorized','Worker owner-review reveal is denied');
 select is(public.reveal_customer_id_number('82000000-0000-4000-8000-000000000001','84000000-0000-4000-8000-000000000001','browse')->>'code','not_authorized','unknown reveal context is denied without remapping');
 select is(public.reveal_customer_id_number(null,'84000000-0000-4000-8000-000000000001','repayment')->>'code','not_authorized','NULL reveal shop returns structured denial');
 select is(public.reveal_customer_id_number('82000000-0000-4000-8000-000000000001',null,'repayment')->>'code','not_authorized','NULL reveal customer returns structured denial');
 select is(public.reveal_customer_id_number('82000000-0000-4000-8000-000000000001','84000000-0000-4000-8000-000000000001',null)->>'code','not_authorized','NULL reveal context returns structured denial');
-select is((select count(*)::integer from private.customer_identity_reveal_audit where outcome='denied'),2,'denied reveal audits persist after structured denial');
+select is((select count(*)::integer from private.customer_identity_reveal_audit where outcome='denied'),3,'denied reveal audits persist after structured denial');
 select is((public.reveal_customer_id_number('82000000-0000-4000-8000-000000000001','84000000-0000-4000-8000-000000000099','repayment')->>'code'),'not_authorized','foreign or nonexistent customer denial is generic');
 select is((select count(*)::integer from public.customer_identity_reveal_audit_view),0,'Worker cannot read reveal audit history');
 select is(public.revise_customer('82000000-0000-4000-8000-000000000001','84000000-0000-4000-8000-000000000001','Worker','Change','0821234567',null,false)->>'code','not_authorized','Worker cannot revise a customer');
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
 select is((select count(*)::integer from public.customer_identity_reveal_audit_view where shop_id='82000000-0000-4000-8000-000000000001'),8,'Owner safe audit view returns allowed and validated-context denied events');
+select is(public.register_customer('82000000-0000-4000-8000-000000000001','84000000-0000-4000-8000-000000000008','Grace','Owner','0821234571','8001015009004',true)->>'code','registered','Owner creates a separate identity fixture for repayment-context authorization coverage');
+create temporary table owner_repayment_identity as
+select public.reveal_customer_id_number('82000000-0000-4000-8000-000000000001','84000000-0000-4000-8000-000000000008','repayment') as result;
+select is((select result->>'code' from owner_repayment_identity),'not_authorized','Owner repayment context does not reveal national ID');
+select is((select result->>'idNumber' from owner_repayment_identity),null,'Owner repayment denial contains no full ID field');
+select is((select result->>'maskedIdNumber' from owner_repayment_identity),null,'Owner repayment denial contains no masked ID field');
+create temporary table owner_identity_review as
+select public.reveal_customer_id_number('82000000-0000-4000-8000-000000000001','84000000-0000-4000-8000-000000000008','owner_review') as result;
+select is((select result->>'code' from owner_identity_review),'revealed','Owner owner-review context remains available');
+select is((select result->>'idNumber' from owner_identity_review),'8001015009004','Owner owner-review context returns the full identity when explicitly requested');
 select * from finish();
 rollback;

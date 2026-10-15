@@ -430,12 +430,6 @@ try {
       !dbRows.includes(id),
       'synthetic ID is absent from persisted customer, identity, reservation, audit, and operation facts',
     );
-  const directory = await request(`/rest/v1/customer_directory?shop_id=eq.${shopId}&select=*`, {
-    token: owner.token,
-  });
-  assert.equal(directory.response.status, 200, directory.raw);
-  for (const id of [sentinel, otherValid, ...actorThrottleIds])
-    assert.ok(!directory.raw.includes(id), 'directory excludes all full ID values');
   const audit = await request(
     `/rest/v1/customer_identity_reveal_audit_view?shop_id=eq.${shopId}&select=*`,
     { token: owner.token },
@@ -443,21 +437,35 @@ try {
   assert.equal(audit.response.status, 200, audit.raw);
   for (const id of [sentinel, otherValid, ...actorThrottleIds])
     assert.ok(!audit.raw.includes(id), 'Owner audit projection excludes all full ID values');
-  const workerDirectory = await request(
-    `/rest/v1/customer_directory?shop_id=eq.${shopId}&select=*`,
-    { token: worker.token },
-  );
+  const workerDirectory = await rpc(worker.token, 'search_worker_credit_customers', {
+    p_shop_id: shopId,
+    p_search: 'Log safety',
+  });
   assert.equal(workerDirectory.response.status, 200, workerDirectory.raw);
+  const safeRows = json(workerDirectory);
   assert.ok(
-    workerDirectory.raw.includes(customerA),
-    'Worker can read operational customer directory',
+    safeRows.some((row) => row.customer_id === customerA),
+    'Worker can search customers',
   );
-  const foreignDirectory = await request(
-    `/rest/v1/customer_directory?shop_id=eq.${foreignShopId}&select=*`,
-    { token: worker.token },
+  assert.deepEqual(
+    Object.keys(safeRows.find((row) => row.customer_id === customerA) ?? {}).sort(),
+    ['customer_id', 'name', 'phone_e164', 'surname'],
+    'Worker search returns only the minimum customer display fields',
   );
-  assert.equal(foreignDirectory.response.status, 200, foreignDirectory.raw);
-  assert.deepEqual(json(foreignDirectory), [], 'directory reader isolates foreign shops');
+  for (const id of [sentinel, otherValid, ...actorThrottleIds])
+    assert.ok(!workerDirectory.raw.includes(id), 'Worker search excludes all full ID values');
+  const directDirectory = await request('/rest/v1/customer_directory?select=*', {
+    token: worker.token,
+  });
+  assert.ok(
+    directDirectory.response.status === 401 || directDirectory.response.status === 403,
+    'Worker cannot bypass shop-scoped search through the legacy directory view',
+  );
+  const foreignDirectory = await rpc(worker.token, 'search_worker_credit_customers', {
+    p_shop_id: foreignShopId,
+    p_search: 'Log safety',
+  });
+  assert.equal(foreignDirectory.response.status, 403, foreignDirectory.raw);
   const workerAudit = await request('/rest/v1/customer_identity_reveal_audit_view?select=*', {
     token: worker.token,
   });
@@ -469,12 +477,11 @@ try {
     { revoked_at: new Date().toISOString() },
   );
   assert.equal(revoked.response.status, 200, revoked.raw);
-  const revokedDirectory = await request(
-    `/rest/v1/customer_directory?shop_id=eq.${shopId}&select=*`,
-    { token: worker.token },
-  );
-  assert.equal(revokedDirectory.response.status, 200, revokedDirectory.raw);
-  assert.deepEqual(json(revokedDirectory), [], 'revoked member cannot read customer directory');
+  const revokedDirectory = await rpc(worker.token, 'search_worker_credit_customers', {
+    p_shop_id: shopId,
+    p_search: 'Log safety',
+  });
+  assert.equal(revokedDirectory.response.status, 403, revokedDirectory.raw);
 
   const settings = JSON.parse(
     scalar(`select json_build_object(

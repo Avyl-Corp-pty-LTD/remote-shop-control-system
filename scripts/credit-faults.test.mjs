@@ -34,7 +34,31 @@ const request = async (path, { token = anonKey, key = anonKey, method = 'GET', b
 };
 const admin = (path, method, body) =>
   request(path, { token: serviceKey, key: serviceKey, method, body });
+const reservationRequestIds = new WeakMap();
+async function reserveCreditSale(token, envelope) {
+  let reservationRequestId = reservationRequestIds.get(envelope);
+  if (!reservationRequestId) {
+    reservationRequestId = randomUUID();
+    reservationRequestIds.set(envelope, reservationRequestId);
+  }
+  const result = await request('/rest/v1/rpc/reserve_credit_sale_operation', {
+    token,
+    method: 'POST',
+    body: {
+      p_shop_id: envelope.shopId,
+      p_reservation_request_id: reservationRequestId,
+      p_operation_type: 'sale.create',
+      p_payload_version: 3,
+    },
+  });
+  assert.equal(result.response.status, 200, `reserve_credit_sale_operation: ${result.raw}`);
+  const outcome = Array.isArray(result.body) ? result.body[0] : result.body;
+  assert.ok(outcome.kind === 'reserved' || outcome.kind === 'result', JSON.stringify(outcome));
+  envelope.operationId = outcome.operationId;
+}
 const rpc = async (token, name, args) => {
+  if (name === 'create_sale' && args?.p_envelope?.payloadVersion === 3)
+    await reserveCreditSale(token, args.p_envelope);
   const result = await request(`/rest/v1/rpc/${name}`, { token, method: 'POST', body: args });
   assert.equal(result.response.status, 200, `${name}: ${result.raw}`);
   return Array.isArray(result.body) ? result.body[0] : result.body;
@@ -196,13 +220,14 @@ async function injectRepayment(env, fault) {
 }
 async function assertSaleFault(fault, label) {
   const envp = saleEnvelope();
+  await reserveCreditSale(worker.token, envp);
   const before = { facts: opFacts(envp.operationId), state: stateSnapshot() };
   const result = await injectSale(envp, fault);
   safeFault(result);
   assert.equal(
     opFacts(envp.operationId),
-    '0,0,0,0,0,0,0,0,0,0',
-    `${label}: no durable operation or per-operation facts`,
+    '1,0,0,0,0,0,0,0,0,0',
+    `${label}: reservation remains but no sale or business facts`,
   );
   assert.deepEqual(
     { facts: opFacts(envp.operationId), state: stateSnapshot() },

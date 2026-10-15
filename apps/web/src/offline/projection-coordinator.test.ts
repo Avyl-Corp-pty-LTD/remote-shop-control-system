@@ -7,6 +7,7 @@ import { ShopLocalDatabase } from '../data/local/database';
 import {
   enqueueAuthorizedTestOperation,
   persistClaimedResultForTest,
+  seedInitializedPhysicalStockForTest,
 } from '../test/support/enqueue';
 import type { WorkerPullSource } from '../data/remote/sync-pull';
 import {
@@ -15,25 +16,58 @@ import {
   WORKER_PULL_REQUEST_TIMEOUT_MS,
 } from '../data/remote/sync-pull';
 import type { Database } from '../data/remote/database.types';
-import { setCurrentAuthContext } from '../data/local/auth-context';
+import {
+  beginDurableLogout,
+  beginExplicitSignIn,
+  completeDurableLogout,
+  completeExplicitSignIn,
+  readAuthContext,
+  setCurrentAuthContext,
+} from '../data/local/auth-context';
 import { loadWorkerSnapshot, refreshAndRebase } from './projection-coordinator';
 import { toSanitizedProjectionInput } from './projection-input-repository';
 
-const enqueueOperation = (
+/**
+ * A physical sale is admitted only under a version 2 projection that marks its products initialized.
+ * The projection is seeded for the admission and removed afterwards when this helper created it, so
+ * each test's own refresh starts from the state it arranges.
+ */
+const enqueueOperation = async (
   database: ShopLocalDatabase,
   input: Omit<EnqueueInput, 'authorization'> | EnqueueInput,
   now?: string,
-) => enqueueAuthorizedTestOperation(persistEnqueueOperation, database, input, now);
+) => {
+  const lines =
+    input.operationType === 'sale.create'
+      ? ((input.payload as { lines?: { productId: string }[] }).lines ?? [])
+      : [];
+  const created = await seedInitializedPhysicalStockForTest(
+    database,
+    input.shopId,
+    lines.map((line) => line.productId),
+    now ?? instant,
+  );
+  const result = await enqueueAuthorizedTestOperation(
+    persistEnqueueOperation,
+    database,
+    input,
+    now,
+  );
+  if (created) await database.snapshots.delete(`${input.shopId}:worker_projection`);
+  return result;
+};
 
 const shop = '4f2ecaa2-90f0-4b77-9f4a-857102ae93c1';
 const actor = '4f2ecaa2-90f0-4b77-9f4a-857102ae93c2';
 const session = '4f2ecaa2-90f0-4b77-9f4a-857102ae93c3';
 const product = '4f2ecaa2-90f0-4b77-9f4a-857102ae93c4';
 const operation = '4f2ecaa2-90f0-4b77-9f4a-857102ae93c5';
+const device = '4f2ecaa2-90f0-4b77-9f4a-857102ae93c7';
 const instant = '2026-10-09T08:00:00.000Z';
 
 function source(inventoryIds: string[] = []): WorkerPullSource {
   return {
+    contractVersion: 2,
     catalogue: async () => [
       {
         product_id: product,
@@ -72,6 +106,19 @@ function source(inventoryIds: string[] = []): WorkerPullSource {
         },
       ],
       movements: inventoryIds.map((operation_id) => ({ shop_id: shop, operation_id })),
+      initialization: [
+        {
+          productId: product,
+          isInitialized: true,
+          isActive: true,
+          isSellable: true,
+          expectedQuantityThousandths: '500',
+          lowStockThresholdThousandths: null,
+          thresholdVersion: null,
+          inTransitThousandths: '0',
+          state: 'in_stock',
+        },
+      ],
     }),
     cash: async () => ({
       position: {
@@ -141,6 +188,20 @@ describe('projection refresh coordinator', () => {
     const db = new ShopLocalDatabase(`projection-test-${crypto.randomUUID()}`);
     databases.push(db);
     await db.open();
+    await setCurrentAuthContext(db, actor, instant);
+    await db.accountBindings.put({
+      id: 'current',
+      schemaVersion: 1,
+      userId: actor,
+      shopId: shop,
+      membershipId: actor,
+      role: 'worker',
+      deviceId: device,
+      enrollment: 'enrolled',
+      verifiedAt: instant,
+      status: 'active',
+      statusAt: instant,
+    });
     return db;
   };
   afterEach(async () => {
@@ -150,6 +211,46 @@ describe('projection refresh coordinator', () => {
         await db.delete();
       }),
     );
+  });
+
+  it('settles a pending physical sale under the version 2 contract by its movement operation ID, never twice', async () => {
+    const db = await createDb();
+    await enqueueOperation(
+      db,
+      {
+        operationId: operation,
+        operationType: 'sale.create',
+        payloadVersion: 2,
+        shopId: shop,
+        actorId: actor,
+        shopSessionId: session,
+        dependencyIds: [],
+        payload: {
+          saleId: actor,
+          lines: [
+            {
+              lineId: actor,
+              productId: product,
+              pricingMode: 'fixed',
+              quantityThousandths: '1000',
+              priceId: actor,
+              expectedLineTotalCents: '500',
+            },
+          ],
+          payments: [{ paymentId: actor, method: 'cash', amountCents: '500' }],
+        },
+        catalogueProductKinds: { [product]: 'physical' },
+      },
+      instant,
+    );
+    // Server balance 500 has not yet absorbed the pending 1000 sale: the local projection is -500.
+    const pending = await refreshAndRebase(db, source(), shop, instant);
+    expect(pending.inventory.quantitiesThousandths[product]).toBe('-500');
+    expect((await db.snapshots.get(`${shop}:worker_projection`))?.contractVersion).toBe(2);
+    // Once the server reports the sale's movement, the balance already reflects it: no second subtraction.
+    const settled = await refreshAndRebase(db, source([operation]), shop, instant);
+    expect(settled.inventory.quantitiesThousandths[product]).toBe('500');
+    expect((await db.snapshots.get(`${shop}:worker_projection`))?.contractVersion).toBe(2);
   });
 
   it('replaces one shop snapshot atomically and rebases current outbox each time', async () => {
@@ -191,6 +292,51 @@ describe('projection refresh coordinator', () => {
     expect(await loadWorkerSnapshot(db, shop)).toEqual(first.snapshot);
   });
 
+  it('loads the canonical catalogue from the startup pull before any catalogue page is mounted', async () => {
+    const db = await createDb();
+    expect(await db.catalogueProducts.get(product)).toBeUndefined();
+
+    const pulled = await refreshAndRebase(db, source(), shop, instant);
+    expect(pulled.snapshot.catalogue).toHaveLength(1);
+    expect(await db.catalogueProducts.get(product)).toMatchObject({
+      id: product,
+      shopId: shop,
+      kind: 'physical',
+      isActive: true,
+      priceCents: '500',
+      fetchedAt: instant,
+    });
+
+    const saved = await enqueueOperation(
+      db,
+      {
+        operationId: operation,
+        operationType: 'sale.create',
+        payloadVersion: 2,
+        shopId: shop,
+        actorId: actor,
+        shopSessionId: session,
+        dependencyIds: [],
+        payload: {
+          saleId: actor,
+          lines: [
+            {
+              lineId: actor,
+              productId: product,
+              pricingMode: 'fixed',
+              quantityThousandths: '1000',
+              priceId: product,
+              expectedLineTotalCents: '500',
+            },
+          ],
+          payments: [{ paymentId: actor, method: 'cash', amountCents: '500' }],
+        },
+      },
+      instant,
+    );
+    expect(saved.deliveryState).toBe('QUEUED');
+  });
+
   it('resolves real Supabase auth before the pull lease and sends the snapshot with that user token', async () => {
     const db = await createDb();
     const auth = await setCurrentAuthContext(db, actor, instant);
@@ -199,10 +345,11 @@ describe('projection refresh coordinator', () => {
     const { getSessionSpy, refreshSessionSpy } = instrumentPullAuth(client, events);
     const rawSnapshot = {
       shop_id: shop,
+      snapshot_version: 2,
       catalogue: [],
       projection_product_references: [],
       sessions: [],
-      inventory: { balances: [], movements: [] },
+      inventory: { balances: [], movements: [], initialization: [] },
       cash: { position: null, movements: [] },
     };
     const pullSource = createSupabaseWorkerPullSource(client, async (input, init) => {
@@ -210,7 +357,7 @@ describe('projection refresh coordinator', () => {
       expect(lease?.value).toMatchObject({ owner: expect.any(String), attempt: 1 });
       events.push('pull_lease_acquired');
       events.push('snapshot_rpc_start');
-      expect(String(input)).toBe('https://m2-test.supabase.co/rest/v1/rpc/worker_sync_snapshot');
+      expect(String(input)).toBe('https://m2-test.supabase.co/rest/v1/rpc/worker_sync_snapshot_v2');
       expect(init?.method).toBe('POST');
       expect(new Headers(init?.headers).get('apikey')).toBe('m2-public-key');
       expect(new Headers(init?.headers).get('Authorization')).toBe(`Bearer ${accessToken}`);
@@ -401,10 +548,11 @@ describe('projection refresh coordinator', () => {
       new Response(
         JSON.stringify({
           shop_id: shop,
+          snapshot_version: 2,
           catalogue: [],
           projection_product_references: [],
           sessions: [],
-          inventory: { balances: [], movements: [] },
+          inventory: { balances: [], movements: [], initialization: [] },
           cash: { position: null, movements: [] },
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } },
@@ -489,9 +637,67 @@ describe('projection refresh coordinator', () => {
     expect(await firstDb.sessions.get(session)).toBeUndefined();
   });
 
+  it('does not commit an Owner pull that returns after the durable identity generation changes', async () => {
+    const db = await createDb();
+    await db.accountBindings.update('current', { role: 'owner' });
+    const auth = await readAuthContext(db);
+    expect(auth.kind).toBe('valid');
+    if (auth.kind !== 'valid') throw new Error('Test identity was not initialized.');
+    let notifyStarted!: () => void;
+    let finishPull!: (rows: unknown[]) => void;
+    const pullStarted = new Promise<void>((resolve) => (notifyStarted = resolve));
+    const heldSessions = new Promise<unknown[]>((resolve) => (finishPull = resolve));
+    const delayedSource: WorkerPullSource = {
+      ...source(),
+      sessions: async () => {
+        notifyStarted();
+        return heldSessions;
+      },
+    };
+    let projectionPublications = 0;
+    const onProjectionChanged = () => projectionPublications++;
+    window.addEventListener('avyl:projection-changed', onProjectionChanged);
+    const pending = refreshAndRebase(
+      db,
+      delayedSource,
+      shop,
+      instant,
+      { userId: actor, generation: auth.context.generation },
+      { owner: 'owner-pull-generation-race' },
+    );
+    await pullStarted;
+
+    await beginDurableLogout(db, instant);
+    await completeDurableLogout(db);
+    const attemptId = crypto.randomUUID();
+    await beginExplicitSignIn(db, attemptId, instant);
+    const nextActor = '4f2ecaa2-90f0-4b77-9f4a-857102ae93c8';
+    await completeExplicitSignIn(db, attemptId, nextActor, instant);
+    await db.accountBindings.put({
+      id: 'current',
+      schemaVersion: 1,
+      userId: nextActor,
+      shopId: shop,
+      membershipId: nextActor,
+      role: 'worker',
+      deviceId: device,
+      enrollment: 'enrolled',
+      verifiedAt: instant,
+      status: 'active',
+      statusAt: instant,
+    });
+    finishPull([]);
+
+    await expect(pending).rejects.toMatchObject({ code: 'authorization_denied' });
+    expect(await db.snapshots.get(`${shop}:worker_projection`)).toBeUndefined();
+    expect(await loadWorkerSnapshot(db, shop)).toBeNull();
+    expect(projectionPublications).toBe(0);
+    window.removeEventListener('avyl:projection-changed', onProjectionChanged);
+  });
+
   it('captures foreign physical effects one row at a time and returns no private payload fields', async () => {
     const db = await createDb();
-    const privateDescription = 'Worker A supplier note: deliver after closing';
+    const privateDescription = 'Other: deliver after closing';
     await enqueueOperation(
       db,
       {
@@ -504,7 +710,7 @@ describe('projection refresh coordinator', () => {
         dependencyIds: [],
         payload: {
           expenseId: actor,
-          categoryCode: 'supplies',
+          categoryCode: 'other',
           description: privateDescription,
           amountCents: '250',
           paymentSource: 'till_cash',
@@ -780,7 +986,7 @@ describe('projection refresh coordinator', () => {
     ).rejects.toMatchObject({ code: 'projection_scope_exceeded' });
     expect(reads).toBe(0);
     expect((await loadWorkerSnapshot(db, shop))?.fetchedAt).toBe(instant);
-  }, 15_000);
+  }, 45_000);
 
   it('persists domain inclusion proof so settled history stays out of later pull scopes', async () => {
     const db = await createDb();

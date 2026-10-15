@@ -1,0 +1,85 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+
+function sourceFiles(directory) {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) return sourceFiles(path);
+    if (!/\.[cm]?[jt]sx?$/u.test(entry.name) || /\.(?:test|spec)\./u.test(entry.name)) return [];
+    return [path];
+  });
+}
+
+export function validateSprint116DataMatrix({
+  databaseSource,
+  decisionSource,
+  sources,
+  viteConfig,
+}) {
+  const version = databaseSource.match(
+    /this\.version\(15\)[\s\S]*?\.stores\(\{([\s\S]*?)\}\)[\s\S]*?\.upgrade\(/u,
+  );
+  if (!version) return ['Could not inspect the current Dexie schema version.'];
+  const schemaTables = [...version[1].matchAll(/^\s{8}([A-Za-z][A-Za-z0-9]*):/gmu)].map(
+    (match) => match[1],
+  );
+  const matrix = decisionSource.match(/## 11\.6-F\.[\s\S]*?(?=\n## 11\.6-G\.)/u)?.[0] ?? '';
+  const errors = schemaTables
+    .filter((table) => !matrix.includes(table))
+    .map((table) => `Dexie table ${table} has no Sprint 11.6-F data-matrix row.`);
+
+  const unclassifiedStorage = sources
+    .filter(({ source }) => /(?:globalThis\.)?localStorage\s*\./u.test(source))
+    .filter(
+      ({ path }) =>
+        ![
+          'apps/web/src/auth/AccessProvider.tsx',
+          'apps/web/src/features/sales/credit-client.ts',
+        ].includes(path),
+    );
+  for (const { path } of unclassifiedStorage)
+    errors.push(`localStorage access in ${path} is outside the frozen inventory.`);
+  if (/sessionStorage\s*\./u.test(sources.map(({ source }) => source).join('\n')))
+    errors.push('sessionStorage is used by production source.');
+  if (!matrix.includes('avyl-remote-shop-auth-v1'))
+    errors.push('Supabase auth storage key is missing from the matrix.');
+  if (!matrix.includes('avyl:access-snapshot:v1:') || !matrix.includes('avyl-credit-sale-status:'))
+    errors.push('A documented legacy localStorage key is missing from the matrix.');
+  if (!/runtimeCaching:\s*\[\s*\]/u.test(viteConfig))
+    errors.push('Workbox runtime caching must remain empty.');
+  if (/caches\.open\s*\(/u.test(sources.map(({ source }) => source).join('\n')))
+    errors.push('Production source opens a Cache Storage cache.');
+  return errors;
+}
+
+export function validateRepositoryDataMatrix(repositoryRoot = root) {
+  const databaseSource = readFileSync(
+    join(repositoryRoot, 'apps/web/src/data/local/database.ts'),
+    'utf8',
+  );
+  const decisionSource = readFileSync(
+    join(repositoryRoot, 'docs/decisions/SPRINT_11_WORKER_FLOW_DECISIONS.md'),
+    'utf8',
+  );
+  const viteConfig = readFileSync(join(repositoryRoot, 'apps/web/vite.config.ts'), 'utf8');
+  const sources = sourceFiles(join(repositoryRoot, 'apps/web/src'))
+    .filter((path) => !path.includes('/e2e/'))
+    .map((path) => ({
+      path: relative(repositoryRoot, path),
+      source: readFileSync(path, 'utf8'),
+    }));
+  return validateSprint116DataMatrix({ databaseSource, decisionSource, sources, viteConfig });
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  const errors = validateRepositoryDataMatrix();
+  if (errors.length) {
+    for (const error of errors) console.error(error);
+    process.exitCode = 1;
+  } else {
+    console.log('Sprint 11.6 local data matrix and storage inventory are complete.');
+  }
+}

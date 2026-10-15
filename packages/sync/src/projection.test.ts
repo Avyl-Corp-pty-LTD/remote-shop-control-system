@@ -77,6 +77,7 @@ function sale(
     lastTransportClass: null,
     lastTransportMessageCode: null,
     createdAt: '2026-10-09T08:00:00.000Z',
+    authorityVerifiedAt: null,
   };
 }
 
@@ -596,5 +597,148 @@ describe('offline physical projection', () => {
         { envelope, deliveryState: 'QUEUED', businessOutcome: 'NONE' },
       ]).projectedCurrentCashCents,
     ).toBe('1300');
+  });
+});
+
+describe('Sprint 11.3 Worker expense projection', () => {
+  const expenseOp = (
+    operationId: string,
+    sequence: number,
+    amountCents = '500',
+    sessionId = session,
+    source: 'till_cash' | 'non_till' = 'till_cash',
+  ): OutboxRecord => ({
+    ...sale(operationId, sequence, 'cash', sessionId),
+    operationType: 'expense.record',
+    payload: {
+      expenseId: op1,
+      categoryCode: 'supplies',
+      description: 'Supplies',
+      amountCents,
+      paymentSource: source,
+    },
+  });
+  const withOutcome = (
+    row: OutboxRecord,
+    businessOutcome: 'ACCEPTED' | 'NEEDS_ATTENTION' | 'REJECTED',
+    resultCode: string,
+  ) => ({
+    envelope: { ...row, deliveryState: 'DELIVERED' as const, businessOutcome },
+    deliveryState: 'DELIVERED' as const,
+    businessOutcome,
+    result: { ...result(row.operationId, businessOutcome), resultCode },
+  });
+  const queued = (row: OutboxRecord) => ({
+    envelope: row,
+    deliveryState: row.deliveryState,
+    businessOutcome: row.businessOutcome,
+  });
+
+  it('reduces expected cash once for a queued till-cash expense and keeps it out of the unresolved buckets', () => {
+    const projected = buildCashProjection(cash([]), [queued(expenseOp(op1, 1))]);
+    expect(projected.projectedCurrentCashCents).toBe('500');
+    expect(projected.currentCashOverlayCents).toBe('-500');
+    expect(projected.currentUnresolvedCashCents).toBe('0');
+    expect(projected.historicalUnresolvedCashCents).toBe('0');
+  });
+
+  it('PREPARED has no operation row, so it contributes nothing', () => {
+    const projected = buildCashProjection(cash([]), []);
+    expect(projected.projectedCurrentCashCents).toBe('1000');
+    expect(projected.currentUnresolvedCashCents).toBe('0');
+  });
+
+  it('settles an accepted expense by movement observation without double counting', () => {
+    const accepted = withOutcome(expenseOp(op1, 1), 'ACCEPTED', 'expense_recorded');
+    expect(buildCashProjection(cash([]), [accepted]).projectedCurrentCashCents).toBe('500');
+    // The authoritative base already includes the movement (expected 500 after the outflow).
+    const settled = buildCashProjection(cash([op1], session, '500'), [accepted]);
+    expect(settled.projectedCurrentCashCents).toBe('500');
+    expect(settled.currentCashOverlayCents).toBe('0');
+  });
+
+  it.each([
+    ['NEEDS_ATTENTION', 'session_not_active'],
+    ['NEEDS_ATTENTION', 'session_unresolved'],
+    ['NEEDS_ATTENTION', 'actor_membership_revoked'],
+    ['NEEDS_ATTENTION', 'not_authorized'],
+    ['NEEDS_ATTENTION', 'amount_out_of_range'],
+    ['REJECTED', 'not_authorized'],
+    ['REJECTED', 'invalid_payload'],
+  ] as const)(
+    'retains the unresolved physical effect for %s / %s on the current session',
+    (outcome, code) => {
+      const projected = buildCashProjection(cash([]), [
+        withOutcome(expenseOp(op1, 1), outcome, code),
+      ]);
+      expect(projected.projectedCurrentCashCents).toBe('500');
+      expect(projected.currentUnresolvedCashCents).toBe('-500');
+      expect(projected.historicalUnresolvedCashCents).toBe('0');
+      expect(projected.unresolvedOperationIds).toEqual([op1]);
+    },
+  );
+
+  it('moves a past-session unresolved expense to the historical bucket, never into current cash', () => {
+    const projected = buildCashProjection(cash([]), [
+      withOutcome(expenseOp(op1, 1, '350', oldSession), 'NEEDS_ATTENTION', 'session_not_active'),
+    ]);
+    expect(projected.projectedCurrentCashCents).toBe('1000');
+    expect(projected.currentUnresolvedCashCents).toBe('0');
+    expect(projected.historicalUnresolvedCashCents).toBe('-350');
+    expect(projected.historicalUnresolvedCashBySession).toEqual({ [oldSession]: '-350' });
+  });
+
+  it('keeps an unresolved effect when membership rotation preserved the row (zero canonical movement)', () => {
+    const projected = buildCashProjection(cash([]), [
+      withOutcome(expenseOp(op1, 1), 'NEEDS_ATTENTION', 'actor_membership_revoked'),
+    ]);
+    expect(projected.currentUnresolvedCashCents).toBe('-500');
+  });
+
+  it('treats a proof-less LOCAL_RECOVERY expense as retained and unresolved without a server outcome', () => {
+    const row = expenseOp(op1, 1);
+    const projected = buildCashProjection(cash([]), [
+      {
+        envelope: { ...row, deliveryState: 'LOCAL_RECOVERY' as const },
+        deliveryState: 'LOCAL_RECOVERY' as const,
+        businessOutcome: 'NONE' as const,
+      },
+    ]);
+    expect(projected.projectedCurrentCashCents).toBe('500');
+    expect(projected.currentUnresolvedCashCents).toBe('-500');
+  });
+
+  it('projects a rejected non_till expense as zero cash', () => {
+    const projected = buildCashProjection(cash([]), [
+      withOutcome(expenseOp(op1, 1, '500', session, 'non_till'), 'REJECTED', 'not_authorized'),
+    ]);
+    expect(projected.projectedCurrentCashCents).toBe('1000');
+    expect(projected.currentUnresolvedCashCents).toBe('0');
+  });
+
+  it('shows negative expected cash honestly and never clamps it', () => {
+    const projected = buildCashProjection(cash([], session, '300'), [
+      queued(expenseOp(op1, 1, '500')),
+    ]);
+    expect(projected.projectedCurrentCashCents).toBe('-200');
+  });
+
+  it('counts a pending and an unresolved expense once each across several rows', () => {
+    const projected = buildCashProjection(cash([]), [
+      queued(expenseOp(op1, 1, '100')),
+      withOutcome(expenseOp(op2, 2, '250'), 'NEEDS_ATTENTION', 'session_not_active'),
+    ]);
+    expect(projected.projectedCurrentCashCents).toBe('650');
+    expect(projected.currentUnresolvedCashCents).toBe('-250');
+  });
+
+  it('lists the physical Needs Attention and rejected codes the Worker expense flow can produce', () => {
+    for (const code of ['session_unresolved', 'amount_out_of_range', 'actor_membership_revoked'])
+      expect(OFFLINE_PHYSICAL_NEEDS_ATTENTION_CODES).toContain(code);
+    for (const code of ['not_authorized', 'invalid_payload'])
+      expect(OFFLINE_EXPENSE_REJECTED_CODES).toContain(code);
+    expect(
+      physicalResolutionPolicy('expense.record', 'NEEDS_ATTENTION', 'session_unresolved'),
+    ).toBe('unresolved_physical');
   });
 });

@@ -1,5 +1,8 @@
 import { z } from 'zod';
 import { ENTERED_AT_SALE_QUANTITY_THOUSANDTHS, SALE_MAX_LINES } from '@avyl/domain';
+import { workerExpensePolicyViolation } from './expense-policy';
+
+export * from './expense-policy';
 
 export const OPERATION_STATES = [
   'awaiting_dependencies',
@@ -259,6 +262,71 @@ export const saleCreatePayloadV2Schema = z
       ctx.addIssue({ code: 'custom', path: ['lines'], message: 'Line IDs must be unique.' });
   });
 export type SaleCreatePayloadV2 = z.infer<typeof saleCreatePayloadV2Schema>;
+const salePaymentV3Schema = z.discriminatedUnion('method', [
+  z
+    .object({
+      paymentId: z.string().uuid(),
+      method: z.literal('cash'),
+      amountCents: positiveCentsStringSchema,
+    })
+    .strict(),
+  z
+    .object({
+      paymentId: z.string().uuid(),
+      method: z.literal('card'),
+      amountCents: positiveCentsStringSchema,
+      terminalApproved: z.literal(true),
+    })
+    .strict(),
+  z
+    .object({
+      paymentId: z.string().uuid(),
+      method: z.literal('credit'),
+      amountCents: positiveCentsStringSchema,
+    })
+    .strict(),
+]);
+export const saleCreatePayloadV3Schema = z
+  .object({
+    saleId: z.string().uuid(),
+    lines: saleCreatePayloadV1Schema.shape.lines,
+    payments: z.array(salePaymentV3Schema).min(1).max(2),
+    customerId: z.string().uuid().optional(),
+  })
+  .strict()
+  .superRefine(({ lines, payments, customerId }, ctx) => {
+    const paymentIds = payments.map(({ paymentId }) => paymentId.toLowerCase());
+    const methods = payments.map(({ method }) => method);
+    const lineIds = lines.map(({ lineId }) => lineId.toLowerCase());
+    if (new Set(paymentIds).size !== paymentIds.length)
+      ctx.addIssue({ code: 'custom', path: ['payments'], message: 'Payment IDs must be unique.' });
+    if (new Set(methods).size !== methods.length)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['payments'],
+        message: 'At most one payment per method.',
+      });
+    if (new Set(lineIds).size !== lineIds.length)
+      ctx.addIssue({ code: 'custom', path: ['lines'], message: 'Line IDs must be unique.' });
+    if (methods.includes('credit') && !customerId)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['customerId'],
+        message: 'Credit payments require a customer.',
+      });
+    if (
+      !methods.includes('credit') ||
+      methods.includes('card') ||
+      (methods.length === 2 && !methods.includes('cash')) ||
+      (methods.length === 1 && methods.includes('cash'))
+    )
+      ctx.addIssue({
+        code: 'custom',
+        path: ['payments'],
+        message: 'V3 credit sales support credit only or cash plus credit.',
+      });
+  });
+export type SaleCreatePayloadV3 = z.infer<typeof saleCreatePayloadV3Schema>;
 export interface SaleCreateOperationV1 {
   readonly operationType: 'sale.create';
   readonly payloadVersion: 1;
@@ -543,6 +611,47 @@ export const inventoryOpeningPayloadV1Schema = z
   })
   .strict();
 
+/** Controlled emergency reasons (Sprint 11.4). Free text is not part of the contract. */
+export const EMERGENCY_REASON_CODES = [
+  'urgent_restock',
+  'unexpected_shortage',
+  'supplier_unavailable',
+  'local_top_up',
+] as const;
+export type EmergencyReasonCode = (typeof EMERGENCY_REASON_CODES)[number];
+export const EMERGENCY_PAYMENT_SOURCES = ['till_cash', 'non_till'] as const;
+export type EmergencyPaymentSource = (typeof EMERGENCY_PAYMENT_SOURCES)[number];
+
+/**
+ * purchase.record_emergency v2 (Sprint 11.4): Worker and Owner, online-only. Exact cents and
+ * thousandths travel as strings; unknown line cost is an explicit JSON null, never zero.
+ */
+export const emergencyStockPayloadV2Schema = z
+  .object({
+    purchaseId: inventoryId,
+    receiptId: inventoryId,
+    supplierName: supplierNameSchema,
+    reason: z.enum(EMERGENCY_REASON_CODES),
+    paymentSource: z.enum(EMERGENCY_PAYMENT_SOURCES),
+    paymentAmountCents: positiveCentsStringSchema,
+    lines: z
+      .array(
+        z
+          .object({
+            purchaseLineId: inventoryId,
+            receiptLineId: inventoryId,
+            productId: inventoryId,
+            quantityThousandths: positiveQuantity,
+            lineCostCents: lineCost.nullable(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(100),
+  })
+  .strict();
+export type EmergencyStockPayloadV2 = z.infer<typeof emergencyStockPayloadV2Schema>;
+
 export const PURCHASE_RECORD_RESULT_CODES = [
   'purchase_recorded',
   'invalid_payload',
@@ -566,6 +675,26 @@ export const PURCHASE_RECEIVE_RESULT_CODES = [
   'quantity_invalid_for_unit',
   'entity_id_conflict',
   'session_not_active',
+  'inventory_not_initialized',
+  'quantity_exceeds_remaining',
+] as const;
+/** Sprint 11.4 emergency v2 outcomes (v1 codes above remain for historical replay). */
+export const EMERGENCY_PURCHASE_V2_RESULT_CODES = [
+  'emergency_purchase_recorded',
+  'invalid_payload',
+  'not_authorized',
+  'actor_membership_revoked',
+  'product_not_found',
+  'product_not_physical',
+  'quantity_invalid_for_unit',
+  'inventory_not_initialized',
+  'purchase_payment_amount_mismatch',
+  'amount_out_of_range',
+  'entity_id_conflict',
+  'session_not_active',
+  'session_not_current',
+  'session_unresolved',
+  'unsupported_payload_version',
 ] as const;
 export const EMERGENCY_STOCK_RESULT_CODES = [
   'emergency_stock_recorded',
@@ -657,16 +786,18 @@ export function resolvePayloadVersion(
 
 /** Production operation payload ranges declared by the typed client contract. */
 export const OPERATION_TYPE_REGISTRY = createOperationTypeRegistry({
-  'sale.create': { minPayloadVersion: 1, maxPayloadVersion: 2 },
+  'sale.create': { minPayloadVersion: 1, maxPayloadVersion: 3 },
   'expense.record': { minPayloadVersion: 1, maxPayloadVersion: 2 },
   'bank_deposit.record': { minPayloadVersion: 1, maxPayloadVersion: 1 },
   'cash.count': { minPayloadVersion: 1, maxPayloadVersion: 1 },
   'purchase.record': { minPayloadVersion: 1, maxPayloadVersion: 1 },
   'purchase.receive': { minPayloadVersion: 1, maxPayloadVersion: 1 },
-  'purchase.record_emergency': { minPayloadVersion: 1, maxPayloadVersion: 1 },
+  'purchase.record_emergency': { minPayloadVersion: 1, maxPayloadVersion: 2 },
   'inventory.convert': { minPayloadVersion: 1, maxPayloadVersion: 1 },
   'inventory.write_off': { minPayloadVersion: 1, maxPayloadVersion: 1 },
   'inventory.opening_balance': { minPayloadVersion: 1, maxPayloadVersion: 1 },
+  'stock.count_submit': { minPayloadVersion: 1, maxPayloadVersion: 1 },
+  'stock.reconciliation_decide': { minPayloadVersion: 1, maxPayloadVersion: 1 },
   'credit.repayment.record': { minPayloadVersion: 1, maxPayloadVersion: 1 },
 });
 
@@ -688,14 +819,31 @@ const offlinePayloadSchemas: Readonly<Record<string, z.ZodType>> = Object.freeze
   'sale.create@2': saleCreatePayloadV2Schema,
   'expense.record@2': expenseRecordPayloadV2Schema,
 });
-/** Mirrors private.offline_operation_eligible: type, version and payload content must all qualify. */
+/**
+ * Mirrors private.offline_operation_eligible plus the Sprint 11.3 expense
+ * policy: type, version and payload content must all qualify, an expense v2
+ * must carry no dependencies, and a Worker binding additionally requires the
+ * Worker v2 policy (till cash, the five Worker categories, canonical
+ * description). A missing role applies the structural v2 contract only.
+ */
 export function isOfflineEligibleOperation(operation: {
   readonly operationType: string;
   readonly payloadVersion: number;
   readonly payload: unknown;
+  readonly dependencyIds?: readonly string[];
+  readonly role?: 'owner' | 'worker';
 }): boolean {
   const schema = offlinePayloadSchemas[`${operation.operationType}@${operation.payloadVersion}`];
-  return schema !== undefined && schema.safeParse(operation.payload).success;
+  if (schema === undefined || !schema.safeParse(operation.payload).success) return false;
+  if (operation.operationType !== 'expense.record') return true;
+  if ((operation.dependencyIds?.length ?? 0) > 0) return false;
+  if (operation.role !== 'worker') return true;
+  const payload = operation.payload as {
+    categoryCode: string;
+    description: string;
+    paymentSource: string;
+  };
+  return workerExpensePolicyViolation(payload) === null;
 }
 
 /** Offline sales require catalogue context; a valid payload alone cannot establish physical stock. */
@@ -704,6 +852,8 @@ export function isOfflineEligibleWithProductKinds(
     readonly operationType: string;
     readonly payloadVersion: number;
     readonly payload: unknown;
+    readonly dependencyIds?: readonly string[];
+    readonly role?: 'owner' | 'worker';
   },
   productKinds: ReadonlyMap<string, 'physical' | 'digital_service'>,
 ): boolean {
@@ -720,6 +870,7 @@ export function isOfflineEligibleWithProductKinds(
 export const OFFLINE_NEEDS_ATTENTION_CODES = [
   'actor_membership_revoked',
   'session_not_active',
+  'session_unresolved',
 ] as const;
 export type OfflineNeedsAttentionCode = (typeof OFFLINE_NEEDS_ATTENTION_CODES)[number];
 

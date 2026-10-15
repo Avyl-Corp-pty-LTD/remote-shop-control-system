@@ -1,6 +1,7 @@
 import { createContext } from 'react';
 import type { MembershipRecord, ShopRole } from '@avyl/domain';
 import type { StartupCapabilities, StartupState } from '@avyl/sync';
+import type { SignOutWorkInspection } from '../data/local/sign-out-inspection';
 import type { SafeAccountContext } from '../startup/startup-coordinator';
 
 export type AccessState =
@@ -48,6 +49,10 @@ export interface AccessContextValue {
     | 'auth_error'
   >;
   readonly signOut: () => Promise<void>;
+  /** Durable offline preflight used by App before sign-out confirmation. */
+  readonly inspectSignOutWork: () => Promise<SignOutWorkInspection>;
+  /** Discards this account's never-sent stock entries. Returns how many were closed. */
+  readonly discardUnsentStockEntries: () => Promise<number>;
   readonly retry: () => void;
 }
 

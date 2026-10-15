@@ -1,5 +1,5 @@
 begin;
-select plan(25);
+select plan(26);
 
 -- Sprint 9's permanent security and invariant manifest. The API contract is
 -- authenticated RPC/view access only; service_role has no credit reader/writer.
@@ -144,11 +144,14 @@ with expected(oid) as (select unnest(array[
  'public.list_customer_credit_repayments(uuid,uuid,integer,text)'::regprocedure,
  'public.record_credit_repayment(jsonb)'::regprocedure,
  'public.record_legacy_credit_balance(uuid,uuid,uuid,text,text,text)'::regprocedure,
+ 'public.resolve_credit_sale(uuid,uuid)'::regprocedure,
  'public.register_customer(uuid,uuid,text,text,text,text,boolean)'::regprocedure,
  'public.reveal_customer_id_number(uuid,uuid,text)'::regprocedure,
  'public.revise_customer(uuid,uuid,text,text,text,text,boolean)'::regprocedure,
  'public.set_credit_policy(uuid,uuid,text)'::regprocedure,
- 'public.set_customer_credit_limit(uuid,uuid,uuid,text)'::regprocedure
+ 'public.set_customer_credit_limit(uuid,uuid,uuid,text)'::regprocedure,
+ 'public.reserve_credit_sale_operation(uuid,uuid,text,integer)'::regprocedure,
+ 'public.search_worker_credit_customers(uuid,text)'::regprocedure
  ]::oid[])), actual(oid) as (
  select p.oid from pg_proc p join pg_namespace n on n.oid=p.pronamespace
  where p.prosecdef and ((n.nspname='public' and (p.proname ilike '%credit%' or p.proname ilike '%customer%' or p.proname='create_sale'))
@@ -161,7 +164,8 @@ select ok(not exists(select oid from expected except select oid from actual)
 
 -- Frozen committed Sprint 8 SECURITY DEFINER baseline. This exact set was
 -- captured by applying the 23 migrations at HEAD b2f7951 in a disposable DB.
--- The complete application-schema set must be this baseline UNION Sprint 9.
+-- The complete application-schema set must be this baseline UNION Sprint 9,
+-- Sprint 10 authority RPCs, the Sprint 11 Worker recovery/search RPCs, and the Sprint 11.3 expense reader.
 with baseline(signature) as (values
  ('private.assert_cash_operation(uuid, uuid)'),
  ('private.assert_inventory_source(uuid, uuid)'),
@@ -169,6 +173,7 @@ with baseline(signature) as (values
  ('private.assert_operation_commit(uuid, uuid)'),
  ('private.assert_operation_sale_commit(uuid, uuid)'),
  ('private.assert_product_pricing(uuid)'),
+ ('private.assert_count_adjustment_link(uuid, uuid)'),
  ('private.assert_sale_commit(uuid, uuid)'),
  ('private.assert_shop_session_history_consistent(uuid)'),
  ('private.authorized_session_actor(uuid)'),
@@ -182,6 +187,7 @@ with baseline(signature) as (values
  ('private.check_operation_commit()'),
  ('private.check_operation_sale_commit()'),
  ('private.check_product_pricing_constraint()'),
+ ('private.check_count_adjustment_link()'),
  ('private.check_sale_commit()'),
  ('private.check_shop_session_history_consistency()'),
  ('private.evaluate_operation_dependencies(uuid, jsonb)'),
@@ -203,6 +209,17 @@ with baseline(signature) as (values
  ('private.guard_sale_mutation()'),
  ('private.guard_shop_session_history()'),
  ('private.guard_shop_session_mutation()'),
+ ('private.guard_shop_session_order()'),
+ ('private.guard_closing_attempt_context()'),
+ ('private.advance_session_visibility_generation()'),
+ ('private.create_shop_session_counter()'),
+ ('private.stock_count_blind_window(uuid)'),
+ ('private.stock_count_is_blind(uuid)'),
+ ('private.list_stock_products_unmasked(uuid)'),
+ ('private.list_receiving_lines_unmasked(uuid)'),
+ ('private.worker_sync_snapshot_unmasked(uuid, uuid[], uuid[], uuid[])'),
+ ('private.guard_stock_count_evidence()'),
+ ('private.reject_stock_count_truncate()'),
  ('private.guard_supplier_mutation()'),
  ('private.inventory_lock_products(uuid, uuid[], text)'),
  ('private.inventory_result(uuid, uuid, text, text, text, uuid)'),
@@ -239,6 +256,9 @@ with baseline(signature) as (values
  ('public.activate_shop_session(uuid)'),
  ('public.bank_deposit_record(jsonb)'),
  ('public.begin_shop_closing(uuid)'),
+ ('public.begin_shop_closing_v2(uuid, integer)'),
+ ('public.list_count_scope(uuid, uuid)'),
+ ('public.worker_sync_snapshot_v3(uuid, uuid[], uuid[], uuid[])'),
  ('public.cash_count(jsonb)'),
  ('public.close_shop_session(uuid)'),
  ('public.create_product(uuid, uuid, text, product_kind, text, pricing_mode, uuid, bigint)'),
@@ -312,6 +332,92 @@ with baseline(signature) as (values
 ]::oid[])), sprint10_5(oid) as (select unnest(array[
  -- Sprint 10.5 adds one authenticated Owner authorization-only local recovery RPC.
  'public.authorize_revoked_local_recovery(uuid,uuid,uuid,uuid)'::regprocedure
+]::oid[])), sprint11(oid) as (select unnest(array[
+ 'public.reserve_credit_sale_operation(uuid,uuid,text,integer)'::regprocedure,
+ 'public.resolve_credit_sale(uuid,uuid)'::regprocedure,
+ 'public.search_worker_credit_customers(uuid,text)'::regprocedure
+]::oid[])), sprint11_3(oid) as (select unnest(array[
+ -- Sprint 11.3: expense origin-membership derivation and the Owner attention reader.
+ 'private.operation_origin_membership(uuid,uuid,timestamptz)'::regprocedure,
+ 'private.owner_expense_attention_rows(uuid)'::regprocedure,
+ 'public.list_owner_expense_attention(uuid,integer,timestamptz,uuid)'::regprocedure
+]::oid[])), sprint11_4(oid) as (select unnest(array[
+ -- Sprint 11.4: canonical opening-only initialization predicate (uninitialized physical products).
+ 'private.physical_products_uninitialized(uuid,uuid[])'::regprocedure,
+ 'private.purchase_record_emergency_v1(jsonb)'::regprocedure,
+ 'private.purchase_record_emergency_v2(jsonb)'::regprocedure,
+ 'private.emergency_membership_refusal(jsonb,text)'::regprocedure,
+ -- Sprint 11.4 Migration C: threshold command/guard, stock/receiving/attention readers, v2 snapshot.
+ 'private.guard_threshold_history()'::regprocedure,
+ 'private.require_stock_reader(uuid)'::regprocedure,
+ 'private.guard_excess_attention()'::regprocedure,
+ 'public.set_product_low_stock_threshold(uuid,uuid,text)'::regprocedure,
+ 'public.list_stock_products(uuid)'::regprocedure,
+ 'public.list_receiving_lines(uuid)'::regprocedure,
+ 'public.list_excess_delivery_attention(uuid,integer,jsonb)'::regprocedure,
+ 'public.list_emergency_cost_attention(uuid)'::regprocedure,
+ 'public.worker_sync_snapshot_v2(uuid,uuid[],uuid[],uuid[])'::regprocedure
+ , 'private.stock_count_blind_window(uuid)'::regprocedure
+ , 'private.stock_count_is_blind(uuid)'::regprocedure
+ , 'private.list_stock_products_unmasked(uuid)'::regprocedure
+ , 'private.list_receiving_lines_unmasked(uuid)'::regprocedure
+ , 'private.worker_sync_snapshot_unmasked(uuid,uuid[],uuid[],uuid[])'::regprocedure
+ , 'public.list_count_scope(uuid,uuid)'::regprocedure
+ , 'public.worker_sync_snapshot_v3(uuid,uuid[],uuid[],uuid[])'::regprocedure
+ , 'public.stock_count_submit(jsonb)'::regprocedure
+ , 'private.assert_stock_count_scope_total(uuid,uuid)'::regprocedure
+ , 'private.check_stock_count_scope_total()'::regprocedure
+ , 'private.capture_stock_count_unresolved_ops()'::regprocedure
+ , 'private.append_shop_session_visibility_signal()'::regprocedure
+ , 'private.guard_shop_session_visibility_signal()'::regprocedure
+ , 'public.stock_reconciliation_decide(jsonb)'::regprocedure
+ , 'public.get_stock_count_result(uuid,uuid)'::regprocedure
+ , 'public.get_stock_count_submit_status(uuid,uuid)'::regprocedure
+ , 'public.activate_stock_count_regime(uuid,uuid)'::regprocedure
+ , 'public.list_stock_reconciliation(uuid)'::regprocedure
+ , 'public.get_stock_reconciliation_status(uuid,uuid)'::regprocedure
+]::oid[])), sprint11_5(oid) as (select unnest(array[
+ -- Sprint 11.5: activation choke/preflight, cash visibility/custody, immutable count and close.
+ 'private.reject_closing_regime_activation_write()'::regprocedure,
+ 'private.reject_closing_regime_mutation()'::regprocedure,
+ 'public.activate_stock_count_regime(uuid,uuid)'::regprocedure,
+ 'private.attempt_stock_exempt(uuid,uuid,integer)'::regprocedure,
+ 'private.attempt_regime_grandfathered(uuid,uuid,integer)'::regprocedure,
+ 'private.closing_attempt_status(uuid,uuid,integer)'::regprocedure,
+ 'private.close_derived_prerequisites(uuid,uuid,integer)'::regprocedure,
+ 'private.cash_session_basis(uuid,uuid)'::regprocedure,
+ 'private.shop_session_close_blockers(uuid)'::regprocedure,
+ 'private.cash_visibility_state(uuid,uuid)'::regprocedure,
+ 'private.cash_reader_visible(uuid,uuid)'::regprocedure,
+ 'private.read_cash_movement_view()'::regprocedure,
+ 'private.read_cash_count_view()'::regprocedure,
+ 'private.read_expense_view()'::regprocedure,
+ 'private.read_bank_deposit_view()'::regprocedure,
+ 'private.read_sale_tender_view()'::regprocedure,
+ 'private.read_sale_payment_view()'::regprocedure,
+ 'private.read_cash_opening_float_view()'::regprocedure,
+ 'private.read_cash_position_view(uuid)'::regprocedure,
+ 'private.read_cash_session_reconciliation_view(uuid)'::regprocedure,
+ 'private.assert_custody_open()'::regprocedure,
+ 'private.assert_exact_attempt_bindings()'::regprocedure,
+ 'private.assert_required_check_semantics()'::regprocedure,
+ 'private.assert_closing_regime_capabilities()'::regprocedure,
+ 'public.enable_closing_regime_activation(text,uuid)'::regprocedure,
+ 'public.get_cash_count_context(uuid,uuid)'::regprocedure,
+ 'public.get_cash_visibility_state(uuid,uuid)'::regprocedure,
+ 'public.cash_count(jsonb)'::regprocedure,
+ 'private.cash_count_legacy_execute(jsonb,jsonb,jsonb,public.operations,uuid,uuid,uuid,uuid,uuid,bigint)'::regprocedure,
+ 'public.get_cash_count_submit_status(uuid,uuid)'::regprocedure,
+ 'public.get_cash_count_result(uuid,uuid)'::regprocedure,
+ 'private.assert_close_integrity(uuid,uuid,integer)'::regprocedure,
+ 'private.check_close_integrity_trigger()'::regprocedure,
+ 'private.guard_close_evidence()'::regprocedure,
+ 'public.close_shop_session_v2(uuid,integer,uuid,jsonb)'::regprocedure,
+ 'public.close_shop_session_with_exception(uuid,integer,uuid,text,text,text[])'::regprocedure,
+ 'public.get_session_close_result(uuid,uuid)'::regprocedure,
+ 'public.get_session_close_prerequisites(uuid,uuid)'::regprocedure,
+ 'public.close_shop_session(uuid)'::regprocedure,
+ 'private.transition_shop_session(uuid,uuid,shop_session_state,shop_session_state,uuid,shop_role)'::regprocedure
 ]::oid[])), expected(signature) as (
  select signature from baseline
  union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
@@ -322,6 +428,14 @@ with baseline(signature) as (values
  from sprint10_4 s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
  union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
  from sprint10_5 s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
+ union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
+ from sprint11 s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
+ union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
+ from sprint11_3 s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
+ union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
+ from sprint11_4 s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
+ union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
+ from sprint11_5 s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
 ), actual(signature) as (
  select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
  from pg_proc p join pg_namespace n on n.oid=p.pronamespace
@@ -330,10 +444,10 @@ with baseline(signature) as (values
 )
 select ok(not exists(select signature from expected except select signature from actual)
  and not exists(select signature from actual except select signature from expected),
- 'all public/private SECURITY DEFINER signatures equal frozen Sprint 8 baseline UNION explicit Sprint 9, Sprint 10.1, Sprint 10.4, and Sprint 10.5 manifests');
+ 'all public/private SECURITY DEFINER signatures equal frozen Sprint 8 baseline UNION explicit Sprint 9, Sprint 10, and Sprint 11 manifests');
 
 with expected(oid,authenticated_exec) as (select x.oid,
- n.nspname='public' or (n.nspname='private' and p.proname like 'read_%')
+ n.nspname='public' or (n.nspname='private' and p.proname like 'read_%' and p.proname<>'read_customer_directory')
  from unnest(array[
  'private.check_credit_allocation_commit()'::regprocedure,
  'private.credit_delinquency_state(uuid,uuid,date)'::regprocedure,
@@ -366,16 +480,25 @@ with expected(oid,authenticated_exec) as (select x.oid,
  'private.check_repayment_operation_commit()'::regprocedure,
  'public.create_sale(jsonb)'::regprocedure,
  'public.get_credit_repayment_detail(uuid,uuid)'::regprocedure,
+ 'public.stock_count_submit(jsonb)'::regprocedure,
+ 'public.stock_reconciliation_decide(jsonb)'::regprocedure,
+ 'public.get_stock_count_result(uuid,uuid)'::regprocedure,
+ 'public.get_stock_count_submit_status(uuid,uuid)'::regprocedure,
+ 'public.list_stock_reconciliation(uuid)'::regprocedure,
+ 'public.get_stock_reconciliation_status(uuid,uuid)'::regprocedure,
  'public.get_customer_credit_position(uuid,uuid)'::regprocedure,
  'public.list_customer_credit_obligations(uuid,uuid,text,integer,text)'::regprocedure,
  'public.list_customer_credit_repayments(uuid,uuid,integer,text)'::regprocedure,
  'public.record_credit_repayment(jsonb)'::regprocedure,
  'public.record_legacy_credit_balance(uuid,uuid,uuid,text,text,text)'::regprocedure,
+ 'public.reserve_credit_sale_operation(uuid,uuid,text,integer)'::regprocedure,
+ 'public.resolve_credit_sale(uuid,uuid)'::regprocedure,
  'public.register_customer(uuid,uuid,text,text,text,text,boolean)'::regprocedure,
  'public.reveal_customer_id_number(uuid,uuid,text)'::regprocedure,
  'public.revise_customer(uuid,uuid,text,text,text,text,boolean)'::regprocedure,
  'public.set_credit_policy(uuid,uuid,text)'::regprocedure,
  'public.set_customer_credit_limit(uuid,uuid,uuid,text)'::regprocedure,
+ 'public.search_worker_credit_customers(uuid,text)'::regprocedure,
  'public.worker_sync_snapshot(uuid,uuid[],uuid[],uuid[])'::regprocedure
  ,'public.authorize_revoked_local_recovery(uuid,uuid,uuid,uuid)'::regprocedure
  ]::oid[]) x(oid) join pg_proc p on p.oid=x.oid join pg_namespace n on n.oid=p.pronamespace)
@@ -386,6 +509,13 @@ select ok(not exists(select 1 from expected e join pg_proc p on p.oid=e.oid
   or has_function_privilege('authenticated',p.oid,'EXECUTE')<>e.authenticated_exec
   or exists(select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a where a.grantee=0 and a.privilege_type='EXECUTE')),
  'explicit SECURITY DEFINER manifest pins search_path, PUBLIC, anon, authenticated and service_role ACLs');
+
+select ok((select prosecdef and proconfig @> array['search_path=""']
+  and not has_function_privilege('anon',oid,'EXECUTE')
+  and not has_function_privilege('authenticated',oid,'EXECUTE')
+  and has_function_privilege('service_role',oid,'EXECUTE')
+  from pg_proc where oid='public.activate_stock_count_regime(uuid,uuid)'::regprocedure),
+  'stock-count activation is SECURITY DEFINER and service-role-only');
 
 select * from finish();
 rollback;

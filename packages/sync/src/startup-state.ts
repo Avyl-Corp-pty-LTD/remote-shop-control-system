@@ -16,6 +16,7 @@ export const STARTUP_STATES = [
 export type StartupState = (typeof STARTUP_STATES)[number];
 
 export const OFFLINE_AUTHORIZATION_LEASE_MS = 72 * 60 * 60 * 1000;
+export const OFFLINE_CLOCK_ROLLBACK_TOLERANCE_MS = 120_000;
 
 const transitions: Readonly<Record<StartupState, readonly StartupState[]>> = {
   BOOTING: ['AUTH_UNKNOWN', 'LOCAL_STATE_INCOMPATIBLE', 'FATAL_STARTUP_ERROR'],
@@ -152,7 +153,23 @@ export interface DeviceClockValue {
 export function hasClockRollback(record: DeviceClockValue | null, currentTime: number): boolean {
   if (!record) return false;
   const highWater = Date.parse(record.lastObservedAt);
-  return !Number.isFinite(currentTime) || !Number.isFinite(highWater) || currentTime < highWater;
+  return (
+    !Number.isFinite(currentTime) ||
+    !Number.isFinite(highWater) ||
+    currentTime < highWater - OFFLINE_CLOCK_ROLLBACK_TOLERANCE_MS
+  );
+}
+
+/** Continuous-runtime authority time. A tolerated rollback never moves time backwards. */
+export function effectiveOfflineAuthorityTime(
+  record: DeviceClockValue | null,
+  wallClock: number,
+): number | null {
+  if (!Number.isFinite(wallClock)) return null;
+  if (hasClockRollback(record, wallClock)) return null;
+  if (!record) return wallClock;
+  const highWater = Date.parse(record.lastObservedAt);
+  return Number.isFinite(highWater) ? Math.max(wallClock, highWater) : null;
 }
 
 /** Returns a monotonic next value; a lower wall clock leaves the old value unchanged. */

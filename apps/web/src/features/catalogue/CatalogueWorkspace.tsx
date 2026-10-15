@@ -2,11 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { formatCents, parseRandsToCents, validateProductName } from '@avyl/domain';
 import { useAccess } from '../../auth/useAccess';
 import { getSupabaseClient } from '../../data/remote/client';
-import {
-  localDatabase,
-  refreshCatalogueSnapshot,
-  type CatalogueProductProjection,
-} from '../../data/local/database';
+import { localDatabase, type CatalogueProductProjection } from '../../data/local/database';
 
 type Props = { owner: boolean };
 const emptyProduct = {
@@ -44,16 +40,14 @@ export function CatalogueWorkspace({ owner }: Props) {
       setLoading(false);
       return;
     }
+    let cachedRows: readonly CatalogueProductProjection[] = [];
     try {
-      const localRows = await localDatabase.catalogueProducts
-        .where('shopId')
-        .equals(shopId)
-        .toArray();
-      setRows(localRows);
+      cachedRows = await localDatabase.catalogueProducts.where('shopId').equals(shopId).toArray();
+      setRows(cachedRows);
     } catch {
       setRows([]);
     }
-    if (!online || clientState.kind !== 'ready') {
+    if (!owner || !online || clientState.kind !== 'ready') {
       setLoading(false);
       return;
     }
@@ -63,7 +57,8 @@ export function CatalogueWorkspace({ owner }: Props) {
         .select('*')
         .eq('shop_id', shopId);
       if (response.error) throw response.error;
-      const mapped: Omit<CatalogueProductProjection, 'fetchedAt'>[] = response.data.map((item) => {
+      const fetchedAt = new Date().toISOString();
+      const mapped: CatalogueProductProjection[] = response.data.map((item) => {
         if (
           !item.product_id ||
           !item.shop_id ||
@@ -89,17 +84,18 @@ export function CatalogueWorkspace({ owner }: Props) {
           priceCents: item.price_cents === null ? null : String(item.price_cents),
           priceEffectiveFrom: item.price_effective_from,
           updatedAt: item.updated_at,
+          fetchedAt,
         };
       });
-      await refreshCatalogueSnapshot(localDatabase, shopId, async () => mapped);
-      setRows(await localDatabase.catalogueProducts.where('shopId').equals(shopId).toArray());
+      setRows(mapped);
       setError(null);
     } catch (cause) {
+      setRows(cachedRows);
       setError(cause instanceof Error ? cause.message : 'Catalogue refresh failed.');
     } finally {
       setLoading(false);
     }
-  }, [shopId, online, clientState]);
+  }, [shopId, owner, online, clientState]);
   useEffect(() => {
     const timer = window.setTimeout(() => {
       void refresh();

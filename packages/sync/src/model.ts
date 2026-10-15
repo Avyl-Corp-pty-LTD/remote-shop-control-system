@@ -15,6 +15,11 @@ export interface OutboxRecord extends OperationEnvelopeV1 {
   readonly id: string;
   /** Local provenance only; deliberately excluded from the immutable server envelope. */
   readonly actorMembershipId?: string;
+  /**
+   * Local-only authority provenance. New rows require the verified binding timestamp;
+   * legacy rows preserve an unavailable value as null after the local upgrade.
+   */
+  readonly authorityVerifiedAt: string | null;
   deliveryState: DeliveryState;
   businessOutcome: BusinessOutcome;
   leaseOwner: string | null;
@@ -56,4 +61,6 @@ export interface SnapshotRecord {
   readonly payload: unknown;
   readonly fetchedAt: string;
   readonly operationIds?: readonly string[];
+  /** Explicit snapshot contract version; a record without it is a version 1 (legacy) snapshot. */
+  readonly contractVersion?: 1 | 2;
 }

@@ -1,132 +1,479 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { WorkerHomeData } from './worker-home-data';
 import WorkerHomePage from './WorkerHomePage';
-import OwnerHomePage from '../owner/OwnerHomePage';
 
 const mocks = vi.hoisted(() => ({
-  isOnline: true,
-  stale: false,
-  loading: false,
-  busy: false,
-  error: null as string | null,
-  currentSession: null as null | {
+  startupState: 'ONLINE_READY',
+  shopId: '10000000-0000-4000-8000-000000000001',
+  userId: '20000000-0000-4000-8000-000000000001',
+  session: null as null | {
     id: string;
     state: 'open' | 'active' | 'closing' | 'closed';
     businessDate: string;
   },
-  history: [] as { id: string; from_state: string | null; to_state: string; changed_at: string }[],
-  run: vi.fn(),
+  sessionLoading: false,
+  sessionStale: false,
+  homeData: null as WorkerHomeData | null,
+  dataRead: vi.fn(),
+  inspectSignOutWork: vi.fn(),
+  signOut: vi.fn(),
+  retry: vi.fn(),
+  syncing: false,
+  stockVisibility: 'VISIBLE_CONFIRMED_ACTIVE' as string,
+}));
+
+vi.mock('../../auth/useAccess', () => ({
+  useAccess: () => ({
+    access: {
+      kind: mocks.startupState === 'OFFLINE_READY' ? 'offline_unverified' : 'worker_ready',
+    },
+    startupState: mocks.startupState,
+    capabilities: { canCreateOfflineOperation: true, canViewOperationalProjection: true },
+    account: {
+      userId: mocks.userId,
+      shopId: mocks.shopId,
+      membershipId: 'membership',
+      role: 'worker',
+      deviceId: 'device',
+      shopName: 'Test Shop',
+      verifiedAt: '2026-10-10T08:00:00.000Z',
+    },
+    inspectSignOutWork: mocks.inspectSignOutWork,
+    signOut: mocks.signOut,
+    signOutError: null,
+    retry: mocks.retry,
+  }),
 }));
 
 vi.mock('../../features/sessions/useShopSession', () => ({
-  useShopSession: () => ({
-    role: 'worker',
-    isOnline: mocks.isOnline,
-    stale: mocks.stale,
-    loading: mocks.loading,
-    busy: mocks.busy,
-    error: mocks.error,
-    session: mocks.currentSession,
-    history: mocks.history,
-    run: mocks.run,
-  }),
+  useShopSession: (options: { includeClosed?: boolean }) => {
+    if (options.includeClosed !== true) throw new Error('Worker Home must read closed sessions.');
+    return {
+      session: mocks.session,
+      loading: mocks.sessionLoading,
+      stale: mocks.sessionStale,
+    };
+  },
 }));
-vi.mock('../../auth/useAccess', () => ({
-  useAccess: () => ({
-    access: { kind: 'worker_ready', membership: { shopId: 'test-shop', role: 'worker' } },
-    startupState: 'ONLINE_READY',
-    capabilities: {
-      canViewOperationalProjection: true,
-      canCreateOfflineOperation: true,
-      canSync: true,
-      canAccessOwnerOnlineRoutes: false,
-      canUseCachedWorkerShell: true,
-      requiresVerification: false,
-    },
-    account: {
-      userId: 'test-user',
-      shopId: 'test-shop',
-      membershipId: 'test-membership',
-      role: 'worker',
-      deviceId: 'test-device',
-      shopName: 'Test shop',
-      verifiedAt: '2026-10-05T07:00:00.000Z',
-    },
-  }),
+vi.mock('../../features/inventory/useWorkerStockVisibility', () => ({
+  useWorkerStockVisibility: () => ({ state: mocks.stockVisibility }),
 }));
 
-describe('session page controls', () => {
+vi.mock('../../data/local/database', () => ({ localDatabase: {} }));
+vi.mock('../../offline/sync-coordinator', () => ({ isSyncPassInFlight: () => mocks.syncing }));
+vi.mock('./worker-home-data', () => ({
+  readWorkerHomeData: (...args: unknown[]) => {
+    mocks.dataRead(...args);
+    return mocks.homeData ? Promise.resolve(mocks.homeData) : Promise.resolve(null);
+  },
+}));
+
+const shopId = '10000000-0000-4000-8000-000000000001';
+const sessionId = '30000000-0000-4000-8000-000000000001';
+const inspection = {
+  status: 'CLEAR',
+  inspectionAvailable: true,
+  unresolvedCount: 0,
+  pendingSyncCount: 0,
+  recoveryOrAttentionCount: 0,
+} as const;
+
+function operationalData(overrides: Partial<WorkerHomeData> = {}): WorkerHomeData {
+  return {
+    projectionAvailable: true,
+    cash: {
+      sessionId,
+      projectedCurrentCashCents: '12345',
+      currentUnresolvedCashCents: '0',
+      historicalUnresolvedCashCents: '0',
+    },
+    unfinishedExpenseDrafts: 0,
+    stock: { available: true, tracked: 2, outOfStock: 1 },
+    work: inspection,
+    savedItems: [],
+    ...overrides,
+  } as WorkerHomeData;
+}
+
+function renderWorkerHome() {
+  return render(
+    <MemoryRouter>
+      <WorkerHomePage />
+    </MemoryRouter>,
+  );
+}
+
+describe('Worker operational Home', () => {
   beforeEach(() => {
-    mocks.isOnline = true;
-    mocks.stale = false;
-    mocks.loading = false;
-    mocks.busy = false;
-    mocks.error = null;
-    mocks.currentSession = null;
-    mocks.history = [];
-    mocks.run.mockReset();
+    mocks.startupState = 'ONLINE_READY';
+    mocks.shopId = shopId;
+    mocks.userId = '20000000-0000-4000-8000-000000000001';
+    mocks.session = null;
+    mocks.sessionLoading = false;
+    mocks.sessionStale = false;
+    mocks.homeData = operationalData();
+    mocks.dataRead.mockReset();
+    mocks.inspectSignOutWork.mockReset().mockResolvedValue(inspection);
+    mocks.signOut.mockReset().mockResolvedValue(undefined);
+    mocks.retry.mockReset();
+    mocks.syncing = false;
+    mocks.stockVisibility = 'VISIBLE_CONFIRMED_ACTIVE';
   });
   afterEach(cleanup);
 
-  it('offers opening only after the authoritative no-session query has resolved', () => {
-    mocks.loading = true;
-    render(<WorkerHomePage />);
-    expect(screen.getByRole('button', { name: 'Open shop' })).toBeDisabled();
-    cleanup();
-    mocks.loading = false;
-    render(<WorkerHomePage />);
-    expect(screen.getByRole('button', { name: 'Open shop' })).toBeEnabled();
+  it('renders a Worker shell with Home, unavailable New sale, and Account navigation', async () => {
+    renderWorkerHome();
+    expect(screen.getByRole('heading', { name: 'Today at Test Shop' })).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Worker navigation' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('button', { name: 'Account' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'New sale' }).length).toBe(2);
+    expect(
+      screen
+        .getAllByRole('button', { name: 'New sale' })
+        .every((button) => button.hasAttribute('disabled')),
+    ).toBe(true);
+    expect(
+      screen.queryByRole('link', { name: /catalogue|prices|users|recovery|analytics/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /catalogue/i })).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(mocks.dataRead).toHaveBeenCalledWith(
+        {},
+        shopId,
+        mocks.inspectSignOutWork,
+        mocks.userId,
+      ),
+    );
+  });
+
+  it('shows a minimal plain-language list of the current Worker saved items', async () => {
+    mocks.homeData = operationalData({
+      savedItems: [
+        {
+          createdAt: '2026-10-14T08:00:00.000Z',
+          type: 'Sale',
+          totalCents: '1200',
+          state: 'Saved. Waiting to send.',
+        },
+      ],
+    });
+    renderWorkerHome();
+    expect(await screen.findByRole('heading', { name: 'Your saved items' })).toBeInTheDocument();
+    expect(screen.getByText('Sale')).toBeInTheDocument();
+    expect(screen.getByText('R12.00')).toBeInTheDocument();
+    expect(screen.getByText('Saved. Waiting to send.')).toBeInTheDocument();
+  });
+
+  it('maps ACTIVE to Shop open and enables the real sale flow after local data is ready', async () => {
+    mocks.session = { id: sessionId, state: 'active', businessDate: '2026-10-10' };
+    renderWorkerHome();
+    expect(screen.getAllByText('Shop open').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Online').length).toBeGreaterThan(0);
+    expect(await screen.findByText('R123.45')).toBeInTheDocument();
+    expect(screen.getByText('out of stock')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getAllByRole('link', { name: 'New sale' })).toHaveLength(2);
+      expect(
+        screen
+          .getAllByRole('link', { name: 'New sale' })
+          .every((link) => link.getAttribute('href') === '/worker/sale'),
+      ).toBe(true);
+    });
+  });
+
+  it('hides cached out-of-stock aggregate when stock visibility is unconfirmed', async () => {
+    mocks.stockVisibility = 'HIDDEN_UNCONFIRMED';
+    mocks.session = { id: sessionId, state: 'active', businessDate: '2026-10-10' };
+    renderWorkerHome();
+    await screen.findByText('R123.45');
+    expect(screen.queryByText('out of stock')).not.toBeInTheDocument();
   });
 
   it.each([
-    ['open', 'Start trading', 'activate'],
-    ['active', 'Begin closing', 'begin_closing'],
-    ['closing', 'Resume trading', 'resume'],
-  ] as const)('offers the correct action in %s', (state, label, action) => {
-    mocks.currentSession = { id: 's1', state, businessDate: '2026-10-05' };
-    render(<WorkerHomePage />);
-    fireEvent.click(screen.getByRole('button', { name: label }));
-    expect(mocks.run).toHaveBeenCalledWith(action);
+    ['open', 'Shop preparing to open'],
+    ['closing', 'Closing in progress'],
+    ['closed', 'Shop closed'],
+  ] as const)('uses Worker wording for %s session state', async (state, label) => {
+    mocks.session = { id: sessionId, state, businessDate: '2026-10-10' };
+    renderWorkerHome();
+    expect(screen.getAllByText(label).length).toBeGreaterThan(0);
+    expect(screen.queryByText(`State: ${state}`)).not.toBeInTheDocument();
+    expect(screen.queryByText(state.toUpperCase())).not.toBeInTheDocument();
+    expect(
+      screen
+        .getAllByRole('button', { name: 'New sale' })
+        .every((button) => button.hasAttribute('disabled')),
+    ).toBe(true);
     if (state === 'closing') {
-      fireEvent.click(screen.getByRole('button', { name: 'Close shop' }));
-      expect(mocks.run).toHaveBeenLastCalledWith('close');
+      expect(screen.getAllByText('Sales are paused while the shop is closing.')).toHaveLength(2);
+      expect(document.body.textContent).not.toMatch(
+        /ask the Owner|Owner approval|required to reopen/i,
+      );
+      expect(await screen.findByText('Hidden while closing')).toBeInTheDocument();
+      expect(
+        screen.getByText('Expected cash stays hidden while the shop is closing.'),
+      ).toBeInTheDocument();
+      expect(screen.queryByText('R123.45')).not.toBeInTheDocument();
+      expect(screen.queryByText('Expected cash for the current session')).not.toBeInTheDocument();
+    }
+    if (state === 'closed') {
+      expect(screen.queryByText('R123.45')).not.toBeInTheDocument();
+      expect(screen.queryByText('Expected cash for the current session')).not.toBeInTheDocument();
+      expect(await screen.findByText('Available while the shop is trading.')).toBeInTheDocument();
     }
   });
 
-  it('does not offer a mutation for a closed session and offers a fresh open after close', () => {
-    mocks.currentSession = { id: 'closed', state: 'closed', businessDate: '2026-10-05' };
-    const closed = render(<WorkerHomePage />);
-    expect(screen.queryByRole('button', { name: 'Close shop' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Start trading' })).not.toBeInTheDocument();
-    expect(mocks.run).not.toHaveBeenCalled();
-    closed.unmount();
-    mocks.currentSession = null;
-    render(<WorkerHomePage />);
-    expect(screen.getByRole('button', { name: 'Open shop' })).toBeEnabled();
+  it('shows a calm offline-ready state without using navigator.onLine or disabling Home', async () => {
+    mocks.startupState = 'OFFLINE_READY';
+    mocks.session = { id: sessionId, state: 'active', businessDate: '2026-10-10' };
+    renderWorkerHome();
+    expect(screen.getAllByText('Offline ready').length).toBeGreaterThan(0);
+    expect(screen.getByText('Saved work will sync when the internet returns.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Home' })).toBeEnabled();
+    await waitFor(() => {
+      expect(screen.getAllByRole('link', { name: 'New sale' })).toHaveLength(2);
+    });
+    expect(await screen.findByText('R123.45')).toBeInTheDocument();
   });
 
-  it('shows stale/offline status and disables controls', () => {
-    mocks.isOnline = false;
-    mocks.stale = true;
-    mocks.currentSession = { id: 's1', state: 'active', businessDate: '2026-10-05' };
-    render(<WorkerHomePage />);
+  it('does not call an unavailable session closed or offer a sale', async () => {
+    mocks.session = null;
+    mocks.sessionStale = true;
+    renderWorkerHome();
+    expect(screen.getAllByText('Shop status unavailable').length).toBeGreaterThan(0);
     expect(
-      screen.getByText('Offline. Showing last known session state; actions are disabled.'),
+      screen.getAllByText('Check the shop status before entering a sale.').length,
+    ).toBeGreaterThan(0);
+    expect(await screen.findByText('Shop status must be checked first.')).toBeInTheDocument();
+    expect(
+      screen
+        .getAllByRole('button', { name: 'New sale' })
+        .every((button) => button.hasAttribute('disabled')),
+    ).toBe(true);
+  });
+
+  it('keeps pending sync separate from Owner review and never renders private details', async () => {
+    const privateNote = 'WORKER PRIVATE NOTE SHOULD NOT APPEAR';
+    mocks.homeData = operationalData({
+      work: {
+        status: 'LOCAL_RECOVERY_OR_ATTENTION',
+        inspectionAvailable: true,
+        unresolvedCount: 3,
+        pendingSyncCount: 2,
+        recoveryOrAttentionCount: 1,
+      },
+    });
+    renderWorkerHome();
+    expect(await screen.findByText('2 items waiting to sync.')).toBeInTheDocument();
+    expect(screen.getByText('1 item needs review. Do not enter them again.')).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(
+      /LOCAL_RECOVERY|NEEDS_ATTENTION|outbox|leaseOwner|attemptCount|PostgREST|RPC/,
+    );
+    expect(document.body.textContent).not.toContain(privateNote);
+  });
+
+  it('drops the prior actor summary when the authenticated actor changes in the same shop', async () => {
+    mocks.homeData = operationalData({
+      work: {
+        status: 'LOCAL_RECOVERY_OR_ATTENTION',
+        inspectionAvailable: true,
+        unresolvedCount: 1,
+        pendingSyncCount: 0,
+        recoveryOrAttentionCount: 1,
+      },
+    });
+    const view = renderWorkerHome();
+    expect(
+      await screen.findByText('1 item needs review. Do not enter them again.'),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Begin closing' })).toBeDisabled();
+
+    mocks.userId = '20000000-0000-4000-8000-000000000002';
+    mocks.homeData = operationalData();
+    view.rerender(
+      <MemoryRouter>
+        <WorkerHomePage />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => expect(screen.getByText('No items need review.')).toBeInTheDocument());
+    expect(screen.getByRole('heading', { name: 'All clear' })).toBeInTheDocument();
+    expect(
+      screen.queryByText('1 item needs review. Do not enter them again.'),
+    ).not.toBeInTheDocument();
   });
 
-  it('surfaces a transition failure', () => {
-    mocks.error = 'The session changed. Refresh and try again.';
-    render(<WorkerHomePage />);
-    expect(screen.getByRole('alert')).toHaveTextContent('The session changed');
+  it('shows actual sync activity without a fabricated progress amount', () => {
+    mocks.syncing = true;
+    renderWorkerHome();
+    expect(screen.getByText('Syncing saved work')).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/\d+%/);
   });
 
-  it('keeps the Owner session experience read-only', () => {
-    mocks.currentSession = { id: 's1', state: 'active', businessDate: '2026-10-05' };
-    render(<OwnerHomePage />);
-    expect(screen.getByText(/State:/)).toHaveTextContent('active');
-    expect(screen.queryByRole('button', { name: 'Close shop' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Begin closing' })).not.toBeInTheDocument();
+  it('keeps cash and stock unavailable when their canonical projection is missing', async () => {
+    mocks.homeData = operationalData({
+      cash: {
+        sessionId: null,
+        projectedCurrentCashCents: null,
+        currentUnresolvedCashCents: '0',
+        historicalUnresolvedCashCents: '0',
+      },
+      stock: { available: false, tracked: 2, outOfStock: 0 },
+    });
+    mocks.session = { id: sessionId, state: 'active', businessDate: '2026-10-10' };
+    renderWorkerHome();
+    expect(await screen.findByText('Cash total is not available yet.')).toBeInTheDocument();
+    expect(screen.getByText('Stock information is not ready yet.')).toBeInTheDocument();
+  });
+
+  it('uses a deliberate sign-out dialog and preserves the option to stay', async () => {
+    mocks.inspectSignOutWork.mockResolvedValueOnce({
+      status: 'PENDING_SYNC',
+      inspectionAvailable: true,
+      unresolvedCount: 2,
+      pendingSyncCount: 2,
+      recoveryOrAttentionCount: 0,
+    });
+    renderWorkerHome();
+    fireEvent.click(screen.getByRole('button', { name: 'Account' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByText(/Some work is still waiting to sync \(2\)/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Stay signed in' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(mocks.signOut).not.toHaveBeenCalled();
+  });
+
+  it('warns before sign-out when saved work needs Owner review and then allows sign-out', async () => {
+    mocks.inspectSignOutWork.mockResolvedValueOnce({
+      status: 'LOCAL_RECOVERY_OR_ATTENTION',
+      inspectionAvailable: true,
+      unresolvedCount: 1,
+      pendingSyncCount: 0,
+      recoveryOrAttentionCount: 1,
+    });
+    renderWorkerHome();
+    fireEvent.click(screen.getByRole('button', { name: 'Account' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    expect(await screen.findByText(/Some work needs Owner review \(1\)/)).toBeInTheDocument();
+    expect(screen.queryByText(/local recovery|bound to this account/i)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out anyway' }));
+    await waitFor(() => expect(mocks.signOut).toHaveBeenCalledOnce());
+  });
+
+  it('signs out directly when inspection is clear and available', async () => {
+    renderWorkerHome();
+    fireEvent.click(screen.getByRole('button', { name: 'Account' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    await waitFor(() => expect(mocks.signOut).toHaveBeenCalledOnce());
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  describe('Sprint 11.3 expense entry and unresolved cash', () => {
+    it('enables Record expense only while the shop is open and local data is ready', async () => {
+      mocks.session = { id: sessionId, state: 'active', businessDate: '2026-10-10' };
+      renderWorkerHome();
+      await screen.findByText('R123.45');
+      const links = screen.getAllByRole('link', { name: /Record expense/ });
+      expect(links.length).toBe(2);
+      for (const link of links) expect(link).toHaveAttribute('href', '/worker/expense');
+    });
+
+    it.each([
+      ['closing', 'Expenses are paused while the shop is closing.'],
+      ['closed', 'The shop must be open before an expense can be recorded.'],
+    ] as const)('keeps Record expense disabled while the shop is %s', async (state, copy) => {
+      mocks.session = { id: sessionId, state, businessDate: '2026-10-10' };
+      renderWorkerHome();
+      await waitFor(() => expect(mocks.dataRead).toHaveBeenCalled());
+      expect(screen.queryByRole('link', { name: /Record expense/ })).not.toBeInTheDocument();
+      expect(screen.getAllByText(copy).length).toBeGreaterThan(0);
+      const buttons = screen.getAllByRole('button', { name: 'Record expense' });
+      expect(buttons.every((button) => button.hasAttribute('disabled'))).toBe(true);
+    });
+
+    it('shows a visible historical unresolved warning with only an aggregate amount', async () => {
+      mocks.session = { id: sessionId, state: 'active', businessDate: '2026-10-10' };
+      mocks.homeData = operationalData({
+        cash: {
+          sessionId,
+          projectedCurrentCashCents: '12345',
+          currentUnresolvedCashCents: '0',
+          historicalUnresolvedCashCents: '-35000',
+        },
+      });
+      renderWorkerHome();
+      expect(
+        await screen.findByText('Previous cash still needs Owner review.'),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(/R350\.00\s+from an earlier shop day is still unresolved\./),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Cash needs Owner review' })).toBeInTheDocument();
+      expect(document.body.textContent).not.toMatch(/Transport|Supplies|description|actor/i);
+    });
+
+    it('explains current-session unresolved cash and that expected cash includes it', async () => {
+      mocks.session = { id: sessionId, state: 'active', businessDate: '2026-10-10' };
+      mocks.homeData = operationalData({
+        cash: {
+          sessionId,
+          projectedCurrentCashCents: '12345',
+          currentUnresolvedCashCents: '-500',
+          historicalUnresolvedCashCents: '0',
+        },
+      });
+      renderWorkerHome();
+      expect(
+        await screen.findByText(
+          /Some cash from today needs Owner review\. Expected cash includes R5\.00\./,
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByText('Previous cash still needs Owner review.')).not.toBeInTheDocument();
+    });
+
+    it('shows no cash review card when nothing is unresolved', async () => {
+      mocks.session = { id: sessionId, state: 'active', businessDate: '2026-10-10' };
+      renderWorkerHome();
+      await screen.findByText('R123.45');
+      expect(
+        screen.queryByRole('heading', { name: 'Cash needs Owner review' }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("surfaces this Worker's unfinished expense drafts as not saved", async () => {
+      mocks.session = { id: sessionId, state: 'active', businessDate: '2026-10-10' };
+      mocks.homeData = operationalData({ unfinishedExpenseDrafts: 1 });
+      renderWorkerHome();
+      expect(
+        await screen.findByText(
+          /You have 1 unfinished expense\. Not saved yet — do not take cash for it\./,
+        ),
+      ).toBeInTheDocument();
+      expect(
+        screen.getAllByRole('link', { name: /Review expense|Record expense/ }).length,
+      ).toBeGreaterThan(0);
+    });
+
+    it('warns before sign-out when an expense draft is not saved yet', async () => {
+      mocks.inspectSignOutWork.mockResolvedValueOnce({
+        status: 'UNSAVED_DRAFT',
+        inspectionAvailable: true,
+        unresolvedCount: 0,
+        pendingSyncCount: 0,
+        recoveryOrAttentionCount: 0,
+        unsavedDraftCount: 1,
+      });
+      renderWorkerHome();
+      fireEvent.click(screen.getByRole('button', { name: 'Account' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+      expect(
+        await screen.findByText(/An expense is not saved yet\. Do not take cash/),
+      ).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Stay signed in' }));
+      expect(mocks.signOut).not.toHaveBeenCalled();
+    });
   });
 });

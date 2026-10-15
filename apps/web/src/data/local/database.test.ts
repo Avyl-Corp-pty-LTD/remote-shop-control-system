@@ -22,15 +22,20 @@ import {
   persistResult as persistResultWithFence,
   putSnapshot,
   recoverExpiredLeases,
+  reserveOnlineOperationSequence,
 } from './outbox-repository';
 import type { EnqueueInput } from './outbox-repository';
 import { LOCAL_DATABASE_VERSION, ShopLocalDatabase } from './database';
-import { noteLiveAuthIdentity, setCurrentAuthContext } from './auth-context';
+import { beginDurableLogout, noteLiveAuthIdentity } from './auth-context';
 import { AppUpdateRequiredError, StorageUnavailableError } from './storage-errors';
+import { resetRuntimeOfflineCreationForTests } from './runtime-authority';
+import { resetRuntimeClockForTests } from './runtime-clock';
 import {
   enqueueAtTestTime,
   enqueueAuthorizedTestOperation,
+  setTestAuthIdentity,
   persistClaimedResultForTest,
+  seedInitializedPhysicalStockForTest,
 } from '../../test/support/enqueue';
 
 const enqueueOperation = (
@@ -100,7 +105,250 @@ describe('local database foundation', () => {
       'deviceClock',
       'authContexts',
       'deviceLaneMetadata',
+      'creditRecoveryClaims',
+      'pendingCreditFences',
+      'expenseAttempts',
+      'inventoryOperationAttempts',
+      'inventoryAttemptRecoveryIndex',
+      'stockCountDrafts',
     ]);
+  });
+
+  it('upgrades v14 outbox provenance to unavailable without inferring a historical authority timestamp', async () => {
+    const legacy = new Dexie(db.name);
+    legacy.version(14).stores({
+      outbox:
+        'id, updatedAt, shopId, actorId, deviceId, localSequence, deliveryState, businessOutcome, &[shopId+operationId], &[shopId+deviceId+localSequence], [shopId+actorId+deliveryState]',
+      accountBindings: 'id',
+    });
+    const row = {
+      id: 'A1100000-0000-4000-8000-000000000001:C1100000-0000-4000-8000-000000000001',
+      envelopeVersion: 1,
+      operationId: 'C1100000-0000-4000-8000-000000000001',
+      operationType: 'worker_expense.create',
+      payloadVersion: 1,
+      shopId: 'A1100000-0000-4000-8000-000000000001',
+      actorId: 'B1100000-0000-4000-8000-000000000001',
+      deviceId: 'D1100000-0000-4000-8000-000000000001',
+      localSequence: 19,
+      shopSessionId: 'E1100000-0000-4000-8000-000000000001',
+      clientCreatedAt: '2025-01-02T03:04:05.000Z',
+      timezone: 'Africa/Johannesburg',
+      dependencyIds: [],
+      payload: { amountCents: '500', categoryCode: 'supplies' },
+      actorMembershipId: 'F1100000-0000-4000-8000-000000000001',
+      deliveryState: 'QUEUED',
+      businessOutcome: 'NONE',
+      leaseOwner: null,
+      leaseExpiresAt: null,
+      attemptCount: 0,
+      nextRetryAt: null,
+      lastAttemptAt: null,
+      lastTransportClass: null,
+      lastTransportMessageCode: null,
+      createdAt: '2025-01-02T03:04:06.000Z',
+    };
+    await legacy.open();
+    await legacy.table('outbox').put(row);
+    await legacy.table('accountBindings').put({
+      id: 'current',
+      verifiedAt: '2026-10-14T08:00:00.000Z',
+    });
+    legacy.close();
+
+    await db.open();
+    expect(db.verno).toBe(LOCAL_DATABASE_VERSION);
+    expect(await db.outbox.get(row.id)).toMatchObject({
+      ...row,
+      authorityVerifiedAt: null,
+    });
+    expect(await db.accountBindings.get('current')).toMatchObject({
+      verifiedAt: '2026-10-14T08:00:00.000Z',
+    });
+    expect(await db.outbox.get(row.id)).toMatchObject({
+      actorId: row.actorId,
+      actorMembershipId: row.actorMembershipId,
+      deviceId: row.deviceId,
+      shopId: row.shopId,
+      shopSessionId: row.shopSessionId,
+      localSequence: row.localSequence,
+      operationId: row.operationId,
+      clientCreatedAt: row.clientCreatedAt,
+      createdAt: row.createdAt,
+    });
+  });
+
+  it('upgrades v9 to v10 without losing operational state or the primary recovery claim', async () => {
+    const shop = 'A7000000-0000-4000-8000-000000000001';
+    const actor = 'B7000000-0000-4000-8000-000000000001';
+    const operation = 'C7000000-0000-4000-8000-000000000001';
+    const v9 = new Dexie(db.name);
+    v9.version(9).stores({
+      referenceSnapshots: 'id, shopId, updatedAt',
+      sessions: 'id, shopId, state, businessDate, updatedAt, serverSyncedAt',
+      outbox:
+        'id, updatedAt, shopId, actorId, deviceId, localSequence, deliveryState, businessOutcome, &[shopId+operationId], &[shopId+deviceId+localSequence], [shopId+actorId+deliveryState]',
+      acknowledgements: 'id, shopId, operationId, updatedAt',
+      syncMetadata: 'id, shopId, updatedAt',
+      stockProjectionState: 'id, shopId, updatedAt',
+      cashProjectionState: 'id, shopId, updatedAt',
+      customerReferences: 'id, shopId, updatedAt',
+      catalogueProducts: 'id, shopId, isActive, name',
+      deviceStates: 'id, &[shopId+deviceId]',
+      dependencies:
+        'id, shopId, operationId, dependsOnOperationId, &[shopId+operationId+dependsOnOperationId], [shopId+operationId], [shopId+dependsOnOperationId]',
+      operationResults: 'id, shopId, operationId, businessOutcome, &[shopId+operationId]',
+      snapshots: 'id, shopId, resourceType, fetchedAt, &[shopId+resourceType+id]',
+      accountBindings: 'id, userId, shopId, membershipId, deviceId, status',
+      deviceClock: 'id, deviceId',
+      authContexts: 'id, userId, status, generation',
+      deviceLaneMetadata:
+        'id, shopId, deviceId, actorId, actorMembershipId, localSequence, deliveryState, &[shopId+deviceId+localSequence]',
+      creditRecoveryClaims: 'id, shopId, actorId, updatedAt',
+    });
+    await v9.open();
+    await v9.table('outbox').put({
+      id: 'v9-outbox',
+      shopId: shop,
+      actorId: actor,
+      operationId: operation,
+      deviceId: 'D7000000-0000-4000-8000-000000000001',
+      localSequence: 41,
+      deliveryState: 'LEASED',
+      leaseOwner: 'v9-lease',
+      updatedAt: new Date().toISOString(),
+    });
+    await v9.table('sessions').put({ id: 'v9-session', shopId: shop, state: 'active' });
+    await v9.table('syncMetadata').put({
+      id: 'v9-sequence',
+      shopId: shop,
+      value: 42,
+      updatedAt: new Date().toISOString(),
+    });
+    await v9.table('deviceStates').put({
+      id: `${shop}:D7000000-0000-4000-8000-000000000001`,
+      shopId: shop,
+      deviceId: 'D7000000-0000-4000-8000-000000000001',
+      nextLocalSequence: 42,
+      createdAt: new Date().toISOString(),
+    });
+    await v9.table('creditRecoveryClaims').put({
+      id: `${shop}:${actor}`,
+      shopId: shop,
+      actorId: actor,
+      pointerKind: 'operation',
+      pointerId: operation,
+      updatedAt: new Date().toISOString(),
+    });
+    await v9.table('authContexts').put({
+      id: 'current',
+      schemaVersion: 1,
+      userId: null,
+      status: 'signed_out',
+      generation: 8,
+      operationalState: 'unready',
+    });
+    v9.close();
+
+    await db.open();
+    expect(db.verno).toBe(LOCAL_DATABASE_VERSION);
+    expect(await db.outbox.get('v9-outbox')).toMatchObject({ deliveryState: 'LEASED' });
+    expect(await db.sessions.get('v9-session')).toMatchObject({ state: 'active' });
+    expect(await db.syncMetadata.get('v9-sequence')).toMatchObject({ value: 42 });
+    expect(await db.deviceStates.get(`${shop}:D7000000-0000-4000-8000-000000000001`)).toMatchObject(
+      {
+        nextLocalSequence: 42,
+      },
+    );
+    expect(await db.creditRecoveryClaims.get(`${shop}:${actor}`)).toMatchObject({
+      pointerKind: 'operation',
+      pointerId: operation,
+    });
+    expect(await db.authContexts.get('current')).toMatchObject({
+      userId: null,
+      status: 'signed_out',
+      logoutIntent: 'complete',
+      signInAttempt: null,
+    });
+    expect(await db.pendingCreditFences.count()).toBe(0);
+  });
+
+  it('upgrades v10 to v11 additively, keeping every prior store and adding expenseAttempts', async () => {
+    const shop = 'A8000000-0000-4000-8000-000000000001';
+    const actor = 'B8000000-0000-4000-8000-000000000001';
+    const v10 = new Dexie(db.name);
+    v10.version(10).stores({
+      referenceSnapshots: 'id, shopId, updatedAt',
+      sessions: 'id, shopId, state, businessDate, updatedAt, serverSyncedAt',
+      outbox:
+        'id, updatedAt, shopId, actorId, deviceId, localSequence, deliveryState, businessOutcome, &[shopId+operationId], &[shopId+deviceId+localSequence], [shopId+actorId+deliveryState]',
+      acknowledgements: 'id, shopId, operationId, updatedAt',
+      syncMetadata: 'id, shopId, updatedAt',
+      stockProjectionState: 'id, shopId, updatedAt',
+      cashProjectionState: 'id, shopId, updatedAt',
+      customerReferences: 'id, shopId, updatedAt',
+      catalogueProducts: 'id, shopId, isActive, name',
+      deviceStates: 'id, &[shopId+deviceId]',
+      dependencies:
+        'id, shopId, operationId, dependsOnOperationId, &[shopId+operationId+dependsOnOperationId], [shopId+operationId], [shopId+dependsOnOperationId]',
+      operationResults: 'id, shopId, operationId, businessOutcome, &[shopId+operationId]',
+      snapshots: 'id, shopId, resourceType, fetchedAt, &[shopId+resourceType+id]',
+      accountBindings: 'id, userId, shopId, membershipId, deviceId, status',
+      deviceClock: 'id, deviceId',
+      authContexts: 'id, userId, status, generation',
+      deviceLaneMetadata:
+        'id, shopId, deviceId, actorId, actorMembershipId, localSequence, deliveryState, &[shopId+deviceId+localSequence]',
+      creditRecoveryClaims: 'id, shopId, actorId, updatedAt',
+      pendingCreditFences:
+        'id, shopId, actorId, operationId, createdAt, [shopId+actorId], &[shopId+actorId+operationId]',
+    });
+    await v10.open();
+    await v10.table('outbox').put({
+      id: 'v10-outbox',
+      shopId: shop,
+      actorId: actor,
+      operationId: 'C8000000-0000-4000-8000-000000000001',
+      deviceId: 'D8000000-0000-4000-8000-000000000001',
+      localSequence: 7,
+      deliveryState: 'QUEUED',
+      updatedAt: new Date().toISOString(),
+    });
+    await v10.table('pendingCreditFences').put({
+      id: 'v10-fence',
+      shopId: shop,
+      actorId: actor,
+      operationId: 'C8000000-0000-4000-8000-000000000002',
+      createdAt: new Date().toISOString(),
+    });
+    v10.close();
+
+    await db.open();
+    expect(db.verno).toBe(LOCAL_DATABASE_VERSION);
+    expect(await db.outbox.get('v10-outbox')).toMatchObject({ deliveryState: 'QUEUED' });
+    expect(await db.pendingCreditFences.get('v10-fence')).toMatchObject({ shopId: shop });
+    expect(await db.expenseAttempts.count()).toBe(0);
+    await db.expenseAttempts.add({
+      shopId: shop,
+      actorId: actor,
+      attemptId: 'E8000000-0000-4000-8000-000000000001',
+      createdUnderMembershipId: 'F8000000-0000-4000-8000-000000000001',
+      sessionId: 'A9000000-0000-4000-8000-000000000001',
+      operationId: 'C9000000-0000-4000-8000-000000000001',
+      expenseId: 'D9000000-0000-4000-8000-000000000001',
+      categoryCode: 'supplies',
+      description: 'Supplies',
+      amountCents: '500',
+      paymentSource: 'till_cash',
+      state: 'PREPARED',
+      createdAt: new Date().toISOString(),
+      queuedAt: null,
+    });
+    expect(
+      await db.expenseAttempts
+        .where('[shopId+actorId+state]')
+        .equals([shop, actor, 'PREPARED'])
+        .count(),
+    ).toBe(1);
   });
 
   it('closes an outdated connection, preserves rows, and fails operational writes closed', async () => {
@@ -128,39 +376,90 @@ describe('local database foundation', () => {
     upgraded.close();
   });
 
-  it('replaces only the fetched shop snapshot atomically and preserves rows after failed refresh', async () => {
-    const { refreshCatalogueSnapshot } = await import('./database');
-    await db.open();
-    const row = {
-      id: 'p1',
-      shopId: 'shop-a',
-      name: 'Variable service',
-      kind: 'digital_service' as const,
-      unitCode: 'each',
-      unitMaxDecimals: 0,
-      pricingMode: 'entered_at_sale' as const,
-      isActive: true,
-      priceId: null,
-      priceCents: null,
-      priceEffectiveFrom: null,
-      updatedAt: '2026-10-01T00:00:00Z',
-    };
-    await refreshCatalogueSnapshot(db, 'shop-a', async () => [row], '2026-10-02T00:00:00Z');
-    await db.catalogueProducts.put({ ...row, id: 'p-other', shopId: 'shop-b', fetchedAt: 'old' });
-    expect(await db.catalogueProducts.get('p1')).toMatchObject({
-      priceCents: null,
-      priceId: null,
-      fetchedAt: '2026-10-02T00:00:00Z',
+  it('upgrades v11 to v12 additively: legacy projections read as contract v1, new attempt stores work', async () => {
+    const shop = 'A8100000-0000-4000-8000-000000000001';
+    const actor = 'B8100000-0000-4000-8000-000000000001';
+    const v11 = new Dexie(db.name);
+    v11.version(11).stores({
+      outbox:
+        'id, updatedAt, shopId, actorId, deviceId, localSequence, deliveryState, businessOutcome, &[shopId+operationId], &[shopId+deviceId+localSequence], [shopId+actorId+deliveryState]',
+      snapshots: 'id, shopId, resourceType, fetchedAt, &[shopId+resourceType+id]',
+      expenseAttempts: '[shopId+actorId+attemptId], [shopId+actorId+state], [shopId+operationId]',
     });
-    await expect(
-      refreshCatalogueSnapshot(db, 'shop-a', async () => {
-        throw new Error('offline');
-      }),
-    ).rejects.toThrow('offline');
-    expect(await db.catalogueProducts.get('p1')).toBeDefined();
-    await refreshCatalogueSnapshot(db, 'shop-a', async () => [], '2026-10-03T00:00:00Z');
-    expect(await db.catalogueProducts.get('p1')).toBeUndefined();
-    expect(await db.catalogueProducts.get('p-other')).toBeDefined();
+    await v11.open();
+    await v11.table('outbox').put({
+      id: 'v11-outbox',
+      shopId: shop,
+      actorId: actor,
+      operationId: 'C8100000-0000-4000-8000-000000000001',
+      deviceId: 'D8100000-0000-4000-8000-000000000001',
+      localSequence: 3,
+      deliveryState: 'QUEUED',
+      updatedAt: new Date().toISOString(),
+    });
+    await v11.table('snapshots').put({
+      id: `${shop}:worker_projection`,
+      shopId: shop,
+      resourceType: 'worker_projection',
+      payload: { legacy: true },
+      fetchedAt: new Date().toISOString(),
+    });
+    v11.close();
+
+    await db.open();
+    expect(db.verno).toBe(LOCAL_DATABASE_VERSION);
+    expect(await db.outbox.get('v11-outbox')).toMatchObject({
+      deliveryState: 'QUEUED',
+      localSequence: 3,
+    });
+    expect(await db.snapshots.get(`${shop}:worker_projection`)).toMatchObject({
+      contractVersion: 1,
+      payload: { legacy: true },
+    });
+    await db.inventoryOperationAttempts.add({
+      shopId: shop,
+      actorId: actor,
+      attemptId: 'E8100000-0000-4000-8000-000000000001',
+      operationId: 'C8100000-0000-4000-8000-000000000002',
+      operationType: 'purchase.receive',
+      payloadVersion: 1,
+      deviceId: 'D8100000-0000-4000-8000-000000000001',
+      localSequence: 4,
+      shopSessionId: 'A9100000-0000-4000-8000-000000000001',
+      membershipId: 'F8100000-0000-4000-8000-000000000001',
+      envelope: {},
+      state: 'PREPARED',
+      terminalOutcome: null,
+      resultCode: null,
+      createdAt: new Date().toISOString(),
+      submittedAt: null,
+      closedAt: null,
+    });
+    expect(
+      await db.inventoryOperationAttempts
+        .where('[shopId+actorId+state]')
+        .equals([shop, actor, 'PREPARED'])
+        .count(),
+    ).toBe(1);
+    await db.inventoryAttemptRecoveryIndex.add({
+      shopId: shop,
+      attemptId: 'E8100000-0000-4000-8000-000000000001',
+      operationId: 'C8100000-0000-4000-8000-000000000002',
+      operationType: 'purchase.receive',
+      originActorId: actor,
+      deviceId: 'D8100000-0000-4000-8000-000000000001',
+      state: 'PREPARED',
+      ownerState: 'open',
+      createdAt: new Date().toISOString(),
+      submittedAt: null,
+      safeStatusCode: null,
+    });
+    expect(
+      await db.inventoryAttemptRecoveryIndex
+        .where('[shopId+ownerState]')
+        .equals([shop, 'open'])
+        .count(),
+    ).toBe(1);
   });
 
   it('preserves pending data through the non-destructive upgrade', async () => {
@@ -256,6 +555,7 @@ describe('local database foundation', () => {
       updatedAt: '2026-01-01T00:00:00Z',
       fetchedAt: '2026-01-01T00:00:00Z',
     });
+    expect(await oldDb.table('referenceSnapshots').get('catalogue-snapshot-v4')).toBeDefined();
     oldDb.close();
 
     const upgraded = new ShopLocalDatabase(db.name);
@@ -263,6 +563,7 @@ describe('local database foundation', () => {
     expect(await upgraded.outbox.get('synthetic-pending-record')).toEqual({
       id: 'synthetic-pending-record',
       updatedAt: '2026-01-01T00:00:00Z',
+      authorityVerifiedAt: null,
     });
     expect(
       await upgraded.deviceStates.get(`${migratedShopId.toLowerCase()}:${deviceId.toLowerCase()}`),
@@ -271,6 +572,9 @@ describe('local database foundation', () => {
       deviceId: deviceId.toLowerCase(),
       nextLocalSequence: 42,
     });
+    expect(await upgraded.referenceSnapshots.get('catalogue-snapshot-v4')).toBeDefined();
+    expect(await upgraded.stockProjectionState.get('inventory-projection-v4')).toBeDefined();
+    expect(await upgraded.cashProjectionState.get('cash-projection-v4')).toBeDefined();
     const resumed = await enqueueOperation(
       upgraded,
       request({ shopId: migratedShopId, operationId: '55000000-0000-4000-8000-000000000094' }),
@@ -282,9 +586,9 @@ describe('local database foundation', () => {
     });
     expect(await upgraded.sessions.get('session-v4')).toBeDefined();
     expect(await upgraded.catalogueProducts.get('product-v4')).toBeDefined();
-    expect(await upgraded.referenceSnapshots.get('catalogue-snapshot-v4')).toBeDefined();
-    expect(await upgraded.stockProjectionState.get('inventory-projection-v4')).toBeDefined();
-    expect(await upgraded.cashProjectionState.get('cash-projection-v4')).toBeDefined();
+    expect(await upgraded.referenceSnapshots.get('catalogue-snapshot-v4')).toBeUndefined();
+    expect(await upgraded.stockProjectionState.get('inventory-projection-v4')).toBeUndefined();
+    expect(await upgraded.cashProjectionState.get('cash-projection-v4')).toBeUndefined();
     await upgraded.sessions.put({
       id: 's1',
       shopId: 'shop1',
@@ -338,6 +642,21 @@ describe('local database foundation', () => {
     catalogueProductKinds: { [ids.productId]: 'physical' as const },
     ...changes,
   });
+  const makeLegacyAuthorityUnavailable = async (row: { readonly id: string }) => {
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.backendDB().transaction('outbox', 'readwrite');
+      const store = transaction.objectStore('outbox');
+      const get = store.get(row.id);
+      get.onsuccess = () => {
+        store.put({ ...get.result, authorityVerifiedAt: null });
+      };
+      get.onerror = () => reject(get.error);
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () =>
+        reject(transaction.error ?? new Error('Legacy row write aborted.'));
+    });
+  };
   const letterIds = {
     shopId: 'A7000000-0000-4000-8000-000000000001',
     actorId: 'A6000000-0000-4000-8000-000000000001',
@@ -386,6 +705,40 @@ describe('local database foundation', () => {
     expect(await db.deviceStates.get(`${ids.shopId}:${row.deviceId}`)).toMatchObject({
       nextLocalSequence: 2,
     });
+  });
+
+  it('denies new offline work after runtime restart while preserving the old immutable operation', async () => {
+    const fixedNow = '2026-10-09T12:00:00.000Z';
+    const original = await enqueueOperation(db, request(), fixedNow);
+    await makeLegacyAuthorityUnavailable(original);
+    const context = await db.authContexts.get('current');
+    expect(context).toBeDefined();
+    resetRuntimeOfflineCreationForTests();
+    resetRuntimeClockForTests();
+    const authorization = {
+      state: 'OFFLINE_READY' as const,
+      capabilities: startupCapabilities('OFFLINE_READY', 'worker'),
+      userId: ids.actorId,
+      membershipId: ids.actorId,
+      deviceId: original.deviceId,
+      authGeneration: context!.generation,
+    };
+    await expect(
+      enqueueAtTestTime(
+        db,
+        { ...request({ operationId: '55000000-0000-4000-8000-000000000299' }), authorization },
+        fixedNow,
+      ),
+    ).rejects.toBeInstanceOf(OfflineEnqueueDeniedError);
+    expect(await db.outbox.get(original.id)).toMatchObject({
+      operationId: original.operationId,
+      actorId: ids.actorId,
+      shopSessionId: ids.sessionId,
+      localSequence: original.localSequence,
+      deliveryState: 'QUEUED',
+      authorityVerifiedAt: null,
+    });
+    expect(await db.outbox.count()).toBe(1);
   });
   it('does not allocate an offline operation when Web Locks are unavailable', async () => {
     const locks = Object.getOwnPropertyDescriptor(navigator, 'locks');
@@ -460,6 +813,35 @@ describe('local database foundation', () => {
       await hasUnresolvedOperations(db, ids.shopId, '56000000-0000-4000-8000-000000000002'),
     ).toBe(true);
     expect(await countUnresolvedOperations(db, otherShop.shopId, ids.actorId)).toBe(0);
+  });
+
+  it('reserves the shared online-only sequence without creating an outbox operation', async () => {
+    const first = await enqueueOperation(db, request());
+    const auth = (await db.authContexts.get('current'))!;
+    const reserved = await reserveOnlineOperationSequence({
+      db,
+      shopId: ids.shopId,
+      sessionId: ids.sessionId,
+      role: 'worker',
+      authorization: {
+        state: 'ONLINE_READY',
+        capabilities: startupCapabilities('ONLINE_READY', 'worker'),
+        userId: ids.actorId,
+        membershipId: first.actorMembershipId!,
+        deviceId: first.deviceId,
+        authGeneration: auth.generation,
+      },
+    });
+    expect(reserved).toBe(first.localSequence + 1);
+    expect(await db.outbox.count()).toBe(1);
+    expect(await db.deviceStates.get(`${ids.shopId}:${first.deviceId}`)).toMatchObject({
+      nextLocalSequence: reserved + 1,
+    });
+    const next = await enqueueOperation(
+      db,
+      request({ operationId: '55000000-0000-4000-8000-000000000205' }),
+    );
+    expect(next.localSequence).toBe(reserved + 1);
   });
   it('canonicalizes operation, shop, actor, session, and device UUID boundaries before enqueue', async () => {
     const lower = Object.fromEntries(
@@ -796,6 +1178,14 @@ describe('local database foundation', () => {
       'signed_url',
       'evidenceUrl',
       'evidence_blob',
+      'phone',
+      'email',
+      'address',
+      'privateAddress',
+      'accessInstructions',
+      'accessCode',
+      'credentials',
+      'password',
     ]) {
       await expect(
         putSnapshot(db, { ...base, payload: { nested: { [key]: 'sensitive-marker' } } }),
@@ -842,6 +1232,9 @@ describe('local database foundation', () => {
     await expect(
       putSnapshot(db, { ...base, payload: { operatorNote: 'Identity note 8001015009087' } }),
     ).rejects.toThrow('ID-like digit sequence');
+    await expect(
+      putSnapshot(db, { ...base, payload: { operatorNote: 'Contact worker@example.test' } }),
+    ).rejects.toThrow('Forbidden email address');
     const benign = await putSnapshot(db, {
       ...base,
       payload: {
@@ -932,7 +1325,7 @@ describe('local database foundation', () => {
         payload: {
           expenseId: '5e000000-0000-4000-8000-000000000001',
           categoryCode: 'supplies',
-          description: 'Cleaning supplies',
+          description: 'Supplies',
           amountCents: '500',
           paymentSource: 'till_cash',
         },
@@ -949,7 +1342,7 @@ describe('local database foundation', () => {
           payload: {
             expenseId: '5e000000-0000-4000-8000-000000000001',
             categoryCode: 'supplies',
-            description: 'Cleaning supplies',
+            description: 'Supplies',
             amountCents: '500',
             paymentSource: 'till_cash',
           },
@@ -1001,6 +1394,14 @@ describe('local database foundation', () => {
       'signed_url',
       'evidenceUrl',
       'evidence_blob',
+      'phone',
+      'email',
+      'address',
+      'privateAddress',
+      'accessInstructions',
+      'accessCode',
+      'credentials',
+      'password',
     ])
       await expect(
         enqueueOperation(db, request({ payload: { ...salePayload, nested: { [key]: 'marker' } } })),
@@ -1013,6 +1414,12 @@ describe('local database foundation', () => {
         }),
       ),
     ).rejects.toThrow('signed URL');
+    await expect(
+      enqueueOperation(
+        db,
+        request({ payload: { ...salePayload, note: 'Contact worker@example.test' } }),
+      ),
+    ).rejects.toThrow('Forbidden email address');
     for (const forbidden of ['id_number', 'identityCiphertext', 'blind_index', 'idImageUrl'])
       await expect(
         enqueueOperation(db, request({ payload: { ...salePayload, [forbidden]: 'marker' } })),
@@ -1057,7 +1464,7 @@ describe('local database foundation', () => {
       OfflineEnqueueDeniedError,
     );
     await db.accountBindings.update('current', { verifiedAt: now });
-    await db.deviceClock.update(initial.deviceId, { lastObservedAt: '2026-10-09T12:00:00.001Z' });
+    await db.deviceClock.update(initial.deviceId, { lastObservedAt: '2026-10-09T12:02:00.001Z' });
     await expect(tryQueue('55000000-0000-4000-8000-000000000103')).rejects.toBeInstanceOf(
       OfflineEnqueueDeniedError,
     );
@@ -1135,6 +1542,67 @@ describe('local database foundation', () => {
     expect(await db.outbox.count()).toBe(1);
   });
 
+  it('captures immutable authority verification provenance only from the active binding', async () => {
+    const fixedNow = '2026-10-09T12:00:00.000Z';
+    const row = await enqueueOperation(db, request(), fixedNow);
+    expect(row.authorityVerifiedAt).toBe(fixedNow);
+    await expect(
+      db.outbox.update(row.id, { authorityVerifiedAt: '2026-10-14T08:00:00.000Z' }),
+    ).rejects.toThrow('Queued operation semantic fields are immutable.');
+    expect((await db.outbox.get(row.id))?.authorityVerifiedAt).toBe(fixedNow);
+  });
+
+  it('refuses new offline work when the active binding has no authority verification timestamp', async () => {
+    const verifiedAt = '2026-10-09T12:00:00.000Z';
+    const prior = await enqueueOperation(db, request(), verifiedAt);
+    const context = (await db.authContexts.get('current'))!;
+    await db.accountBindings.update('current', { verifiedAt: null });
+    const authorization = {
+      state: 'OFFLINE_READY' as const,
+      capabilities: startupCapabilities('OFFLINE_READY', 'worker'),
+      userId: ids.actorId,
+      membershipId: ids.actorId,
+      deviceId: prior.deviceId,
+      authGeneration: context.generation,
+    };
+    await expect(
+      enqueueAtTestTime(
+        db,
+        {
+          ...request({ operationId: '55000000-0000-4000-8000-000000000298' }),
+          authorization,
+        },
+        verifiedAt,
+      ),
+    ).rejects.toBeInstanceOf(OfflineEnqueueDeniedError);
+    expect(await db.outbox.count()).toBe(1);
+  });
+
+  it('allows the original verified actor to deliver a legacy row whose authority timestamp is unavailable', async () => {
+    const verifiedAt = '2026-10-09T12:00:00.000Z';
+    const row = await enqueueOperation(db, request(), verifiedAt);
+    // Model a pre-capture persisted row below Dexie's application update hook.
+    // Normal application updates remain guarded by the immutability hook.
+    await makeLegacyAuthorityUnavailable(row);
+    const auth = (await db.authContexts.get('current'))!;
+    const result = await claimDeviceLaneHead(
+      db,
+      ids.shopId,
+      ids.actorId,
+      row.deviceId,
+      'legacy-delivery-attempt',
+      '2026-10-09T12:00:01.000Z',
+      30_000,
+      { expectedGeneration: auth.generation, membershipId: ids.actorId },
+    );
+    expect(result.kind).toBe('claimed');
+    if (result.kind === 'claimed') {
+      expect(result.operation.operationId).toBe(row.operationId);
+      expect(result.operation.actorId).toBe(ids.actorId);
+      expect(result.operation.authorityVerifiedAt).toBeNull();
+    }
+  });
+
   it('denies an enqueue racing with logout after persisted identity is invalidated', async () => {
     const fixedNow = '2026-10-09T12:00:00.000Z';
     const initial = await enqueueOperation(db, request(), fixedNow);
@@ -1149,7 +1617,7 @@ describe('local database foundation', () => {
 
     // This is the same durable first step as provider logout. A caller retaining
     // the previous READY object cannot enqueue after that transaction commits.
-    await setCurrentAuthContext(db, null, fixedNow);
+    await beginDurableLogout(db, fixedNow);
     await expect(
       repository({
         ...request({ operationId: '55000000-0000-4000-8000-000000000202' }),
@@ -1165,8 +1633,9 @@ describe('local database foundation', () => {
 
   it('denies a stale Actor A claim after persisted auth switches to Actor B', async () => {
     const row = await enqueueOperation(db, request());
+    const originalAuthorityVerifiedAt = row.authorityVerifiedAt;
     const generationA = (await db.authContexts.get('current'))!.generation;
-    await setCurrentAuthContext(db, '50000000-0000-4000-8000-000000000002', '2026-10-09T12:01:00Z');
+    await setTestAuthIdentity(db, '50000000-0000-4000-8000-000000000002', '2026-10-09T12:01:00Z');
     const claim = await claimDeviceLaneHead(
       db,
       ids.shopId,
@@ -1179,6 +1648,10 @@ describe('local database foundation', () => {
     );
     expect(claim).toMatchObject({ kind: 'unsupported' });
     expect(await db.outbox.get(row.id)).toMatchObject({
+      actorId: ids.actorId,
+      actorMembershipId: ids.actorId,
+      shopSessionId: ids.sessionId,
+      authorityVerifiedAt: originalAuthorityVerifiedAt,
       deliveryState: 'QUEUED',
       attemptCount: 0,
     });
@@ -1252,7 +1725,7 @@ describe('local database foundation', () => {
       row.shopId,
       row.actorId,
       row.deviceId,
-      'lease-attempt-5',
+      'lease-attempt-4',
       new Date(firstClaimAt + 60_000).toISOString(),
       60_000,
       {
@@ -1263,13 +1736,23 @@ describe('local database foundation', () => {
     expect(claimB.kind).toBe('claimed');
     if (claimB.kind !== 'claimed') return;
     expect(claimB.operation.attemptCount).toBe(5);
+    await expect(
+      persistResult(
+        db,
+        row.shopId,
+        row.actorId,
+        row.operationId,
+        terminalResponse(row.operationId, 'accepted', 'sale_recorded', true),
+        { leaseOwner: 'lease-attempt-4', attemptCount: claimA.operation.attemptCount },
+      ),
+    ).rejects.toBeInstanceOf(StaleLeaseWriteError);
     await persistResult(
       secondTab,
       row.shopId,
       row.actorId,
       row.operationId,
       terminalResponse(row.operationId, 'accepted', 'sale_recorded'),
-      { leaseOwner: 'lease-attempt-5', attemptCount: claimB.operation.attemptCount },
+      { leaseOwner: 'lease-attempt-4', attemptCount: claimB.operation.attemptCount },
     );
     await expect(
       persistResult(
@@ -1303,7 +1786,7 @@ describe('local database foundation', () => {
       deviceId: initial.deviceId,
     };
     const actorB = '56000000-0000-4000-8000-000000000002';
-    await setCurrentAuthContext(db, actorB, fixedNow);
+    await setTestAuthIdentity(db, actorB, fixedNow);
     await expect(
       enqueueAtTestTime(
         db,
@@ -1363,12 +1846,57 @@ describe('local database foundation', () => {
       updatedAt: '2026-10-09T12:00:00.000Z',
       fetchedAt: '2026-10-09T12:00:00.000Z',
     });
+    await seedInitializedPhysicalStockForTest(
+      db,
+      ids.shopId,
+      [ids.productId],
+      '2026-10-09T12:00:00.000Z',
+    );
     const row = await enqueueOperation(
       db,
       request({ catalogueProductKinds: { [ids.productId]: 'digital_service' } }),
     );
     expect(row.operationId).toBe(ids.operationId);
     expect(await db.outbox.count()).toBe(1);
+  });
+
+  it('does not let a new account or shop consume another shop catalogue authority', async () => {
+    const shopA = '56000000-0000-4000-8000-000000000011';
+    const shopB = '56000000-0000-4000-8000-000000000012';
+    const actorB = '56000000-0000-4000-8000-000000000013';
+    const sessionB = '56000000-0000-4000-8000-000000000014';
+    const fixedNow = '2026-10-09T12:00:00.000Z';
+    await db.catalogueProducts.put({
+      id: ids.productId,
+      shopId: shopA,
+      name: 'Shop A product',
+      kind: 'physical',
+      unitCode: 'each',
+      unitMaxDecimals: 0,
+      pricingMode: 'fixed',
+      isActive: true,
+      priceId: ids.priceId,
+      priceCents: '1200',
+      priceEffectiveFrom: fixedNow,
+      updatedAt: fixedNow,
+      fetchedAt: fixedNow,
+    });
+
+    await expect(
+      enqueueOperation(
+        db,
+        request({
+          operationId: '56000000-0000-4000-8000-000000000015',
+          shopId: shopB,
+          actorId: actorB,
+          shopSessionId: sessionB,
+          catalogueProductKinds: undefined,
+        }),
+        fixedNow,
+      ),
+    ).rejects.toBeInstanceOf(OfflineEnqueueDeniedError);
+    expect(await db.catalogueProducts.get(ids.productId)).toMatchObject({ shopId: shopA });
+    expect(await db.outbox.count()).toBe(0);
   });
   it('scans every local store after legitimate fixtures for sensitive markers', async () => {
     await enqueueOperation(db, request());
@@ -1721,6 +2249,7 @@ describe('local database foundation', () => {
     expect(await db.outbox.get('unknown-pending')).toEqual({
       id: 'unknown-pending',
       mystery: { raw: 'keep' },
+      authorityVerifiedAt: null,
     });
   });
 

@@ -1,26 +1,70 @@
-import { Suspense, lazy } from 'react';
+import { Suspense, lazy, type ComponentType } from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AccessProvider } from '../auth/AccessProvider';
 import { useAccess } from '../auth/useAccess';
+import type { SignOutWorkInspection } from '../data/local/sign-out-inspection';
+import { WorkerAccountAccess } from '../routes/worker/WorkerAccountAccess';
+import { WorkerStartupPage } from '../routes/worker/WorkerStartupPage';
 import { UpdatePrompt } from './UpdatePrompt';
 
 const SignInPage = lazy(() => import('../routes/auth/SignInPage'));
 const OwnerHomePage = lazy(() => import('../routes/owner/OwnerHomePage'));
 const WorkerHomePage = lazy(() => import('../routes/worker/WorkerHomePage'));
+const WorkerSalePage = lazy(() => import('../routes/worker/WorkerSalePage'));
+const WorkerExpensePage = lazy(() => import('../routes/worker/WorkerExpensePage'));
+const WorkerStockPage = lazy(() => import('../routes/worker/WorkerStockPage'));
+const WorkerStockCountPage = lazy(() => import('../routes/worker/WorkerStockCountPage'));
+const WorkerCashCountPage = lazy(() => import('../routes/worker/WorkerCashCountPage'));
+const WorkerReceivePage = lazy(() => import('../routes/worker/WorkerReceivePage'));
+const WorkerEmergencyPage = lazy(() => import('../routes/worker/WorkerEmergencyPage'));
+const OwnerStockPage = lazy(() => import('../routes/owner/OwnerStockPage'));
 
 function LoadingPage() {
   return <p role="status">Checking your sign-in and shop access…</p>;
 }
 
+async function signOutAfterInspection(
+  inspectSignOutWork: () => Promise<SignOutWorkInspection>,
+  signOut: () => Promise<void>,
+) {
+  const inspection = await inspectSignOutWork();
+  if (!inspection.inspectionAvailable || inspection.status !== 'CLEAR') {
+    let warning: string;
+    if (!inspection.inspectionAvailable) {
+      warning =
+        'AVYL could not check saved work for this account. Signing out keeps saved work on this device and bound to this account. Owner review may be required. Sign out anyway?';
+    } else if (inspection.status === 'UNSAVED_DRAFT') {
+      warning =
+        'An expense is not saved yet. Do not take cash for it. Signing out keeps the draft on this device. Sign out?';
+    } else if (inspection.status === 'PENDING_SYNC') {
+      const count = inspection.pendingSyncCount ?? inspection.unresolvedCount ?? 0;
+      warning = `There ${count === 1 ? 'is' : 'are'} ${count} saved operation${count === 1 ? '' : 's'} waiting to sync. They will remain on this device and bound to this account. Sign out?`;
+    } else {
+      const attentionCount = inspection.recoveryOrAttentionCount ?? 0;
+      const pendingCount = inspection.pendingSyncCount ?? 0;
+      const details = [
+        `${attentionCount} operation${attentionCount === 1 ? '' : 's'} need local recovery or attention`,
+      ];
+      if (pendingCount > 0)
+        details.push(
+          `${pendingCount} more operation${pendingCount === 1 ? '' : 's'} waiting to sync`,
+        );
+      warning = `Saved work needs attention: ${details.join('; ')}. Owner review may be required. These operations will remain on this device and bound to this account. Sign out?`;
+    }
+    if (!window.confirm(warning)) return;
+  }
+  await signOut();
+}
+
 function AccessMessage() {
-  const { access, retry, signOut, signOutError, startupState } = useAccess();
+  const { access, retry, startupState } = useAccess();
   const location = useLocation();
   if (access.kind === 'loading') return <LoadingPage />;
   if (access.kind === 'configuration_error') {
     return (
       <section className="placeholder">
-        <h1>Configuration needed</h1>
-        <p role="alert">{access.message}</p>
+        <h1>AVYL is not ready</h1>
+        <p role="alert">Contact the shop Owner or support for help.</p>
       </section>
     );
   }
@@ -28,9 +72,8 @@ function AccessMessage() {
     return (
       <section className="placeholder">
         <h1>Shop access ended</h1>
-        <p>Your account does not have an active shop membership.</p>
-        <button onClick={() => void signOut()}>Return to sign in</button>
-        {signOutError && <p role="alert">{signOutError}</p>}
+        <p>Shop access has been removed. Contact the Owner if this is unexpected.</p>
+        <WorkerAccountAccess label="Return to sign in" />
       </section>
     );
   }
@@ -38,21 +81,17 @@ function AccessMessage() {
     return (
       <section className="placeholder">
         <h1>Shop access needs attention</h1>
-        <p role="alert">
-          More than one active membership was found. Access is paused until an administrator
-          resolves it.
-        </p>
+        <p role="alert">Contact the Owner to restore access to this shop.</p>
         <button onClick={retry}>Try again</button>
-        <button onClick={() => void signOut()}>Return to sign in</button>
-        {signOutError && <p role="alert">{signOutError}</p>}
+        <WorkerAccountAccess label="Return to sign in" />
       </section>
     );
   }
   if (access.kind === 'account_changed') {
     return (
       <section className="placeholder">
-        <h1>Verify this account online</h1>
-        <p>Operational data stays hidden until this account's shop membership is verified.</p>
+        <h1>Checking this account</h1>
+        <p>Wait while AVYL verifies access to this shop.</p>
         <button onClick={retry}>Try again</button>
       </section>
     );
@@ -60,8 +99,8 @@ function AccessMessage() {
   if (access.kind === 'needs_verification') {
     return (
       <section className="placeholder">
-        <h1>Reconnect to verify shop access</h1>
-        <p role="status">The offline authorization lease is unavailable or needs renewal.</p>
+        <h1>Internet needed to verify this tablet</h1>
+        <p role="status">Connect to the internet, then try again.</p>
         <button onClick={retry}>Try again</button>
       </section>
     );
@@ -69,60 +108,52 @@ function AccessMessage() {
   if (access.kind === 'local_state_incompatible') {
     return (
       <section className="placeholder">
-        <h1>Local data needs recovery</h1>
-        <p role="alert">This device's saved operation history cannot be used safely.</p>
+        <h1>This tablet needs attention</h1>
+        <p role="alert">
+          AVYL cannot safely use the saved shop information. Contact the Owner or support.
+        </p>
       </section>
     );
   }
   if (access.kind === 'unsupported_browser') {
     return (
       <section className="placeholder">
-        <h1>Use a supported browser</h1>
-        <p role="alert">
-          Worker operations require a current version of Chrome or Edge with browser coordination
-          support. This browser is not enabled for offline work (
-          {access.diagnostic ?? 'unsupported_browser'}).
-        </p>
+        <h1>AVYL needs Chrome on this tablet</h1>
+        <p role="alert">Open AVYL in a supported version of Chrome to continue.</p>
       </section>
     );
   }
   if (access.kind === 'app_update_required') {
     return (
       <section className="placeholder">
-        <h1>Refresh this tab</h1>
-        <p role="alert">AVYL was updated. Refresh this tab before continuing.</p>
+        <h1>Update AVYL before continuing</h1>
+        <p role="alert">Use the update button when it appears.</p>
       </section>
     );
   }
   if (access.kind === 'storage_unavailable') {
     return (
       <section className="placeholder">
-        <h1>Local storage is unavailable</h1>
-        <p role="alert">
-          AVYL could not save durable shop data on this device. Reconnect or free storage, then try
-          again.
-        </p>
+        <h1>AVYL cannot safely save work on this tablet</h1>
+        <p role="alert">Free space on this tablet or contact the Owner for help.</p>
       </section>
     );
   }
   if (access.kind === 'fatal_startup_error') {
     return (
       <section className="placeholder">
-        <h1>Startup could not complete</h1>
-        <p role="alert">Shop access is paused. Try again or sign out.</p>
+        <h1>Something went wrong starting AVYL</h1>
+        <p role="alert">Try again. Your saved work remains on this tablet.</p>
         <button onClick={retry}>Try again</button>
-        <button onClick={() => void signOut()}>Sign out</button>
+        <WorkerAccountAccess label="Sign out" />
       </section>
     );
   }
   if (access.kind === 'offline_unverified') {
     return (
       <section className="placeholder">
-        <h1>Offline access</h1>
-        <p>
-          You are viewing the last verified {access.role} shell for shop {access.shopId}. Reconnect
-          to verify current access. Data actions remain unavailable.
-        </p>
+        <h1>Internet needed to verify this tablet</h1>
+        <p>Connect to the internet before continuing with shop work.</p>
       </section>
     );
   }
@@ -137,8 +168,8 @@ function AccessMessage() {
   if (access.kind === 'auth_failure') {
     return (
       <section className="placeholder">
-        <h1>Sign-in needs attention</h1>
-        <p role="alert">Authentication could not be restored. Sign in again when connected.</p>
+        <h1>Please sign in again</h1>
+        <p role="alert">Your saved work remains on this tablet.</p>
         <Link to="/sign-in" state={{ from: location }}>
           Go to sign in
         </Link>
@@ -146,13 +177,13 @@ function AccessMessage() {
     );
   }
   if (startupState === 'ACCOUNT_CHANGED') {
-    return <p role="status">Verifying the changed account…</p>;
+    return <p role="status">Checking this account…</p>;
   }
   if (access.kind === 'retryable_error') {
     return (
       <section className="placeholder">
-        <h1>Could not verify access</h1>
-        <p role="alert">{access.message}</p>
+        <h1>Could not check shop access</h1>
+        <p role="alert">Check the connection and try again.</p>
         <button onClick={retry}>Try again</button>
       </section>
     );
@@ -177,14 +208,19 @@ function HomeRedirect() {
   return <AccessMessage />;
 }
 
+function OwnerStockRoute() {
+  const { access, capabilities } = useAccess();
+  if (capabilities.canAccessOwnerOnlineRoutes) return <OwnerStockPage />;
+  if (access.kind === 'unauthenticated' || access.kind === 'offline_blocked')
+    return <Navigate to="/sign-in" replace />;
+  return <Navigate to="/worker" replace />;
+}
+
 function OwnerRoute() {
   const { access, capabilities, account } = useAccess();
   if (capabilities.canAccessOwnerOnlineRoutes) return <OwnerHomePage />;
   if (capabilities.canUseCachedWorkerShell) return <Navigate to="/worker" replace />;
-  if (
-    capabilities.canUseCachedWorkerShell ||
-    (capabilities.canViewOperationalProjection && account?.role === 'worker')
-  ) {
+  if (capabilities.canViewOperationalProjection && account?.role === 'worker') {
     return <Navigate to="/worker" replace />;
   }
   if (access.kind === 'unauthenticated' || access.kind === 'offline_blocked')
@@ -203,27 +239,64 @@ function WorkerRoute() {
     return <Navigate to="/owner" replace />;
   }
   if (access.kind === 'unauthenticated') return <Navigate to="/sign-in" replace />;
-  return <AccessMessage />;
+  return <WorkerStartupPage />;
+}
+
+function WorkerOnlineInventoryRoute({ page: Page }: { readonly page: ComponentType }) {
+  const { access, capabilities, account } = useAccess();
+  if (capabilities.canViewOperationalProjection && account?.role === 'worker') return <Page />;
+  if (capabilities.canAccessOwnerOnlineRoutes) return <Navigate to="/owner" replace />;
+  if (access.kind === 'unauthenticated') return <Navigate to="/sign-in" replace />;
+  return <WorkerStartupPage />;
+}
+
+function WorkerSaleRoute() {
+  const { access, capabilities, account } = useAccess();
+  if (capabilities.canViewOperationalProjection && account?.role === 'worker')
+    return <WorkerSalePage />;
+  if (capabilities.canAccessOwnerOnlineRoutes) return <Navigate to="/owner" replace />;
+  if (access.kind === 'unauthenticated') return <Navigate to="/sign-in" replace />;
+  return <WorkerStartupPage />;
+}
+
+function WorkerExpenseRoute() {
+  const { access, capabilities, account } = useAccess();
+  if (capabilities.canViewOperationalProjection && account?.role === 'worker')
+    return <WorkerExpensePage />;
+  if (capabilities.canAccessOwnerOnlineRoutes) return <Navigate to="/owner" replace />;
+  if (access.kind === 'unauthenticated') return <Navigate to="/sign-in" replace />;
+  return <WorkerStartupPage />;
 }
 
 function AppRoutes() {
-  const { capabilities, signOut, signOutError } = useAccess();
+  const { capabilities, account, signOut, inspectSignOutWork, signOutError } = useAccess();
+  const location = useLocation();
+  const workerRoute = location.pathname.startsWith('/worker');
+  const workerExperience =
+    workerRoute || account?.role === 'worker' || capabilities.canUseCachedWorkerShell;
   const protectedAccess = capabilities.canViewOperationalProjection;
   return (
     <>
-      <main className="app-shell">
-        <header className="site-header">
-          <Link to="/" className="brand">
-            AVYL Digital Labs
-          </Link>
-          <span>Remote Shop Control</span>
-          {protectedAccess && (
-            <button className="quiet-button" onClick={() => void signOut()}>
-              Sign out
-            </button>
-          )}
-        </header>
-        {signOutError && <p role="alert">{signOutError}</p>}
+      <main className={workerExperience ? 'app-shell app-shell-worker' : 'app-shell'}>
+        {!workerExperience && (
+          <>
+            <header className="site-header">
+              <Link to="/" className="brand">
+                AVYL Digital Labs
+              </Link>
+              <span>Remote Shop Control</span>
+              {protectedAccess && (
+                <button
+                  className="quiet-button"
+                  onClick={() => void signOutAfterInspection(inspectSignOutWork, signOut)}
+                >
+                  Sign out
+                </button>
+              )}
+            </header>
+            {signOutError && <p role="alert">{signOutError}</p>}
+          </>
+        )}
         <Suspense fallback={<LoadingPage />}>
           <Routes>
             {import.meta.env.VITE_AVYL_E2E === 'true' && (
@@ -232,6 +305,29 @@ function AppRoutes() {
             <Route path="/" element={<HomeRedirect />} />
             <Route path="/sign-in" element={<SignInPage />} />
             <Route path="/owner/*" element={<OwnerRoute />} />
+            <Route path="/worker/sale" element={<WorkerSaleRoute />} />
+            <Route path="/worker/expense" element={<WorkerExpenseRoute />} />
+            <Route
+              path="/worker/stock"
+              element={<WorkerOnlineInventoryRoute page={WorkerStockPage} />}
+            />
+            <Route
+              path="/worker/stock-count"
+              element={<WorkerOnlineInventoryRoute page={WorkerStockCountPage} />}
+            />
+            <Route
+              path="/worker/cash-count"
+              element={<WorkerOnlineInventoryRoute page={WorkerCashCountPage} />}
+            />
+            <Route
+              path="/worker/receive"
+              element={<WorkerOnlineInventoryRoute page={WorkerReceivePage} />}
+            />
+            <Route
+              path="/worker/emergency"
+              element={<WorkerOnlineInventoryRoute page={WorkerEmergencyPage} />}
+            />
+            <Route path="/owner/stock" element={<OwnerStockRoute />} />
             <Route path="/worker/*" element={<WorkerRoute />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

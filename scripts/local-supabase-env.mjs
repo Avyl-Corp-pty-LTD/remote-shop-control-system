@@ -1,10 +1,20 @@
 import { execFileSync } from 'node:child_process';
 
 export function localSupabaseEnvironment() {
-  const output = execFileSync('pnpm', ['exec', 'supabase', 'status', '-o', 'env'], {
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'ignore'],
-  });
+  let output;
+  try {
+    output = execFileSync('pnpm', ['exec', 'supabase', 'status', '-o', 'env'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+  } catch {
+    // Some restricted runners cannot start the pnpm shim as a child process;
+    // use the same installed Supabase CLI directly when it is already on PATH.
+    output = execFileSync('supabase', ['status', '-o', 'env'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+  }
   const parsed = {};
   for (const line of output.split(/\r?\n/)) {
     const match = line.match(/^([A-Z0-9_]+)=(.*)$/);

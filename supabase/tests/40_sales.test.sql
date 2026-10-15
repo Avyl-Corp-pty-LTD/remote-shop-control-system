@@ -91,8 +91,19 @@ end $inner$ $$,'23514','accepted sale.create must own exactly one sale','accepte
 
 -- Build one genuine accepted sale through the production RPC for guard/FK/CHECK probes.
 set local role authenticated;
+-- Canonical stock opening through the production RPC (Sprint 11.4): physical sales require it.
+create function pg_temp.open_stock(target_shop uuid,target_session uuid,target_device uuid,target_actor uuid,target_operation uuid,target_opening uuid,target_line uuid,target_product uuid,target_quantity_thousandths text,target_sequence bigint)
+returns jsonb language sql as $f$
+select public.inventory_opening_balance(jsonb_build_object(
+  'envelopeVersion',1,'operationId',target_operation,'operationType','inventory.opening_balance','payloadVersion',1,
+  'shopId',target_shop,'actorId',target_actor,'deviceId',target_device,'localSequence',target_sequence,
+  'shopSessionId',target_session,'clientCreatedAt','2026-10-06T12:00:00+02:00','timezone','Africa/Johannesburg','dependencyIds','[]'::jsonb,
+  'payload',jsonb_build_object('openingId',target_opening,'lines',jsonb_build_array(jsonb_build_object('lineId',target_line,'productId',target_product,'quantityThousandths',target_quantity_thousandths)))))
+$f$;
 select lives_ok($$select public.create_product('66000000-0000-4000-8000-000000000001','60000000-0000-4000-8000-000000000001','Sale guard fixture','physical','litre','fixed','67000000-0000-4000-8000-000000000001',1200)$$,'trusted fixture creates a fixed litre product and price');
 select lives_ok($$select public.create_product('66000000-0000-4000-8000-000000000002','60000000-0000-4000-8000-000000000001','Alternate sale product','physical','litre','fixed','67000000-0000-4000-8000-000000000002',1300)$$,'alternate product enables price/product FK discrimination');
+select lives_ok($$select pg_temp.open_stock('60000000-0000-4000-8000-000000000001','62000000-0000-4000-8000-000000000001','63000000-0000-4000-8000-000000000001','61000000-0000-4000-8000-000000000001','6c000000-0000-4000-8000-000000000001','6d000000-0000-4000-8000-000000000001','6e000000-0000-4000-8000-000000000001','66000000-0000-4000-8000-000000000001','5000',10)$$,'owner opens fixed litre stock before physical sales');
+select lives_ok($$select pg_temp.open_stock('60000000-0000-4000-8000-000000000001','62000000-0000-4000-8000-000000000001','63000000-0000-4000-8000-000000000001','61000000-0000-4000-8000-000000000001','6c000000-0000-4000-8000-000000000002','6d000000-0000-4000-8000-000000000002','6e000000-0000-4000-8000-000000000002','66000000-0000-4000-8000-000000000002','5000',11)$$,'owner opens alternate litre stock before physical sales');
 select lives_ok($$select public.create_product('66000000-0000-4000-8000-000000000003','60000000-0000-4000-8000-000000000002','Foreign sale product','physical','litre','fixed','67000000-0000-4000-8000-000000000003',1400)$$,'foreign product enables cross-shop price FK discrimination');
 select lives_ok($$select public.create_product('66000000-0000-4000-8000-000000000004','60000000-0000-4000-8000-000000000001','Entered sale service','digital_service','each','entered_at_sale',null,null)$$,'entered product enables direct quantity coupling check');
 select lives_ok($$select public.create_product('66000000-0000-4000-8000-000000000005','60000000-0000-4000-8000-000000000001','Inventory-only forged sale','physical','each','not_for_sale',null,null)$$,'inventory-only product exists for forged sale-line backstop test');

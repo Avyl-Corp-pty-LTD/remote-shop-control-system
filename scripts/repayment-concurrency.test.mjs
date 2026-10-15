@@ -20,7 +20,32 @@ async function request(path, { token = anonKey, key = anonKey, method = 'GET', b
 }
 const admin = (path, method, body) =>
   request(path, { method, body, key: serviceKey, token: serviceKey });
+const reservationRequestIds = new WeakMap();
 async function rpc(token, name, args) {
+  if (name === 'create_sale' && args?.p_envelope?.payloadVersion === 3) {
+    const envelope = args.p_envelope;
+    let reservationRequestId = reservationRequestIds.get(envelope);
+    if (!reservationRequestId) {
+      reservationRequestId = randomUUID();
+      reservationRequestIds.set(envelope, reservationRequestId);
+    }
+    const reservation = await request('/rest/v1/rpc/reserve_credit_sale_operation', {
+      token,
+      method: 'POST',
+      body: {
+        p_shop_id: envelope.shopId,
+        p_reservation_request_id: reservationRequestId,
+        p_operation_type: envelope.operationType,
+        p_payload_version: envelope.payloadVersion,
+      },
+    });
+    assert.equal(
+      reservation.response.status,
+      200,
+      `reservation: ${JSON.stringify(reservation.body)}`,
+    );
+    envelope.operationId = reservation.body.operationId;
+  }
   const r = await request(`/rest/v1/rpc/${name}`, { token, method: 'POST', body: args });
   assert.equal(r.response.status, 200, `${name}: ${JSON.stringify(r.body)}`);
   return Array.isArray(r.body) ? r.body[0] : r.body;
@@ -101,6 +126,32 @@ await rpc(owner.token, 'create_product', {
   p_price_id: priceId,
   p_price_cents: '10000',
 });
+// Canonical stock opening (Sprint 11.4): the physical Sale must find an initialized product.
+const openingOutcome = await rpc(owner.token, 'inventory_opening_balance', {
+  p_envelope: {
+    envelopeVersion: 1,
+    operationId: randomUUID(),
+    operationType: 'inventory.opening_balance',
+    payloadVersion: 1,
+    shopId,
+    actorId: owner.id,
+    deviceId: randomUUID(),
+    localSequence: 1,
+    shopSessionId: sessionId,
+    clientCreatedAt: new Date().toISOString(),
+    timezone: 'Africa/Johannesburg',
+    dependencyIds: [],
+    payload: {
+      openingId: randomUUID(),
+      lines: [{ lineId: randomUUID(), productId: productId, quantityThousandths: '0' }],
+    },
+  },
+});
+assert.equal(
+  openingOutcome.code ?? openingOutcome.body?.code,
+  'opening_recorded',
+  JSON.stringify(openingOutcome),
+);
 let sequence = 0;
 const daysAgo = (days) => scalar(`select ('${suiteJohannesburgDate}'::date-${days})::text`);
 async function customer(label, amount, issuedOn = suiteJohannesburgDate) {

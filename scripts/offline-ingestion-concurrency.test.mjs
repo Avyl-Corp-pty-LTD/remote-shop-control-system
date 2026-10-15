@@ -248,6 +248,32 @@ result = await rpc(owner.token, 'create_product', {
   p_price_id: price,
   p_price_cents: 1200,
 });
+// Canonical stock opening (Sprint 11.4): physical Sales require it; zero keeps balances unchanged.
+const openingBody = await rpc(owner.token, 'inventory_opening_balance', {
+  p_envelope: {
+    envelopeVersion: 1,
+    operationId: randomUUID(),
+    operationType: 'inventory.opening_balance',
+    payloadVersion: 1,
+    shopId: shop,
+    actorId: owner.id,
+    deviceId: randomUUID(),
+    localSequence: 1,
+    shopSessionId: session,
+    clientCreatedAt: new Date().toISOString(),
+    timezone: 'Africa/Johannesburg',
+    dependencyIds: [],
+    payload: {
+      openingId: randomUUID(),
+      lines: [{ lineId: randomUUID(), productId: product, quantityThousandths: '0' }],
+    },
+  },
+});
+assert.equal(openingBody.response.status, 200, JSON.stringify(openingBody.body));
+assert.equal(
+  (Array.isArray(openingBody.body) ? openingBody.body[0] : openingBody.body).code,
+  'opening_recorded',
+);
 assert.equal(result.response.status, 200, JSON.stringify(result.body));
 
 const base = `offline_race_local_${randomUUID().replaceAll('-', '')}`;

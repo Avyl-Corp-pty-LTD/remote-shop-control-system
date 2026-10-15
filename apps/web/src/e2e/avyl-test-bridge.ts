@@ -4,7 +4,11 @@ import { isOfflineEligibleOperation } from '@avyl/sync-contracts';
 import type { Session } from '@supabase/supabase-js';
 import { localDatabase, openLocalDatabase } from '../data/local/database';
 import {
-  authContextSchema,
+  beginDurableLogout,
+  beginExplicitSignIn,
+  completeDurableLogout,
+  completeExplicitSignIn,
+  noteLiveAuthIdentity,
   readAuthContext,
   setAuthOperationalState,
   setCurrentAuthContext,
@@ -17,15 +21,29 @@ import {
   getSnapshot,
 } from '../data/local/outbox-repository';
 import type { OfflineEnqueueAuthorization } from '../data/local/outbox-repository';
-import { workerPullSnapshotSchema } from '../data/remote/sync-pull';
+import {
+  getInventoryAttempt,
+  InventoryAttemptRefusedError,
+  markInventoryAttemptSubmitted,
+  prepareInventoryAttempt,
+} from '../data/local/inventory-attempts';
+import { workerPullSnapshotV2Schema } from '../data/remote/sync-pull';
 import { refreshAndRebase, loadWorkerSnapshot } from '../offline/projection-coordinator';
 import { getBrowserCapabilities, getRuntimeId } from '../offline/browser-coordination';
+import {
+  grantRuntimeOfflineCreation,
+  runtimeOfflineCreationGrantMatches,
+} from '../data/local/runtime-authority';
+import { rebaseRuntimeClock } from '../data/local/runtime-clock';
 import { syncUntilBlocked } from '../offline/sync-coordinator';
 import type { OperationTransport } from '../data/remote/operation-transport';
 import type { SafeAccountContext, StartupResult } from '../startup/startup-coordinator';
 import type { SupabaseClientState } from '../data/remote/client';
+import { inspectCurrentActorSignOutWork } from '../data/local/sign-out-inspection';
+import { readOwnWorkerSavedItems, readWorkerHomeData } from '../routes/worker/worker-home-data';
 
 export interface E2EAuthority {
+  readonly role: 'owner' | 'worker';
   readonly userId: string;
   readonly shopId: string;
   readonly membershipId: string;
@@ -42,12 +60,16 @@ interface BridgeCallbacks {
     'state' | 'capabilities' | 'account' | 'diagnostic' | 'pullResult'
   >;
   readonly installReady: (account: SafeAccountContext, session: Session) => void;
+  readonly installOfflineReady: () => void;
+  readonly installAuthExpired: () => void;
   readonly signOut: () => Promise<void>;
   readonly runStartup: () => Promise<void>;
   readonly runRuntimeRefresh: () => Promise<void>;
   readonly runtimeRefreshCount: () => number;
   readonly startupRunCount: () => number;
   readonly appUpdateRequiredObserved: () => boolean;
+  readonly seedSensitiveQueryForTest: () => void;
+  readonly readSensitiveQueryForTest: () => unknown;
 }
 
 const isoNow = () => new Date().toISOString();
@@ -68,11 +90,13 @@ function makeTestToken(userId: string): { access_token: string; refresh_token: s
 
 function makeSnapshot(authority: E2EAuthority) {
   const fetchedAt = isoNow();
-  return workerPullSnapshotSchema.parse({
+  // Version 2 projection: the physical product is initialized, so offline physical sales are admitted.
+  return workerPullSnapshotV2Schema.parse({
     shopId: authority.shopId,
+    contractVersion: 2,
     fetchedAt,
     catalogue: [],
-    projectionProductReferences: [],
+    projectionProductReferences: [{ productId: authority.productId, productKind: 'physical' }],
     sessions: [
       {
         id: authority.sessionId,
@@ -81,44 +105,70 @@ function makeSnapshot(authority: E2EAuthority) {
         openedAt: fetchedAt,
       },
     ],
-    inventory: { items: [], movementOperationIds: [] },
+    inventory: {
+      items: [{ productId: authority.productId, quantityThousandths: '1000' }],
+      movementOperationIds: [],
+      initialization: [
+        {
+          productId: authority.productId,
+          isInitialized: true,
+          isActive: true,
+          isSellable: true,
+          expectedQuantityThousandths: '1000',
+          lowStockThresholdThousandths: null,
+          thresholdVersion: null,
+          inTransitThousandths: '0',
+          state: 'in_stock',
+        },
+      ],
+    },
     cash: { sessionId: authority.sessionId, expectedCents: '0', movementOperationIds: [] },
   });
 }
 
-async function seedAuthority(includeSnapshot = true): Promise<E2EAuthority> {
+async function seedAuthority(
+  includeSnapshot = true,
+  role: 'owner' | 'worker' = 'worker',
+  identity?: Partial<
+    Pick<
+      E2EAuthority,
+      'userId' | 'shopId' | 'membershipId' | 'deviceId' | 'sessionId' | 'productId'
+    >
+  >,
+): Promise<E2EAuthority> {
   await openLocalDatabase();
   const now = isoNow();
-  const userId = crypto.randomUUID();
-  const shopId = crypto.randomUUID();
-  const membershipId = crypto.randomUUID();
-  const deviceId = crypto.randomUUID();
-  const sessionId = crypto.randomUUID();
-  const productId = crypto.randomUUID();
+  const userId = identity?.userId ?? crypto.randomUUID();
+  const shopId = identity?.shopId ?? crypto.randomUUID();
+  const membershipId = identity?.membershipId ?? crypto.randomUUID();
+  const deviceId = identity?.deviceId ?? crypto.randomUUID();
+  const sessionId = identity?.sessionId ?? crypto.randomUUID();
+  const productId = identity?.productId ?? crypto.randomUUID();
   const previous = await readAuthContext(localDatabase);
-  const authGeneration = previous.kind === 'valid' ? previous.context.generation + 1 : 1;
-  const auth = authContextSchema.parse({
-    id: 'current',
-    schemaVersion: 1,
-    userId,
-    status: 'authenticated',
-    generation: authGeneration,
-    operationalState: 'ready',
-  });
+  if (previous.kind === 'valid' && previous.context.logoutIntent === 'none')
+    await beginDurableLogout(localDatabase, now);
+  else if (previous.kind !== 'valid') await beginDurableLogout(localDatabase, now);
+  await completeDurableLogout(localDatabase);
+  const attemptId = crypto.randomUUID();
+  await beginExplicitSignIn(localDatabase, attemptId, now);
+  const auth = await completeExplicitSignIn(localDatabase, attemptId, userId, now);
+  if (!auth) throw new Error('E2E identity transition was fenced.');
+  const authGeneration = auth.generation;
   const binding = accountBindingSchema.parse({
     id: 'current',
     schemaVersion: 1,
     userId,
     shopId,
     membershipId,
-    role: 'worker',
+    role,
     deviceId,
     enrollment: 'enrolled',
     verifiedAt: now,
     status: 'active',
     statusAt: now,
   });
-  const authority = {
+  const authority: E2EAuthority = {
+    role,
     userId,
     shopId,
     membershipId,
@@ -140,7 +190,15 @@ async function seedAuthority(includeSnapshot = true): Promise<E2EAuthority> {
       localDatabase.snapshots,
     ],
     async () => {
-      await localDatabase.authContexts.put(auth);
+      const current = await readAuthContext(localDatabase);
+      if (
+        current.kind !== 'valid' ||
+        current.context.logoutIntent !== 'none' ||
+        current.context.status !== 'authenticated' ||
+        current.context.userId !== userId ||
+        current.context.generation !== authGeneration
+      )
+        throw new Error('E2E identity changed before binding seed.');
       await localDatabase.accountBindings.put(binding);
       await localDatabase.deviceStates.put({
         id: `${shopId}:${deviceId}`,
@@ -186,15 +244,40 @@ async function seedAuthority(includeSnapshot = true): Promise<E2EAuthority> {
         fetchedAt: now,
       });
       if (includeSnapshot)
+        await localDatabase.syncMetadata.put({
+          id: `snapshot_identity:${shopId}:worker_projection`,
+          shopId,
+          updatedAt: now,
+          value: {
+            userId,
+            generation: authGeneration,
+            role,
+            membershipId,
+          },
+        });
+      if (includeSnapshot)
         await localDatabase.snapshots.put({
           id: `${shopId}:worker_projection`,
           shopId,
           resourceType: 'worker_projection',
           payload: makeSnapshot(authority),
           fetchedAt: now,
+          contractVersion: 2,
         });
     },
   );
+  if (!(await setAuthOperationalState(localDatabase, userId, authGeneration, 'ready')))
+    throw new Error('E2E auth readiness was fenced.');
+  grantRuntimeOfflineCreation({
+    userId,
+    membershipId,
+    shopId,
+    deviceId,
+    role,
+    generation: authGeneration,
+    verifiedAt: now,
+  });
+  rebaseRuntimeClock(Date.parse(now));
   return authority;
 }
 
@@ -203,7 +286,7 @@ function accountFrom(authority: E2EAuthority): SafeAccountContext {
     userId: authority.userId,
     shopId: authority.shopId,
     membershipId: authority.membershipId,
-    role: 'worker',
+    role: authority.role,
     deviceId: authority.deviceId,
     shopName: 'E2E Shop',
     verifiedAt: new Date().toISOString(),
@@ -284,13 +367,143 @@ export function createAvylTestBridge(callbacks: BridgeCallbacks) {
     readAppUpdateRequiredObserved() {
       return callbacks.appUpdateRequiredObserved();
     },
-    async seedWorkerAuthority(publishReady = true, includeSnapshot = true) {
-      authority = await seedAuthority(includeSnapshot);
+    seedSensitiveQueryForTest() {
+      callbacks.seedSensitiveQueryForTest();
+    },
+    readSensitiveQueryForTest() {
+      return callbacks.readSensitiveQueryForTest();
+    },
+    installAuthExpiredForTest() {
+      callbacks.installAuthExpired();
+    },
+    async seedOwnerAuthority(
+      identity?: Partial<
+        Pick<
+          E2EAuthority,
+          'userId' | 'shopId' | 'membershipId' | 'deviceId' | 'sessionId' | 'productId'
+        >
+      >,
+    ) {
+      authority = await seedAuthority(false, 'owner', identity);
+      callbacks.installReady(accountFrom(authority), {
+        user: { id: authority.userId },
+      } as Session);
+      return authority;
+    },
+    /**
+     * Creates a local inventory attempt through the production engine. PREPARED is never sent; SUBMITTED
+     * is marked by the same last-local-write rule the transport uses before a send.
+     */
+    async seedInventoryAttempt(input: {
+      readonly state: 'PREPARED' | 'SUBMITTED';
+      readonly operationType: 'purchase.receive' | 'purchase.record_emergency';
+      readonly payloadVersion: 1 | 2;
+      readonly payload: Record<string, unknown>;
+    }) {
+      const current = requireAuthority();
+      const attemptId = crypto.randomUUID();
+      const key = { shopId: current.shopId, actorId: current.userId, attemptId };
+      const prepared = await prepareInventoryAttempt(localDatabase, {
+        ...key,
+        deviceId: current.deviceId,
+        membershipId: current.membershipId,
+        shopSessionId: current.sessionId,
+        operationType: input.operationType,
+        payloadVersion: input.payloadVersion,
+        payload: input.payload,
+      });
+      if (input.state === 'SUBMITTED') await markInventoryAttemptSubmitted(localDatabase, key);
+      return {
+        attemptId,
+        operationId: prepared.attempt.operationId,
+        state: input.state,
+        actorId: current.userId,
+        shopId: current.shopId,
+      };
+    },
+    async readInventoryAttempt(attemptId: string) {
+      const current = requireAuthority();
+      const row = await getInventoryAttempt(localDatabase, {
+        shopId: current.shopId,
+        actorId: current.userId,
+        attemptId,
+      });
+      if (!row) return null;
+      return {
+        state: row.state,
+        terminalOutcome: row.terminalOutcome,
+        resultCode: row.resultCode,
+        operationType: row.operationType,
+        localSequence: row.localSequence,
+      };
+    },
+    /** Attempts to move the attempt to SUBMITTED. A closed attempt must refuse, so it cannot be sent later. */
+    async trySubmitInventoryAttempt(attemptId: string) {
+      const current = requireAuthority();
+      try {
+        await markInventoryAttemptSubmitted(localDatabase, {
+          shopId: current.shopId,
+          actorId: current.userId,
+          attemptId,
+        });
+        return { kind: 'submitted' as const };
+      } catch (error) {
+        return {
+          kind: 'refused' as const,
+          reason: error instanceof InventoryAttemptRefusedError ? error.reason : 'unknown',
+        };
+      }
+    },
+    async readRecoveryEntries() {
+      const current = requireAuthority();
+      const rows = await localDatabase.inventoryAttemptRecoveryIndex
+        .where('shopId')
+        .equals(current.shopId)
+        .toArray();
+      return rows.map((row) => ({
+        attemptId: row.attemptId,
+        operationType: row.operationType,
+        state: row.state,
+        ownerState: row.ownerState,
+        originActorId: row.originActorId,
+      }));
+    },
+    async readDeviceNextSequence() {
+      const current = requireAuthority();
+      const state = await localDatabase.deviceStates.get(`${current.shopId}:${current.deviceId}`);
+      return state?.nextLocalSequence ?? null;
+    },
+    async advanceDeviceSequenceAfterServerOperationForTest(nextSequence: number) {
+      const current = requireAuthority();
+      if (!Number.isSafeInteger(nextSequence) || nextSequence < 1)
+        throw new Error('Invalid E2E device sequence.');
+      await localDatabase.deviceStates.put({
+        id: `${current.shopId}:${current.deviceId}`,
+        shopId: current.shopId,
+        deviceId: current.deviceId,
+        nextLocalSequence: nextSequence,
+        createdAt: isoNow(),
+      });
+    },
+    async seedWorkerAuthority(
+      publishReady = true,
+      includeSnapshot = true,
+      identity?: Partial<
+        Pick<
+          E2EAuthority,
+          'userId' | 'shopId' | 'membershipId' | 'deviceId' | 'sessionId' | 'productId'
+        >
+      >,
+    ) {
+      authority = await seedAuthority(includeSnapshot, 'worker', identity);
       if (publishReady)
         callbacks.installReady(accountFrom(authority), {
           user: { id: authority.userId },
         } as Session);
       return authority;
+    },
+    installOfflineReady() {
+      callbacks.installOfflineReady();
     },
     async adoptWorkerAuthority(value: E2EAuthority, publishReady = true) {
       const auth = await readAuthContext(localDatabase);
@@ -308,6 +521,18 @@ export function createAvylTestBridge(callbacks: BridgeCallbacks) {
       )
         throw new Error('E2E authority does not match the shared local database.');
       authority = value;
+      if (binding.data.verifiedAt === null)
+        throw new Error('E2E verified authority timestamp is unavailable.');
+      grantRuntimeOfflineCreation({
+        userId: value.userId,
+        membershipId: value.membershipId,
+        shopId: value.shopId,
+        deviceId: value.deviceId,
+        role: binding.data.role,
+        generation: value.authGeneration,
+        verifiedAt: binding.data.verifiedAt,
+      });
+      rebaseRuntimeClock(Date.parse(binding.data.verifiedAt));
       if (publishReady)
         callbacks.installReady(accountFrom(value), { user: { id: value.userId } } as Session);
       return authority;
@@ -337,6 +562,16 @@ export function createAvylTestBridge(callbacks: BridgeCallbacks) {
         });
       });
       authority = { ...value, authGeneration: auth.generation };
+      grantRuntimeOfflineCreation({
+        userId: authority.userId,
+        membershipId: authority.membershipId,
+        shopId: authority.shopId,
+        deviceId: authority.deviceId,
+        role: 'worker',
+        generation: auth.generation,
+        verifiedAt: now,
+      });
+      rebaseRuntimeClock(Date.parse(now));
       callbacks.installReady(accountFrom(authority), { user: { id: authority.userId } } as Session);
       return authority;
     },
@@ -350,8 +585,66 @@ export function createAvylTestBridge(callbacks: BridgeCallbacks) {
         await callbacks.signOut();
         return;
       }
+      const before = await readAuthContext(localDatabase);
+      const requiresExplicitTransition =
+        before.kind === 'valid' &&
+        (before.context.status !== 'authenticated' || before.context.userId !== userId);
+      const attemptId = requiresExplicitTransition ? crypto.randomUUID() : null;
+      const now = isoNow();
+      if (attemptId) {
+        if (before.kind === 'valid' && before.context.logoutIntent === 'none')
+          await beginDurableLogout(localDatabase, now);
+        await beginExplicitSignIn(localDatabase, attemptId, now);
+      }
       const { error } = await callbacks.clientState.client.auth.setSession(makeTestToken(userId));
       if (error) throw new Error(`E2E auth setup failed (${error.name}).`);
+      if (attemptId) {
+        const auth = await completeExplicitSignIn(localDatabase, attemptId, userId, isoNow());
+        if (!auth) throw new Error('E2E explicit identity transition was fenced.');
+        noteLiveAuthIdentity(userId);
+      }
+    },
+    async setSupabaseSession(accessToken: string, refreshToken: string) {
+      if (callbacks.clientState.kind !== 'ready')
+        throw new Error('E2E Supabase client unavailable.');
+      const auth = await readAuthContext(localDatabase);
+      const tokenParts = accessToken.split('.');
+      if (tokenParts.length !== 3) throw new Error('E2E auth token is malformed.');
+      const payload = tokenParts[1]!.replace(/-/gu, '+').replace(/_/gu, '/');
+      const claims = JSON.parse(atob(payload.padEnd(Math.ceil(payload.length / 4) * 4, '='))) as {
+        readonly sub?: unknown;
+      };
+      if (typeof claims.sub !== 'string') throw new Error('E2E auth token has no user subject.');
+      const userId = claims.sub;
+      const requiresExplicitTransition =
+        auth.kind !== 'valid' ||
+        auth.context.logoutIntent !== 'none' ||
+        auth.context.status !== 'authenticated' ||
+        auth.context.userId !== userId;
+      const attemptId = requiresExplicitTransition ? crypto.randomUUID() : null;
+      const now = isoNow();
+      if (attemptId) {
+        if (auth.kind === 'valid' && auth.context.logoutIntent === 'none')
+          await beginDurableLogout(localDatabase, now);
+        await beginExplicitSignIn(localDatabase, attemptId, now);
+      }
+      const { data, error } = await callbacks.clientState.client.auth.setSession({
+        access_token: accessToken,
+        refresh_token: refreshToken,
+      });
+      if (error) throw new Error(`E2E real auth setup failed (${error.name}).`);
+      if (!data.session || data.session.user.id !== userId)
+        throw new Error('E2E auth session subject changed during explicit sign-in.');
+      if (attemptId) {
+        const transition = await completeExplicitSignIn(
+          localDatabase,
+          attemptId,
+          data.session.user.id,
+          isoNow(),
+        );
+        if (!transition) throw new Error('E2E explicit auth transition was fenced.');
+        noteLiveAuthIdentity(data.session.user.id);
+      }
     },
     async requestStartup() {
       await callbacks.runStartup();
@@ -363,6 +656,20 @@ export function createAvylTestBridge(callbacks: BridgeCallbacks) {
     },
     async readAuthContext() {
       return readAuthContext(localDatabase);
+    },
+    async beginCrashSafeLogoutForTest() {
+      const auth = await readAuthContext(localDatabase);
+      if (auth.kind !== 'valid' || auth.context.status !== 'authenticated' || !auth.context.userId)
+        throw new Error('E2E authenticated identity is unavailable.');
+      const invalidated = await beginDurableLogout(localDatabase, isoNow(), {
+        userId: auth.context.userId,
+        generation: auth.context.generation,
+      });
+      if (!invalidated) throw new Error('E2E logout boundary was superseded.');
+      return invalidated;
+    },
+    readAuthStorageForTest() {
+      return localStorage.getItem('avyl-remote-shop-auth-v1');
     },
     async readPersistedAuthority() {
       const auth = await readAuthContext(localDatabase);
@@ -432,7 +739,7 @@ export function createAvylTestBridge(callbacks: BridgeCallbacks) {
         { expectedGeneration: generation, membershipId: current.membershipId },
       );
     },
-    async requestProductionSync() {
+    async requestProductionSync(maxOperationsPerPass = 20) {
       const current = requireAuthority();
       const auth = await readAuthContext(localDatabase);
       const generation = auth.kind === 'valid' ? auth.context.generation : -1;
@@ -443,6 +750,7 @@ export function createAvylTestBridge(callbacks: BridgeCallbacks) {
           db: localDatabase,
           transport: makeTransport(current.userId, () => submitted++),
           expectedAuthGeneration: generation,
+          maxOperationsPerPass,
         },
         {
           shopId: current.shopId,
@@ -458,6 +766,51 @@ export function createAvylTestBridge(callbacks: BridgeCallbacks) {
     },
     async readSnapshotCount() {
       return localDatabase.snapshots.count();
+    },
+    async readWorkerHomeData() {
+      const current = requireAuthority();
+      return readWorkerHomeData(
+        localDatabase,
+        current.shopId,
+        () => inspectCurrentActorSignOutWork(localDatabase),
+        current.userId,
+      );
+    },
+    async readOwnWorkerSavedItems() {
+      return readOwnWorkerSavedItems(localDatabase);
+    },
+    async readDeviceClock() {
+      const current = requireAuthority();
+      return localDatabase.deviceClock.get(current.deviceId);
+    },
+    async runtimeCreationGrantIsAbsentForTest() {
+      const auth = await readAuthContext(localDatabase);
+      const binding = accountBindingSchema.safeParse(
+        await localDatabase.accountBindings.get('current'),
+      );
+      if (auth.kind !== 'valid' || !binding.success || binding.data.verifiedAt === null)
+        return true;
+      return !runtimeOfflineCreationGrantMatches({
+        userId: auth.context.userId ?? '',
+        membershipId: binding.data.membershipId,
+        shopId: binding.data.shopId,
+        deviceId: binding.data.deviceId,
+        role: binding.data.role,
+        generation: auth.context.generation,
+        verifiedAt: binding.data.verifiedAt,
+      });
+    },
+    async readExpenseAttempts() {
+      return localDatabase.expenseAttempts.toArray();
+    },
+    async setCachedSessionState(state: 'open' | 'active' | 'closing' | 'closed') {
+      const current = requireAuthority();
+      await localDatabase.sessions.update(current.sessionId, {
+        state,
+        updatedAt: isoNow(),
+        serverSyncedAt: isoNow(),
+      });
+      window.dispatchEvent(new Event('avyl:projection-changed'));
     },
     async expirePullLeaseForTest() {
       const current = requireAuthority();

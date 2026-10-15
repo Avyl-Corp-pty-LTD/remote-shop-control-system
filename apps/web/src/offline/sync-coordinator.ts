@@ -1,5 +1,7 @@
 import { canonicalizeUuid } from '@avyl/sync';
 import type { OutboxRecord } from '@avyl/sync';
+import { membershipProvenanceMode } from '@avyl/sync-contracts';
+import { readHistoricalMembershipIds } from '../data/local/historical-memberships';
 import {
   claimDeviceLaneHead,
   classifyLocalRecovery,
@@ -86,6 +88,10 @@ export async function syncShopActorOnce(
 
 let inFlightSyncPasses = 0;
 
+function publishSyncActivity(): void {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('avyl:sync-activity-changed'));
+}
+
 export function isSyncPassInFlight(): boolean {
   return inFlightSyncPasses > 0;
 }
@@ -107,6 +113,7 @@ export async function syncUntilBlocked(
     return { processed: 0, blockReason: 'unsupported_browser' };
   if (isAppUpdateActivationPending()) return { processed: 0, blockReason: 'app_update_required' };
   inFlightSyncPasses++;
+  publishSyncActivity();
   try {
     const result = await syncUntilBlockedWithDurableFences(options, scope);
     publishCoordinationEvent({
@@ -121,6 +128,7 @@ export async function syncUntilBlocked(
     throw error;
   } finally {
     inFlightSyncPasses--;
+    publishSyncActivity();
   }
 }
 
@@ -228,8 +236,22 @@ async function syncUntilBlockedWithDurableFences(
       );
       return { processed, blockReason: 'superseded', blockedSequence: operation.localSequence };
     }
+    // Sprint 11.3: an operation whose type enforces membership provenance on the
+    // server (Expense v2) may carry a verified HISTORICAL membership of this same
+    // actor. It is submitted unchanged in preservation mode and the server never
+    // executes it under the replacement membership. Every other operation (Sale
+    // included, deferred D-1) keeps the client fence below.
+    const preservation =
+      Boolean(membershipId) &&
+      operation.actorMembershipId !== membershipId &&
+      !options.revokedActorDrain &&
+      operation.actorMembershipId !== undefined &&
+      membershipProvenanceMode(operation.operationType, operation.payloadVersion) === 'required' &&
+      (await readHistoricalMembershipIds(options.db, shopId, actorId)).includes(
+        operation.actorMembershipId,
+      );
     if (
-      (membershipId && operation.actorMembershipId !== membershipId) ||
+      (membershipId && operation.actorMembershipId !== membershipId && !preservation) ||
       (options.revokedActorDrain &&
         membershipIds &&
         (!operation.actorMembershipId || !membershipIds.includes(operation.actorMembershipId)))
@@ -304,7 +326,10 @@ async function syncUntilBlockedWithDurableFences(
         processed++;
         continue;
       }
-      if (options.revokedActorDrain && sendResult.failureClass === 'authorization') {
+      if (
+        (options.revokedActorDrain || preservation) &&
+        sendResult.failureClass === 'authorization'
+      ) {
         await classifyLocalRecovery(
           options.db,
           shopId,

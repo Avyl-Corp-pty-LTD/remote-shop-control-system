@@ -29,7 +29,37 @@ const request = async (path, { token = anon, key = anon, method = 'GET', body } 
   };
 };
 const admin = (path, method, body) => request(path, { token: service, key: service, method, body });
+const reservationRequestIds = new WeakMap();
 const rpc = async (token, name, args) => {
+  if (name === 'create_sale' && args?.p_envelope?.payloadVersion === 3) {
+    const envelope = args.p_envelope;
+    const actorId = (() => {
+      try {
+        return JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString()).sub;
+      } catch {
+        return null;
+      }
+    })();
+    if (actorId === envelope.actorId) {
+      let reservationRequestId = reservationRequestIds.get(envelope);
+      if (!reservationRequestId) {
+        reservationRequestId = randomUUID();
+        reservationRequestIds.set(envelope, reservationRequestId);
+      }
+      const reserved = await request('/rest/v1/rpc/reserve_credit_sale_operation', {
+        token,
+        method: 'POST',
+        body: {
+          p_shop_id: envelope.shopId,
+          p_reservation_request_id: reservationRequestId,
+          p_operation_type: envelope.operationType,
+          p_payload_version: envelope.payloadVersion,
+        },
+      });
+      assert.equal(reserved.response.status, 200, `reservation: ${reserved.raw}`);
+      envelope.operationId = reserved.body.operationId;
+    }
+  }
   const result = await request(`/rest/v1/rpc/${name}`, { token, method: 'POST', body: args });
   assert.equal(result.response.status, 200, `${name}: ${result.raw}`);
   return Array.isArray(result.body) ? result.body[0] : result.body;
@@ -516,6 +546,14 @@ assert.equal(
 );
 console.log('revoke-vs-repayment-B PASS stale JWT denied with zero repayment effects');
 
+const activeWorkerAfterRevocations = await user('active-worker-after-revocations');
+const activeWorkerMembership = await admin('/rest/v1/shop_memberships', 'POST', {
+  shop_id: f.shopId,
+  user_id: activeWorkerAfterRevocations.id,
+  role: 'worker',
+});
+assert.equal(activeWorkerMembership.response.status, 201, activeWorkerMembership.raw);
+
 // Explicit two-customer/two-shop advisory key separation using real blocked
 // writers and PostgreSQL blocker lists.
 {
@@ -532,8 +570,10 @@ console.log('revoke-vs-repayment-B PASS stale JWT denied with zero repayment eff
       gatePid,
       'repayment A waits on its customer gate',
     );
-    const saleOp = sale(f, cB, f.owner);
-    const pendingSale = rpc(f.owner.token, 'create_sale', { p_envelope: saleOp });
+    const saleOp = sale(f, cB, activeWorkerAfterRevocations);
+    const pendingSale = rpc(activeWorkerAfterRevocations.token, 'create_sale', {
+      p_envelope: saleOp,
+    });
     const saleWaiter = await observeWait(
       'create_sale',
       repWaiter.pid,
@@ -608,10 +648,10 @@ console.log('revoke-vs-repayment-B PASS stale JWT denied with zero repayment eff
   const gateB = customerGate(other.shopId, otherCustomer);
   try {
     const [pidA, pidB] = await Promise.all([gateA.ready(), gateB.ready()]);
-    const opA = sale(f, policyCustomerB, f.owner);
-    const opB = sale(other, otherCustomer, other.owner);
-    const pendingA = rpc(f.owner.token, 'create_sale', { p_envelope: opA });
-    const pendingB = rpc(other.owner.token, 'create_sale', { p_envelope: opB });
+    const opA = sale(f, policyCustomerB, activeWorkerAfterRevocations);
+    const opB = sale(other, otherCustomer, other.worker);
+    const pendingA = rpc(activeWorkerAfterRevocations.token, 'create_sale', { p_envelope: opA });
+    const pendingB = rpc(other.worker.token, 'create_sale', { p_envelope: opB });
     const waiterA = await observeWait('create_sale', pidA, 'shop A sale gate');
     const waiterB = await observeWait('create_sale', pidB, 'shop B sale gate');
     assert.ok(!waiterA.blockers.includes(pidB));

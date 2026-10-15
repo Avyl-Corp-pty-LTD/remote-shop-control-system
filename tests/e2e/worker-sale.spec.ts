@@ -1,0 +1,770 @@
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+
+type E2EBridge = Record<string, (...args: unknown[]) => unknown>;
+
+async function bridgeCall<T>(page: Page, method: string, ...args: unknown[]): Promise<T> {
+  return page.evaluate(
+    async ({ callName, callArgs }) => {
+      const bridge = (window as Window & { __avylE2E?: E2EBridge }).__avylE2E;
+      if (!bridge) throw new Error('Production AVYL E2E bridge is unavailable.');
+      return (await bridge[callName]!(...callArgs)) as T;
+    },
+    { callName: method, callArgs: args },
+  );
+}
+
+async function readCreditRecoveryClaim(page: Page, scopeId: string): Promise<unknown> {
+  return page.evaluate(async (id) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('avyl-remote-shop-control');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const value = await new Promise<unknown>((resolve, reject) => {
+      const transaction = db.transaction('creditRecoveryClaims', 'readonly');
+      const request = transaction.objectStore('creditRecoveryClaims').get(id);
+      request.onsuccess = () => resolve(request.result ?? null);
+      request.onerror = () => reject(request.error);
+      transaction.oncomplete = () => db.close();
+    });
+    return value;
+  }, scopeId);
+}
+
+async function bootOfflineWorker(page: Page) {
+  await page.addInitScript(() => {
+    (window as Window & { __avylE2E_MANUAL_STARTUP__?: boolean }).__avylE2E_MANUAL_STARTUP__ = true;
+  });
+  await page.goto('/');
+  await page.waitForFunction(() => Boolean((window as Window & { __avylE2E?: unknown }).__avylE2E));
+  await bridgeCall(page, 'ready');
+  const authority = await bridgeCall<{ userId: string }>(page, 'seedWorkerAuthority');
+  await bridgeCall(page, 'readWorkerHomeData');
+  await expect(page.getByRole('heading', { name: 'Today at E2E Shop' })).toBeVisible();
+  await bridgeCall(page, 'installOfflineReady');
+  const navigation = page.getByRole('navigation', { name: 'Worker navigation' });
+  await expect(navigation.getByRole('link', { name: 'New sale' })).toBeEnabled();
+  await page.locator('.worker-next-action').getByRole('link', { name: 'New sale' }).click();
+  await expect(page.getByRole('heading', { name: 'New sale' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Add E2E test item/ })).toBeEnabled();
+  return authority;
+}
+
+async function bootOnlineCreditWorker(
+  page: Page,
+  context: BrowserContext,
+  availableCreditCents = '20000',
+  creditEligible = true,
+) {
+  await page.addInitScript(() => {
+    (window as Window & { __avylE2E_MANUAL_STARTUP__?: boolean }).__avylE2E_MANUAL_STARTUP__ = true;
+  });
+  await page.goto('/');
+  await page.waitForFunction(() => Boolean((window as Window & { __avylE2E?: unknown }).__avylE2E));
+  await bridgeCall(page, 'ready');
+  const authority = await bridgeCall<{
+    userId: string;
+    shopId: string;
+    membershipId: string;
+    deviceId: string;
+    sessionId: string;
+    productId: string;
+    authGeneration: number;
+  }>(page, 'seedWorkerAuthority');
+  const customerId = '80000000-0000-4000-8000-000000000001';
+  let saleEnvelope: Record<string, unknown> | null = null;
+  const reservationOperationIds = new Map<string, string>();
+
+  await context.route('**/auth/v1/user*', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        id: authority.userId,
+        app_metadata: {},
+        user_metadata: {},
+        aud: 'authenticated',
+        role: 'authenticated',
+        created_at: '2026-01-01T00:00:00Z',
+      }),
+    });
+  });
+  await context.route('**/rest/v1/shop_sessions**', async (route) => {
+    const now = new Date().toISOString();
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        {
+          id: authority.sessionId,
+          shop_id: authority.shopId,
+          state: 'active',
+          business_date: now.slice(0, 10),
+          opened_at: now,
+          created_at: now,
+        },
+      ]),
+    });
+  });
+  await context.route('**/rest/v1/shop_session_state_history**', async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+  });
+  await context.route('**/rest/v1/rpc/search_worker_credit_customers', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        { customer_id: customerId, name: 'Amina', surname: 'Dube', phone_e164: '+27111222333' },
+      ]),
+    });
+  });
+  await context.route('**/rest/v1/rpc/get_customer_credit_position', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        ok: true,
+        shopId: authority.shopId,
+        customerId,
+        policyConfigured: true,
+        effectiveLimitCents: '20000',
+        outstandingCents: '0',
+        availableHeadroomCents: availableCreditCents,
+        overdueOutstandingCents: '0',
+        hasUnpaidOverdue: false,
+        openObligationCount: 0,
+        oldestOpenDueOn: null,
+        banActive: !creditEligible,
+        banStartedOn: creditEligible ? null : '2026-10-01',
+        banUntilExclusive: creditEligible ? null : '2026-11-01',
+        asOfDate: '2026-10-11',
+        eligible: creditEligible,
+        eligibilityReason: creditEligible ? 'eligible' : 'credit_ban_active',
+      }),
+    });
+  });
+  await context.route('**/rest/v1/rpc/reserve_credit_sale_operation', async (route) => {
+    const body = route.request().postDataJSON();
+    expect(body).toMatchObject({
+      p_shop_id: authority.shopId,
+      p_reservation_request_id: expect.any(String),
+      p_operation_type: 'sale.create',
+      p_payload_version: 3,
+    });
+    expect(body).not.toHaveProperty('p_operation_id');
+    let operationId = reservationOperationIds.get(body.p_reservation_request_id);
+    const replayed = Boolean(operationId);
+    if (!operationId) {
+      operationId = crypto.randomUUID();
+      reservationOperationIds.set(body.p_reservation_request_id, operationId);
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        kind: 'reserved',
+        operationId,
+        replayed,
+      }),
+    });
+  });
+  await context.route('**/rest/v1/rpc/create_sale', async (route) => {
+    const body = route.request().postDataJSON();
+    saleEnvelope = body.p_envelope;
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        kind: 'result',
+        operationId: body.p_envelope.operationId,
+        state: 'accepted',
+        code: 'sale_recorded',
+        metadata: {},
+        payloadHash: 'a'.repeat(64),
+        receivedAt: new Date().toISOString(),
+        processedAt: new Date().toISOString(),
+        replayed: false,
+      }),
+    });
+  });
+  await context.route('**/rest/v1/rpc/worker_sync_snapshot', async (route) => {
+    const now = new Date().toISOString();
+    const saleOperationId = (saleEnvelope?.operationId as string | undefined) ?? null;
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        shop_id: authority.shopId,
+        fetched_at: now,
+        catalogue: [],
+        projection_product_references: [
+          { product_id: authority.productId, shop_id: authority.shopId, product_kind: 'physical' },
+        ],
+        sessions: [
+          {
+            id: authority.sessionId,
+            shop_id: authority.shopId,
+            state: 'active',
+            business_date: now.slice(0, 10),
+            opened_at: now,
+            created_at: now,
+          },
+        ],
+        inventory: {
+          balances: [
+            {
+              shop_id: authority.shopId,
+              product_id: authority.productId,
+              expected_quantity_thousandths: '0',
+              is_active: true,
+              is_sellable: true,
+              unit_code: 'each',
+            },
+          ],
+          movements: saleOperationId
+            ? [{ shop_id: authority.shopId, operation_id: saleOperationId }]
+            : [],
+        },
+        cash: {
+          position: {
+            shop_id: authority.shopId,
+            shop_session_id: authority.sessionId,
+            state: 'active',
+            expected_cash_cents: '0',
+            basis_cents: '0',
+            movement_net_cents: '0',
+          },
+          movements: [],
+        },
+      }),
+    });
+  });
+  await bridgeCall(page, 'setSupabaseIdentity', authority.userId);
+  await bridgeCall(page, 'readWorkerHomeData');
+  await expect(page.getByRole('heading', { name: 'Today at E2E Shop' })).toBeVisible();
+  await page.locator('.worker-next-action').getByRole('link', { name: 'New sale' }).click();
+  await expect(page.getByRole('heading', { name: 'New sale' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Add E2E test item/ })).toBeEnabled();
+  return { authority, customerId, readSale: () => saleEnvelope };
+}
+
+async function restoreOnlineWorkerAfterReload(
+  page: Page,
+  authority: {
+    userId: string;
+    shopId: string;
+    membershipId: string;
+    deviceId: string;
+    sessionId: string;
+    productId: string;
+    authGeneration: number;
+  },
+) {
+  await page.waitForFunction(() => Boolean((window as Window & { __avylE2E?: unknown }).__avylE2E));
+  await bridgeCall(page, 'ready');
+  await bridgeCall(page, 'adoptWorkerAuthority', authority);
+  await bridgeCall(page, 'setSupabaseIdentity', authority.userId);
+  await bridgeCall(page, 'readWorkerHomeData');
+  const home = page.getByRole('heading', { name: 'Today at E2E Shop' });
+  if (await home.isVisible().catch(() => false))
+    await page.locator('.worker-next-action').getByRole('link', { name: 'New sale' }).click();
+  await expect(page.getByRole('heading', { name: 'New sale' })).toBeVisible();
+}
+
+test('Worker records an eligible offline cash sale and starts a clean next sale', async ({
+  page,
+}) => {
+  const authority = await bootOfflineWorker(page);
+  await page.getByRole('button', { name: /Add E2E test item/ }).click();
+  await expect(page.getByRole('button', { name: 'Credit' })).toBeDisabled();
+  await expect(
+    page.getByText('Credit needs an internet connection. Cash and card are still available.'),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Cash' }).click();
+  await expect(page.getByText('Amount due')).toBeVisible();
+  await expect(page.getByText('R1.00').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Record cash sale' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Sale saved on this tablet' })).toBeVisible();
+  await expect(
+    page.getByText('AVYL will sync automatically when the connection is ready.'),
+  ).toBeVisible();
+  await expect(page.getByText('Waiting to sync')).toBeVisible();
+  await expect(page.locator('body')).not.toContainText(/outbox|operation id|local sequence/i);
+  const outbox = await bridgeCall<
+    Array<{
+      actorId: string;
+      operationType: string;
+      payload: { payments: Array<{ method: string }> };
+    }>
+  >(page, 'readOutbox');
+  expect(outbox).toHaveLength(1);
+  expect(outbox[0]).toMatchObject({ actorId: authority.userId, operationType: 'sale.create' });
+  expect(outbox[0]?.payload.payments[0]).toMatchObject({ method: 'cash', amountCents: '100' });
+
+  const homeData = await bridgeCall<{
+    cash: { projectedCurrentCashCents: string };
+    stock: { tracked: number; outOfStock: number };
+  }>(page, 'readWorkerHomeData');
+  expect(homeData.cash.projectedCurrentCashCents).toBe('100');
+  expect(homeData.stock).toMatchObject({ tracked: 1, outOfStock: 1 });
+
+  await page.getByRole('button', { name: 'New sale' }).click();
+  await expect(page.getByText('Choose a product to start.')).toBeVisible();
+});
+
+test('Worker verifies the customer and records one online full-credit sale', async ({
+  page,
+  context,
+}) => {
+  const { authority, customerId, readSale } = await bootOnlineCreditWorker(page, context);
+  await page.getByRole('button', { name: /Add E2E test item/ }).click();
+  await page.getByRole('button', { name: 'Credit' }).click();
+  await page.getByRole('searchbox', { name: 'Search customers by name or phone' }).fill('Amina');
+  await page.getByRole('button', { name: /Select Amina Dube/ }).click();
+  await expect(page.getByText('Available credit')).toBeVisible();
+  await page.getByRole('button', { name: 'Review credit sale' }).click();
+  await page.getByRole('button', { name: "Record R1.00 on Amina's credit" }).click();
+  await expect(page.getByRole('heading', { name: 'Credit sale recorded' })).toBeVisible();
+  const outbox = await bridgeCall<unknown[]>(page, 'readOutbox');
+  expect(outbox).toHaveLength(0);
+  expect(readSale()).toMatchObject({
+    actorId: authority.userId,
+    shopId: authority.shopId,
+    shopSessionId: authority.sessionId,
+    payloadVersion: 3,
+    payload: {
+      customerId,
+      payments: [{ method: 'credit', amountCents: '100' }],
+    },
+  });
+  await expect(page.locator('body')).not.toContainText(/national id|identity number/i);
+  await expect(page.locator('body')).not.toContainText(/operation id|local sequence|outbox/i);
+});
+
+test('Worker records mixed cash and credit using exact cents and cash-only change', async ({
+  page,
+  context,
+}) => {
+  const { readSale } = await bootOnlineCreditWorker(page, context, '50');
+  await page.getByRole('button', { name: /Add E2E test item/ }).click();
+  await page.getByRole('button', { name: 'Credit' }).click();
+  await page.getByRole('searchbox', { name: 'Search customers by name or phone' }).fill('Amina');
+  await page.getByRole('button', { name: /Select Amina Dube/ }).click();
+  const creditAmount = page.getByRole('textbox', { name: 'Use credit' });
+  await expect(creditAmount).toHaveValue('0.50');
+  await page.getByRole('textbox', { name: 'Customer gives for cash' }).fill('1.00');
+  await expect(page.locator('.worker-cash-change').getByText('R0.50')).toBeVisible();
+  await page.getByRole('button', { name: 'Review credit sale' }).click();
+  await page.getByRole('button', { name: "Record R0.50 on Amina's credit" }).click();
+  await expect(page.getByRole('heading', { name: 'Credit sale recorded' })).toBeVisible();
+  expect(readSale()).toMatchObject({
+    payload: {
+      payments: [
+        { method: 'cash', amountCents: '50' },
+        { method: 'credit', amountCents: '50' },
+      ],
+    },
+  });
+  const payments = (readSale()?.payload as { payments: Array<{ amountCents: string }> }).payments;
+  expect(payments.reduce((sum, payment) => sum + BigInt(payment.amountCents), 0n)).toBe(100n);
+});
+
+test('credit customer, position, split, and confirmation remain usable in portrait and landscape', async ({
+  page,
+  context,
+}) => {
+  const assertNoHorizontalOverflow = async () =>
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+  const assertConfirmationReachable = async () => {
+    const confirm = page.getByRole('button', { name: "Record R1.00 on Amina's credit" });
+    await expect(confirm).toBeVisible();
+    await confirm.scrollIntoViewIfNeeded();
+    const box = await confirm.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(await page.evaluate(() => window.innerWidth));
+    expect(box!.y).toBeGreaterThanOrEqual(0);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(await page.evaluate(() => window.innerHeight));
+  };
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await bootOnlineCreditWorker(page, context);
+  await page.getByRole('button', { name: /Add E2E test item/ }).click();
+  await page.getByRole('button', { name: 'Credit' }).click();
+  const search = page.getByRole('searchbox', { name: 'Search customers by name or phone' });
+  await expect(search).toBeVisible();
+  await search.fill('Amina');
+  await page.getByRole('button', { name: /Select Amina Dube/ }).click();
+  await expect(page.getByText('Available credit')).toBeVisible();
+  await expect(page.getByText('R200.00')).toBeVisible();
+  const creditAmount = page.getByRole('textbox', { name: 'Use credit' });
+  await expect(creditAmount).toBeEnabled();
+  await creditAmount.fill('0.50');
+  await expect(page.getByText('Cash due')).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Customer gives for cash' })).toBeEnabled();
+  await creditAmount.fill('1.00');
+  await expect(page.getByRole('textbox', { name: 'Customer gives for cash' })).toHaveCount(0);
+  const review = page.getByRole('button', { name: 'Review credit sale' });
+  await expect(review).toBeEnabled();
+  await assertNoHorizontalOverflow();
+  await review.click();
+  await assertConfirmationReachable();
+  await assertNoHorizontalOverflow();
+
+  await page.getByRole('button', { name: 'Back to cart' }).click();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.getByRole('button', { name: 'Credit' }).click();
+  const landscapeSearch = page.getByRole('searchbox', {
+    name: 'Search customers by name or phone',
+  });
+  await expect(landscapeSearch).toBeVisible();
+  await landscapeSearch.fill('Amina');
+  await page.getByRole('button', { name: /Select Amina Dube/ }).click();
+  await expect(page.getByText('Available credit')).toBeVisible();
+  await expect(page.getByText('R200.00')).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Use credit' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Review credit sale' })).toBeEnabled();
+  await assertNoHorizontalOverflow();
+  await page.getByRole('button', { name: 'Review credit sale' }).click();
+  await assertConfirmationReachable();
+  await assertNoHorizontalOverflow();
+});
+
+test('credit ineligibility remains readable in landscape', async ({ page, context }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await bootOnlineCreditWorker(page, context, '20000', false);
+  await page.getByRole('button', { name: /Add E2E test item/ }).click();
+  await page.getByRole('button', { name: 'Credit' }).click();
+  await page.getByRole('searchbox', { name: 'Search customers by name or phone' }).fill('Amina');
+  await page.getByRole('button', { name: /Select Amina Dube/ }).click();
+  const eligibility = page.locator('.worker-credit-ineligible');
+  await expect(eligibility).toBeVisible();
+  await expect(eligibility).toContainText('Credit is temporarily unavailable for this customer.');
+  await expect(eligibility).toContainText('1 Nov');
+  const box = await eligibility.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(await page.evaluate(() => window.innerWidth));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+  await expect(page.getByRole('button', { name: 'Review credit sale' })).toHaveCount(0);
+});
+
+test('a terminal credit review releases the active pointer for a new sale', async ({
+  page,
+  context,
+}) => {
+  const { authority } = await bootOnlineCreditWorker(page, context);
+  await context.route('**/rest/v1/rpc/create_sale', async (route) => {
+    const envelope = route.request().postDataJSON().p_envelope;
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        kind: 'result',
+        operationId: envelope.operationId,
+        state: 'needs_attention',
+        code: 'inventory_invariant_failed',
+        metadata: {},
+        payloadHash: 'a'.repeat(64),
+        receivedAt: new Date().toISOString(),
+        processedAt: new Date().toISOString(),
+        replayed: false,
+      }),
+    });
+  });
+  await page.getByRole('button', { name: /Add E2E test item/ }).click();
+  await page.getByRole('button', { name: 'Credit' }).click();
+  await page.getByRole('searchbox', { name: 'Search customers by name or phone' }).fill('Amina');
+  await page.getByRole('button', { name: /Select Amina Dube/ }).click();
+  await page.getByRole('button', { name: 'Review credit sale' }).click();
+  await page.getByRole('button', { name: "Record R1.00 on Amina's credit" }).click();
+
+  await expect(page.getByRole('heading', { name: 'Needs Owner review' })).toBeVisible();
+  await expect(
+    page.getByText('This credit sale needs Owner review. Do not enter it again.'),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Retry this same credit sale' })).toHaveCount(0);
+  expect(await readCreditRecoveryClaim(page, `${authority.shopId}:${authority.userId}`)).toBeNull();
+  await page.getByRole('button', { name: 'New sale' }).click();
+  await page.getByRole('button', { name: /Add E2E test item/ }).click();
+  await expect(page.getByRole('button', { name: 'Cash' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Card' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Credit' })).toBeEnabled();
+});
+
+test('Resolve preserves a reloaded unknown operation that remains the primary claim', async ({
+  page,
+  context,
+}) => {
+  const { authority } = await bootOnlineCreditWorker(page, context);
+  const operationId = '90000000-0000-4000-8000-000000000042';
+  await page.evaluate(
+    (value) => localStorage.setItem('avyl-e2e-reload-authority', JSON.stringify(value)),
+    authority,
+  );
+  await page.evaluate(
+    async ({ shopId, actorId, pointerId }) => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('avyl-remote-shop-control');
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      await new Promise<void>((resolve, reject) => {
+        const transaction = db.transaction('creditRecoveryClaims', 'readwrite');
+        transaction.objectStore('creditRecoveryClaims').put({
+          id: `${shopId}:${actorId}`,
+          shopId,
+          actorId,
+          pointerKind: 'operation',
+          pointerId,
+          updatedAt: new Date().toISOString(),
+        });
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = transaction.onabort = () => reject(transaction.error);
+      });
+      db.close();
+    },
+    { shopId: authority.shopId, actorId: authority.userId, pointerId: operationId },
+  );
+  await context.route('**/rest/v1/operations**', async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: 'null' });
+  });
+  let resolveCalls = 0;
+  await context.route('**/rest/v1/rpc/resolve_credit_sale', async (route) => {
+    resolveCalls += 1;
+    expect(route.request().postDataJSON()).toEqual({
+      p_shop_id: authority.shopId,
+      p_operation_id: operationId,
+    });
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        kind: 'result',
+        operationId,
+        state: 'rejected',
+        code: 'client_abandoned',
+        metadata: {},
+        payloadHash: 'a'.repeat(64),
+        receivedAt: new Date().toISOString(),
+        processedAt: new Date().toISOString(),
+        replayed: false,
+      }),
+    });
+  });
+  await page.reload();
+  await restoreOnlineWorkerAfterReload(page, authority);
+  const recoveredAuth = await bridgeCall<{ kind: string; context?: Record<string, unknown> }>(
+    page,
+    'readAuthContext',
+  );
+  expect(recoveredAuth).toMatchObject({
+    kind: 'valid',
+    context: {
+      userId: authority.userId,
+      generation: authority.authGeneration,
+      operationalState: 'ready',
+      status: 'authenticated',
+    },
+  });
+
+  await expect(
+    page.getByText(
+      "We couldn't confirm what happened to this credit sale. Check the sale before continuing.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Resolve sale' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Cash' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Card' })).toHaveCount(0);
+  expect(
+    await page.evaluate(async (scopeId) => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('avyl-remote-shop-control');
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const value = await new Promise<unknown>((resolve, reject) => {
+        const transaction = db.transaction('creditRecoveryClaims', 'readonly');
+        const request = transaction.objectStore('creditRecoveryClaims').get(scopeId);
+        request.onsuccess = () => resolve(request.result ?? null);
+        request.onerror = () => reject(request.error);
+        transaction.oncomplete = () => db.close();
+      });
+      return value;
+    }, `${authority.shopId}:${authority.userId}`),
+  ).toMatchObject({
+    pointerKind: 'operation',
+    pointerId: operationId,
+  });
+
+  // An operation pointer resolves from the exact durable claim alone, without a network call, so
+  // the loading label can last less than a frame and is deliberately not asserted. Instead, record
+  // the Resolve button's busy cycle (disabled set, then cleared) with a MutationObserver that cannot
+  // miss a short-lived state, and wait for the cycle to finish before any downstream assertion.
+  const resolveButton = page.getByRole('button', { name: 'Resolve sale' });
+  await resolveButton.evaluate((button) => {
+    const cycle = { busy: false, done: false };
+    (window as unknown as { __resolveCycle: typeof cycle }).__resolveCycle = cycle;
+    new MutationObserver((records) => {
+      for (const record of records) {
+        if (record.oldValue === null) cycle.busy = true;
+        else if (cycle.busy) cycle.done = true;
+      }
+    }).observe(button, {
+      attributes: true,
+      attributeFilter: ['disabled'],
+      attributeOldValue: true,
+    });
+  });
+  await resolveButton.click();
+  await page.waitForFunction(
+    () => (window as unknown as { __resolveCycle?: { done: boolean } }).__resolveCycle?.done,
+  );
+  await expect(resolveButton).toBeEnabled();
+  expect(resolveCalls).toBe(0);
+  await expect(
+    page.getByText(
+      "We couldn't confirm what happened to this credit sale. Check the sale before continuing.",
+    ),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(
+      async ({ scopeId, operationId }) => {
+        const db = await new Promise<IDBDatabase>((resolve, reject) => {
+          const request = indexedDB.open('avyl-remote-shop-control');
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+        const value = await new Promise<{
+          claim: unknown;
+          pendingFences: readonly { operationId: string }[];
+        }>((resolve, reject) => {
+          const transaction = db.transaction(
+            ['creditRecoveryClaims', 'pendingCreditFences'],
+            'readonly',
+          );
+          const claimRequest = transaction.objectStore('creditRecoveryClaims').get(scopeId);
+          const pendingStore = transaction.objectStore('pendingCreditFences');
+          const fenceRequest = pendingStore.getAll();
+          transaction.oncomplete = () => {
+            db.close();
+            resolve({
+              claim: claimRequest.result ?? null,
+              pendingFences: (fenceRequest.result ?? []).filter(
+                (entry) =>
+                  entry.shopId === shopId &&
+                  entry.actorId === actorId &&
+                  entry.operationId === operationId,
+              ),
+            });
+          };
+          transaction.onerror = transaction.onabort = () => reject(transaction.error);
+        });
+        return value;
+      },
+      {
+        scopeId: `${authority.shopId}:${authority.userId}`,
+        operationId,
+        shopId: authority.shopId,
+        actorId: authority.userId,
+      },
+    ),
+  ).toMatchObject({
+    claim: { pointerKind: 'operation', pointerId: operationId },
+    pendingFences: [],
+  });
+  await expect(page.getByRole('heading', { name: 'Credit sale not recorded' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Cash' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Card' })).toHaveCount(0);
+});
+
+test('card decline creates no sale and explicit terminal approval saves one offline card sale', async ({
+  page,
+}) => {
+  const authority = await bootOfflineWorker(page);
+  await page.getByRole('button', { name: /Add E2E test item/ }).click();
+  await page.getByRole('button', { name: 'Card' }).click();
+  await expect(page.getByText(/AVYL does not contact the card machine/)).toBeVisible();
+  await page.getByRole('button', { name: 'Payment declined' }).click();
+  await expect(page.getByText(/The card machine declined the payment/)).toBeVisible();
+  expect(await bridgeCall<unknown[]>(page, 'readOutbox')).toHaveLength(0);
+
+  await page.getByRole('button', { name: 'Card' }).click();
+  await page.getByRole('button', { name: 'Payment approved' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Confirm the card machine showed Approved' }),
+  ).toBeVisible();
+  expect(await bridgeCall<unknown[]>(page, 'readOutbox')).toHaveLength(0);
+  await page.getByRole('checkbox', { name: /I saw Approved on the card machine/ }).check();
+  await page.getByRole('button', { name: 'Record card sale' }).click();
+  await expect(page.getByRole('heading', { name: 'Sale saved on this tablet' })).toBeVisible();
+
+  const outbox = await bridgeCall<
+    Array<{
+      actorId: string;
+      operationType: string;
+      payload: {
+        payments: Array<{ method: string; amountCents: string; terminalApproved: boolean }>;
+      };
+    }>
+  >(page, 'readOutbox');
+  expect(outbox).toHaveLength(1);
+  expect(outbox[0]).toMatchObject({ actorId: authority.userId, operationType: 'sale.create' });
+  expect(outbox[0]?.payload.payments[0]).toMatchObject({
+    method: 'card',
+    amountCents: '100',
+    terminalApproved: true,
+  });
+  const homeData = await bridgeCall<{
+    cash: { projectedCurrentCashCents: string };
+    stock: { tracked: number; outOfStock: number };
+  }>(page, 'readWorkerHomeData');
+  expect(homeData.cash.projectedCurrentCashCents).toBe('0');
+  expect(homeData.stock).toMatchObject({ tracked: 1, outOfStock: 1 });
+  await expect(page.locator('body')).not.toContainText(
+    /LOCAL_RECOVERY|NEEDS_ATTENTION|deliveryState/i,
+  );
+});
+
+test('product browsing and cart stay usable in tablet portrait and landscape', async ({ page }) => {
+  await bootOfflineWorker(page);
+  await page.setViewportSize({ width: 800, height: 1280 });
+  await page.getByRole('button', { name: /Add E2E test item/ }).click();
+  const layout = page.locator('.worker-sale-layout');
+  await expect(page.locator('.worker-sale-mobile-total')).toBeVisible();
+  await expect(page.locator('.worker-sale-mobile-total')).toContainText('R1.00');
+  const portraitTracks = await layout.evaluate(
+    (element) => getComputedStyle(element).gridTemplateColumns.split(' ').length,
+  );
+  expect(portraitTracks).toBe(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const landscapeTracks = await layout.evaluate(
+    (element) => getComputedStyle(element).gridTemplateColumns.split(' ').length,
+  );
+  expect(landscapeTracks).toBe(2);
+  await expect(page.getByRole('button', { name: 'Cash' })).toBeVisible();
+  await expect(page.getByText('Total')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+});
+
+test('a rapid cash confirmation creates exactly one durable sale operation', async ({ page }) => {
+  await bootOfflineWorker(page);
+  await page.getByRole('button', { name: /Add E2E test item/ }).click();
+  await page.getByRole('button', { name: 'Cash' }).click();
+  await page.getByRole('button', { name: 'Record cash sale' }).dblclick();
+  await expect(page.getByRole('heading', { name: 'Sale saved on this tablet' })).toBeVisible();
+  const outbox = await bridgeCall<unknown[]>(page, 'readOutbox');
+  expect(outbox).toHaveLength(1);
+  expect(outbox[0]).toMatchObject({ operationType: 'sale.create' });
+});

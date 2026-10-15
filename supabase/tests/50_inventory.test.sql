@@ -60,6 +60,8 @@ select ok(not exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pron
 select ok(not exists(select 1 from pg_trigger where tgname like '%local_fault%'),'production has no local fault trigger');
 select ok((select proconfig @> array['search_path=""'] from pg_proc where oid='public.inventory_opening_balance(jsonb)'::regprocedure),'typed opening RPC pins empty search path');
 select ok((select prosecdef from pg_proc where oid='public.inventory_convert(jsonb)'::regprocedure),'conversion RPC is SECURITY DEFINER');
+select ok((select pg_get_functiondef('public.inventory_write_off(jsonb)'::regprocedure) ~* 'if[[:space:]]+op\.actor_role[[:space:]]*<>[[:space:]]*''owner''[[:space:]]+then'),'canonical write-off RPC is Owner-only');
+select ok((select pg_get_functiondef('public.inventory_convert(jsonb)'::regprocedure) ~* 'if[[:space:]]+op\.actor_role[[:space:]]*<>[[:space:]]*''owner''[[:space:]]+then'),'canonical conversion RPC is Owner-only');
 select ok(to_regclass('public.inventory_balance_view') is not null,'derived inventory balance view exists');
 select ok(to_regclass('public.inventory_movement_view') is not null,'movement view exists');
 select ok(to_regclass('public.inventory_item_view') is not null,'inventory workflow picker exists');

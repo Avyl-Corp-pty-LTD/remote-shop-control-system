@@ -1,0 +1,127 @@
+import { useEffect, useState } from 'react';
+import { useAccess } from '../../auth/useAccess';
+import { localDatabase, type InventoryAttemptRecoveryRecord } from '../../data/local/database';
+import {
+  closeNeverSentInventoryAttempt,
+  listOpenInventoryAttemptRecovery,
+} from '../../data/local/inventory-attempts';
+import { getSupabaseClient } from '../../data/remote/client';
+
+const OPERATION_LABEL: Record<InventoryAttemptRecoveryRecord['operationType'], string> = {
+  'purchase.receive': 'Receive expected delivery',
+  'purchase.record_emergency': 'Emergency purchase',
+  'stock.count_submit': 'Stock count',
+  'cash.count': 'Cash count',
+  'stock.reconciliation_decide': 'Stock reconciliation',
+};
+
+/**
+ * Owner recovery for unfinished inventory attempts on this device. Shows safe metadata only. A PREPARED
+ * attempt was never sent and may be closed. A SUBMITTED attempt may already have been recorded, so it is
+ * never closed here: its canonical status is checked, and it is never resent.
+ */
+export function InventoryRecoveryPanel() {
+  const { account } = useAccess();
+  const [entries, setEntries] = useState<InventoryAttemptRecoveryRecord[] | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [statuses, setStatuses] = useState<Record<string, string>>({});
+  const [confirming, setConfirming] = useState<string | null>(null);
+
+  const refresh = () => {
+    if (!account) return Promise.resolve();
+    return listOpenInventoryAttemptRecovery(localDatabase, account.shopId).then(setEntries);
+  };
+
+  useEffect(() => {
+    void refresh();
+    // refresh reads the account-scoped local index once per account change
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [account?.shopId]);
+
+  async function closeNeverSent(entry: InventoryAttemptRecoveryRecord) {
+    if (!account) return;
+    setConfirming(null);
+    try {
+      await closeNeverSentInventoryAttempt(
+        localDatabase,
+        { shopId: entry.shopId, actorId: entry.originActorId, attemptId: entry.attemptId },
+        { userId: account.userId, isSameShopOwner: true },
+      );
+      setMessage('Closed. Nothing was recorded for that entry, and it cannot be sent again.');
+      await refresh();
+    } catch {
+      setMessage('This entry can no longer be closed. Check its status instead.');
+      await refresh();
+    }
+  }
+
+  async function checkStatus(entry: InventoryAttemptRecoveryRecord) {
+    const state = getSupabaseClient();
+    if (!account || state.kind !== 'ready') return;
+    const { data, error } = await state.client
+      .from('operations')
+      .select('state,result_code')
+      .eq('shop_id', entry.shopId)
+      .eq('operation_id', entry.operationId)
+      .maybeSingle();
+    setStatuses({
+      ...statuses,
+      [entry.attemptId]: error
+        ? 'Status could not be checked. Try again later.'
+        : data
+          ? `Recorded on the server: ${data.state}`
+          : 'The server has no record yet. Do not enter it again; check again later.',
+    });
+  }
+
+  return (
+    <section aria-labelledby="recovery-title" className="inventory-recovery">
+      <h2 id="recovery-title">Unfinished inventory entries on this device</h2>
+      {message ? <p role="status">{message}</p> : null}
+      {entries === null ? <p>Checking…</p> : entries.length === 0 ? <p>None.</p> : null}
+      <ul className="inventory-list">
+        {(entries ?? []).map((entry) => (
+          <li key={entry.attemptId} className="inventory-item inventory-item-attention">
+            <strong>{OPERATION_LABEL[entry.operationType]}</strong> ·{' '}
+            {entry.state === 'PREPARED' ? 'Not sent' : 'Sent, outcome unknown'} · started{' '}
+            {entry.createdAt.slice(0, 16).replace('T', ' ')}
+            {entry.state === 'PREPARED' && confirming === entry.attemptId ? (
+              <div role="group" aria-label="Confirm closing this entry">
+                <p>
+                  This entry was never sent. Closing it records nothing and it cannot be sent later.
+                </p>
+                <button
+                  type="button"
+                  className="inventory-touch"
+                  onClick={() => closeNeverSent(entry)}
+                >
+                  Confirm: close, never sent
+                </button>
+                <button
+                  type="button"
+                  className="inventory-touch"
+                  onClick={() => setConfirming(null)}
+                >
+                  Keep entry
+                </button>
+              </div>
+            ) : entry.state === 'PREPARED' ? (
+              <button
+                type="button"
+                className="inventory-touch"
+                onClick={() => setConfirming(entry.attemptId)}
+              >
+                Close: never sent
+              </button>
+            ) : (
+              <button type="button" className="inventory-touch" onClick={() => checkStatus(entry)}>
+                Check status
+              </button>
+            )}
+            {statuses[entry.attemptId] ? <p>{statuses[entry.attemptId]}</p> : null}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

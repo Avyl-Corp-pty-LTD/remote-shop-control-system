@@ -110,11 +110,15 @@ describe('useShopSession projection restoration', () => {
       select: vi.fn(),
       eq: vi.fn(),
       neq: vi.fn(),
+      order: vi.fn(),
+      limit: vi.fn(),
       maybeSingle: vi.fn(),
     };
     sessionQuery.select.mockReturnValue(sessionQuery);
     sessionQuery.eq.mockReturnValue(sessionQuery);
     sessionQuery.neq.mockReturnValue(sessionQuery);
+    sessionQuery.order.mockReturnValue(sessionQuery);
+    sessionQuery.limit.mockReturnValue(sessionQuery);
     const historyQuery = {
       select: vi.fn(),
       eq: vi.fn(),
@@ -172,11 +176,15 @@ describe('useShopSession projection restoration', () => {
       select: vi.fn(),
       eq: vi.fn(),
       neq: vi.fn(),
+      order: vi.fn(),
+      limit: vi.fn(),
       maybeSingle: vi.fn().mockResolvedValue({ data: null, error: new Error('offline') }),
     };
     sessionQuery.select.mockReturnValue(sessionQuery);
     sessionQuery.eq.mockReturnValue(sessionQuery);
     sessionQuery.neq.mockReturnValue(sessionQuery);
+    sessionQuery.order.mockReturnValue(sessionQuery);
+    sessionQuery.limit.mockReturnValue(sessionQuery);
     mocks.from.mockReturnValue(sessionQuery);
     mocks.clientState = {
       kind: 'ready',
@@ -213,6 +221,21 @@ describe('useShopSession projection restoration', () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.session).toBeNull();
   });
+
+  it('makes the latest closed session available to the Worker status view', async () => {
+    await localDatabase.sessions.put({
+      id: 'latest-closed-session',
+      shopId: 'shop-session-test',
+      state: 'closed',
+      businessDate: '2026-10-05',
+      openedAt: '2026-10-05T16:00:00Z',
+      updatedAt: '2026-10-05T18:00:00Z',
+      serverSyncedAt: '2026-10-05T18:00:00Z',
+    });
+    const { result } = renderHook(() => useShopSession({ includeClosed: true }), { wrapper });
+    await waitFor(() => expect(result.current.session?.state).toBe('closed'));
+    expect(result.current.session).toMatchObject({ id: 'latest-closed-session', state: 'closed' });
+  });
 });
 
 describe('useShopSession actions', () => {
@@ -232,11 +255,15 @@ describe('useShopSession actions', () => {
       select: vi.fn(),
       eq: vi.fn(),
       neq: vi.fn(),
+      order: vi.fn(),
+      limit: vi.fn(),
       maybeSingle: vi.fn().mockResolvedValue({ data: session, error: null }),
     };
     sessionQuery.select.mockReturnValue(sessionQuery);
     sessionQuery.eq.mockReturnValue(sessionQuery);
     sessionQuery.neq.mockReturnValue(sessionQuery);
+    sessionQuery.order.mockReturnValue(sessionQuery);
+    sessionQuery.limit.mockReturnValue(sessionQuery);
     const historyQuery = {
       select: vi.fn(),
       eq: vi.fn(),
@@ -305,7 +332,7 @@ describe('useShopSession actions', () => {
 
   it.each([
     ['activate', 'activate_shop_session'],
-    ['begin_closing', 'begin_shop_closing'],
+    ['begin_closing', 'begin_shop_closing_v2'],
     ['resume', 'resume_shop_trading'],
     ['close', 'close_shop_session'],
   ] as const)('%s sends only the current session ID to %s', async (action, rpcName) => {
@@ -313,9 +340,12 @@ describe('useShopSession actions', () => {
     await waitFor(() => expect(result.current.session?.id).toBe(sessionId));
     act(() => result.current.run(action));
     await waitFor(() =>
-      expect(mocks.rpc).toHaveBeenCalledWith(rpcName, {
-        p_session_id: sessionId,
-      }),
+      expect(mocks.rpc).toHaveBeenCalledWith(
+        rpcName,
+        action === 'begin_closing'
+          ? { p_session_id: sessionId, p_blind_contract: 3 }
+          : { p_session_id: sessionId },
+      ),
     );
     expect(mocks.rpc).toHaveBeenCalledTimes(1);
   });

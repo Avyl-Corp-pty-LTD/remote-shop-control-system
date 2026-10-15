@@ -7,15 +7,16 @@ import {
   operationResultSchema,
   saleCreatePayloadV2Schema,
 } from '@avyl/sync-contracts';
+import type { Table } from 'dexie';
 import type { OutboxRecord } from '@avyl/sync';
-import { evaluateDependencies } from '@avyl/sync';
+import { evaluateDependencies, physicalResolutionPolicy } from '@avyl/sync';
 import {
   canonicalizeUuid as canonicalUuid,
-  hasClockRollback,
   isOfflineLeaseValid,
   startupCapabilities,
 } from '@avyl/sync';
 import type { StartupCapabilities, StartupState } from '@avyl/sync';
+import { parseWorkerPullSnapshotByVersion } from '../remote/sync-pull';
 import {
   canonicalizeUuid,
   canonicalizeUuidList,
@@ -32,6 +33,8 @@ import type {
 } from './database';
 import { accountBindingSchema } from './account-binding';
 import { deviceClockSchema } from './device-clock';
+import { runtimeOfflineCreationGrantMatches } from './runtime-authority';
+import { effectiveRuntimeOfflineAuthorityTime } from './runtime-clock';
 import { authContextSchema, liveAuthIdentityMatches } from './auth-context';
 import {
   beginLocalMutation,
@@ -73,6 +76,20 @@ function isForbiddenSensitiveKey(key: string): boolean {
     pairs.some(([a, b]) => hasPair(a, b));
   return (
     hasAnyPair(['id', 'number'], ['identity', 'number'], ['national', 'id']) ||
+    words.some((word) =>
+      [
+        'address',
+        'email',
+        'phone',
+        'telephone',
+        'cellphone',
+        'credential',
+        'credentials',
+        'password',
+        'passwords',
+      ].includes(word),
+    ) ||
+    hasAnyPair(['access', 'instruction'], ['access', 'instructions'], ['access', 'code']) ||
     words.includes('ciphertext') ||
     (words.includes('blind') && (words.includes('index') || words.includes('identity'))) ||
     words.includes('token') ||
@@ -101,6 +118,8 @@ function assertPrivatePayload(value: unknown, path = 'record', detectIdLikeValue
   canonicalJsonText(value);
   const visit = (current: unknown, currentPath: string): void => {
     if (typeof current === 'string') {
+      if (/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/iu.test(current))
+        throw new TypeError(`Forbidden email address in ${currentPath}.`);
       if (
         !RFC_UUID_PATTERN.test(current) &&
         detectIdLikeValues &&
@@ -149,6 +168,31 @@ export interface OfflineEnqueueAuthorization {
   readonly deviceId: string;
   /** Generation captured with the READY startup result, when available. */
   readonly authGeneration?: number;
+}
+
+/**
+ * Fail-closed offline gate for physical sales (Sprint 11.4). Only a version 2 projection that marks
+ * every physical product as initialized, active and sellable qualifies. A version 1 projection, a
+ * missing or unparseable projection, or an expected quantity of zero never implies initialization.
+ */
+export function physicalSaleStockReady(
+  record: SnapshotRecord | undefined,
+  shopId: string,
+  productIds: readonly string[],
+): boolean {
+  if (!record || record.contractVersion !== 2) return false;
+  let parsed: ReturnType<typeof parseWorkerPullSnapshotByVersion>;
+  try {
+    parsed = parseWorkerPullSnapshotByVersion(record.payload);
+  } catch {
+    return false;
+  }
+  if (parsed.contractVersion !== 2 || parsed.snapshot.shopId !== shopId) return false;
+  const entries = parsed.snapshot.inventory.initialization;
+  return productIds.every((productId) => {
+    const entry = entries.find((item) => item.productId === productId.toLowerCase());
+    return entry !== undefined && entry.isInitialized && entry.isActive && entry.isSellable;
+  });
 }
 
 export class OfflineEnqueueDeniedError extends Error {
@@ -242,6 +286,7 @@ export function isRecognizableTypedOutbox(value: unknown): value is OutboxRecord
   const allowedFields = new Set([
     'id',
     'actorMembershipId',
+    'authorityVerifiedAt',
     'envelopeVersion',
     'operationId',
     'operationType',
@@ -269,6 +314,9 @@ export function isRecognizableTypedOutbox(value: unknown): value is OutboxRecord
     'observedPhysicalDomains',
   ]);
   if (Object.keys(row).some((field) => !allowedFields.has(field))) return false;
+  // Dexie v15 migrates every pre-capture row to explicit null. Missing is therefore
+  // malformed after upgrade and must never be silently interpreted as legacy.
+  if (!Object.hasOwn(row, 'authorityVerifiedAt')) return false;
   const envelope = {
     envelopeVersion: row.envelopeVersion,
     operationId: row.operationId,
@@ -286,6 +334,13 @@ export function isRecognizableTypedOutbox(value: unknown): value is OutboxRecord
     ...(typeof row.clientAppVersion === 'string' ? { clientAppVersion: row.clientAppVersion } : {}),
   };
   if (!operationEnvelopeV1Schema.safeParse(envelope).success) return false;
+  if (
+    row.authorityVerifiedAt !== undefined &&
+    row.authorityVerifiedAt !== null &&
+    (typeof row.authorityVerifiedAt !== 'string' ||
+      !Number.isFinite(Date.parse(row.authorityVerifiedAt)))
+  )
+    return false;
   if (
     !['QUEUED', 'LEASED', 'AWAITING_DEPENDENCIES', 'DELIVERED', 'LOCAL_RECOVERY'].includes(
       String(row.deliveryState),
@@ -350,6 +405,20 @@ export interface EnqueueClock {
   now(): number;
 }
 
+/**
+ * Optional same-transaction participation used by flows that must change another
+ * local store atomically with the outbox insert (Sprint 11.3 expense Confirm).
+ * Hooks run inside the one Dexie read-write transaction; a throw rolls back the
+ * outbox row, the allocated sequence and every hook write together.
+ */
+export interface EnqueueHooks {
+  readonly extraTables: readonly Table<any, any>[]; // eslint-disable-line @typescript-eslint/no-explicit-any
+  /** Runs first. Returning an existing record short-circuits with no write. */
+  readonly before?: (transactionTime: string) => Promise<OutboxRecord | undefined>;
+  /** Runs after the outbox row, sequence and lane metadata are written. */
+  readonly after?: (saved: OutboxRecord, transactionTime: string) => Promise<void>;
+}
+
 /** Clock injection is fixed at repository construction; callers cannot pass enqueue time. */
 const productionClock: EnqueueClock = { now: () => Date.now() };
 
@@ -357,6 +426,7 @@ function makeEnqueueOperation(timeSource: EnqueueClock = productionClock) {
   return async function enqueueOperation(
     db: ShopLocalDatabase,
     input: EnqueueInput,
+    hooks?: EnqueueHooks,
   ): Promise<OutboxRecord> {
     if (db.outdated) throw new AppUpdateRequiredError();
     const { authorization, catalogueProductKinds: _callerKinds, ...envelopeInput } = input;
@@ -389,7 +459,9 @@ function makeEnqueueOperation(timeSource: EnqueueClock = productionClock) {
       db.deviceClock,
       db.sessions,
       db.catalogueProducts,
+      db.snapshots,
       db.deviceLaneMetadata,
+      ...(hooks?.extraTables ?? []),
     ];
     const browserCapabilities = getBrowserCapabilities();
     if (!browserCapabilities.workerOperationalSupported || isAppUpdateActivationPending())
@@ -397,10 +469,16 @@ function makeEnqueueOperation(timeSource: EnqueueClock = productionClock) {
         browserCapabilities.reasonCode ?? 'browser_coordination_unavailable',
       );
     let saved: OutboxRecord;
+    let created = true;
     const finishMutation = beginLocalMutation();
     try {
       saved = await db.transaction('rw', transactionTables, async () => {
         const transactionTime = utcTimestamp(new Date(timeSource.now()).toISOString(), 'clock.now');
+        const shortCircuit = await hooks?.before?.(transactionTime);
+        if (shortCircuit) {
+          created = false;
+          return shortCircuit;
+        }
         const expectedCapabilities = startupCapabilities(authorization.state, null);
         if (
           (authorization.state !== 'ONLINE_READY' && authorization.state !== 'OFFLINE_READY') ||
@@ -412,6 +490,7 @@ function makeEnqueueOperation(timeSource: EnqueueClock = productionClock) {
         const authContext = authContextSchema.safeParse(await db.authContexts.get('current'));
         if (
           !authContext.success ||
+          authContext.data.logoutIntent !== 'none' ||
           authContext.data.status !== 'authenticated' ||
           authContext.data.operationalState !== 'ready' ||
           authContext.data.userId !== userId ||
@@ -423,7 +502,13 @@ function makeEnqueueOperation(timeSource: EnqueueClock = productionClock) {
         if (!liveAuthIdentityMatches(userId)) throw new OfflineEnqueueDeniedError();
         const rawBinding: unknown = await db.accountBindings.get('current');
         const binding = accountBindingSchema.safeParse(rawBinding);
+        const rawClock: unknown = await db.deviceClock.get(authorizedDeviceId);
+        const clock = deviceClockSchema.safeParse(rawClock);
+        const effectiveNow = clock.success
+          ? effectiveRuntimeOfflineAuthorityTime(clock.data, Date.parse(transactionTime))
+          : null;
         if (
+          !clock.success ||
           !binding.success ||
           binding.data.status !== 'active' ||
           binding.data.enrollment !== 'enrolled' ||
@@ -432,15 +517,27 @@ function makeEnqueueOperation(timeSource: EnqueueClock = productionClock) {
           binding.data.shopId !== request.shopId ||
           binding.data.membershipId !== membershipId ||
           binding.data.deviceId !== authorizedDeviceId ||
-          !isOfflineLeaseValid(binding.data.verifiedAt, Date.parse(transactionTime))
+          binding.data.role !== 'worker' ||
+          effectiveNow === null ||
+          !isOfflineLeaseValid(binding.data.verifiedAt, effectiveNow) ||
+          !runtimeOfflineCreationGrantMatches({
+            userId,
+            membershipId,
+            shopId: request.shopId,
+            deviceId: authorizedDeviceId,
+            role: binding.data.role,
+            generation: authContext.data.generation,
+            verifiedAt: binding.data.verifiedAt,
+          })
         )
           throw new OfflineEnqueueDeniedError();
-        const rawClock: unknown = await db.deviceClock.get(authorizedDeviceId);
-        const clock = deviceClockSchema.safeParse(rawClock);
-        if (!clock.success || hasClockRollback(clock.data, Date.parse(transactionTime)))
-          throw new OfflineEnqueueDeniedError();
-        if (Date.parse(transactionTime) > Date.parse(clock.data.lastObservedAt))
-          await db.deviceClock.put({ ...clock.data, lastObservedAt: transactionTime });
+        if (effectiveNow > Date.parse(clock.data.lastObservedAt))
+          await db.deviceClock.put({
+            id: authorizedDeviceId,
+            schemaVersion: 1,
+            deviceId: authorizedDeviceId,
+            lastObservedAt: new Date(effectiveNow).toISOString(),
+          });
         const cachedSession = await db.sessions.get(request.shopSessionId);
         if (
           !cachedSession ||
@@ -460,9 +557,20 @@ function makeEnqueueOperation(timeSource: EnqueueClock = productionClock) {
               throw new OfflineEnqueueDeniedError();
             kindMap.set(productId, product.kind);
           }
+          // Offline physical stock needs the version 2 projection that proves each product is initialized.
+          const physicalIds = productIds.filter((id) => kindMap.get(id) === 'physical');
+          if (physicalIds.length > 0) {
+            const projection = await db.snapshots.get(`${request.shopId}:worker_projection`);
+            if (!physicalSaleStockReady(projection, request.shopId, physicalIds))
+              throw new OfflineEnqueueDeniedError('stock_not_initialized_or_contract_unsupported');
+          }
         }
-        if (!isOfflineEligibleWithProductKinds(request, kindMap))
-          throw new TypeError('Offline sales require known physical catalogue products.');
+        if (!isOfflineEligibleWithProductKinds({ ...request, role: binding.data.role }, kindMap))
+          throw new TypeError(
+            request.operationType === 'sale.create'
+              ? 'Offline sales require known physical catalogue products.'
+              : 'Offline operation is not eligible for this account.',
+          );
         const deviceMeta = await db.syncMetadata.get(`device_identity:${request.shopId}`);
         if (deviceMeta?.value !== authorizedDeviceId) throw new OfflineEnqueueDeniedError();
         const priorRecord = (await db.outbox
@@ -513,16 +621,24 @@ function makeEnqueueOperation(timeSource: EnqueueClock = productionClock) {
             `Invalid operation envelope: ${parsed.error.issues[0]?.message ?? 'invalid envelope'}`,
           );
         // Eligibility is repeated inside the transaction as a guard immediately before persistence.
-        if (!isOfflineEligibleOperation(parsed.data))
+        // The binding role makes it role-aware: a Worker binding requires the Worker v2 policy.
+        if (!isOfflineEligibleOperation({ ...parsed.data, role: binding.data.role }))
           throw new TypeError('Operation is not eligible for offline queueing.');
-        if (!isOfflineEligibleWithProductKinds(parsed.data, kindMap))
-          throw new TypeError('Offline sales require known physical catalogue products.');
+        if (
+          !isOfflineEligibleWithProductKinds({ ...parsed.data, role: binding.data.role }, kindMap)
+        )
+          throw new TypeError(
+            request.operationType === 'sale.create'
+              ? 'Offline sales require known physical catalogue products.'
+              : 'Offline operation is not eligible for this account.',
+          );
         assertPrivatePayload(parsed.data.payload);
         const id = recordId(parsed.data.shopId, parsed.data.operationId);
         const next: OutboxRecord = {
           ...parsed.data,
           id,
           actorMembershipId: membershipId,
+          authorityVerifiedAt: binding.data.verifiedAt,
           deliveryState: 'QUEUED',
           businessOutcome: 'NONE',
           leaseOwner: null,
@@ -551,6 +667,7 @@ function makeEnqueueOperation(timeSource: EnqueueClock = productionClock) {
           dependsOnOperationId,
         }));
         if (edges.length) await db.dependencies.bulkAdd(edges);
+        await hooks?.after?.(next, transactionTime);
         return next;
       });
     } catch (error) {
@@ -565,17 +682,183 @@ function makeEnqueueOperation(timeSource: EnqueueClock = productionClock) {
     } finally {
       finishMutation();
     }
-    publishCoordinationEvent({
-      event: 'OPERATION_ENQUEUED',
-      operationId: saved.operationId,
-      shopId: saved.shopId,
-      deviceId: saved.deviceId,
-    });
+    if (created) {
+      publishCoordinationEvent({
+        event: 'OPERATION_ENQUEUED',
+        operationId: saved.operationId,
+        shopId: saved.shopId,
+        deviceId: saved.deviceId,
+      });
+      if (typeof window !== 'undefined') window.dispatchEvent(new Event('avyl:operation-enqueued'));
+    }
     return saved;
   };
 }
 
 export const enqueueOperation = makeEnqueueOperation();
+
+/** Reserves a durable device-wide operation sequence without storing a credit payload. */
+export async function reserveOnlineOperationSequence(input: {
+  readonly db: ShopLocalDatabase;
+  readonly shopId: string;
+  readonly sessionId: string;
+  readonly role: 'worker';
+  readonly authorization: OfflineEnqueueAuthorization;
+}): Promise<number> {
+  const { db, authorization } = input;
+  if (db.outdated) throw new AppUpdateRequiredError();
+  const shopId = canonicalizeUuid(input.shopId, 'shopId');
+  const sessionId = canonicalizeUuid(input.sessionId, 'sessionId');
+  const userId = canonicalUuid(authorization.userId, 'authorization.userId');
+  const membershipId = canonicalUuid(authorization.membershipId, 'authorization.membershipId');
+  const deviceId = canonicalUuid(authorization.deviceId, 'authorization.deviceId');
+  const browserCapabilities = getBrowserCapabilities();
+  if (!browserCapabilities.workerOperationalSupported || isAppUpdateActivationPending())
+    throw new OfflineEnqueueDeniedError(
+      browserCapabilities.reasonCode ?? 'browser_coordination_unavailable',
+    );
+  if (
+    authorization.state !== 'ONLINE_READY' ||
+    !startupCapabilities('ONLINE_READY', null).canCreateOfflineOperation ||
+    !authorization.capabilities.canCreateOfflineOperation ||
+    input.role !== 'worker'
+  )
+    throw new OfflineEnqueueDeniedError();
+
+  const finishMutation = beginLocalMutation();
+  try {
+    return await db.transaction(
+      'rw',
+      [
+        db.deviceStates,
+        db.syncMetadata,
+        db.accountBindings,
+        db.authContexts,
+        db.deviceClock,
+        db.sessions,
+      ],
+      async () => {
+        const transactionTime = utcTimestamp(new Date().toISOString(), 'clock.now');
+        const authContext = authContextSchema.safeParse(await db.authContexts.get('current'));
+        if (
+          !authContext.success ||
+          authContext.data.logoutIntent !== 'none' ||
+          authContext.data.status !== 'authenticated' ||
+          authContext.data.operationalState !== 'ready' ||
+          authContext.data.userId !== userId ||
+          (authorization.authGeneration !== undefined &&
+            authContext.data.generation !== authorization.authGeneration) ||
+          !liveAuthIdentityMatches(userId)
+        )
+          throw new OfflineEnqueueDeniedError();
+
+        const binding = accountBindingSchema.safeParse(await db.accountBindings.get('current'));
+        const clock = deviceClockSchema.safeParse(await db.deviceClock.get(deviceId));
+        const effectiveNow = clock.success
+          ? effectiveRuntimeOfflineAuthorityTime(clock.data, Date.parse(transactionTime))
+          : null;
+        if (
+          !clock.success ||
+          !binding.success ||
+          binding.data.status !== 'active' ||
+          binding.data.enrollment !== 'enrolled' ||
+          binding.data.verifiedAt === null ||
+          binding.data.userId !== userId ||
+          binding.data.shopId !== shopId ||
+          binding.data.membershipId !== membershipId ||
+          binding.data.deviceId !== deviceId ||
+          effectiveNow === null ||
+          !isOfflineLeaseValid(binding.data.verifiedAt, effectiveNow)
+        )
+          throw new OfflineEnqueueDeniedError();
+
+        if (effectiveNow > Date.parse(clock.data.lastObservedAt))
+          await db.deviceClock.put({
+            id: deviceId,
+            schemaVersion: 1,
+            deviceId,
+            lastObservedAt: new Date(effectiveNow).toISOString(),
+          });
+
+        const session = await db.sessions.get(sessionId);
+        if (
+          !session ||
+          session.shopId !== shopId ||
+          session.state !== 'active' ||
+          !Number.isFinite(Date.parse(session.serverSyncedAt))
+        )
+          throw new OfflineEnqueueDeniedError();
+        const deviceIdentity = await db.syncMetadata.get(`device_identity:${shopId}`);
+        if (deviceIdentity?.value !== deviceId) throw new OfflineEnqueueDeniedError();
+
+        const stateId = `${shopId}:${deviceId}`;
+        const deviceState = await db.deviceStates.get(stateId);
+        if (
+          !deviceState ||
+          deviceState.shopId !== shopId ||
+          deviceState.deviceId !== deviceId ||
+          !Number.isSafeInteger(deviceState.nextLocalSequence) ||
+          deviceState.nextLocalSequence < 1 ||
+          deviceState.nextLocalSequence >= Number.MAX_SAFE_INTEGER
+        )
+          throw new OfflineEnqueueDeniedError();
+
+        const sequence = deviceState.nextLocalSequence;
+        await db.deviceStates.update(stateId, { nextLocalSequence: sequence + 1 });
+        await db.syncMetadata.put({
+          id: `local_sequence:${shopId}:${deviceId}`,
+          shopId,
+          updatedAt: transactionTime,
+          value: sequence,
+        });
+        return sequence;
+      },
+    );
+  } catch (error) {
+    const storageCode = classifyLocalStorageError(error);
+    if (storageCode === 'storage_unavailable') throw new StorageUnavailableError({ cause: error });
+    if (storageCode === 'app_update_required' || db.outdated)
+      throw new AppUpdateRequiredError({ cause: error });
+    if (storageCode === 'local_state_incompatible')
+      throw new LocalStateIncompatibleStorageError({ cause: error });
+    throw error;
+  } finally {
+    finishMutation();
+  }
+}
+
+export interface ActorLocalWorkSummary {
+  readonly pendingSyncCount: number;
+  readonly recoveryOrAttentionCount: number;
+}
+
+/** Payload-free summary for the current actor's durable unresolved operation rows. */
+export async function summarizeActorUnresolvedOperations(
+  db: ShopLocalDatabase,
+  rawActorId: string,
+): Promise<ActorLocalWorkSummary> {
+  const actorId = canonicalizeUuid(rawActorId, 'actorId');
+  const rows = await db.outbox.where('actorId').equals(actorId).toArray();
+  let pendingSyncCount = 0;
+  let recoveryOrAttentionCount = 0;
+  for (const row of rows) {
+    if (!isRecognizableTypedOutbox(row)) {
+      recoveryOrAttentionCount++;
+      continue;
+    }
+    if (
+      row.deliveryState === 'LOCAL_RECOVERY' ||
+      row.businessOutcome === 'NEEDS_ATTENTION' ||
+      physicalResolutionPolicy(row.operationType, row.businessOutcome, null) ===
+        'unresolved_physical'
+    ) {
+      recoveryOrAttentionCount++;
+      continue;
+    }
+    if (row.deliveryState !== 'DELIVERED' || row.businessOutcome === 'NONE') pendingSyncCount++;
+  }
+  return { pendingSyncCount, recoveryOrAttentionCount };
+}
 
 export async function getUnresolvedOperations(
   db: ShopLocalDatabase,
@@ -750,36 +1033,42 @@ export async function claimDeviceLaneHead(
       db.authContexts,
       db.accountBindings,
       db.deviceStates,
+      db.deviceClock,
       db.syncMetadata,
     ],
     async () => {
       const auth = authContextSchema.safeParse(await db.authContexts.get('current'));
       const binding = accountBindingSchema.safeParse(await db.accountBindings.get('current'));
+      const clock = deviceClockSchema.safeParse(await db.deviceClock.get(deviceId));
+      const effectiveNow = clock.success
+        ? effectiveRuntimeOfflineAuthorityTime(clock.data, nowMs)
+        : null;
       const authAuthorized =
         auth.success &&
         auth.data.status === 'authenticated' &&
+        auth.data.logoutIntent === 'none' &&
         auth.data.userId === actorId &&
         (authority?.expectedGeneration === undefined ||
           auth.data.generation === authority.expectedGeneration);
-      const bindingAuthorized =
-        binding.success &&
-        binding.data.userId === actorId &&
-        binding.data.shopId === shopId &&
-        binding.data.deviceId === deviceId &&
-        binding.data.enrollment === 'enrolled' &&
-        (authority?.revokedActorDrain === true || binding.data.verifiedAt !== null) &&
-        (authority?.revokedActorDrain
-          ? binding.data.status === 'revoked'
-          : binding.data.status === 'active' &&
-            binding.data.verifiedAt !== null &&
-            isOfflineLeaseValid(binding.data.verifiedAt, nowMs) &&
-            (!authority?.membershipId || binding.data.membershipId === authority.membershipId));
+      const bindingAuthorized = authority?.revokedActorDrain
+        ? true
+        : binding.success &&
+          binding.data.userId === actorId &&
+          binding.data.shopId === shopId &&
+          binding.data.deviceId === deviceId &&
+          binding.data.enrollment === 'enrolled' &&
+          binding.data.status === 'active' &&
+          binding.data.verifiedAt !== null &&
+          effectiveNow !== null &&
+          isOfflineLeaseValid(binding.data.verifiedAt, effectiveNow) &&
+          (!authority?.membershipId || binding.data.membershipId === authority.membershipId);
       const deviceState = await db.deviceStates.get(`${shopId}:${deviceId}`);
       const deviceIdentity = await db.syncMetadata.get(`device_identity:${shopId}`);
       if (
         !authAuthorized ||
         !bindingAuthorized ||
         !deviceState ||
+        (!authority?.revokedActorDrain && (!clock.success || effectiveNow === null)) ||
         deviceIdentity?.value !== deviceId ||
         (authority?.revokedActorDrain !== true &&
           auth.success &&
@@ -787,6 +1076,17 @@ export async function claimDeviceLaneHead(
           !authority?.membershipId)
       )
         return { kind: 'unsupported', localSequence: 0 };
+      if (
+        clock.success &&
+        effectiveNow !== null &&
+        effectiveNow > Date.parse(clock.data.lastObservedAt)
+      )
+        await db.deviceClock.put({
+          id: deviceId,
+          schemaVersion: 1,
+          deviceId,
+          lastObservedAt: new Date(effectiveNow).toISOString(),
+        });
       const rows = await db.deviceLaneMetadata
         .where('[shopId+deviceId+localSequence]')
         .between([shopId, deviceId, 0], [shopId, deviceId, Number.MAX_SAFE_INTEGER])
