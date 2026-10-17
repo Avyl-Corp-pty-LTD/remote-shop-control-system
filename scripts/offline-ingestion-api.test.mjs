@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { localSupabaseEnvironment, requireLocalUrl } from './local-supabase-env.mjs';
+import { isResumeRpc, withCurrentClosingAttempt } from './resume-shop-trading.mjs';
+import { ownerFreshnessSummarySchema } from '../packages/sync-contracts/src/owner-dashboard.ts';
 
 // Sprint 10.1: late/revoked server semantics and offline eligibility, proven
 // through the real local PostgREST API with real Auth tokens.
@@ -43,8 +45,10 @@ async function request(path, { token = anonKey, key = anonKey, method = 'GET', b
 }
 const admin = (path, method, body) =>
   request(path, { token: serviceKey, key: serviceKey, method, body });
-const rpc = (token, name, args) =>
-  request(`/rest/v1/rpc/${name}`, { token, method: 'POST', body: args });
+const rpc = async (token, name, args) => {
+  if (isResumeRpc(name)) args = withCurrentClosingAttempt(args, sql);
+  return request(`/rest/v1/rpc/${name}`, { token, method: 'POST', body: args });
+};
 async function ok(token, name, args) {
   const result = await rpc(token, name, args);
   assert.equal(result.response.status, 200, `${name}: ${result.raw}`);
@@ -88,10 +92,19 @@ async function member(shop, user, role) {
   return made.body[0].id;
 }
 async function revoke(shop, user) {
+  const membership = await admin(
+    `/rest/v1/shop_memberships?shop_id=eq.${shop}&user_id=eq.${user.id}&revoked_at=is.null&select=created_at`,
+    'GET',
+  );
+  assert.equal(membership.response.status, 200, membership.raw);
+  assert.equal(membership.body.length, 1);
+  const revokedAt = new Date(
+    Math.max(Date.now(), Date.parse(membership.body[0].created_at) + 1000),
+  ).toISOString();
   const result = await admin(
     `/rest/v1/shop_memberships?shop_id=eq.${shop}&user_id=eq.${user.id}&revoked_at=is.null`,
     'PATCH',
-    { revoked_at: new Date().toISOString() },
+    { revoked_at: revokedAt },
   );
   assert.equal(result.response.status, 200, result.raw);
   assert.equal(result.body.length, 1);
@@ -336,11 +349,225 @@ assert.deepEqual(
   [true, enrolled.firstSeenAt],
   'enrollment is idempotent and keeps its server time',
 );
+const freshnessRequest = {
+  p_shop_id: shopA,
+  p_device_id: sharedDevice,
+  p_pass_seq: 1,
+  p_check_in_id: randomUUID(),
+  p_app_version: '1.0.0',
+  p_pending_count: 2,
+  p_device_label: 'Front tablet',
+};
+const freshnessHead = await ok(worker.token, 'worker_sync_check_in', freshnessRequest);
+assert.equal(freshnessHead.result, 'accepted', 'valid active Worker records a freshness head');
+assert.ok(
+  Date.parse(freshnessHead.observed_at) >= Date.now() - 30_000,
+  'check-in time is server recent',
+);
+const freshnessReplay = await ok(worker.token, 'worker_sync_check_in', freshnessRequest);
+assert.deepEqual(
+  freshnessReplay,
+  { ...freshnessHead, result: 'replay' },
+  'same check-in replays the stored head',
+);
+const boundsDevice = randomUUID();
+await ok(worker.token, 'register_device_actor', { p_shop_id: shopA, p_device_id: boundsDevice });
+const lowerBoundaryCheckIn = {
+  ...freshnessRequest,
+  p_device_id: boundsDevice,
+  p_pass_seq: 1,
+  p_check_in_id: randomUUID(),
+  p_app_version: 'v',
+  p_pending_count: 0,
+  p_device_label: 'x',
+};
+const lowerBoundaryHead = await ok(worker.token, 'worker_sync_check_in', lowerBoundaryCheckIn);
+assert.equal(
+  lowerBoundaryHead.result,
+  'accepted',
+  'minimum pass/version/pending/label values are accepted',
+);
+const unknownDevice = randomUUID();
+await ok(worker.token, 'register_device_actor', { p_shop_id: shopA, p_device_id: unknownDevice });
+const freshnessRead = async () => {
+  const response = await rpc(owner.token, 'owner_freshness_summary', { p_shop_id: shopA });
+  assert.equal(response.response.status, 200, JSON.stringify(response.body));
+  return ownerFreshnessSummarySchema.parse(response.body);
+};
+const freshnessDevice = (read, deviceId) =>
+  read.devices.find((device) => device.deviceId === deviceId);
+assert.equal(freshnessDevice(await freshnessRead(), unknownDevice).freshness, 'UNKNOWN');
+sql(
+  `update public.worker_sync_checkin_heads set observed_at=clock_timestamp()-interval '14 minutes 59 seconds' where shop_id=${q(shopA)} and device_id=${q(boundsDevice)}`,
+);
+const fifteenMinuteRead = await freshnessRead();
+assert.equal(freshnessDevice(fifteenMinuteRead, boundsDevice).freshness, 'CURRENT');
+assert.ok(
+  Date.parse(fifteenMinuteRead.asOf) >
+    Date.parse(freshnessDevice(fifteenMinuteRead, boundsDevice).observedAt),
+  'response asOf is separate from source observation time',
+);
+assert.equal(freshnessDevice(fifteenMinuteRead, boundsDevice).reportedPendingCount, '0');
+assert.ok(!('outboxEmpty' in fifteenMinuteRead) && !('pendingLocalCount' in fifteenMinuteRead));
+sql(
+  `update public.worker_sync_checkin_heads set observed_at=clock_timestamp()-interval '15 minutes 1 second' where shop_id=${q(shopA)} and device_id=${q(boundsDevice)}`,
+);
+assert.equal(freshnessDevice(await freshnessRead(), boundsDevice).freshness, 'RECENT');
+sql(
+  `update public.worker_sync_checkin_heads set observed_at=clock_timestamp()-interval '59 minutes 59 seconds' where shop_id=${q(shopA)} and device_id=${q(boundsDevice)}`,
+);
+assert.equal(freshnessDevice(await freshnessRead(), boundsDevice).freshness, 'RECENT');
+sql(
+  `update public.worker_sync_checkin_heads set observed_at=clock_timestamp()-interval '60 minutes 1 second' where shop_id=${q(shopA)} and device_id=${q(boundsDevice)}`,
+);
+assert.equal(freshnessDevice(await freshnessRead(), boundsDevice).freshness, 'STALE');
+sql(
+  `update public.worker_sync_checkin_heads set observed_at=clock_timestamp()-interval '61 seconds' where shop_id=${q(shopA)} and device_id=${q(boundsDevice)}`,
+);
+const upperBoundaryCheckIn = {
+  ...lowerBoundaryCheckIn,
+  p_pass_seq: Number.MAX_SAFE_INTEGER,
+  p_check_in_id: randomUUID(),
+  p_app_version: 'v'.repeat(32),
+  p_pending_count: 10_000,
+  p_device_label: 'x'.repeat(40),
+};
+const upperBoundaryHead = await ok(worker.token, 'worker_sync_check_in', upperBoundaryCheckIn);
+assert.equal(
+  upperBoundaryHead.result,
+  'accepted',
+  'maximum safe pass/version/pending/label values are accepted',
+);
+const pendingFreshness = await freshnessRead();
+assert.equal(freshnessDevice(pendingFreshness, boundsDevice).freshness, 'CURRENT');
+assert.equal(freshnessDevice(pendingFreshness, boundsDevice).reportedPendingCount, '10000');
+assert.equal(
+  pendingFreshness.quality,
+  'UNKNOWN',
+  'an unobserved enrolled device keeps freshness quality UNKNOWN above pending-work attention',
+);
+const headSnapshot = () =>
+  sql(
+    `select pass_seq||':'||check_in_id||':'||app_version||':'||pending_count||':'||device_label||':'||observed_at::text from public.worker_sync_checkin_heads where shop_id=${q(shopA)} and device_id=${q(boundsDevice)}`,
+  );
+const boundarySnapshot = headSnapshot();
+for (const [label, override] of [
+  ['zero pass sequence', { p_pass_seq: 0 }],
+  ['negative pass sequence', { p_pass_seq: -1 }],
+  ['over-limit pass sequence', { p_pass_seq: Number.MAX_SAFE_INTEGER + 1 }],
+  ['negative pending count', { p_pending_count: -1 }],
+  ['over-limit pending count', { p_pending_count: 10_001 }],
+  ['over-limit app version', { p_app_version: 'v'.repeat(33) }],
+  ['malformed app version', { p_app_version: 'not a version' }],
+  ['format character in app version', { p_app_version: `v\u202e` }],
+  ['over-limit device label', { p_device_label: 'x'.repeat(41) }],
+  ['empty device label', { p_device_label: '' }],
+  ['control character in device label', { p_device_label: `x\u0001` }],
+  ['format character in device label', { p_device_label: `x\u200b` }],
+  ['ID-like digits in device label', { p_device_label: '8001015009087' }],
+]) {
+  const rejected = await rpc(worker.token, 'worker_sync_check_in', {
+    ...upperBoundaryCheckIn,
+    p_check_in_id: randomUUID(),
+    ...override,
+  });
+  assert.equal(rejected.response.status, 400, `${label} is rejected`);
+  assert.equal(rejected.body.message, 'invalid_check_in', `${label} has the canonical error`);
+  assert.equal(headSnapshot(), boundarySnapshot, `${label} leaves the existing head unchanged`);
+}
+const ownerCheckIn = await rpc(owner.token, 'worker_sync_check_in', {
+  ...freshnessRequest,
+  p_check_in_id: randomUUID(),
+  p_pass_seq: 2,
+});
+assert.equal(ownerCheckIn.response.status, 403, 'same-shop active Owner is denied Worker check-in');
+assert.equal(ownerCheckIn.body.message, 'not_authorized');
+assert.equal(
+  sql(
+    `select pass_seq||':'||check_in_id from public.worker_sync_checkin_heads where shop_id=${q(shopA)} and device_id=${q(sharedDevice)}`,
+  ),
+  `1:${freshnessRequest.p_check_in_id}`,
+  'denied Owner check-in leaves the existing head unchanged',
+);
+const wrongMembershipBinding = await rpc(activeWorker.token, 'worker_sync_check_in', {
+  ...freshnessRequest,
+  p_check_in_id: randomUUID(),
+});
+assert.equal(wrongMembershipBinding.response.status, 403);
+assert.equal(wrongMembershipBinding.body.message, 'device_binding_invalid');
+assert.equal(
+  sql(
+    `select pass_seq||':'||check_in_id from public.worker_sync_checkin_heads where shop_id=${q(shopA)} and device_id=${q(sharedDevice)}`,
+  ),
+  `1:${freshnessRequest.p_check_in_id}`,
+  'Worker with a different active membership cannot advance another Worker binding',
+);
+sql(
+  `update public.worker_sync_checkin_heads set observed_at=clock_timestamp()-interval '61 seconds' where shop_id=${q(shopA)} and device_id=${q(sharedDevice)}`,
+);
+const newerCheckIn = { ...freshnessRequest, p_pass_seq: 2, p_check_in_id: randomUUID() };
+const newerAccepted = await ok(worker.token, 'worker_sync_check_in', newerCheckIn);
+assert.equal(newerAccepted.result, 'accepted');
+assert.ok(
+  Date.parse(newerAccepted.observed_at) > Date.parse(freshnessHead.observed_at),
+  'accepted replacement takes server receipt time, never the replaced head time',
+);
+assert.ok(
+  Date.parse(newerAccepted.observed_at) >= Date.now() - 30_000,
+  'replacement time is server recent',
+);
+const staleCheckIn = await ok(worker.token, 'worker_sync_check_in', {
+  ...freshnessRequest,
+  p_check_in_id: randomUUID(),
+});
+assert.equal(staleCheckIn.result, 'superseded', 'delayed lower pass cannot replace the newer head');
+const rateLimitedCheckIn = await ok(worker.token, 'worker_sync_check_in', {
+  ...newerCheckIn,
+  p_pass_seq: 3,
+  p_check_in_id: randomUUID(),
+});
+assert.equal(
+  rateLimitedCheckIn.result,
+  'rate_limited',
+  'new head replacement is bounded to one per 60 seconds',
+);
+const sameSequenceConflict = await rpc(worker.token, 'worker_sync_check_in', {
+  ...newerCheckIn,
+  p_check_in_id: randomUUID(),
+});
+assert.equal(
+  sameSequenceConflict.response.status,
+  400,
+  'equal sequence with another identity fails closed',
+);
+assert.equal(sameSequenceConflict.body.message, 'check_in_identity_conflict');
+const wrongDeviceCheckIn = await rpc(worker.token, 'worker_sync_check_in', {
+  ...freshnessRequest,
+  p_device_id: unenrolledDevice,
+  p_check_in_id: randomUUID(),
+  p_pass_seq: 2,
+});
+assert.equal(wrongDeviceCheckIn.response.status, 403);
+assert.equal(wrongDeviceCheckIn.body.message, 'device_binding_invalid');
 const shared = await ok(activeWorker.token, 'register_device_actor', {
   p_shop_id: shopA,
   p_device_id: sharedDevice,
 });
 assert.equal(shared.actorId, activeWorker.id, 'second actor enrolls on the shared device');
+const wrongShopCheckIn = await rpc(activeWorker.token, 'worker_sync_check_in', {
+  ...freshnessRequest,
+  p_shop_id: shopB,
+  p_check_in_id: randomUUID(),
+});
+assert.equal(wrongShopCheckIn.response.status, 403, 'Worker cannot check in for a different shop');
+assert.equal(wrongShopCheckIn.body.message, 'not_authorized');
+assert.equal(
+  sql(
+    `select count(*) from public.worker_sync_checkin_heads where shop_id=${q(shopB)} and device_id=${q(sharedDevice)}`,
+  ),
+  '0',
+  'wrong-shop Worker denial creates no freshness head',
+);
 await denied(
   neverMember.token,
   'register_device_actor',
@@ -705,6 +932,20 @@ await ok(owner.token, 'resume_shop_trading', { p_session_id: sessionA });
 // shared device) and of shop B (never enrolled there).
 // ---------------------------------------------------------------------------
 await revoke(shopA, worker);
+const revokedCheckIn = await rpc(worker.token, 'worker_sync_check_in', {
+  ...freshnessRequest,
+  p_pass_seq: 3,
+  p_check_in_id: randomUUID(),
+});
+assert.equal(revokedCheckIn.response.status, 403, 'revoked Worker cannot advance freshness');
+assert.equal(revokedCheckIn.body.message, 'not_authorized');
+assert.equal(
+  sql(
+    `select pass_seq||':'||check_in_id from public.worker_sync_checkin_heads where shop_id=${q(shopA)} and device_id=${q(sharedDevice)}`,
+  ),
+  `2:${newerCheckIn.p_check_in_id}`,
+  'revoked check-in leaves the existing freshness head unchanged',
+);
 await revoke(shopB, worker);
 await revoke(shopA, unenrolled);
 
@@ -1000,6 +1241,30 @@ assert.deepEqual(
   'owner sees the preserved operation for resolution',
 );
 
+// Re-added membership on the same device, checked before any enrollment for the new
+// membership exists. The enrollment belongs to the revoked membership, so the new
+// membership must neither advance nor create the freshness head.
+const readdedMembership = await member(shopA, worker, 'worker');
+assert.ok(readdedMembership, 'worker is re-added to shop A');
+const readdedCheckIn = await rpc(worker.token, 'worker_sync_check_in', {
+  ...freshnessRequest,
+  p_pass_seq: 4,
+  p_check_in_id: randomUUID(),
+});
+assert.equal(
+  readdedCheckIn.response.status,
+  403,
+  'a re-added membership cannot reuse old enrollment',
+);
+assert.equal(readdedCheckIn.body.message, 'device_binding_invalid');
+assert.equal(
+  sql(
+    `select pass_seq||':'||check_in_id from public.worker_sync_checkin_heads where shop_id=${q(shopA)} and device_id=${q(sharedDevice)}`,
+  ),
+  `2:${newerCheckIn.p_check_in_id}`,
+  'a re-added membership leaves the freshness head unchanged',
+);
+await revoke(shopA, worker);
 const newWorkerMembershipId = await member(shopA, worker, 'worker');
 assert.notEqual(newWorkerMembershipId, workerMembershipId, 're-add creates a new membership id');
 const readdedEnrollment = await ok(worker.token, 'register_device_actor', {

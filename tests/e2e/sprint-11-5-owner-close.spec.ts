@@ -1,51 +1,163 @@
 import { expect, test } from '@playwright/test';
 import {
   bootSignedIn,
-  CORS,
   navigateInApp,
   stubRpc,
   type RecordedCall,
 } from './support/inventory-browser';
 
+function expectOwnerReadsAfterMutation(calls: RecordedCall[], mutation: string) {
+  const mutationIndex = calls.findIndex((call) => call.name === mutation);
+  expect(mutationIndex).toBeGreaterThanOrEqual(0);
+  for (const readName of ['owner_session_windows', 'owner_home_summary', 'owner_cash_summary']) {
+    const lastReadIndex = calls
+      .map((call, index) => (call.name === readName ? index : -1))
+      .reduce((latest, index) => Math.max(latest, index), -1);
+    expect(lastReadIndex, `${readName} should refetch after ${mutation}`).toBeGreaterThan(
+      mutationIndex,
+    );
+  }
+}
+
 async function prepareOwnerClosing(page: Parameters<typeof bootSignedIn>[0]) {
   const authority = await bootSignedIn(page, 'owner');
   let sessionState = 'closing';
-  await page.route('**/rest/v1/shop_sessions*', (route) =>
-    route.fulfill({
-      status: 200,
-      headers: CORS,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        id: authority.sessionId,
-        shop_id: authority.shopId,
-        state: sessionState,
-        business_date: '2026-10-13',
-        opened_at: '2026-10-13T08:00:00Z',
-        closed_at: sessionState === 'closed' ? '2026-10-13T17:00:00Z' : null,
-        opened_by: authority.userId,
-        closed_by: sessionState === 'closed' ? authority.userId : null,
-        created_at: '2026-10-13T08:00:00Z',
-      }),
-    }),
-  );
-  await page.route('**/rest/v1/shop_session_state_history*', (route) =>
-    route.fulfill({ status: 200, headers: CORS, contentType: 'application/json', body: '[]' }),
-  );
+  let canonicalReads = 0;
+  const readCanonicalSession = () => {
+    canonicalReads += 1;
+    const state = sessionState.toUpperCase();
+    return {
+      asOf: new Date(Date.parse('2026-10-16T10:00:00.000Z') + canonicalReads * 1000).toISOString(),
+      status: 'AVAILABLE',
+      currentSession: {
+        sessionId: authority.sessionId,
+        state,
+        businessDate: '2026-10-13',
+        openedAt: '2026-10-13T08:00:00.000Z',
+        closedAt: state === 'CLOSED' ? '2026-10-13T17:00:00.000Z' : null,
+        ordinal: 1,
+        orderBasis: 'allocated',
+        inProgress: state !== 'CLOSED',
+        continuesPastMidnight: false,
+      },
+      windows: {
+        TODAY: {
+          sessionIds: [authority.sessionId],
+          count: 1,
+          inProgress: state !== 'CLOSED',
+          orderUncertain: false,
+        },
+        '7_TRADING_SESSIONS': null,
+        '30_TRADING_SESSIONS': null,
+      },
+      sessionCount: 1,
+    };
+  };
   const calls: RecordedCall[] = [];
   return {
     authority,
     calls,
+    readCanonicalSession,
+    getCanonicalReadCount: () => canonicalReads,
+    getReadCount: (name: string) => calls.filter((call) => call.name === name).length,
+    readHomeSummary: () => ({
+      asOf: new Date(Date.parse('2026-10-16T10:10:00.000Z') + canonicalReads * 1000).toISOString(),
+      quality: 'GOOD',
+      currentSession: {
+        status: 'AVAILABLE',
+        session: {
+          sessionId: authority.sessionId,
+          state: sessionState.toUpperCase(),
+          businessDate: '2026-10-13',
+          inProgress: sessionState !== 'closed',
+        },
+      },
+      sales: {
+        status: 'NO_CURRENT_BUSINESS_SESSION',
+        quality: 'GOOD',
+        grossSalesCents: '0',
+        transactionCount: 0,
+      },
+      cash: {
+        status: 'AVAILABLE',
+        quality: 'GOOD',
+        basisState: 'ESTABLISHED',
+        expectedCents: '0',
+        countState: 'NOT_SUBMITTED',
+        varianceCents: null,
+        possibleUnsynced: false,
+      },
+      stock: {
+        status: 'AVAILABLE',
+        quality: 'GOOD',
+        counts: {
+          physical: 0,
+          active: 0,
+          inactive: 0,
+          negative: 0,
+          notInitialized: 0,
+          sellable: 0,
+          inStockWithThreshold: 0,
+          outOfStock: 0,
+          lowStock: 0,
+          missingThreshold: 0,
+        },
+        countState: 'NO_CLOSING_IN_PROGRESS',
+        possibleUnsynced: false,
+      },
+      credit: {
+        status: 'AVAILABLE',
+        quality: 'GOOD',
+        outstandingCents: '0',
+        overdueCents: '0',
+        bannedCustomers: 0,
+      },
+      attention: { status: 'AVAILABLE', actionableCount: 0, hasMore: false },
+      freshness: { status: 'AVAILABLE', quality: 'GOOD', devices: [] },
+    }),
+    readCashSummary: () => ({
+      asOf: new Date(Date.parse('2026-10-16T10:20:00.000Z') + canonicalReads * 1000).toISOString(),
+      status: 'AVAILABLE',
+      quality: 'GOOD',
+      sessionId: authority.sessionId,
+      basisState: 'ESTABLISHED',
+      expectedCents: '0',
+      countState: 'NOT_SUBMITTED',
+      possibleUnsynced: false,
+      latestCount: null,
+    }),
     setSessionState: (next: string) => {
       sessionState = next;
     },
+    getSessionState: () => sessionState,
   };
 }
 
 test('Owner resume warns that the closing attempt is cancelled', async ({ page }) => {
-  const { calls, setSessionState } = await prepareOwnerClosing(page);
+  const {
+    authority,
+    calls,
+    setSessionState,
+    readCanonicalSession,
+    getCanonicalReadCount,
+    getReadCount,
+    readHomeSummary,
+    readCashSummary,
+    getSessionState,
+  } = await prepareOwnerClosing(page);
   await stubRpc(
     page,
     {
+      owner_session_windows: readCanonicalSession,
+      owner_closing_context: () => ({
+        asOf: new Date(Date.parse('2026-10-16T10:05:00.000Z') + calls.length * 1000).toISOString(),
+        sessionId: authority.sessionId,
+        state: getSessionState(),
+        closingAttemptSeq: getSessionState() === 'closing' ? 4 : null,
+        closingStartedAt: getSessionState() === 'closing' ? '2026-10-13T09:00:00.000Z' : null,
+      }),
+      owner_home_summary: readHomeSummary,
+      owner_cash_summary: readCashSummary,
       get_session_close_prerequisites: () => ({
         state: 'closing',
         closingAttemptSeq: 4,
@@ -59,27 +171,46 @@ test('Owner resume warns that the closing attempt is cancelled', async ({ page }
     calls,
   );
   await navigateInApp(page, '/owner');
-  await expect(page.getByRole('heading', { name: 'Owner home' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Shop overview' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Resume shop trading' })).toBeVisible();
-  let confirmation = '';
-  page.on('dialog', async (dialog) => {
-    confirmation = dialog.message();
-    await dialog.accept();
-  });
+  const homeReadsBeforeResume = getReadCount('owner_home_summary');
+  const cashReadsBeforeResume = getReadCount('owner_cash_summary');
   await page.getByRole('button', { name: 'Resume shop trading' }).click();
-  await expect.poll(() => confirmation).toContain('This cancels the current closing attempt.');
-  await expect(page.getByText('State: active')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Resume this closing attempt?' })).toBeVisible();
+  await expect(page.getByText(/Closing started/)).toBeVisible();
+  await page.getByRole('button', { name: 'Confirm resume' }).click();
+  await expect(page.getByText('State: Trading')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Resume shop trading' })).toHaveCount(0);
+  await expect.poll(() => getCanonicalReadCount()).toBeGreaterThan(1);
+  await expect
+    .poll(() => getReadCount('owner_home_summary'))
+    .toBeGreaterThan(homeReadsBeforeResume);
+  await expect
+    .poll(() => getReadCount('owner_cash_summary'))
+    .toBeGreaterThan(cashReadsBeforeResume);
+  expectOwnerReadsAfterMutation(calls, 'resume_shop_trading');
   expect(calls.map((call) => call.name)).toContain('resume_shop_trading');
 });
 
 test('Owner exception close requires deliberate acknowledgement of the exact missing set', async ({
   page,
 }) => {
-  const { calls, setSessionState } = await prepareOwnerClosing(page);
+  const {
+    calls,
+    setSessionState,
+    readCanonicalSession,
+    getCanonicalReadCount,
+    getReadCount,
+    readHomeSummary,
+    readCashSummary,
+  } = await prepareOwnerClosing(page);
   let acknowledged: unknown;
   await stubRpc(
     page,
     {
+      owner_session_windows: readCanonicalSession,
+      owner_home_summary: readHomeSummary,
+      owner_cash_summary: readCashSummary,
       get_session_close_prerequisites: () => ({
         state: 'closing',
         closingAttemptSeq: 4,
@@ -107,9 +238,11 @@ test('Owner exception close requires deliberate acknowledgement of the exact mis
   );
 
   await navigateInApp(page, '/owner');
-  await expect(page.getByRole('heading', { name: 'Owner home' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Shop overview' })).toBeVisible();
 
   await expect(page.getByText('Missing: cash count, stock count')).toBeVisible();
+  const homeReadsBeforeClose = getReadCount('owner_home_summary');
+  const cashReadsBeforeClose = getReadCount('owner_cash_summary');
   await expect(page.getByText(/will not invent a cash count, stock count/)).toBeVisible();
   const close = page.getByRole('button', { name: 'Close with missing evidence' });
   await expect(close).toBeDisabled();
@@ -119,6 +252,12 @@ test('Owner exception close requires deliberate acknowledgement of the exact mis
   await close.click();
   await expect.poll(() => acknowledged).toEqual(['cash_count_missing', 'stock_count_missing']);
   await expect(page.getByText('Close type')).toBeVisible();
+  await expect(page.getByText('State: Closed')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Close with missing evidence' })).toHaveCount(0);
+  await expect.poll(() => getCanonicalReadCount()).toBeGreaterThan(1);
+  await expect.poll(() => getReadCount('owner_home_summary')).toBeGreaterThan(homeReadsBeforeClose);
+  await expect.poll(() => getReadCount('owner_cash_summary')).toBeGreaterThan(cashReadsBeforeClose);
+  expectOwnerReadsAfterMutation(calls, 'close_shop_session_with_exception');
   await expect(page.getByText('exception', { exact: true })).toBeVisible();
   expect(calls.map((call) => call.name)).toContain('close_shop_session_with_exception');
   await expect(page.getByText('Not counted')).toBeVisible();

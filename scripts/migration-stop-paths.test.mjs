@@ -3,11 +3,16 @@
 // and asserts the migration fails visibly with its preflight message and leaves the seeded state untouched.
 // Destructive to the local database only; the canonical migration chain is restored at the end.
 import { spawnSync } from 'node:child_process';
+import { readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import assert from 'node:assert/strict';
 import { localSupabaseEnvironment } from './local-supabase-env.mjs';
 
 const root = resolve(import.meta.dirname, '..');
+const canonicalMigrationCount = readdirSync(resolve(root, 'supabase/migrations')).filter((name) =>
+  /^\d{14}_.+\.sql$/u.test(name),
+).length;
+assert.equal(canonicalMigrationCount, 83, 'the intentional canonical migration count is 83');
 const databaseUrl = process.env.AVYL_MIGRATION_TEST_DB_URL ?? localSupabaseEnvironment().DB_URL;
 const parsed = new URL(databaseUrl);
 if (!['127.0.0.1', 'localhost'].includes(parsed.hostname) || parsed.port !== '54332')
@@ -438,7 +443,10 @@ select public.enable_closing_regime_activation('migration-stop-proof-v1','${ACTI
   const migrationCount = psqlQuery('select count(*) from supabase_migrations.schema_migrations');
   results.push({
     name: `canonical chain restored (${migrationCount} migrations)`,
-    status: migrationCount === '79' ? 'PASS' : 'FAIL',
+    status:
+      migrationCount === String(canonicalMigrationCount) && migrationCount === '83'
+        ? 'PASS'
+        : 'FAIL',
   });
   for (const r of results)
     console.log(`${r.status}  ${r.name}${r.message ? ` :: ${r.message.split('\n')[0]}` : ''}`);

@@ -21,6 +21,8 @@ export interface DeviceStateRecord {
   shopId: string;
   deviceId: string;
   nextLocalSequence: number;
+  /** Monotonic canonical Worker sync-pass sequence for the stable (shop, device) lane. */
+  nextSyncPass?: number;
   createdAt: string;
 }
 
@@ -381,6 +383,7 @@ export class ShopLocalDatabase extends Dexie {
             shopId,
             deviceId,
             nextLocalSequence,
+            nextSyncPass: existing?.nextSyncPass ?? 1,
             createdAt: existing?.createdAt ?? row.updatedAt,
           });
         }

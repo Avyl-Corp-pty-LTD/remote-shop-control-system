@@ -151,7 +151,9 @@ with expected(oid) as (select unnest(array[
  'public.set_credit_policy(uuid,uuid,text)'::regprocedure,
  'public.set_customer_credit_limit(uuid,uuid,uuid,text)'::regprocedure,
  'public.reserve_credit_sale_operation(uuid,uuid,text,integer)'::regprocedure,
- 'public.search_worker_credit_customers(uuid,text)'::regprocedure
+ 'public.search_worker_credit_customers(uuid,text)'::regprocedure,
+ 'private.owner_recent_credit_sales(uuid)'::regprocedure
+ ,'public.owner_credit_summary(uuid)'::regprocedure
  ]::oid[])), actual(oid) as (
  select p.oid from pg_proc p join pg_namespace n on n.oid=p.pronamespace
  where p.prosecdef and ((n.nspname='public' and (p.proname ilike '%credit%' or p.proname ilike '%customer%' or p.proname='create_sale'))
@@ -275,7 +277,9 @@ with baseline(signature) as (values
  ('public.record_opening_cash_float(uuid, uuid, uuid, text)'),
  ('public.rename_product(uuid, text)'),
  ('public.rename_supplier(uuid, text)'),
- ('public.resume_shop_trading(uuid)'),
+ ('public.resume_shop_trading(uuid, integer)'),
+ ('public.owner_closing_context(uuid, uuid)'),
+ ('public.owner_cash_variance_subject(uuid, uuid)'),
  ('public.set_cash_policy(uuid, uuid, text, smallint[])'),
  ('public.set_product_active(uuid, boolean)'),
  ('public.set_product_price(uuid, uuid, bigint)'),
@@ -417,7 +421,27 @@ with baseline(signature) as (values
  'public.get_session_close_result(uuid,uuid)'::regprocedure,
  'public.get_session_close_prerequisites(uuid,uuid)'::regprocedure,
  'public.close_shop_session(uuid)'::regprocedure,
- 'private.transition_shop_session(uuid,uuid,shop_session_state,shop_session_state,uuid,shop_role)'::regprocedure
+ 'private.transition_shop_session(uuid,uuid,shop_session_state,shop_session_state,uuid,shop_role)'::regprocedure,
+ 'public.get_cash_variance_review_state(uuid,uuid)'::regprocedure,
+ 'public.review_cash_variance(uuid,uuid,integer,uuid,text,text,integer,uuid)'::regprocedure,
+ 'public.worker_sync_check_in(uuid,uuid,bigint,uuid,text,integer,text)'::regprocedure,
+ 'public.owner_session_windows(uuid)'::regprocedure,
+ 'public.owner_sales_summary(uuid,text)'::regprocedure,
+ 'public.owner_cash_summary(uuid)'::regprocedure,
+ 'public.owner_stock_summary(uuid)'::regprocedure,
+ 'public.owner_credit_summary(uuid)'::regprocedure,
+ 'public.owner_freshness_summary(uuid)'::regprocedure,
+ 'public.owner_home_summary(uuid)'::regprocedure,
+ 'public.owner_attention_page(uuid,integer,jsonb)'::regprocedure,
+ 'public.owner_activity_page(uuid,integer,jsonb)'::regprocedure
+ ,'private.require_owner_dashboard(uuid)'::regprocedure
+ ,'private.owner_possible_unsynced(uuid)'::regprocedure
+]::oid[])), sprint12_1(oid) as (select unnest(array[
+ 'private.owner_recent_credit_sales(uuid)'::regprocedure,
+ 'private.stock_reconciliation_counts(uuid,uuid[])'::regprocedure,
+ 'private.owner_current_stock_reconciliation(uuid)'::regprocedure,
+ 'private.owner_operation_effect_risk(uuid,uuid,text)'::regprocedure,
+ 'private.owner_stock_level_opened_at(uuid,uuid,text,numeric,numeric,timestamp with time zone,timestamp with time zone)'::regprocedure
 ]::oid[])), expected(signature) as (
  select signature from baseline
  union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
@@ -436,6 +460,8 @@ with baseline(signature) as (values
  from sprint11_4 s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
  union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
  from sprint11_5 s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
+ union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
+ from sprint12_1 s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
 ), actual(signature) as (
  select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
  from pg_proc p join pg_namespace n on n.oid=p.pronamespace
@@ -444,7 +470,7 @@ with baseline(signature) as (values
 )
 select ok(not exists(select signature from expected except select signature from actual)
  and not exists(select signature from actual except select signature from expected),
- 'all public/private SECURITY DEFINER signatures equal frozen Sprint 8 baseline UNION explicit Sprint 9, Sprint 10, and Sprint 11 manifests');
+ 'all public/private SECURITY DEFINER signatures equal frozen baseline UNION explicit Sprint 9 through Sprint 12.3 manifests');
 
 with expected(oid,authenticated_exec) as (select x.oid,
  n.nspname='public' or (n.nspname='private' and p.proname like 'read_%' and p.proname<>'read_customer_directory')
@@ -501,6 +527,21 @@ with expected(oid,authenticated_exec) as (select x.oid,
  'public.search_worker_credit_customers(uuid,text)'::regprocedure,
  'public.worker_sync_snapshot(uuid,uuid[],uuid[],uuid[])'::regprocedure
  ,'public.authorize_revoked_local_recovery(uuid,uuid,uuid,uuid)'::regprocedure
+ ,'public.owner_session_windows(uuid)'::regprocedure
+ ,'public.owner_sales_summary(uuid,text)'::regprocedure
+ ,'public.owner_cash_summary(uuid)'::regprocedure
+ ,'public.owner_stock_summary(uuid)'::regprocedure
+ ,'public.owner_credit_summary(uuid)'::regprocedure
+ ,'public.owner_freshness_summary(uuid)'::regprocedure
+ ,'public.owner_home_summary(uuid)'::regprocedure
+ ,'public.owner_attention_page(uuid,integer,jsonb)'::regprocedure
+ ,'public.owner_activity_page(uuid,integer,jsonb)'::regprocedure
+ ,'private.require_owner_dashboard(uuid)'::regprocedure
+ ,'private.owner_recent_credit_sales(uuid)'::regprocedure
+ ,'private.stock_reconciliation_counts(uuid,uuid[])'::regprocedure
+ ,'private.owner_current_stock_reconciliation(uuid)'::regprocedure
+ ,'private.owner_operation_effect_risk(uuid,uuid,text)'::regprocedure
+ ,'private.owner_stock_level_opened_at(uuid,uuid,text,numeric,numeric,timestamp with time zone,timestamp with time zone)'::regprocedure
  ]::oid[]) x(oid) join pg_proc p on p.oid=x.oid join pg_namespace n on n.oid=p.pronamespace)
 select ok(not exists(select 1 from expected e join pg_proc p on p.oid=e.oid
  where not p.prosecdef or not (p.proconfig @> array['search_path=""'])

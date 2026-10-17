@@ -451,6 +451,7 @@ export async function refreshAndRebase(
     throw new RefreshRebaseError('remote_read_failed');
   }
   try {
+    let checkInPassSeq: number | null = null;
     const committed = await db.transaction(
       'rw',
       pullIdentity
@@ -463,6 +464,7 @@ export async function refreshAndRebase(
             db.authContexts,
             db.accountBindings,
             db.syncMetadata,
+            db.deviceStates,
           ]
         : [
             db.outbox,
@@ -471,6 +473,7 @@ export async function refreshAndRebase(
             db.sessions,
             db.catalogueProducts,
             db.syncMetadata,
+            db.deviceStates,
           ],
       async () => {
         if (pullIdentity) {
@@ -617,6 +620,28 @@ export async function refreshAndRebase(
           value: pullLease.attempt,
         });
         await db.syncMetadata.delete(leaseKey);
+        if (pullIdentity && authorization && source.recordCheckIn) {
+          const binding = accountBindingSchema.safeParse(await db.accountBindings.get('current'));
+          if (
+            binding.success &&
+            binding.data.role === 'worker' &&
+            binding.data.status === 'active' &&
+            binding.data.userId === pullIdentity.userId &&
+            binding.data.shopId === shopId
+          ) {
+            const stateId = `${shopId}:${binding.data.deviceId}`;
+            const deviceState = await db.deviceStates.get(stateId);
+            if (
+              deviceState &&
+              Number.isSafeInteger(deviceState.nextSyncPass) &&
+              deviceState.nextSyncPass! >= 1 &&
+              deviceState.nextSyncPass! < Number.MAX_SAFE_INTEGER
+            ) {
+              checkInPassSeq = deviceState.nextSyncPass!;
+              await db.deviceStates.update(stateId, { nextSyncPass: checkInPassSeq + 1 });
+            }
+          }
+        }
         return result;
       },
     );
@@ -632,6 +657,47 @@ export async function refreshAndRebase(
     }
     publishCoordinationEvent({ event: 'PROJECTION_CHANGED', shopId });
     if (typeof window !== 'undefined') window.dispatchEvent(new Event('avyl:projection-changed'));
+    // Freshness is recorded only after the canonical server pull has validated
+    // and the local snapshot/rebase transaction has committed. It is a bounded
+    // claim about this pass, never an authority input.
+    if (pullIdentity && authorization && source.recordCheckIn && checkInPassSeq !== null) {
+      const binding = accountBindingSchema.safeParse(await db.accountBindings.get('current'));
+      const currentAuth = authContextSchema.safeParse(await db.authContexts.get('current'));
+      if (
+        binding.success &&
+        binding.data.role === 'worker' &&
+        binding.data.status === 'active' &&
+        binding.data.userId === pullIdentity.userId &&
+        binding.data.shopId === shopId &&
+        currentAuth.success &&
+        currentAuth.data.logoutIntent === 'none' &&
+        currentAuth.data.userId === pullIdentity.userId &&
+        currentAuth.data.generation === pullIdentity.generation
+      ) {
+        const pendingRows = await db.outbox.where('shopId').equals(shopId).toArray();
+        const pendingCount = Math.min(
+          10_000,
+          pendingRows.filter((row) =>
+            ['QUEUED', 'LEASED', 'AWAITING_DEPENDENCIES', 'LOCAL_RECOVERY'].includes(
+              row.deliveryState,
+            ),
+          ).length,
+        );
+        try {
+          await source.recordCheckIn({
+            shopId,
+            deviceId: binding.data.deviceId,
+            passSeq: checkInPassSeq,
+            checkInId: crypto.randomUUID(),
+            pendingCount,
+            authorization,
+          });
+        } catch {
+          // The successful pull remains successful if the separate freshness
+          // observation is unavailable; the server has no accepted head.
+        }
+      }
+    }
     return committed;
   } catch (error) {
     await releasePullLease(db, shopId, pullLease);

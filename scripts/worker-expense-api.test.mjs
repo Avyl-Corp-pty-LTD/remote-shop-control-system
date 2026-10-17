@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { localSupabaseEnvironment, requireLocalUrl } from './local-supabase-env.mjs';
+import { isResumeRpc, withCurrentClosingAttempt } from './resume-shop-trading.mjs';
 
 // Sprint 11.3 live API suite: Worker Expense authority, read privacy, Owner
 // attention (including pagination beyond 200 rows), membership rotation and the
@@ -10,6 +12,12 @@ const url = requireLocalUrl(env.API_URL);
 const anonKey = env.ANON_KEY;
 const serviceKey = env.SERVICE_ROLE_KEY;
 assert.ok(anonKey && serviceKey, 'local API keys are available');
+const sql = (statement) =>
+  execFileSync(
+    'psql',
+    [env.DB_URL, '-X', '-A', '-t', '-q', '-v', 'ON_ERROR_STOP=1', '-c', statement],
+    { encoding: 'utf8' },
+  ).trim();
 
 async function request(path, { token = anonKey, key = anonKey, method = 'GET', body } = {}) {
   const response = await fetch(`${url}${path}`, {
@@ -50,6 +58,7 @@ async function user(label) {
   return { id: made.data.id, token: login.data.access_token };
 }
 async function call(token, name, args) {
+  if (isResumeRpc(name)) args = withCurrentClosingAttempt(args, sql);
   const result = await request(`/rest/v1/rpc/${name}`, { token, method: 'POST', body: args });
   assert.equal(result.response.status, 200, `${name}: ${result.raw}`);
   return Array.isArray(result.data) ? result.data[0] : result.data;

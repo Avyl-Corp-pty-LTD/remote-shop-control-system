@@ -38,7 +38,7 @@ describe('Owner expense attention list', () => {
       await screen.findByRole('heading', { name: 'Submitted expenses not recorded' }),
     ).toBeInTheDocument();
     expect(screen.getByText(/Nothing here has been added to the cash ledger/)).toBeInTheDocument();
-    expect(screen.getAllByText(/R12\.50/).length).toBe(2);
+    expect(await screen.findAllByText(/R12\.50/)).toHaveLength(2);
     expect(screen.getAllByText(/Purchase transport/).length).toBe(2);
     expect(
       screen.getByText(/The shop day was no longer open when it arrived\./),

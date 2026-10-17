@@ -247,6 +247,14 @@ export interface WorkerPullSource {
   /** Contract requested from the server. Absent means version 1 (test and legacy sources). */
   readonly contractVersion?: 1 | 2;
   resolveAuthorization?(): Promise<WorkerPullAuthorization | null>;
+  recordCheckIn?(input: {
+    readonly shopId: string;
+    readonly deviceId: string;
+    readonly passSeq: number;
+    readonly checkInId: string;
+    readonly pendingCount: number;
+    readonly authorization: WorkerPullAuthorization;
+  }): Promise<unknown>;
   readSnapshot?(
     shopId: string,
     relevantSessionIds: readonly string[],
@@ -341,6 +349,51 @@ export function createSupabaseWorkerPullSource(
       } catch {
         return null;
       }
+    },
+    async recordCheckIn({ shopId, deviceId, passSeq, checkInId, pendingCount, authorization }) {
+      const headers = directRpcHeaders(
+        {
+          supabaseKey: configuration.supabaseKey,
+          headers: configuration.headers,
+          ...(configuration.rest.schemaName ? { schemaName: configuration.rest.schemaName } : {}),
+        },
+        authorization.accessToken,
+      );
+      const controller = new AbortController();
+      let timedOut = false;
+      const timeout = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, WORKER_PULL_REQUEST_TIMEOUT_MS);
+      let response: Response;
+      try {
+        response = await fetchRequest(
+          `${configuration.supabaseUrl.replace(/\/+$/u, '')}/rest/v1/rpc/worker_sync_check_in`,
+          {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              p_shop_id: shopId,
+              p_device_id: deviceId,
+              p_pass_seq: passSeq,
+              p_check_in_id: checkInId,
+              p_app_version: __AVYL_APP_VERSION__,
+              p_pending_count: pendingCount,
+              p_device_label: 'Web browser',
+            }),
+            signal: controller.signal,
+          },
+        );
+      } catch (error) {
+        if (timedOut) throw new WorkerPullError('request_timeout');
+        throw error;
+      } finally {
+        clearTimeout(timeout);
+      }
+      if (timedOut) throw new WorkerPullError('request_timeout');
+      if (!response.ok)
+        throw new WorkerPullError('remote_read_failed', { status: response.status });
+      return response.json() as Promise<unknown>;
     },
     async readSnapshot(
       shopId,

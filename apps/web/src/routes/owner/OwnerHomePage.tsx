@@ -1,10 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { formatCents } from '@avyl/domain';
 import { useShopSession } from '../../features/sessions/useShopSession';
-import { CatalogueWorkspace } from '../../features/catalogue/CatalogueWorkspace';
-import { OwnerExpenseAttention } from '../../features/expenses/OwnerExpenseAttention';
 import { useAccess } from '../../auth/useAccess';
 import { getSupabaseClient } from '../../data/remote/client';
+import type { OwnerSessionWindows } from '@avyl/sync-contracts';
+import { formatOwnerTime } from './owner-formatters';
+import { ownerClosingContextSchema, ownerDashboardReads } from '../../data/remote/owner-dashboard';
+import { useOwnerOnlineGuard } from '../../features/owner/assert-owner-online';
+import { invalidateOwnerModules } from '../../data/remote/owner-dashboard';
 
 type ClosePrerequisites = {
   state: string;
@@ -13,6 +17,12 @@ type ClosePrerequisites = {
   cashStatus?: string;
   stockStatus?: string;
 };
+const sessionStateCopy = {
+  OPEN: 'Open',
+  ACTIVE: 'Trading',
+  CLOSING: 'Closing',
+  CLOSED: 'Closed',
+} as const;
 
 /** Exact integer cents only; a malformed or out-of-range value is shown as unavailable, never rounded. */
 function closeMoney(value: unknown): string {
@@ -23,20 +33,34 @@ function closeMoney(value: unknown): string {
   }
 }
 
-export default function OwnerHomePage() {
+export default function OwnerHomePage({
+  showTitle = true,
+  canonicalSession,
+  canonicalSessionStatus,
+  onSessionMutationSuccess,
+}: {
+  readonly showTitle?: boolean;
+  readonly canonicalSession: OwnerSessionWindows['currentSession'];
+  readonly canonicalSessionStatus: OwnerSessionWindows['status'];
+  readonly onSessionMutationSuccess?: () => Promise<unknown>;
+}) {
   const session = useShopSession({ includeClosed: true });
+  const assertOnline = useOwnerOnlineGuard();
+  const queryClient = useQueryClient();
   const { account } = useAccess();
   const [prerequisiteRead, setPrerequisiteRead] = useState<{
     readonly shopId: string;
     readonly sessionId: string;
     readonly value: ClosePrerequisites;
   } | null>(null);
+  const [prerequisiteRefreshKey, setPrerequisiteRefreshKey] = useState(0);
+  const canonicalSessionId = canonicalSession?.sessionId ?? null;
+  const canonicalClosing = canonicalSession?.state === 'CLOSING';
   const prerequisites =
     prerequisiteRead &&
-    session.session &&
     prerequisiteRead.shopId === account?.shopId &&
-    prerequisiteRead.sessionId === session.session.id &&
-    session.session.state === 'closing'
+    prerequisiteRead.sessionId === canonicalSessionId &&
+    canonicalClosing
       ? prerequisiteRead.value
       : null;
   const [reason, setReason] = useState('worker_unavailable');
@@ -48,14 +72,38 @@ export default function OwnerHomePage() {
   const [closeMessage, setCloseMessage] = useState<string | null>(null);
   const [closeResult, setCloseResult] = useState<Record<string, unknown> | null>(null);
   const [busy, setBusy] = useState(false);
+  const [closingContext, setClosingContext] = useState<ReturnType<
+    typeof ownerClosingContextSchema.parse
+  > | null>(null);
+  const [resumeConfirmation, setResumeConfirmation] = useState<{
+    sessionId: string;
+    attemptSeq: number;
+    startedAt: string;
+  } | null>(null);
+  const activeResumeConfirmation =
+    resumeConfirmation &&
+    resumeConfirmation.sessionId === canonicalSessionId &&
+    closingContext?.state === 'closing' &&
+    closingContext.closingAttemptSeq === resumeConfirmation.attemptSeq
+      ? resumeConfirmation
+      : null;
+  const [resumeMessage, setResumeMessage] = useState<string | null>(null);
+  const [resumeStatusCheckAvailable, setResumeStatusCheckAvailable] = useState(false);
+  const closeIntent = useRef<{ key: string; id: string } | null>(null);
+
+  async function refreshOwnerModules(modules: readonly string[]) {
+    if (modules.length === 0) return;
+    if (account?.shopId && account.authGeneration != null)
+      await invalidateOwnerModules(queryClient, account.shopId, account.authGeneration, modules);
+    await onSessionMutationSuccess?.();
+  }
 
   useEffect(() => {
-    const currentSession = session.session;
     if (
       account?.role !== 'owner' ||
       !account.shopId ||
-      !currentSession?.id ||
-      currentSession.state !== 'closing' ||
+      !canonicalSessionId ||
+      !canonicalClosing ||
       !session.isOnline
     ) {
       return;
@@ -66,36 +114,192 @@ export default function OwnerHomePage() {
     void supabase.client
       .rpc('get_session_close_prerequisites', {
         p_shop_id: account.shopId,
-        p_session_id: currentSession.id,
+        p_session_id: canonicalSessionId,
       })
       .then(({ data, error }) => {
         if (!live) return;
         if (error || !data || typeof data !== 'object') return;
         setPrerequisiteRead({
           shopId: account.shopId,
-          sessionId: currentSession.id,
+          sessionId: canonicalSessionId,
           value: data as ClosePrerequisites,
         });
       });
     return () => {
       live = false;
     };
-  }, [account, session.session, session.isOnline]);
+  }, [account, canonicalSessionId, canonicalClosing, session.isOnline, prerequisiteRefreshKey]);
+
+  useEffect(() => {
+    if (!account?.shopId || !canonicalSessionId || !canonicalClosing || !session.isOnline) return;
+    const client = getSupabaseClient();
+    if (client.kind !== 'ready') return;
+    let live = true;
+    void ownerDashboardReads
+      .closingContext(client.client, account.shopId, canonicalSessionId)
+      .then((value) => {
+        if (live) setClosingContext(value);
+      })
+      .catch(() => {
+        if (live) setClosingContext(null);
+      });
+    return () => {
+      live = false;
+    };
+  }, [account?.shopId, canonicalSessionId, canonicalClosing, session.isOnline]);
+
+  async function readClosingContext() {
+    if (!account?.shopId || !canonicalSessionId) throw new Error('context_unavailable');
+    const client = getSupabaseClient();
+    if (client.kind !== 'ready') throw new Error('context_unavailable');
+    const value = await ownerDashboardReads.closingContext(
+      client.client,
+      account.shopId,
+      canonicalSessionId,
+    );
+    setClosingContext(value);
+    return value;
+  }
 
   async function resume() {
-    if (
-      !window.confirm(
-        'Resume shop trading? This cancels the current closing attempt. The Worker must repeat the stock count and cash count before closing again.',
-      )
-    )
-      return;
-    session.run('resume');
+    try {
+      assertOnline();
+      const context = await readClosingContext();
+      if (
+        context.state !== 'closing' ||
+        context.closingAttemptSeq == null ||
+        !context.closingStartedAt
+      ) {
+        setResumeMessage('The session changed. Review its current state before resuming.');
+        return;
+      }
+      setResumeMessage(null);
+      setResumeStatusCheckAvailable(false);
+      setResumeConfirmation({
+        sessionId: context.sessionId,
+        attemptSeq: context.closingAttemptSeq,
+        startedAt: context.closingStartedAt,
+      });
+    } catch (error) {
+      if (error instanceof Error && error.message.includes('owner_offline'))
+        setResumeMessage('Connect to make this change.');
+      else setResumeMessage('Closing details are unavailable. Refresh and try again.');
+    }
+  }
+
+  async function checkResumeStatus() {
+    if (!resumeStatusCheckAvailable) return;
+    try {
+      assertOnline();
+      setBusy(true);
+      const latest = await readClosingContext();
+      setResumeConfirmation(null);
+      setResumeStatusCheckAvailable(false);
+      if (latest.state === 'active') setResumeMessage('Trading is active.');
+      else if (latest.state === 'closed') setResumeMessage('This session is closed.');
+      else if (latest.state === 'closing')
+        setResumeMessage('Not confirmed. The session is still closing.');
+      else setResumeMessage('This session is open.');
+      await refreshOwnerModules(['session', 'home']);
+    } catch {
+      setResumeMessage("We couldn't check the session. Try again.");
+      setResumeStatusCheckAvailable(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function confirmResume() {
+    const intent = activeResumeConfirmation;
+    if (!intent) return;
+    setBusy(true);
+    setResumeMessage(null);
+    setResumeStatusCheckAvailable(false);
+    try {
+      assertOnline();
+      const latest = await readClosingContext();
+      if (
+        latest.state !== 'closing' ||
+        latest.sessionId !== intent.sessionId ||
+        latest.closingAttemptSeq !== intent.attemptSeq
+      ) {
+        setResumeConfirmation(null);
+        setResumeMessage('A new closing attempt started. Review it before resuming.');
+        await refreshOwnerModules(['session', 'home', 'attention']);
+        return;
+      }
+      await session.runAsync('resume', intent.sessionId, intent.attemptSeq);
+      setResumeConfirmation(null);
+      setResumeMessage('Trading resumed.');
+      setPrerequisiteRead(null);
+      await refreshOwnerModules([
+        'session',
+        'home',
+        'cash',
+        'stock',
+        'attention',
+        'sales',
+        'activity',
+      ]);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '';
+      if (message.includes('owner_offline')) {
+        setResumeConfirmation(null);
+        setResumeMessage('Connect to make this change.');
+        setResumeStatusCheckAvailable(false);
+        return;
+      }
+      if (message.includes('attempt_stale')) {
+        setResumeMessage('A new closing attempt started. Review it before resuming.');
+        setResumeConfirmation(null);
+        setPrerequisiteRead(null);
+        setPrerequisiteRefreshKey((value) => value + 1);
+        await readClosingContext().catch(() => undefined);
+        await refreshOwnerModules(['session', 'home', 'attention']);
+        return;
+      }
+      // A lost response is reconciled from canonical session state; Resume is never
+      // repeated automatically because it is not an idempotent command.
+      try {
+        const canonical = await readClosingContext();
+        setResumeConfirmation(null);
+        let modules: readonly string[] = [];
+        if (canonical.state === 'active') {
+          setResumeMessage(
+            message.includes('illegal_transition')
+              ? 'Trading is already active.'
+              : 'Trading resumed.',
+          );
+          modules = ['session', 'home', 'cash', 'stock', 'attention', 'sales', 'activity'];
+        } else if (
+          canonical.state === 'closing' &&
+          canonical.closingAttemptSeq === intent.attemptSeq
+        )
+          setResumeMessage('Not confirmed. The session is still closing.');
+        else if (canonical.state === 'closing') {
+          setResumeMessage('A new closing attempt started. Review it before resuming.');
+          modules = ['session', 'home', 'attention'];
+        } else {
+          setResumeMessage(
+            canonical.state === 'closed' ? 'This session is closed.' : 'Review the session status.',
+          );
+          modules = ['session', 'home', 'cash', 'stock', 'attention', 'sales', 'activity'];
+        }
+        setResumeStatusCheckAvailable(false);
+        await refreshOwnerModules(modules);
+      } catch {
+        setResumeMessage("We couldn't check the session. Try again.");
+        setResumeStatusCheckAvailable(true);
+      }
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function exceptionClose() {
     if (
       !account?.shopId ||
-      !session.session?.id ||
+      !canonicalSessionId ||
       !prerequisites?.closingAttemptSeq ||
       prerequisites.missingItems.length === 0 ||
       !acknowledgedCurrentMissingSet
@@ -103,12 +307,27 @@ export default function OwnerHomePage() {
       return;
     const supabase = getSupabaseClient();
     if (supabase.kind !== 'ready') return;
+    try {
+      assertOnline();
+    } catch {
+      setCloseMessage('Connect to make this change.');
+      return;
+    }
     setBusy(true);
     setCloseMessage(null);
     try {
-      const closeId = crypto.randomUUID();
+      const intentKey = JSON.stringify([
+        canonicalSessionId,
+        prerequisites.closingAttemptSeq,
+        prerequisites.missingItems,
+        reason,
+        note.trim(),
+      ]);
+      if (closeIntent.current?.key !== intentKey)
+        closeIntent.current = { key: intentKey, id: crypto.randomUUID() };
+      const closeId = closeIntent.current.id;
       const { error } = await supabase.client.rpc('close_shop_session_with_exception', {
-        p_session_id: session.session.id,
+        p_session_id: canonicalSessionId,
         p_closing_attempt_seq: prerequisites.closingAttemptSeq,
         p_close_id: closeId,
         p_reason_code: reason,
@@ -117,67 +336,104 @@ export default function OwnerHomePage() {
       });
       const result = await supabase.client.rpc('get_session_close_result', {
         p_shop_id: account.shopId,
-        p_session_id: session.session.id,
+        p_session_id: canonicalSessionId,
       });
       if (result.error) throw error ?? result.error;
       if (!result.data || typeof result.data !== 'object' || !('closeId' in result.data))
         throw error ?? new Error('Canonical close result is not available yet.');
       const canonical = result.data as Record<string, unknown>;
       setCloseResult(canonical);
+      setPrerequisiteRead(null);
+      closeIntent.current = null;
       // Only the canonical result says who closed the session and how; never claim this request did.
       setCloseMessage(
         canonical.closeId === closeId && canonical.mode === 'exception'
           ? 'The session closed with the missing evidence recorded.'
           : 'This session was already closed by another action, so this request did not close it. The saved close result is shown.',
       );
+      await refreshOwnerModules([
+        'session',
+        'home',
+        'cash',
+        'stock',
+        'attention',
+        'sales',
+        'activity',
+      ]);
       window.dispatchEvent(new Event('avyl:projection-changed'));
-    } catch {
-      setCloseMessage(
-        'The exception close was not confirmed. Refresh the missing prerequisites and try again.',
-      );
+    } catch (cause) {
+      const code =
+        cause instanceof Error
+          ? cause.message
+          : typeof cause === 'object' &&
+              cause !== null &&
+              'message' in cause &&
+              typeof cause.message === 'string'
+            ? cause.message
+            : '';
+      if (code.includes('owner_offline')) setCloseMessage('Connect to make this change.');
+      else if (code.includes('no_exception_needed')) {
+        setCloseMessage('Nothing is missing now. The Worker can finish closing.');
+        setPrerequisiteRead(null);
+        setPrerequisiteRefreshKey((value) => value + 1);
+        await refreshOwnerModules(['session', 'home', 'attention']);
+      } else if (code.includes('closing_regime_not_active')) {
+        setCloseMessage("Closing with missing evidence isn't available for this shop.");
+      } else if (code.includes('close_id_conflict')) {
+        setCloseMessage("We couldn't safely match this closing request. Refresh and try again.");
+      } else if (code.includes('session_already_closed')) {
+        setCloseMessage('This session is already closed. Load its canonical close details.');
+        setPrerequisiteRead(null);
+        setPrerequisiteRefreshKey((value) => value + 1);
+        await refreshOwnerModules(['session', 'home', 'attention']);
+      } else if (code.includes('attempt_stale') || code.includes('missing_items_changed')) {
+        setCloseMessage('Closing status changed. Refresh and review the missing items again.');
+        setPrerequisiteRead(null);
+        setPrerequisiteRefreshKey((value) => value + 1);
+        await readClosingContext().catch(() => undefined);
+        await refreshOwnerModules(['session', 'home', 'attention']);
+      } else
+        setCloseMessage(
+          'The exception close was not confirmed. Refresh the missing prerequisites and try again.',
+        );
     } finally {
       setBusy(false);
     }
   }
 
   async function loadCloseResult() {
-    if (!account?.shopId || !session.session?.id) return;
+    if (!account?.shopId || !canonicalSessionId) return;
     const supabase = getSupabaseClient();
     if (supabase.kind !== 'ready') return;
     const result = await supabase.client.rpc('get_session_close_result', {
       p_shop_id: account.shopId,
-      p_session_id: session.session.id,
+      p_session_id: canonicalSessionId,
     });
     if (!result.error && result.data && typeof result.data === 'object' && 'closeId' in result.data)
       setCloseResult(result.data as Record<string, unknown>);
   }
   return (
     <section className="placeholder">
-      <p>OWNER SURFACE</p>
-      <h1>Owner home</h1>
+      {showTitle && <h1>Owner home</h1>}
       <h2>Current shop session</h2>
-      {!session.isOnline && (
-        <p role="status">Offline. Showing last known session state; reconnect to verify.</p>
-      )}
-      {session.session ? (
+      {canonicalSession ? (
         <>
           <p>
-            State: <strong>{session.session.state}</strong>
+            State: <strong>{sessionStateCopy[canonicalSession.state]}</strong>
           </p>
-          <p>Business date: {session.session.businessDate}</p>
+          <p>Business date: {canonicalSession.businessDate}</p>
+          <p>Opened: {formatOwnerTime(canonicalSession.openedAt)}</p>
+          {canonicalSession.continuesPastMidnight && <p>This session continues past midnight.</p>}
+          {canonicalSession.orderBasis === 'unknown' && <p>Session order is uncertain.</p>}
         </>
       ) : (
-        <p>{session.loading ? 'Loading session…' : 'No open session.'}</p>
+        <p>
+          {canonicalSessionStatus === 'NO_CURRENT_BUSINESS_SESSION'
+            ? 'No current business session.'
+            : 'Session status unavailable.'}
+        </p>
       )}
-      <h2>Session history</h2>
-      <ol>
-        {session.history.map((row) => (
-          <li key={row.id}>
-            {row.from_state ?? 'New'} → {row.to_state} · {new Date(row.changed_at).toLocaleString()}
-          </li>
-        ))}
-      </ol>
-      {session.session?.state === 'closing' && account?.role === 'owner' && (
+      {canonicalClosing && account?.role === 'owner' && (
         <section aria-labelledby="owner-close-tools">
           <h2 id="owner-close-tools">Closing support</h2>
           <p>
@@ -185,12 +441,60 @@ export default function OwnerHomePage() {
             attempt.
           </p>
           <button
-            disabled={!session.isOnline || session.busy}
+            disabled={
+              !session.isOnline ||
+              session.busy ||
+              !closingContext ||
+              closingContext.state !== 'closing' ||
+              closingContext.sessionId !== canonicalSessionId
+            }
             onClick={() => void resume()}
             type="button"
           >
             Resume shop trading
           </button>
+          {activeResumeConfirmation && (
+            <div
+              className="owner-inline-confirmation"
+              role="group"
+              aria-labelledby="resume-confirm-title"
+            >
+              <h3 id="resume-confirm-title">Resume this closing attempt?</h3>
+              <p>
+                Closing started {formatOwnerTime(activeResumeConfirmation.startedAt)}. Resuming
+                cancels this attempt; both counts must be repeated before closing again.
+              </p>
+              <button
+                type="button"
+                disabled={busy || session.busy}
+                onClick={() => void confirmResume()}
+              >
+                Confirm resume
+              </button>
+              <button
+                type="button"
+                disabled={busy || session.busy}
+                onClick={() => setResumeConfirmation(null)}
+              >
+                Cancel
+              </button>
+            </div>
+          )}
+          {resumeMessage && (
+            <p role="status" aria-live="polite">
+              {resumeMessage}
+            </p>
+          )}
+          {resumeStatusCheckAvailable && (
+            <button
+              type="button"
+              disabled={busy || !session.isOnline}
+              onClick={() => void checkResumeStatus()}
+            >
+              Check status
+            </button>
+          )}
+          {session.error && <p role="status">{session.error}</p>}
           <h3>Close with missing evidence</h3>
           <p>
             Any missing count will remain missing. AVYL will not invent a cash count, stock count,
@@ -256,7 +560,7 @@ export default function OwnerHomePage() {
           {closeMessage && <p role="status">{closeMessage}</p>}
         </section>
       )}
-      {session.session?.state === 'closed' && account?.role === 'owner' && (
+      {canonicalSession?.state === 'CLOSED' && account?.role === 'owner' && (
         <section aria-labelledby="owner-close-result">
           <h2 id="owner-close-result">Close result</h2>
           <button disabled={!session.isOnline} onClick={() => void loadCloseResult()} type="button">
@@ -292,8 +596,6 @@ export default function OwnerHomePage() {
           )}
         </section>
       )}
-      {account?.role === 'owner' && <OwnerExpenseAttention shopId={account.shopId} />}
-      <CatalogueWorkspace owner />
     </section>
   );
 }

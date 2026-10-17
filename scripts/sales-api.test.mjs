@@ -3,6 +3,12 @@ import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import { localSupabaseEnvironment, requireLocalUrl } from './local-supabase-env.mjs';
+import { isResumeRpc, withCurrentClosingAttempt } from './resume-shop-trading.mjs';
+import {
+  ownerAttentionPageSchema,
+  ownerHomeSummarySchema,
+  ownerSalesSummarySchema,
+} from '../packages/sync-contracts/src/owner-dashboard.ts';
 
 const env = localSupabaseEnvironment();
 const url = requireLocalUrl(env.API_URL);
@@ -39,8 +45,10 @@ async function request(path, { token = anonKey, method = 'GET', body, service = 
 }
 const admin = (path, method, body) =>
   request(path, { method, body, service: true, token: serviceKey });
-const rpc = (token, name, args) =>
-  request(`/rest/v1/rpc/${name}`, { token, method: 'POST', body: args });
+const rpc = async (token, name, args) => {
+  if (isResumeRpc(name)) args = withCurrentClosingAttempt(args, sql);
+  return request(`/rest/v1/rpc/${name}`, { token, method: 'POST', body: args });
+};
 async function login(email, password) {
   const result = await request('/auth/v1/token?grant_type=password', {
     method: 'POST',
@@ -240,6 +248,7 @@ function envelope(
     targetShop = shopId,
     device = deviceId,
     seq,
+    dependencyIds = [],
     clientCreatedAt = new Date().toISOString(),
     payloadVersion = 2,
   } = {},
@@ -274,7 +283,7 @@ function envelope(
     shopSessionId: targetSession,
     clientCreatedAt,
     timezone: 'Africa/Johannesburg',
-    dependencyIds: [],
+    dependencyIds,
     payload:
       payloadVersion === 2 && payload?.payments === undefined
         ? { ...payload, payments: defaultPayments }
@@ -368,6 +377,7 @@ function factCounts(operationId, targetShopId = shopId) {
 
 // The same money-rounding vectors drive domain Vitest and create_sale. Litre supports
 // every thousandth used here, so unit precision does not mask arithmetic behavior.
+const rejectedPhysicalSales = [];
 for (const vector of roundingVectors) {
   const productId = randomUUID();
   const priceId = randomUUID();
@@ -400,6 +410,7 @@ for (const vector of roundingVectors) {
   const result = await createSale(worker.token, envelope(payload));
   if (vector.code) {
     assert.equal(result.state, 'rejected', vector.name);
+    rejectedPhysicalSales.push(result.operationId);
     assert.equal(result.code, vector.code, vector.name);
     assert.equal(
       (await rows('sales', `shop_id=eq.${shopId}&id=eq.${payload.saleId}&select=id`)).length,
@@ -801,6 +812,58 @@ assert.deepEqual(factCounts(paymentMismatch.operationId), {
   cash: 0,
   obligations: 0,
 });
+const noEffectRejectedSale = await createSale(
+  worker.token,
+  envelope(
+    { saleId: randomUUID(), lines: [enteredLine(serviceId, 100)], payments: [] },
+    { payloadVersion: 3 },
+  ),
+);
+assert.equal(noEffectRejectedSale.state, 'rejected');
+const cashEffectRejectedSale = await createSale(
+  worker.token,
+  envelope(
+    {
+      saleId: randomUUID(),
+      lines: [enteredLine(serviceId, 100)],
+      payments: [{ paymentId: randomUUID(), method: 'cash', amountCents: '99' }],
+    },
+    { payloadVersion: 2 },
+  ),
+);
+assert.equal(cashEffectRejectedSale.state, 'rejected');
+const externalPaymentRejectedSale = await createSale(
+  worker.token,
+  envelope(
+    {
+      saleId: randomUUID(),
+      lines: [enteredLine(serviceId, 100)],
+      payments: [
+        { paymentId: randomUUID(), method: 'card', amountCents: '99', terminalApproved: true },
+      ],
+    },
+    { payloadVersion: 3 },
+  ),
+);
+assert.equal(externalPaymentRejectedSale.state, 'rejected');
+const unknownEffectSale = await createSale(worker.token, envelope({}, { payloadVersion: 1 }));
+assert.ok(['rejected', 'needs_attention'].includes(unknownEffectSale.state));
+const malformedPaymentOperations = [];
+for (const malformedPayments of [{ method: 'cash' }, 'cash', null]) {
+  const malformed = await createSale(
+    worker.token,
+    envelope(
+      {
+        saleId: randomUUID(),
+        lines: [fixedLine(paraffinId, paraffinPriceId, 1000, 2000)],
+        payments: malformedPayments,
+      },
+      { payloadVersion: 3 },
+    ),
+  );
+  assert.ok(['rejected', 'needs_attention'].includes(malformed.state));
+  malformedPaymentOperations.push(malformed);
+}
 const positionResult = await request(
   `/rest/v1/customer_credit_position_view?shop_id=eq.${shopId}&customer_id=eq.${creditCustomerId}&select=outstanding_cents,available_headroom_cents,effective_limit_cents`,
   { token: worker.token },
@@ -1535,7 +1598,7 @@ for (const scenario of [
 
 const legacyV1Payload = {
   saleId: randomUUID(),
-  lines: [fixedLine(fixedProductId, fixedPriceId, 1000, 2500)],
+  lines: [fixedLine(paraffinId, paraffinPriceId, 1000, 2000)],
 };
 const legacyV1 = await createSale(worker.token, envelope(legacyV1Payload, { payloadVersion: 1 }));
 assert.equal(legacyV1.state, 'needs_attention');
@@ -2546,15 +2609,42 @@ const unresolvedSession = await createSale(
   envelope(
     {
       saleId: randomUUID(),
-      lines: [
-        fixedLine(fixedProductId, currentPriceRows[0].id, 1000, currentPriceRows[0].price_cents),
-      ],
+      lines: [fixedLine(paraffinId, paraffinPriceId, 1000, 2000)],
     },
     { actorId: owner.id, targetSession: randomUUID() },
   ),
 );
 assert.equal(unresolvedSession.state, 'awaiting_dependencies');
 assert.equal(unresolvedSession.code, 'session_unresolved');
+await mustRpc(owner.token, 'resume_shop_trading', { p_session_id: sessionId });
+const paginatedAttentionDevice = randomUUID();
+await mustRpc(otherWorker.token, 'register_device_actor', {
+  p_shop_id: shopId,
+  p_device_id: paginatedAttentionDevice,
+});
+for (let index = 0; index < 300; index += 1) {
+  const historySale = await createSale(
+    otherWorker.token,
+    envelope(
+      { saleId: randomUUID(), lines: [enteredLine(serviceId, 1)] },
+      { actorId: otherWorker.id, device: paginatedAttentionDevice },
+    ),
+  );
+  assert.equal(historySale.state, 'accepted');
+}
+await mustRpc(owner.token, 'begin_shop_closing', { p_session_id: sessionId });
+const closingDependency = unresolvedSession;
+const missingDependencyId = randomUUID();
+sql(`begin;
+  alter table public.operations disable trigger user;
+  update public.operations set shop_session_id=${uuidSql(sessionId)}
+    where shop_id=${uuidSql(shopId)} and operation_id=${uuidSql(closingDependency.operationId)};
+  alter table public.operations enable trigger user;
+  alter table public.operation_dependencies disable trigger user;
+  insert into public.operation_dependencies(shop_id,operation_id,depends_on_operation_id)
+    values(${uuidSql(shopId)},${uuidSql(closingDependency.operationId)},${uuidSql(missingDependencyId)});
+  alter table public.operation_dependencies enable trigger user;
+  commit;`);
 
 const acceptedOperations = await rows(
   'operations',
@@ -2594,6 +2684,272 @@ for (const sale of allSales) {
     BigInt(sale.total_cents),
   );
 }
+const ownerSummary = await rpc(owner.token, 'owner_sales_summary', {
+  p_shop_id: shopId,
+  p_window: '30_TRADING_SESSIONS',
+});
+assert.equal(ownerSummary.response.status, 200, JSON.stringify(ownerSummary.body));
+ownerSalesSummarySchema.parse(ownerSummary.body);
+assert.equal(
+  ownerSummary.body.quality,
+  'NEEDS_ATTENTION',
+  'a rejected possible-effect Sale changes Sales data quality without becoming recorded gross sales',
+);
+const [grossCents, cashCents, cardCents, creditCents, unallocatedCents] = sql(`
+  select coalesce(sum(total),0)::text||'|'||coalesce(sum(cash),0)::text||'|'||coalesce(sum(card),0)::text||'|'||coalesce(sum(credit),0)::text||'|'||coalesce(sum(unallocated),0)::text
+  from (
+    select s.total_cents::numeric total,
+      coalesce(t.cash,0) cash, coalesce(t.card,0) card,
+      case when o.payload_version=3 then s.total_cents::numeric-coalesce(t.cash,0)-coalesce(t.card,0) else 0 end credit,
+      case when o.payload_version=1 then s.total_cents::numeric-coalesce(t.cash,0)-coalesce(t.card,0) else 0 end unallocated
+    from public.sales s
+    join public.operations o on o.shop_id=s.shop_id and o.operation_id=s.operation_id
+    left join lateral (
+      select sum(p.amount_cents::numeric) filter(where p.method='cash') cash,
+        sum(p.amount_cents::numeric) filter(where p.method='card') card
+      from public.sale_payments p where p.shop_id=s.shop_id and p.sale_id=s.id
+    ) t on true
+    where s.shop_id=${uuidSql(shopId)}
+  ) totals;
+`).split('|');
+assert.equal(ownerSummary.body.grossSalesCents, grossCents.toString());
+assert.equal(ownerSummary.body.transactionCount, acceptedOperations.length);
+assert.equal(ownerSummary.body.cashCents, cashCents.toString());
+assert.equal(ownerSummary.body.cardCents, cardCents.toString());
+assert.equal(ownerSummary.body.creditCents, creditCents.toString());
+assert.equal(ownerSummary.body.unallocatedTenderCents, unallocatedCents.toString());
+assert.equal(ownerSummary.body.averageBasketNumeratorCents, grossCents.toString());
+assert.equal(ownerSummary.body.averageBasketDenominator, acceptedOperations.length);
+assert.ok(ownerSummary.body.sessions.length <= 30);
+assert.ok(ownerSummary.body.recentSales.length <= 20);
+assert.ok(ownerSummary.body.topProductsByQuantity.length <= 20);
+assert.ok(ownerSummary.body.topProductsByRevenue.length <= 20);
+assert.ok(
+  !('profitCents' in ownerSummary.body) &&
+    !('marginCents' in ownerSummary.body) &&
+    !('netSalesCents' in ownerSummary.body),
+);
+assert.equal(paymentMismatch.state, 'rejected');
+const attention = await mustRpc(owner.token, 'owner_attention_page', {
+  p_shop_id: shopId,
+  p_limit: 100,
+  p_cursor: null,
+});
+const initialAttentionItems = [...attention.items];
+let initialAttentionCursor = attention.nextCursor;
+while (initialAttentionCursor) {
+  const page = await mustRpc(owner.token, 'owner_attention_page', {
+    p_shop_id: shopId,
+    p_limit: 100,
+    p_cursor: initialAttentionCursor,
+  });
+  initialAttentionItems.push(...page.items);
+  initialAttentionCursor = page.nextCursor;
+}
+const foldedClosingOperation = initialAttentionItems.find(
+  (item) => item.attentionId === `operation:${closingDependency.operationId}`,
+);
+assert.ok(foldedClosingOperation, 'closing dependency remains one canonical operation parent');
+assert.equal(foldedClosingOperation.severity, 'ACTION_REQUIRED');
+assert.deepEqual(
+  foldedClosingOperation.childReasons.map((reason) => reason.reasonCode).sort(),
+  ['awaiting_dependencies', 'closing_blocked_by_operation'],
+  'both the dependency and its closing blocker remain as child reasons',
+);
+assert.equal(
+  initialAttentionItems.filter((item) => item.canonicalRef.id === closingDependency.operationId)
+    .length,
+  1,
+  'the operation is counted once in the attention page',
+);
+for (const causedOperation of [paymentMismatch.operationId, inactiveSession.operationId]) {
+  const folded = initialAttentionItems.find(
+    (item) => item.attentionId === `operation:${causedOperation}`,
+  );
+  assert.ok(folded, 'rejected and needs-attention operations remain represented by their parent');
+  assert.ok(
+    folded.childReasons.some((reason) => reason.reasonCode === 'closing_blocked_by_operation'),
+    'operation-caused closing blocker is retained as a child reason',
+  );
+  assert.equal(
+    initialAttentionItems.filter((item) => item.canonicalRef.id === causedOperation).length,
+    1,
+    'closing blocker does not create a duplicate top-level item',
+  );
+}
+const rejectedAttention = initialAttentionItems.find(
+  (item) => item.attentionId === `operation:${paymentMismatch.operationId}`,
+);
+assert.ok(rejectedAttention, 'possible-effect online rejection stays visible to Owner');
+assert.equal(rejectedAttention.severity, 'ACTION_REQUIRED');
+assert.equal(rejectedAttention.effectRisk, 'POSSIBLE_PHYSICAL_GOODS');
+const noEffectAttention = initialAttentionItems.find(
+  (item) => item.attentionId === `operation:${noEffectRejectedSale.operationId}`,
+);
+assert.equal(noEffectAttention, undefined, 'proven no-effect rejection is Activity-only');
+const cashRiskAttention = initialAttentionItems.find(
+  (item) => item.attentionId === `operation:${cashEffectRejectedSale.operationId}`,
+);
+assert.equal(cashRiskAttention.effectRisk, 'POSSIBLE_CASH_CUSTODY');
+assert.equal(cashRiskAttention.severity, 'CRITICAL');
+const externalPaymentAttention = initialAttentionItems.find(
+  (item) => item.attentionId === `operation:${externalPaymentRejectedSale.operationId}`,
+);
+assert.equal(externalPaymentAttention.effectRisk, 'POSSIBLE_EXTERNAL_PAYMENT');
+assert.equal(externalPaymentAttention.severity, 'ACTION_REQUIRED');
+const unknownEffectAttention = initialAttentionItems.find(
+  (item) => item.attentionId === `operation:${unknownEffectSale.operationId}`,
+);
+assert.equal(unknownEffectAttention.effectRisk, 'UNKNOWN_EFFECT');
+assert.equal(
+  unknownEffectAttention.severity,
+  unknownEffectSale.state === 'needs_attention' ? 'CRITICAL' : 'ACTION_REQUIRED',
+);
+for (const malformed of malformedPaymentOperations) {
+  const item = initialAttentionItems.find(
+    (candidate) => candidate.attentionId === `operation:${malformed.operationId}`,
+  );
+  assert.ok(item, 'malformed payment payload remains a canonical open operation subject');
+  assert.equal(item.effectRisk, 'UNKNOWN_EFFECT');
+}
+const unresolvedSaleAttention = initialAttentionItems.find(
+  (item) => item.attentionId === `operation:${legacyV1.operationId}`,
+);
+assert.ok(unresolvedSaleAttention, 'Needs Attention Sale remains a canonical parent');
+assert.equal(
+  unresolvedSaleAttention.severity,
+  'CRITICAL',
+  JSON.stringify({ attention: unresolvedSaleAttention, operationId: legacyV1.operationId }),
+);
+assert.equal(
+  unresolvedSaleAttention.effectRisk,
+  'UNKNOWN_EFFECT',
+  'a legacy Sale without a parseable payment array cannot be assigned an assumed harmless or physical-only effect class',
+);
+const offlineRejectedAttention = initialAttentionItems.find(
+  (item) => item.attentionId === `operation:${rejectedPhysicalSales[0]}`,
+);
+assert.ok(offlineRejectedAttention, 'offline-acknowledged rejection remains visible');
+assert.equal(offlineRejectedAttention.severity, 'CRITICAL');
+assert.equal(offlineRejectedAttention.effectRisk, 'POSSIBLE_COMBINED');
+for (let index = 0; index < 105; index += 1) {
+  const paginatedRejection = await createSale(
+    otherWorker.token,
+    envelope(
+      {
+        saleId: randomUUID(),
+        lines: [fixedLine(paraffinId, paraffinPriceId, 1000, 2000)],
+        payments: [],
+      },
+      { actorId: otherWorker.id, device: paginatedAttentionDevice },
+    ),
+  );
+  assert.ok(['rejected', 'needs_attention'].includes(paginatedRejection.state));
+}
+sql('analyze public.operations');
+const attentionOperationPlan = sql(`explain (analyze, buffers, format text)
+  select o.operation_id from public.operations o
+  where o.shop_id=${uuidSql(shopId)} and o.state in ('awaiting_dependencies','rejected','needs_attention')
+  order by o.received_at desc,('operation:'||o.operation_id::text) desc limit 101`);
+const operationRowsInShop = Number(
+  sql(`select count(*) from public.operations where shop_id=${uuidSql(shopId)}`),
+);
+assert.ok(
+  operationRowsInShop < 5_000,
+  'the representative API fixture remains a small local relation',
+);
+assert.match(attentionOperationPlan, /operations_owner_attention_idx|Seq Scan/);
+if (attentionOperationPlan.includes('Seq Scan')) {
+  assert.ok(
+    operationRowsInShop < 5_000,
+    'a sequential scan is accepted only for the deliberately small representative fixture',
+  );
+}
+console.log(
+  `Owner attention current-operation source EXPLAIN on 105+ unresolved rows:\n${attentionOperationPlan}`,
+);
+const attentionPages = [];
+let attentionCursor = null;
+let attentionCount = null;
+let attentionTotals = null;
+do {
+  const page = await mustRpc(owner.token, 'owner_attention_page', {
+    p_shop_id: shopId,
+    p_limit: 100,
+    p_cursor: attentionCursor,
+  });
+  ownerAttentionPageSchema.parse(page);
+  attentionCount ??= page.count;
+  attentionTotals ??= page.totals;
+  assert.equal(
+    page.count,
+    attentionCount,
+    'badge count derives from one stable canonical attention set',
+  );
+  assert.ok(page.items.length <= 100);
+  attentionPages.push(page.items);
+  attentionCursor = page.nextCursor;
+} while (attentionCursor);
+const attentionIds = attentionPages.flat().map((item) => item.attentionId);
+assert.ok(attentionCount > 100, 'populated rejected operation set exceeds the page cap');
+assert.equal(
+  new Set(attentionIds).size,
+  attentionIds.length,
+  'no top-level attention duplicates across pages',
+);
+assert.equal(
+  attentionCount,
+  attentionIds.length,
+  'canonical totalCount equals the deduplicated paged item set',
+);
+const severityRank = { CRITICAL: 1, ACTION_REQUIRED: 2, WARNING: 3, INFORMATIONAL: 4 };
+const categoryRank = (item) => {
+  if (['A3', 'A4', 'W1', 'W6'].includes(item.type)) return 1;
+  if (['A6', 'A7', 'A8'].includes(item.type)) return 2;
+  if (['C1', 'A1', 'A2', 'W7'].includes(item.type)) {
+    return ['POSSIBLE_CASH_CUSTODY', 'POSSIBLE_EXTERNAL_PAYMENT', 'POSSIBLE_COMBINED'].includes(
+      item.effectRisk,
+    )
+      ? 1
+      : 3;
+  }
+  if (['A9', 'W4'].includes(item.type)) return 4;
+  if (['W2', 'W3', 'I1'].includes(item.type)) return 5;
+  return 6;
+};
+const orderedItems = attentionPages.flat();
+for (let index = 1; index < orderedItems.length; index += 1) {
+  const a = orderedItems[index - 1];
+  const b = orderedItems[index];
+  const keyA = [severityRank[a.severity], categoryRank(a), a.openedAt, a.attentionId];
+  const keyB = [severityRank[b.severity], categoryRank(b), b.openedAt, b.attentionId];
+  assert.ok(
+    keyA[0] < keyB[0] ||
+      (keyA[0] === keyB[0] &&
+        (keyA[1] < keyB[1] ||
+          (keyA[1] === keyB[1] &&
+            (keyA[2] < keyB[2] || (keyA[2] === keyB[2] && keyA[3] <= keyB[3]))))),
+    'Attention pages use the complete frozen severity/category/time/identity ordering key',
+  );
+}
+assert.equal(attention.totals.openParents, attention.count);
+assert.equal(
+  attention.totals.actionable,
+  attention.totals.critical + attention.totals.actionRequired,
+);
+assert.ok(attention.totals.critical > 0 && attention.totals.actionRequired > 0);
+assert.ok(attention.totals.warning > 0 && attention.totals.informational > 0);
+const homeSummary = await mustRpc(owner.token, 'owner_home_summary', { p_shop_id: shopId });
+ownerHomeSummarySchema.parse(homeSummary);
+assert.equal(
+  homeSummary.attention.actionableCount,
+  attentionTotals.critical + attentionTotals.actionRequired,
+);
+assert.equal(homeSummary.attention.actionableCount, attentionTotals.actionable);
+assert.ok(
+  homeSummary.attention.actionableCount < attentionTotals.openParents,
+  'Home badge excludes Warning and Informational items from actionable attention',
+);
 console.log(
   `Sales API passed for synthetic shop ${shopId}; ${acceptedOperations.length} accepted sales audited.`,
 );

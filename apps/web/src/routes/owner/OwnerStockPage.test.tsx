@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -20,7 +21,8 @@ const account = vi.hoisted(() => ({
   verifiedAt: '2026-10-12T08:00:00.000Z',
   authGeneration: 3,
 }));
-vi.mock('../../auth/useAccess', () => ({ useAccess: () => ({ account }) }));
+const access = vi.hoisted(() => ({ canSync: true }));
+vi.mock('../../auth/useAccess', () => ({ useAccess: () => ({ account, capabilities: access }) }));
 vi.mock('../../data/remote/client', () => ({
   getSupabaseClient: () => ({
     kind: 'ready',
@@ -103,11 +105,16 @@ const recoveryEntry = (state: 'PREPARED' | 'SUBMITTED') => ({
 });
 
 function renderPage() {
-  return render(<OwnerStockPage />);
+  return render(
+    <QueryClientProvider client={new QueryClient()}>
+      <OwnerStockPage />
+    </QueryClientProvider>,
+  );
 }
 
 describe('Owner stock page', () => {
   beforeEach(() => {
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
     mocks.loadStock.mockReset().mockResolvedValue([product]);
     mocks.loadExcess.mockReset().mockResolvedValue(page([report]));
     mocks.loadCosts.mockReset().mockResolvedValue([]);
@@ -153,6 +160,37 @@ describe('Owner stock page', () => {
       ),
     );
     expect(await screen.findByText(/threshold saved/)).toBeTruthy();
+  });
+
+  it('does not repeat a saved threshold when the local list reload fails', async () => {
+    mocks.loadStock
+      .mockResolvedValueOnce([product])
+      .mockRejectedValueOnce(new Error('local reload failed'))
+      .mockResolvedValueOnce([product]);
+    renderPage();
+    await screen.findAllByText('Paraffin', { exact: false });
+    fireEvent.change(screen.getAllByLabelText('Low-stock threshold')[0]!, {
+      target: { value: '2' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save threshold' }));
+
+    expect(
+      await screen.findByText("Threshold saved, but the stock list couldn't refresh."),
+    ).toBeInTheDocument();
+    expect(mocks.setThreshold).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(await screen.findByText('Stock refreshed.')).toBeInTheDocument();
+    expect(mocks.loadStock).toHaveBeenCalledTimes(3);
+    expect(mocks.setThreshold).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects a threshold click after connectivity drops without calling the server', async () => {
+    renderPage();
+    await screen.findAllByText('Paraffin', { exact: false });
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+    fireEvent.click(screen.getByRole('button', { name: 'Save threshold' }));
+    expect(await screen.findByText('Connect to make this change.')).toBeInTheDocument();
+    expect(mocks.setThreshold).not.toHaveBeenCalled();
   });
 
   it('reports a refused threshold for an inactive product without claiming it was saved', async () => {

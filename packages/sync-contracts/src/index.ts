@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { ENTERED_AT_SALE_QUANTITY_THOUSANDTHS, SALE_MAX_LINES } from '@avyl/domain';
 import { workerExpensePolicyViolation } from './expense-policy';
+import { containsIdLikeDigitSequence } from './privacy';
+export { containsIdLikeDigitSequence } from './privacy';
+
+export * from './owner-dashboard';
 
 export * from './expense-policy';
 
@@ -389,17 +393,6 @@ export const expenseRecordPayloadV1Schema = z
         message: 'Purchase payment requires purchaseId.',
       });
   });
-// Thirteen or more ASCII digits joined only by single ordinary separators
-// (space, no-break space, hyphen/dash, period, slash, underscore). Mirrors
-// private.contains_id_like_digits on the server.
-const ID_LIKE_DIGIT_SEQUENCE = /\d(?:[ \u00a0._/\u2010-\u2014-]?\d){12}/u;
-/**
- * Defense-in-depth serialization guard against South African ID-like digit
- * sequences in offline-eligible free text. It does not guarantee identity privacy.
- */
-export function containsIdLikeDigitSequence(value: string): boolean {
-  return ID_LIKE_DIGIT_SEQUENCE.test(value);
-}
 const offlineSafeBusinessText = safeBusinessText.refine(
   (s) => !containsIdLikeDigitSequence(s),
   'ID-like digit sequences are not allowed.',

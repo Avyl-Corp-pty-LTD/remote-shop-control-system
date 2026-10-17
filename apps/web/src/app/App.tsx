@@ -1,5 +1,5 @@
 import { Suspense, lazy, type ComponentType } from 'react';
-import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Link, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { AccessProvider } from '../auth/AccessProvider';
 import { useAccess } from '../auth/useAccess';
 import type { SignOutWorkInspection } from '../data/local/sign-out-inspection';
@@ -8,7 +8,6 @@ import { WorkerStartupPage } from '../routes/worker/WorkerStartupPage';
 import { UpdatePrompt } from './UpdatePrompt';
 
 const SignInPage = lazy(() => import('../routes/auth/SignInPage'));
-const OwnerHomePage = lazy(() => import('../routes/owner/OwnerHomePage'));
 const WorkerHomePage = lazy(() => import('../routes/worker/WorkerHomePage'));
 const WorkerSalePage = lazy(() => import('../routes/worker/WorkerSalePage'));
 const WorkerExpensePage = lazy(() => import('../routes/worker/WorkerExpensePage'));
@@ -17,7 +16,31 @@ const WorkerStockCountPage = lazy(() => import('../routes/worker/WorkerStockCoun
 const WorkerCashCountPage = lazy(() => import('../routes/worker/WorkerCashCountPage'));
 const WorkerReceivePage = lazy(() => import('../routes/worker/WorkerReceivePage'));
 const WorkerEmergencyPage = lazy(() => import('../routes/worker/WorkerEmergencyPage'));
-const OwnerStockPage = lazy(() => import('../routes/owner/OwnerStockPage'));
+const OwnerShell = lazy(() =>
+  import('../routes/owner/OwnerShell').then((module) => ({ default: module.OwnerShell })),
+);
+const OwnerHomePage = lazy(() => import('../routes/owner/OwnerPages'));
+const OwnerAttentionPage = lazy(() =>
+  import('../routes/owner/OwnerPages').then((module) => ({ default: module.OwnerAttentionPage })),
+);
+const OwnerSalesPage = lazy(() =>
+  import('../routes/owner/OwnerPages').then((module) => ({ default: module.OwnerSalesPage })),
+);
+const OwnerCashPage = lazy(() =>
+  import('../routes/owner/OwnerPages').then((module) => ({ default: module.OwnerCashPage })),
+);
+const OwnerStockDashboardPage = lazy(() =>
+  import('../routes/owner/OwnerPages').then((module) => ({ default: module.OwnerStockRoutePage })),
+);
+const OwnerCreditPage = lazy(() =>
+  import('../routes/owner/OwnerPages').then((module) => ({ default: module.OwnerCreditPage })),
+);
+const OwnerActivityPage = lazy(() =>
+  import('../routes/owner/OwnerPages').then((module) => ({ default: module.OwnerActivityPage })),
+);
+const OwnerCataloguePage = lazy(() =>
+  import('../routes/owner/OwnerPages').then((module) => ({ default: module.OwnerCataloguePage })),
+);
 
 function LoadingPage() {
   return <p role="status">Checking your sign-in and shop access…</p>;
@@ -208,17 +231,9 @@ function HomeRedirect() {
   return <AccessMessage />;
 }
 
-function OwnerStockRoute() {
-  const { access, capabilities } = useAccess();
-  if (capabilities.canAccessOwnerOnlineRoutes) return <OwnerStockPage />;
-  if (access.kind === 'unauthenticated' || access.kind === 'offline_blocked')
-    return <Navigate to="/sign-in" replace />;
-  return <Navigate to="/worker" replace />;
-}
-
 function OwnerRoute() {
   const { access, capabilities, account } = useAccess();
-  if (capabilities.canAccessOwnerOnlineRoutes) return <OwnerHomePage />;
+  if (capabilities.canAccessOwnerOnlineRoutes) return <Outlet />;
   if (capabilities.canUseCachedWorkerShell) return <Navigate to="/worker" replace />;
   if (capabilities.canViewOperationalProjection && account?.role === 'worker') {
     return <Navigate to="/worker" replace />;
@@ -304,7 +319,18 @@ function AppRoutes() {
             )}
             <Route path="/" element={<HomeRedirect />} />
             <Route path="/sign-in" element={<SignInPage />} />
-            <Route path="/owner/*" element={<OwnerRoute />} />
+            <Route path="/owner" element={<OwnerRoute />}>
+              <Route element={<OwnerShell />}>
+                <Route index element={<OwnerHomePage />} />
+                <Route path="attention" element={<OwnerAttentionPage />} />
+                <Route path="sales" element={<OwnerSalesPage />} />
+                <Route path="cash" element={<OwnerCashPage />} />
+                <Route path="stock" element={<OwnerStockDashboardPage />} />
+                <Route path="credit" element={<OwnerCreditPage />} />
+                <Route path="activity" element={<OwnerActivityPage />} />
+                <Route path="catalogue" element={<OwnerCataloguePage />} />
+              </Route>
+            </Route>
             <Route path="/worker/sale" element={<WorkerSaleRoute />} />
             <Route path="/worker/expense" element={<WorkerExpenseRoute />} />
             <Route
@@ -327,7 +353,6 @@ function AppRoutes() {
               path="/worker/emergency"
               element={<WorkerOnlineInventoryRoute page={WorkerEmergencyPage} />}
             />
-            <Route path="/owner/stock" element={<OwnerStockRoute />} />
             <Route path="/worker/*" element={<WorkerRoute />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

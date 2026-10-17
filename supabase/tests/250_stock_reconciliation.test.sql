@@ -401,11 +401,11 @@ alter table public.stock_count_regime_activations enable trigger stock_activatio
 -- The activation boundary grandfathers the already-running count attempt. The next attempt requires its own count.
 set local role authenticated;
 select pg_temp.act('25000000-0000-4000-8000-000000000002');
-select throws_ok($$select public.resume_shop_trading('25400000-0000-4000-8000-000000000001')$$,'42501','not_authorized','Worker cannot resume an activated closing attempt');
+select throws_ok($$select public.resume_shop_trading('25400000-0000-4000-8000-000000000001',(select max(seq) from public.shop_session_state_history where session_id='25400000-0000-4000-8000-000000000001' and to_state='closing'))$$,'42501','not_authorized','Worker cannot resume an activated closing attempt');
 reset role;
 set local role authenticated;
 select pg_temp.act('25000000-0000-4000-8000-000000000001');
-select lives_ok($$select public.resume_shop_trading('25400000-0000-4000-8000-000000000001')$$,'Owner can resume and invalidate the current attempt');
+select lives_ok($$select public.resume_shop_trading('25400000-0000-4000-8000-000000000001',(select max(seq) from public.shop_session_state_history where session_id='25400000-0000-4000-8000-000000000001' and to_state='closing'))$$,'Owner can resume and invalidate the current attempt');
 select lives_ok($$select public.begin_shop_closing_v2('25400000-0000-4000-8000-000000000001',3)$$,'Owner can create the next count attempt with the blind contract');
 reset role;
 
@@ -535,13 +535,13 @@ alter table public.stock_count_regime_activations enable trigger stock_activatio
 select is((select count(*)::integer from private.shop_session_close_blockers('25400000-0000-4000-8000-000000000003') where blocker_code='stock_count_required'),0,'activation does not retroactively block an already-running closing attempt');
 set local role authenticated;
 select pg_temp.act('25000000-0000-4000-8000-000000000003');
-select lives_ok($$select public.resume_shop_trading('25400000-0000-4000-8000-000000000003')$$,'Owner resumes the grandfathered fixture attempt');
+select lives_ok($$select public.resume_shop_trading('25400000-0000-4000-8000-000000000003',(select max(seq) from public.shop_session_state_history where session_id='25400000-0000-4000-8000-000000000003' and to_state='closing'))$$,'Owner resumes the grandfathered fixture attempt');
 select lives_ok($$select public.begin_shop_closing_v2('25400000-0000-4000-8000-000000000003',3)$$,'Owner starts a new activated closing attempt');
 reset role;
 select is((select count(*)::integer from private.shop_session_close_blockers('25400000-0000-4000-8000-000000000003') where blocker_code='stock_count_required'),1,'new post-activation closing attempt requires a count');
 set local role authenticated;
 select pg_temp.act('25000000-0000-4000-8000-000000000003');
-select lives_ok($$select public.resume_shop_trading('25400000-0000-4000-8000-000000000003')$$,'Owner resumes to prepare a second-shop adjustment source probe');
+select lives_ok($$select public.resume_shop_trading('25400000-0000-4000-8000-000000000003',(select max(seq) from public.shop_session_state_history where session_id='25400000-0000-4000-8000-000000000003' and to_state='closing'))$$,'Owner resumes to prepare a second-shop adjustment source probe');
 select lives_ok($$select public.create_product('25500000-0000-4000-8000-000000000099','25100000-0000-4000-8000-000000000002','Foreign source probe','physical','each','fixed','25600000-0000-4000-8000-000000000099',1000)$$,'second shop has its own product for the malformed source attempt');
 reset role;
 insert into public.devices(shop_id,id,first_seen_by)

@@ -8,6 +8,10 @@ import {
   parseCreditRepaymentPage,
   parseCustomerCreditPosition,
 } from '../packages/domain/src/credit.ts';
+import {
+  ownerAttentionPageSchema,
+  ownerCreditSummarySchema,
+} from '../packages/sync-contracts/src/owner-dashboard.ts';
 
 /*
  * Permanent reader/writer matrix map:
@@ -222,6 +226,21 @@ async function insertTrustedLegacy(id, centsList) {
       return `select set_config('avyl.legacy_credit_write',${quoteUuid(shopId)}::text||':'||${quoteUuid(id)}::text||':'||${quoteUuid(legacyId)}::text,true);
         insert into public.credit_obligations(id,shop_id,customer_id,ledger_seq,source,ageing_basis,original_cents,issued_on,due_on,legacy_balance_id,recorded_by,recorded_membership_id)
         values(${quoteUuid(obligationId)},${quoteUuid(shopId)},${quoteUuid(id)},(select coalesce(max(ledger_seq),0)+1 from public.credit_obligations where shop_id=${quoteUuid(shopId)} and customer_id=${quoteUuid(id)}),'legacy','legacy_known_date',${cents},'${today}'::date,'${today}'::date+90,${quoteUuid(legacyId)},${quoteUuid(owner.id)},${quoteUuid(membershipId)});`;
+    })
+    .join('\n');
+  sql(`begin; ${inserts} commit;`);
+}
+async function insertTrustedOverdueSchedule(id, obligations) {
+  const membershipId = sql(
+    `select id from public.shop_memberships where shop_id=${quoteUuid(shopId)} and user_id=${quoteUuid(owner.id)} and revoked_at is null limit 1`,
+  );
+  const inserts = obligations
+    .map(({ cents, dueOn }) => {
+      const legacyId = randomUUID();
+      const obligationId = randomUUID();
+      return `select set_config('avyl.legacy_credit_write',${quoteUuid(shopId)}::text||':'||${quoteUuid(id)}::text||':'||${quoteUuid(legacyId)}::text,true);
+        insert into public.credit_obligations(id,shop_id,customer_id,ledger_seq,source,ageing_basis,original_cents,issued_on,due_on,legacy_balance_id,recorded_by,recorded_membership_id)
+        values(${quoteUuid(obligationId)},${quoteUuid(shopId)},${quoteUuid(id)},(select coalesce(max(ledger_seq),0)+1 from public.credit_obligations where shop_id=${quoteUuid(shopId)} and customer_id=${quoteUuid(id)}),'legacy','legacy_known_date',${cents},'${dueOn}'::date-90,'${dueOn}'::date,${quoteUuid(legacyId)},${quoteUuid(owner.id)},${quoteUuid(membershipId)});`;
     })
     .join('\n');
   sql(`begin; ${inserts} commit;`);
@@ -502,6 +521,247 @@ assert.throws(() =>
     method: 'cash',
     allocations: [{ obligationId: customerId, amountCents: '01' }],
   }),
+);
+const cashSaleOperation = {
+  envelopeVersion: 1,
+  operationId: randomUUID(),
+  operationType: 'sale.create',
+  payloadVersion: 2,
+  shopId,
+  actorId: worker.id,
+  deviceId: randomUUID(),
+  localSequence: 1,
+  shopSessionId: rangeSessionId,
+  clientCreatedAt: new Date().toISOString(),
+  timezone: 'Africa/Johannesburg',
+  dependencyIds: [],
+  payload: {
+    saleId: randomUUID(),
+    lines: [
+      {
+        lineId: randomUUID(),
+        productId: rangeProductId,
+        pricingMode: 'entered_at_sale',
+        quantityThousandths: '1000',
+        unitPriceCents: '1',
+      },
+    ],
+    payments: [{ paymentId: randomUUID(), method: 'cash', amountCents: '1' }],
+  },
+};
+assert.equal(
+  unwrap(await rpc(worker.token, 'create_sale', { p_envelope: cashSaleOperation })).state,
+  'accepted',
+  'a canonical non-credit Sale makes the recent Credit Sales filter discriminating',
+);
+const recentCreditCustomer = await registerRangeCustomer('RecentCreditSales');
+await setLimit(recentCreditCustomer, '100000');
+const insertedRecentCreditSales = [];
+const insertedRecentCashSales = [];
+for (let index = 0; index < 120; index += 1) {
+  const creditResult = await submitCreditSale(recentCreditCustomer, 1);
+  assert.equal(creditResult.state, 'accepted', JSON.stringify(creditResult));
+  insertedRecentCreditSales.push(creditResult.saleId);
+  if ((index + 1) % 4 === 0) {
+    const cashOperation = {
+      envelopeVersion: 1,
+      operationId: randomUUID(),
+      operationType: 'sale.create',
+      payloadVersion: 2,
+      shopId,
+      actorId: worker.id,
+      deviceId: randomUUID(),
+      localSequence: 1,
+      shopSessionId: rangeSessionId,
+      clientCreatedAt: new Date().toISOString(),
+      timezone: 'Africa/Johannesburg',
+      dependencyIds: [],
+      payload: {
+        saleId: randomUUID(),
+        lines: [
+          {
+            lineId: randomUUID(),
+            productId: rangeProductId,
+            pricingMode: 'entered_at_sale',
+            quantityThousandths: '1000',
+            unitPriceCents: '1',
+          },
+        ],
+        payments: [{ paymentId: randomUUID(), method: 'cash', amountCents: '1' }],
+      },
+    };
+    const cashResult = unwrap(
+      await rpc(worker.token, 'create_sale', { p_envelope: cashOperation }),
+    );
+    assert.equal(cashResult.state, 'accepted', JSON.stringify(cashResult));
+    insertedRecentCashSales.push(cashResult.saleId);
+  }
+}
+assert.ok(insertedRecentCreditSales.length > 20 && insertedRecentCashSales.length > 0);
+sql('analyze public.sales; analyze public.sale_payments');
+const recentSalesChronologyPlan = sql(`begin;
+  set local enable_seqscan=off;
+  explain (analyze, buffers, format text)
+    select s.id from public.sales s where s.shop_id=${quoteUuid(shopId)}
+    order by s.recorded_at desc,s.id desc limit 20;
+  commit`);
+assert.match(
+  recentSalesChronologyPlan,
+  /Index (?:Only )?Scan using (?:sales_shop_recent_owner_idx|sales_shop_recorded_idx)/,
+);
+assert.doesNotMatch(recentSalesChronologyPlan, /Sort\s+\(cost=/);
+const recentCreditProbeSale = sql(`select s.id::text from public.sales s
+  where s.shop_id=${quoteUuid(shopId)} and exists(select 1 from public.sale_payments sp
+    where sp.shop_id=s.shop_id and sp.sale_id=s.id and sp.method='credit')
+  order by s.recorded_at desc,s.id desc limit 1`);
+const recentCreditProbePlan = sql(`begin;
+  set local enable_seqscan=off;
+  explain (analyze, buffers, format text)
+    select sum(sp.amount_cents::numeric) from public.sale_payments sp
+    where sp.shop_id=${quoteUuid(shopId)} and sp.sale_id=${quoteUuid(recentCreditProbeSale)} and sp.method='credit';
+  commit`);
+assert.match(recentCreditProbePlan, /sale_payments_credit_owner_idx/);
+const openedAtCustomer = await registerRangeCustomer('OpenedAtOutstandingOverdue');
+const [repaidDueOn, outstandingDueOn] = sql(`select
+  (private.johannesburg_date(clock_timestamp())-150)::text||'|'||
+  (private.johannesburg_date(clock_timestamp())-120)::text`).split('|');
+await insertTrustedOverdueSchedule(openedAtCustomer, [
+  { cents: '1000', dueOn: repaidDueOn },
+  { cents: '2000', dueOn: outstandingDueOn },
+]);
+const earlierObligationRepayment = unwrap(
+  await rpc(worker.token, 'record_credit_repayment', {
+    p_envelope: {
+      envelopeVersion: 1,
+      operationId: randomUUID(),
+      operationType: 'credit.repayment.record',
+      payloadVersion: 1,
+      shopId,
+      actorId: worker.id,
+      deviceId: randomUUID(),
+      localSequence: 1,
+      shopSessionId: rangeSessionId,
+      clientCreatedAt: new Date().toISOString(),
+      timezone: 'Africa/Johannesburg',
+      dependencyIds: [],
+      payload: {
+        repaymentId: randomUUID(),
+        customerId: openedAtCustomer,
+        method: 'card',
+        amountCents: '1000',
+        terminalApproved: true,
+      },
+    },
+  }),
+);
+assert.equal(
+  earlierObligationRepayment.state,
+  'accepted',
+  JSON.stringify(earlierObligationRepayment),
+);
+const ownerCreditResponse = await rpc(owner.token, 'owner_credit_summary', { p_shop_id: shopId });
+assert.equal(ownerCreditResponse.response.status, 200, JSON.stringify(ownerCreditResponse.body));
+const ownerCredit = ownerCreditSummarySchema.parse(unwrap(ownerCreditResponse));
+assert.ok(ownerCredit.customers.length <= 50);
+assert.match(ownerCredit.outstandingCents, /^(0|[1-9]\d*)$/);
+const openedAtAttentionResponse = await rpc(owner.token, 'owner_attention_page', {
+  p_shop_id: shopId,
+  p_limit: 100,
+  p_cursor: null,
+});
+assert.equal(
+  openedAtAttentionResponse.response.status,
+  200,
+  JSON.stringify(openedAtAttentionResponse.body),
+);
+const openedAtAttention = ownerAttentionPageSchema.parse(unwrap(openedAtAttentionResponse));
+const outstandingOverdueItem = openedAtAttention.items.find(
+  (item) => item.attentionId === `credit_overdue:${openedAtCustomer}`,
+);
+assert.ok(outstandingOverdueItem);
+assert.equal(
+  new Date(outstandingOverdueItem.openedAt).toISOString(),
+  new Date(`${outstandingDueOn}T00:00:00.000Z`).toISOString(),
+  'Credit Attention opens at the earliest currently outstanding overdue obligation, not an earlier fully repaid one',
+);
+const canonicalCreditTotals = sql(`
+  with obligation_positions as (
+    select o.original_cents::numeric - coalesce(sum(a.amount_cents::numeric), 0::numeric) remaining,
+      o.due_on
+    from public.credit_obligations o
+    left join public.credit_repayment_allocations a
+      on a.shop_id=o.shop_id and a.customer_id=o.customer_id and a.obligation_id=o.id
+    where o.shop_id=${quoteUuid(shopId)}
+    group by o.id,o.original_cents,o.due_on
+  )
+  select coalesce(sum(remaining),0)::text||':'||
+    coalesce(sum(remaining) filter(where due_on<private.johannesburg_date(clock_timestamp())),0)::text
+  from obligation_positions
+`);
+assert.deepEqual(
+  ownerCredit.outstandingCents + ':' + ownerCredit.overdueCents,
+  canonicalCreditTotals,
+  'Owner Credit aggregates preserve every canonical obligation and repayment allocation',
+);
+assert.equal(ownerCredit.recentCreditSales.length, 20);
+const expectedRecentCreditSales = sql(`
+  select coalesce(string_agg(q.sale_id||':'||q.gross_cents||':'||q.credit_cents,'|' order by q.recorded_at desc,q.sale_id desc),'')
+  from (select s.id::text sale_id,s.total_cents::text gross_cents,sum(sp.amount_cents::numeric)::text credit_cents,s.recorded_at
+    from public.sales s join public.sale_payments sp on sp.shop_id=s.shop_id and sp.sale_id=s.id and sp.method='credit'
+    where s.shop_id=${quoteUuid(shopId)} group by s.id,s.total_cents,s.recorded_at order by s.recorded_at desc,s.id desc limit 20) q
+`);
+assert.equal(
+  ownerCredit.recentCreditSales
+    .map((sale) => `${sale.saleId}:${sale.grossCents}:${sale.creditCents}`)
+    .join('|'),
+  expectedRecentCreditSales,
+  'Credit recent Sales match exact canonical payment rows and remain bounded',
+);
+const recentCreditSalesFunction = sql(
+  "select pg_get_functiondef('private.owner_recent_credit_sales(uuid)'::regprocedure)",
+);
+assert.match(
+  recentCreditSalesFunction,
+  /for sale_row in[\s\S]*?from public\.sales s[\s\S]*?order by s\.recorded_at desc,s\.id desc[\s\S]*?loop[\s\S]*?where sp\.shop_id=p_shop_id and sp\.sale_id=sale_row\.id and sp\.method='credit'[\s\S]*?exit when found_count=20/iu,
+  'recent Credit Sales walk indexed Sale chronology, probe Credit tender per candidate, and stop at 20 matches',
+);
+assert.doesNotMatch(
+  recentCreditSalesFunction,
+  /group by s\.id[\s\S]*?order by s\.recorded_at desc,s\.id desc limit 20/iu,
+  'recent Credit Sales do not aggregate and sort the complete qualifying history before the limit',
+);
+const canonicalCustomerCredit = new Map(
+  sql(`
+    select left(md5(c.shop_id::text||':'||c.id::text),12)||':'||
+      coalesce(st.available_headroom_cents::text,'NULL')||':'||st.eligibility_reason
+    from public.customers c
+    cross join lateral private.customer_credit_state_now(c.shop_id,c.id) st
+    where c.shop_id=${quoteUuid(shopId)}
+  `)
+    .split('\n')
+    .filter(Boolean)
+    .map((entry) => {
+      const [customerRef, availableHeadroomCents, eligibilityReason] = entry.split(':');
+      return [customerRef, { availableHeadroomCents, eligibilityReason }];
+    }),
+);
+for (const row of ownerCredit.customers) {
+  assert.match(row.customerRef, /^[a-f0-9]{12}$/);
+  assert.deepEqual(
+    {
+      availableHeadroomCents: row.availableHeadroomCents,
+      eligibilityReason: row.eligibilityReason,
+    },
+    canonicalCustomerCredit.get(row.customerRef),
+    'Owner Credit headroom and eligibility match the canonical customer position',
+  );
+  assert.match(row.eligibilityReason, /^[a-z][a-z0-9_]{0,63}$/);
+  assert.ok(!('phone' in row) && !('idNumber' in row) && !('idImage' in row));
+}
+assert.doesNotMatch(
+  JSON.stringify(ownerCredit),
+  /nearLimit|riskScore|predictive|policyAdmin|phone|idNumber|idImage/i,
+  'Owner credit summary is bounded and excludes sensitive identity and predictive/admin fields',
 );
 console.log(
   'credit read API: PASS (position, authorization, anti-oracle, pagination, range exactness, BigInt parser/helper, writer parity)',

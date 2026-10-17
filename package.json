@@ -21,7 +21,7 @@
     "supabase:test": "node scripts/setup-operation-probe.mjs && supabase test db",
     "supabase:provision-local": "node scripts/provision-local-identities.mjs",
     "supabase:test:identity-api": "node scripts/provision-local-identities.mjs && node scripts/identity-api.test.mjs",
-    "supabase:test:session-api": "node scripts/session-api.test.mjs",
+    "supabase:test:session-api": "node scripts/session-api.test.mjs && node scripts/owner-dashboard-api.test.mjs",
     "supabase:test:catalogue-api": "node scripts/catalogue-api.test.mjs",
     "supabase:test:operation-api": "node scripts/setup-operation-probe.mjs && node scripts/operation-api.test.mjs",
     "supabase:test:sales-api": "node scripts/setup-sales-faults.mjs && node scripts/sales-api.test.mjs",
@@ -56,6 +56,7 @@
     "supabase:test:sprint-11-5-activation-race": "node scripts/sprint-11-5-activation-race.test.mjs"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.13.0",
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.58.2",
     "@testing-library/jest-dom": "6.9.1",

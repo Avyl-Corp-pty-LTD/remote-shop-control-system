@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { ownerAttentionPageSchema } from '../packages/sync-contracts/src/owner-dashboard.ts';
 import { localSupabaseEnvironment, requireLocalUrl } from './local-supabase-env.mjs';
 
 const env = localSupabaseEnvironment();
@@ -1140,6 +1141,22 @@ assert.equal(
   (await createSale(saleEnvelopeFor(zeroLimitBanCustomer, [['credit', '9000']]))).code,
   'credit_ban_active',
 );
+const creditAttention = await mustRpc(owner.token, 'owner_attention_page', {
+  p_shop_id: shopId,
+  p_limit: 100,
+  p_cursor: null,
+});
+ownerAttentionPageSchema.parse(creditAttention);
+const overdueAttention = creditAttention.items.find(
+  (item) => item.attentionId === `credit_overdue:${zeroLimitBanCustomer}`,
+);
+assert.ok(overdueAttention, 'overdue canonical obligation is represented in Owner attention');
+assert.equal(overdueAttention.type, 'A9');
+assert.equal(overdueAttention.severity, 'ACTION_REQUIRED');
+assert.ok(
+  overdueAttention.childReasons.some((reason) => reason.reasonCode === 'credit_ban_active'),
+);
+assert.doesNotMatch(JSON.stringify(creditAttention), /near_limit|riskScore|predictive/i);
 
 console.log(
   `Repayment and overdue-ban API passed: FIFO, repayment semantics, active/expired bans, cure, denial replay, mixed-sale atomicity, cash/card bypass, exact money for ${shopId}.`,

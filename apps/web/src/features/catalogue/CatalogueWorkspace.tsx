@@ -3,8 +3,11 @@ import { formatCents, parseRandsToCents, validateProductName } from '@avyl/domai
 import { useAccess } from '../../auth/useAccess';
 import { getSupabaseClient } from '../../data/remote/client';
 import { localDatabase, type CatalogueProductProjection } from '../../data/local/database';
+import { useQueryClient } from '@tanstack/react-query';
+import { invalidateOwnerModules } from '../../data/remote/owner-dashboard';
+import { useOwnerOnlineGuard } from '../owner/assert-owner-online';
 
-type Props = { owner: boolean };
+type Props = { owner: boolean; showTitle?: boolean };
 const emptyProduct = {
   name: '',
   kind: 'physical' as 'physical' | 'digital_service',
@@ -13,8 +16,10 @@ const emptyProduct = {
   price: '',
 };
 
-export function CatalogueWorkspace({ owner }: Props) {
+export function CatalogueWorkspace({ owner, showTitle = true }: Props) {
   const { capabilities, account } = useAccess();
+  const assertOnline = useOwnerOnlineGuard();
+  const queryClient = useQueryClient();
   const shopId = capabilities.canViewOperationalProjection ? (account?.shopId ?? null) : null;
   const [rows, setRows] = useState<readonly CatalogueProductProjection[]>([]);
   const [history, setHistory] = useState<
@@ -29,73 +34,78 @@ export function CatalogueWorkspace({ owner }: Props) {
   const [form, setForm] = useState(emptyProduct);
   const [rename, setRename] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const online = capabilities.canSync;
   const canWrite = owner && capabilities.canAccessOwnerOnlineRoutes;
   const [loading, setLoading] = useState(true);
   const clientState = useMemo(() => getSupabaseClient(), []);
 
-  const refresh = useCallback(async () => {
-    if (!shopId) {
-      setLoading(false);
-      return;
-    }
-    let cachedRows: readonly CatalogueProductProjection[] = [];
-    try {
-      cachedRows = await localDatabase.catalogueProducts.where('shopId').equals(shopId).toArray();
-      setRows(cachedRows);
-    } catch {
-      setRows([]);
-    }
-    if (!owner || !online || clientState.kind !== 'ready') {
-      setLoading(false);
-      return;
-    }
-    try {
-      const response = await clientState.client
-        .from('shop_catalogue_current')
-        .select('*')
-        .eq('shop_id', shopId);
-      if (response.error) throw response.error;
-      const fetchedAt = new Date().toISOString();
-      const mapped: CatalogueProductProjection[] = response.data.map((item) => {
-        if (
-          !item.product_id ||
-          !item.shop_id ||
-          !item.name ||
-          !item.kind ||
-          !item.unit_code ||
-          item.unit_max_decimals === null ||
-          !item.pricing_mode ||
-          item.is_active === null ||
-          !item.updated_at
-        )
-          throw new Error('Catalogue response was incomplete.');
-        return {
-          id: item.product_id,
-          shopId: item.shop_id,
-          name: item.name,
-          kind: item.kind,
-          unitCode: item.unit_code,
-          unitMaxDecimals: item.unit_max_decimals,
-          pricingMode: item.pricing_mode,
-          isActive: item.is_active,
-          priceId: item.price_id,
-          priceCents: item.price_cents === null ? null : String(item.price_cents),
-          priceEffectiveFrom: item.price_effective_from,
-          updatedAt: item.updated_at,
-          fetchedAt,
-        };
-      });
-      setRows(mapped);
-      setError(null);
-    } catch (cause) {
-      setRows(cachedRows);
-      setError(cause instanceof Error ? cause.message : 'Catalogue refresh failed.');
-    } finally {
-      setLoading(false);
-    }
-  }, [shopId, owner, online, clientState]);
+  const refresh = useCallback(
+    async (strict = false) => {
+      if (!shopId) {
+        setLoading(false);
+        return;
+      }
+      let cachedRows: readonly CatalogueProductProjection[] = [];
+      try {
+        cachedRows = await localDatabase.catalogueProducts.where('shopId').equals(shopId).toArray();
+        setRows(cachedRows);
+      } catch {
+        setRows([]);
+      }
+      if (!owner || !online || clientState.kind !== 'ready') {
+        setLoading(false);
+        return;
+      }
+      try {
+        const response = await clientState.client
+          .from('shop_catalogue_current')
+          .select('*')
+          .eq('shop_id', shopId);
+        if (response.error) throw response.error;
+        const fetchedAt = new Date().toISOString();
+        const mapped: CatalogueProductProjection[] = response.data.map((item) => {
+          if (
+            !item.product_id ||
+            !item.shop_id ||
+            !item.name ||
+            !item.kind ||
+            !item.unit_code ||
+            item.unit_max_decimals === null ||
+            !item.pricing_mode ||
+            item.is_active === null ||
+            !item.updated_at
+          )
+            throw new Error('Catalogue response was incomplete.');
+          return {
+            id: item.product_id,
+            shopId: item.shop_id,
+            name: item.name,
+            kind: item.kind,
+            unitCode: item.unit_code,
+            unitMaxDecimals: item.unit_max_decimals,
+            pricingMode: item.pricing_mode,
+            isActive: item.is_active,
+            priceId: item.price_id,
+            priceCents: item.price_cents === null ? null : String(item.price_cents),
+            priceEffectiveFrom: item.price_effective_from,
+            updatedAt: item.updated_at,
+            fetchedAt,
+          };
+        });
+        setRows(mapped);
+        setError(null);
+      } catch (cause) {
+        setRows(cachedRows);
+        setError(cause instanceof Error ? cause.message : 'Catalogue refresh failed.');
+        if (strict) throw cause;
+      } finally {
+        setLoading(false);
+      }
+    },
+    [shopId, owner, online, clientState],
+  );
   useEffect(() => {
     const timer = window.setTimeout(() => {
       void refresh();
@@ -106,13 +116,32 @@ export function CatalogueWorkspace({ owner }: Props) {
   const visibleRows = useMemo(() => rows.filter((row) => owner || row.isActive), [rows, owner]);
   const lastFetched = rows.length ? new Date(rows[0]!.fetchedAt).toLocaleString() : null;
 
-  async function mutate(action: () => Promise<void>) {
+  async function mutate(
+    action: () => Promise<void>,
+    modules: readonly string[],
+    historyProductId?: string,
+  ) {
     setBusy(true);
     setError(null);
+    setNotice(null);
     try {
+      assertOnline();
       if (!canWrite) throw new Error('Verify Owner access online before changing the catalogue.');
       await action();
-      await refresh();
+      setNotice('Saved.');
+      if (modules.length && account)
+        void invalidateOwnerModules(
+          queryClient,
+          account.shopId,
+          account.authGeneration,
+          modules,
+        ).catch(() => undefined);
+      try {
+        await refresh(true);
+        if (historyProductId) await showHistory(historyProductId, true);
+      } catch {
+        setNotice("Saved, but the catalogue couldn't refresh.");
+      }
     } catch (cause) {
       const message =
         cause instanceof Error
@@ -123,7 +152,7 @@ export function CatalogueWorkspace({ owner }: Props) {
               typeof cause.message === 'string'
             ? cause.message
             : 'Catalogue change failed.';
-      setError(message);
+      setError(message.includes('owner_offline') ? 'Connect to make this change.' : message);
     } finally {
       setBusy(false);
     }
@@ -147,7 +176,7 @@ export function CatalogueWorkspace({ owner }: Props) {
       } as never);
       if (rpcError) throw rpcError;
       setForm(emptyProduct);
-    });
+    }, ['stock', 'home']);
   }
   async function runRpc(
     name: 'rename_product' | 'set_product_active' | 'set_product_price',
@@ -157,7 +186,7 @@ export function CatalogueWorkspace({ owner }: Props) {
     const { error: rpcError } = await clientState.client.rpc(name, args as never);
     if (rpcError) throw rpcError;
   }
-  async function showHistory(productId: string) {
+  async function showHistory(productId: string, strict = false) {
     setSelected(productId);
     if (!capabilities.canSync || clientState.kind !== 'ready') return;
     try {
@@ -189,6 +218,7 @@ export function CatalogueWorkspace({ owner }: Props) {
       setError(null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not load price history.');
+      if (strict) throw cause;
     }
   }
 
@@ -196,7 +226,7 @@ export function CatalogueWorkspace({ owner }: Props) {
     <section className="catalogue">
       <header>
         <p className="eyebrow">{owner ? 'OWNER CATALOGUE' : 'SHOP CATALOGUE'}</p>
-        <h1>{owner ? 'Products and prices' : 'Catalogue'}</h1>
+        {showTitle && <h1>{owner ? 'Products and prices' : 'Catalogue'}</h1>}
         <p role="status">
           {online
             ? `Connected · last fetched ${lastFetched ?? 'not yet'}.`
@@ -204,6 +234,27 @@ export function CatalogueWorkspace({ owner }: Props) {
         </p>
       </header>
       {error && <p role="alert">{error}</p>}
+      {notice && (
+        <p role="status">
+          {notice}
+          {notice.includes("couldn't refresh") && (
+            <button
+              type="button"
+              onClick={() =>
+                void refresh(true)
+                  .then(async () => {
+                    if (selected) await showHistory(selected, true);
+                    setNotice('Catalogue refreshed.');
+                    setError(null);
+                  })
+                  .catch(() => setNotice("Saved, but the catalogue couldn't refresh."))
+              }
+            >
+              Refresh
+            </button>
+          )}
+        </p>
+      )}
       {owner && !capabilities.canAccessOwnerOnlineRoutes && (
         <p role="status">Reconnect and verify Owner access to edit products.</p>
       )}
@@ -314,11 +365,13 @@ export function CatalogueWorkspace({ owner }: Props) {
                   <button
                     disabled={busy || !online}
                     onClick={() =>
-                      void mutate(() =>
-                        runRpc('rename_product', {
-                          p_product_id: row.id,
-                          p_name: rename[row.id] ?? row.name,
-                        }),
+                      void mutate(
+                        () =>
+                          runRpc('rename_product', {
+                            p_product_id: row.id,
+                            p_name: rename[row.id] ?? row.name,
+                          }),
+                        ['attention', 'sales'],
                       )
                     }
                   >
@@ -340,14 +393,17 @@ export function CatalogueWorkspace({ owner }: Props) {
                       <button
                         disabled={busy || !online}
                         onClick={() =>
-                          void mutate(async () =>
-                            runRpc('set_product_price', {
-                              p_product_id: row.id,
-                              p_price_id: crypto.randomUUID(),
-                              p_price_cents: parseRandsToCents(
-                                rename[`price:${row.id}`] ?? '',
-                              ).toString(),
-                            }),
+                          void mutate(
+                            async () =>
+                              runRpc('set_product_price', {
+                                p_product_id: row.id,
+                                p_price_id: crypto.randomUUID(),
+                                p_price_cents: parseRandsToCents(
+                                  rename[`price:${row.id}`] ?? '',
+                                ).toString(),
+                              }),
+                            [],
+                            row.id,
                           )
                         }
                       >
@@ -358,11 +414,13 @@ export function CatalogueWorkspace({ owner }: Props) {
                   <button
                     disabled={busy || !online}
                     onClick={() =>
-                      void mutate(() =>
-                        runRpc('set_product_active', {
-                          p_product_id: row.id,
-                          p_is_active: !row.isActive,
-                        }),
+                      void mutate(
+                        () =>
+                          runRpc('set_product_active', {
+                            p_product_id: row.id,
+                            p_is_active: !row.isActive,
+                          }),
+                        ['stock', 'attention', 'home'],
                       )
                     }
                   >

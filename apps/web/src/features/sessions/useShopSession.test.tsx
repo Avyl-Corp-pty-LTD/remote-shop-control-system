@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { localDatabase } from '../../data/local/database';
@@ -65,6 +65,7 @@ function wrapper({ children }: { children: React.ReactNode }) {
 
 describe('useShopSession projection restoration', () => {
   beforeEach(async () => {
+    onlineManager.setOnline(true);
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
     mocks.access = {
       kind: 'offline_unverified',
@@ -335,16 +336,20 @@ describe('useShopSession actions', () => {
     ['begin_closing', 'begin_shop_closing_v2'],
     ['resume', 'resume_shop_trading'],
     ['close', 'close_shop_session'],
-  ] as const)('%s sends only the current session ID to %s', async (action, rpcName) => {
+  ] as const)('%s sends the required session transition context to %s', async (action, rpcName) => {
     const { result } = renderHook(() => useShopSession(), { wrapper });
     await waitFor(() => expect(result.current.session?.id).toBe(sessionId));
-    act(() => result.current.run(action));
+    act(() =>
+      action === 'resume' ? result.current.run('resume', sessionId, 3) : result.current.run(action),
+    );
     await waitFor(() =>
       expect(mocks.rpc).toHaveBeenCalledWith(
         rpcName,
         action === 'begin_closing'
           ? { p_session_id: sessionId, p_blind_contract: 3 }
-          : { p_session_id: sessionId },
+          : action === 'resume'
+            ? { p_session_id: sessionId, p_expected_closing_attempt_seq: 3 }
+            : { p_session_id: sessionId },
       ),
     );
     expect(mocks.rpc).toHaveBeenCalledTimes(1);
@@ -373,9 +378,55 @@ describe('useShopSession actions', () => {
     };
     const { result } = renderHook(() => useShopSession(), { wrapper });
     act(() => result.current.run('open'));
-    await waitFor(() =>
-      expect(result.current.error).toBe('Reconnect before changing the session.'),
-    );
+    await waitFor(() => expect(result.current.error).toBe('Connect to make this change.'));
     expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it('rejects Resume attempted offline and does not submit it after reconnect', async () => {
+    configureReady({
+      id: sessionId,
+      shop_id: shopId,
+      state: 'closing',
+      business_date: '2026-10-05',
+      opened_at: '2026-10-05T16:00:00Z',
+    });
+    mocks.access = {
+      kind: 'owner_ready',
+      role: 'owner',
+      shopId,
+      membership: { shopId, role: 'owner' },
+    };
+    mocks.account = { shopId, role: 'owner' };
+    const { result } = renderHook(() => useShopSession(), { wrapper });
+    await waitFor(() => expect(result.current.session?.state).toBe('closing'));
+
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+    onlineManager.setOnline(false);
+    act(() => result.current.run('resume', sessionId, 3));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    const immediateOfflineRejection =
+      result.current.error === 'Connect to make this change.' && !result.current.busy;
+    const resumeCalls = () =>
+      mocks.rpc.mock.calls.filter(([name]) => name === 'resume_shop_trading').length;
+    const callsBeforeReconnect = resumeCalls();
+
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+    onlineManager.setOnline(true);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect({
+      immediateOfflineRejection,
+      callsBeforeReconnect,
+      callsAfterReconnect: resumeCalls(),
+    }).toEqual({
+      immediateOfflineRejection: true,
+      callsBeforeReconnect: 0,
+      callsAfterReconnect: 0,
+    });
+    expect(result.current.session?.state).toBe('closing');
+
+    act(() => result.current.run('resume', sessionId, 3));
+    await waitFor(() => expect(resumeCalls()).toBe(1));
+    expect(resumeCalls()).toBe(1);
   });
 });

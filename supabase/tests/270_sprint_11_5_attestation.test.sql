@@ -213,7 +213,7 @@ select ok(not private.cash_local_attestation_valid('{"queued":10001,"leased":0,"
 
 set local role authenticated;
 select pg_temp.act('27000000-0000-4000-8000-000000000001');
-select lives_ok($$select public.resume_shop_trading('27400000-0000-4000-8000-000000000001')$$,'Owner resume aborts the current attempt without rewriting its evidence');
+select lives_ok($$select public.resume_shop_trading('27400000-0000-4000-8000-000000000001',(select max(seq) from public.shop_session_state_history where session_id='27400000-0000-4000-8000-000000000001' and to_state='closing'))$$,'Owner resume aborts the current attempt without rewriting its evidence');
 select lives_ok($$select public.begin_shop_closing_v2('27400000-0000-4000-8000-000000000001',5)$$,'Owner opens a fresh closing attempt');
 reset role;
 set local role authenticated;
@@ -232,7 +232,7 @@ select is((select device_attested_needs_attention_count||':'||device_attested_re
  from public.cash_counts where shop_id='27100000-0000-4000-8000-000000000001' and id='27600000-0000-4000-8000-000000000001'),'0:0:0','Owner resume leaves the old count attestation immutable');
 set local role authenticated;
 select pg_temp.act('27000000-0000-4000-8000-000000000001');
-select lives_ok($$select public.resume_shop_trading('27400000-0000-4000-8000-000000000001')$$,'Owner can resume the second closing attempt');
+select lives_ok($$select public.resume_shop_trading('27400000-0000-4000-8000-000000000001',(select max(seq) from public.shop_session_state_history where session_id='27400000-0000-4000-8000-000000000001' and to_state='closing'))$$,'Owner can resume the second closing attempt');
 select lives_ok($$select public.begin_shop_closing_v2('27400000-0000-4000-8000-000000000001',7)$$,'Owner creates a third attempt for independent server blocker coverage');
 reset role;
 set local role authenticated;

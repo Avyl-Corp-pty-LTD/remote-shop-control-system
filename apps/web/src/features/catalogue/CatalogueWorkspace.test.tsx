@@ -1,5 +1,6 @@
 import 'fake-indexeddb/auto';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { localDatabase } from '../../data/local/database';
 import { CatalogueWorkspace } from './CatalogueWorkspace';
@@ -28,6 +29,7 @@ const fixtures = vi.hoisted(() => ({
   },
   data: [] as Record<string, unknown>[],
   history: [] as Record<string, unknown>[],
+  failNextProductRead: false,
   rpc: vi.fn(async (name?: string, args?: unknown) => {
     void name;
     void args;
@@ -51,13 +53,18 @@ vi.mock('../../data/remote/client', () => ({
         builder.select = () => builder;
         builder.eq = () => builder;
         builder.order = () => Promise.resolve({ data: fixtures.history, error: null });
-        builder.then = (resolve: (value: unknown) => unknown) =>
-          Promise.resolve(
+        builder.then = (resolve: (value: unknown) => unknown) => {
+          if (table !== 'shop_product_price_history' && fixtures.failNextProductRead) {
+            fixtures.failNextProductRead = false;
+            return Promise.resolve(resolve({ data: null, error: { message: 'read failed' } }));
+          }
+          return Promise.resolve(
             resolve({
               data: table === 'shop_product_price_history' ? fixtures.history : fixtures.data,
               error: null,
             }),
           );
+        };
         return builder;
       },
       rpc: fixtures.rpc,
@@ -110,6 +117,14 @@ const products = [
   },
 ];
 
+function renderWorkspace(owner = true) {
+  return render(
+    <QueryClientProvider client={new QueryClient()}>
+      <CatalogueWorkspace owner={owner} />
+    </QueryClientProvider>,
+  );
+}
+
 describe('catalogue surfaces', () => {
   beforeEach(async () => {
     fixtures.access = {
@@ -123,7 +138,9 @@ describe('catalogue surfaces', () => {
       canAccessOwnerOnlineRoutes: true,
       canUseCachedWorkerShell: false,
     };
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
     fixtures.data = products;
+    fixtures.failNextProductRead = false;
     fixtures.history = [
       {
         id: 'price-1',
@@ -135,7 +152,6 @@ describe('catalogue surfaces', () => {
     fixtures.rpc.mockReset();
     fixtures.rpc.mockResolvedValue({ error: null });
     await localDatabase.catalogueProducts.clear();
-    Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
   });
   afterEach(async () => {
     cleanup();
@@ -143,7 +159,7 @@ describe('catalogue surfaces', () => {
   });
 
   it('loads the owner catalogue, fixed and variable products, and price history', async () => {
-    render(<CatalogueWorkspace owner />);
+    renderWorkspace();
     expect(await screen.findByText('Paraffin')).toBeInTheDocument();
     expect(screen.getByText('R14.50')).toBeInTheDocument();
     expect(screen.getByText('Variable price')).toBeInTheDocument();
@@ -152,7 +168,7 @@ describe('catalogue surfaces', () => {
   });
 
   it('creates fixed products with exact cents and rejects malformed price precision', async () => {
-    render(<CatalogueWorkspace owner />);
+    renderWorkspace();
     await screen.findByText('Paraffin');
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Tea' } });
     fireEvent.change(screen.getByLabelText('Price (rand)'), { target: { value: '2.999' } });
@@ -174,7 +190,7 @@ describe('catalogue surfaces', () => {
   });
 
   it('supports variable digital product creation, rename, price change and activation controls', async () => {
-    render(<CatalogueWorkspace owner />);
+    renderWorkspace();
     await screen.findByText('Paraffin');
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Voucher' } });
     fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'digital_service' } });
@@ -225,6 +241,64 @@ describe('catalogue surfaces', () => {
     );
   });
 
+  it('rejects a catalogue action after connectivity drops without calling an RPC', async () => {
+    renderWorkspace();
+    await screen.findByText('Paraffin');
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Rename' })[0]!);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Connect to make this change.');
+    expect(fixtures.rpc).not.toHaveBeenCalled();
+  });
+
+  it('does not replay an offline rename on reconnect and requires a new deliberate click', async () => {
+    renderWorkspace();
+    await screen.findByText('Paraffin');
+    const renameInput = screen.getByLabelText('Rename Paraffin');
+    fireEvent.change(renameInput, { target: { value: 'Paraffin renamed' } });
+    const renameButton = screen.getAllByRole('button', { name: 'Rename' })[0]!;
+    expect(renameButton).toBeEnabled();
+
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+    fireEvent.click(renameButton);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Connect to make this change.');
+    expect(fixtures.rpc).not.toHaveBeenCalled();
+
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+    window.dispatchEvent(new Event('online'));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(fixtures.rpc).not.toHaveBeenCalled();
+    expect(screen.getByText('Paraffin')).toBeInTheDocument();
+    expect(await localDatabase.catalogueProducts.toArray()).toEqual([]);
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Rename' })[0]!);
+    await waitFor(() => expect(fixtures.rpc).toHaveBeenCalledTimes(1));
+    expect(fixtures.rpc).toHaveBeenCalledWith('rename_product', {
+      p_product_id: 'fixed-1',
+      p_name: 'Paraffin renamed',
+    });
+  });
+
+  it('keeps one successful rename when its local refresh fails; Refresh only reads', async () => {
+    fixtures.rpc.mockImplementation(async (name?: string) => {
+      if (name === 'rename_product') fixtures.failNextProductRead = true;
+      return { error: null };
+    });
+    renderWorkspace();
+    await screen.findByText('Paraffin');
+    fireEvent.change(screen.getByLabelText('Rename Paraffin'), {
+      target: { value: 'Paraffin renamed' },
+    });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Rename' })[0]!);
+
+    expect(
+      await screen.findByText("Saved, but the catalogue couldn't refresh."),
+    ).toBeInTheDocument();
+    expect(fixtures.rpc.mock.calls.filter(([name]) => name === 'rename_product')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(await screen.findByText('Catalogue refreshed.')).toBeInTheDocument();
+    expect(fixtures.rpc.mock.calls.filter(([name]) => name === 'rename_product')).toHaveLength(1);
+  });
+
   it('renders only active cached products offline with freshness and no write controls', async () => {
     await localDatabase.catalogueProducts.bulkPut(
       products.map((item) => ({
@@ -252,7 +326,7 @@ describe('catalogue surfaces', () => {
       canUseCachedWorkerShell: true,
     };
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
-    render(<CatalogueWorkspace owner={false} />);
+    renderWorkspace(false);
     expect(await screen.findByText('Paraffin')).toBeInTheDocument();
     expect(screen.getByText('Variable price')).toBeInTheDocument();
     expect(screen.queryByText('Inactive item')).not.toBeInTheDocument();
@@ -262,7 +336,7 @@ describe('catalogue surfaces', () => {
 
   it('surfaces server mutation failures', async () => {
     fixtures.rpc.mockResolvedValue({ error: { message: 'Server denied the change.' } });
-    render(<CatalogueWorkspace owner />);
+    renderWorkspace();
     await screen.findByText('Paraffin');
     fireEvent.click(screen.getAllByRole('button', { name: 'Deactivate' })[0]!);
     expect(await screen.findByRole('alert')).toHaveTextContent('Server denied the change.');

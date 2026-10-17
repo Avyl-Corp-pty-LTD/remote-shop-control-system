@@ -2,12 +2,27 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { localSupabaseEnvironment, requireLocalUrl } from './local-supabase-env.mjs';
+import {
+  ownerActivityPageSchema,
+  ownerAttentionPageSchema,
+  ownerCashSummarySchema,
+} from '../packages/sync-contracts/src/owner-dashboard.ts';
+import { isResumeRpc, withCurrentClosingAttempt } from './resume-shop-trading.mjs';
 
 const env = localSupabaseEnvironment();
 const url = requireLocalUrl(env.API_URL);
 const anonKey = env.ANON_KEY;
 const serviceKey = env.SERVICE_ROLE_KEY;
 assert.ok(anonKey && serviceKey, 'local API keys are available');
+const sql = (statement) =>
+  execFileSync(
+    'psql',
+    [env.DB_URL, '-X', '-A', '-t', '-q', '-v', 'ON_ERROR_STOP=1', '-c', statement],
+    {
+      encoding: 'utf8',
+    },
+  ).trim();
+const q = (value) => `'${String(value).replaceAll("'", "''")}'`;
 async function request(path, { token = anonKey, key = anonKey, method = 'GET', body } = {}) {
   const response = await fetch(`${url}${path}`, {
     method,
@@ -23,8 +38,10 @@ async function request(path, { token = anonKey, key = anonKey, method = 'GET', b
 }
 const admin = (path, method, body) =>
   request(path, { method, body, key: serviceKey, token: serviceKey });
-const rpc = (token, name, args) =>
-  request(`/rest/v1/rpc/${name}`, { token, method: 'POST', body: args });
+const rpc = async (token, name, args) => {
+  if (isResumeRpc(name)) args = withCurrentClosingAttempt(args, sql);
+  return request(`/rest/v1/rpc/${name}`, { token, method: 'POST', body: args });
+};
 async function user(label) {
   const email = `cash-${label}-${randomUUID()}@example.test`;
   const password = `Cash-${randomUUID()}-Aa9!`;
@@ -1049,7 +1066,7 @@ assert.equal(
 const deposits = await rows(
   owner.token,
   'bank_deposit_view',
-  `shop_id=eq.${shopId}&select=amount_cents,available_before_cents,expected_deposit_cents,variance_cents&order=recorded_at.asc`,
+  `shop_id=eq.${shopId}&select=id,shop_session_id,amount_cents,available_before_cents,expected_deposit_cents,variance_cents&order=recorded_at.asc`,
 );
 const snapshots = deposits
   .map((x) => BigInt(x.expected_deposit_cents))
@@ -1061,6 +1078,29 @@ assert.equal(snapshots[3], 100249n);
 assert.ok(snapshots[1] === 30249n || snapshots[1] === 35249n);
 assert.equal(deposits[0].variance_cents, '-40249');
 await call(owner.token, 'begin_shop_closing', { p_session_id: sessionId });
+const closingContext = await call(owner.token, 'owner_closing_context', {
+  p_shop_id: shopId,
+  p_session_id: sessionId,
+});
+assert.deepEqual(
+  Object.keys(closingContext).sort(),
+  ['asOf', 'closingAttemptSeq', 'closingStartedAt', 'sessionId', 'state'].sort(),
+);
+assert.equal(closingContext.state, 'closing');
+assert.equal(closingContext.sessionId, sessionId);
+assert.ok(Number.isInteger(closingContext.closingAttemptSeq));
+const workerClosingContext = await rpc(worker.token, 'owner_closing_context', {
+  p_shop_id: shopId,
+  p_session_id: sessionId,
+});
+assert.equal(workerClosingContext.response.status, 403);
+for (const token of [anonKey, serviceKey]) {
+  const denied = await rpc(token, 'owner_closing_context', {
+    p_shop_id: shopId,
+    p_session_id: sessionId,
+  });
+  assert.notEqual(denied.response.status, 200);
+}
 const blockedClose = await rpc(owner.token, 'close_shop_session', { p_session_id: sessionId });
 assert.notEqual(blockedClose.response.status, 200, 'cash controlled close is blocked before count');
 const countEnvelope = envelope('cash.count', { countId: randomUUID(), countedCents: '35149' });
@@ -1187,11 +1227,611 @@ assert.deepEqual(counts, [
 ]);
 const closed = await call(owner.token, 'close_shop_session', { p_session_id: sessionId });
 assert.equal(closed.state, 'closed');
+const countAttemptSeq = Number(
+  sql(
+    `select closing_attempt_seq from public.cash_counts where shop_id=${q(shopId)} and id=${q(countEnvelope.payload.countId)}`,
+  ),
+);
+assert.equal(closingContext.closingAttemptSeq, countAttemptSeq);
+
+const historicalSubject = await call(owner.token, 'owner_cash_variance_subject', {
+  p_shop_id: shopId,
+  p_cash_count_id: countEnvelope.payload.countId,
+});
+assert.deepEqual(
+  Object.keys(historicalSubject).sort(),
+  [
+    'asOf',
+    'attemptStatus',
+    'businessDate',
+    'closingAttemptSeq',
+    'countId',
+    'countedCents',
+    'effective',
+    'expectedCents',
+    'ineligibleReason',
+    'recordedAt',
+    'reviewable',
+    'sessionId',
+    'sessionOrdinal',
+    'varianceCents',
+  ].sort(),
+  'historical subject returns exactly its allow-listed evidence',
+);
+assert.deepEqual(
+  [
+    historicalSubject.countId,
+    historicalSubject.sessionId,
+    historicalSubject.closingAttemptSeq,
+    historicalSubject.expectedCents,
+    historicalSubject.countedCents,
+    historicalSubject.varianceCents,
+    historicalSubject.effective,
+    historicalSubject.reviewable,
+    historicalSubject.attemptStatus,
+  ],
+  [
+    countEnvelope.payload.countId,
+    sessionId,
+    countAttemptSeq,
+    '40149',
+    '35149',
+    '-5000',
+    true,
+    true,
+    'CLOSED_SESSION',
+  ],
+  'historical subject returns stored exact money and attempt facts',
+);
+assert.equal(Object.hasOwn(historicalSubject, 'actor_user_id'), false);
+
+// Sprint 12.0: Owner disposition is tied to this effective, non-zero canonical
+// count. Compare the canonical accounting/close views around every revision.
+const reviewSubject = {
+  p_shop_id: shopId,
+  p_session_id: sessionId,
+  p_closing_attempt_seq: countAttemptSeq,
+  p_cash_count_id: countEnvelope.payload.countId,
+};
+const accountingBeforeReview = {
+  count: await rows(
+    owner.token,
+    'cash_count_view',
+    `shop_id=eq.${shopId}&select=id,expected_cents,counted_cents,variance_cents,is_effective_tip`,
+  ),
+  movements: await rows(
+    owner.token,
+    'cash_movement_view',
+    `shop_id=eq.${shopId}&select=id,signed_delta_cents&order=id`,
+  ),
+  deposits: await rows(
+    owner.token,
+    'bank_deposit_view',
+    `shop_id=eq.${shopId}&select=id,amount_cents,expected_deposit_cents,variance_cents&order=id`,
+  ),
+  openingFloats: await rows(
+    owner.token,
+    'cash_opening_float_view',
+    `shop_id=eq.${shopId}&select=id,shop_session_id,amount_cents&order=id`,
+  ),
+  positions: await rows(
+    owner.token,
+    'cash_position_view',
+    `shop_id=eq.${shopId}&select=shop_session_id,basis_cents,basis_source,expected_cash_cents,ledger_watermark&order=shop_session_id`,
+  ),
+  reconciliation: await rows(
+    owner.token,
+    'cash_session_reconciliation_view',
+    `shop_id=eq.${shopId}&select=shop_session_id,state,basis_cents,basis_source,movement_net_cents,expected_cash_cents,effective_count_id,counted_cents,variance_cents,closing_attempt_seq,count_valid&order=shop_session_id`,
+  ),
+  close: await call(owner.token, 'get_session_close_result', {
+    p_shop_id: shopId,
+    p_session_id: sessionId,
+  }),
+};
+const reviewCommandId = randomUUID();
+const reviewArgs = {
+  ...reviewSubject,
+  p_disposition: 'REVIEWED',
+  p_note: 'Reviewed against the closing count.',
+  p_expected_revision: 0,
+  p_review_command_id: reviewCommandId,
+};
+const reviewResult = await call(owner.token, 'review_cash_variance', reviewArgs);
+assert.deepEqual(
+  [reviewResult.outcome, reviewResult.code, reviewResult.revision],
+  ['ACCEPTED', 'accepted', 1],
+);
+assert.equal(
+  reviewResult.current.disposition,
+  'REVIEWED',
+  'REVIEWED closes current operational attention',
+);
+assert.equal(reviewResult.current.status, 'CLOSED', 'REVIEWED reports the attention as closed');
+for (const [label, invalidNote] of [
+  ['right-to-left override', `safe\u202e note`],
+  ['zero-width space', `safe\u200b note`],
+  ['control character', `safe\u0001 note`],
+]) {
+  const invalidNoteCommandId = randomUUID();
+  const invalidNoteResponse = await rpc(owner.token, 'review_cash_variance', {
+    ...reviewArgs,
+    p_note: invalidNote,
+    p_review_command_id: invalidNoteCommandId,
+  });
+  assert.equal(invalidNoteResponse.response.status, 400, `${label} is rejected`);
+  assert.equal(invalidNoteResponse.body.message, 'invalid_review_note');
+  assert.equal(
+    sql(
+      `select count(*) from public.owner_cash_variance_reviews where shop_id=${q(shopId)} and cash_count_id=${q(countEnvelope.payload.countId)}`,
+    ),
+    '1',
+    `${label} creates no review row`,
+  );
+  assert.equal(
+    sql(
+      `select count(*) from public.owner_cash_variance_review_commands where shop_id=${q(shopId)} and review_command_id=${q(invalidNoteCommandId)}`,
+    ),
+    '0',
+    `${label} creates no command result`,
+  );
+}
+assert.deepEqual(
+  await call(owner.token, 'review_cash_variance', reviewArgs),
+  reviewResult,
+  'same command ID and request returns the same canonical result',
+);
+const changedReview = await call(owner.token, 'review_cash_variance', {
+  ...reviewArgs,
+  p_note: 'Changed request.',
+});
+assert.deepEqual(
+  [changedReview.outcome, changedReview.code],
+  ['CONFLICT', 'review_command_conflict'],
+);
+const reviewRowCount = () =>
+  Number(
+    sql(
+      `select count(*) from public.owner_cash_variance_reviews where shop_id=${q(shopId)} and cash_count_id=${q(countEnvelope.payload.countId)}`,
+    ),
+  );
+assert.equal(
+  reviewRowCount(),
+  1,
+  'review replay or command conflict creates no duplicate revision',
+);
+assert.equal(
+  sql(
+    `select actor_user_id||':'||actor_role||':'||(actor_membership_id is not null)::text||':'||(recorded_at<=clock_timestamp())::text from public.owner_cash_variance_reviews where shop_id=${q(shopId)} and cash_count_id=${q(countEnvelope.payload.countId)} and revision=1`,
+  ),
+  `${owner.id}:owner:true:true`,
+  'review row records the authenticated Owner, membership provenance and server time',
+);
+const staleReview = await call(owner.token, 'review_cash_variance', {
+  ...reviewArgs,
+  p_review_command_id: randomUUID(),
+  p_expected_revision: 0,
+});
+assert.deepEqual(
+  [staleReview.outcome, staleReview.code, staleReview.current.revision],
+  ['REJECTED', 'disposition_stale', 1],
+);
+assert.equal(reviewRowCount(), 1, 'stale expected revision writes no review row');
+const reviewState = await call(owner.token, 'get_cash_variance_review_state', {
+  p_shop_id: shopId,
+  p_cash_count_id: countEnvelope.payload.countId,
+});
+assert.deepEqual(
+  [reviewState.revision, reviewState.status],
+  [1, 'CLOSED'],
+  'Owner review state reports the REVIEWED discrepancy as closed attention',
+);
+const reviewedOwnerCash = await call(owner.token, 'owner_cash_summary', { p_shop_id: shopId });
+ownerCashSummarySchema.parse(reviewedOwnerCash);
+assert.equal(reviewedOwnerCash.status, 'AVAILABLE');
+assert.equal(reviewedOwnerCash.countState, 'SUBMITTED');
+assert.deepEqual(reviewedOwnerCash.latestCount, {
+  ...reviewedOwnerCash.latestCount,
+  countId: countEnvelope.payload.countId,
+  countedCents: '35149',
+  expectedCents: '40149',
+  varianceCents: '-5000',
+});
+assert.deepEqual(reviewedOwnerCash.latestCount.review, {
+  status: 'CLOSED',
+  disposition: 'REVIEWED',
+});
+const reviewedAttention = await call(owner.token, 'owner_attention_page', {
+  p_shop_id: shopId,
+  p_limit: 100,
+  p_cursor: null,
+});
+ownerAttentionPageSchema.parse(reviewedAttention);
+const reviewedAttentionItems = [...reviewedAttention.items];
+let reviewedAttentionCursor = reviewedAttention.nextCursor;
+while (reviewedAttentionCursor) {
+  const nextReviewedAttention = await call(owner.token, 'owner_attention_page', {
+    p_shop_id: shopId,
+    p_limit: 100,
+    p_cursor: reviewedAttentionCursor,
+  });
+  ownerAttentionPageSchema.parse(nextReviewedAttention);
+  reviewedAttentionItems.push(...nextReviewedAttention.items);
+  reviewedAttentionCursor = nextReviewedAttention.nextCursor;
+}
+assert.ok(
+  !reviewedAttentionItems.some((item) => item.canonicalRef.id === countEnvelope.payload.countId),
+  'REVIEWED cash variance is absent from current open attention',
+);
+const workerReviewState = await rpc(worker.token, 'get_cash_variance_review_state', {
+  p_shop_id: shopId,
+  p_cash_count_id: countEnvelope.payload.countId,
+});
+assert.equal(workerReviewState.response.status, 403, 'Worker cannot read the review state');
+assert.equal(workerReviewState.body.message, 'not_authorized');
+const workerCashSubject = await rpc(worker.token, 'owner_cash_variance_subject', {
+  p_shop_id: shopId,
+  p_cash_count_id: countEnvelope.payload.countId,
+});
+assert.equal(workerCashSubject.response.status, 403, 'Worker cannot read historical cash evidence');
+assert.equal(workerCashSubject.body.message, 'not_authorized');
+const anonCashSubject = await rpc(anonKey, 'owner_cash_variance_subject', {
+  p_shop_id: shopId,
+  p_cash_count_id: countEnvelope.payload.countId,
+});
+assert.notEqual(anonCashSubject.response.status, 200, 'anon cannot read historical cash evidence');
+const workerDeniedCommandId = randomUUID();
+const workerReview = await rpc(worker.token, 'review_cash_variance', {
+  ...reviewArgs,
+  p_review_command_id: workerDeniedCommandId,
+});
+assert.equal(workerReview.response.status, 403, 'Worker cannot review a cash variance');
+assert.equal(workerReview.body.message, 'not_authorized', 'Worker denial is server authorization');
+const anonDeniedCommandId = randomUUID();
+const anonReview = await rpc(anonKey, 'review_cash_variance', {
+  ...reviewArgs,
+  p_review_command_id: anonDeniedCommandId,
+});
+assert.equal(anonReview.response.status, 401, 'anon has no execute privilege on the review RPC');
+assert.equal(anonReview.body.code, '42501');
+assert.equal(
+  sql(
+    `select count(*) from public.owner_cash_variance_review_commands where shop_id=${q(shopId)} and review_command_id in (${q(workerDeniedCommandId)},${q(anonDeniedCommandId)})`,
+  ),
+  '0',
+  'unauthorized requests create no command ledger rows',
+);
+const wrongShopCommandId = randomUUID();
+const reviewForeign = await user('review-foreign-owner');
+const reviewForeignShopId = randomUUID();
+assert.equal(
+  (await admin('/rest/v1/shops', 'POST', { id: reviewForeignShopId, name: 'Review foreign shop' }))
+    .response.status,
+  201,
+);
+const serviceCashSubject = await rpc(serviceKey, 'owner_cash_variance_subject', {
+  p_shop_id: shopId,
+  p_cash_count_id: countEnvelope.payload.countId,
+});
+assert.notEqual(
+  serviceCashSubject.response.status,
+  200,
+  'service role has no Owner subject read grant',
+);
+assert.equal(
+  (
+    await admin('/rest/v1/shop_memberships', 'POST', {
+      shop_id: reviewForeignShopId,
+      user_id: reviewForeign.id,
+      role: 'owner',
+    })
+  ).response.status,
+  201,
+);
+const foreignUnknownSubject = await rpc(reviewForeign.token, 'owner_cash_variance_subject', {
+  p_shop_id: reviewForeignShopId,
+  p_cash_count_id: countEnvelope.payload.countId,
+});
+const absentSubject = await rpc(reviewForeign.token, 'owner_cash_variance_subject', {
+  p_shop_id: reviewForeignShopId,
+  p_cash_count_id: randomUUID(),
+});
+assert.deepEqual(
+  [
+    foreignUnknownSubject.response.status,
+    foreignUnknownSubject.body.code,
+    foreignUnknownSubject.body.message,
+  ],
+  [absentSubject.response.status, absentSubject.body.code, absentSubject.body.message],
+  'foreign count under caller shop is indistinguishable from an unknown subject',
+);
+const otherShopClosingContext = await rpc(reviewForeign.token, 'owner_closing_context', {
+  p_shop_id: shopId,
+  p_session_id: sessionId,
+});
+assert.equal(otherShopClosingContext.response.status, 403);
+// A real Owner of another shop passes this shop's identifiers: the membership must be
+// for the target shop, so the attempt is denied before any subject is read.
+const wrongShopReview = await rpc(reviewForeign.token, 'review_cash_variance', {
+  ...reviewArgs,
+  p_review_command_id: wrongShopCommandId,
+});
+assert.equal(wrongShopReview.response.status, 403, 'Owner of another shop cannot review this shop');
+assert.equal(wrongShopReview.body.message, 'not_authorized');
+assert.equal(reviewRowCount(), 1, 'wrong-shop Owner creates no review revision');
+assert.equal(
+  sql(
+    `select count(*) from public.owner_cash_variance_review_commands where review_command_id=${q(wrongShopCommandId)}`,
+  ),
+  '0',
+  'wrong-shop Owner denial creates no command ledger row',
+);
+const revokedReviewOwner = await user('review-revoked-owner');
+const revokedReviewMembership = await admin('/rest/v1/shop_memberships', 'POST', {
+  shop_id: shopId,
+  user_id: revokedReviewOwner.id,
+  role: 'owner',
+});
+assert.equal(
+  revokedReviewMembership.response.status,
+  201,
+  JSON.stringify(revokedReviewMembership.body),
+);
+const revokedReviewMembershipId = revokedReviewMembership.body[0].id;
+const revokeReviewMembershipAt = new Date(
+  Date.parse(revokedReviewMembership.body[0].created_at) + 1000,
+).toISOString();
+const revokeBeforeReview = await admin(
+  `/rest/v1/shop_memberships?id=eq.${revokedReviewMembershipId}`,
+  'PATCH',
+  { revoked_at: revokeReviewMembershipAt },
+);
+assert.equal(revokeBeforeReview.response.status, 200, JSON.stringify(revokeBeforeReview.body));
+const revokedClosingContext = await rpc(revokedReviewOwner.token, 'owner_closing_context', {
+  p_shop_id: shopId,
+  p_session_id: sessionId,
+});
+assert.equal(revokedClosingContext.response.status, 403);
+const revokedOwnerCommandId = randomUUID();
+const revokedOwnerReview = await rpc(revokedReviewOwner.token, 'review_cash_variance', {
+  ...reviewArgs,
+  p_review_command_id: revokedOwnerCommandId,
+});
+assert.equal(revokedOwnerReview.response.status, 403);
+assert.equal(revokedOwnerReview.body.message, 'not_authorized');
+const revokedCashSubject = await rpc(revokedReviewOwner.token, 'owner_cash_variance_subject', {
+  p_shop_id: shopId,
+  p_cash_count_id: countEnvelope.payload.countId,
+});
+assert.equal(
+  revokedCashSubject.response.status,
+  403,
+  'revoked Owner cannot read historical cash evidence',
+);
+assert.equal(reviewRowCount(), 1, 'revoked Owner creates no review row');
+assert.equal(
+  sql(
+    `select count(*) from public.owner_cash_variance_review_commands where shop_id=${q(shopId)} and review_command_id=${q(revokedOwnerCommandId)}`,
+  ),
+  '0',
+  'revoked Owner creates no command result',
+);
+assert.deepEqual(
+  {
+    count: await rows(
+      owner.token,
+      'cash_count_view',
+      `shop_id=eq.${shopId}&select=id,expected_cents,counted_cents,variance_cents,is_effective_tip`,
+    ),
+    movements: await rows(
+      owner.token,
+      'cash_movement_view',
+      `shop_id=eq.${shopId}&select=id,signed_delta_cents&order=id`,
+    ),
+    deposits: await rows(
+      owner.token,
+      'bank_deposit_view',
+      `shop_id=eq.${shopId}&select=id,amount_cents,expected_deposit_cents,variance_cents&order=id`,
+    ),
+    openingFloats: await rows(
+      owner.token,
+      'cash_opening_float_view',
+      `shop_id=eq.${shopId}&select=id,shop_session_id,amount_cents&order=id`,
+    ),
+    positions: await rows(
+      owner.token,
+      'cash_position_view',
+      `shop_id=eq.${shopId}&select=shop_session_id,basis_cents,basis_source,expected_cash_cents,ledger_watermark&order=shop_session_id`,
+    ),
+    reconciliation: await rows(
+      owner.token,
+      'cash_session_reconciliation_view',
+      `shop_id=eq.${shopId}&select=shop_session_id,state,basis_cents,basis_source,movement_net_cents,expected_cash_cents,effective_count_id,counted_cents,variance_cents,closing_attempt_seq,count_valid&order=shop_session_id`,
+    ),
+    close: await call(owner.token, 'get_session_close_result', {
+      p_shop_id: shopId,
+      p_session_id: sessionId,
+    }),
+  },
+  accountingBeforeReview,
+  'revoked Owner denial leaves accounting unchanged',
+);
+const invalidSubjectId = randomUUID();
+const invalidSubject = await call(owner.token, 'review_cash_variance', {
+  ...reviewArgs,
+  p_cash_count_id: invalidSubjectId,
+  p_review_command_id: randomUUID(),
+});
+assert.deepEqual([invalidSubject.outcome, invalidSubject.code], ['REJECTED', 'subject_not_found']);
+assert.equal(
+  sql(
+    `select count(*) from public.owner_cash_variance_reviews where shop_id=${q(shopId)} and cash_count_id=${q(invalidSubjectId)}`,
+  ),
+  '0',
+);
+const wrongAttempt = await call(owner.token, 'review_cash_variance', {
+  ...reviewArgs,
+  p_closing_attempt_seq: countAttemptSeq + 1,
+  p_review_command_id: randomUUID(),
+});
+assert.deepEqual([wrongAttempt.outcome, wrongAttempt.code], ['REJECTED', 'subject_not_found']);
+const reopened = await call(owner.token, 'review_cash_variance', {
+  ...reviewArgs,
+  p_disposition: 'REOPENED',
+  p_note: null,
+  p_expected_revision: 1,
+  p_review_command_id: randomUUID(),
+});
+assert.deepEqual(
+  [reopened.outcome, reopened.revision, reopened.current.disposition],
+  ['ACCEPTED', 2, 'REOPENED'],
+);
+assert.equal(reopened.current.status, 'OPEN', 'REOPENED restores current operational attention');
+const reopenedOwnerCash = await call(owner.token, 'owner_cash_summary', { p_shop_id: shopId });
+ownerCashSummarySchema.parse(reopenedOwnerCash);
+assert.deepEqual(reopenedOwnerCash.latestCount.review, {
+  status: 'OPEN',
+  disposition: 'REOPENED',
+});
+const reopenedAttention = await call(owner.token, 'owner_attention_page', {
+  p_shop_id: shopId,
+  p_limit: 100,
+  p_cursor: null,
+});
+ownerAttentionPageSchema.parse(reopenedAttention);
+assert.ok(
+  reopenedAttention.items.some((item) => item.canonicalRef.id === countEnvelope.payload.countId),
+  'REOPENED restores the cash variance to current attention',
+);
+const reviewedAgain = await call(owner.token, 'review_cash_variance', {
+  ...reviewArgs,
+  p_note: null,
+  p_expected_revision: 2,
+  p_review_command_id: randomUUID(),
+});
+assert.deepEqual(
+  [reviewedAgain.outcome, reviewedAgain.revision, reviewedAgain.current.disposition],
+  ['ACCEPTED', 3, 'REVIEWED'],
+);
+const activityEvents = [];
+let activityCursor = null;
+do {
+  const page = await call(owner.token, 'owner_activity_page', {
+    p_shop_id: shopId,
+    p_limit: 100,
+    p_cursor: activityCursor,
+  });
+  ownerActivityPageSchema.parse(page);
+  activityEvents.push(...page.items);
+  activityCursor = page.nextCursor;
+} while (activityCursor);
+assert.ok(activityEvents.some((event) => event.eventType === 'session.closing'));
+assert.ok(activityEvents.some((event) => event.eventType === 'cash_variance.reviewed'));
+assert.ok(activityEvents.some((event) => event.eventType === 'cash_variance.reopened'));
+assert.ok(activityEvents.some((event) => event.eventType === 'cash.counted'));
+assert.ok(activityEvents.every((event) => /^[a-z][a-z0-9_.]*$/.test(event.eventType)));
+assert.equal(reviewRowCount(), 3, 'review then reopen then review appends three revisions');
+assert.equal(
+  sql(
+    `select count(*) from public.owner_cash_variance_reviews where shop_id=${q(shopId)} and cash_count_id=${q(countEnvelope.payload.countId)} and revision=1 and disposition='REVIEWED' and note='Reviewed against the closing count.'`,
+  ),
+  '1',
+  'earlier Owner review remains immutable after later revisions',
+);
+assert.deepEqual(
+  {
+    count: await rows(
+      owner.token,
+      'cash_count_view',
+      `shop_id=eq.${shopId}&select=id,expected_cents,counted_cents,variance_cents,is_effective_tip`,
+    ),
+    movements: await rows(
+      owner.token,
+      'cash_movement_view',
+      `shop_id=eq.${shopId}&select=id,signed_delta_cents&order=id`,
+    ),
+    deposits: await rows(
+      owner.token,
+      'bank_deposit_view',
+      `shop_id=eq.${shopId}&select=id,amount_cents,expected_deposit_cents,variance_cents&order=id`,
+    ),
+    openingFloats: await rows(
+      owner.token,
+      'cash_opening_float_view',
+      `shop_id=eq.${shopId}&select=id,shop_session_id,amount_cents&order=id`,
+    ),
+    positions: await rows(
+      owner.token,
+      'cash_position_view',
+      `shop_id=eq.${shopId}&select=shop_session_id,basis_cents,basis_source,expected_cash_cents,ledger_watermark&order=shop_session_id`,
+    ),
+    reconciliation: await rows(
+      owner.token,
+      'cash_session_reconciliation_view',
+      `shop_id=eq.${shopId}&select=shop_session_id,state,basis_cents,basis_source,movement_net_cents,expected_cash_cents,effective_count_id,counted_cents,variance_cents,closing_attempt_seq,count_valid&order=shop_session_id`,
+    ),
+    close: await call(owner.token, 'get_session_close_result', {
+      p_shop_id: shopId,
+      p_session_id: sessionId,
+    }),
+  },
+  accountingBeforeReview,
+  'review lifecycle leaves count, cash movement, deposit and close accounting unchanged',
+);
+assert.equal(
+  sql(
+    `select count(*) from public.owner_cash_variance_review_commands where shop_id=${q(shopId)} and review_command_id=${q(reviewCommandId)} and outcome='ACCEPTED' and resulting_revision=1`,
+  ),
+  '1',
+  'accepted command ledger retains Owner review provenance and revision',
+);
 
 // Use a second session to prove same-entity races and serialized count supersession.
 const nextSessionId = randomUUID();
 await call(owner.token, 'open_shop_session', { p_session_id: nextSessionId, p_shop_id: shopId });
 await call(owner.token, 'activate_shop_session', { p_session_id: nextSessionId });
+const independentVarianceDepositEnvelope = envelope(
+  'bank_deposit.record',
+  { depositId: randomUUID(), amountCents: '10000', bankedOn },
+  nextSessionId,
+);
+const independentVarianceDeposit = await call(worker.token, 'bank_deposit_record', {
+  p_envelope: independentVarianceDepositEnvelope,
+});
+assert.equal(independentVarianceDeposit.state, 'accepted');
+const independentVarianceDepositRow = (
+  await rows(
+    owner.token,
+    'bank_deposits',
+    `shop_id=eq.${shopId}&id=eq.${independentVarianceDepositEnvelope.payload.depositId}&select=id,variance_cents`,
+  )
+)[0];
+assert.ok(
+  BigInt(independentVarianceDepositRow.variance_cents) !== 0n,
+  'the next-session deposit has a nonzero canonical deposit variance',
+);
+let independentDepositAttention = await call(owner.token, 'owner_attention_page', {
+  p_shop_id: shopId,
+  p_limit: 100,
+  p_cursor: null,
+});
+const independentDepositAttentionIds = [...independentDepositAttention.items];
+while (independentDepositAttention.nextCursor) {
+  independentDepositAttention = await call(owner.token, 'owner_attention_page', {
+    p_shop_id: shopId,
+    p_limit: 100,
+    p_cursor: independentDepositAttention.nextCursor,
+  });
+  independentDepositAttentionIds.push(...independentDepositAttention.items);
+}
+assert.ok(
+  independentDepositAttentionIds.some(
+    (item) =>
+      item.attentionId ===
+      `deposit_variance:${independentVarianceDepositEnvelope.payload.depositId}`,
+  ),
+  'reviewing the prior cash-count variance does not close an open deposit variance',
+);
 const saleBeforeClosingEnv = {
   ...envelope(
     'sale.create',
@@ -1498,6 +2138,48 @@ const effectiveCounts = await rows(
 );
 assert.equal(effectiveCounts.length, 1);
 assert.ok(recountIds.includes(effectiveCounts[0].id));
+const supersededEvidence = await call(owner.token, 'owner_cash_variance_subject', {
+  p_shop_id: shopId,
+  p_cash_count_id: sharedCountId,
+});
+assert.deepEqual(
+  [
+    supersededEvidence.effective,
+    supersededEvidence.reviewable,
+    supersededEvidence.ineligibleReason,
+  ],
+  [false, false, 'SUPERSEDED'],
+);
+
+// Sprint 12.0: a superseded count and a zero-variance count are never review subjects.
+// Both are refused by the canonical guard, and neither writes a review revision.
+const supersededAttempt = Number(
+  sql(
+    `select closing_attempt_seq from public.cash_counts where shop_id=${q(shopId)} and id=${q(sharedCountId)}`,
+  ),
+);
+const supersededReview = await call(owner.token, 'review_cash_variance', {
+  p_shop_id: shopId,
+  p_session_id: nextSessionId,
+  p_closing_attempt_seq: supersededAttempt,
+  p_cash_count_id: sharedCountId,
+  p_disposition: 'REVIEWED',
+  p_note: null,
+  p_expected_revision: 0,
+  p_review_command_id: randomUUID(),
+});
+assert.deepEqual(
+  [supersededReview.outcome, supersededReview.code],
+  ['REJECTED', 'subject_not_found'],
+  'a superseded count is not a review subject',
+);
+assert.equal(
+  sql(
+    `select count(*) from public.owner_cash_variance_reviews where shop_id=${q(shopId)} and cash_count_id=${q(sharedCountId)}`,
+  ),
+  '0',
+  'superseded subject creates no review revision',
+);
 const lateExpenseEnv = ownerEnvelope(
   'expense.record',
   {
@@ -1697,6 +2379,93 @@ assert.deepEqual(attemptTwoView, [
   { is_current_attempt: true, is_effective_tip: true },
 ]);
 await call(owner.token, 'close_shop_session', { p_session_id: thirdSessionId });
+
+// Sprint 12.0: the closed third session's effective count is a canonical zero-variance
+// count (basis zero carried from the prior count, no movements). Zero is not a subject.
+const zeroSessionId = randomUUID();
+await call(owner.token, 'open_shop_session', { p_session_id: zeroSessionId, p_shop_id: shopId });
+await call(owner.token, 'activate_shop_session', { p_session_id: zeroSessionId });
+assert.deepEqual(
+  await rows(
+    owner.token,
+    'cash_position_view',
+    `shop_id=eq.${shopId}&shop_session_id=eq.${zeroSessionId}&select=basis_cents,basis_source,expected_cash_cents`,
+  ),
+  [{ basis_cents: '0', basis_source: 'prior_count', expected_cash_cents: '0' }],
+  'fresh session carries the zero counted basis and has no movements',
+);
+const zeroExpectedOwnerCash = await call(owner.token, 'owner_cash_summary', {
+  p_shop_id: shopId,
+});
+ownerCashSummarySchema.parse(zeroExpectedOwnerCash);
+assert.equal(zeroExpectedOwnerCash.expectedCents, '0');
+assert.equal(zeroExpectedOwnerCash.basisState, 'ESTABLISHED');
+assert.equal(zeroExpectedOwnerCash.countState, 'NOT_SUBMITTED');
+await call(owner.token, 'begin_shop_closing', { p_session_id: zeroSessionId });
+const zeroCountEnvelope = envelope(
+  'cash.count',
+  { countId: randomUUID(), countedCents: '0' },
+  zeroSessionId,
+);
+assert.equal(
+  (await call(worker.token, 'cash_count', { p_envelope: zeroCountEnvelope })).code,
+  'cash_counted',
+);
+const thirdZeroCountId = zeroCountEnvelope.payload.countId;
+assert.equal(
+  sql(
+    `select variance_cents from public.cash_counts where shop_id=${q(shopId)} and id=${q(thirdZeroCountId)}`,
+  ),
+  '0',
+  'the zero-movement count is a canonical zero variance',
+);
+const zeroEvidence = await call(owner.token, 'owner_cash_variance_subject', {
+  p_shop_id: shopId,
+  p_cash_count_id: thirdZeroCountId,
+});
+assert.deepEqual(
+  [zeroEvidence.varianceCents, zeroEvidence.reviewable, zeroEvidence.ineligibleReason],
+  ['0', false, 'ZERO_VARIANCE'],
+);
+const thirdZeroAttempt = Number(
+  sql(
+    `select closing_attempt_seq from public.cash_counts where shop_id=${q(shopId)} and id=${q(thirdZeroCountId)}`,
+  ),
+);
+const zeroReview = await call(owner.token, 'review_cash_variance', {
+  p_shop_id: shopId,
+  p_session_id: zeroSessionId,
+  p_closing_attempt_seq: thirdZeroAttempt,
+  p_cash_count_id: thirdZeroCountId,
+  p_disposition: 'REVIEWED',
+  p_note: null,
+  p_expected_revision: 0,
+  p_review_command_id: randomUUID(),
+});
+assert.deepEqual(
+  [zeroReview.outcome, zeroReview.code],
+  ['REJECTED', 'not_a_discrepancy'],
+  'a zero canonical variance is not a review subject',
+);
+assert.equal(
+  sql(
+    `select count(*) from public.owner_cash_variance_reviews where shop_id=${q(shopId)} and cash_count_id=${q(thirdZeroCountId)}`,
+  ),
+  '0',
+  'zero-variance subject creates no review revision',
+);
+const zeroVarianceRead = await call(owner.token, 'owner_cash_summary', { p_shop_id: shopId });
+ownerCashSummarySchema.parse(zeroVarianceRead);
+assert.equal(zeroVarianceRead.latestCount.countId, thirdZeroCountId);
+assert.equal(zeroVarianceRead.latestCount.expectedCents, '0');
+assert.equal(zeroVarianceRead.latestCount.countedCents, '0');
+assert.equal(zeroVarianceRead.latestCount.varianceCents, '0');
+assert.equal(
+  zeroVarianceRead.latestCount.review.status,
+  'NOT_APPLICABLE',
+  'a zero variance is not incorrectly exposed as an open review state',
+);
+await call(owner.token, 'close_shop_session', { p_session_id: zeroSessionId });
 
 // Isolated sequential partial deposits: the second snapshot must observe the first actual outflow.
 const partialShopId = randomUUID();
@@ -3411,6 +4180,214 @@ const activated = await admin('/rest/v1/rpc/activate_stock_count_regime', 'POST'
   p_activated_by: owner.id,
 });
 assert.equal(activated.response.status, 200, JSON.stringify(activated.body));
+
+// An activated V2 shop with no opening cash basis creates a canonical cash
+// count whose expected and variance values are both NULL.
+const noBasisShopId = randomUUID();
+const noBasisSessionId = randomUUID();
+assert.equal(
+  (await admin('/rest/v1/shops', 'POST', { id: noBasisShopId, name: 'No-basis review fixture' }))
+    .response.status,
+  201,
+);
+for (const [member, role] of [
+  [owner, 'owner'],
+  [worker, 'worker'],
+])
+  assert.equal(
+    (
+      await admin('/rest/v1/shop_memberships', 'POST', {
+        shop_id: noBasisShopId,
+        user_id: member.id,
+        role,
+      })
+    ).response.status,
+    201,
+  );
+await call(owner.token, 'open_shop_session', {
+  p_session_id: noBasisSessionId,
+  p_shop_id: noBasisShopId,
+});
+await call(owner.token, 'activate_shop_session', { p_session_id: noBasisSessionId });
+const noBasisActivated = await admin('/rest/v1/rpc/activate_stock_count_regime', 'POST', {
+  p_shop_id: noBasisShopId,
+  p_activated_by: owner.id,
+});
+assert.equal(noBasisActivated.response.status, 200, JSON.stringify(noBasisActivated.body));
+await call(worker.token, 'begin_shop_closing_v2', {
+  p_session_id: noBasisSessionId,
+  p_blind_contract: 3,
+});
+const noBasisPrerequisites = await call(owner.token, 'get_session_close_prerequisites', {
+  p_shop_id: noBasisShopId,
+  p_session_id: noBasisSessionId,
+});
+const independentClosingAttention = await call(owner.token, 'owner_attention_page', {
+  p_shop_id: noBasisShopId,
+  p_limit: 100,
+  p_cursor: null,
+});
+ownerAttentionPageSchema.parse(independentClosingAttention);
+const independentClosingBlocker = independentClosingAttention.items.find(
+  (item) => item.type === 'A3' && item.canonicalRef.id === noBasisSessionId,
+);
+assert.ok(independentClosingBlocker, 'independent closing prerequisite remains its own parent');
+assert.deepEqual(
+  independentClosingBlocker.childReasons.map((reason) => reason.reasonCode).sort(),
+  noBasisPrerequisites.missingItems,
+);
+const noBasisDeviceId = randomUUID();
+await call(worker.token, 'register_device_actor', {
+  p_shop_id: noBasisShopId,
+  p_device_id: noBasisDeviceId,
+});
+const noBasisContext = await call(worker.token, 'get_cash_count_context', {
+  p_shop_id: noBasisShopId,
+  p_session_id: noBasisSessionId,
+});
+const noBasisCountId = randomUUID();
+const noBasisOperationId = randomUUID();
+const noBasisCountEnvelope = {
+  envelopeVersion: 1,
+  operationId: noBasisOperationId,
+  operationType: 'cash.count',
+  payloadVersion: 2,
+  shopId: noBasisShopId,
+  actorId: worker.id,
+  deviceId: noBasisDeviceId,
+  localSequence: 1,
+  shopSessionId: noBasisSessionId,
+  clientCreatedAt: new Date().toISOString(),
+  timezone: 'Africa/Johannesburg',
+  dependencyIds: [],
+  payload: {
+    countId: noBasisCountId,
+    countedCents: '1000',
+    blindContext: noBasisContext,
+    localPhysicalOperationAttestation: {
+      queued: 0,
+      leased: 0,
+      awaitingDependencies: 0,
+      needsAttention: 0,
+      rejected: 0,
+      localRecovery: 0,
+    },
+  },
+};
+const noBasisCountResult = await call(worker.token, 'cash_count', {
+  p_envelope: noBasisCountEnvelope,
+});
+assert.equal(noBasisCountResult.code, 'cash_counted');
+assert.deepEqual(
+  JSON.parse(
+    sql(
+      `select jsonb_build_object('expected',expected_cents,'variance',variance_cents)::text from public.cash_counts where shop_id=${q(noBasisShopId)} and id=${q(noBasisCountId)}`,
+    ),
+  ),
+  { expected: null, variance: null },
+  'canonical API count stores NULL expected cash and NULL variance',
+);
+const noBasisOwnerCash = await call(owner.token, 'owner_cash_summary', {
+  p_shop_id: noBasisShopId,
+});
+ownerCashSummarySchema.parse(noBasisOwnerCash);
+assert.equal(noBasisOwnerCash.expectedCents, null);
+assert.equal(noBasisOwnerCash.basisState, 'EXPECTED_UNKNOWN');
+assert.equal(noBasisOwnerCash.latestCount.countedCents, '1000');
+assert.equal(noBasisOwnerCash.latestCount.expectedCents, null);
+assert.equal(noBasisOwnerCash.latestCount.varianceCents, null);
+const noBasisEvidence = await call(owner.token, 'owner_cash_variance_subject', {
+  p_shop_id: noBasisShopId,
+  p_cash_count_id: noBasisCountId,
+});
+assert.deepEqual(
+  [
+    noBasisEvidence.expectedCents,
+    noBasisEvidence.varianceCents,
+    noBasisEvidence.reviewable,
+    noBasisEvidence.ineligibleReason,
+  ],
+  [null, null, false, 'NO_EXPECTED_BASIS'],
+);
+const noBasisAttempt = Number(
+  sql(
+    `select closing_attempt_seq from public.cash_counts where shop_id=${q(noBasisShopId)} and id=${q(noBasisCountId)}`,
+  ),
+);
+const noBasisCommandId = randomUUID();
+const noBasisAccountingBefore = sql(`select jsonb_build_object(
+  'count',(select to_jsonb(c) from public.cash_counts c where c.shop_id=${q(noBasisShopId)} and c.id=${q(noBasisCountId)}),
+  'movements',(select count(*) from public.cash_movements where shop_id=${q(noBasisShopId)}),
+  'deposits',(select count(*) from public.bank_deposits where shop_id=${q(noBasisShopId)}),
+  'closes',(select count(*) from public.shop_session_closes where shop_id=${q(noBasisShopId)})
+)::text`);
+const noBasisReviewArgs = {
+  p_shop_id: noBasisShopId,
+  p_session_id: noBasisSessionId,
+  p_closing_attempt_seq: noBasisAttempt,
+  p_cash_count_id: noBasisCountId,
+  p_disposition: 'REVIEWED',
+  p_note: null,
+  p_expected_revision: 0,
+  p_review_command_id: noBasisCommandId,
+};
+const noBasisReview = await rpc(owner.token, 'review_cash_variance', noBasisReviewArgs);
+assert.equal(noBasisReview.response.status, 200, noBasisReview.raw);
+assert.deepEqual(noBasisReview.body, {
+  outcome: 'REJECTED',
+  code: 'no_expected_basis',
+  revision: null,
+  current: { revision: 0, disposition: null, status: 'OPEN' },
+});
+const noBasisCommand = sql(`select jsonb_build_object(
+  'outcome',outcome,'code',code,'resulting_revision',resulting_revision,'current_state',current_state
+)::text from public.owner_cash_variance_review_commands where shop_id=${q(noBasisShopId)} and review_command_id=${q(noBasisCommandId)}`);
+assert.deepEqual(JSON.parse(noBasisCommand), {
+  outcome: 'REJECTED',
+  code: 'no_expected_basis',
+  resulting_revision: null,
+  current_state: { revision: 0, disposition: null, status: 'OPEN' },
+});
+const noBasisReplay = await rpc(owner.token, 'review_cash_variance', noBasisReviewArgs);
+assert.equal(noBasisReplay.response.status, 200, noBasisReplay.raw);
+assert.deepEqual(
+  noBasisReplay.body,
+  noBasisReview.body,
+  'same rejected command replay returns exact stored result',
+);
+const noBasisChangedRequest = await rpc(owner.token, 'review_cash_variance', {
+  ...noBasisReviewArgs,
+  p_note: 'changed request',
+});
+assert.equal(noBasisChangedRequest.response.status, 200, noBasisChangedRequest.raw);
+assert.deepEqual(noBasisChangedRequest.body, {
+  outcome: 'CONFLICT',
+  code: 'review_command_conflict',
+});
+assert.equal(
+  sql(
+    `select count(*) from public.owner_cash_variance_reviews where shop_id=${q(noBasisShopId)} and cash_count_id=${q(noBasisCountId)}`,
+  ),
+  '0',
+  'NULL-variance review creates no review row',
+);
+assert.equal(
+  sql(
+    `select count(*) from public.owner_cash_variance_review_commands where shop_id=${q(noBasisShopId)} and review_command_id=${q(noBasisCommandId)}`,
+  ),
+  '1',
+  'NULL-variance review stores one terminal command result',
+);
+assert.equal(
+  sql(`select jsonb_build_object(
+    'count',(select to_jsonb(c) from public.cash_counts c where c.shop_id=${q(noBasisShopId)} and c.id=${q(noBasisCountId)}),
+    'movements',(select count(*) from public.cash_movements where shop_id=${q(noBasisShopId)}),
+    'deposits',(select count(*) from public.bank_deposits where shop_id=${q(noBasisShopId)}),
+    'closes',(select count(*) from public.shop_session_closes where shop_id=${q(noBasisShopId)})
+  )::text`),
+  noBasisAccountingBefore,
+  'NULL-variance denial leaves canonical accounting unchanged',
+);
 const activeCash = await rows(
   worker.token,
   'cash_position_view',

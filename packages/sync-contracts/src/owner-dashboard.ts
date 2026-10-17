@@ -1,0 +1,782 @@
+import { z } from 'zod';
+import { containsControlOrFormatCharacter } from './expense-policy.ts';
+import { containsIdLikeDigitSequence } from './privacy.ts';
+
+export const EFFECT_RISK = [
+  'NO_EXTERNAL_EFFECT',
+  'POSSIBLE_CASH_CUSTODY',
+  'POSSIBLE_EXTERNAL_PAYMENT',
+  'POSSIBLE_PHYSICAL_GOODS',
+  'POSSIBLE_COMBINED',
+  'UNKNOWN_EFFECT',
+] as const;
+export type EffectRisk = (typeof EFFECT_RISK)[number];
+
+const safeText = z
+  .string()
+  .min(1)
+  .max(80)
+  .refine((value) => !containsControlOrFormatCharacter(value))
+  .refine((value) => !containsIdLikeDigitSequence(value));
+
+export const attentionTypeSchema = z.enum([
+  'C1',
+  'A1',
+  'A2',
+  'W7',
+  'A3',
+  'A4',
+  'W1',
+  'A6',
+  'A7',
+  'A8',
+  'A9',
+  'W4',
+  'W2',
+  'W3',
+  'I1',
+  'W5',
+  'W6',
+]);
+export const attentionSeveritySchema = z.enum([
+  'CRITICAL',
+  'ACTION_REQUIRED',
+  'WARNING',
+  'INFORMATIONAL',
+]);
+export const attentionReasonCodeSchema = z.enum([
+  'operation_needs_attention',
+  'awaiting_dependencies',
+  'closing_blocked_by_operation',
+  'cash_count_missing',
+  'stock_count_missing',
+  'cash_variance_unreviewed',
+  'cash_variance_reopened',
+  'deposit_variance',
+  'stock_discrepancy_unresolved',
+  'stock_discrepancy_blocked',
+  'negative_expected_stock',
+  'excess_delivery',
+  'overdue_obligation',
+  'credit_ban_active',
+  'low_stock',
+  'out_of_stock',
+  'unthresholded_product',
+  'worker_checkin_stale',
+  'worker_pending_work',
+  'device_not_enrolled',
+  'worker_checkin_unknown',
+  'basis_unverified',
+]);
+export const attentionCanonicalRefSchema = z
+  .object({
+    kind: z.enum([
+      'operation',
+      'shop_session',
+      'cash_count',
+      'deposit',
+      'stock_count',
+      'product',
+      'shop',
+      'customer',
+      'device',
+      'receipt_report',
+      'inventory_movement',
+    ]),
+    id: z.string().uuid(),
+    sessionId: z.string().uuid().optional(),
+    attemptSeq: z.number().int().min(1).max(2_147_483_647).optional(),
+  })
+  .strict();
+
+const attentionParamsSchema = z
+  .object({
+    amountCents: z
+      .string()
+      .regex(/^-?(0|[1-9][0-9]{0,37})$/)
+      .optional(),
+    quantityThousandths: z
+      .string()
+      .regex(/^-?(0|[1-9][0-9]{0,37})$/)
+      .optional(),
+    productName: safeText.optional(),
+    customerName: safeText.optional(),
+    businessDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional(),
+    reasonCode: attentionReasonCodeSchema.optional(),
+    payloadVersion: z.number().int().min(1).max(2_147_483_647).optional(),
+    productCount: z.number().int().nonnegative().optional(),
+    smallInteger: z.number().int().min(0).max(10_000).nullable().optional(),
+  })
+  .strict();
+
+const attentionChildReasonSchema = z
+  .object({
+    reasonCode: attentionReasonCodeSchema,
+    canonicalRef: attentionCanonicalRefSchema,
+    severity: attentionSeveritySchema,
+  })
+  .strict();
+
+export const attentionEnvelopeSchema = z
+  .object({
+    attentionId: z.string().regex(/^[a-z][a-z0-9:_-]{0,127}$/),
+    type: attentionTypeSchema,
+    severity: attentionSeveritySchema,
+    effectRisk: z.enum(EFFECT_RISK).nullable(),
+    status: z.literal('OPEN'),
+    openedAt: z.string().datetime({ offset: true }),
+    canonicalRef: attentionCanonicalRefSchema,
+    titleCode: attentionTypeSchema,
+    params: attentionParamsSchema,
+    childReasons: z.array(attentionChildReasonSchema).max(10),
+    actionRoute: z.enum(['attention', 'cash', 'stock', 'credit', 'sales', 'system']),
+    quality: z.enum(['GOOD', 'INCOMPLETE', 'UNKNOWN', 'NEEDS_ATTENTION']),
+    sourceLatestAt: z.string().datetime({ offset: true }).nullable(),
+  })
+  .strict();
+
+export type AttentionEnvelope = z.infer<typeof attentionEnvelopeSchema>;
+
+const decimalText = z.string().regex(/^-?(0|[1-9][0-9]{0,37})$/);
+const instant = z.string().datetime({ offset: true });
+const sessionWindowSchema = z
+  .object({
+    sessionIds: z.array(z.string().uuid()).max(30),
+    count: z.number().int().min(0).max(30),
+    inProgress: z.boolean(),
+    orderUncertain: z.boolean(),
+  })
+  .strict();
+
+/** Canonical session order and server-owned TODAY/7/30 window membership. */
+export const ownerSessionWindowsSchema = z
+  .object({
+    asOf: instant,
+    status: z.enum(['AVAILABLE', 'NO_CURRENT_BUSINESS_SESSION']),
+    currentSession: z
+      .object({
+        sessionId: z.string().uuid(),
+        state: z.enum(['OPEN', 'ACTIVE', 'CLOSING', 'CLOSED']),
+        businessDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        openedAt: instant,
+        closedAt: instant.nullable(),
+        ordinal: z.number().int().positive().nullable(),
+        orderBasis: z.enum(['allocated', 'backfilled_proven', 'unknown']),
+        inProgress: z.boolean(),
+        continuesPastMidnight: z.boolean(),
+      })
+      .strict()
+      .nullable(),
+    windows: z
+      .object({
+        TODAY: sessionWindowSchema.nullable(),
+        '7_TRADING_SESSIONS': sessionWindowSchema.nullable(),
+        '30_TRADING_SESSIONS': sessionWindowSchema.nullable(),
+      })
+      .strict(),
+    sessionCount: z.number().int().min(0),
+  })
+  .strict();
+export type OwnerSessionWindows = z.infer<typeof ownerSessionWindowsSchema>;
+
+/** Exact cents and average numerator/denominator from accepted canonical Sales. */
+export const ownerSalesSummarySchema = z
+  .object({
+    asOf: instant,
+    status: z.enum([
+      'AVAILABLE',
+      'NO_CURRENT_BUSINESS_SESSION',
+      'NO_TRADING_SESSIONS',
+      'UNAVAILABLE',
+    ]),
+    quality: z.enum(['GOOD', 'INCOMPLETE', 'UNKNOWN', 'NEEDS_ATTENTION']),
+    window: z.enum(['TODAY', '7_TRADING_SESSIONS', '30_TRADING_SESSIONS']),
+    grossSalesCents: decimalText.nullable(),
+    transactionCount: z.number().int().min(0).nullable(),
+    cashCents: decimalText.nullable(),
+    cardCents: decimalText.nullable(),
+    creditCents: decimalText.nullable(),
+    unallocatedTenderCents: decimalText.nullable(),
+    averageBasketNumeratorCents: decimalText.nullable(),
+    averageBasketDenominator: z.number().int().min(0).nullable(),
+    sessions: z
+      .array(
+        z
+          .object({
+            sessionId: z.string().uuid(),
+            state: z.enum(['OPEN', 'ACTIVE', 'CLOSING', 'CLOSED']),
+            businessDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+            grossSalesCents: decimalText,
+            transactionCount: z.number().int().min(0),
+            inProgress: z.boolean(),
+          })
+          .strict(),
+      )
+      .max(30),
+    topProductsByQuantity: z
+      .array(
+        z
+          .object({
+            productId: z.string().uuid(),
+            productName: safeText,
+            unitCode: z.string().min(1).max(32),
+            quantityThousandths: decimalText,
+            grossSalesCents: decimalText,
+          })
+          .strict(),
+      )
+      .max(20),
+    topProductsByRevenue: z
+      .array(
+        z
+          .object({
+            productId: z.string().uuid(),
+            productName: safeText,
+            unitCode: z.string().min(1).max(32),
+            quantityThousandths: decimalText,
+            grossSalesCents: decimalText,
+          })
+          .strict(),
+      )
+      .max(20),
+    recentSales: z
+      .array(
+        z
+          .object({
+            saleId: z.string().uuid(),
+            sessionId: z.string().uuid(),
+            recordedAt: instant,
+            grossCents: decimalText,
+            cashCents: decimalText,
+            cardCents: decimalText,
+            creditCents: decimalText,
+            unallocatedTenderCents: decimalText,
+            actorRole: z.enum(['owner', 'worker']),
+          })
+          .strict(),
+      )
+      .max(20),
+  })
+  .strict();
+export type OwnerSalesSummary = z.infer<typeof ownerSalesSummarySchema>;
+
+export const ownerFreshnessSummarySchema = z
+  .object({
+    asOf: instant,
+    status: z.literal('AVAILABLE'),
+    quality: z.enum(['GOOD', 'INCOMPLETE', 'UNKNOWN', 'NEEDS_ATTENTION']),
+    lastOperationAt: instant.nullable(),
+    devices: z
+      .array(
+        z
+          .object({
+            deviceId: z.string().uuid(),
+            observedAt: instant.nullable(),
+            deviceLabel: safeText.nullable(),
+            appVersion: z.string().max(32).nullable(),
+            reportedPendingCount: z
+              .string()
+              .regex(/^(0|[1-9][0-9]{0,4})$/)
+              .nullable(),
+            enrolled: z.boolean(),
+            freshness: z.enum(['CURRENT', 'RECENT', 'STALE', 'UNKNOWN']),
+          })
+          .strict(),
+      )
+      .max(20),
+  })
+  .strict();
+export type OwnerFreshnessSummary = z.infer<typeof ownerFreshnessSummarySchema>;
+
+export const ownerAttentionPageSchema = z
+  .object({
+    asOf: instant,
+    status: z.literal('AVAILABLE'),
+    items: z.array(attentionEnvelopeSchema).max(100),
+    count: z.number().int().min(0),
+    totals: z
+      .object({
+        openParents: z.number().int().nonnegative(),
+        critical: z.number().int().nonnegative(),
+        actionRequired: z.number().int().nonnegative(),
+        warning: z.number().int().nonnegative(),
+        informational: z.number().int().nonnegative(),
+        actionable: z.number().int().nonnegative(),
+        categories: z
+          .object({
+            cashIntegrity: z.number().int().nonnegative(),
+            stockIntegrity: z.number().int().nonnegative(),
+            unresolvedOperations: z.number().int().nonnegative(),
+            credit: z.number().int().nonnegative(),
+            stockLevel: z.number().int().nonnegative(),
+            freshness: z.number().int().nonnegative(),
+          })
+          .strict(),
+        effectRisk: z
+          .object({
+            NO_EXTERNAL_EFFECT: z.number().int().nonnegative(),
+            POSSIBLE_CASH_CUSTODY: z.number().int().nonnegative(),
+            POSSIBLE_EXTERNAL_PAYMENT: z.number().int().nonnegative(),
+            POSSIBLE_PHYSICAL_GOODS: z.number().int().nonnegative(),
+            POSSIBLE_COMBINED: z.number().int().nonnegative(),
+            UNKNOWN_EFFECT: z.number().int().nonnegative(),
+          })
+          .strict(),
+      })
+      .strict(),
+    hasMore: z.boolean(),
+    nextCursor: z
+      .object({
+        severityRank: z.number().int().min(1).max(4),
+        categoryRank: z.number().int().min(1).max(6),
+        openedAt: instant,
+        attentionId: z.string().min(1).max(128),
+      })
+      .strict()
+      .nullable(),
+  })
+  .strict();
+export type OwnerAttentionPage = z.infer<typeof ownerAttentionPageSchema>;
+
+const exactMoneyText = z.string().regex(/^-?(0|[1-9][0-9]{0,37})$/);
+export const ownerCashVarianceSubjectSchema = z
+  .object({
+    asOf: z.string().datetime({ offset: true }),
+    countId: z.string().uuid(),
+    sessionId: z.string().uuid(),
+    closingAttemptSeq: z.number().int().min(1).max(2_147_483_647),
+    businessDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    sessionOrdinal: z.number().int().positive().nullable(),
+    recordedAt: z.string().datetime({ offset: true }),
+    countedCents: exactMoneyText,
+    expectedCents: exactMoneyText.nullable(),
+    varianceCents: exactMoneyText.nullable(),
+    effective: z.boolean(),
+    reviewable: z.boolean(),
+    ineligibleReason: z.enum(['SUPERSEDED', 'NO_EXPECTED_BASIS', 'ZERO_VARIANCE']).nullable(),
+    attemptStatus: z.enum(['CLOSED_SESSION', 'CURRENT_ATTEMPT', 'ABORTED_ATTEMPT']),
+  })
+  .strict();
+export type OwnerCashVarianceSubject = z.infer<typeof ownerCashVarianceSubjectSchema>;
+
+const cashReviewStateFields = z.object({
+  revision: z.number().int().nonnegative(),
+  disposition: z.enum(['REVIEWED', 'REOPENED']).nullable(),
+  status: z.enum(['OPEN', 'CLOSED']),
+  recordedAt: z.string().datetime({ offset: true }).nullable(),
+  supersedesRevision: z.number().int().positive().nullable(),
+});
+// actor_user_id exists in the trusted server response for audit purposes. Strip
+// it at the parsing boundary so it never enters query data or component props.
+export const ownerCashVarianceReviewStateSchema = z.preprocess((value) => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+  const safe = { ...(value as Record<string, unknown>) };
+  const recordedAt = safe.recorded_at;
+  const supersedesRevision = safe.supersedes_revision;
+  delete safe.actor_user_id;
+  delete safe.actorUserId;
+  delete safe.recorded_at;
+  delete safe.supersedes_revision;
+  return {
+    ...safe,
+    disposition: safe.disposition ?? null,
+    recordedAt: safe.recordedAt ?? recordedAt ?? null,
+    supersedesRevision: safe.supersedesRevision ?? supersedesRevision ?? null,
+  };
+}, cashReviewStateFields.strict());
+export type OwnerCashVarianceReviewState = z.infer<typeof ownerCashVarianceReviewStateSchema>;
+
+export const ownerCashVarianceReviewCommandResultSchema = z
+  .object({
+    outcome: z.enum(['ACCEPTED', 'REJECTED', 'CONFLICT']),
+    code: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/),
+    revision: z.number().int().positive().nullable(),
+    current: ownerCashVarianceReviewStateSchema.optional(),
+  })
+  .strict();
+export type OwnerCashVarianceReviewCommandResult = z.infer<
+  typeof ownerCashVarianceReviewCommandResultSchema
+>;
+
+export const ownerActivityPageSchema = z
+  .object({
+    asOf: instant,
+    status: z.literal('AVAILABLE'),
+    items: z
+      .array(
+        z
+          .object({
+            eventType: z.string().regex(/^[a-z][a-z0-9_.]{0,63}$/),
+            actorRole: z.enum(['owner', 'worker', 'system', 'unknown']),
+            serverTime: instant,
+            canonicalRef: z
+              .object({
+                kind: z.enum([
+                  'shop_session',
+                  'sale',
+                  'operation',
+                  'deposit',
+                  'cash_count',
+                  'stock_count',
+                  'customer',
+                  'product',
+                ]),
+                id: z.string().uuid(),
+              })
+              .strict(),
+            summaryCode: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/),
+          })
+          .strict(),
+      )
+      .max(100),
+    limit: z.number().int().min(1).max(100),
+    hasMore: z.boolean(),
+    nextCursor: z
+      .object({ serverTime: instant, eventId: z.string().min(1).max(80) })
+      .strict()
+      .nullable(),
+  })
+  .strict();
+export type OwnerActivityPage = z.infer<typeof ownerActivityPageSchema>;
+
+const exactCents = z.string().regex(/^-?(0|[1-9][0-9]{0,37})$/);
+const exactThousandths = z.string().regex(/^-?(0|[1-9][0-9]{0,37})$/);
+const dataQuality = z.enum(['GOOD', 'INCOMPLETE', 'UNKNOWN', 'NEEDS_ATTENTION']);
+
+export const ownerCashSummarySchema = z
+  .object({
+    asOf: instant,
+    status: z.enum(['AVAILABLE', 'NO_CURRENT_BUSINESS_SESSION', 'UNAVAILABLE']),
+    quality: dataQuality,
+    sessionId: z.string().uuid().nullable().optional(),
+    basisState: z.enum(['NOT_ESTABLISHED', 'EXPECTED_UNKNOWN', 'ESTABLISHED']).optional(),
+    basisSource: z.string().max(64).nullable().optional(),
+    expectedCents: exactCents.nullable().optional(),
+    retainedTargetCents: exactCents.nullable().optional(),
+    expectedDepositCents: exactCents.nullable().optional(),
+    movementNetCents: exactCents.nullable().optional(),
+    countState: z.enum(['NOT_SUBMITTED', 'SUBMITTED', 'NOT_APPLICABLE']).optional(),
+    possibleUnsynced: z.boolean().optional(),
+    latestCount: z
+      .object({
+        countId: z.string().uuid(),
+        attemptSeq: z.number().int().positive(),
+        countedCents: exactCents,
+        expectedCents: exactCents.nullable(),
+        varianceCents: exactCents.nullable(),
+        recordedAt: instant,
+        review: z
+          .object({
+            status: z.enum(['OPEN', 'CLOSED', 'NOT_APPLICABLE']),
+            disposition: z.enum(['REVIEWED', 'REOPENED']).nullable(),
+          })
+          .strict(),
+      })
+      .strict()
+      .nullable()
+      .optional(),
+    deposits: z
+      .array(
+        z
+          .object({
+            depositId: z.string().uuid(),
+            recordedAt: instant,
+            bankedOn: z.string().date(),
+            expectedCents: exactCents,
+            actualCents: exactCents,
+            varianceCents: exactCents,
+          })
+          .strict(),
+      )
+      .max(20)
+      .optional(),
+    movementTotals: z
+      .object({
+        cashSalesCents: exactCents,
+        cashExpensesCents: exactCents,
+        depositsCents: exactCents,
+        repaymentsCents: exactCents,
+      })
+      .strict()
+      .optional(),
+    awaitingCashOperations: z.number().int().min(0).optional(),
+    sourceAsOf: instant.optional(),
+  })
+  .strict();
+export type OwnerCashSummary = z.infer<typeof ownerCashSummarySchema>;
+
+export const ownerStockSummarySchema = z
+  .object({
+    asOf: instant,
+    sourceAsOf: instant.nullable(),
+    status: z.enum(['AVAILABLE', 'UNAVAILABLE']),
+    quality: dataQuality,
+    countState: z
+      .enum([
+        'NO_CLOSING_IN_PROGRESS',
+        'NOT_SUBMITTED',
+        'SUBMITTED',
+        'DISCREPANCY',
+        'BLOCKED',
+        'RECONCILIATION_REQUIRED',
+        'RECONCILED',
+      ])
+      .nullable(),
+    countSessionId: z.string().uuid().nullable(),
+    closingAttemptSeq: z.number().int().positive().nullable(),
+    counts: z
+      .object({
+        physical: z.number().int().nonnegative(),
+        active: z.number().int().nonnegative(),
+        inactive: z.number().int().nonnegative(),
+        negative: z.number().int().nonnegative(),
+        notInitialized: z.number().int().nonnegative(),
+        sellable: z.number().int().nonnegative(),
+        inStockWithThreshold: z.number().int().nonnegative(),
+        outOfStock: z.number().int().nonnegative(),
+        lowStock: z.number().int().nonnegative(),
+        missingThreshold: z.number().int().nonnegative(),
+      })
+      .strict()
+      .nullable(),
+    unresolvedDiscrepancyCount: z.number().int().nonnegative().nullable(),
+    reconciliationRequiredCount: z.number().int().nonnegative().nullable(),
+    receivingExceptionCount: z.number().int().nonnegative().nullable(),
+    inTransitThousandths: exactThousandths.nullable(),
+    possibleUnsynced: z.boolean().nullable(),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (value.status === 'AVAILABLE') {
+      if (
+        value.sourceAsOf === null ||
+        value.countState === null ||
+        value.counts === null ||
+        value.unresolvedDiscrepancyCount === null ||
+        value.reconciliationRequiredCount === null ||
+        value.receivingExceptionCount === null ||
+        value.inTransitThousandths === null
+      )
+        ctx.addIssue({ code: 'custom', message: 'Available Stock requires headline facts.' });
+    } else if (
+      value.sourceAsOf !== null ||
+      value.countState !== null ||
+      value.counts !== null ||
+      value.unresolvedDiscrepancyCount !== null ||
+      value.reconciliationRequiredCount !== null ||
+      value.receivingExceptionCount !== null ||
+      value.inTransitThousandths !== null
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Unavailable Stock cannot contain zero-like facts.',
+      });
+    }
+  });
+export type OwnerStockSummary = z.infer<typeof ownerStockSummarySchema>;
+
+export const ownerCreditSummarySchema = z
+  .object({
+    asOf: instant,
+    asOfDate: z.string().date().nullable(),
+    status: z.enum(['AVAILABLE', 'UNAVAILABLE']),
+    quality: dataQuality,
+    outstandingCents: exactCents.nullable(),
+    customerCount: z.number().int().nonnegative().nullable(),
+    overdueCents: exactCents.nullable(),
+    overdueCustomers: z.number().int().nonnegative().nullable(),
+    bannedCustomers: z.number().int().nonnegative().nullable(),
+    repaymentsCurrentSessionCents: exactCents.nullable(),
+    customersWithHeadroom: z.number().int().nonnegative().nullable(),
+    recentCreditSales: z
+      .array(
+        z
+          .object({
+            saleId: z.string().uuid(),
+            sessionId: z.string().uuid(),
+            recordedAt: instant,
+            grossCents: exactCents,
+            creditCents: exactCents,
+          })
+          .strict(),
+      )
+      .max(20)
+      .nullable(),
+    customers: z
+      .array(
+        z
+          .object({
+            customerRef: z.string().regex(/^[a-f0-9]{12}$/),
+            name: safeText.nullable(),
+            surname: safeText.nullable(),
+            outstandingCents: exactCents,
+            overdueCents: exactCents,
+            oldestOpenDueOn: z.string().date().nullable(),
+            banActive: z.boolean(),
+            banUntilExclusive: z.string().date().nullable(),
+            availableHeadroomCents: exactCents.nullable(),
+            eligibilityReason: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/),
+          })
+          .strict(),
+      )
+      .max(50)
+      .nullable(),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    const facts = [
+      value.asOfDate,
+      value.outstandingCents,
+      value.customerCount,
+      value.overdueCents,
+      value.overdueCustomers,
+      value.bannedCustomers,
+      value.customers,
+    ];
+    if (value.status === 'AVAILABLE' && facts.some((fact) => fact === null))
+      ctx.addIssue({ code: 'custom', message: 'Available Credit requires headline facts.' });
+    if (value.status === 'UNAVAILABLE' && facts.some((fact) => fact !== null))
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Unavailable Credit cannot contain zero-like facts.',
+      });
+  });
+export type OwnerCreditSummary = z.infer<typeof ownerCreditSummarySchema>;
+
+export const ownerHomeSummarySchema = z
+  .object({
+    asOf: instant,
+    quality: dataQuality,
+    currentSession: z
+      .object({
+        status: z.enum([
+          'AVAILABLE',
+          'NO_CURRENT_BUSINESS_SESSION',
+          'NO_TRADING_SESSIONS',
+          'UNAVAILABLE',
+        ]),
+        session: z
+          .object({
+            sessionId: z.string().uuid(),
+            state: z.enum(['OPEN', 'ACTIVE', 'CLOSING', 'CLOSED']),
+            businessDate: z.string().date(),
+            inProgress: z.boolean(),
+          })
+          .strict()
+          .nullable()
+          .optional(),
+      })
+      .strict(),
+    sales: z
+      .object({
+        status: z.enum([
+          'AVAILABLE',
+          'NO_CURRENT_BUSINESS_SESSION',
+          'NO_TRADING_SESSIONS',
+          'UNAVAILABLE',
+        ]),
+        quality: dataQuality,
+        grossSalesCents: exactCents.nullable(),
+        transactionCount: z.number().int().nonnegative().nullable(),
+      })
+      .strict(),
+    cash: z
+      .object({
+        status: z.enum(['AVAILABLE', 'NO_CURRENT_BUSINESS_SESSION', 'UNAVAILABLE']),
+        quality: dataQuality,
+        basisState: z.enum(['NOT_ESTABLISHED', 'EXPECTED_UNKNOWN', 'ESTABLISHED']).nullable(),
+        expectedCents: exactCents.nullable(),
+        countState: z
+          .enum([
+            'NOT_SUBMITTED',
+            'SUBMITTED',
+            'DISCREPANCY',
+            'NO_CLOSING_IN_PROGRESS',
+            'BLOCKED',
+            'RECONCILIATION_REQUIRED',
+            'RECONCILED',
+          ])
+          .nullable(),
+        varianceCents: exactCents.nullable(),
+        possibleUnsynced: z.boolean().nullable(),
+      })
+      .strict(),
+    stock: z
+      .object({
+        status: z.enum(['AVAILABLE', 'UNAVAILABLE']),
+        quality: dataQuality,
+        counts: z
+          .object({
+            physical: z.number().int().nonnegative(),
+            active: z.number().int().nonnegative(),
+            inactive: z.number().int().nonnegative(),
+            negative: z.number().int().nonnegative(),
+            outOfStock: z.number().int().nonnegative(),
+            lowStock: z.number().int().nonnegative(),
+            missingThreshold: z.number().int().nonnegative(),
+            notInitialized: z.number().int().nonnegative(),
+            sellable: z.number().int().nonnegative(),
+            inStockWithThreshold: z.number().int().nonnegative(),
+          })
+          .strict()
+          .nullable(),
+        countState: z.string().max(32).nullable(),
+        possibleUnsynced: z.boolean().nullable(),
+      })
+      .strict(),
+    credit: z
+      .object({
+        status: z.enum(['AVAILABLE', 'UNAVAILABLE']),
+        quality: dataQuality,
+        outstandingCents: exactCents.nullable(),
+        overdueCents: exactCents.nullable(),
+        bannedCustomers: z.number().int().nonnegative().nullable(),
+      })
+      .strict(),
+    attention: z
+      .object({
+        status: z.enum(['AVAILABLE', 'UNAVAILABLE']),
+        actionableCount: z.number().int().nonnegative().nullable(),
+        hasMore: z.boolean().nullable(),
+      })
+      .strict(),
+    freshness: z
+      .object({
+        status: z.enum(['AVAILABLE', 'UNAVAILABLE']),
+        quality: dataQuality,
+        devices: z
+          .array(
+            z.object({ freshness: z.enum(['CURRENT', 'RECENT', 'STALE', 'UNKNOWN']) }).strict(),
+          )
+          .max(20),
+      })
+      .strict(),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (value.attention.status === 'UNAVAILABLE' && value.attention.actionableCount !== null)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['attention', 'actionableCount'],
+        message: 'Unavailable attention cannot carry a count.',
+      });
+    if (value.cash.status === 'UNAVAILABLE' && value.cash.expectedCents !== null)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['cash', 'expectedCents'],
+        message: 'Unavailable Cash cannot carry an expected value.',
+      });
+    if (
+      value.sales.status === 'UNAVAILABLE' &&
+      (value.sales.grossSalesCents !== null || value.sales.transactionCount !== null)
+    )
+      ctx.addIssue({
+        code: 'custom',
+        path: ['sales'],
+        message: 'Unavailable Sales cannot carry totals.',
+      });
+  });
+export type OwnerHomeSummary = z.infer<typeof ownerHomeSummarySchema>;

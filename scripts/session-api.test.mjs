@@ -2,12 +2,21 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { localSupabaseEnvironment, requireLocalUrl } from './local-supabase-env.mjs';
+import { isResumeRpc, withCurrentClosingAttempt } from './resume-shop-trading.mjs';
 
 const local = localSupabaseEnvironment();
 const url = requireLocalUrl(local.API_URL);
 const anonKey = local.ANON_KEY;
 const serviceKey = local.SERVICE_ROLE_KEY;
 assert.ok(anonKey && serviceKey, 'local Supabase keys are required');
+const sql = (statement) =>
+  execFileSync(
+    'psql',
+    [local.DB_URL, '-X', '-A', '-t', '-q', '-v', 'ON_ERROR_STOP=1', '-c', statement],
+    {
+      encoding: 'utf8',
+    },
+  ).trim();
 
 async function request(path, { token = anonKey, method = 'GET', body, service = false } = {}) {
   const key = service ? serviceKey : anonKey;
@@ -46,6 +55,7 @@ async function createUser(email, password) {
   return body.id;
 }
 async function rpc(token, name, args) {
+  if (isResumeRpc(name)) args = withCurrentClosingAttempt(args, sql);
   return request(`/rest/v1/rpc/${name}`, { token, method: 'POST', body: args });
 }
 
@@ -233,7 +243,27 @@ assert.ok(directMutation.response.status >= 400, 'direct session mutation is den
 for (const [name, args] of [
   ['activate_shop_session', { p_session_id: sessionId }],
   ['begin_shop_closing', { p_session_id: sessionId }],
-  ['resume_shop_trading', { p_session_id: sessionId }],
+]) {
+  const { response, body } = await rpc(workerToken, name, args);
+  assert.equal(response.status, 200, `${name} failed: ${JSON.stringify(body)}`);
+}
+const workerResume = await rpc(workerToken, 'resume_shop_trading', { p_session_id: sessionId });
+assert.equal(workerResume.response.status, 403, 'same-shop Worker cannot resume a legacy session');
+assert.equal(workerResume.body.message, 'not_authorized');
+assert.deepEqual(
+  (await request(`/rest/v1/shop_sessions?id=eq.${sessionId}&select=state`, { token: ownerToken }))
+    .body,
+  [{ state: 'closing' }],
+  'denied Worker resume leaves the session CLOSING',
+);
+assert.equal(
+  sql(`select count(*) from public.shop_session_state_history where session_id='${sessionId}'`),
+  '3',
+  'denied Worker resume writes no state history',
+);
+const ownerResume = await rpc(ownerToken, 'resume_shop_trading', { p_session_id: sessionId });
+assert.equal(ownerResume.response.status, 200, 'same-shop Owner resumes the legacy session');
+for (const [name, args] of [
   ['begin_shop_closing', { p_session_id: sessionId }],
   ['close_shop_session', { p_session_id: sessionId }],
 ]) {
@@ -347,10 +377,46 @@ assert.equal(revokedOwnerTransition.response.status, 403);
 assert.equal(revokedOwnerTransition.body.code, '42501');
 assert.equal(revokedOwnerTransition.body.message, 'not_authorized');
 
+for (const name of ['activate_shop_session', 'begin_shop_closing']) {
+  const prepared = await rpc(outsiderToken, name, { p_session_id: outsiderSessionId });
+  assert.equal(
+    prepared.response.status,
+    200,
+    `could not prepare wrong-shop resume fixture (${name})`,
+  );
+}
+const foreignHistoryBeforeDenial = sql(
+  `select count(*) from public.shop_session_state_history where session_id='${outsiderSessionId}'`,
+);
+const deniedForeignOwnerResume = await rpc(ownerToken, 'resume_shop_trading', {
+  p_session_id: outsiderSessionId,
+});
+assert.ok(deniedForeignOwnerResume.response.status >= 400, 'Owner from another shop cannot resume');
+// Either frozen denial is acceptable here: the wrapper preserves the existing
+// anti-enumeration boundary between foreign-shop and unknown session IDs.
+assert.match(deniedForeignOwnerResume.body.message, /not_authorized|session_not_found/);
+assert.equal(
+  sql(`select state from public.shop_sessions where id='${outsiderSessionId}'`),
+  'closing',
+  'wrong-shop Owner denial leaves the session unchanged',
+);
+assert.equal(
+  sql(
+    `select count(*) from public.shop_session_state_history where session_id='${outsiderSessionId}'`,
+  ),
+  foreignHistoryBeforeDenial,
+  'wrong-shop Owner denial writes no state history',
+);
+assert.equal(
+  sql(
+    `select count(*) from public.shop_session_state_history where session_id='${outsiderSessionId}'`,
+  ),
+  '3',
+  'wrong-shop Owner denial writes no history',
+);
+
 // The session ordinal counter is transactional. A rolled-back open leaves no
 // committed session, and the tentative ordinal may be assigned to the next one.
-await rpc(outsiderToken, 'activate_shop_session', { p_session_id: outsiderSessionId });
-await rpc(outsiderToken, 'begin_shop_closing', { p_session_id: outsiderSessionId });
 await rpc(outsiderToken, 'close_shop_session', { p_session_id: outsiderSessionId });
 const rolledBackSessionId = randomUUID();
 const tentativeOrdinal = Number(

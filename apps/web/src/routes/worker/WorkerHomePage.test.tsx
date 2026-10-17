@@ -162,7 +162,7 @@ describe('Worker operational Home', () => {
     });
     renderWorkerHome();
     expect(await screen.findByRole('heading', { name: 'Your saved items' })).toBeInTheDocument();
-    expect(screen.getByText('Sale')).toBeInTheDocument();
+    expect(await screen.findByText('Sale')).toBeInTheDocument();
     expect(screen.getByText('R12.00')).toBeInTheDocument();
     expect(screen.getByText('Saved. Waiting to send.')).toBeInTheDocument();
   });

@@ -1935,6 +1935,130 @@ export type Database = {
           },
         ]
       }
+      owner_cash_variance_review_commands: {
+        Row: {
+          code: string
+          current_state: Json
+          outcome: string
+          recorded_at: string
+          request_hash: string
+          resulting_revision: number | null
+          review_command_id: string
+          shop_id: string
+        }
+        Insert: {
+          code: string
+          current_state: Json
+          outcome: string
+          recorded_at?: string
+          request_hash: string
+          resulting_revision?: number | null
+          review_command_id: string
+          shop_id: string
+        }
+        Update: {
+          code?: string
+          current_state?: Json
+          outcome?: string
+          recorded_at?: string
+          request_hash?: string
+          resulting_revision?: number | null
+          review_command_id?: string
+          shop_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "owner_cash_variance_review_commands_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "closing_regime_rollout_status"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "owner_cash_variance_review_commands_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      owner_cash_variance_reviews: {
+        Row: {
+          actor_membership_id: string
+          actor_role: Database["public"]["Enums"]["shop_role"]
+          actor_user_id: string
+          cash_count_id: string
+          closing_attempt_seq: number
+          disposition: string
+          note: string | null
+          recorded_at: string
+          request_hash: string
+          review_command_id: string
+          revision: number
+          shop_id: string
+          shop_session_id: string
+          supersedes_revision: number | null
+        }
+        Insert: {
+          actor_membership_id: string
+          actor_role?: Database["public"]["Enums"]["shop_role"]
+          actor_user_id: string
+          cash_count_id: string
+          closing_attempt_seq: number
+          disposition: string
+          note?: string | null
+          recorded_at?: string
+          request_hash: string
+          review_command_id: string
+          revision: number
+          shop_id: string
+          shop_session_id: string
+          supersedes_revision?: number | null
+        }
+        Update: {
+          actor_membership_id?: string
+          actor_role?: Database["public"]["Enums"]["shop_role"]
+          actor_user_id?: string
+          cash_count_id?: string
+          closing_attempt_seq?: number
+          disposition?: string
+          note?: string | null
+          recorded_at?: string
+          request_hash?: string
+          review_command_id?: string
+          revision?: number
+          shop_id?: string
+          shop_session_id?: string
+          supersedes_revision?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "owner_cash_variance_reviews_actor_membership_id_shop_id_ac_fkey"
+            columns: ["actor_membership_id", "shop_id", "actor_user_id"]
+            isOneToOne: false
+            referencedRelation: "shop_memberships"
+            referencedColumns: ["id", "shop_id", "user_id"]
+          },
+          {
+            foreignKeyName: "owner_cash_variance_reviews_shop_id_cash_count_id_shop_ses_fkey"
+            columns: [
+              "shop_id",
+              "cash_count_id",
+              "shop_session_id",
+              "closing_attempt_seq",
+            ]
+            isOneToOne: false
+            referencedRelation: "cash_counts"
+            referencedColumns: [
+              "shop_id",
+              "id",
+              "shop_session_id",
+              "closing_attempt_seq",
+            ]
+          },
+        ]
+      }
       product_prices: {
         Row: {
           created_at: string
@@ -2324,6 +2448,7 @@ export type Database = {
       receipt_excess_attention: {
         Row: {
           actor_user_id: string
+          id: string
           operation_id: string
           product_id: string
           purchase_id: string
@@ -2336,6 +2461,7 @@ export type Database = {
         }
         Insert: {
           actor_user_id: string
+          id?: string
           operation_id: string
           product_id: string
           purchase_id: string
@@ -2348,6 +2474,7 @@ export type Database = {
         }
         Update: {
           actor_user_id?: string
+          id?: string
           operation_id?: string
           product_id?: string
           purchase_id?: string
@@ -4040,6 +4167,60 @@ export type Database = {
         }
         Relationships: []
       }
+      worker_sync_checkin_heads: {
+        Row: {
+          actor_user_id: string
+          app_version: string
+          check_in_id: string
+          device_id: string
+          device_label: string
+          membership_id: string
+          observed_at: string
+          pass_seq: number
+          pending_count: number
+          shop_id: string
+        }
+        Insert: {
+          actor_user_id: string
+          app_version: string
+          check_in_id: string
+          device_id: string
+          device_label: string
+          membership_id: string
+          observed_at: string
+          pass_seq: number
+          pending_count: number
+          shop_id: string
+        }
+        Update: {
+          actor_user_id?: string
+          app_version?: string
+          check_in_id?: string
+          device_id?: string
+          device_label?: string
+          membership_id?: string
+          observed_at?: string
+          pass_seq?: number
+          pending_count?: number
+          shop_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "worker_sync_checkin_heads_membership_id_shop_id_actor_user_fkey"
+            columns: ["membership_id", "shop_id", "actor_user_id"]
+            isOneToOne: false
+            referencedRelation: "shop_memberships"
+            referencedColumns: ["id", "shop_id", "user_id"]
+          },
+          {
+            foreignKeyName: "worker_sync_checkin_heads_shop_id_device_id_fkey"
+            columns: ["shop_id", "device_id"]
+            isOneToOne: true
+            referencedRelation: "devices"
+            referencedColumns: ["shop_id", "id"]
+          },
+        ]
+      }
     }
     Views: {
       bank_deposit_view: {
@@ -5189,6 +5370,10 @@ export type Database = {
         Args: { p_operation_id: string; p_shop_id: string }
         Returns: Json
       }
+      get_cash_variance_review_state: {
+        Args: { p_cash_count_id: string; p_shop_id: string }
+        Returns: Json
+      }
       get_cash_visibility_state: {
         Args: { p_session_id: string; p_shop_id: string }
         Returns: Json
@@ -5289,6 +5474,32 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      owner_activity_page: {
+        Args: { p_cursor?: Json; p_limit?: number; p_shop_id: string }
+        Returns: Json
+      }
+      owner_attention_page: {
+        Args: { p_cursor?: Json; p_limit?: number; p_shop_id: string }
+        Returns: Json
+      }
+      owner_cash_summary: { Args: { p_shop_id: string }; Returns: Json }
+      owner_cash_variance_subject: {
+        Args: { p_cash_count_id: string; p_shop_id: string }
+        Returns: Json
+      }
+      owner_closing_context: {
+        Args: { p_session_id: string; p_shop_id: string }
+        Returns: Json
+      }
+      owner_credit_summary: { Args: { p_shop_id: string }; Returns: Json }
+      owner_freshness_summary: { Args: { p_shop_id: string }; Returns: Json }
+      owner_home_summary: { Args: { p_shop_id: string }; Returns: Json }
+      owner_sales_summary: {
+        Args: { p_shop_id: string; p_window?: string }
+        Returns: Json
+      }
+      owner_session_windows: { Args: { p_shop_id: string }; Returns: Json }
+      owner_stock_summary: { Args: { p_shop_id: string }; Returns: Json }
       purchase_receive: { Args: { p_envelope: Json }; Returns: Json }
       purchase_record: { Args: { p_envelope: Json }; Returns: Json }
       purchase_record_emergency: { Args: { p_envelope: Json }; Returns: Json }
@@ -5384,7 +5595,7 @@ export type Database = {
         Returns: Json
       }
       resume_shop_trading: {
-        Args: { p_session_id: string }
+        Args: { p_expected_closing_attempt_seq: number; p_session_id: string }
         Returns: {
           business_date: string
           closed_at: string | null
@@ -5407,6 +5618,19 @@ export type Database = {
       }
       reveal_customer_id_number: {
         Args: { p_context: string; p_customer_id: string; p_shop_id: string }
+        Returns: Json
+      }
+      review_cash_variance: {
+        Args: {
+          p_cash_count_id: string
+          p_closing_attempt_seq: number
+          p_disposition: string
+          p_expected_revision: number
+          p_note: string
+          p_review_command_id: string
+          p_session_id: string
+          p_shop_id: string
+        }
         Returns: Json
       }
       revise_customer: {
@@ -5526,6 +5750,18 @@ export type Database = {
       }
       stock_count_submit: { Args: { p_envelope: Json }; Returns: Json }
       stock_reconciliation_decide: { Args: { p_envelope: Json }; Returns: Json }
+      worker_sync_check_in: {
+        Args: {
+          p_app_version: string
+          p_check_in_id: string
+          p_device_id: string
+          p_device_label: string
+          p_pass_seq: number
+          p_pending_count: number
+          p_shop_id: string
+        }
+        Returns: Json
+      }
       worker_sync_snapshot: {
         Args: {
           p_relevant_operation_ids?: string[]

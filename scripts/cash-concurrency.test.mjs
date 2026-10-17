@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { localSupabaseEnvironment, requireLocalUrl } from './local-supabase-env.mjs';
+import { isResumeRpc, withCurrentClosingAttempt } from './resume-shop-trading.mjs';
 
 const env = localSupabaseEnvironment();
 const apiUrl = requireLocalUrl(env.API_URL);
@@ -30,8 +31,10 @@ async function request(path, { token = anonKey, key = anonKey, method = 'GET', b
 }
 const admin = (path, method = 'GET', body) =>
   request(path, { method, body, key: serviceKey, token: serviceKey });
-const rpc = (token, name, args) =>
-  request(`/rest/v1/rpc/${name}`, { token, method: 'POST', body: args });
+const rpc = async (token, name, args) => {
+  if (isResumeRpc(name)) args = withCurrentClosingAttempt(args, dbScalar);
+  return request(`/rest/v1/rpc/${name}`, { token, method: 'POST', body: args });
+};
 const trustedRpc = async (name, args) => {
   const response = await request(`/rest/v1/rpc/${name}`, {
     token: serviceKey,
@@ -385,6 +388,28 @@ function startAdvisoryController() {
   child.stdout.on('data', (chunk) => (output += chunk));
   child.stderr.on('data', (chunk) => (errors += chunk));
   child.stdin.write("select pg_advisory_lock(82183201,1); select 'CASH_HOLD_READY';\n");
+  return {
+    child,
+    output: () => output,
+    errors: () => errors,
+    send: (sql) => child.stdin.write(`${sql}\n`),
+    close: () => {
+      child.stdin.end();
+      child.kill('SIGTERM');
+    },
+  };
+}
+function startShopRowBlocker(shopId) {
+  const child = spawn('psql', [dbUrl.href, '-X', '-A', '-t', '-q', '-v', 'ON_ERROR_STOP=1'], {
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  let output = '';
+  let errors = '';
+  child.stdout.setEncoding('utf8').on('data', (chunk) => (output += chunk));
+  child.stderr.setEncoding('utf8').on('data', (chunk) => (errors += chunk));
+  child.stdin.write(
+    `begin; select id from public.shops where id='${shopId}' for update; select 'REVIEW_SHOP_LOCK_HELD';\n`,
+  );
   return {
     child,
     output: () => output,
@@ -804,6 +829,7 @@ for (let i = 0; i < repetitions; i += 1) {
   const f = await fixture(`count-first-resume-${i}`);
   await call(owner.token, 'begin_shop_closing', { p_session_id: f.sessionId });
   const op = countEnvelope(f);
+  op.payload.countedCents = '95000';
   const raced = await heldOperationFirst(f, 'count', op, 'resume_shop_trading', {
     p_session_id: f.sessionId,
   });
@@ -821,6 +847,36 @@ for (let i = 0; i < repetitions; i += 1) {
   );
   assert.match(blockedClose.body.message, /close_blocked/);
   await call(owner.token, 'resume_shop_trading', { p_session_id: f.sessionId });
+  const staleSubject = dbScalar(
+    `select closing_attempt_seq||':'||variance_cents from public.cash_counts where shop_id='${f.shopId}' and id='${op.payload.countId}'`,
+  ).split(':');
+  assert.notEqual(
+    staleSubject[1],
+    '0',
+    'stale-attempt fixture has a canonical non-zero discrepancy',
+  );
+  const staleReview = await call(owner.token, 'review_cash_variance', {
+    p_shop_id: f.shopId,
+    p_session_id: f.sessionId,
+    p_closing_attempt_seq: Number(staleSubject[0]),
+    p_cash_count_id: op.payload.countId,
+    p_disposition: 'REVIEWED',
+    p_note: null,
+    p_expected_revision: 0,
+    p_review_command_id: randomUUID(),
+  });
+  assert.deepEqual(
+    [staleReview.outcome, staleReview.code],
+    ['ACCEPTED', 'accepted'],
+    'a non-zero count from a resumed/aborted attempt stays reviewable so its discrepancy can close',
+  );
+  assert.equal(
+    dbScalar(
+      `select count(*) from public.owner_cash_variance_reviews where shop_id='${f.shopId}' and cash_count_id='${op.payload.countId}' and disposition='REVIEWED'`,
+    ),
+    '1',
+    'aborted-attempt discrepancy closes on its Owner REVIEWED disposition',
+  );
   coverage.push([
     'count → resume',
     'count first',
@@ -1506,6 +1562,194 @@ for (const writer of ['sale', 'mixed_sale', 'expense', 'deposit']) {
 
 assert.equal(coverage.length, 50);
 assert.ok(coverage.every((row) => row[2] === true || row[2] === false));
+
+// Two authenticated Owner RPCs compete for the same canonical discrepancy.
+// A local insert trigger deliberately holds the winner after it owns the
+// subject advisory lock, so the second independent API transaction is proven
+// waiting on that exact lock before the winner is released.
+{
+  const f = await fixture('sprint12-review-race');
+  await call(owner.token, 'begin_shop_closing', { p_session_id: f.sessionId });
+  const countOperation = envelope(f, 'cash.count', {
+    countId: randomUUID(),
+    countedCents: '95000',
+  });
+  const acceptedCount = await call(worker.token, 'cash_count', { p_envelope: countOperation });
+  assert.deepEqual([acceptedCount.state, acceptedCount.code], ['accepted', 'cash_counted']);
+  const attempt = Number(
+    dbScalar(
+      `select closing_attempt_seq from public.cash_counts where shop_id='${f.shopId}' and id='${countOperation.payload.countId}'`,
+    ),
+  );
+  const accountingBefore = dbScalar(`select jsonb_build_object(
+    'count',(select to_jsonb(c) from public.cash_counts c where c.shop_id='${f.shopId}' and c.id='${countOperation.payload.countId}'),
+    'movements',(select count(*) from public.cash_movements where shop_id='${f.shopId}'),
+    'deposits',(select count(*) from public.bank_deposits where shop_id='${f.shopId}'),
+    'closes',(select count(*) from public.shop_session_closes where shop_id='${f.shopId}')
+  )::text`);
+  dbScalar(`create function public.sprint12_review_race_delay() returns trigger language plpgsql set search_path='' as $body$
+    begin if new.shop_id='${f.shopId}'::uuid then perform pg_sleep(2); end if; return new; end
+  $body$;
+  create trigger sprint12_review_race_delay before insert on public.owner_cash_variance_reviews
+  for each row when (new.shop_id='${f.shopId}'::uuid) execute function public.sprint12_review_race_delay()`);
+  const subject = {
+    p_shop_id: f.shopId,
+    p_session_id: f.sessionId,
+    p_closing_attempt_seq: attempt,
+    p_cash_count_id: countOperation.payload.countId,
+    p_disposition: 'REVIEWED',
+    p_note: null,
+    p_expected_revision: 0,
+  };
+  const firstPromise = rpc(owner.token, 'review_cash_variance', {
+    ...subject,
+    p_review_command_id: randomUUID(),
+  });
+  try {
+    await waitFor(
+      () =>
+        dbScalar(
+          `select count(*) from pg_stat_activity where query ilike '%review_cash_variance%' and wait_event='PgSleep'`,
+        ) !== '0',
+      'first Owner review reaches the held insert trigger',
+    );
+    const secondPromise = rpc(owner.token, 'review_cash_variance', {
+      ...subject,
+      p_review_command_id: randomUUID(),
+    });
+    await waitForDbWait(
+      'review_cash_variance',
+      'advisory',
+      'second Owner review waits on canonical subject lock',
+    );
+    const [firstResponse, secondResponse] = await Promise.all([firstPromise, secondPromise]);
+    assert.equal(firstResponse.response.status, 200, JSON.stringify(firstResponse.body));
+    assert.equal(secondResponse.response.status, 200, JSON.stringify(secondResponse.body));
+    const firstResult = value(firstResponse.body);
+    const secondResult = value(secondResponse.body);
+    assert.deepEqual(
+      [firstResult.outcome, secondResult.outcome].sort(),
+      ['ACCEPTED', 'REJECTED'],
+      'exactly one competing Owner review commits',
+    );
+    const loser = firstResult.code === 'disposition_stale' ? firstResult : secondResult;
+    assert.equal(loser.code, 'disposition_stale', 'losing Owner receives canonical stale result');
+  } finally {
+    dbScalar(
+      'drop trigger if exists sprint12_review_race_delay on public.owner_cash_variance_reviews; drop function if exists public.sprint12_review_race_delay()',
+    );
+  }
+  assert.equal(
+    dbScalar(
+      `select count(*) from public.owner_cash_variance_reviews where shop_id='${f.shopId}' and cash_count_id='${countOperation.payload.countId}'`,
+    ),
+    '1',
+  );
+  assert.equal(
+    dbScalar(
+      `select count(*) from public.owner_cash_variance_reviews where shop_id='${f.shopId}' and cash_count_id='${countOperation.payload.countId}' and disposition='REVIEWED'`,
+    ),
+    '1',
+  );
+  assert.equal(
+    dbScalar(`select jsonb_build_object(
+      'count',(select to_jsonb(c) from public.cash_counts c where c.shop_id='${f.shopId}' and c.id='${countOperation.payload.countId}'),
+      'movements',(select count(*) from public.cash_movements where shop_id='${f.shopId}'),
+      'deposits',(select count(*) from public.bank_deposits where shop_id='${f.shopId}'),
+      'closes',(select count(*) from public.shop_session_closes where shop_id='${f.shopId}')
+    )::text`),
+    accountingBefore,
+    'review race changes no canonical accounting facts',
+  );
+  cashWriterCoverage.push(
+    'two independent Owner review transactions: one current disposition, one stale result, accounting unchanged',
+  );
+}
+
+// CR-01b: the initial Owner lookup is an unlocked snapshot. Force the review
+// to block on its shop KEY SHARE lock after that check, revoke the membership,
+// then release it. Only the locked membership re-check can deny this call.
+{
+  const f = await fixture('sprint12-review-revocation-race');
+  await call(owner.token, 'begin_shop_closing', { p_session_id: f.sessionId });
+  const countOperation = countEnvelope(f, undefined);
+  countOperation.payload.countedCents = '95000';
+  const acceptedCount = await call(worker.token, 'cash_count', { p_envelope: countOperation });
+  assert.deepEqual([acceptedCount.state, acceptedCount.code], ['accepted', 'cash_counted']);
+  const attempt = Number(
+    dbScalar(
+      `select closing_attempt_seq from public.cash_counts where shop_id='${f.shopId}' and id='${countOperation.payload.countId}'`,
+    ),
+  );
+  const accountingBefore = dbScalar(`select jsonb_build_object(
+    'count',(select to_jsonb(c) from public.cash_counts c where c.shop_id='${f.shopId}' and c.id='${countOperation.payload.countId}'),
+    'movements',(select count(*) from public.cash_movements where shop_id='${f.shopId}'),
+    'deposits',(select count(*) from public.bank_deposits where shop_id='${f.shopId}'),
+    'closes',(select count(*) from public.shop_session_closes where shop_id='${f.shopId}')
+  )::text`);
+  const commandId = randomUUID();
+  const blocker = startShopRowBlocker(f.shopId);
+  try {
+    await waitFor(() => blocker.output().includes('REVIEW_SHOP_LOCK_HELD'), 'shop row lock held');
+    const reviewPromise = rpc(owner.token, 'review_cash_variance', {
+      p_shop_id: f.shopId,
+      p_session_id: f.sessionId,
+      p_closing_attempt_seq: attempt,
+      p_cash_count_id: countOperation.payload.countId,
+      p_disposition: 'REVIEWED',
+      p_note: null,
+      p_expected_revision: 0,
+      p_review_command_id: commandId,
+    });
+    await waitForDbWait(
+      'review_cash_variance',
+      'lock',
+      'review passes snapshot Owner check and blocks before locked re-check',
+    );
+    const revoked = await admin(`/rest/v1/shop_memberships?id=eq.${f.ownerMembershipId}`, 'PATCH', {
+      revoked_at: new Date().toISOString(),
+    });
+    assert.equal(revoked.response.status, 200, JSON.stringify(revoked.body));
+    blocker.send("commit; select 'REVIEW_SHOP_LOCK_RELEASED';");
+    await waitFor(
+      () => blocker.output().includes('REVIEW_SHOP_LOCK_RELEASED'),
+      'shop row lock released',
+    );
+    const deniedReview = await reviewPromise;
+    assert.equal(deniedReview.response.status, 403, JSON.stringify(deniedReview.body));
+    assert.equal(deniedReview.body.message, 'not_authorized');
+  } finally {
+    blocker.close();
+  }
+  assert.equal(
+    dbScalar(
+      `select count(*) from public.owner_cash_variance_reviews where shop_id='${f.shopId}' and cash_count_id='${countOperation.payload.countId}'`,
+    ),
+    '0',
+    'revoked between checks Owner creates no review row',
+  );
+  assert.equal(
+    dbScalar(
+      `select count(*) from public.owner_cash_variance_review_commands where shop_id='${f.shopId}' and review_command_id='${commandId}'`,
+    ),
+    '0',
+    'revoked between checks Owner creates no command result',
+  );
+  assert.equal(
+    dbScalar(`select jsonb_build_object(
+      'count',(select to_jsonb(c) from public.cash_counts c where c.shop_id='${f.shopId}' and c.id='${countOperation.payload.countId}'),
+      'movements',(select count(*) from public.cash_movements where shop_id='${f.shopId}'),
+      'deposits',(select count(*) from public.bank_deposits where shop_id='${f.shopId}'),
+      'closes',(select count(*) from public.shop_session_closes where shop_id='${f.shopId}')
+    )::text`),
+    accountingBefore,
+    'revocation race leaves canonical accounting unchanged',
+  );
+  cashWriterCoverage.push(
+    'CR-01b Owner revocation between snapshot and locked check is denied without side effects',
+  );
+}
+
 console.log(
   `Cash writer serialization passed: ${cashWriterCoverage.length} deterministic scenarios.`,
 );

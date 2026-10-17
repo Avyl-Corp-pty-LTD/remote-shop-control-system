@@ -288,7 +288,7 @@ set local role authenticated;
 select pg_temp.act(pg_temp.uid('a1000000',1));
 select is(public.expense_record(pg_temp.env(pg_temp.uid('a6000000',7),'expense.record',1,pg_temp.uid('a1000000',1),pg_temp.uid('a3000000',1),5,pg_temp.uid('a2000000',1),pg_temp.expense(7,'utilities','Generator fuel','non_till')))->>'code','expense_recorded','Owner online expense v1 keeps its CLOSING acceptance');
 select pg_temp.act(pg_temp.uid('a1000000',1));
-select lives_ok($$select public.resume_shop_trading(pg_temp.uid('a2000000',1))$$,'session resumes ACTIVE');
+select lives_ok($$select public.resume_shop_trading(pg_temp.uid('a2000000',1),(select max(seq) from public.shop_session_state_history where session_id=pg_temp.uid('a2000000',1) and to_state='closing'))$$,'session resumes ACTIVE');
 reset role;
 
 -- ---------------------------------------------------------------------------

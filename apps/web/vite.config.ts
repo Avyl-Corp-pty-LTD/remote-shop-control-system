@@ -1,8 +1,13 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import { readFileSync } from 'node:fs';
+
+const appVersion = (JSON.parse(readFileSync('package.json', 'utf8')) as { version: string })
+  .version;
 
 export default defineConfig({
+  define: { __AVYL_APP_VERSION__: JSON.stringify(appVersion) },
   build: { outDir: process.env.VITE_AVYL_E2E === 'true' ? 'dist-e2e' : 'dist' },
   plugins: [
     react(),

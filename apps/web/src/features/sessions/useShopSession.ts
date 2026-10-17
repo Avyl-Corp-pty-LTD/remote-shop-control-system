@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAccess } from '../../auth/useAccess';
 import { localDatabase, type SessionProjection } from '../../data/local/database';
 import { getSupabaseClient } from '../../data/remote/client';
+import { useOwnerOnlineGuard } from '../owner/assert-owner-online';
 
 const RPC_BY_ACTION = {
   open: 'open_shop_session',
@@ -12,6 +13,15 @@ const RPC_BY_ACTION = {
   close: 'close_shop_session',
 } as const;
 export type SessionAction = keyof typeof RPC_BY_ACTION;
+type NonResumeSessionAction = Exclude<SessionAction, 'resume'>;
+type SessionRun = {
+  (action: 'resume', sessionId: string, expectedClosingAttemptSeq: number): void;
+  (action: NonResumeSessionAction, sessionId?: string): void;
+};
+type SessionRunAsync = {
+  (action: 'resume', sessionId: string, expectedClosingAttemptSeq: number): Promise<unknown>;
+  (action: NonResumeSessionAction, sessionId?: string): Promise<unknown>;
+};
 
 export function useShopSession(options: { readonly includeClosed?: boolean } = {}) {
   const includeClosed = options.includeClosed ?? false;
@@ -20,6 +30,7 @@ export function useShopSession(options: { readonly includeClosed?: boolean } = {
   const queryClient = useQueryClient();
   const [offlineProjection, setOfflineProjection] = useState<SessionProjection | null>(null);
   const isOnline = capabilities.canSync;
+  const assertOnline = useOwnerOnlineGuard();
   const shopId = capabilities.canViewOperationalProjection ? (account?.shopId ?? null) : null;
   const role = capabilities.canViewOperationalProjection ? (account?.role ?? null) : null;
 
@@ -93,9 +104,20 @@ export function useShopSession(options: { readonly includeClosed?: boolean } = {
     },
   });
   const transition = useMutation({
-    mutationFn: async (action: SessionAction) => {
+    networkMode: 'always',
+    retry: false,
+    mutationFn: async ({
+      action,
+      sessionId,
+      expectedClosingAttemptSeq,
+    }: {
+      action: SessionAction;
+      sessionId?: string;
+      expectedClosingAttemptSeq?: number;
+    }) => {
+      assertOnline();
       if (!capabilities.canSync || clientState.kind !== 'ready' || !shopId)
-        throw new Error('Reconnect before changing the session.');
+        throw new Error('owner_offline');
       if (action === 'open') {
         const { data, error } = await clientState.client.rpc('open_shop_session', {
           p_session_id: crypto.randomUUID(),
@@ -104,12 +126,18 @@ export function useShopSession(options: { readonly includeClosed?: boolean } = {
         if (error) throw error;
         return data;
       }
-      if (!sessionQuery.data) throw new Error('No current session is available.');
+      const targetSessionId = sessionId ?? sessionQuery.data?.id;
+      if (!targetSessionId) throw new Error('No current session is available.');
       const name = RPC_BY_ACTION[action];
       const args =
         action === 'begin_closing'
-          ? { p_session_id: sessionQuery.data.id, p_blind_contract: 3 }
-          : { p_session_id: sessionQuery.data.id };
+          ? { p_session_id: targetSessionId, p_blind_contract: 3 }
+          : action === 'resume'
+            ? {
+                p_session_id: targetSessionId,
+                p_expected_closing_attempt_seq: expectedClosingAttemptSeq,
+              }
+            : { p_session_id: targetSessionId };
       const { data, error } = await clientState.client.rpc(name, args);
       if (error) throw error;
       return data;
@@ -121,7 +149,10 @@ export function useShopSession(options: { readonly includeClosed?: boolean } = {
   const errorMessage = useMemo(() => {
     if (!transition.error) return null;
     const message = transition.error.message;
+    if (message.includes('owner_offline')) return 'Connect to make this change.';
     if (message.includes('Reconnect before changing the session.')) return message;
+    if (message.includes('attempt_stale'))
+      return 'A new closing attempt started. Review it before resuming.';
     if (message.includes('session_already_open'))
       return 'A session is already open. Refresh to see its state.';
     if (message.includes('illegal_transition'))
@@ -130,6 +161,22 @@ export function useShopSession(options: { readonly includeClosed?: boolean } = {
     if (message.includes('not_authorized')) return 'Shop access is no longer active.';
     return 'The session could not be updated. Check your connection and try again.';
   }, [transition.error]);
+  const run = ((action: SessionAction, sessionId?: string, expectedClosingAttemptSeq?: number) =>
+    transition.mutate({
+      action,
+      ...(sessionId === undefined ? {} : { sessionId }),
+      ...(expectedClosingAttemptSeq === undefined ? {} : { expectedClosingAttemptSeq }),
+    })) as SessionRun;
+  const runAsync = ((
+    action: SessionAction,
+    sessionId?: string,
+    expectedClosingAttemptSeq?: number,
+  ) =>
+    transition.mutateAsync({
+      action,
+      ...(sessionId === undefined ? {} : { sessionId }),
+      ...(expectedClosingAttemptSeq === undefined ? {} : { expectedClosingAttemptSeq }),
+    })) as SessionRunAsync;
   return {
     role,
     isOnline,
@@ -144,7 +191,8 @@ export function useShopSession(options: { readonly includeClosed?: boolean } = {
     history: historyQuery.data ?? [],
     loading: sessionQuery.isLoading,
     error: errorMessage,
-    run: transition.mutate,
+    run,
+    runAsync,
     busy: transition.isPending,
   };
 }

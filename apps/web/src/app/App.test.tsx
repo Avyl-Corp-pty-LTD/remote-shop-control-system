@@ -181,7 +181,7 @@ describe('authentication and access routes', () => {
       membership: { id: 'm1', shopId: 's1', shopName: 'Test Shop', role: 'owner', revokedAt: null },
     };
     const owner = renderAt('/owner');
-    expect(await screen.findByRole('heading', { name: 'Owner home' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Shop overview' })).toBeInTheDocument();
     owner.unmount();
 
     mocks.access = {
@@ -196,7 +196,7 @@ describe('authentication and access routes', () => {
     };
     renderAt('/owner');
     expect(await screen.findByRole('heading', { name: 'Today at Test Shop' })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Owner home' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Shop overview' })).not.toBeInTheDocument();
   });
 
   it('selects the prior verified shell offline and blocks fresh offline sign-in', async () => {

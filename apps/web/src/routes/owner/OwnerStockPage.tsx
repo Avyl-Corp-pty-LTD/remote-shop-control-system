@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { InventoryRecoveryPanel } from './InventoryRecoveryPanel';
 import { OwnerStockReconciliation } from './OwnerStockReconciliation';
 import { useAccess } from '../../auth/useAccess';
 import { getSupabaseClient } from '../../data/remote/client';
+import { invalidateOwnerModules } from '../../data/remote/owner-dashboard';
+import { useOwnerOnlineGuard } from '../../features/owner/assert-owner-online';
 import {
   loadEmergencyCostAttention,
   loadExcessAttention,
@@ -20,8 +23,12 @@ import {
 
 type CostAttention = Awaited<ReturnType<typeof loadEmergencyCostAttention>>;
 
-export default function OwnerStockPage() {
-  const { account } = useAccess();
+export default function OwnerStockPage({
+  showTitle = true,
+}: { readonly showTitle?: boolean } = {}) {
+  const { account, capabilities } = useAccess();
+  const assertOnline = useOwnerOnlineGuard();
+  const queryClient = useQueryClient();
   const [rows, setRows] = useState<StockProductRow[] | null>(null);
   const [excess, setExcess] = useState<ExcessAttentionPage | null>(null);
   const [excessItems, setExcessItems] = useState<ExcessAttentionPage['items']>([]);
@@ -29,6 +36,12 @@ export default function OwnerStockPage() {
   const [thresholds, setThresholds] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+
+  async function reloadProducts() {
+    const state = getSupabaseClient();
+    if (!account || state.kind !== 'ready') throw new Error('Stock is unavailable.');
+    setRows(await loadStockProducts(state.client, account.shopId));
+  }
 
   useEffect(() => {
     const state = getSupabaseClient();
@@ -55,15 +68,29 @@ export default function OwnerStockPage() {
     if (!account || state.kind !== 'ready') return;
     const text = clear ? null : (thresholds[row.productId] ?? '');
     try {
+      assertOnline();
       const outcome = await setLowStockThreshold(state.client, account.shopId, row.productId, text);
-      // Reload from the server so the row shows the saved or cleared threshold, not the typed value.
-      setRows(await loadStockProducts(state.client, account.shopId));
+      if (outcome.code === 'unchanged') {
+        setNotice('No change was needed.');
+        return;
+      }
+      setNotice(`${row.name}: threshold saved.`);
+      void invalidateOwnerModules(queryClient, account.shopId, account.authGeneration, [
+        'stock',
+        'attention',
+        'home',
+        'activity',
+      ]).catch(() => undefined);
+      try {
+        await reloadProducts();
+      } catch {
+        setNotice("Threshold saved, but the stock list couldn't refresh.");
+      }
+    } catch (error) {
       setNotice(
-        outcome.code === 'unchanged' ? 'No change was needed.' : `${row.name}: threshold saved.`,
-      );
-    } catch {
-      setNotice(
-        'The threshold was not saved. Check the value; inactive products cannot get a new threshold.',
+        error instanceof Error && error.message.includes('owner_offline')
+          ? 'Connect to make this change.'
+          : 'The threshold was not saved. Check the value; inactive products cannot get a new threshold.',
       );
     }
   }
@@ -78,14 +105,30 @@ export default function OwnerStockPage() {
 
   return (
     <main className="inventory-page" aria-labelledby="owner-stock-title">
-      <h1 id="owner-stock-title">Stock</h1>
+      {showTitle && <h1 id="owner-stock-title">Stock</h1>}
       <p className="inventory-caption">{EXPECTED_STOCK_CAPTION}</p>
       {failed ? (
         <p role="alert" className="inventory-alert">
           Stock could not be loaded. Check the connection and try again.
         </p>
       ) : null}
-      {notice ? <p role="status">{notice}</p> : null}
+      {notice ? (
+        <p role="status">
+          {notice}
+          {notice.includes("couldn't refresh") && (
+            <button
+              type="button"
+              onClick={() =>
+                void reloadProducts()
+                  .then(() => setNotice('Stock refreshed.'))
+                  .catch(() => setNotice("Threshold saved, but the stock list couldn't refresh."))
+              }
+            >
+              Refresh
+            </button>
+          )}
+        </p>
+      ) : null}
 
       <section aria-labelledby="owner-products">
         <h2 id="owner-products">Products</h2>
@@ -121,6 +164,7 @@ export default function OwnerStockPage() {
                   <button
                     type="button"
                     className="inventory-touch"
+                    disabled={!account || !capabilities.canSync}
                     onClick={() => saveThreshold(row, false)}
                   >
                     Save threshold
@@ -128,6 +172,7 @@ export default function OwnerStockPage() {
                   <button
                     type="button"
                     className="inventory-touch"
+                    disabled={!account || !capabilities.canSync}
                     onClick={() => saveThreshold(row, true)}
                   >
                     Clear threshold

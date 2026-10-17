@@ -98,7 +98,9 @@ export async function checkLocalIntegrity(db: ShopLocalDatabase): Promise<void> 
             canonicalizeUuid(state.deviceId) !== state.deviceId ||
             state.id !== `${state.shopId}:${state.deviceId}` ||
             !Number.isSafeInteger(state.nextLocalSequence) ||
-            state.nextLocalSequence < 1
+            state.nextLocalSequence < 1 ||
+            (state.nextSyncPass !== undefined &&
+              (!Number.isSafeInteger(state.nextSyncPass) || state.nextSyncPass < 1))
           )
             throw new Error('invalid');
           const identity = metadataById.get(`device_identity:${state.shopId}`);
@@ -218,6 +220,7 @@ export async function ensureStableDeviceIdentity(
           shopId,
           deviceId,
           nextLocalSequence: 1,
+          nextSyncPass: 1,
           createdAt: now,
         });
         return deviceId;
@@ -243,8 +246,11 @@ export async function ensureStableDeviceIdentity(
           shopId,
           deviceId,
           nextLocalSequence: 1,
+          nextSyncPass: 1,
           createdAt: now,
         });
+      } else if (state.nextSyncPass === undefined) {
+        await db.deviceStates.update(stateId, { nextSyncPass: 1 });
       }
       return deviceId;
     },

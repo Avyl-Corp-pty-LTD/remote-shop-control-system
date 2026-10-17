@@ -1,5 +1,5 @@
 begin;
-select plan(66);
+select plan(69);
 
 select has_type('public','shop_session_state','session state enum exists');
 select is((select string_agg(enumlabel,',' order by enumsortorder) from pg_enum where enumtypid='public.shop_session_state'::regtype),'open,active,closing,closed','state values and order are canonical');
@@ -42,7 +42,18 @@ select is((select count(*)::int from public.shop_session_state_history where ses
 select throws_ok($$select public.close_shop_session('40000000-0000-4000-8000-000000000011')$$,'P0001','illegal_transition','open cannot close directly');
 select lives_ok($$select public.activate_shop_session('40000000-0000-4000-8000-000000000011')$$,'open activates');
 select lives_ok($$select public.begin_shop_closing('40000000-0000-4000-8000-000000000011')$$,'active enters closing');
-select lives_ok($$select public.resume_shop_trading('40000000-0000-4000-8000-000000000011')$$,'closing resumes active');
+select throws_ok($$select public.resume_shop_trading('40000000-0000-4000-8000-000000000011',(select max(seq) from public.shop_session_state_history where session_id='40000000-0000-4000-8000-000000000011' and to_state='closing'))$$,'42501','not_authorized','same-shop Worker cannot resume a legacy shop');
+select is((select state::text from public.shop_sessions where id='40000000-0000-4000-8000-000000000011'),'closing','denied Worker resume leaves session state unchanged');
+select is((select count(*)::int from public.shop_session_state_history where session_id='40000000-0000-4000-8000-000000000011'),3,'denied Worker resume writes no history');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000011',true);
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000011","role":"authenticated","aud":"authenticated"}',true);
+select lives_ok($$select public.resume_shop_trading('40000000-0000-4000-8000-000000000011',(select max(seq) from public.shop_session_state_history where session_id='40000000-0000-4000-8000-000000000011' and to_state='closing'))$$,'Owner resumes a legacy shop');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000012',true);
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000012","role":"authenticated","aud":"authenticated"}',true);
 select lives_ok($$select public.begin_shop_closing('40000000-0000-4000-8000-000000000011')$$,'active can begin closing again');
 select lives_ok($$select public.close_shop_session('40000000-0000-4000-8000-000000000011')$$,'closing can close');
 select is((select state::text from public.shop_sessions where id='40000000-0000-4000-8000-000000000011'),'closed','closed is terminal current state');
@@ -154,7 +165,7 @@ update public.shop_memberships set revoked_at=now() where shop_id='20000000-0000
 set local role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000012',true);
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000012","role":"authenticated","aud":"authenticated"}',true);
-select throws_ok($$select public.resume_shop_trading('40000000-0000-4000-8000-000000000012')$$,'42501','not_authorized','revoked Worker cannot take otherwise legal resume transition');
+select throws_ok($$select public.resume_shop_trading('40000000-0000-4000-8000-000000000012',1)$$,'42501','not_authorized','revoked Worker cannot take otherwise legal resume transition');
 reset role;
 update public.shop_memberships set revoked_at=now() where shop_id='20000000-0000-4000-8000-000000000012' and user_id='10000000-0000-4000-8000-000000000011' and revoked_at is null;
 set local role authenticated;

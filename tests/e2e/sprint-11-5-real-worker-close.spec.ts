@@ -421,7 +421,7 @@ test('real Owner sees and closes the exact changing exception set without fabric
   await bridgeCall(page, 'setSupabaseSession', owner.access_token, owner.refresh_token);
   await page.evaluate(() => window.dispatchEvent(new Event('avyl:projection-changed')));
   await navigateInApp(page, '/owner');
-  await expect(page.getByRole('heading', { name: 'Owner home' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Shop overview' })).toBeVisible();
   await expect(page.getByText('Missing: cash count, stock count')).toBeVisible();
 
   const prereq = await rpc<{ closingAttemptSeq: number }>(
@@ -500,7 +500,8 @@ test('real Owner sees and closes the exact changing exception set without fabric
   await acknowledgement.check();
   await expect(close).toBeEnabled();
   await close.click();
-  await expect(page.getByText('closed', { exact: true })).toBeVisible();
+  await expect(page.getByText('State: Closed')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Close with missing evidence' })).toHaveCount(0);
 
   const result = await rpc<{
     state: string;
@@ -551,16 +552,13 @@ test('real Owner resume invalidates both evidence types for the next Worker atte
     .toMatchObject({ state: 'ONLINE_READY', account: { role: 'owner' } });
   await page.evaluate(() => window.dispatchEvent(new Event('avyl:projection-changed')));
   await navigateInApp(page, '/owner');
-  await expect(page.getByRole('heading', { name: 'Owner home' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Shop overview' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Resume shop trading' })).toBeVisible();
-  let confirmation = '';
-  page.on('dialog', async (dialog) => {
-    confirmation = dialog.message();
-    await dialog.accept();
-  });
   await page.getByRole('button', { name: 'Resume shop trading' }).click();
-  await expect.poll(() => confirmation).toContain('This cancels the current closing attempt.');
-  await expect(page.getByText('State: active')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Resume this closing attempt?' })).toBeVisible();
+  await expect(page.getByText(/Closing started/)).toBeVisible();
+  await page.getByRole('button', { name: 'Confirm resume' }).click();
+  await expect(page.getByText('State: Trading')).toBeVisible();
 
   await bridgeCall(page, 'setSupabaseSession', worker, workerRefreshToken);
   await bridgeCall(page, 'requestStartup');

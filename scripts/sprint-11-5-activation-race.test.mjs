@@ -1,12 +1,16 @@
 // Real, two-session M-A serialization proof. Barriers are PostgreSQL relation
 // locks and observed pg_blocking_pids(), never wall-clock sleeps.
 import { spawn, spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import assert from 'node:assert/strict';
 import { localSupabaseEnvironment } from './local-supabase-env.mjs';
 
 const root = resolve(import.meta.dirname, '..');
+const canonicalMigrationCount = readdirSync(resolve(root, 'supabase/migrations')).filter((name) =>
+  /^\d{14}_.+\.sql$/u.test(name),
+).length;
+assert.equal(canonicalMigrationCount, 83, 'the intentional canonical migration count is 83');
 const databaseUrl = process.env.AVYL_MIGRATION_TEST_DB_URL ?? localSupabaseEnvironment().DB_URL;
 const parsed = new URL(databaseUrl);
 if (!['127.0.0.1', 'localhost'].includes(parsed.hostname) || parsed.port !== '54332')
@@ -56,7 +60,8 @@ function restoreCanonical() {
   const result = run('pnpm', ['exec', 'supabase', 'db', 'reset', '--local']);
   assert.equal(result.status, 0, result.stderr || result.stdout);
   const count = query('select count(*) from supabase_migrations.schema_migrations');
-  assert.equal(count, '79', 'canonical migration chain restored');
+  assert.equal(count, String(canonicalMigrationCount), 'canonical migration chain matches disk');
+  assert.equal(count, '83', 'canonical migration chain has the intentional 83 migrations');
 }
 
 function query(sql) {
@@ -260,5 +265,5 @@ try {
   console.log('PASS  M-A transactional rollback restores endpoint, schema and triggers');
 } finally {
   restoreCanonical();
-  console.log('PASS  canonical migration chain restored (79 migrations)');
+  console.log(`PASS  canonical migration chain restored (${canonicalMigrationCount} migrations)`);
 }

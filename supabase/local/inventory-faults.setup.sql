@@ -121,6 +121,24 @@ end; $function$;
 revoke all on function public.begin_shop_closing_while_holding_session_local(uuid,integer,numeric) from public,anon;
 grant execute on function public.begin_shop_closing_while_holding_session_local(uuid,integer,numeric) to authenticated;
 
+create or replace function public.begin_shop_closing_v2_while_holding_session_local(
+ p_session_id uuid,p_blind_contract integer,p_seconds numeric default 1
+)
+returns public.shop_sessions language plpgsql security definer set search_path=''
+as $function$
+declare result public.shop_sessions;
+begin
+ if p_seconds<0 or p_seconds>10 or not exists(
+  select 1 from public.shop_sessions s join public.shop_memberships m on m.shop_id=s.shop_id
+   where s.id=p_session_id and m.user_id=(select auth.uid()) and m.role in ('owner','worker') and m.revoked_at is null
+ ) then raise exception 'invalid local closing hold request' using errcode='42501'; end if;
+ result:=public.begin_shop_closing_v2(p_session_id,p_blind_contract);
+ perform pg_sleep(p_seconds);
+ return result;
+end; $function$;
+revoke all on function public.begin_shop_closing_v2_while_holding_session_local(uuid,integer,numeric) from public,anon;
+grant execute on function public.begin_shop_closing_v2_while_holding_session_local(uuid,integer,numeric) to authenticated;
+
 create or replace function public.mutate_catalogue_while_holding_shop_local(
  p_action text,p_shop_id uuid,p_product_id uuid,p_name text,p_active boolean,p_seconds numeric default 1
 )
@@ -155,18 +173,18 @@ end; $function$;
 revoke all on function public.decide_stock_reconciliation_while_holding_shop_local(jsonb,numeric) from public,anon;
 grant execute on function public.decide_stock_reconciliation_while_holding_shop_local(jsonb,numeric) to authenticated;
 
-create or replace function public.resume_shop_trading_while_holding_session_local(p_session_id uuid,p_seconds numeric default 1)
+create or replace function public.resume_shop_trading_while_holding_session_local(p_session_id uuid,p_expected_closing_attempt_seq integer,p_seconds numeric default 1)
 returns public.shop_sessions language plpgsql security definer set search_path=''
 as $function$
 declare result public.shop_sessions;
 begin
  if p_seconds<0 or p_seconds>10 or not exists(select 1 from public.shop_sessions s join public.shop_memberships m on m.shop_id=s.shop_id where s.id=p_session_id and m.user_id=(select auth.uid()) and m.role='owner' and m.revoked_at is null) then
   raise exception 'invalid local resume hold request' using errcode='42501'; end if;
- result:=public.resume_shop_trading(p_session_id);
+ result:=public.resume_shop_trading(p_session_id,p_expected_closing_attempt_seq);
  perform pg_sleep(p_seconds);
  return result;
 end; $function$;
-revoke all on function public.resume_shop_trading_while_holding_session_local(uuid,numeric) from public,anon;
-grant execute on function public.resume_shop_trading_while_holding_session_local(uuid,numeric) to authenticated;
+revoke all on function public.resume_shop_trading_while_holding_session_local(uuid,integer,numeric) from public,anon;
+grant execute on function public.resume_shop_trading_while_holding_session_local(uuid,integer,numeric) to authenticated;
 
 commit;

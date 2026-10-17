@@ -292,6 +292,53 @@ describe('projection refresh coordinator', () => {
     expect(await loadWorkerSnapshot(db, shop)).toEqual(first.snapshot);
   });
 
+  it('records freshness only after the canonical Worker pull and local rebase commit', async () => {
+    const db = await createDb();
+    await db.deviceStates.put({
+      id: `${shop}:${device}`,
+      shopId: shop,
+      deviceId: device,
+      nextLocalSequence: 1,
+      nextSyncPass: 1,
+      createdAt: instant,
+    });
+    const events: string[] = [];
+    const pullSource: WorkerPullSource = {
+      ...source(),
+      resolveAuthorization: async () => ({ actorId: actor, accessToken: 'worker-token' }),
+      recordCheckIn: vi.fn(async (input) => {
+        events.push('check_in');
+        expect(await db.syncMetadata.get(`pull_committed:${shop}`)).toMatchObject({ value: 1 });
+        expect(await db.snapshots.get(`${shop}:worker_projection`)).toBeDefined();
+        expect(input).toMatchObject({
+          shopId: shop,
+          deviceId: device,
+          passSeq: 1,
+          checkInId: expect.any(String),
+          pendingCount: 0,
+          authorization: { actorId: actor, accessToken: 'worker-token' },
+        });
+      }),
+    };
+
+    await refreshAndRebase(db, pullSource, shop, instant);
+    expect(pullSource.recordCheckIn).toHaveBeenCalledTimes(1);
+    expect(events).toEqual(['check_in']);
+    expect((await db.deviceStates.get(`${shop}:${device}`))?.nextSyncPass).toBe(2);
+  });
+
+  it('does not emit a Worker freshness event for an Owner binding', async () => {
+    const db = await createDb();
+    await db.accountBindings.update('current', { role: 'owner' });
+    const pullSource: WorkerPullSource = {
+      ...source(),
+      resolveAuthorization: async () => ({ actorId: actor, accessToken: 'owner-token' }),
+      recordCheckIn: vi.fn(),
+    };
+    await refreshAndRebase(db, pullSource, shop, instant);
+    expect(pullSource.recordCheckIn).not.toHaveBeenCalled();
+  });
+
   it('loads the canonical catalogue from the startup pull before any catalogue page is mounted', async () => {
     const db = await createDb();
     expect(await db.catalogueProducts.get(product)).toBeUndefined();

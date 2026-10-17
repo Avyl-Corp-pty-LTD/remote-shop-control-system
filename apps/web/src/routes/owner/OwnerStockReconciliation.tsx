@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAccess } from '../../auth/useAccess';
 import { localDatabase } from '../../data/local/database';
 import { listOpenInventoryAttemptRecovery } from '../../data/local/inventory-attempts';
@@ -11,6 +12,8 @@ import {
   type StockReconciliationLine,
 } from '../../features/inventory/stock-reconciliation-client';
 import { formatThousandths } from '../../features/inventory/inventory-domain';
+import { useOwnerOnlineGuard } from '../../features/owner/assert-owner-online';
+import { invalidateOwnerModules } from '../../data/remote/owner-dashboard';
 
 function varianceLabel(line: StockReconciliationLine): string {
   const difference = BigInt(line.differenceThousandths);
@@ -44,7 +47,9 @@ function statusLabel(state: StockReconciliationLine['state']): string {
 }
 
 export function OwnerStockReconciliation() {
-  const { account } = useAccess();
+  const { account, capabilities } = useAccess();
+  const assertOnline = useOwnerOnlineGuard();
+  const queryClient = useQueryClient();
   const shopId = account?.shopId ?? null;
   const [counts, setCounts] = useState<StockReconciliationCount[] | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -81,6 +86,8 @@ export function OwnerStockReconciliation() {
     setBusyKey(key);
     setMessage(null);
     try {
+      // runInventoryAttempt persists local envelopes before its transport call.
+      assertOnline();
       const outcome = await decideStockReconciliation({
         client: supabase.client,
         db: localDatabase,
@@ -95,23 +102,44 @@ export function OwnerStockReconciliation() {
         line,
         decision,
       });
-      setMessage(
+      const successMessage =
         outcome.state === 'accepted'
           ? decision === 'approve'
             ? 'Adjustment recorded.'
             : 'Marked Not adjusted.'
           : outcome.state === 'unknown'
             ? 'The result is not confirmed. Check the saved operation status before making another decision.'
-            : `Decision not recorded (${outcome.code ?? outcome.state}).`,
-      );
+            : `Decision not recorded (${outcome.code ?? outcome.state}).`;
+      setMessage(successMessage);
       if (
         outcome.state === 'accepted' ||
         outcome.state === 'rejected' ||
         outcome.state === 'needs_attention'
-      )
-        await refresh();
+      ) {
+        const modules =
+          outcome.state === 'accepted'
+            ? ['stock', 'attention', 'home', 'activity']
+            : ['attention', 'home', 'activity'];
+        void invalidateOwnerModules(
+          queryClient,
+          account.shopId,
+          account.authGeneration,
+          modules,
+        ).catch(() => undefined);
+        try {
+          await refresh();
+        } catch {
+          setMessage("Saved, but couldn't refresh.");
+        }
+      }
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Decision could not be recorded.');
+      setMessage(
+        error instanceof Error && error.message.includes('owner_offline')
+          ? 'Connect to make this change.'
+          : error instanceof Error
+            ? error.message
+            : 'Decision could not be recorded.',
+      );
     } finally {
       setBusyKey(null);
     }
@@ -150,7 +178,23 @@ export function OwnerStockReconciliation() {
       <p className="inventory-caption">
         Review differences recorded by the Worker. A count difference does not identify its cause.
       </p>
-      {message ? <p role="status">{message}</p> : null}
+      {message ? (
+        <p role="status">
+          {message}
+          {message === "Saved, but couldn't refresh." && (
+            <button
+              type="button"
+              onClick={() =>
+                void refresh()
+                  .then(() => setMessage('Stock refreshed.'))
+                  .catch(() => setMessage("Saved, but couldn't refresh."))
+              }
+            >
+              Refresh
+            </button>
+          )}
+        </p>
+      ) : null}
       {recoveryCount > 0 ? (
         <p role="status">
           {recoveryCount} saved decision result{recoveryCount === 1 ? '' : 's'} need a status check.
@@ -161,7 +205,7 @@ export function OwnerStockReconciliation() {
         <button
           type="button"
           className="inventory-touch"
-          disabled={busyKey === 'recovery'}
+          disabled={busyKey === 'recovery' || !capabilities.canSync}
           onClick={() => void checkRecoveries()}
         >
           Check saved decision status
@@ -219,7 +263,7 @@ export function OwnerStockReconciliation() {
                       <button
                         type="button"
                         className="inventory-touch"
-                        disabled={busyKey !== null}
+                        disabled={busyKey !== null || !capabilities.canSync}
                         onClick={() => void decide(count, line, 'approve')}
                       >
                         Approve adjustment
@@ -227,7 +271,7 @@ export function OwnerStockReconciliation() {
                       <button
                         type="button"
                         className="inventory-touch"
-                        disabled={busyKey !== null}
+                        disabled={busyKey !== null || !capabilities.canSync}
                         onClick={() => void decide(count, line, 'reject')}
                       >
                         Reject · Not adjusted
