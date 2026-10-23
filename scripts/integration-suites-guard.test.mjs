@@ -31,9 +31,12 @@ const syntheticEntry = (command, externalExecutable) => ({
 
 const base = {
   packageScripts: {
-    'supabase:test:a-api': 'node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs a-api',
-    'supabase:test:migration-stop-paths': 'node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs migration-stop-paths',
-    'supabase:test:gated': 'node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs gated',
+    'supabase:test:a-api':
+      'node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs a-api',
+    'supabase:test:migration-stop-paths':
+      'node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs migration-stop-paths',
+    'supabase:test:gated':
+      'node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs gated',
   },
   suites: ['a-api', 'gated', 'migration-stop-paths'],
   suiteManifest: {
@@ -108,18 +111,38 @@ test('the real aggregate and destructive runners require the same explicit dispo
     'scripts/credit-zero-reduction-upgrade.test.mjs',
   ].map((file) => readFileSync(resolve(root, file), 'utf8'));
   assert.match(aggregate, /requireDisposableSupabase\(disposableConfigFromEnvironment\(\)\)/u);
-  assert.match(childRunner, /requireDisposableSupabase\(disposableConfigFromEnvironment\(\)\)[\s\S]*?waitForDisposableServices\(\)[\s\S]*?requireDisposableSupabase\(disposableConfigFromEnvironment\(\)\)[\s\S]*?spawnSync/u,
-    'a direct child suite revalidates its target after waiting for the complete disposable stack to become healthy');
-  assert.match(aggregate, /for \(const suite of INTEGRATION_SUITES\) \{\s*resetDisposableForSuite\(suite\);/u,
-    'each mutating child starts from an independently rebuilt database');
-  assert.match(aggregate, /for \(let attempt = 1; attempt <= 2; attempt \+= 1\) \{\s*before = requireDisposableSupabase\(disposableConfigFromEnvironment\(env\)\)[\s\S]*?'db', 'reset', '--local'/u,
-    'the per-child destructive reset is pinned to the verified disposable workdir');
-  assert.match(aggregate, /waitForDisposableServices\(\)[\s\S]*?observeRebuiltDisposableIdentity\(before\.dbUrl\)[\s\S]*?sprint-13-3-platform-baseline\.sql/u,
-    'the reset is health-checked, identity-refreshed and followed by reviewed platform provisioning');
-  assert.match(aggregate, /observeRebuiltDisposableIdentity[\s\S]*?requireDisposableSupabase\(disposableConfigFromEnvironment\(env\)\)[\s\S]*?sprint-13-3-platform-baseline\.sql/u,
-    'every rebuilt disposable database is identity-checked before reviewed platform provisioning is restored');
+  assert.match(
+    childRunner,
+    /requireDisposableSupabase\(disposableConfigFromEnvironment\(\)\)[\s\S]*?waitForDisposableServices\(\)[\s\S]*?requireDisposableSupabase\(disposableConfigFromEnvironment\(\)\)[\s\S]*?spawnSync/u,
+    'a direct child suite revalidates its target after waiting for the complete disposable stack to become healthy',
+  );
+  assert.match(
+    aggregate,
+    /for \(const suite of INTEGRATION_SUITES\) \{\s*resetDisposableForSuite\(suite\);/u,
+    'each mutating child starts from an independently rebuilt database',
+  );
+  assert.match(
+    aggregate,
+    /for \(let attempt = 1; attempt <= 2; attempt \+= 1\) \{\s*before = requireDisposableSupabase\(disposableConfigFromEnvironment\(env\)\)[\s\S]*?'db', 'reset', '--local'/u,
+    'the per-child destructive reset is pinned to the verified disposable workdir',
+  );
+  assert.match(
+    aggregate,
+    /waitForDisposableServices\(\)[\s\S]*?observeRebuiltDisposableIdentity\(before\.dbUrl\)[\s\S]*?sprint-13-3-platform-baseline\.sql/u,
+    'the reset is health-checked, identity-refreshed and followed by reviewed platform provisioning',
+  );
+  assert.match(
+    aggregate,
+    /observeRebuiltDisposableIdentity[\s\S]*?requireDisposableSupabase\(disposableConfigFromEnvironment\(env\)\)[\s\S]*?sprint-13-3-platform-baseline\.sql/u,
+    'every rebuilt disposable database is identity-checked before reviewed platform provisioning is restored',
+  );
   assert.match(stopPaths, /requireDisposableSupabase\(disposableConfigFromEnvironment\(\)\)/u);
   assert.match(stopPaths, /--workdir', disposable\.workdir/u);
-  assert.deepEqual(validateRepositoryIntegrationSuites(), [], 'reset and lifecycle scripts remain identity-guarded');
-  for (const script of resetScripts) assert.match(script, /requireDisposableSupabase\(disposableConfigFromEnvironment\(\)\)/u);
+  assert.deepEqual(
+    validateRepositoryIntegrationSuites(),
+    [],
+    'reset and lifecycle scripts remain identity-guarded',
+  );
+  for (const script of resetScripts)
+    assert.match(script, /requireDisposableSupabase\(disposableConfigFromEnvironment\(\)\)/u);
 });

@@ -6,13 +6,19 @@ import { spawnSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import assert from 'node:assert/strict';
-import { disposableConfigFromEnvironment, requireDisposableSupabase } from './disposable-supabase-identity.mjs';
+import {
+  disposableConfigFromEnvironment,
+  requireDisposableSupabase,
+} from './disposable-supabase-identity.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const canonicalMigrationCount = readdirSync(resolve(root, 'supabase/migrations')).filter((name) =>
   /^\d{14}_.+\.sql$/u.test(name),
 ).length;
-assert.ok(canonicalMigrationCount >= 90, 'the canonical chain retains the migration stop-path targets');
+assert.ok(
+  canonicalMigrationCount >= 90,
+  'the canonical chain retains the migration stop-path targets',
+);
 assert.ok(
   readdirSync(resolve(root, 'supabase/migrations')).includes(
     '20261102080000_sprint_13_2b_freeze_finalization_child_set.sql',
@@ -41,7 +47,16 @@ const sh = (command, args, options = {}) =>
   spawnSync(command, args, { cwd: root, encoding: 'utf8', ...options });
 
 function resetLocal(version) {
-  const args = ['exec', 'supabase', '--workdir', disposable.workdir, 'db', 'reset', '--local', '--no-seed'];
+  const args = [
+    'exec',
+    'supabase',
+    '--workdir',
+    disposable.workdir,
+    'db',
+    'reset',
+    '--local',
+    '--no-seed',
+  ];
   if (version) args.splice(args.indexOf('--local') + 1, 0, '--version', version);
   let last = null;
   for (let attempt = 1; attempt <= 2; attempt += 1) {
@@ -57,7 +72,11 @@ function restoreCanonical() {
   // One retry: a reset that races a just-failed migration session should not leave the database non-canonical.
   let last = null;
   for (let attempt = 1; attempt <= 2; attempt += 1) {
-    last = sh('pnpm', ['exec', 'supabase', '--workdir', disposable.workdir, 'db', 'reset', '--local'], { encoding: 'utf8' });
+    last = sh(
+      'pnpm',
+      ['exec', 'supabase', '--workdir', disposable.workdir, 'db', 'reset', '--local'],
+      { encoding: 'utf8' },
+    );
     if (last.status === 0) return;
   }
   throw new Error(`canonical reset failed: ${(last.stderr || last.stdout).slice(-800)}`);
@@ -451,7 +470,9 @@ select public.enable_closing_regime_activation('migration-stop-proof-v1','${ACTI
     name: `canonical chain restored (${migrationCount} migrations)`,
     status:
       migrationCount === String(canonicalMigrationCount) &&
-      psqlQuery("select count(*) from supabase_migrations.schema_migrations where version='20261102080000'") === '1'
+      psqlQuery(
+        "select count(*) from supabase_migrations.schema_migrations where version='20261102080000'",
+      ) === '1'
         ? 'PASS'
         : 'FAIL',
   });

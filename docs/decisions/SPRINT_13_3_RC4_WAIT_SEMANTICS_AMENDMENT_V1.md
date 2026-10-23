@@ -58,4 +58,3 @@ read and a newly fenced command.
 - The original Sprint 11 `FOR UPDATE` stock writer is preserved.
 - F-V, P-1, and F-NET remain separate activation gates; platform network
   capability is not treated as removed.
-

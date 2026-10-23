@@ -4,7 +4,11 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseOwnerAttentionItemsPage } from '@avyl/sync-contracts';
-import { acceptOwnerSnapshot, ownerQueryKey, recordOwnerReceipt } from '../../data/remote/owner-dashboard';
+import {
+  acceptOwnerSnapshot,
+  ownerQueryKey,
+  recordOwnerReceipt,
+} from '../../data/remote/owner-dashboard';
 
 const operationA = '2a000000-0000-4000-8000-0000000000a1';
 const operationB = '2a000000-0000-4000-8000-0000000000b1';
@@ -81,13 +85,14 @@ vi.mock('../../auth/useAccess', () => ({
 }));
 vi.mock('./use-owner-read', () => ({
   useOwnerRead: (module: string) => {
-    if (module === 'attention-quality-totals') return {
-      data: mocks.quality,
-      dataUpdatedAt: mocks.updatedAt,
-      isError: mocks.qualityError,
-      isLoading: false,
-      refresh: vi.fn(),
-    };
+    if (module === 'attention-quality-totals')
+      return {
+        data: mocks.quality,
+        dataUpdatedAt: mocks.updatedAt,
+        isError: mocks.qualityError,
+        isLoading: false,
+        refresh: vi.fn(),
+      };
     return {
       data: module === 'attention' ? mocks.attention : undefined,
       dataUpdatedAt: mocks.updatedAt,
@@ -153,7 +158,14 @@ const qualityTotals = (overrides: Record<string, unknown> = {}) => ({
   couldNotBeFullyAssessed: 0,
   qualityCounts: { GOOD: 0, INCOMPLETE: 0, NEEDS_ATTENTION: 0, UNKNOWN: 0 },
   severityCounts: { critical: 0, actionRequired: 0, warning: 0, informational: 0, actionable: 0 },
-  categoryCounts: { cashIntegrity: 0, stockIntegrity: 0, unresolvedOperations: 0, credit: 0, stockLevel: 0, freshness: 0 },
+  categoryCounts: {
+    cashIntegrity: 0,
+    stockIntegrity: 0,
+    unresolvedOperations: 0,
+    credit: 0,
+    stockLevel: 0,
+    freshness: 0,
+  },
   allClear: true,
   itemsTruncated: false,
   ...overrides,
@@ -243,7 +255,9 @@ describe('Owner Attention with resolution subjects (O-T27…O-T30)', () => {
   it('does not announce all-clear when quality totals are unavailable', () => {
     mocks.attention = page([]);
     mocks.qualityError = true;
-    const key = ownerQueryKey('2a000000-0000-4000-8000-000000000001', 3, 'attention', { limit: 50 });
+    const key = ownerQueryKey('2a000000-0000-4000-8000-000000000001', 3, 'attention', {
+      limit: 50,
+    });
     acceptOwnerSnapshot(key, mocks.attention as { asOf: string }, undefined);
     recordOwnerReceipt(key, (mocks.attention as { asOf: string }).asOf);
     render(tree('/owner/attention', new QueryClient()));
@@ -254,7 +268,9 @@ describe('Owner Attention with resolution subjects (O-T27…O-T30)', () => {
   it('keeps an empty snapshot from appearing clear while the browser is offline', () => {
     mocks.attention = page([]);
     mocks.quality = qualityTotals();
-    const key = ownerQueryKey('2a000000-0000-4000-8000-000000000001', 3, 'attention', { limit: 50 });
+    const key = ownerQueryKey('2a000000-0000-4000-8000-000000000001', 3, 'attention', {
+      limit: 50,
+    });
     acceptOwnerSnapshot(key, mocks.attention as { asOf: string }, undefined);
     recordOwnerReceipt(key, (mocks.attention as { asOf: string }).asOf);
     vi.stubGlobal('navigator', { ...navigator, onLine: false });

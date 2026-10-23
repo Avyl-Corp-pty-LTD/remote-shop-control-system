@@ -26,38 +26,62 @@ const salesMetricsV1 = z
     cardTenderEffectCents: cents,
     creditTenderEffectCents: cents,
     legacyUnallocatedCents: cents,
-    productsByQuantity: z.array(z.object({
-      productId: z.string().uuid(),
-      unitCode: z.string().min(1).max(32),
-      netQuantity: z.string().regex(/^-?\d+(?:\.\d{1,3})?$/),
-      netValueCents: cents,
-    }).strict()).max(20),
-    productsByValue: z.array(z.object({
-      productId: z.string().uuid(),
-      unitCode: z.string().min(1).max(32),
-      netQuantity: z.string().regex(/^-?\d+(?:\.\d{1,3})?$/),
-      netValueCents: cents,
-    }).strict()).max(20),
+    productsByQuantity: z
+      .array(
+        z
+          .object({
+            productId: z.string().uuid(),
+            unitCode: z.string().min(1).max(32),
+            netQuantity: z.string().regex(/^-?\d+(?:\.\d{1,3})?$/),
+            netValueCents: cents,
+          })
+          .strict(),
+      )
+      .max(20),
+    productsByValue: z
+      .array(
+        z
+          .object({
+            productId: z.string().uuid(),
+            unitCode: z.string().min(1).max(32),
+            netQuantity: z.string().regex(/^-?\d+(?:\.\d{1,3})?$/),
+            netValueCents: cents,
+          })
+          .strict(),
+      )
+      .max(20),
     productsTruncated: z.boolean(),
-    possibleEffects: z.object({
-      count: z.number().int().nonnegative(),
-      byCategoryRisk: z.array(z.object({
-        operationCategory: z.string().min(1).max(80),
-        effectRisk,
-        operationCount: z.number().int().positive(),
-        knownAmountCount: z.number().int().nonnegative(),
-      }).strict()),
-      operations: z.array(z.object({
-        operationId: z.string().uuid(),
-        operationCategory: z.string().min(1).max(80),
-        state: z.enum(['awaiting_dependencies', 'rejected', 'needs_attention']),
-        effectRisk,
-        sessionId: z.string().uuid(),
-        knownAmountCents: cents.nullable(),
-        amountState: z.enum(['UNKNOWN_AMOUNT', 'KNOWN_REQUEST_AMOUNT']),
-      }).strict()).max(100),
-      truncated: z.boolean(),
-    }).strict(),
+    possibleEffects: z
+      .object({
+        count: z.number().int().nonnegative(),
+        byCategoryRisk: z.array(
+          z
+            .object({
+              operationCategory: z.string().min(1).max(80),
+              effectRisk,
+              operationCount: z.number().int().positive(),
+              knownAmountCount: z.number().int().nonnegative(),
+            })
+            .strict(),
+        ),
+        operations: z
+          .array(
+            z
+              .object({
+                operationId: z.string().uuid(),
+                operationCategory: z.string().min(1).max(80),
+                state: z.enum(['awaiting_dependencies', 'rejected', 'needs_attention']),
+                effectRisk,
+                sessionId: z.string().uuid(),
+                knownAmountCents: cents.nullable(),
+                amountState: z.enum(['UNKNOWN_AMOUNT', 'KNOWN_REQUEST_AMOUNT']),
+              })
+              .strict(),
+          )
+          .max(100),
+        truncated: z.boolean(),
+      })
+      .strict(),
   })
   .strict();
 
@@ -114,47 +138,64 @@ export const ownerSalesReportV1Schema = z
 
 export type OwnerSalesReportV1 = z.infer<typeof ownerSalesReportV1Schema>;
 
-const refundSettlementAmounts = z.object({
-  completedRefundCount: z.number().int().nonnegative(),
-  completedRefundPrincipalCents: cents,
-  cashPayoutCents: cents,
-  cardPayoutCents: cents,
-  creditReductionCents: cents,
-  totalSettlementEvidenceCents: cents,
-}).strict();
-
-export const ownerRefundSettlementReportV1Schema = z.object({
-  definitionVersion: z.literal(1),
-  report: z.literal('refund_settlement'),
-  period: reportPeriodV1,
-  asOf: instant,
-  status: z.enum(['AVAILABLE', 'NO_SESSIONS_IN_PERIOD']),
-  quality: z.enum(['GOOD', 'INCOMPLETE', 'NEEDS_ATTENTION', 'UNKNOWN']),
-  assumptions: z.array(z.string().min(1).max(80)),
-  metrics: refundSettlementAmounts.nullable(),
-  reconciliation: z.object({
-    R7: z.enum(['PASS', 'MISMATCH']),
+const refundSettlementAmounts = z
+  .object({
+    completedRefundCount: z.number().int().nonnegative(),
     completedRefundPrincipalCents: cents,
-    cashPayoutEvidenceCents: cents,
-    cardPayoutEvidenceCents: cents,
-    creditReductionEvidenceCents: cents,
+    cashPayoutCents: cents,
+    cardPayoutCents: cents,
+    creditReductionCents: cents,
     totalSettlementEvidenceCents: cents,
-  }).strict().nullable(),
-}).strict().superRefine((report, context) => {
-  if (!report.metrics || !report.reconciliation) return;
-  const metrics = report.metrics;
-  const settlement = BigInt(metrics.cashPayoutCents)
-    + BigInt(metrics.cardPayoutCents)
-    + BigInt(metrics.creditReductionCents);
-  if (settlement !== BigInt(metrics.totalSettlementEvidenceCents)) {
-    context.addIssue({ code: 'custom', message: 'total settlement evidence must sum to its canonical consequence categories' });
-  }
-  if (report.reconciliation.R7 === 'PASS'
-    && (settlement !== BigInt(metrics.completedRefundPrincipalCents)
-      || BigInt(report.reconciliation.totalSettlementEvidenceCents) !== settlement)) {
-    context.addIssue({ code: 'custom', message: 'R7 PASS requires independent principal and settlement totals to agree' });
-  }
-});
+  })
+  .strict();
+
+export const ownerRefundSettlementReportV1Schema = z
+  .object({
+    definitionVersion: z.literal(1),
+    report: z.literal('refund_settlement'),
+    period: reportPeriodV1,
+    asOf: instant,
+    status: z.enum(['AVAILABLE', 'NO_SESSIONS_IN_PERIOD']),
+    quality: z.enum(['GOOD', 'INCOMPLETE', 'NEEDS_ATTENTION', 'UNKNOWN']),
+    assumptions: z.array(z.string().min(1).max(80)),
+    metrics: refundSettlementAmounts.nullable(),
+    reconciliation: z
+      .object({
+        R7: z.enum(['PASS', 'MISMATCH']),
+        completedRefundPrincipalCents: cents,
+        cashPayoutEvidenceCents: cents,
+        cardPayoutEvidenceCents: cents,
+        creditReductionEvidenceCents: cents,
+        totalSettlementEvidenceCents: cents,
+      })
+      .strict()
+      .nullable(),
+  })
+  .strict()
+  .superRefine((report, context) => {
+    if (!report.metrics || !report.reconciliation) return;
+    const metrics = report.metrics;
+    const settlement =
+      BigInt(metrics.cashPayoutCents) +
+      BigInt(metrics.cardPayoutCents) +
+      BigInt(metrics.creditReductionCents);
+    if (settlement !== BigInt(metrics.totalSettlementEvidenceCents)) {
+      context.addIssue({
+        code: 'custom',
+        message: 'total settlement evidence must sum to its canonical consequence categories',
+      });
+    }
+    if (
+      report.reconciliation.R7 === 'PASS' &&
+      (settlement !== BigInt(metrics.completedRefundPrincipalCents) ||
+        BigInt(report.reconciliation.totalSettlementEvidenceCents) !== settlement)
+    ) {
+      context.addIssue({
+        code: 'custom',
+        message: 'R7 PASS requires independent principal and settlement totals to agree',
+      });
+    }
+  });
 export type OwnerRefundSettlementReportV1 = z.infer<typeof ownerRefundSettlementReportV1Schema>;
 
 const cashReportSessionV1 = z
@@ -174,10 +215,16 @@ const cashReportSessionV1 = z
     cashVarianceCents: cents.nullable(),
     stockCountId: z.string().uuid().nullable(),
     stockCountValidity: z.enum(['valid', 'invalidated']).nullable(),
-    stockCountVarianceByUnit: z.array(z.object({
-      unitCode: z.string().min(1).max(32),
-      absoluteVarianceQuantity: z.string().regex(/^\d+(?:\.\d{1,3})?$/),
-    }).strict()).nullable(),
+    stockCountVarianceByUnit: z
+      .array(
+        z
+          .object({
+            unitCode: z.string().min(1).max(32),
+            absoluteVarianceQuantity: z.string().regex(/^\d+(?:\.\d{1,3})?$/),
+          })
+          .strict(),
+      )
+      .nullable(),
     depositActualCents: cents,
     depositExpectedCents: cents,
     depositVarianceCents: cents,
@@ -477,10 +524,16 @@ export const ownerAttentionQualityTotalsV1Schema = z
       0,
     );
     if (value.assessedCount + value.couldNotBeFullyAssessed !== value.openParents) {
-      context.addIssue({ code: 'custom', message: 'attention assessment counts must reconcile to open parents' });
+      context.addIssue({
+        code: 'custom',
+        message: 'attention assessment counts must reconcile to open parents',
+      });
     }
     if (assessedFromQualities !== value.assessedCount) {
-      context.addIssue({ code: 'custom', message: 'attention quality counts must reconcile to assessed items' });
+      context.addIssue({
+        code: 'custom',
+        message: 'attention quality counts must reconcile to assessed items',
+      });
     }
     if (
       value.allClear &&
@@ -494,7 +547,10 @@ export const ownerAttentionQualityTotalsV1Schema = z
         Object.values(value.categoryCounts).some((count) => count !== 0) ||
         value.itemsTruncated)
     ) {
-      context.addIssue({ code: 'custom', message: 'allClear requires a complete current empty set' });
+      context.addIssue({
+        code: 'custom',
+        message: 'allClear requires a complete current empty set',
+      });
     }
   });
 export type OwnerAttentionQualityTotalsV1 = z.infer<typeof ownerAttentionQualityTotalsV1Schema>;
@@ -562,65 +618,99 @@ export const ownerSaleDetailV1Schema = z
   .strict();
 export type OwnerSaleDetailV1 = z.infer<typeof ownerSaleDetailV1Schema>;
 
-const refundPayoutSourceV1 = z.object({
-  payoutId: z.string().uuid(),
-  sourceTable: z.literal('sale_refund_payouts'),
-  method: z.enum(['cash', 'card']),
-  amountCents: cents,
-  eventSessionId: z.string().uuid(),
-  recordedAt: instant,
-}).strict();
+const refundPayoutSourceV1 = z
+  .object({
+    payoutId: z.string().uuid(),
+    sourceTable: z.literal('sale_refund_payouts'),
+    method: z.enum(['cash', 'card']),
+    amountCents: cents,
+    eventSessionId: z.string().uuid(),
+    recordedAt: instant,
+  })
+  .strict();
 
-const creditReductionSourceV1 = z.object({
-  reductionId: z.string().uuid(),
-  sourceTable: z.literal('credit_obligation_reductions'),
-  amountCents: cents,
-  recordedAt: instant,
-}).strict();
+const creditReductionSourceV1 = z
+  .object({
+    reductionId: z.string().uuid(),
+    sourceTable: z.literal('credit_obligation_reductions'),
+    amountCents: cents,
+    recordedAt: instant,
+  })
+  .strict();
 
-const refundSettlementDetailV2 = z.object({
-  settlementState: z.enum(['NOT_COMPLETED', 'RECONCILED', 'MISMATCH', 'UNKNOWN']),
-  authorizationId: z.string().uuid().nullable(),
-  completionOperationId: z.string().uuid().nullable(),
-  completedAt: instant.nullable(),
-  principalCents: cents.nullable(),
-  cashPayoutCents: cents.nullable(),
-  cardPayoutCents: cents.nullable(),
-  creditReductionCents: cents.nullable(),
-  totalSettlementEvidenceCents: cents.nullable(),
-  payoutRows: z.array(refundPayoutSourceV1),
-  creditReductionRows: z.array(creditReductionSourceV1),
-}).strict().superRefine((settlement, context) => {
-  if (settlement.settlementState === 'NOT_COMPLETED' || settlement.settlementState === 'UNKNOWN') {
-    if (settlement.principalCents !== null || settlement.totalSettlementEvidenceCents !== null) {
-      context.addIssue({ code: 'custom', message: 'incomplete refund settlement amounts must remain unavailable' });
+const refundSettlementDetailV2 = z
+  .object({
+    settlementState: z.enum(['NOT_COMPLETED', 'RECONCILED', 'MISMATCH', 'UNKNOWN']),
+    authorizationId: z.string().uuid().nullable(),
+    completionOperationId: z.string().uuid().nullable(),
+    completedAt: instant.nullable(),
+    principalCents: cents.nullable(),
+    cashPayoutCents: cents.nullable(),
+    cardPayoutCents: cents.nullable(),
+    creditReductionCents: cents.nullable(),
+    totalSettlementEvidenceCents: cents.nullable(),
+    payoutRows: z.array(refundPayoutSourceV1),
+    creditReductionRows: z.array(creditReductionSourceV1),
+  })
+  .strict()
+  .superRefine((settlement, context) => {
+    if (
+      settlement.settlementState === 'NOT_COMPLETED' ||
+      settlement.settlementState === 'UNKNOWN'
+    ) {
+      if (settlement.principalCents !== null || settlement.totalSettlementEvidenceCents !== null) {
+        context.addIssue({
+          code: 'custom',
+          message: 'incomplete refund settlement amounts must remain unavailable',
+        });
+      }
+      return;
     }
-    return;
-  }
-  const amounts = [settlement.principalCents, settlement.cashPayoutCents,
-    settlement.cardPayoutCents, settlement.creditReductionCents,
-    settlement.totalSettlementEvidenceCents];
-  if (amounts.some((amount) => amount === null)) {
-    context.addIssue({ code: 'custom', message: 'completed refund settlement amounts must be present' });
-    return;
-  }
-  const evidence = BigInt(settlement.cashPayoutCents!)
-    + BigInt(settlement.cardPayoutCents!)
-    + BigInt(settlement.creditReductionCents!);
-  if (evidence !== BigInt(settlement.totalSettlementEvidenceCents!)) {
-    context.addIssue({ code: 'custom', message: 'refund settlement total must equal cash, card and credit evidence' });
-  }
-  if (settlement.settlementState === 'RECONCILED' && evidence !== BigInt(settlement.principalCents!)) {
-    context.addIssue({ code: 'custom', message: 'reconciled refund evidence must equal refund principal' });
-  }
-});
+    const amounts = [
+      settlement.principalCents,
+      settlement.cashPayoutCents,
+      settlement.cardPayoutCents,
+      settlement.creditReductionCents,
+      settlement.totalSettlementEvidenceCents,
+    ];
+    if (amounts.some((amount) => amount === null)) {
+      context.addIssue({
+        code: 'custom',
+        message: 'completed refund settlement amounts must be present',
+      });
+      return;
+    }
+    const evidence =
+      BigInt(settlement.cashPayoutCents!) +
+      BigInt(settlement.cardPayoutCents!) +
+      BigInt(settlement.creditReductionCents!);
+    if (evidence !== BigInt(settlement.totalSettlementEvidenceCents!)) {
+      context.addIssue({
+        code: 'custom',
+        message: 'refund settlement total must equal cash, card and credit evidence',
+      });
+    }
+    if (
+      settlement.settlementState === 'RECONCILED' &&
+      evidence !== BigInt(settlement.principalCents!)
+    ) {
+      context.addIssue({
+        code: 'custom',
+        message: 'reconciled refund evidence must equal refund principal',
+      });
+    }
+  });
 
-export const ownerSaleDetailV2Schema = ownerSaleDetailV1Schema.extend({
-  definitionVersion: z.literal(2),
-  amendments: ownerSaleDetailV1Schema.shape.amendments.element.extend({
-    refundSettlement: refundSettlementDetailV2.nullable(),
-  }).array(),
-}).strict();
+export const ownerSaleDetailV2Schema = ownerSaleDetailV1Schema
+  .extend({
+    definitionVersion: z.literal(2),
+    amendments: ownerSaleDetailV1Schema.shape.amendments.element
+      .extend({
+        refundSettlement: refundSettlementDetailV2.nullable(),
+      })
+      .array(),
+  })
+  .strict();
 export type OwnerSaleDetailV2 = z.infer<typeof ownerSaleDetailV2Schema>;
 
 const activityEventV2Schema = z
@@ -711,7 +801,11 @@ const activityEventV2Schema = z
         '/owner/catalogue',
         '/owner/attention',
       ]),
-      z.string().regex(/^\/owner\/reports\/sale\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu),
+      z
+        .string()
+        .regex(
+          /^\/owner\/reports\/sale\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu,
+        ),
     ]),
   })
   .strict();

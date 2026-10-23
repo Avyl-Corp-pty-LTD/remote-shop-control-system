@@ -22,8 +22,18 @@ jobs:
       - run: pnpm format:check
       - run: pnpm test
       - run: pnpm build
-      - run: pnpm supabase:start
+      # The Supabase guard is pinned to one disposable project, workdir and port pair.
+      # An ephemeral runner provisions exactly that profile and then adopts the live
+      # identifier of the pinned container; the unchanged guard still verifies labels,
+      # workdir, ports, project and live identity before any mutation.
+      - name: Provision the pinned disposable Supabase profile
+        run: node scripts/ci-disposable-supabase.mjs provision
+      - name: Start the pinned disposable Supabase stack
+        run: pnpm exec supabase --workdir /tmp/rcss-sprint133-replay-20261021-2 start
+      - run: node scripts/ci-disposable-supabase.mjs adopt-identity
       - run: pnpm supabase:reset
+      - run: node scripts/ci-disposable-supabase.mjs adopt-identity
+      - run: pnpm test:conservation
       - run: pnpm supabase:test
       - name: Run every dedicated integration suite (single source of truth)
         # scripts/integration-suites.mjs owns the list and order; migration-stop-paths runs last because
@@ -31,6 +41,7 @@ jobs:
         run: pnpm test:integration
       - name: Reset to the canonical migration-only schema before checking app types
         run: pnpm supabase:reset
+      - run: node scripts/ci-disposable-supabase.mjs adopt-identity
       - name: Check generated app types without local test fixtures
         run: pnpm supabase:types:check
       - run: pnpm exec playwright install --with-deps chromium

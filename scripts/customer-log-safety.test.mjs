@@ -504,13 +504,7 @@ try {
   console.log(`CUSTOMER_LOCAL_LOG_SETTINGS=${JSON.stringify(settings)}`);
   const capturedLogs = spawnSync(
     'docker',
-    [
-      'logs',
-      '--since',
-      start.toISOString(),
-      '--timestamps',
-      databaseContainer,
-    ],
+    ['logs', '--since', start.toISOString(), '--timestamps', databaseContainer],
     { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 },
   );
   assert.equal(

@@ -138,18 +138,23 @@ const refundSettlementReport = {
     toExclusive: '2026-10-24',
     status: 'CLOSED',
     sessionCount: 1,
-    sessions: [{
-      sessionId: '10000000-0000-4000-8000-000000000001',
-      businessDate: '2026-10-23',
-      state: 'CLOSED',
-      openedAt: '2026-10-23T07:00:00Z',
-      closedAt: '2026-10-23T15:00:00Z',
-    }],
+    sessions: [
+      {
+        sessionId: '10000000-0000-4000-8000-000000000001',
+        businessDate: '2026-10-23',
+        state: 'CLOSED',
+        openedAt: '2026-10-23T07:00:00Z',
+        closedAt: '2026-10-23T15:00:00Z',
+      },
+    ],
   },
   asOf: '2026-10-23T15:00:00Z',
   status: 'AVAILABLE',
   quality: 'GOOD',
-  assumptions: ['REFUNDS_REQUIRE_CANONICAL_COMPLETION', 'SETTLEMENT_FROM_CANONICAL_PAYOUTS_AND_REDUCTIONS'],
+  assumptions: [
+    'REFUNDS_REQUIRE_CANONICAL_COMPLETION',
+    'SETTLEMENT_FROM_CANONICAL_PAYOUTS_AND_REDUCTIONS',
+  ],
   metrics: {
     completedRefundCount: 1,
     completedRefundPrincipalCents: '1000',
@@ -180,13 +185,15 @@ describe('M-15 refund settlement report and sale detail v2 contracts', () => {
   });
 
   it('rejects settlement rows whose independent evidence total differs', () => {
-    expect(() => ownerRefundSettlementReportV1Schema.parse({
-      ...refundSettlementReport,
-      metrics: {
-        ...refundSettlementReport.metrics,
-        totalSettlementEvidenceCents: '999',
-      },
-    })).toThrow();
+    expect(() =>
+      ownerRefundSettlementReportV1Schema.parse({
+        ...refundSettlementReport,
+        metrics: {
+          ...refundSettlementReport.metrics,
+          totalSettlementEvidenceCents: '999',
+        },
+      }),
+    ).toThrow();
   });
 
   it('accepts a strict detail-v2 refund amendment with multiple payout rows and one reduction source', () => {
@@ -201,34 +208,59 @@ describe('M-15 refund settlement report and sale detail v2 contracts', () => {
       actorRole: 'worker',
       lines: [],
       tenders: [],
-      amendments: [{
-        amendmentId: '30000000-0000-4000-8000-000000000001',
-        kind: 'refund',
-        eventSessionId: '10000000-0000-4000-8000-000000000001',
-        recordedAt: '2026-10-23T14:00:00Z',
-        actorRole: 'worker',
-        lines: [],
-        stockEffectAck: 'none',
-        refundCompleted: true,
-        refundSettlement: {
-          settlementState: 'RECONCILED',
-          authorizationId: '40000000-0000-4000-8000-000000000001',
-          completionOperationId: '50000000-0000-4000-8000-000000000001',
-          completedAt: '2026-10-23T14:00:00Z',
-          principalCents: '1000',
-          cashPayoutCents: '300',
-          cardPayoutCents: '200',
-          creditReductionCents: '500',
-          totalSettlementEvidenceCents: '1000',
-          payoutRows: [
-            { payoutId: '60000000-0000-4000-8000-000000000001', sourceTable: 'sale_refund_payouts', method: 'cash', amountCents: '300', eventSessionId: '10000000-0000-4000-8000-000000000001', recordedAt: '2026-10-23T14:00:00Z' },
-            { payoutId: '60000000-0000-4000-8000-000000000002', sourceTable: 'sale_refund_payouts', method: 'card', amountCents: '200', eventSessionId: '10000000-0000-4000-8000-000000000001', recordedAt: '2026-10-23T14:00:00Z' },
-          ],
-          creditReductionRows: [{ reductionId: '70000000-0000-4000-8000-000000000001', sourceTable: 'credit_obligation_reductions', amountCents: '500', recordedAt: '2026-10-23T14:00:00Z' }],
+      amendments: [
+        {
+          amendmentId: '30000000-0000-4000-8000-000000000001',
+          kind: 'refund',
+          eventSessionId: '10000000-0000-4000-8000-000000000001',
+          recordedAt: '2026-10-23T14:00:00Z',
+          actorRole: 'worker',
+          lines: [],
+          stockEffectAck: 'none',
+          refundCompleted: true,
+          refundSettlement: {
+            settlementState: 'RECONCILED',
+            authorizationId: '40000000-0000-4000-8000-000000000001',
+            completionOperationId: '50000000-0000-4000-8000-000000000001',
+            completedAt: '2026-10-23T14:00:00Z',
+            principalCents: '1000',
+            cashPayoutCents: '300',
+            cardPayoutCents: '200',
+            creditReductionCents: '500',
+            totalSettlementEvidenceCents: '1000',
+            payoutRows: [
+              {
+                payoutId: '60000000-0000-4000-8000-000000000001',
+                sourceTable: 'sale_refund_payouts',
+                method: 'cash',
+                amountCents: '300',
+                eventSessionId: '10000000-0000-4000-8000-000000000001',
+                recordedAt: '2026-10-23T14:00:00Z',
+              },
+              {
+                payoutId: '60000000-0000-4000-8000-000000000002',
+                sourceTable: 'sale_refund_payouts',
+                method: 'card',
+                amountCents: '200',
+                eventSessionId: '10000000-0000-4000-8000-000000000001',
+                recordedAt: '2026-10-23T14:00:00Z',
+              },
+            ],
+            creditReductionRows: [
+              {
+                reductionId: '70000000-0000-4000-8000-000000000001',
+                sourceTable: 'credit_obligation_reductions',
+                amountCents: '500',
+                recordedAt: '2026-10-23T14:00:00Z',
+              },
+            ],
+          },
         },
-      }],
+      ],
     };
-    expect(ownerSaleDetailV2Schema.parse(detail).amendments[0]?.refundSettlement?.payoutRows).toHaveLength(2);
+    expect(
+      ownerSaleDetailV2Schema.parse(detail).amendments[0]?.refundSettlement?.payoutRows,
+    ).toHaveLength(2);
   });
 });
 
@@ -277,18 +309,20 @@ describe('Sprint 13.5 historical and attention contracts', () => {
       quality: 'GOOD',
       assumptions: ['QUANTITY_BY_PRODUCT_AND_UNIT'],
       metrics: {
-        products: [{
-          productId: '10000000-0000-4000-8000-000000000001',
-          productName: 'Water',
-          productKind: 'physical',
-          unitCode: 'litre',
-          active: true,
-          beginningQuantity: '2.000',
-          inPeriodMovement: '1.000',
-          endingQuantity: '3.000',
-          countVariance: '0.000',
-          movementCount: 1,
-        }],
+        products: [
+          {
+            productId: '10000000-0000-4000-8000-000000000001',
+            productName: 'Water',
+            productKind: 'physical',
+            unitCode: 'litre',
+            active: true,
+            beginningQuantity: '2.000',
+            inPeriodMovement: '1.000',
+            endingQuantity: '3.000',
+            countVariance: '0.000',
+            movementCount: 1,
+          },
+        ],
         productCount: 1,
         movementLedgerWatermark: '12',
         nativeUnitsPreserved: true,
@@ -302,10 +336,12 @@ describe('Sprint 13.5 historical and attention contracts', () => {
       },
     });
     expect(parsed.metrics?.products[0]?.unitCode).toBe('litre');
-    expect(() => ownerStockReportV1Schema.parse({
-      ...parsed,
-      metrics: { ...parsed.metrics, valuationCents: '0' },
-    })).toThrow();
+    expect(() =>
+      ownerStockReportV1Schema.parse({
+        ...parsed,
+        metrics: { ...parsed.metrics, valuationCents: '0' },
+      }),
+    ).toThrow();
   });
 
   it('requires assumptions metadata on every versioned report family', () => {
@@ -345,8 +381,21 @@ describe('Sprint 13.5 historical and attention contracts', () => {
       assessedCount: 0,
       couldNotBeFullyAssessed: 1,
       qualityCounts: { GOOD: 0, INCOMPLETE: 0, NEEDS_ATTENTION: 0, UNKNOWN: 0 },
-      severityCounts: { critical: 0, actionRequired: 0, warning: 0, informational: 0, actionable: 0 },
-      categoryCounts: { cashIntegrity: 0, stockIntegrity: 0, unresolvedOperations: 0, credit: 0, stockLevel: 0, freshness: 0 },
+      severityCounts: {
+        critical: 0,
+        actionRequired: 0,
+        warning: 0,
+        informational: 0,
+        actionable: 0,
+      },
+      categoryCounts: {
+        cashIntegrity: 0,
+        stockIntegrity: 0,
+        unresolvedOperations: 0,
+        credit: 0,
+        stockLevel: 0,
+        freshness: 0,
+      },
       allClear: false,
       itemsTruncated: false,
     };

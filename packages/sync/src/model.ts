@@ -56,8 +56,14 @@ export interface OutboxRecord extends OperationEnvelopeV1 {
    * Sticky per-subject faults (design §9.3). 13.4 writes structured faults; a 13.3 string code is
    * read as the structured fault with null identities. No action, observation or timer clears one.
    */
-  resolutionObservationFaults?: Readonly<Partial<Record<ResolutionSubjectKey,
-    StructuredFault | 'resolution_observation_conflict' | 'resolution_regression_observed'>>>;
+  resolutionObservationFaults?: Readonly<
+    Partial<
+      Record<
+        ResolutionSubjectKey,
+        StructuredFault | 'resolution_observation_conflict' | 'resolution_regression_observed'
+      >
+    >
+  >;
   /** Legacy v1 fields retained so old rows can be migrated conservatively. */
   resolutionObservation?: Omit<ResolutionObservation, 'subjectKind' | 'subjectId' | 'tier'>;
   /** Legacy row-level fault: read as a regression fault for every subject; never cleared (F-11). */

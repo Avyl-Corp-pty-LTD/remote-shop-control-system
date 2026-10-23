@@ -24,7 +24,9 @@ if (
   apiPort !== APPROVED_DISPOSABLE.apiUrl.split(':').at(-1) ||
   dbPort !== APPROVED_DISPOSABLE.dbPort
 )
-  throw new Error('Refusing Supabase lifecycle operation: disposable project or ports do not match the pinned RCSS profile.');
+  throw new Error(
+    'Refusing Supabase lifecycle operation: disposable project or ports do not match the pinned RCSS profile.',
+  );
 
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, { encoding: 'utf8', ...options });
@@ -40,24 +42,39 @@ function inspectContainer(name) {
     labels['com.supabase.cli.project'] !== APPROVED_DISPOSABLE.projectId ||
     resolve(labels['com.supabase.cli.workdir']) !== APPROVED_DISPOSABLE.workdir
   )
-    throw new Error(`Refusing Supabase lifecycle operation: ${name} has an unexpected project/workdir label.`);
+    throw new Error(
+      `Refusing Supabase lifecycle operation: ${name} has an unexpected project/workdir label.`,
+    );
   return true;
 }
 
-const exists = [APPROVED_DISPOSABLE.dbContainer, APPROVED_DISPOSABLE.apiContainer]
-  .map(inspectContainer);
+const exists = [APPROVED_DISPOSABLE.dbContainer, APPROVED_DISPOSABLE.apiContainer].map(
+  inspectContainer,
+);
 if (action === 'stop') {
   if (exists.some((value) => !value))
-    throw new Error('Refusing Supabase stop: the approved disposable stack is not fully identified and running.');
+    throw new Error(
+      'Refusing Supabase stop: the approved disposable stack is not fully identified and running.',
+    );
   const status = run('pnpm', [
-    'exec', 'supabase', '--workdir', APPROVED_DISPOSABLE.workdir, 'status', '-o', 'env',
+    'exec',
+    'supabase',
+    '--workdir',
+    APPROVED_DISPOSABLE.workdir,
+    'status',
+    '-o',
+    'env',
   ]);
   if (status.status !== 0)
-    throw new Error(`Refusing Supabase stop: approved disposable status unavailable (${status.stderr.trim()}).`);
-  const values = Object.fromEntries(status.stdout.split(/\r?\n/u).flatMap((line) => {
-    const match = line.match(/^([A-Z0-9_]+)=(.*)$/u);
-    return match ? [[match[1], match[2].replace(/^['"]|['"]$/gu, '')]] : [];
-  }));
+    throw new Error(
+      `Refusing Supabase stop: approved disposable status unavailable (${status.stderr.trim()}).`,
+    );
+  const values = Object.fromEntries(
+    status.stdout.split(/\r?\n/u).flatMap((line) => {
+      const match = line.match(/^([A-Z0-9_]+)=(.*)$/u);
+      return match ? [[match[1], match[2].replace(/^['"]|['"]$/gu, '')]] : [];
+    }),
+  );
   requireDisposableSupabase({
     workdir: APPROVED_DISPOSABLE.workdir,
     projectId: APPROVED_DISPOSABLE.projectId,
@@ -75,11 +92,13 @@ if (action === 'stop') {
     inspectContainer(name);
 }
 
-const result = run('pnpm', [
-  'exec', 'supabase', '--workdir', APPROVED_DISPOSABLE.workdir, action,
-], { stdio: 'inherit' });
+const result = run('pnpm', ['exec', 'supabase', '--workdir', APPROVED_DISPOSABLE.workdir, action], {
+  stdio: 'inherit',
+});
 if (result.status !== 0) process.exitCode = result.status ?? 1;
 else if (action === 'start') {
-  const verify = run(process.execPath, ['scripts/with-disposable-supabase.mjs', 'true'], { stdio: 'inherit' });
+  const verify = run(process.execPath, ['scripts/with-disposable-supabase.mjs', 'true'], {
+    stdio: 'inherit',
+  });
   process.exitCode = verify.status ?? 1;
 }

@@ -37,19 +37,26 @@ export const POSTGRES_BIGINT_MAX = '9223372036854775807';
 const postgresBigintPositiveText = z
   .string()
   .regex(/^[1-9][0-9]{0,18}$/)
-  .refine((value) => BigInt(value) <= BigInt(POSTGRES_BIGINT_MAX), 'Amount exceeds PostgreSQL bigint.');
+  .refine(
+    (value) => BigInt(value) <= BigInt(POSTGRES_BIGINT_MAX),
+    'Amount exceeds PostgreSQL bigint.',
+  );
 
-const refundParentRefSchema = z.object({
-  kind: z.enum(REFUND_ATTENTION_CANONICAL_REF_KINDS).extract(['refund_authorization']),
-  id: z.string().uuid(),
-  saleId: z.string().uuid(),
-}).strict();
+const refundParentRefSchema = z
+  .object({
+    kind: z.enum(REFUND_ATTENTION_CANONICAL_REF_KINDS).extract(['refund_authorization']),
+    id: z.string().uuid(),
+    saleId: z.string().uuid(),
+  })
+  .strict();
 
-const refundChildRefSchema = z.object({
-  kind: z.enum(REFUND_ATTENTION_CANONICAL_REF_KINDS).extract(['refund_attempt']),
-  id: z.string().uuid(),
-  sessionId: z.string().uuid(),
-}).strict();
+const refundChildRefSchema = z
+  .object({
+    kind: z.enum(REFUND_ATTENTION_CANONICAL_REF_KINDS).extract(['refund_attempt']),
+    id: z.string().uuid(),
+    sessionId: z.string().uuid(),
+  })
+  .strict();
 
 export const refundAttentionSchema = attentionEnvelopeSchema
   .extend({
@@ -80,19 +87,38 @@ export const refundAttentionSchema = attentionEnvelopeSchema
   .superRefine((item, ctx) => {
     const childCodes = item.childReasons.map((child) => child.reasonCode);
     const parentReason = item.params.reasonCode;
-    if (parentReason === 'refund_attempt_unresolved' && !childCodes.includes('refund_attempt_unresolved')) {
-      ctx.addIssue({ code: 'custom', path: ['childReasons'], message: 'Unresolved refund Attention requires an unresolved attempt child.' });
+    if (
+      parentReason === 'refund_attempt_unresolved' &&
+      !childCodes.includes('refund_attempt_unresolved')
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['childReasons'],
+        message: 'Unresolved refund Attention requires an unresolved attempt child.',
+      });
     }
     if (parentReason === 'refund_financial_finalization_pending') {
       if (childCodes.includes('refund_attempt_unresolved')) {
-        ctx.addIssue({ code: 'custom', path: ['childReasons'], message: 'Finalisation-pending Attention cannot contain an unresolved attempt.' });
+        ctx.addIssue({
+          code: 'custom',
+          path: ['childReasons'],
+          message: 'Finalisation-pending Attention cannot contain an unresolved attempt.',
+        });
       }
       if (!childCodes.includes('refund_attempt_executed')) {
-        ctx.addIssue({ code: 'custom', path: ['childReasons'], message: 'Finalisation-pending Attention requires a reported executed attempt child.' });
+        ctx.addIssue({
+          code: 'custom',
+          path: ['childReasons'],
+          message: 'Finalisation-pending Attention requires a reported executed attempt child.',
+        });
       }
     }
     if (parentReason === 'refund_authorizer_revoked' && item.childReasons.length !== 0) {
-      ctx.addIssue({ code: 'custom', path: ['childReasons'], message: 'Revoked-authorizer Attention is emitted only when no attempt exists.' });
+      ctx.addIssue({
+        code: 'custom',
+        path: ['childReasons'],
+        message: 'Revoked-authorizer Attention is emitted only when no attempt exists.',
+      });
     }
   });
 
@@ -110,20 +136,29 @@ export const refundActivitySchema = ownerActivityPageSchema.shape.items.element
   })
   .strict()
   .superRefine((item, ctx) => {
-    const expected = item.eventType === 'sale.refund.attempt_started'
-      ? ['refund_attempt_started']
-      : item.eventType === 'sale.refund.attempt_reported'
-        ? ['refund_attempt_executed', 'refund_attempt_not_executed', 'refund_attempt_uncertain']
-        : ['refund_state_changed'];
+    const expected =
+      item.eventType === 'sale.refund.attempt_started'
+        ? ['refund_attempt_started']
+        : item.eventType === 'sale.refund.attempt_reported'
+          ? ['refund_attempt_executed', 'refund_attempt_not_executed', 'refund_attempt_uncertain']
+          : ['refund_state_changed'];
     if (!expected.includes(item.summaryCode)) {
-      ctx.addIssue({ code: 'custom', path: ['summaryCode'], message: 'Summary code does not match the refund event type.' });
+      ctx.addIssue({
+        code: 'custom',
+        path: ['summaryCode'],
+        message: 'Summary code does not match the refund event type.',
+      });
     }
     // Only cancellation is Owner-only for every emission. `sale.refund.authorized` is also emitted
     // when a Worker's `not_executed` report returns an executing refund to `authorized`
     // (13.2B transition trigger: only from_state='none' requires the Owner), as DRIFT-T1 shows.
     const ownerOnly = item.eventType === 'sale.refund.cancelled';
     if (ownerOnly && item.actorRole !== 'owner') {
-      ctx.addIssue({ code: 'custom', path: ['actorRole'], message: 'This refund Activity event is Owner-only in the server contract.' });
+      ctx.addIssue({
+        code: 'custom',
+        path: ['actorRole'],
+        message: 'This refund Activity event is Owner-only in the server contract.',
+      });
     }
   });
 export type RefundActivity = z.infer<typeof refundActivitySchema>;

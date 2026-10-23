@@ -19,7 +19,11 @@ const router = readFileSync('apps/web/src/app/App.tsx', 'utf8');
 const allSql = `${base}\n${reader}`;
 
 const classes = [
-  'BUSINESS_EVENT', 'OWNER_DECISION', 'LIFECYCLE_STEP', 'EXCEPTION_SIGNAL', 'INTEGRITY',
+  'BUSINESS_EVENT',
+  'OWNER_DECISION',
+  'LIFECYCLE_STEP',
+  'EXCEPTION_SIGNAL',
+  'INTEGRITY',
 ];
 for (const eventClass of classes) {
   assert.ok(allSql.includes(`'${eventClass}'`), `SQL emits ${eventClass}`);
@@ -28,13 +32,33 @@ for (const eventClass of classes) {
 }
 
 const sources = [
-  'shop_session_state_history', 'shop_session_closes', 'sales', 'sale_amendments',
-  'sale_refund_authorization_transitions', 'sale_refund_attempts', 'sale_refund_attempt_reports',
-  'sale_refund_completions', 'sale_refund_payouts', 'purchases', 'receipts',
-  'inventory_conversions', 'inventory_openings', 'stock_write_offs', 'stock_counts',
-  'stock_reconciliation_decisions', 'product_prices', 'product_stock_threshold_history',
-  'customers', 'customer_credit_limits', 'credit_repayments', 'expenses', 'bank_deposits',
-  'cash_counts', 'owner_cash_variance_reviews', 'resolution_records', 'local_recovery_claims',
+  'shop_session_state_history',
+  'shop_session_closes',
+  'sales',
+  'sale_amendments',
+  'sale_refund_authorization_transitions',
+  'sale_refund_attempts',
+  'sale_refund_attempt_reports',
+  'sale_refund_completions',
+  'sale_refund_payouts',
+  'purchases',
+  'receipts',
+  'inventory_conversions',
+  'inventory_openings',
+  'stock_write_offs',
+  'stock_counts',
+  'stock_reconciliation_decisions',
+  'product_prices',
+  'product_stock_threshold_history',
+  'customers',
+  'customer_credit_limits',
+  'credit_repayments',
+  'expenses',
+  'bank_deposits',
+  'cash_counts',
+  'owner_cash_variance_reviews',
+  'resolution_records',
+  'local_recovery_claims',
 ];
 for (const source of sources) {
   assert.ok(allSql.includes(source), `reader exposes canonical source ${source}`);
@@ -61,8 +85,17 @@ for (const [indexName, relation] of newSourceIndexes) {
 }
 
 for (const field of [
-  "'eventId'", "'eventClass'", "'sourceId'", "'source'", "'operationId'", "'sessionId'",
-  "'recordedAt'", "'clientCreatedAt'", "'actorRole'", "'actorRef'", "'definitionVersion'",
+  "'eventId'",
+  "'eventClass'",
+  "'sourceId'",
+  "'source'",
+  "'operationId'",
+  "'sessionId'",
+  "'recordedAt'",
+  "'clientCreatedAt'",
+  "'actorRole'",
+  "'actorRef'",
+  "'definitionVersion'",
 ]) {
   assert.ok(reader.includes(field), `Activity v2 response preserves ${field}`);
 }
@@ -85,7 +118,7 @@ assert.doesNotMatch(
 );
 
 for (const route of [
-  "path=\"/owner\"",
+  'path="/owner"',
   'path="sales"',
   'path="reports"',
   'path="reports/sale/:saleId"',
@@ -94,6 +127,12 @@ for (const route of [
   'path="cash"',
   'path="catalogue"',
   'path="credit"',
-]) assert.ok(router.includes(route), `Activity detail destinations resolve through Owner router (${route})`);
+])
+  assert.ok(
+    router.includes(route),
+    `Activity detail destinations resolve through Owner router (${route})`,
+  );
 
-console.log(`Activity taxonomy/source/route checks passed (${classes.length} classes, ${sources.length} canonical sources).`);
+console.log(
+  `Activity taxonomy/source/route checks passed (${classes.length} classes, ${sources.length} canonical sources).`,
+);

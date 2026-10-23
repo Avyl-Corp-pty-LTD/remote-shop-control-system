@@ -6,25 +6,74 @@ import path from 'node:path';
 const root = process.cwd();
 const logDir = path.join(root, 'docs/evidence/sprint-13-5-implementation/logs');
 mkdirSync(logDir, { recursive: true });
-try { unlinkSync(path.join(logDir, 'continuation-runner-failure.txt')); } catch {}
+try {
+  unlinkSync(path.join(logDir, 'continuation-runner-failure.txt'));
+} catch {
+  // The failure marker is absent on a first run; nothing to clear.
+}
 const disposableSystemId = '7699717563723075621';
 const commands = [
   ['attention-taxonomy', ['node', 'scripts/attention-taxonomy-drift.test.mjs'], false],
   ['activity-taxonomy', ['node', 'scripts/activity-taxonomy-drift.test.mjs'], false],
-  ['contracts-and-attention-ui', ['pnpm', 'exec', 'vitest', 'run',
-    'apps/web/src/routes/owner/OwnerAttentionResolution.test.tsx',
-    'packages/sync-contracts/src/owner-reports.test.ts'], false],
+  [
+    'contracts-and-attention-ui',
+    [
+      'pnpm',
+      'exec',
+      'vitest',
+      'run',
+      'apps/web/src/routes/owner/OwnerAttentionResolution.test.tsx',
+      'packages/sync-contracts/src/owner-reports.test.ts',
+    ],
+    false,
+  ],
   ['owner-typecheck', ['pnpm', 'exec', 'tsc', '--noEmit', '-p', 'apps/web/tsconfig.json'], false],
-  ['owner-eslint', ['pnpm', 'exec', 'eslint',
-    'apps/web/src/routes/owner/OwnerPages.tsx',
-    'packages/sync-contracts/src/owner-reports.ts'], false],
-  ['report-api-authority-r1-r2-r3-r4-r5-r6', ['node', 'scripts/with-disposable-supabase.mjs',
-    'node', 'scripts/sprint-13-5-sales-report-api.test.mjs'], true],
-  ['refund-lifecycle-r1-r7-activity', ['node', 'scripts/with-disposable-supabase.mjs',
-    'node', 'scripts/refund-lifecycle-api.test.mjs'], true],
-  ['real-backend-browser', ['node', 'scripts/with-disposable-supabase.mjs',
-    'pnpm', 'exec', 'playwright', 'test', 'tests/e2e/sprint-13-5-live-owner.spec.ts',
-    '--project=desktop-chromium', '--timeout=60000'], true],
+  [
+    'owner-eslint',
+    [
+      'pnpm',
+      'exec',
+      'eslint',
+      'apps/web/src/routes/owner/OwnerPages.tsx',
+      'packages/sync-contracts/src/owner-reports.ts',
+    ],
+    false,
+  ],
+  [
+    'report-api-authority-r1-r2-r3-r4-r5-r6',
+    [
+      'node',
+      'scripts/with-disposable-supabase.mjs',
+      'node',
+      'scripts/sprint-13-5-sales-report-api.test.mjs',
+    ],
+    true,
+  ],
+  [
+    'refund-lifecycle-r1-r7-activity',
+    [
+      'node',
+      'scripts/with-disposable-supabase.mjs',
+      'node',
+      'scripts/refund-lifecycle-api.test.mjs',
+    ],
+    true,
+  ],
+  [
+    'real-backend-browser',
+    [
+      'node',
+      'scripts/with-disposable-supabase.mjs',
+      'pnpm',
+      'exec',
+      'playwright',
+      'test',
+      'tests/e2e/sprint-13-5-live-owner.spec.ts',
+      '--project=desktop-chromium',
+      '--timeout=60000',
+    ],
+    true,
+  ],
 ];
 
 const results = [];
@@ -55,18 +104,22 @@ for (const [name, argv, guarded] of commands) {
     stdoutSha256: createHash('sha256').update(stdout).digest('hex'),
     stderrPath: `docs/evidence/sprint-13-5-implementation/logs/${name}.stderr.log`,
     stderrSha256: createHash('sha256').update(stderr).digest('hex'),
-    database: guarded ? {
-      projectId: 'rcss-sprint133-replay-20261021',
-      workdir: '/tmp/rcss-sprint133-replay-20261021-2',
-      api: 'http://127.0.0.1:54441',
-      postgres: '127.0.0.1:54442/postgres',
-      systemIdentifier: disposableSystemId,
-    } : null,
+    database: guarded
+      ? {
+          projectId: 'rcss-sprint133-replay-20261021',
+          workdir: '/tmp/rcss-sprint133-replay-20261021-2',
+          api: 'http://127.0.0.1:54441',
+          postgres: '127.0.0.1:54442/postgres',
+          systemIdentifier: disposableSystemId,
+        }
+      : null,
   });
   writeFileSync(path.join(logDir, `${name}.exit.txt`), `${child.status ?? 1}\n`);
   if ((child.status ?? 1) !== 0) {
-    writeFileSync(path.join(logDir, 'continuation-runner-failure.txt'),
-      `${name} failed with exit ${child.status ?? 1} at ${completedAtUTC}.\n`);
+    writeFileSync(
+      path.join(logDir, 'continuation-runner-failure.txt'),
+      `${name} failed with exit ${child.status ?? 1} at ${completedAtUTC}.\n`,
+    );
     process.stdout.write(`${name}: FAIL (${child.status ?? 1})\n${stderr}\n${stdout}\n`);
     break;
   }
@@ -99,16 +152,24 @@ const sourcePaths = [
   'docs/decisions/SPRINT_13_5_ACTIVITY_TAXONOMY.md',
   'docs/decisions/SPRINT_13_5_ATTENTION_TAXONOMY.md',
 ];
-const sourceHashes = Object.fromEntries(sourcePaths.map((relativePath) => [
-  relativePath,
-  createHash('sha256').update(readFileSync(path.join(root, relativePath))).digest('hex'),
-]));
+const sourceHashes = Object.fromEntries(
+  sourcePaths.map((relativePath) => [
+    relativePath,
+    createHash('sha256')
+      .update(readFileSync(path.join(root, relativePath)))
+      .digest('hex'),
+  ]),
+);
 const evidence = {
   generatedAtUTC: new Date().toISOString(),
   gitHead: spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).stdout.trim(),
-  protectedManifestSha256: createHash('sha256').update(readFileSync(
-    path.join(root, 'docs/evidence/sprint-13-5-design/ED16_PROTECTED_BASELINE_MANIFEST.json'),
-  )).digest('hex'),
+  protectedManifestSha256: createHash('sha256')
+    .update(
+      readFileSync(
+        path.join(root, 'docs/evidence/sprint-13-5-design/ED16_PROTECTED_BASELINE_MANIFEST.json'),
+      ),
+    )
+    .digest('hex'),
   sourceHashes,
   disposable: {
     projectId: 'rcss-sprint133-replay-20261021',
@@ -126,5 +187,8 @@ const evidence = {
   },
   commands: results,
 };
-writeFileSync(path.join(logDir, 'continuation-verification.json'), `${JSON.stringify(evidence, null, 2)}\n`);
+writeFileSync(
+  path.join(logDir, 'continuation-verification.json'),
+  `${JSON.stringify(evidence, null, 2)}\n`,
+);
 if (results.some((result) => result.exitStatus !== 0)) process.exitCode = 1;

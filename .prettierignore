@@ -3,3 +3,11 @@ apps/web/src/data/remote/database.types.ts
 docs/specs/V1_PRODUCT_ENGINEERING_SPEC.md
 docs/architecture/V1_TECHNICAL_ARCHITECTURE.md
 pnpm-lock.yaml
+# Archived acceptance evidence is verbatim and hash-recorded (ED-16 and sprint manifests); never reformat it.
+docs/evidence/
+# Hash-pinned conservation fixtures consumed byte-for-byte by tests.
+scripts/fixtures/sprint-13-3-conservation-manifest.json
+supabase/tests/fixtures/sprint-13-3-conservation-manifest.inc
+# Machine-parsed by scripts/*-taxonomy-drift.test.mjs; table layout is part of the contract.
+docs/decisions/SPRINT_13_5_ATTENTION_TAXONOMY.md
+docs/decisions/SPRINT_13_5_ACTIVITY_TAXONOMY.md

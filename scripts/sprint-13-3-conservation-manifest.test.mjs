@@ -2,10 +2,15 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { disposableConfigFromEnvironment, requireDisposableSupabase } from './disposable-supabase-identity.mjs';
+import {
+  disposableConfigFromEnvironment,
+  requireDisposableSupabase,
+} from './disposable-supabase-identity.mjs';
 
 const { dbUrl: localUrl } = requireDisposableSupabase(disposableConfigFromEnvironment());
-const manifest = JSON.parse(readFileSync(resolve('scripts/fixtures/sprint-13-3-conservation-manifest.json'), 'utf8'));
+const manifest = JSON.parse(
+  readFileSync(resolve('scripts/fixtures/sprint-13-3-conservation-manifest.json'), 'utf8'),
+);
 const query = String.raw`
 select jsonb_build_object(
   'version',1,
@@ -36,17 +41,54 @@ select jsonb_build_object(
   'sequences',(select jsonb_agg(jsonb_build_object('schema',n.nspname,'name',c.relname,'class','F') order by n.nspname,c.relname)
     from pg_class c join pg_namespace n on n.oid=c.relnamespace
     where n.nspname in ('public','private','rcss_resolution') and c.relkind='S'))::text`;
-const actual = JSON.parse(execFileSync('psql', [localUrl, '-X', '-A', '-t', '-v', 'ON_ERROR_STOP=1', '-c', query], { encoding: 'utf8' }));
-assert.deepEqual(actual, manifest, 'catalog relations, PK ordering, schemas, classes, and sequences match the frozen local manifest');
-assert.equal(actual.relations.length, manifest.relations.length, 'every actual RCSS table is manifest-covered by the loaded fixture');
-assert.equal(actual.sequences.length, manifest.sequences.length, 'every actual RCSS sequence is manifest-covered by the loaded fixture');
-assert.equal(manifest.relations.filter((item) => item.class === 'R').length, 5, 'all five resolution tables are classified R');
-assert.equal(manifest.relations.filter((item) => item.class === 'K').length, 6, 'all six kernel/device tables are classified K');
-assert.deepEqual(manifest.platformManagedStorage.relations,
-  manifest.relations.filter((item) => item.schema === 'storage' && !['objects', 'buckets'].includes(item.name)).map((item) => item.name).sort(),
-  'all supplemental platform-managed Storage relations are explicitly named in the zero-delta scope');
+const actual = JSON.parse(
+  execFileSync('psql', [localUrl, '-X', '-A', '-t', '-v', 'ON_ERROR_STOP=1', '-c', query], {
+    encoding: 'utf8',
+  }),
+);
+assert.deepEqual(
+  actual,
+  manifest,
+  'catalog relations, PK ordering, schemas, classes, and sequences match the frozen local manifest',
+);
+assert.equal(
+  actual.relations.length,
+  manifest.relations.length,
+  'every actual RCSS table is manifest-covered by the loaded fixture',
+);
+assert.equal(
+  actual.sequences.length,
+  manifest.sequences.length,
+  'every actual RCSS sequence is manifest-covered by the loaded fixture',
+);
+assert.equal(
+  manifest.relations.filter((item) => item.class === 'R').length,
+  5,
+  'all five resolution tables are classified R',
+);
+assert.equal(
+  manifest.relations.filter((item) => item.class === 'K').length,
+  6,
+  'all six kernel/device tables are classified K',
+);
+assert.deepEqual(
+  manifest.platformManagedStorage.relations,
+  manifest.relations
+    .filter((item) => item.schema === 'storage' && !['objects', 'buckets'].includes(item.name))
+    .map((item) => item.name)
+    .sort(),
+  'all supplemental platform-managed Storage relations are explicitly named in the zero-delta scope',
+);
 assert.equal(manifest.platformManagedStorage.differentialClass, 'F');
 assert.equal(manifest.platformManagedStorage.allowedDelta, 0);
-assert.ok(manifest.relations.every((item) => item.primaryKey.length > 0), 'no table is missing its deterministic H1 primary key');
-assert.ok(manifest.relations.every((item) => ['F', 'C', 'K', 'R'].includes(item.class)), 'every table has a fail-closed conservation class');
-console.log(`Sprint 13.3 conservation manifest passed (10 assertions; ${manifest.relations.length} tables, ${manifest.sequences.length} sequences).`);
+assert.ok(
+  manifest.relations.every((item) => item.primaryKey.length > 0),
+  'no table is missing its deterministic H1 primary key',
+);
+assert.ok(
+  manifest.relations.every((item) => ['F', 'C', 'K', 'R'].includes(item.class)),
+  'every table has a fail-closed conservation class',
+);
+console.log(
+  `Sprint 13.3 conservation manifest passed (10 assertions; ${manifest.relations.length} tables, ${manifest.sequences.length} sequences).`,
+);

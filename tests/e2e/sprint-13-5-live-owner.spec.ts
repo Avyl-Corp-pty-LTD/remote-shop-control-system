@@ -6,20 +6,45 @@ import { requireDisposableE2ETarget } from './support/disposable-target';
 type RpcBody = Record<string, unknown>;
 type SalesResponse = { metrics: { netCompletedSalesCents: string } };
 type CashResponse = { quality: string };
-type ProcurementResponse = { metrics: { purchases: Array<{ purchaseId: string; lines: Array<{ receivedQuantity: string; inTransitQuantity: string }> }> } };
+type ProcurementResponse = {
+  metrics: {
+    purchases: Array<{
+      purchaseId: string;
+      lines: Array<{ receivedQuantity: string; inTransitQuantity: string }>;
+    }>;
+  };
+};
 type CreditResponse = { report: string };
-type StockResponse = { metrics: { products: Array<{ productId: string; endingQuantity: string }> } };
-type ActivityResponse = { items: Array<{ eventType: string; canonicalRef: { id: string }; eventClass: string; detailRoute: string }> };
-type AttentionResponse = { status: string; assessedCount: number; couldNotBeFullyAssessed: number; openParents: number };
+type StockResponse = {
+  metrics: { products: Array<{ productId: string; endingQuantity: string }> };
+};
+type ActivityResponse = {
+  items: Array<{
+    eventType: string;
+    canonicalRef: { id: string };
+    eventClass: string;
+    detailRoute: string;
+  }>;
+};
+type AttentionResponse = {
+  status: string;
+  assessedCount: number;
+  couldNotBeFullyAssessed: number;
+  openParents: number;
+};
 
 const uid = () => randomUUID();
 
-async function jsonRequest(target: ReturnType<typeof requireDisposableE2ETarget>, path: string, {
-  token = target.anonKey,
-  key = target.anonKey,
-  method = 'GET',
-  body,
-}: { token?: string; key?: string; method?: string; body?: unknown } = {}) {
+async function jsonRequest(
+  target: ReturnType<typeof requireDisposableE2ETarget>,
+  path: string,
+  {
+    token = target.anonKey,
+    key = target.anonKey,
+    method = 'GET',
+    body,
+  }: { token?: string; key?: string; method?: string; body?: unknown } = {},
+) {
   const response = await fetch(`${target.apiUrl}${path}`, {
     method,
     headers: {
@@ -30,7 +55,7 @@ async function jsonRequest(target: ReturnType<typeof requireDisposableE2ETarget>
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
-  const value = await response.json().catch(() => null) as unknown;
+  const value = (await response.json().catch(() => null)) as unknown;
   return { response, value };
 }
 
@@ -46,10 +71,16 @@ async function createLogin(target: ReturnType<typeof requireDisposableE2ETarget>
   expect(created.response.status).toBe(200);
   const user = created.value as { id: string };
   const login = await jsonRequest(target, '/auth/v1/token?grant_type=password', {
-    method: 'POST', body: { email, password },
+    method: 'POST',
+    body: { email, password },
   });
   expect(login.response.status).toBe(200);
-  return { id: user.id, email, password, token: (login.value as { access_token: string }).access_token };
+  return {
+    id: user.id,
+    email,
+    password,
+    token: (login.value as { access_token: string }).access_token,
+  };
 }
 
 async function adminInsert(
@@ -116,15 +147,21 @@ function envelope({
   };
 }
 
-async function responseForRpc<T extends object = Record<string, unknown>>(page: Page, name: string): Promise<T> {
+async function responseForRpc<T extends object = Record<string, unknown>>(
+  page: Page,
+  name: string,
+): Promise<T> {
   const response = await page.waitForResponse(
-    (candidate) => candidate.url().includes(`/rest/v1/rpc/${name}`) && candidate.request().method() === 'POST',
+    (candidate) =>
+      candidate.url().includes(`/rest/v1/rpc/${name}`) && candidate.request().method() === 'POST',
   );
   expect(response.status(), `${name} live RPC status`).toBe(200);
   return response.json() as Promise<T>;
 }
 
-test('Owner reporting, Activity detail and Attention use live disposable canonical records', async ({ page }, testInfo) => {
+test('Owner reporting, Activity detail and Attention use live disposable canonical records', async ({
+  page,
+}, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium', 'Live disposable integration runs once');
   const target = requireDisposableE2ETarget();
   const owner = await createLogin(target, 's135-live-owner');
@@ -139,25 +176,40 @@ test('Owner reporting, Activity detail and Attention use live disposable canonic
   const ownerDeviceId = uid();
   const workerDeviceId = uid();
   const shopName = `Live Sprint 13.5 ${uid().slice(0, 8)}`;
-  const businessDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Johannesburg' }).format(new Date());
+  const businessDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Johannesburg' }).format(
+    new Date(),
+  );
 
   await adminInsert(target, 'shops', { id: shopId, name: shopName });
-  await adminInsert(target, 'shop_memberships', { shop_id: shopId, user_id: owner.id, role: 'owner' });
-  const workerMembershipValue = await adminInsert(target, 'shop_memberships', {
-    shop_id: shopId, user_id: worker.id, role: 'worker',
+  await adminInsert(target, 'shop_memberships', {
+    shop_id: shopId,
+    user_id: owner.id,
+    role: 'owner',
   });
-  const workerMembership = (Array.isArray(workerMembershipValue) ? workerMembershipValue[0] : workerMembershipValue) as { id?: string };
+  const workerMembershipValue = await adminInsert(target, 'shop_memberships', {
+    shop_id: shopId,
+    user_id: worker.id,
+    role: 'worker',
+  });
+  const workerMembership = (
+    Array.isArray(workerMembershipValue) ? workerMembershipValue[0] : workerMembershipValue
+  ) as { id?: string };
   let workerMembershipId = workerMembership.id;
   if (!workerMembershipId) {
-    const membership = await jsonRequest(target,
+    const membership = await jsonRequest(
+      target,
       `/rest/v1/shop_memberships?shop_id=eq.${shopId}&user_id=eq.${worker.id}&select=id`,
-      { token: target.serviceRoleKey, key: target.serviceRoleKey });
+      { token: target.serviceRoleKey, key: target.serviceRoleKey },
+    );
     expect(membership.response.status).toBe(200);
     workerMembershipId = (membership.value as Array<{ id: string }>)[0]?.id;
   }
   expect(workerMembershipId).toBeTruthy();
 
-  await rpc(target, owner.token, 'open_shop_session', { p_shop_id: shopId, p_session_id: sessionId });
+  await rpc(target, owner.token, 'open_shop_session', {
+    p_shop_id: shopId,
+    p_session_id: sessionId,
+  });
   await rpc(target, owner.token, 'activate_shop_session', { p_session_id: sessionId });
   await rpc(target, owner.token, 'create_product', {
     p_product_id: productId,
@@ -171,22 +223,44 @@ test('Owner reporting, Activity detail and Attention use live disposable canonic
   });
   const opening = await rpc<RpcBody>(target, owner.token, 'inventory_opening_balance', {
     p_envelope: envelope({
-      operationType: 'inventory.opening_balance', shopId, actorId: owner.id,
-      deviceId: ownerDeviceId, sessionId, localSequence: 1,
-      payload: { openingId: uid(), lines: [{ lineId: uid(), productId, quantityThousandths: '5000' }] },
+      operationType: 'inventory.opening_balance',
+      shopId,
+      actorId: owner.id,
+      deviceId: ownerDeviceId,
+      sessionId,
+      localSequence: 1,
+      payload: {
+        openingId: uid(),
+        lines: [{ lineId: uid(), productId, quantityThousandths: '5000' }],
+      },
     }),
   });
   expect(opening.code).toBe('opening_recorded');
   await rpc(target, owner.token, 'create_supplier', {
-    p_supplier_id: supplierId, p_shop_id: shopId, p_name: `Supplier ${shopName}`,
+    p_supplier_id: supplierId,
+    p_shop_id: shopId,
+    p_name: `Supplier ${shopName}`,
   });
   const purchase = await rpc<RpcBody>(target, owner.token, 'purchase_record', {
     p_envelope: envelope({
-      operationType: 'purchase.record', shopId, actorId: owner.id,
-      deviceId: ownerDeviceId, sessionId, localSequence: 2,
+      operationType: 'purchase.record',
+      shopId,
+      actorId: owner.id,
+      deviceId: ownerDeviceId,
+      sessionId,
+      localSequence: 2,
       payload: {
-        purchaseId, supplierId, purchaseDate: businessDate,
-        lines: [{ lineId: purchaseLineId, productId, quantityThousandths: '10000', lineCostCents: '5000' }],
+        purchaseId,
+        supplierId,
+        purchaseDate: businessDate,
+        lines: [
+          {
+            lineId: purchaseLineId,
+            productId,
+            quantityThousandths: '10000',
+            lineCostCents: '5000',
+          },
+        ],
       },
     }),
   });
@@ -194,9 +268,17 @@ test('Owner reporting, Activity detail and Attention use live disposable canonic
   const receipt = await rpc<RpcBody>(target, worker.token, 'purchase_receive', {
     p_envelope: {
       ...envelope({
-        operationType: 'purchase.receive', shopId, actorId: worker.id,
-        deviceId: workerDeviceId, sessionId, localSequence: 1,
-        payload: { receiptId: uid(), purchaseId, lines: [{ receiptLineId: uid(), purchaseLineId, quantityThousandths: '4000' }] },
+        operationType: 'purchase.receive',
+        shopId,
+        actorId: worker.id,
+        deviceId: workerDeviceId,
+        sessionId,
+        localSequence: 1,
+        payload: {
+          receiptId: uid(),
+          purchaseId,
+          lines: [{ receiptLineId: uid(), purchaseLineId, quantityThousandths: '4000' }],
+        },
       }),
       actorMembershipId: workerMembershipId,
     },
@@ -207,12 +289,25 @@ test('Owner reporting, Activity detail and Attention use live disposable canonic
   const sale = await rpc<RpcBody>(target, worker.token, 'create_sale', {
     p_envelope: {
       ...envelope({
-        operationType: 'sale.create', shopId, actorId: worker.id,
-        deviceId: workerDeviceId, sessionId, localSequence: 2,
+        operationType: 'sale.create',
+        shopId,
+        actorId: worker.id,
+        deviceId: workerDeviceId,
+        sessionId,
+        localSequence: 2,
         payload: {
           saleId,
           payments: [{ paymentId: uid(), method: 'cash', amountCents: '100' }],
-          lines: [{ lineId: saleLineId, productId, pricingMode: 'fixed', quantityThousandths: '1000', priceId, expectedLineTotalCents: '100' }],
+          lines: [
+            {
+              lineId: saleLineId,
+              productId,
+              pricingMode: 'fixed',
+              quantityThousandths: '1000',
+              priceId,
+              expectedLineTotalCents: '100',
+            },
+          ],
         },
       }),
       payloadVersion: 2,
@@ -224,7 +319,9 @@ test('Owner reporting, Activity detail and Attention use live disposable canonic
   await page.getByLabel('Email').fill(owner.email);
   await page.getByLabel('Password').fill(owner.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { name: 'Shop overview' })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('heading', { name: 'Shop overview' })).toBeVisible({
+    timeout: 60_000,
+  });
   const reportResponses = Promise.all([
     responseForRpc<SalesResponse>(page, 'owner_report_sales_v1'),
     responseForRpc<CashResponse>(page, 'owner_report_cash_v1'),
@@ -236,14 +333,17 @@ test('Owner reporting, Activity detail and Attention use live disposable canonic
   await reportsLink.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Reports', exact: true })).toBeVisible();
-  const [salesReport, cashReport, procurementReport, creditReport, stockReport] = await reportResponses;
+  const [salesReport, cashReport, procurementReport, creditReport, stockReport] =
+    await reportResponses;
   expect(salesReport.metrics.netCompletedSalesCents).toBe('100');
   expect(cashReport.quality).toBe('UNKNOWN');
   expect(procurementReport.metrics.purchases[0].purchaseId).toBe(purchaseId);
   expect(procurementReport.metrics.purchases[0].lines[0].receivedQuantity).toBe('4.000');
   expect(procurementReport.metrics.purchases[0].lines[0].inTransitQuantity).toBe('6.000');
   expect(creditReport.report).toBe('credit');
-  expect(stockReport.metrics.products.find((product) => product.productId === productId).endingQuantity).toBe('8.000');
+  expect(
+    stockReport.metrics.products.find((product) => product.productId === productId).endingQuantity,
+  ).toBe('8.000');
   await expect(page.locator('#sales-report')).toContainText('R1.00');
   await expect(page.locator('#cash-report')).toContainText('Unknown');
   await expect(page.locator('#procurement-report')).toContainText(purchaseId);
@@ -264,7 +364,9 @@ test('Owner reporting, Activity detail and Attention use live disposable canonic
   await page.getByLabel('Date in period').fill('2020-01-01');
   const emptySales = await emptySalesResponse;
   expect(emptySales.status).toBe('NO_SESSIONS_IN_PERIOD');
-  await expect(page.getByText('No trading sessions opened in this reporting period.').first()).toBeVisible();
+  await expect(
+    page.getByText('No trading sessions opened in this reporting period.').first(),
+  ).toBeVisible();
   const returnSalesResponse = responseForRpc(page, 'owner_report_sales_v1');
   await page.getByLabel('Date in period').fill(businessDate);
   await returnSalesResponse;
@@ -273,7 +375,9 @@ test('Owner reporting, Activity detail and Attention use live disposable canonic
   await page.getByRole('link', { name: 'Activity', exact: true }).first().click();
   await expect(page.getByRole('heading', { name: 'Activity' })).toBeVisible();
   const activity = await activityResponse;
-  const saleEvent = activity.items.find((event) => event.eventType === 'sale.recorded' && event.canonicalRef.id === saleId);
+  const saleEvent = activity.items.find(
+    (event) => event.eventType === 'sale.recorded' && event.canonicalRef.id === saleId,
+  );
   expect(saleEvent.eventClass).toBe('BUSINESS_EVENT');
   expect(saleEvent.detailRoute).toBe(`/owner/reports/sale/${saleId}`);
   await page.getByLabel('Event type').selectOption('BUSINESS_EVENT');
@@ -283,10 +387,18 @@ test('Owner reporting, Activity detail and Attention use live disposable canonic
   await expect(page.getByText(`Sale ${saleId}`)).toBeVisible();
   await expect(page.getByText('Original sale gross')).toBeVisible();
 
-  const attentionTotalsResponse = responseForRpc<AttentionResponse>(page, 'owner_attention_quality_totals');
-  await page.getByRole('link', { name: /^Attention\b/ }).first().click();
+  const attentionTotalsResponse = responseForRpc<AttentionResponse>(
+    page,
+    'owner_attention_quality_totals',
+  );
+  await page
+    .getByRole('link', { name: /^Attention\b/ })
+    .first()
+    .click();
   const attentionTotals = await attentionTotalsResponse;
   expect(attentionTotals.status).toBe('AVAILABLE');
-  expect(attentionTotals.assessedCount + attentionTotals.couldNotBeFullyAssessed).toBe(attentionTotals.openParents);
+  expect(attentionTotals.assessedCount + attentionTotals.couldNotBeFullyAssessed).toBe(
+    attentionTotals.openParents,
+  );
   await expect(page.locator('.owner-attention-quality-totals')).toBeVisible();
 });

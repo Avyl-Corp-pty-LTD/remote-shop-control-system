@@ -13,10 +13,10 @@ On the local RCSS Supabase target (`127.0.0.1:54332`, PostgreSQL `17.11`), conne
 
 After the Revision 4 `CREATE ROLE` and `GRANT rcss_resolution_writer TO postgres WITH INHERIT FALSE, SET TRUE` statements, `pg_auth_members` contained exactly:
 
-| role | member | grantor | ADMIN | INHERIT | SET |
-|---|---|---|---:|---:|---:|
-| `rcss_resolution_writer` | `postgres` | `supabase_admin` | true | false | false |
-| `rcss_resolution_writer` | `postgres` | `postgres` | false | false | true |
+| role                     | member     | grantor          | ADMIN | INHERIT |   SET |
+| ------------------------ | ---------- | ---------------- | ----: | ------: | ----: |
+| `rcss_resolution_writer` | `postgres` | `supabase_admin` |  true |   false | false |
+| `rcss_resolution_writer` | `postgres` | `postgres`       | false |   false |  true |
 
 The first row is the PostgreSQL 16+ CREATEROLE creator grant. A rollback-only `REVOKE` by `postgres` removed only the second row; PostgreSQL rejected a revoke of the `supabase_admin`-granted row. `SET LOCAL createrole_self_grant='set'` did not alter this behavior. A third probe grant to a separate role created a third, distinguishable row and was rolled back.
 
@@ -53,4 +53,3 @@ Rollback-only behavioral probes must demonstrate that (a) the exact creator-gran
 ## Revised migration step 2
 
 Keep the Revision 4 role creation and explicit grant. Immediately assert the exact two-row C-4 membership set and the effective SET/USAGE/role-attribute conditions above. If any assertion fails, abort the migration transaction. Do not attempt to revoke the creator row or change its ADMIN option; a normal CREATEROLE migration role cannot revoke a membership granted by `supabase_admin`.
-

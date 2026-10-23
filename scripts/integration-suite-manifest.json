@@ -15,9 +15,7 @@
       "scripts/identity-api.test.mjs",
       "scripts/provision-local-identities.mjs"
     ],
-    "externalExecutables": [
-      "node"
-    ],
+    "externalExecutables": ["node"],
     "rebuildsDatabase": false
   },
   "session-api": {
@@ -32,14 +30,8 @@
       "apiUrl": "http://127.0.0.1:54441",
       "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
     },
-    "transitiveScripts": [
-      "scripts/owner-dashboard-api.test.mjs",
-      "scripts/session-api.test.mjs"
-    ],
-    "externalExecutables": [
-      "node",
-      "psql"
-    ],
+    "transitiveScripts": ["scripts/owner-dashboard-api.test.mjs", "scripts/session-api.test.mjs"],
+    "externalExecutables": ["node", "psql"],
     "rebuildsDatabase": false
   },
   "catalogue-api": {
@@ -54,12 +46,8 @@
       "apiUrl": "http://127.0.0.1:54441",
       "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
     },
-    "transitiveScripts": [
-      "scripts/catalogue-api.test.mjs"
-    ],
-    "externalExecutables": [
-      "node"
-    ],
+    "transitiveScripts": ["scripts/catalogue-api.test.mjs"],
+    "externalExecutables": ["node"],
     "rebuildsDatabase": false
   },
   "operation-api": {
@@ -74,14 +62,8 @@
       "apiUrl": "http://127.0.0.1:54441",
       "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
     },
-    "transitiveScripts": [
-      "scripts/operation-api.test.mjs",
-      "scripts/setup-operation-probe.mjs"
-    ],
-    "externalExecutables": [
-      "node",
-      "psql"
-    ],
+    "transitiveScripts": ["scripts/operation-api.test.mjs", "scripts/setup-operation-probe.mjs"],
+    "externalExecutables": ["node", "psql"],
     "rebuildsDatabase": false
   },
   "operation-resolution-api": {
@@ -96,13 +78,8 @@
       "apiUrl": "http://127.0.0.1:54441",
       "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
     },
-    "transitiveScripts": [
-      "scripts/operation-resolution-api.test.mjs"
-    ],
-    "externalExecutables": [
-      "node",
-      "psql"
-    ],
+    "transitiveScripts": ["scripts/operation-resolution-api.test.mjs"],
+    "externalExecutables": ["node", "psql"],
     "rebuildsDatabase": false
   },
   "operation-resolution-differential": {
@@ -117,13 +94,8 @@
       "apiUrl": "http://127.0.0.1:54441",
       "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
     },
-    "transitiveScripts": [
-      "scripts/operation-resolution-api.test.mjs"
-    ],
-    "externalExecutables": [
-      "node",
-      "psql"
-    ],
+    "transitiveScripts": ["scripts/operation-resolution-api.test.mjs"],
+    "externalExecutables": ["node", "psql"],
     "rebuildsDatabase": false
   },
   "local-recovery-claim-api": {
@@ -138,13 +110,8 @@
       "apiUrl": "http://127.0.0.1:54441",
       "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
     },
-    "transitiveScripts": [
-      "scripts/local-recovery-claim-api.test.mjs"
-    ],
-    "externalExecutables": [
-      "node",
-      "psql"
-    ],
+    "transitiveScripts": ["scripts/local-recovery-claim-api.test.mjs"],
+    "externalExecutables": ["node", "psql"],
     "rebuildsDatabase": false
   },
   "evidence-resolution-kinds": {
@@ -159,13 +126,8 @@
       "apiUrl": "http://127.0.0.1:54441",
       "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
     },
-    "transitiveScripts": [
-      "scripts/evidence-resolution-kinds.test.mjs"
-    ],
-    "externalExecutables": [
-      "node",
-      "psql"
-    ],
+    "transitiveScripts": ["scripts/evidence-resolution-kinds.test.mjs"],
+    "externalExecutables": ["node", "psql"],
     "rebuildsDatabase": false
   },
   "sales-api": {
@@ -190,10 +152,7 @@
       "scripts/setup-inventory-faults.mjs",
       "scripts/setup-sales-faults.mjs"
     ],
-    "externalExecutables": [
-      "node",
-      "psql"
-    ],
+    "externalExecutables": ["node", "psql"],
     "rebuildsDatabase": false
   },
   "sale-correction-api": {
@@ -208,13 +167,8 @@
       "apiUrl": "http://127.0.0.1:54441",
       "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
     },
-    "transitiveScripts": [
-      "scripts/sale-correction-api.test.mjs"
-    ],
-    "externalExecutables": [
-      "node",
-      "psql"
-    ],
+    "transitiveScripts": ["scripts/sale-correction-api.test.mjs"],
+    "externalExecutables": ["node", "psql"],
     "rebuildsDatabase": false
   },
   "refund-lifecycle-api": {
@@ -229,13 +183,8 @@
       "apiUrl": "http://127.0.0.1:54441",
       "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
     },
-    "transitiveScripts": [
-      "scripts/refund-lifecycle-api.test.mjs"
-    ],
-    "externalExecutables": [
-      "node",
-      "psql"
-    ],
+    "transitiveScripts": ["scripts/refund-lifecycle-api.test.mjs"],
+    "externalExecutables": ["node", "psql"],
     "rebuildsDatabase": false
   },
   "refund-security-matrix": {
@@ -250,13 +199,24 @@
       "apiUrl": "http://127.0.0.1:54441",
       "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
     },
-    "transitiveScripts": [
-      "scripts/refund-security-matrix.test.mjs"
-    ],
-    "externalExecutables": [
-      "node",
-      "psql"
-    ],
+    "transitiveScripts": ["scripts/refund-security-matrix.test.mjs"],
+    "externalExecutables": ["node", "psql"],
+    "rebuildsDatabase": false
+  },
+  "sprint-13-5-sales-report-api": {
+    "command": "node scripts/sprint-13-5-sales-report-api.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": ["scripts/sprint-13-5-sales-report-api.test.mjs"],
+    "externalExecutables": ["node", "psql"],
     "rebuildsDatabase": false
   },
   "sale-amendment-concurrency": {
@@ -271,12 +231,8 @@
       "apiUrl": "http://127.0.0.1:54441",
       "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
     },
-    "transitiveScripts": [
-      "scripts/sale-amendment-concurrency.test.mjs"
-    ],
-    "externalExecutables": [
-      "node"
-    ],
+    "transitiveScripts": ["scripts/sale-amendment-concurrency.test.mjs"],
+    "externalExecutables": ["node"],
     "rebuildsDatabase": false
   },
   "evidence-storage-api": {
@@ -291,15 +247,8 @@
       "apiUrl": "http://127.0.0.1:54441",
       "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
     },
-    "transitiveScripts": [
-      "scripts/evidence-storage-api.test.mjs"
-    ],
-    "externalExecutables": [
-      "docker",
-      "node",
-      "pnpm",
-      "psql"
-    ],
+    "transitiveScripts": ["scripts/evidence-storage-api.test.mjs"],
+    "externalExecutables": ["docker", "node", "pnpm", "psql"],
     "rebuildsDatabase": false
   },
   "evidence-concurrency": {
@@ -314,14 +263,8 @@
       "apiUrl": "http://127.0.0.1:54441",
       "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
     },
-    "transitiveScripts": [
-      "scripts/evidence-concurrency.test.mjs"
-    ],
-    "externalExecutables": [
-      "node",
-      "pnpm",
-      "psql"
-    ],
+    "transitiveScripts": ["scripts/evidence-concurrency.test.mjs"],
+    "externalExecutables": ["node", "pnpm", "psql"],
     "rebuildsDatabase": false
   },
   "evidence-activation-inventory": {
@@ -336,12 +279,8 @@
       "apiUrl": "http://127.0.0.1:54441",
       "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
     },
-    "transitiveScripts": [
-      "scripts/evidence-activation-inventory.test.mjs"
-    ],
-    "externalExecutables": [
-      "node"
-    ],
+    "transitiveScripts": ["scripts/evidence-activation-inventory.test.mjs"],
+    "externalExecutables": ["node"],
     "rebuildsDatabase": false
   },
   "evidence-capability-rls-mutation": {
@@ -356,13 +295,8 @@
       "apiUrl": "http://127.0.0.1:54441",
       "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
     },
-    "transitiveScripts": [
-      "scripts/evidence-capability-rls-mutation.test.mjs"
-    ],
-    "externalExecutables": [
-      "node",
-      "psql"
-    ],
+    "transitiveScripts": ["scripts/evidence-capability-rls-mutation.test.mjs"],
+    "externalExecutables": ["node", "psql"],
     "rebuildsDatabase": false
   },
   "inventory-api": {
@@ -387,10 +321,7 @@
       "scripts/setup-inventory-faults.mjs",
       "scripts/setup-sales-faults.mjs"
     ],
-    "externalExecutables": [
-      "node",
-      "psql"
-    ],
+    "externalExecutables": ["node", "psql"],
     "rebuildsDatabase": false
   },
   "cash-api": {
@@ -415,10 +346,7 @@
       "scripts/setup-inventory-faults.mjs",
       "scripts/setup-sales-faults.mjs"
     ],
-    "externalExecutables": [
-      "node",
-      "psql"
-    ],
+    "externalExecutables": ["node", "psql"],
     "rebuildsDatabase": false
   },
   "cash-concurrency": {
@@ -443,10 +371,7 @@
       "scripts/setup-inventory-faults.mjs",
       "scripts/setup-sales-faults.mjs"
     ],
-    "externalExecutables": [
-      "node",
-      "psql"
-    ],
+    "externalExecutables": ["node", "psql"],
     "rebuildsDatabase": false
   },
   "customer-concurrency": {
@@ -461,13 +386,8 @@
       "apiUrl": "http://127.0.0.1:54441",
       "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
     },
-    "transitiveScripts": [
-      "scripts/customer-concurrency.test.mjs"
-    ],
-    "externalExecutables": [
-      "node",
-      "psql"
-    ],
+    "transitiveScripts": ["scripts/customer-concurrency.test.mjs"],
+    "externalExecutables": ["node", "psql"],
     "rebuildsDatabase": false
   },
   "customer-logs": {
@@ -482,14 +402,8 @@
       "apiUrl": "http://127.0.0.1:54441",
       "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
     },
-    "transitiveScripts": [
-      "scripts/customer-log-safety.test.mjs"
-    ],
-    "externalExecutables": [
-      "docker",
-      "node",
-      "psql"
-    ],
+    "transitiveScripts": ["scripts/customer-log-safety.test.mjs"],
+    "externalExecutables": ["docker", "node", "psql"],
     "rebuildsDatabase": false
   },
   "credit-concurrency": {
@@ -504,13 +418,8 @@
       "apiUrl": "http://127.0.0.1:54441",
       "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
     },
-    "transitiveScripts": [
-      "scripts/credit-concurrency.test.mjs"
-    ],
-    "externalExecutables": [
-      "node",
-      "psql"
-    ],
+    "transitiveScripts": ["scripts/credit-concurrency.test.mjs"],
+    "externalExecutables": ["node", "psql"],
     "rebuildsDatabase": false
   },
   "sale-credit-concurrency": {
@@ -525,13 +434,8 @@
       "apiUrl": "http://127.0.0.1:54441",
       "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
     },
-    "transitiveScripts": [
-      "scripts/sale-credit-concurrency.test.mjs"
-    ],
-    "externalExecutables": [
-      "node",
-      "psql"
-    ],
+    "transitiveScripts": ["scripts/sale-credit-concurrency.test.mjs"],
+    "externalExecutables": ["node", "psql"],
     "rebuildsDatabase": false
   },
   "credit-recovery-api": {
@@ -546,13 +450,8 @@
       "apiUrl": "http://127.0.0.1:54441",
       "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
     },
-    "transitiveScripts": [
-      "scripts/credit-recovery-api.test.mjs"
-    ],
-    "externalExecutables": [
-      "node",
-      "psql"
-    ],
+    "transitiveScripts": ["scripts/credit-recovery-api.test.mjs"],
+    "externalExecutables": ["node", "psql"],
     "rebuildsDatabase": false
   },
   "sale-credit-lock-mutation": {
@@ -571,10 +470,7 @@
       "scripts/sale-credit-concurrency.test.mjs",
       "scripts/sale-credit-lock-mutation.test.mjs"
     ],
-    "externalExecutables": [
-      "node",
-      "psql"
-    ],
+    "externalExecutables": ["node", "psql"],
     "rebuildsDatabase": false
   },
   "repayment-api": {
@@ -589,13 +485,8 @@
       "apiUrl": "http://127.0.0.1:54441",
       "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
     },
-    "transitiveScripts": [
-      "scripts/repayment-api.test.mjs"
-    ],
-    "externalExecutables": [
-      "node",
-      "psql"
-    ],
+    "transitiveScripts": ["scripts/repayment-api.test.mjs"],
+    "externalExecutables": ["node", "psql"],
     "rebuildsDatabase": false
   },
   "credit-read-api": {
@@ -610,13 +501,8 @@
       "apiUrl": "http://127.0.0.1:54441",
       "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
     },
-    "transitiveScripts": [
-      "scripts/credit-read-api.test.mjs"
-    ],
-    "externalExecutables": [
-      "node",
-      "psql"
-    ],
+    "transitiveScripts": ["scripts/credit-read-api.test.mjs"],
+    "externalExecutables": ["node", "psql"],
     "rebuildsDatabase": false
   },
   "credit-hardening-api": {
@@ -631,13 +517,8 @@
       "apiUrl": "http://127.0.0.1:54441",
       "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
     },
-    "transitiveScripts": [
-      "scripts/credit-hardening-api.test.mjs"
-    ],
-    "externalExecutables": [
-      "node",
-      "psql"
-    ],
+    "transitiveScripts": ["scripts/credit-hardening-api.test.mjs"],
+    "externalExecutables": ["node", "psql"],
     "rebuildsDatabase": false
   },
   "credit-faults": {
@@ -657,10 +538,7 @@
       "scripts/setup-credit-faults.mjs",
       "scripts/teardown-credit-faults.mjs"
     ],
-    "externalExecutables": [
-      "node",
-      "psql"
-    ],
+    "externalExecutables": ["node", "psql"],
     "rebuildsDatabase": false
   },
   "credit-hardening-concurrency": {
@@ -682,10 +560,7 @@
       "scripts/repayment-concurrency.test.mjs",
       "scripts/sale-credit-concurrency.test.mjs"
     ],
-    "externalExecutables": [
-      "node",
-      "psql"
-    ],
+    "externalExecutables": ["node", "psql"],
     "rebuildsDatabase": false
   },
   "credit-hardening-races": {
@@ -700,13 +575,8 @@
       "apiUrl": "http://127.0.0.1:54441",
       "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
     },
-    "transitiveScripts": [
-      "scripts/credit-hardening-races.test.mjs"
-    ],
-    "externalExecutables": [
-      "node",
-      "psql"
-    ],
+    "transitiveScripts": ["scripts/credit-hardening-races.test.mjs"],
+    "externalExecutables": ["node", "psql"],
     "rebuildsDatabase": false
   },
   "credit-read-concurrency": {
@@ -721,13 +591,8 @@
       "apiUrl": "http://127.0.0.1:54441",
       "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
     },
-    "transitiveScripts": [
-      "scripts/credit-read-concurrency.test.mjs"
-    ],
-    "externalExecutables": [
-      "node",
-      "psql"
-    ],
+    "transitiveScripts": ["scripts/credit-read-concurrency.test.mjs"],
+    "externalExecutables": ["node", "psql"],
     "rebuildsDatabase": false
   },
   "credit-reduction-concurrency": {
@@ -742,13 +607,8 @@
       "apiUrl": "http://127.0.0.1:54441",
       "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
     },
-    "transitiveScripts": [
-      "scripts/credit-reduction-concurrency.test.mjs"
-    ],
-    "externalExecutables": [
-      "node",
-      "psql"
-    ],
+    "transitiveScripts": ["scripts/credit-reduction-concurrency.test.mjs"],
+    "externalExecutables": ["node", "psql"],
     "rebuildsDatabase": false
   },
   "repayment-concurrency": {
@@ -763,13 +623,8 @@
       "apiUrl": "http://127.0.0.1:54441",
       "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
     },
-    "transitiveScripts": [
-      "scripts/repayment-concurrency.test.mjs"
-    ],
-    "externalExecutables": [
-      "node",
-      "psql"
-    ],
+    "transitiveScripts": ["scripts/repayment-concurrency.test.mjs"],
+    "externalExecutables": ["node", "psql"],
     "rebuildsDatabase": false
   },
   "repayment-lock-mutation": {
@@ -784,13 +639,8 @@
       "apiUrl": "http://127.0.0.1:54441",
       "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
     },
-    "transitiveScripts": [
-      "scripts/repayment-lock-mutation.test.mjs"
-    ],
-    "externalExecutables": [
-      "node",
-      "psql"
-    ],
+    "transitiveScripts": ["scripts/repayment-lock-mutation.test.mjs"],
+    "externalExecutables": ["node", "psql"],
     "rebuildsDatabase": false
   },
   "repayment-fifo-mutation": {
@@ -805,14 +655,8 @@
       "apiUrl": "http://127.0.0.1:54441",
       "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
     },
-    "transitiveScripts": [
-      "scripts/repayment-fifo-mutation.test.mjs"
-    ],
-    "externalExecutables": [
-      "node",
-      "pnpm",
-      "psql"
-    ],
+    "transitiveScripts": ["scripts/repayment-fifo-mutation.test.mjs"],
+    "externalExecutables": ["node", "pnpm", "psql"],
     "rebuildsDatabase": false
   },
   "offline-ingestion-api": {
@@ -827,13 +671,8 @@
       "apiUrl": "http://127.0.0.1:54441",
       "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
     },
-    "transitiveScripts": [
-      "scripts/offline-ingestion-api.test.mjs"
-    ],
-    "externalExecutables": [
-      "node",
-      "psql"
-    ],
+    "transitiveScripts": ["scripts/offline-ingestion-api.test.mjs"],
+    "externalExecutables": ["node", "psql"],
     "rebuildsDatabase": false
   },
   "offline-ingestion-concurrency": {
@@ -848,13 +687,8 @@
       "apiUrl": "http://127.0.0.1:54441",
       "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
     },
-    "transitiveScripts": [
-      "scripts/offline-ingestion-concurrency.test.mjs"
-    ],
-    "externalExecutables": [
-      "node",
-      "psql"
-    ],
+    "transitiveScripts": ["scripts/offline-ingestion-concurrency.test.mjs"],
+    "externalExecutables": ["node", "psql"],
     "rebuildsDatabase": false
   },
   "offline-sync-transport": {
@@ -869,13 +703,8 @@
       "apiUrl": "http://127.0.0.1:54441",
       "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
     },
-    "transitiveScripts": [
-      "scripts/offline-sync-transport.test.mjs"
-    ],
-    "externalExecutables": [
-      "node",
-      "psql"
-    ],
+    "transitiveScripts": ["scripts/offline-sync-transport.test.mjs"],
+    "externalExecutables": ["node", "psql"],
     "rebuildsDatabase": false
   },
   "pull-rebase": {
@@ -890,13 +719,8 @@
       "apiUrl": "http://127.0.0.1:54441",
       "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
     },
-    "transitiveScripts": [
-      "scripts/run-gated-vitest.mjs"
-    ],
-    "externalExecutables": [
-      "node",
-      "pnpm"
-    ],
+    "transitiveScripts": ["scripts/run-gated-vitest.mjs"],
+    "externalExecutables": ["node", "pnpm"],
     "rebuildsDatabase": false
   },
   "expense-policy-parity": {
@@ -911,13 +735,8 @@
       "apiUrl": "http://127.0.0.1:54441",
       "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
     },
-    "transitiveScripts": [
-      "scripts/run-gated-vitest.mjs"
-    ],
-    "externalExecutables": [
-      "node",
-      "pnpm"
-    ],
+    "transitiveScripts": ["scripts/run-gated-vitest.mjs"],
+    "externalExecutables": ["node", "pnpm"],
     "rebuildsDatabase": false
   },
   "worker-expense-api": {
@@ -932,13 +751,8 @@
       "apiUrl": "http://127.0.0.1:54441",
       "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
     },
-    "transitiveScripts": [
-      "scripts/worker-expense-api.test.mjs"
-    ],
-    "externalExecutables": [
-      "node",
-      "psql"
-    ],
+    "transitiveScripts": ["scripts/worker-expense-api.test.mjs"],
+    "externalExecutables": ["node", "psql"],
     "rebuildsDatabase": false
   },
   "sprint-11-5-activation-race": {
@@ -954,13 +768,8 @@
       "apiUrl": "http://127.0.0.1:54441",
       "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
     },
-    "transitiveScripts": [
-      "scripts/sprint-11-5-activation-race.test.mjs"
-    ],
-    "externalExecutables": [
-      "node",
-      "psql"
-    ]
+    "transitiveScripts": ["scripts/sprint-11-5-activation-race.test.mjs"],
+    "externalExecutables": ["node", "psql"]
   },
   "sprint-13-inventory-migration": {
     "command": "node scripts/sprint-13-inventory-migration.test.mjs",
@@ -975,12 +784,8 @@
       "apiUrl": "http://127.0.0.1:54441",
       "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
     },
-    "transitiveScripts": [
-      "scripts/sprint-13-inventory-migration.test.mjs"
-    ],
-    "externalExecutables": [
-      "node"
-    ]
+    "transitiveScripts": ["scripts/sprint-13-inventory-migration.test.mjs"],
+    "externalExecutables": ["node"]
   },
   "cash-basis-migration-86": {
     "command": "node scripts/cash-basis-migration-86.test.mjs",
@@ -995,12 +800,8 @@
       "apiUrl": "http://127.0.0.1:54441",
       "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
     },
-    "transitiveScripts": [
-      "scripts/cash-basis-migration-86.test.mjs"
-    ],
-    "externalExecutables": [
-      "node"
-    ]
+    "transitiveScripts": ["scripts/cash-basis-migration-86.test.mjs"],
+    "externalExecutables": ["node"]
   },
   "credit-zero-reduction-upgrade": {
     "command": "node scripts/credit-zero-reduction-upgrade.test.mjs",
@@ -1015,12 +816,8 @@
       "apiUrl": "http://127.0.0.1:54441",
       "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
     },
-    "transitiveScripts": [
-      "scripts/credit-zero-reduction-upgrade.test.mjs"
-    ],
-    "externalExecutables": [
-      "node"
-    ]
+    "transitiveScripts": ["scripts/credit-zero-reduction-upgrade.test.mjs"],
+    "externalExecutables": ["node"]
   },
   "owner-refund-contract-drift": {
     "command": "node scripts/run-gated-vitest.mjs apps/web/src/data/remote/owner-dashboard-refund-contract.integration.test.ts",
@@ -1034,13 +831,8 @@
       "apiUrl": "http://127.0.0.1:54441",
       "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
     },
-    "transitiveScripts": [
-      "scripts/run-gated-vitest.mjs"
-    ],
-    "externalExecutables": [
-      "node",
-      "pnpm"
-    ],
+    "transitiveScripts": ["scripts/run-gated-vitest.mjs"],
+    "externalExecutables": ["node", "pnpm"],
     "rebuildsDatabase": false
   },
   "resolution-client-stack": {
@@ -1055,13 +847,8 @@
       "apiUrl": "http://127.0.0.1:54441",
       "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
     },
-    "transitiveScripts": [
-      "scripts/run-gated-vitest.mjs"
-    ],
-    "externalExecutables": [
-      "node",
-      "pnpm"
-    ],
+    "transitiveScripts": ["scripts/run-gated-vitest.mjs"],
+    "externalExecutables": ["node", "pnpm"],
     "rebuildsDatabase": false
   },
   "migration-stop-paths": {
@@ -1077,11 +864,7 @@
       "apiUrl": "http://127.0.0.1:54441",
       "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
     },
-    "transitiveScripts": [
-      "scripts/migration-stop-paths.test.mjs"
-    ],
-    "externalExecutables": [
-      "node"
-    ]
+    "transitiveScripts": ["scripts/migration-stop-paths.test.mjs"],
+    "externalExecutables": ["node"]
   }
 }

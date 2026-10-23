@@ -207,7 +207,7 @@ async function directAllocationMutationProbe(repaymentId) {
       0,
       'M13C mutation detector observed that the allocation row guard no longer blocks on the canonical customer lock',
     );
-    gate.send('commit; select \'M13C_RELEASED:1\';');
+    gate.send("commit; select 'M13C_RELEASED:1';");
     await gate.marker('M13C_RELEASED');
     await writer.marker('M13C_ROLLED_BACK');
   } finally {
@@ -227,7 +227,11 @@ async function reductionMutationProbe(expectedWait, marker) {
     writer.send(reductionSql());
     if (expectedWait) {
       await waitFor(() => blockers(gatePid) === 1, `${marker} reduction guard lock wait`);
-      assert.equal(blockers(gatePid), 1, `${marker} mutation detector saw the expected customer lock wait`);
+      assert.equal(
+        blockers(gatePid),
+        1,
+        `${marker} mutation detector saw the expected customer lock wait`,
+      );
     } else {
       await writer.marker('REDUCTION');
       assert.equal(
@@ -248,11 +252,17 @@ async function reductionMutationProbe(expectedWait, marker) {
 
 function replaceFunctionBody(signature, oldText, newText, label) {
   const original = query(`select pg_get_functiondef('${signature}'::regprocedure)`);
-  assert.ok(original.includes(oldText), `${label} mutation anchor exists in the live local function`);
+  assert.ok(
+    original.includes(oldText),
+    `${label} mutation anchor exists in the live local function`,
+  );
   const mutated = original.replace(oldText, newText);
   query(`begin; ${mutated}; commit;`);
-  assert.notEqual(query(`select pg_get_functiondef('${signature}'::regprocedure)`), original,
-    `${label} broken implementation was installed for the live harness`);
+  assert.notEqual(
+    query(`select pg_get_functiondef('${signature}'::regprocedure)`),
+    original,
+    `${label} broken implementation was installed for the live harness`,
+  );
   return () => query(`begin; ${original}; commit;`);
 }
 
@@ -335,7 +345,9 @@ try {
     'run the canonical reduction concurrency fixture setup first',
   );
   assert.equal(
-    query(`select count(*) from supabase_migrations.schema_migrations where version='20261102080000'`),
+    query(
+      `select count(*) from supabase_migrations.schema_migrations where version='20261102080000'`,
+    ),
     '1',
     'run only against the canonical local RCSS database with the 13.2B finalization guards applied',
   );
@@ -364,7 +376,9 @@ try {
   );
   try {
     await reductionMutationProbe(false, 'M13B');
-    console.log('M13B PASS: removing the reduction guard lock removed the real pg_blocking_pids wait; detector rejected the mutant.');
+    console.log(
+      'M13B PASS: removing the reduction guard lock removed the real pg_blocking_pids wait; detector rejected the mutant.',
+    );
   } finally {
     restoreM13B();
   }
@@ -378,7 +392,9 @@ try {
   );
   try {
     await directAllocationMutationProbe(`442c0000-0000-4000-8000-${firstSequence}`);
-    console.log('M13C PASS: removing the direct-allocation guard lock removed its real pg_blocking_pids wait; detector rejected the mutant.');
+    console.log(
+      'M13C PASS: removing the direct-allocation guard lock removed its real pg_blocking_pids wait; detector rejected the mutant.',
+    );
   } finally {
     restoreM13C();
   }
@@ -391,16 +407,23 @@ try {
   );
   try {
     const mutatedTime = await race(String(firstSequence + 4), true);
-    assert.ok(mutatedTime.reductionAt < mutatedTime.marker,
-      'M17B mutation detector rejects a pre-lock transaction timestamp that predates the settlement it waited behind');
-    console.log('M17B PASS: barrier still showed a real wait, and the post-lock timestamp chronology assertion rejected the mutant.');
+    assert.ok(
+      mutatedTime.reductionAt < mutatedTime.marker,
+      'M17B mutation detector rejects a pre-lock transaction timestamp that predates the settlement it waited behind',
+    );
+    console.log(
+      'M17B PASS: barrier still showed a real wait, and the post-lock timestamp chronology assertion rejected the mutant.',
+    );
   } finally {
     restoreM17B();
   }
 
   const originalEvents = reductionEventProbe(randomUUID());
-  assert.equal(originalEvents.eventAt, originalEvents.reductionAt,
-    'canonical decrement event time is sourced from the immutable reduction fact');
+  assert.equal(
+    originalEvents.eventAt,
+    originalEvents.reductionAt,
+    'canonical decrement event time is sourced from the immutable reduction fact',
+  );
   const restoreM17A = replaceFunctionBody(
     'private.credit_decrement_events(uuid,uuid)',
     "'reduction'::text,\n    x.recorded_at,m.event_session_id",
@@ -409,11 +432,19 @@ try {
   );
   try {
     const mutatedEvents = reductionEventProbe(randomUUID());
-    assert.equal(mutatedEvents.eventAt, mutatedEvents.amendmentAt,
-      'M17A mutation installed an event time copied from the amendment');
-    assert.notEqual(mutatedEvents.eventAt, mutatedEvents.reductionAt,
-      'M17A mutation detector rejects stream chronology sourced from the earlier amendment instead of the reduction');
-    console.log('M17A PASS: the rollback-only economic event probe rejected amendment-sourced reduction chronology.');
+    assert.equal(
+      mutatedEvents.eventAt,
+      mutatedEvents.amendmentAt,
+      'M17A mutation installed an event time copied from the amendment',
+    );
+    assert.notEqual(
+      mutatedEvents.eventAt,
+      mutatedEvents.reductionAt,
+      'M17A mutation detector rejects stream chronology sourced from the earlier amendment instead of the reduction',
+    );
+    console.log(
+      'M17A PASS: the rollback-only economic event probe rejected amendment-sourced reduction chronology.',
+    );
   } finally {
     restoreM17A();
   }

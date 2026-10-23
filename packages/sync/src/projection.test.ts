@@ -156,18 +156,39 @@ describe('offline physical projection', () => {
       verifiedDomains: ['inventory'] as const,
       verifiedProducts: [product],
     };
-    const partial = [{ envelope: op, deliveryState: 'LOCAL_RECOVERY' as const,
-      businessOutcome: 'NONE' as const, resolutionObservation: observation }];
+    const partial = [
+      {
+        envelope: op,
+        deliveryState: 'LOCAL_RECOVERY' as const,
+        businessOutcome: 'NONE' as const,
+        resolutionObservation: observation,
+      },
+    ];
     expect(projectInventory(inventory([]), partial).quantitiesThousandths[product]).toBe('1000');
     expect(buildCashProjection(cash([]), partial).projectedCurrentCashCents).toBe('1300');
-    expect(selectProjectionRelevantOperations(partial, { inventory: { movementOperationIds: [] }, cash: { movementOperationIds: [] } })).toHaveLength(1);
+    expect(
+      selectProjectionRelevantOperations(partial, {
+        inventory: { movementOperationIds: [] },
+        cash: { movementOperationIds: [] },
+      }),
+    ).toHaveLength(1);
 
-    const complete = [{ envelope: op, deliveryState: 'LOCAL_RECOVERY' as const,
-      businessOutcome: 'NONE' as const,
-      resolutionObservation: { ...observation, verifiedDomains: ['inventory', 'cash'] as const } }];
+    const complete = [
+      {
+        envelope: op,
+        deliveryState: 'LOCAL_RECOVERY' as const,
+        businessOutcome: 'NONE' as const,
+        resolutionObservation: { ...observation, verifiedDomains: ['inventory', 'cash'] as const },
+      },
+    ];
     expect(projectInventory(inventory([]), complete).quantitiesThousandths[product]).toBe('1000');
     expect(buildCashProjection(cash([]), complete).projectedCurrentCashCents).toBe('1000');
-    expect(selectProjectionRelevantOperations(complete, { inventory: { movementOperationIds: [] }, cash: { movementOperationIds: [] } })).toHaveLength(0);
+    expect(
+      selectProjectionRelevantOperations(complete, {
+        inventory: { movementOperationIds: [] },
+        cash: { movementOperationIds: [] },
+      }),
+    ).toHaveLength(0);
   });
 
   it('suppresses only observed pending domains before the canonical result arrives', () => {

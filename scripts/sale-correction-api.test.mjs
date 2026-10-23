@@ -939,81 +939,190 @@ assert.equal(
 // it is card-only, it can be finalized in the later active S4 after S3 closes.
 const restorationSaleId = uuid();
 const restorationSaleLineId = uuid();
-assert.equal((await mustRpc(owner.token, 'create_sale', {
-  p_envelope: overlapEnvelope(owner, overlapOwnerDevice, overlapSessionThree, 'sale.create', {
-    saleId: restorationSaleId,
-    payments: [{ paymentId: uuid(), method: 'card', amountCents: '2400', terminalApproved: true }],
-    lines: [{ lineId: restorationSaleLineId, productId: overlapSourceProduct, pricingMode: 'fixed',
-      quantityThousandths: '2000', priceId: overlapSourcePrice, expectedLineTotalCents: '2400' }],
-  }, 2),
-})).code, 'sale_recorded');
+assert.equal(
+  (
+    await mustRpc(owner.token, 'create_sale', {
+      p_envelope: overlapEnvelope(
+        owner,
+        overlapOwnerDevice,
+        overlapSessionThree,
+        'sale.create',
+        {
+          saleId: restorationSaleId,
+          payments: [
+            { paymentId: uuid(), method: 'card', amountCents: '2400', terminalApproved: true },
+          ],
+          lines: [
+            {
+              lineId: restorationSaleLineId,
+              productId: overlapSourceProduct,
+              pricingMode: 'fixed',
+              quantityThousandths: '2000',
+              priceId: overlapSourcePrice,
+              expectedLineTotalCents: '2400',
+            },
+          ],
+        },
+        2,
+      ),
+    })
+  ).code,
+  'sale_recorded',
+);
 const restorationAuthorization = await mustRpc(owner.token, 'sale_refund_authorize', {
-  p_envelope: overlapEnvelope(owner, overlapOwnerDevice, overlapSessionThree, 'sale.refund.authorize', {
-    saleId: restorationSaleId, expectedRevision: 0,
-    lines: [{ sourceType: 'sale_line', sourceLineId: restorationSaleLineId,
-      reverseQuantityThousandths: '1000', returnDisposition: 'returned_sellable' }],
-    tenderInstruction: { cashReversalCents: '0', cardReversalCents: '1200', creditReversalCents: '0' },
-    reimbursementInstruction: { cashCents: '0', cardCents: '0' },
-    stockEffectAck: 'defer_to_count', reasonCode: 'count_decision_restoration_race',
-  }),
+  p_envelope: overlapEnvelope(
+    owner,
+    overlapOwnerDevice,
+    overlapSessionThree,
+    'sale.refund.authorize',
+    {
+      saleId: restorationSaleId,
+      expectedRevision: 0,
+      lines: [
+        {
+          sourceType: 'sale_line',
+          sourceLineId: restorationSaleLineId,
+          reverseQuantityThousandths: '1000',
+          returnDisposition: 'returned_sellable',
+        },
+      ],
+      tenderInstruction: {
+        cashReversalCents: '0',
+        cardReversalCents: '1200',
+        creditReversalCents: '0',
+      },
+      reimbursementInstruction: { cashCents: '0', cardCents: '0' },
+      stockEffectAck: 'defer_to_count',
+      reasonCode: 'count_decision_restoration_race',
+    },
+  ),
 });
-assert.equal(restorationAuthorization.code, 'refund_authorized', JSON.stringify(restorationAuthorization));
-const restorationAuthorizationId = restorationAuthorization.metadata.entity_refs
-  .find((ref) => ref.type === 'refund_authorization').id;
+assert.equal(
+  restorationAuthorization.code,
+  'refund_authorized',
+  JSON.stringify(restorationAuthorization),
+);
+const restorationAuthorizationId = restorationAuthorization.metadata.entity_refs.find(
+  (ref) => ref.type === 'refund_authorization',
+).id;
 const restorationAttempt = await mustRpc(worker.token, 'sale_refund_attempt_start', {
-  p_envelope: overlapEnvelope(worker, overlapWorkerDevice, overlapSessionThree, 'sale.refund.attempt_start', {
-    authorizationId: restorationAuthorizationId, method: 'card', expectedAmountCents: '1200',
-  }),
+  p_envelope: overlapEnvelope(
+    worker,
+    overlapWorkerDevice,
+    overlapSessionThree,
+    'sale.refund.attempt_start',
+    {
+      authorizationId: restorationAuthorizationId,
+      method: 'card',
+      expectedAmountCents: '1200',
+    },
+  ),
 });
 assert.equal(restorationAttempt.code, 'refund_attempt_started', JSON.stringify(restorationAttempt));
-const restorationAttemptId = restorationAttempt.metadata.entity_refs.find((ref) => ref.type === 'refund_attempt').id;
-assert.equal((await mustRpc(worker.token, 'sale_refund_attempt_report', {
-  p_envelope: overlapEnvelope(worker, overlapWorkerDevice, overlapSessionThree, 'sale.refund.attempt_report', {
-    attemptId: restorationAttemptId, outcome: 'executed', externalReference: `race9-${uuid()}`,
-  }),
-})).code, 'refund_attempt_reported');
+const restorationAttemptId = restorationAttempt.metadata.entity_refs.find(
+  (ref) => ref.type === 'refund_attempt',
+).id;
+assert.equal(
+  (
+    await mustRpc(worker.token, 'sale_refund_attempt_report', {
+      p_envelope: overlapEnvelope(
+        worker,
+        overlapWorkerDevice,
+        overlapSessionThree,
+        'sale.refund.attempt_report',
+        {
+          attemptId: restorationAttemptId,
+          outcome: 'executed',
+          externalReference: `race9-${uuid()}`,
+        },
+      ),
+    })
+  ).code,
+  'refund_attempt_reported',
+);
 
 await mustRpc(owner.token, 'begin_shop_closing_v2', {
   p_session_id: overlapSessionThree,
   p_blind_contract: 3,
 });
 const restorationScope = await mustRpc(worker.token, 'list_count_scope', {
-  p_shop_id: overlapShopId, p_session_id: overlapSessionThree,
+  p_shop_id: overlapShopId,
+  p_session_id: overlapSessionThree,
 });
 assert.equal(restorationScope.products.length, 1);
-const restorationExpected = BigInt(sql(`select (sum(quantity_delta)*1000)::bigint::text
-  from public.inventory_movements where shop_id=${q(overlapShopId)}::uuid and product_id=${q(overlapSourceProduct)}::uuid`));
+const restorationExpected = BigInt(
+  sql(`select (sum(quantity_delta)*1000)::bigint::text
+  from public.inventory_movements where shop_id=${q(overlapShopId)}::uuid and product_id=${q(overlapSourceProduct)}::uuid`),
+);
 const restorationCountId = uuid();
 const restorationCount = await mustRpc(worker.token, 'stock_count_submit', {
-  p_envelope: overlapEnvelope(worker, overlapWorkerDevice, overlapSessionThree, 'stock.count_submit', {
-    countId: restorationCountId,
-    closingAttemptSeq: restorationScope.blindContext.closingAttemptSeq,
-    blindContext: restorationScope.blindContext,
-    localUnsyncedPhysicalCount: 0,
-    lines: [{ productId: overlapSourceProduct, unitCode: 'each', entryMarker: 'entered',
-      countedQuantityThousandths: (restorationExpected + 2000n).toString() }],
-  }),
+  p_envelope: overlapEnvelope(
+    worker,
+    overlapWorkerDevice,
+    overlapSessionThree,
+    'stock.count_submit',
+    {
+      countId: restorationCountId,
+      closingAttemptSeq: restorationScope.blindContext.closingAttemptSeq,
+      blindContext: restorationScope.blindContext,
+      localUnsyncedPhysicalCount: 0,
+      lines: [
+        {
+          productId: overlapSourceProduct,
+          unitCode: 'each',
+          entryMarker: 'entered',
+          countedQuantityThousandths: (restorationExpected + 2000n).toString(),
+        },
+      ],
+    },
+  ),
 });
 assert.equal(restorationCount.code, 'stock_count_recorded', JSON.stringify(restorationCount));
-const restorationClosingSeq = Number(sql(`select max(seq) from public.shop_session_state_history
-  where shop_id=${q(overlapShopId)}::uuid and session_id=${q(overlapSessionThree)}::uuid and to_state='closing'`));
+const restorationClosingSeq = Number(
+  sql(`select max(seq) from public.shop_session_state_history
+  where shop_id=${q(overlapShopId)}::uuid and session_id=${q(overlapSessionThree)}::uuid and to_state='closing'`),
+);
 const restorationClose = await mustRpc(owner.token, 'close_shop_session_with_exception', {
-  p_session_id: overlapSessionThree, p_closing_attempt_seq: restorationClosingSeq,
-  p_close_id: uuid(), p_reason_code: 'worker_unavailable', p_note: null,
+  p_session_id: overlapSessionThree,
+  p_closing_attempt_seq: restorationClosingSeq,
+  p_close_id: uuid(),
+  p_reason_code: 'worker_unavailable',
+  p_note: null,
   p_acknowledged_items: ['cash_count_missing'],
 });
 assert.equal(restorationClose.state, 'closed', JSON.stringify(restorationClose));
-await mustRpc(owner.token, 'open_shop_session', { p_session_id: overlapSessionFour, p_shop_id: overlapShopId });
+await mustRpc(owner.token, 'open_shop_session', {
+  p_session_id: overlapSessionFour,
+  p_shop_id: overlapShopId,
+});
 await mustRpc(owner.token, 'activate_shop_session', { p_session_id: overlapSessionFour });
 
-const restorationDecisionEnvelope = overlapEnvelope(owner, overlapOwnerDevice, overlapSessionThree,
-  'stock.reconciliation_decide', {
-    decisionId: uuid(), countId: restorationCountId,
-    lines: [{ decisionLineId: uuid(), countLineProductId: overlapSourceProduct,
-      decision: 'approve', seenDifferenceThousandths: '2000', reasonCode: 'count_confirmed' }],
-  });
-const restorationFinalizeEnvelope = overlapEnvelope(owner, overlapOwnerDevice, overlapSessionFour,
-  'sale.refund.finalize', { authorizationId: restorationAuthorizationId });
+const restorationDecisionEnvelope = overlapEnvelope(
+  owner,
+  overlapOwnerDevice,
+  overlapSessionThree,
+  'stock.reconciliation_decide',
+  {
+    decisionId: uuid(),
+    countId: restorationCountId,
+    lines: [
+      {
+        decisionLineId: uuid(),
+        countLineProductId: overlapSourceProduct,
+        decision: 'approve',
+        seenDifferenceThousandths: '2000',
+        reasonCode: 'count_confirmed',
+      },
+    ],
+  },
+);
+const restorationFinalizeEnvelope = overlapEnvelope(
+  owner,
+  overlapOwnerDevice,
+  overlapSessionFour,
+  'sale.refund.finalize',
+  { authorizationId: restorationAuthorizationId },
+);
 const restorationProductGate = databaseSession();
 const restorationGateName = `sc-refund-count-${uuid()}`;
 restorationProductGate.write(`begin; set application_name=${q(restorationGateName)}; select id from public.products
@@ -1021,40 +1130,80 @@ restorationProductGate.write(`begin; set application_name=${q(restorationGateNam
 await restorationProductGate.marker('RESTORE_PRODUCT_HELD');
 let decisionEarlyResponse;
 let finalizationEarlyResponse;
-const decisionPromise = rpc(owner.token, 'stock_reconciliation_decide', { p_envelope: restorationDecisionEnvelope })
-  .then((result) => { decisionEarlyResponse = result; return result; });
-const finalizePromise = rpc(owner.token, 'sale_refund_finalize', { p_envelope: restorationFinalizeEnvelope })
-  .then((result) => { finalizationEarlyResponse = result; return result; });
-const decisionPid = Number(sql(`select pid from pg_stat_activity where application_name=${q(restorationGateName)}`));
-const restorationWaiters = () => JSON.parse(sql(`select coalesce(json_agg(json_build_object(
+const decisionPromise = rpc(owner.token, 'stock_reconciliation_decide', {
+  p_envelope: restorationDecisionEnvelope,
+}).then((result) => {
+  decisionEarlyResponse = result;
+  return result;
+});
+const finalizePromise = rpc(owner.token, 'sale_refund_finalize', {
+  p_envelope: restorationFinalizeEnvelope,
+}).then((result) => {
+  finalizationEarlyResponse = result;
+  return result;
+});
+const decisionPid = Number(
+  sql(`select pid from pg_stat_activity where application_name=${q(restorationGateName)}`),
+);
+const restorationWaiters = () =>
+  JSON.parse(
+    sql(`select coalesce(json_agg(json_build_object(
   'pid',pid,'query',query,'blockers',pg_blocking_pids(pid)) order by pid),'[]'::json)::text
-  from pg_stat_activity where wait_event_type='Lock'`));
+  from pg_stat_activity where wait_event_type='Lock'`),
+  );
 let latestRestorationWaiters = [];
 const raceWaitChainObserved = () => {
   const waiters = restorationWaiters();
   latestRestorationWaiters = waiters;
-  const countWaiter = waiters.find((waiter) => waiter.query.toLowerCase().includes('stock_reconciliation_decide'));
-  const refundWaiter = waiters.find((waiter) => waiter.query.toLowerCase().includes('sale_refund_finalize'));
-  return Boolean(countWaiter && refundWaiter
-    && (countWaiter.blockers.includes(decisionPid)
-      || waiters.some((waiter) => waiter.pid === countWaiter.blockers[0] && waiter.blockers.includes(decisionPid)))
-    && (refundWaiter.blockers.includes(decisionPid)
-      || refundWaiter.blockers.includes(countWaiter.pid)
-      || waiters.some((waiter) => waiter.pid === refundWaiter.blockers[0]
-        && (waiter.blockers.includes(decisionPid) || waiter.blockers.includes(countWaiter.pid)))));
+  const countWaiter = waiters.find((waiter) =>
+    waiter.query.toLowerCase().includes('stock_reconciliation_decide'),
+  );
+  const refundWaiter = waiters.find((waiter) =>
+    waiter.query.toLowerCase().includes('sale_refund_finalize'),
+  );
+  return Boolean(
+    countWaiter &&
+    refundWaiter &&
+    (countWaiter.blockers.includes(decisionPid) ||
+      waiters.some(
+        (waiter) => waiter.pid === countWaiter.blockers[0] && waiter.blockers.includes(decisionPid),
+      )) &&
+    (refundWaiter.blockers.includes(decisionPid) ||
+      refundWaiter.blockers.includes(countWaiter.pid) ||
+      waiters.some(
+        (waiter) =>
+          waiter.pid === refundWaiter.blockers[0] &&
+          (waiter.blockers.includes(decisionPid) || waiter.blockers.includes(countWaiter.pid)),
+      )),
+  );
 };
 try {
-  await waitFor(() => decisionEarlyResponse !== undefined || raceWaitChainObserved(),
-    'count decision to wait on the held product lock');
-  if (decisionEarlyResponse !== undefined) throw new Error(`count decision did not wait: ${JSON.stringify({
-    response: decisionEarlyResponse, lastWaiters: latestRestorationWaiters,
-  })}`);
-  await waitFor(() => finalizationEarlyResponse !== undefined || raceWaitChainObserved(),
-    'count decision and refund finalization to wait in the product-lock chain');
-  if (finalizationEarlyResponse !== undefined) throw new Error(`refund finalization left the lock chain early: ${JSON.stringify({
-    response: finalizationEarlyResponse, waiters: restorationWaiters(),
-  })}`);
-  assert.ok(raceWaitChainObserved(), `pg_blocking_pids observes count decision and refund finalization in the product-lock chain: ${JSON.stringify(restorationWaiters())}`);
+  await waitFor(
+    () => decisionEarlyResponse !== undefined || raceWaitChainObserved(),
+    'count decision to wait on the held product lock',
+  );
+  if (decisionEarlyResponse !== undefined)
+    throw new Error(
+      `count decision did not wait: ${JSON.stringify({
+        response: decisionEarlyResponse,
+        lastWaiters: latestRestorationWaiters,
+      })}`,
+    );
+  await waitFor(
+    () => finalizationEarlyResponse !== undefined || raceWaitChainObserved(),
+    'count decision and refund finalization to wait in the product-lock chain',
+  );
+  if (finalizationEarlyResponse !== undefined)
+    throw new Error(
+      `refund finalization left the lock chain early: ${JSON.stringify({
+        response: finalizationEarlyResponse,
+        waiters: restorationWaiters(),
+      })}`,
+    );
+  assert.ok(
+    raceWaitChainObserved(),
+    `pg_blocking_pids observes count decision and refund finalization in the product-lock chain: ${JSON.stringify(restorationWaiters())}`,
+  );
 } finally {
   restorationProductGate.write("commit; select 'RESTORE_PRODUCT_RELEASED';");
   await restorationProductGate.marker('RESTORE_PRODUCT_RELEASED');
@@ -1063,11 +1212,16 @@ try {
 const [decisionResponse, finalizeResponse] = await Promise.all([decisionPromise, finalizePromise]);
 assert.equal(decisionResponse.response.status, 200, JSON.stringify(decisionResponse.body));
 assert.equal(finalizeResponse.response.status, 200, JSON.stringify(finalizeResponse.body));
-const decisionResult = Array.isArray(decisionResponse.body) ? decisionResponse.body[0] : decisionResponse.body;
-const finalizeResult = Array.isArray(finalizeResponse.body) ? finalizeResponse.body[0] : finalizeResponse.body;
+const decisionResult = Array.isArray(decisionResponse.body)
+  ? decisionResponse.body[0]
+  : decisionResponse.body;
+const finalizeResult = Array.isArray(finalizeResponse.body)
+  ? finalizeResponse.body[0]
+  : finalizeResponse.body;
 assert.equal(decisionResult.code, 'reconciliation_decided', JSON.stringify(decisionResult));
 assert.equal(finalizeResult.code, 'refund_completed', JSON.stringify(finalizeResult));
-const restorationRaceFacts = JSON.parse(sql(`select jsonb_build_object(
+const restorationRaceFacts = JSON.parse(
+  sql(`select jsonb_build_object(
   'positiveCountAdjustment',(select count(*) from public.inventory_movements where shop_id=${q(overlapShopId)}::uuid
     and operation_id=${q(restorationDecisionEnvelope.operationId)}::uuid and movement_type='count_adjustment'
     and quantity_delta=2),
@@ -1079,46 +1233,112 @@ const restorationRaceFacts = JSON.parse(sql(`select jsonb_build_object(
   'claim',(select count(*) from public.sale_amendment_inventory_overlap_claims where shop_id=${q(overlapShopId)}::uuid
     and amendment_id=(select amendment_id from private.sale_refund_completions where shop_id=${q(overlapShopId)}::uuid
       and authorization_id=${q(restorationAuthorizationId)}::uuid))
-)::text`));
+)::text`),
+);
 assert.equal(restorationRaceFacts.positiveCountAdjustment, 1, JSON.stringify(restorationRaceFacts));
-assert.equal(restorationRaceFacts.refundRestores, 0, 'count adjustment and refund never double-restore stock');
-assert.ok(['absorbed_by_count', 'deferred_to_count'].includes(restorationRaceFacts.disposition), JSON.stringify(restorationRaceFacts));
-assert.equal(Number(restorationRaceFacts.claim), restorationRaceFacts.disposition === 'absorbed_by_count' ? 1 : 0,
-  'absorbed restoration has one claim; pending-first restoration is durably deferred');
+assert.equal(
+  restorationRaceFacts.refundRestores,
+  0,
+  'count adjustment and refund never double-restore stock',
+);
+assert.ok(
+  ['absorbed_by_count', 'deferred_to_count'].includes(restorationRaceFacts.disposition),
+  JSON.stringify(restorationRaceFacts),
+);
+assert.equal(
+  Number(restorationRaceFacts.claim),
+  restorationRaceFacts.disposition === 'absorbed_by_count' ? 1 : 0,
+  'absorbed restoration has one claim; pending-first restoration is durably deferred',
+);
 
 // M1-A: a second valid refund line overlaps the remaining approved positive
 // count capacity. It must complete as absorbed_by_count with the exact count
 // and decision-line provenance, and must never post refund_restore.
 const absorbedAuthorization = await mustRpc(owner.token, 'sale_refund_authorize', {
-  p_envelope: overlapEnvelope(owner, overlapOwnerDevice, overlapSessionFour, 'sale.refund.authorize', {
-    saleId: restorationSaleId, expectedRevision: 1,
-    lines: [{ sourceType: 'sale_line', sourceLineId: restorationSaleLineId,
-      reverseQuantityThousandths: '1000', returnDisposition: 'returned_sellable' }],
-    tenderInstruction: { cashReversalCents: '0', cardReversalCents: '1200', creditReversalCents: '0' },
-    reimbursementInstruction: { cashCents: '0', cardCents: '0' },
-    stockEffectAck: 'defer_to_count', reasonCode: 'approved_count_absorbs_refund',
-  }),
+  p_envelope: overlapEnvelope(
+    owner,
+    overlapOwnerDevice,
+    overlapSessionFour,
+    'sale.refund.authorize',
+    {
+      saleId: restorationSaleId,
+      expectedRevision: 1,
+      lines: [
+        {
+          sourceType: 'sale_line',
+          sourceLineId: restorationSaleLineId,
+          reverseQuantityThousandths: '1000',
+          returnDisposition: 'returned_sellable',
+        },
+      ],
+      tenderInstruction: {
+        cashReversalCents: '0',
+        cardReversalCents: '1200',
+        creditReversalCents: '0',
+      },
+      reimbursementInstruction: { cashCents: '0', cardCents: '0' },
+      stockEffectAck: 'defer_to_count',
+      reasonCode: 'approved_count_absorbs_refund',
+    },
+  ),
 });
-assert.equal(absorbedAuthorization.code, 'refund_authorized', JSON.stringify(absorbedAuthorization));
-const absorbedAuthorizationId = absorbedAuthorization.metadata.entity_refs
-  .find((ref) => ref.type === 'refund_authorization').id;
+assert.equal(
+  absorbedAuthorization.code,
+  'refund_authorized',
+  JSON.stringify(absorbedAuthorization),
+);
+const absorbedAuthorizationId = absorbedAuthorization.metadata.entity_refs.find(
+  (ref) => ref.type === 'refund_authorization',
+).id;
 const absorbedAttempt = await mustRpc(worker.token, 'sale_refund_attempt_start', {
-  p_envelope: overlapEnvelope(worker, overlapWorkerDevice, overlapSessionFour, 'sale.refund.attempt_start', {
-    authorizationId: absorbedAuthorizationId, method: 'card', expectedAmountCents: '1200',
-  }),
+  p_envelope: overlapEnvelope(
+    worker,
+    overlapWorkerDevice,
+    overlapSessionFour,
+    'sale.refund.attempt_start',
+    {
+      authorizationId: absorbedAuthorizationId,
+      method: 'card',
+      expectedAmountCents: '1200',
+    },
+  ),
 });
 assert.equal(absorbedAttempt.code, 'refund_attempt_started', JSON.stringify(absorbedAttempt));
-const absorbedAttemptId = absorbedAttempt.metadata.entity_refs.find((ref) => ref.type === 'refund_attempt').id;
-assert.equal((await mustRpc(worker.token, 'sale_refund_attempt_report', {
-  p_envelope: overlapEnvelope(worker, overlapWorkerDevice, overlapSessionFour, 'sale.refund.attempt_report', {
-    attemptId: absorbedAttemptId, outcome: 'executed', externalReference: `m1-absorbed-${uuid()}`,
-  }),
-})).code, 'refund_attempt_reported');
-const absorbedFinalizeEnvelope = overlapEnvelope(worker, overlapWorkerDevice, overlapSessionFour,
-  'sale.refund.finalize', { authorizationId: absorbedAuthorizationId });
-assert.equal((await mustRpc(worker.token, 'sale_refund_finalize', { p_envelope: absorbedFinalizeEnvelope })).code,
-  'refund_completed');
-const absorbedFacts = JSON.parse(sql(`select jsonb_build_object(
+const absorbedAttemptId = absorbedAttempt.metadata.entity_refs.find(
+  (ref) => ref.type === 'refund_attempt',
+).id;
+assert.equal(
+  (
+    await mustRpc(worker.token, 'sale_refund_attempt_report', {
+      p_envelope: overlapEnvelope(
+        worker,
+        overlapWorkerDevice,
+        overlapSessionFour,
+        'sale.refund.attempt_report',
+        {
+          attemptId: absorbedAttemptId,
+          outcome: 'executed',
+          externalReference: `m1-absorbed-${uuid()}`,
+        },
+      ),
+    })
+  ).code,
+  'refund_attempt_reported',
+);
+const absorbedFinalizeEnvelope = overlapEnvelope(
+  worker,
+  overlapWorkerDevice,
+  overlapSessionFour,
+  'sale.refund.finalize',
+  { authorizationId: absorbedAuthorizationId },
+);
+assert.equal(
+  (await mustRpc(worker.token, 'sale_refund_finalize', { p_envelope: absorbedFinalizeEnvelope }))
+    .code,
+  'refund_completed',
+);
+const absorbedFacts = JSON.parse(
+  sql(`select jsonb_build_object(
   'state',(select current_state from private.sale_refund_authorizations where shop_id=${q(overlapShopId)}::uuid and id=${q(absorbedAuthorizationId)}::uuid),
   'effect',(select l.inventory_effect_state from private.sale_refund_completions c join public.sale_amendment_lines l
     on l.shop_id=c.shop_id and l.amendment_id=c.amendment_id where c.shop_id=${q(overlapShopId)}::uuid and c.authorization_id=${q(absorbedAuthorizationId)}::uuid),
@@ -1135,11 +1355,17 @@ const absorbedFacts = JSON.parse(sql(`select jsonb_build_object(
   'refundMovementTotal',(select coalesce(sum(quantity_delta),0)::text from public.inventory_movements where shop_id=${q(overlapShopId)}::uuid
     and product_id=${q(overlapSourceProduct)}::uuid and movement_type='refund_restore'
     and operation_id in (${q(restorationFinalizeEnvelope.operationId)}::uuid,${q(absorbedFinalizeEnvelope.operationId)}::uuid))
-)::text`));
+)::text`),
+);
 assert.deepEqual(absorbedFacts, {
-  state: 'completed', effect: 'absorbed_by_count', count: restorationCountId,
-  decision: absorbedFacts.expectedDecision, expectedDecision: absorbedFacts.expectedDecision,
-  claims: 1, restores: 0, refundMovementTotal: '0',
+  state: 'completed',
+  effect: 'absorbed_by_count',
+  count: restorationCountId,
+  decision: absorbedFacts.expectedDecision,
+  expectedDecision: absorbedFacts.expectedDecision,
+  claims: 1,
+  restores: 0,
+  refundMovementTotal: '0',
 });
 
 // M1-B: create a second real positive count difference and leave it undecided.
@@ -1147,72 +1373,178 @@ assert.deepEqual(absorbedFacts, {
 // no speculative movement or fabricated count-decision claim.
 const deferredSaleId = uuid();
 const deferredSaleLineId = uuid();
-assert.equal((await mustRpc(owner.token, 'create_sale', {
-  p_envelope: overlapEnvelope(owner, overlapOwnerDevice, overlapSessionFour, 'sale.create', {
-    saleId: deferredSaleId,
-    payments: [{ paymentId: uuid(), method: 'card', amountCents: '1200', terminalApproved: true }],
-    lines: [{ lineId: deferredSaleLineId, productId: overlapSourceProduct, pricingMode: 'fixed',
-      quantityThousandths: '1000', priceId: overlapSourcePrice, expectedLineTotalCents: '1200' }],
-  }, 2),
-})).code, 'sale_recorded');
+assert.equal(
+  (
+    await mustRpc(owner.token, 'create_sale', {
+      p_envelope: overlapEnvelope(
+        owner,
+        overlapOwnerDevice,
+        overlapSessionFour,
+        'sale.create',
+        {
+          saleId: deferredSaleId,
+          payments: [
+            { paymentId: uuid(), method: 'card', amountCents: '1200', terminalApproved: true },
+          ],
+          lines: [
+            {
+              lineId: deferredSaleLineId,
+              productId: overlapSourceProduct,
+              pricingMode: 'fixed',
+              quantityThousandths: '1000',
+              priceId: overlapSourcePrice,
+              expectedLineTotalCents: '1200',
+            },
+          ],
+        },
+        2,
+      ),
+    })
+  ).code,
+  'sale_recorded',
+);
 const deferredAuthorization = await mustRpc(owner.token, 'sale_refund_authorize', {
-  p_envelope: overlapEnvelope(owner, overlapOwnerDevice, overlapSessionFour, 'sale.refund.authorize', {
-    saleId: deferredSaleId, expectedRevision: 0,
-    lines: [{ sourceType: 'sale_line', sourceLineId: deferredSaleLineId,
-      reverseQuantityThousandths: '1000', returnDisposition: 'returned_sellable' }],
-    tenderInstruction: { cashReversalCents: '0', cardReversalCents: '1200', creditReversalCents: '0' },
-    reimbursementInstruction: { cashCents: '0', cardCents: '0' },
-    stockEffectAck: 'defer_to_count', reasonCode: 'pending_count_defers_refund_stock',
-  }),
+  p_envelope: overlapEnvelope(
+    owner,
+    overlapOwnerDevice,
+    overlapSessionFour,
+    'sale.refund.authorize',
+    {
+      saleId: deferredSaleId,
+      expectedRevision: 0,
+      lines: [
+        {
+          sourceType: 'sale_line',
+          sourceLineId: deferredSaleLineId,
+          reverseQuantityThousandths: '1000',
+          returnDisposition: 'returned_sellable',
+        },
+      ],
+      tenderInstruction: {
+        cashReversalCents: '0',
+        cardReversalCents: '1200',
+        creditReversalCents: '0',
+      },
+      reimbursementInstruction: { cashCents: '0', cardCents: '0' },
+      stockEffectAck: 'defer_to_count',
+      reasonCode: 'pending_count_defers_refund_stock',
+    },
+  ),
 });
-assert.equal(deferredAuthorization.code, 'refund_authorized', JSON.stringify(deferredAuthorization));
-const deferredAuthorizationId = deferredAuthorization.metadata.entity_refs
-  .find((ref) => ref.type === 'refund_authorization').id;
+assert.equal(
+  deferredAuthorization.code,
+  'refund_authorized',
+  JSON.stringify(deferredAuthorization),
+);
+const deferredAuthorizationId = deferredAuthorization.metadata.entity_refs.find(
+  (ref) => ref.type === 'refund_authorization',
+).id;
 const deferredAttempt = await mustRpc(worker.token, 'sale_refund_attempt_start', {
-  p_envelope: overlapEnvelope(worker, overlapWorkerDevice, overlapSessionFour, 'sale.refund.attempt_start', {
-    authorizationId: deferredAuthorizationId, method: 'card', expectedAmountCents: '1200',
-  }),
+  p_envelope: overlapEnvelope(
+    worker,
+    overlapWorkerDevice,
+    overlapSessionFour,
+    'sale.refund.attempt_start',
+    {
+      authorizationId: deferredAuthorizationId,
+      method: 'card',
+      expectedAmountCents: '1200',
+    },
+  ),
 });
 assert.equal(deferredAttempt.code, 'refund_attempt_started', JSON.stringify(deferredAttempt));
-const deferredAttemptId = deferredAttempt.metadata.entity_refs.find((ref) => ref.type === 'refund_attempt').id;
-assert.equal((await mustRpc(worker.token, 'sale_refund_attempt_report', {
-  p_envelope: overlapEnvelope(worker, overlapWorkerDevice, overlapSessionFour, 'sale.refund.attempt_report', {
-    attemptId: deferredAttemptId, outcome: 'executed', externalReference: `m1-deferred-${uuid()}`,
-  }),
-})).code, 'refund_attempt_reported');
-await mustRpc(owner.token, 'begin_shop_closing_v2', { p_session_id: overlapSessionFour, p_blind_contract: 3 });
+const deferredAttemptId = deferredAttempt.metadata.entity_refs.find(
+  (ref) => ref.type === 'refund_attempt',
+).id;
+assert.equal(
+  (
+    await mustRpc(worker.token, 'sale_refund_attempt_report', {
+      p_envelope: overlapEnvelope(
+        worker,
+        overlapWorkerDevice,
+        overlapSessionFour,
+        'sale.refund.attempt_report',
+        {
+          attemptId: deferredAttemptId,
+          outcome: 'executed',
+          externalReference: `m1-deferred-${uuid()}`,
+        },
+      ),
+    })
+  ).code,
+  'refund_attempt_reported',
+);
+await mustRpc(owner.token, 'begin_shop_closing_v2', {
+  p_session_id: overlapSessionFour,
+  p_blind_contract: 3,
+});
 const deferredScope = await mustRpc(worker.token, 'list_count_scope', {
-  p_shop_id: overlapShopId, p_session_id: overlapSessionFour,
+  p_shop_id: overlapShopId,
+  p_session_id: overlapSessionFour,
 });
 assert.equal(deferredScope.products.length, 1);
-const deferredExpected = BigInt(sql(`select (sum(quantity_delta)*1000)::bigint::text
-  from public.inventory_movements where shop_id=${q(overlapShopId)}::uuid and product_id=${q(overlapSourceProduct)}::uuid`));
+const deferredExpected = BigInt(
+  sql(`select (sum(quantity_delta)*1000)::bigint::text
+  from public.inventory_movements where shop_id=${q(overlapShopId)}::uuid and product_id=${q(overlapSourceProduct)}::uuid`),
+);
 const deferredCountId = uuid();
 const deferredCount = await mustRpc(worker.token, 'stock_count_submit', {
-  p_envelope: overlapEnvelope(worker, overlapWorkerDevice, overlapSessionFour, 'stock.count_submit', {
-    countId: deferredCountId,
-    closingAttemptSeq: deferredScope.blindContext.closingAttemptSeq,
-    blindContext: deferredScope.blindContext,
-    localUnsyncedPhysicalCount: 0,
-    lines: [{ productId: overlapSourceProduct, unitCode: 'each', entryMarker: 'entered',
-      countedQuantityThousandths: (deferredExpected + 1000n).toString() }],
-  }),
+  p_envelope: overlapEnvelope(
+    worker,
+    overlapWorkerDevice,
+    overlapSessionFour,
+    'stock.count_submit',
+    {
+      countId: deferredCountId,
+      closingAttemptSeq: deferredScope.blindContext.closingAttemptSeq,
+      blindContext: deferredScope.blindContext,
+      localUnsyncedPhysicalCount: 0,
+      lines: [
+        {
+          productId: overlapSourceProduct,
+          unitCode: 'each',
+          entryMarker: 'entered',
+          countedQuantityThousandths: (deferredExpected + 1000n).toString(),
+        },
+      ],
+    },
+  ),
 });
 assert.equal(deferredCount.code, 'stock_count_recorded', JSON.stringify(deferredCount));
-const deferredClosingSeq = Number(sql(`select max(seq) from public.shop_session_state_history
-  where shop_id=${q(overlapShopId)}::uuid and session_id=${q(overlapSessionFour)}::uuid and to_state='closing'`));
-assert.equal((await mustRpc(owner.token, 'close_shop_session_with_exception', {
-  p_session_id: overlapSessionFour, p_closing_attempt_seq: deferredClosingSeq, p_close_id: uuid(),
-  p_reason_code: 'worker_unavailable', p_note: null, p_acknowledged_items: ['cash_count_missing'],
-})).state, 'closed');
-await mustRpc(owner.token, 'open_shop_session', { p_session_id: overlapSessionFive, p_shop_id: overlapShopId });
+const deferredClosingSeq = Number(
+  sql(`select max(seq) from public.shop_session_state_history
+  where shop_id=${q(overlapShopId)}::uuid and session_id=${q(overlapSessionFour)}::uuid and to_state='closing'`),
+);
+assert.equal(
+  (
+    await mustRpc(owner.token, 'close_shop_session_with_exception', {
+      p_session_id: overlapSessionFour,
+      p_closing_attempt_seq: deferredClosingSeq,
+      p_close_id: uuid(),
+      p_reason_code: 'worker_unavailable',
+      p_note: null,
+      p_acknowledged_items: ['cash_count_missing'],
+    })
+  ).state,
+  'closed',
+);
+await mustRpc(owner.token, 'open_shop_session', {
+  p_session_id: overlapSessionFive,
+  p_shop_id: overlapShopId,
+});
 await mustRpc(owner.token, 'activate_shop_session', { p_session_id: overlapSessionFive });
 // L1: the pending count appeared after this refund was authorized. A valid
 // defer acknowledgement follows frozen §14.5; the defensive missing-ack
 // finalization path must persist rejection without leaking financial facts.
-const l1FinalizeProbeEnvelope = overlapEnvelope(worker, overlapWorkerDevice, overlapSessionFive,
-  'sale.refund.finalize', { authorizationId: deferredAuthorizationId });
-const l1FactsSnapshot = () => sql(`select jsonb_build_object(
+const l1FinalizeProbeEnvelope = overlapEnvelope(
+  worker,
+  overlapWorkerDevice,
+  overlapSessionFive,
+  'sale.refund.finalize',
+  { authorizationId: deferredAuthorizationId },
+);
+const l1FactsSnapshot = () =>
+  sql(`select jsonb_build_object(
   'state',(select current_state from private.sale_refund_authorizations where shop_id=${q(overlapShopId)}::uuid and id=${q(deferredAuthorizationId)}::uuid),
   'attempts',(select count(*) from private.sale_refund_attempts where shop_id=${q(overlapShopId)}::uuid and authorization_id=${q(deferredAuthorizationId)}::uuid),
   'phases',(select count(*) from private.sale_refund_finalization_phases where shop_id=${q(overlapShopId)}::uuid and authorization_id=${q(deferredAuthorizationId)}::uuid),
@@ -1228,7 +1560,9 @@ const l1FactsSnapshot = () => sql(`select jsonb_build_object(
     and operation_id in (select completion_operation_id from private.sale_refund_completions where shop_id=${q(overlapShopId)}::uuid and authorization_id=${q(deferredAuthorizationId)}::uuid))
 )::text`);
 const l1FactsBefore = l1FactsSnapshot();
-const l1OverlapDefinition = sql(`select pg_catalog.pg_get_functiondef('private.sale_correction_stock_overlap(uuid,uuid,text,uuid,uuid,numeric)'::regprocedure)`);
+const l1OverlapDefinition = sql(
+  `select pg_catalog.pg_get_functiondef('private.sale_correction_stock_overlap(uuid,uuid,text,uuid,uuid,numeric)'::regprocedure)`,
+);
 let l1RejectedFinalize;
 try {
   sql(`begin;
@@ -1250,7 +1584,9 @@ try {
       execute pg_catalog.replace(source,needle,replacement);
     end
     $l1_force_unknown$;`);
-  l1RejectedFinalize = await mustRpc(worker.token, 'sale_refund_finalize', { p_envelope: l1FinalizeProbeEnvelope });
+  l1RejectedFinalize = await mustRpc(worker.token, 'sale_refund_finalize', {
+    p_envelope: l1FinalizeProbeEnvelope,
+  });
 } finally {
   sql(`do $l1_restore_overlap$
   begin execute ${q(l1OverlapDefinition)}; end
@@ -1262,18 +1598,35 @@ try {
   set local session_replication_role=origin;
   commit;`);
 }
-assert.equal(l1RejectedFinalize.code, 'reconciliation_overlap_unknown',
-  'L1 exact unknown-overlap fallback persists the named rejected result');
-assert.equal(l1FactsSnapshot(), l1FactsBefore,
-  'L1 nested rollback leaves state, phase, amendment, payout, repayment, cash, and inventory facts unchanged');
-const l1Replay = await mustRpc(worker.token, 'sale_refund_finalize', { p_envelope: l1FinalizeProbeEnvelope });
+assert.equal(
+  l1RejectedFinalize.code,
+  'reconciliation_overlap_unknown',
+  'L1 exact unknown-overlap fallback persists the named rejected result',
+);
+assert.equal(
+  l1FactsSnapshot(),
+  l1FactsBefore,
+  'L1 nested rollback leaves state, phase, amendment, payout, repayment, cash, and inventory facts unchanged',
+);
+const l1Replay = await mustRpc(worker.token, 'sale_refund_finalize', {
+  p_envelope: l1FinalizeProbeEnvelope,
+});
 assert.equal(l1Replay.replayed, true, 'L1 rejected finalization result replays idempotently');
 assert.equal(l1Replay.code, 'reconciliation_overlap_unknown');
-const deferredFinalizeEnvelope = overlapEnvelope(worker, overlapWorkerDevice, overlapSessionFive,
-  'sale.refund.finalize', { authorizationId: deferredAuthorizationId });
-assert.equal((await mustRpc(worker.token, 'sale_refund_finalize', { p_envelope: deferredFinalizeEnvelope })).code,
-  'refund_completed');
-const deferredFacts = JSON.parse(sql(`select jsonb_build_object(
+const deferredFinalizeEnvelope = overlapEnvelope(
+  worker,
+  overlapWorkerDevice,
+  overlapSessionFive,
+  'sale.refund.finalize',
+  { authorizationId: deferredAuthorizationId },
+);
+assert.equal(
+  (await mustRpc(worker.token, 'sale_refund_finalize', { p_envelope: deferredFinalizeEnvelope }))
+    .code,
+  'refund_completed',
+);
+const deferredFacts = JSON.parse(
+  sql(`select jsonb_build_object(
   'state',(select current_state from private.sale_refund_authorizations where shop_id=${q(overlapShopId)}::uuid and id=${q(deferredAuthorizationId)}::uuid),
   'effect',(select l.inventory_effect_state from private.sale_refund_completions c join public.sale_amendment_lines l
     on l.shop_id=c.shop_id and l.amendment_id=c.amendment_id where c.shop_id=${q(overlapShopId)}::uuid and c.authorization_id=${q(deferredAuthorizationId)}::uuid),
@@ -1286,10 +1639,16 @@ const deferredFacts = JSON.parse(sql(`select jsonb_build_object(
     and amendment_id=(select amendment_id from private.sale_refund_completions where shop_id=${q(overlapShopId)}::uuid and authorization_id=${q(deferredAuthorizationId)}::uuid)),
   'restores',(select count(*) from public.inventory_movements where shop_id=${q(overlapShopId)}::uuid
     and movement_type='refund_restore' and operation_id=${q(deferredFinalizeEnvelope.operationId)}::uuid)
-)::text`));
+)::text`),
+);
 assert.deepEqual(deferredFacts, {
-  state: 'completed', effect: 'deferred_to_count', overlapCount: null,
-  pendingCount: 1, decisions: 0, claims: 0, restores: 0,
+  state: 'completed',
+  effect: 'deferred_to_count',
+  overlapCount: null,
+  pendingCount: 1,
+  decisions: 0,
+  claims: 0,
+  restores: 0,
 });
 
 console.log(

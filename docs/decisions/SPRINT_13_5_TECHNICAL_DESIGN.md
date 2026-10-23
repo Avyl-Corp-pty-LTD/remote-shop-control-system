@@ -4,12 +4,12 @@
 
 **Companion documents**
 
-| Deliverable | Path |
-|---|---|
-| B. Requirement Matrix | `docs/decisions/SPRINT_13_5_REQUIREMENT_MATRIX.md` |
-| C. Reporting Metric Contract Catalog | `docs/decisions/SPRINT_13_5_REPORTING_METRIC_CONTRACT_CATALOG.md` |
+| Deliverable                             | Path                                                                                   |
+| --------------------------------------- | -------------------------------------------------------------------------------------- |
+| B. Requirement Matrix                   | `docs/decisions/SPRINT_13_5_REQUIREMENT_MATRIX.md`                                     |
+| C. Reporting Metric Contract Catalog    | `docs/decisions/SPRINT_13_5_REPORTING_METRIC_CONTRACT_CATALOG.md`                      |
 | D. Cross-System Hardening Risk Register | `docs/evidence/sprint-13-5-design/SPRINT_13_5_CROSS_SYSTEM_HARDENING_RISK_REGISTER.md` |
-| E. Executive Decisions Required | `docs/decisions/SPRINT_13_5_EXECUTIVE_DECISIONS_REQUIRED.md` |
+| E. Executive Decisions Required         | `docs/decisions/SPRINT_13_5_EXECUTIVE_DECISIONS_REQUIRED.md`                           |
 
 **Evidence convention.** Every statement of existing behaviour cites repository source. Labels used throughout:
 
@@ -38,12 +38,12 @@ The Sprint 13.5 roadmap exists, but its detailed design and acceptance matrix do
 ### 1.2 What this design is not
 
 - Not an implementation. No product, schema, test, migration or generated-type file was changed.
-- Not an accounting policy. Where the spec and accepted contracts do not decide a policy, the item is `REQUIRES EXECUTIVE APPROVAL` and the design states the *consequence* of each option, with a recommendation where one is defensible.
+- Not an accounting policy. Where the spec and accepted contracts do not decide a policy, the item is `REQUIRES EXECUTIVE APPROVAL` and the design states the _consequence_ of each option, with a recommendation where one is defensible.
 - Not Sprint 14 launch work (backup/restore drills, retention, deployment, activation, tablet acceptance). See §11.
 
 ### 1.3 Material source-evidence limits
 
-1. **The Sprint 13 roadmap is not in the repository.** "Sprint 13.5 — Attention, Activity, Reporting and Cross-System Hardening" is taken from the assignment title. Its detailed scope is derived here and is therefore a *proposal*.
+1. **The Sprint 13 roadmap is not in the repository.** "Sprint 13.5 — Attention, Activity, Reporting and Cross-System Hardening" is taken from the assignment title. Its detailed scope is derived here and is therefore a _proposal_.
 2. **Working tree is dirty.** The earlier baseline capture recorded 232 changed paths. The inspection for this correction turn records 236 `git status --short` entries (80 modified, 156 untracked entries), branch `main`, HEAD `0cc474bd5a717545cf06a97dae6e310bf0237bb8`; staged path list is empty. No full 232-path inventory was preserved, so the numeric difference is four but its exact path set cannot now be reconstructed. Everything this design calls accepted 13.3/13.4 remains uncommitted. See ED-16 and XH-16.
 3. **No database was contacted.** All SQL behaviour below is from reading migration text, not from execution in this session. The baseline report records an earlier read-only verified run (112 migrations) for the focused API suites.
 
@@ -53,43 +53,43 @@ The Sprint 13.5 roadmap exists, but its detailed design and acceptance matrix do
 
 ### 2.1 Git state
 
-| Check | Result |
-|---|---|
-| `git log -5 --oneline` | `0cc474b` feat: complete owner dashboard and controls; `11a674e` worker operations/offline hardening; `2423af1` offline outbox/sync; `5df9726` credit/repayments/delinquency; `b2f7951` cash/expenses/banking |
-| `git status --short` | 236 current entries (80 modified, 156 untracked), uncommitted; 232 is the earlier archived count |
-| `git diff --cached --name-only` | empty |
-| This task's writes | new files only: this document set under `docs/decisions/` and `docs/evidence/sprint-13-5-design/` |
+| Check                           | Result                                                                                                                                                                                                        |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `git log -5 --oneline`          | `0cc474b` feat: complete owner dashboard and controls; `11a674e` worker operations/offline hardening; `2423af1` offline outbox/sync; `5df9726` credit/repayments/delinquency; `b2f7951` cash/expenses/banking |
+| `git status --short`            | 236 current entries (80 modified, 156 untracked), uncommitted; 232 is the earlier archived count                                                                                                              |
+| `git diff --cached --name-only` | empty                                                                                                                                                                                                         |
+| This task's writes              | new files only: this document set under `docs/decisions/` and `docs/evidence/sprint-13-5-design/`                                                                                                             |
 
 ### 2.2 Implemented baseline [A]/[B]
 
-| Area | What exists | Source |
-|---|---|---|
-| Owner routes | `/owner` → home, `attention`, `sales`, `cash`, `stock`, `credit`, `activity`, `catalogue` | `apps/web/src/app/App.tsx:323-332` |
-| Owner authority | Every Owner reader calls `private.require_owner_dashboard` (active shop owner only; `42501` otherwise) | `20261030010000_sprint_12_owner_read_models.sql:36-43` |
-| Windows | Owner windows are `TODAY`, `7_TRADING_SESSIONS`, `30_TRADING_SESSIONS` in established session order; no custom range, no calendar month **[B: Sprint 12 E5, §16.4]** | `owner_session_windows`, `owner_sales_summary` |
-| Sales read | Gross sales, transaction count, cash/card/credit mix, unallocated tender, average basket, top products by quantity and revenue (20), recent sales (20) | `20261102040000_...sale_correction_command.sql:1313-1426` |
-| Cash/Stock/Credit | `owner_cash_summary` (adds `cashCorrectionsNetCents`), `owner_stock_summary`, `owner_credit_summary`, `owner_freshness_summary`, `owner_home_summary` | `20261030010000` and `20261102040000:1432-1454` |
-| Attention | `owner_attention_page` — see §3 | §3.1 |
-| Activity | `owner_activity_page` — see §4 | §4.1 |
-| Corrections/refunds | Sale correction command (13.0C), full refund lifecycle (13.2B: authorize → attempt → report → finalize → completion → payouts) | `20261102040000`, `20261102070000` |
-| Resolution | Verify/acknowledge/withdraw commands, recovery claims, subject-aware observations **[B]** | 13.3/13.4 |
+| Area                | What exists                                                                                                                                                          | Source                                                    |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| Owner routes        | `/owner` → home, `attention`, `sales`, `cash`, `stock`, `credit`, `activity`, `catalogue`                                                                            | `apps/web/src/app/App.tsx:323-332`                        |
+| Owner authority     | Every Owner reader calls `private.require_owner_dashboard` (active shop owner only; `42501` otherwise)                                                               | `20261030010000_sprint_12_owner_read_models.sql:36-43`    |
+| Windows             | Owner windows are `TODAY`, `7_TRADING_SESSIONS`, `30_TRADING_SESSIONS` in established session order; no custom range, no calendar month **[B: Sprint 12 E5, §16.4]** | `owner_session_windows`, `owner_sales_summary`            |
+| Sales read          | Gross sales, transaction count, cash/card/credit mix, unallocated tender, average basket, top products by quantity and revenue (20), recent sales (20)               | `20261102040000_...sale_correction_command.sql:1313-1426` |
+| Cash/Stock/Credit   | `owner_cash_summary` (adds `cashCorrectionsNetCents`), `owner_stock_summary`, `owner_credit_summary`, `owner_freshness_summary`, `owner_home_summary`                | `20261030010000` and `20261102040000:1432-1454`           |
+| Attention           | `owner_attention_page` — see §3                                                                                                                                      | §3.1                                                      |
+| Activity            | `owner_activity_page` — see §4                                                                                                                                       | §4.1                                                      |
+| Corrections/refunds | Sale correction command (13.0C), full refund lifecycle (13.2B: authorize → attempt → report → finalize → completion → payouts)                                       | `20261102040000`, `20261102070000`                        |
+| Resolution          | Verify/acknowledge/withdraw commands, recovery claims, subject-aware observations **[B]**                                                                            | 13.3/13.4                                                 |
 
 ### 2.3 Missing mandatory capability [C]
 
 Established from source, not assumed:
 
-| # | Gap | Evidence |
-|---|---|---|
-| C-1 | **No sale-line cost snapshot.** `public.sale_lines` has product name, kind, unit, pricing mode, quantity, unit price, line total, price id — and no cost. Spec §4.2 and §11.16 require cost basis snapshotted on the sale line. | `20261009010000_sales_foundation.sql:48-62` |
-| C-2 | **No digital-service cost/markup field.** `public.products` has no cost or markup column; spec §4.9 requires the owner to record one. | `20261007010000_catalogue_foundation.sql:14-32` |
-| C-3 | **No inventory valuation and no costing algorithm.** Only `public.purchase_line_costs(line_cost_cents)` exists; the owner stock summary reports quantities. Spec §4.1 leaves the costing algorithm to architecture. Conversion cost transfer is not implemented. | `20261010010000_inventory_foundation.sql:70`; `owner_stock_summary` |
-| C-4 | **No report suite.** Spec §9 Daily/Weekly/Monthly contents are not provided beyond the operational dashboard windows. Sprint 12 explicitly deferred calendar-month reporting, estimated operating result, stock valuation, category performance and supplier spend. | `SPRINT_12_OWNER_DASHBOARD_DECISIONS.md:1012` |
-| C-5 | **Candidate sales-summary inconsistency requiring characterization.** Source uses original sales for `grossSalesCents` and signed amendments in tender/product branches; runtime mismatch and impact must be confirmed by CH-1 (XH-01). The Owner UI's “Refunds and corrections are not supported” text is directly present and should be checked against approved scope before changing. | `20261102040000:1339-1385`; `OwnerPages.tsx:1351` |
-| C-6 | **No sale-level drill-through reader.** Spec §11.17 requires summaries to trace to supporting records; no `owner_sale_detail`/line-level reader exists. Activity returns `canonicalRef` but the UI renders no link. | `OwnerPages.tsx:936-957` |
-| C-7 | **Activity omits several business events** (corrections, refund financial completion, purchases, receipts, conversions, write-offs, opening balances, price changes, customer events). | §4.2 |
-| C-8 | **No notification infrastructure** (architecture §19, spec §9). No notification table exists in `supabase/migrations/`. | table inventory |
-| C-9 | **No credit write-off/bad-debt workflow** exists. | no matching table or command |
-| C-10 | **Earlier draft misread the refund source contract.** Canonical refund records already carry `return_disposition`, `inventory_effect_state`, and `stock_effect_ack`; keep them distinct and report actual stored values. No missing product classification should be inferred from acknowledgement alone. | `20261102070000:229, 282, 1471-1490` |
+| #    | Gap                                                                                                                                                                                                                                                                                                                                                                                       | Evidence                                                            |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| C-1  | **No sale-line cost snapshot.** `public.sale_lines` has product name, kind, unit, pricing mode, quantity, unit price, line total, price id — and no cost. Spec §4.2 and §11.16 require cost basis snapshotted on the sale line.                                                                                                                                                           | `20261009010000_sales_foundation.sql:48-62`                         |
+| C-2  | **No digital-service cost/markup field.** `public.products` has no cost or markup column; spec §4.9 requires the owner to record one.                                                                                                                                                                                                                                                     | `20261007010000_catalogue_foundation.sql:14-32`                     |
+| C-3  | **No inventory valuation and no costing algorithm.** Only `public.purchase_line_costs(line_cost_cents)` exists; the owner stock summary reports quantities. Spec §4.1 leaves the costing algorithm to architecture. Conversion cost transfer is not implemented.                                                                                                                          | `20261010010000_inventory_foundation.sql:70`; `owner_stock_summary` |
+| C-4  | **No report suite.** Spec §9 Daily/Weekly/Monthly contents are not provided beyond the operational dashboard windows. Sprint 12 explicitly deferred calendar-month reporting, estimated operating result, stock valuation, category performance and supplier spend.                                                                                                                       | `SPRINT_12_OWNER_DASHBOARD_DECISIONS.md:1012`                       |
+| C-5  | **Candidate sales-summary inconsistency requiring characterization.** Source uses original sales for `grossSalesCents` and signed amendments in tender/product branches; runtime mismatch and impact must be confirmed by CH-1 (XH-01). The Owner UI's “Refunds and corrections are not supported” text is directly present and should be checked against approved scope before changing. | `20261102040000:1339-1385`; `OwnerPages.tsx:1351`                   |
+| C-6  | **No sale-level drill-through reader.** Spec §11.17 requires summaries to trace to supporting records; no `owner_sale_detail`/line-level reader exists. Activity returns `canonicalRef` but the UI renders no link.                                                                                                                                                                       | `OwnerPages.tsx:936-957`                                            |
+| C-7  | **Activity omits several business events** (corrections, refund financial completion, purchases, receipts, conversions, write-offs, opening balances, price changes, customer events).                                                                                                                                                                                                    | §4.2                                                                |
+| C-8  | **No notification infrastructure** (architecture §19, spec §9). No notification table exists in `supabase/migrations/`.                                                                                                                                                                                                                                                                   | table inventory                                                     |
+| C-9  | **No credit write-off/bad-debt workflow** exists.                                                                                                                                                                                                                                                                                                                                         | no matching table or command                                        |
+| C-10 | **Earlier draft misread the refund source contract.** Canonical refund records already carry `return_disposition`, `inventory_effect_state`, and `stock_effect_ack`; keep them distinct and report actual stored values. No missing product classification should be inferred from acknowledgement alone.                                                                                 | `20261102070000:229, 282, 1471-1490`                                |
 
 ---
 
@@ -107,22 +107,22 @@ Each splice re-pins the function's SHA-256 inside `private.assert_sprint13_2a_ca
 
 **Item sources (canonical record → type):**
 
-| Source | Type | Severity | Category rank | Opened-at |
-|---|---|---|---|---|
-| `operations` in `awaiting_dependencies` / `rejected` / `needs_attention` (excl. rejected + `NO_EXTERNAL_EFFECT`) | A1, A2, C1, W7 | by effect risk and state | 1 or 3 | `received_at` |
-| Unreviewed/reopened `cash_counts` variance | A4 | ACTION_REQUIRED | 1 | `recorded_at` |
-| Carried-uncounted opening basis (current session) | W6 | WARNING | 1 | session `opened_at` |
-| Closing session with missing prerequisites | A3 | ACTION_REQUIRED | 1 | closing transition time |
-| Negative expected stock | A7 | ACTION_REQUIRED | 2 | movement that crossed below zero |
-| Unresolved stock-count discrepancy lines | A6 | ACTION_REQUIRED | 2 | count `recorded_at` |
-| `receipt_excess_attention` | A8 | ACTION_REQUIRED | 2 | `recorded_at` |
-| Deposit variance on a non-closed session | W1 | WARNING | 1 | deposit `recorded_at` |
-| Credit overdue / credit ban | A9 / W4 | ACTION_REQUIRED / WARNING | 4 | first overdue / ban start |
-| Low stock / out of stock | W2 / W3 | WARNING | 5 | threshold-aware opened-at |
-| Unthresholded active products (one folded item) | I1 | INFORMATIONAL | 5 | min product `created_at` |
-| Worker device check-in stale/unknown/pending | W5 | WARNING | 6 | check-in time |
-| Refund authorizations (executing / executed / revoked-authorizer) | A1 + refund params | ACTION_REQUIRED | by effect risk | authorization time |
-| Local recovery claims | A1/C1 | by exposure | 3 | claim `recorded_at` |
+| Source                                                                                                           | Type               | Severity                  | Category rank  | Opened-at                        |
+| ---------------------------------------------------------------------------------------------------------------- | ------------------ | ------------------------- | -------------- | -------------------------------- |
+| `operations` in `awaiting_dependencies` / `rejected` / `needs_attention` (excl. rejected + `NO_EXTERNAL_EFFECT`) | A1, A2, C1, W7     | by effect risk and state  | 1 or 3         | `received_at`                    |
+| Unreviewed/reopened `cash_counts` variance                                                                       | A4                 | ACTION_REQUIRED           | 1              | `recorded_at`                    |
+| Carried-uncounted opening basis (current session)                                                                | W6                 | WARNING                   | 1              | session `opened_at`              |
+| Closing session with missing prerequisites                                                                       | A3                 | ACTION_REQUIRED           | 1              | closing transition time          |
+| Negative expected stock                                                                                          | A7                 | ACTION_REQUIRED           | 2              | movement that crossed below zero |
+| Unresolved stock-count discrepancy lines                                                                         | A6                 | ACTION_REQUIRED           | 2              | count `recorded_at`              |
+| `receipt_excess_attention`                                                                                       | A8                 | ACTION_REQUIRED           | 2              | `recorded_at`                    |
+| Deposit variance on a non-closed session                                                                         | W1                 | WARNING                   | 1              | deposit `recorded_at`            |
+| Credit overdue / credit ban                                                                                      | A9 / W4            | ACTION_REQUIRED / WARNING | 4              | first overdue / ban start        |
+| Low stock / out of stock                                                                                         | W2 / W3            | WARNING                   | 5              | threshold-aware opened-at        |
+| Unthresholded active products (one folded item)                                                                  | I1                 | INFORMATIONAL             | 5              | min product `created_at`         |
+| Worker device check-in stale/unknown/pending                                                                     | W5                 | WARNING                   | 6              | check-in time                    |
+| Refund authorizations (executing / executed / revoked-authorizer)                                                | A1 + refund params | ACTION_REQUIRED           | by effect risk | authorization time               |
+| Local recovery claims                                                                                            | A1/C1              | by exposure               | 3              | claim `recorded_at`              |
 
 **Ordering:** `(severity_rank, category_rank, opened_at, attention_id)` ascending; keyset cursor of exactly those four fields; `limit` ≤ 100.
 
@@ -132,29 +132,29 @@ Each splice re-pins the function's SHA-256 inside `private.assert_sprint13_2a_ca
 
 **UI [A]:** master/detail with `?item=` deep-link, bounded search through paginated results, refresh/update notice, resolution panel, refund lifecycle panel, cash-variance review (`apps/web/src/routes/owner/OwnerPages.tsx:963-1315`, `ResolutionPanel.tsx`, `RefundPresentation.tsx`, `CashVarianceReview.tsx`).
 
-**Not present [C]:** category/severity filters in the UI, per-quality (UNKNOWN/INCOMPLETE) counts, deposit-due, purchases-in-transit and credit-nearing-due items (listed in spec §8 "Owner Dashboard"), and any trail of *recently cleared* items.
+**Not present [C]:** category/severity filters in the UI, per-quality (UNKNOWN/INCOMPLETE) counts, deposit-due, purchases-in-transit and credit-nearing-due items (listed in spec §8 "Owner Dashboard"), and any trail of _recently cleared_ items.
 
 ### 3.2 Boundary: what 13.5 must not touch [B]
 
-Attention closure, acknowledgement, eligibility, `closes_subject`, effect-risk classification, the A/C/W/I type letters and their severity/category ordering are frozen by 13.3 §14 and 13.4 §2.3 ("no new attention categories, severities or ordering" in 13.4). Sprint 13.5 may *add* categories only through the explicit executive decision ED-12, and must never re-derive closure.
+Attention closure, acknowledgement, eligibility, `closes_subject`, effect-risk classification, the A/C/W/I type letters and their severity/category ordering are frozen by 13.3 §14 and 13.4 §2.3 ("no new attention categories, severities or ordering" in 13.4). Sprint 13.5 may _add_ categories only through the explicit executive decision ED-12, and must never re-derive closure.
 
 ### 3.3 Proposed Sprint 13.5 Attention requirements [D]
 
-| ID | Requirement | Notes |
-|---|---|---|
-| ATN-D1 | **Exception taxonomy document.** Publish one table mapping every existing attention type → business problem → owner action → destination route → canonical source. §3.1 is the starting point. | Documentation + drift test (ATN-T1). No behaviour change. |
-| ATN-D2 | **Counts and grouping in the UI.** Show the server `totals` (severity and category) as non-interactive summary chips that navigate to the *existing* destination pages by `actionRoute` (cash, stock, credit, refund, attention, system). No client-side filtering over loaded pages. | A client-side filter over only the loaded pages would hide items on unloaded pages; rejected. |
-| ATN-D3 | **Quality visibility.** Expose `UNKNOWN`/`INCOMPLETE`/`NEEDS_ATTENTION`/`GOOD` counts in `totals` and show "N items could not be fully assessed". Unknown never renders as zero or as "all clear". | Needs an additive server change (§3.4). Spec §10: zero must be distinct from unavailable. |
-| ATN-D4 | **All-clear semantics.** "Nothing needs attention" is shown only when `status=AVAILABLE`, `openParents=0` and the reader response is CURRENT per Sprint 12 E1. A failed/stale/partial read shows unavailable, never all-clear. | UI + contract test. |
-| ATN-D5 | **Refresh/offline.** Attention is server-only and never served from a client projection; offline or stale shows last server snapshot labelled stale with its `asOf`. Retain the existing refresh notice. | Already largely true **[A]**; becomes a test (ATN-T6). |
-| ATN-D6 | **Cleared-item trail through Activity, not a new table.** When an attention subject closes through an existing canonical fact (resolution record, cash review, reconciliation decision, refund completion), the corresponding Activity event is the trail. No new stored attention state. | Avoids duplicating 13.4 and a new conservation class (§3.4). |
-| ATN-D7 | **Optional new categories** — *deposit due (Wed/Sat) with no actual deposit*, *paid-but-unreceived purchases in transit*, *credit nearing due date*. | **REQUIRES EXECUTIVE APPROVAL (ED-12).** Spec §8 lists them; Sprint 12 E4 closed near-limit alerts and E3 closed deposit-evidence tracking. Default if not approved: not built. |
-| ATN-D8 | **Security.** Owner-only; no new table access; any new reader follows §3.4 and the authority matrix test pattern in `scripts/owner-dashboard-api.test.mjs` (9-RPC matrix). | |
+| ID     | Requirement                                                                                                                                                                                                                                                                               | Notes                                                                                                                                                                           |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ATN-D1 | **Exception taxonomy document.** Publish one table mapping every existing attention type → business problem → owner action → destination route → canonical source. §3.1 is the starting point.                                                                                            | Documentation + drift test (ATN-T1). No behaviour change.                                                                                                                       |
+| ATN-D2 | **Counts and grouping in the UI.** Show the server `totals` (severity and category) as non-interactive summary chips that navigate to the _existing_ destination pages by `actionRoute` (cash, stock, credit, refund, attention, system). No client-side filtering over loaded pages.     | A client-side filter over only the loaded pages would hide items on unloaded pages; rejected.                                                                                   |
+| ATN-D3 | **Quality visibility.** Expose `UNKNOWN`/`INCOMPLETE`/`NEEDS_ATTENTION`/`GOOD` counts in `totals` and show "N items could not be fully assessed". Unknown never renders as zero or as "all clear".                                                                                        | Needs an additive server change (§3.4). Spec §10: zero must be distinct from unavailable.                                                                                       |
+| ATN-D4 | **All-clear semantics.** "Nothing needs attention" is shown only when `status=AVAILABLE`, `openParents=0` and the reader response is CURRENT per Sprint 12 E1. A failed/stale/partial read shows unavailable, never all-clear.                                                            | UI + contract test.                                                                                                                                                             |
+| ATN-D5 | **Refresh/offline.** Attention is server-only and never served from a client projection; offline or stale shows last server snapshot labelled stale with its `asOf`. Retain the existing refresh notice.                                                                                  | Already largely true **[A]**; becomes a test (ATN-T6).                                                                                                                          |
+| ATN-D6 | **Cleared-item trail through Activity, not a new table.** When an attention subject closes through an existing canonical fact (resolution record, cash review, reconciliation decision, refund completion), the corresponding Activity event is the trail. No new stored attention state. | Avoids duplicating 13.4 and a new conservation class (§3.4).                                                                                                                    |
+| ATN-D7 | **Optional new categories** — _deposit due (Wed/Sat) with no actual deposit_, _paid-but-unreceived purchases in transit_, _credit nearing due date_.                                                                                                                                      | **REQUIRES EXECUTIVE APPROVAL (ED-12).** Spec §8 lists them; Sprint 12 E4 closed near-limit alerts and E3 closed deposit-evidence tracking. Default if not approved: not built. |
+| ATN-D8 | **Security.** Owner-only; no new table access; any new reader follows §3.4 and the authority matrix test pattern in `scripts/owner-dashboard-api.test.mjs` (9-RPC matrix).                                                                                                                |                                                                                                                                                                                 |
 
 ### 3.4 Implementation constraints for Attention changes
 
 1. **Do not edit `owner_attention_page` in place.** Its body is the product of two source patches with SHA-256 pins asserted in `private.assert_sprint13_2a_capabilities()` (13.2A:1322, repinned in 13.2B:2508-2511 and 13.3G:471-473). A third in-place change would need a third repin and re-opens accepted capability manifests (XH-02).
-2. Shape for ATN-D3: a **new reader** `public.owner_attention_quality_totals(p_shop_id)` computed from the *same* canonical item set via a shared private function. Wrapping the existing function (the rename-and-wrap pattern of `20261102040000:1311-1319`) is **ruled out** for this change because it would add keys to the existing response, and the Owner Zod contract is `.strict()` throughout (`owner-dashboard.ts:399-452`), so already-deployed clients would fail to parse the Attention page (risk XH-09).
+2. Shape for ATN-D3: a **new reader** `public.owner_attention_quality_totals(p_shop_id)` computed from the _same_ canonical item set via a shared private function. Wrapping the existing function (the rename-and-wrap pattern of `20261102040000:1311-1319`) is **ruled out** for this change because it would add keys to the existing response, and the Owner Zod contract is `.strict()` throughout (`owner-dashboard.ts:399-452`), so already-deployed clients would fail to parse the Attention page (risk XH-09).
 3. A new reader that reads credit ledger helpers must be registered in `private.credit_consumer_registry` (13.2A:1051-1079) or the 13.2A capability assertion fails.
 4. No new table in `public`/`private`/`rcss_resolution`: SQL 457 requires every table to carry a conservation class (`SPRINT_13_3_FINAL_ACCEPTED_CONTRACT...` §3.9). A new table would reopen the conservation manifest.
 
@@ -176,55 +176,55 @@ ATN-T7 navigation: every `actionRoute` resolves to a real route; `?item=` bounde
 
 `public.owner_activity_page(p_shop_id, p_limit, p_cursor{serverTime,eventId})` is a union of per-source, cursor-aware, index-backed walks (`20261030010000:830-...`), extended by 13.2B (refund transitions/attempts/reports, `20261102070000:2448-2468`) and 13.3G (resolution records, recovery claims, `20261102160000:454-467`).
 
-| Event type prefix | Source | Time column | Actor |
-|---|---|---|---|
-| `session.<state>` | `shop_session_state_history` | `changed_at` | `actor_role` or `unknown` |
-| `sale.recorded` | `sales` ⋈ `operations` | `recorded_at` | `operations.actor_role` |
-| `expense.recorded`, `deposit.recorded`, `cash.counted` | `expenses`, `bank_deposits`, `cash_counts` | `recorded_at` | role |
-| `stock.count_submitted` (valid counts only), `stock.reconciliation_decided` | `stock_counts`, `stock_reconciliation_decisions` | `recorded_at` | role |
-| `credit.repayment_recorded` | `credit_repayments` | `recorded_at` | role |
-| `stock.threshold_changed` | `product_stock_threshold_history` | `effective_at` | **`unknown`** |
-| `session.closed` / `session.exception_closed` | `shop_session_closes` | `created_at` | role from history |
-| `cash_variance.<disposition>` | `owner_cash_variance_reviews` | `recorded_at` | role |
-| `operation.rejected` / `operation.needs_attention` | `operations` where state in (needs_attention, rejected) | `received_at` | role |
-| `sale.refund.<state>`, `.attempt_started`, `.attempt_reported` | refund authorization transitions, attempts, reports | respective times | role |
-| `operation_resolution.<kind>`, `local_recovery.claim_registered` | `rcss_resolution.*` | `recorded_at` | role |
+| Event type prefix                                                           | Source                                                  | Time column      | Actor                     |
+| --------------------------------------------------------------------------- | ------------------------------------------------------- | ---------------- | ------------------------- |
+| `session.<state>`                                                           | `shop_session_state_history`                            | `changed_at`     | `actor_role` or `unknown` |
+| `sale.recorded`                                                             | `sales` ⋈ `operations`                                  | `recorded_at`    | `operations.actor_role`   |
+| `expense.recorded`, `deposit.recorded`, `cash.counted`                      | `expenses`, `bank_deposits`, `cash_counts`              | `recorded_at`    | role                      |
+| `stock.count_submitted` (valid counts only), `stock.reconciliation_decided` | `stock_counts`, `stock_reconciliation_decisions`        | `recorded_at`    | role                      |
+| `credit.repayment_recorded`                                                 | `credit_repayments`                                     | `recorded_at`    | role                      |
+| `stock.threshold_changed`                                                   | `product_stock_threshold_history`                       | `effective_at`   | **`unknown`**             |
+| `session.closed` / `session.exception_closed`                               | `shop_session_closes`                                   | `created_at`     | role from history         |
+| `cash_variance.<disposition>`                                               | `owner_cash_variance_reviews`                           | `recorded_at`    | role                      |
+| `operation.rejected` / `operation.needs_attention`                          | `operations` where state in (needs_attention, rejected) | `received_at`    | role                      |
+| `sale.refund.<state>`, `.attempt_started`, `.attempt_reported`              | refund authorization transitions, attempts, reports     | respective times | role                      |
+| `operation_resolution.<kind>`, `local_recovery.claim_registered`            | `rcss_resolution.*`                                     | `recorded_at`    | role                      |
 
-**Ordering and paging [A]:** `(at desc, id desc)` where `id` is a source-prefixed text key (`sale:<uuid>`, `refund_transition:<auth>:<seq>`…). Cursor is `{serverTime,eventId}`. Each source returns at most `lim+1` rows, so a global first `lim+1` is guaranteed. UI shows page size 50, "Show older", and a "New activity — refresh" notice; it renders label, actor *role* and time only (`OwnerPages.tsx:936-1724`). Index coverage and cursor `EXPLAIN` were verified for thresholds in the baseline run (`session-api-verified.log`).
+**Ordering and paging [A]:** `(at desc, id desc)` where `id` is a source-prefixed text key (`sale:<uuid>`, `refund_transition:<auth>:<seq>`…). Cursor is `{serverTime,eventId}`. Each source returns at most `lim+1` rows, so a global first `lim+1` is guaranteed. UI shows page size 50, "Show older", and a "New activity — refresh" notice; it renders label, actor _role_ and time only (`OwnerPages.tsx:936-1724`). Index coverage and cursor `EXPLAIN` were verified for thresholds in the baseline run (`session-api-verified.log`).
 
 **Output shape [A]:** `{eventType, actorRole, serverTime, canonicalRef{kind,id}, summaryCode}`. There is no event id, no source table, no client creation time, no session id, no amounts.
 
 ### 4.2 Gaps against the spec and accepted contracts [C]
 
-| # | Gap | Evidence / consequence |
-|---|---|---|
-| ACT-G1 | **No sale-correction event.** `sale_amendments` (kind `correction`) produce cash/tender/line effects (`20261102020000`) but no Activity row; only refund *lifecycle* rows exist. | Spec §10: "financially meaningful actions" need audit history. |
-| ACT-G2 | **No refund financial-completion event.** Lifecycle transitions are present; the finalization fact (`sale_refund_completions`, `sale_refund_payouts`) is not directly represented. `completed` transition may stand in for it (**verify**). | Spec §4.8; 13.4 F-V honesty requires report ≠ payout. |
-| ACT-G3 | **Missing sources:** `purchases`, `receipts`/`receipt_lines`, `inventory_conversions`, `stock_write_offs`, `inventory_openings`, `product_prices`, customer registration/limit changes, credit sales as credit events. | Not in the union. |
-| ACT-G4 | **Actor is role only** and `unknown` for threshold changes. No user/device. | Spec §10 audit: actor required. |
-| ACT-G5 | **Event time is server-recorded only.** `operations.client_created_at` and `shop_session_id` are not exposed, so a late-synced offline sale appears at sync time with no "performed offline at" marker. | Spec §4.10: operation keeps its local creation time and session. |
-| ACT-G6 | **Mutable-source events (verify).** `operation.*` rows read `operations.state`; `stock.count_submitted` filters `validity='valid'` (partial index `stock_counts_owner_activity_idx`). If a row's state/validity can change after first being shown, the historical feed would drop or retype it. | XH-03. Requires a state-transition audit. |
-| ACT-G7 | **No drill-through navigation** from `canonicalRef`; no sale-detail reader. | C-6. |
-| ACT-G8 | **No filtering or search** by type, session, date or actor. | UI. |
-| ACT-G9 | **Provisional vs business not distinguished.** `operation.*` signals, refund *authorizations*, *attempts*, and *reports* sit in the same list as completed business events, differing only by label. | 13.4 §7.7 copy distinguishes them in text; no structural field. |
+| #      | Gap                                                                                                                                                                                                                                                                                              | Evidence / consequence                                           |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| ACT-G1 | **No sale-correction event.** `sale_amendments` (kind `correction`) produce cash/tender/line effects (`20261102020000`) but no Activity row; only refund _lifecycle_ rows exist.                                                                                                                 | Spec §10: "financially meaningful actions" need audit history.   |
+| ACT-G2 | **No refund financial-completion event.** Lifecycle transitions are present; the finalization fact (`sale_refund_completions`, `sale_refund_payouts`) is not directly represented. `completed` transition may stand in for it (**verify**).                                                      | Spec §4.8; 13.4 F-V honesty requires report ≠ payout.            |
+| ACT-G3 | **Missing sources:** `purchases`, `receipts`/`receipt_lines`, `inventory_conversions`, `stock_write_offs`, `inventory_openings`, `product_prices`, customer registration/limit changes, credit sales as credit events.                                                                           | Not in the union.                                                |
+| ACT-G4 | **Actor is role only** and `unknown` for threshold changes. No user/device.                                                                                                                                                                                                                      | Spec §10 audit: actor required.                                  |
+| ACT-G5 | **Event time is server-recorded only.** `operations.client_created_at` and `shop_session_id` are not exposed, so a late-synced offline sale appears at sync time with no "performed offline at" marker.                                                                                          | Spec §4.10: operation keeps its local creation time and session. |
+| ACT-G6 | **Mutable-source events (verify).** `operation.*` rows read `operations.state`; `stock.count_submitted` filters `validity='valid'` (partial index `stock_counts_owner_activity_idx`). If a row's state/validity can change after first being shown, the historical feed would drop or retype it. | XH-03. Requires a state-transition audit.                        |
+| ACT-G7 | **No drill-through navigation** from `canonicalRef`; no sale-detail reader.                                                                                                                                                                                                                      | C-6.                                                             |
+| ACT-G8 | **No filtering or search** by type, session, date or actor.                                                                                                                                                                                                                                      | UI.                                                              |
+| ACT-G9 | **Provisional vs business not distinguished.** `operation.*` signals, refund _authorizations_, _attempts_, and _reports_ sit in the same list as completed business events, differing only by label.                                                                                             | 13.4 §7.7 copy distinguishes them in text; no structural field.  |
 
 ### 4.3 Proposed Sprint 13.5 Activity requirements [D]
 
 **ACT-D1 Event taxonomy.** Every event carries an `eventClass`:
 
-| Class | Meaning | Examples |
-|---|---|---|
-| `BUSINESS_EVENT` | A committed fact that changed a financial, stock, cash, credit or session ledger | sale recorded, sale corrected, refund **completed**, expense, deposit, cash count, stock count, reconciliation decided, repayment, purchase, receipt, conversion, write-off, opening balance, session open/close |
-| `OWNER_DECISION` | An Owner command recorded as an immutable decision that changes no financial ledger | cash-variance review, operation resolution (verify/acknowledge/withdraw), threshold/price change |
-| `LIFECYCLE_STEP` | Progress of a multi-step workflow that is *not* itself the financial outcome | refund authorized / cancelled / attempt started / attempt reported |
-| `EXCEPTION_SIGNAL` | The system flagged something | operation rejected / needs attention, recovery claim registered |
-| `INTEGRITY` | Presented as unknown or integrity-affected | events whose source cannot be fully resolved |
+| Class              | Meaning                                                                             | Examples                                                                                                                                                                                                         |
+| ------------------ | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BUSINESS_EVENT`   | A committed fact that changed a financial, stock, cash, credit or session ledger    | sale recorded, sale corrected, refund **completed**, expense, deposit, cash count, stock count, reconciliation decided, repayment, purchase, receipt, conversion, write-off, opening balance, session open/close |
+| `OWNER_DECISION`   | An Owner command recorded as an immutable decision that changes no financial ledger | cash-variance review, operation resolution (verify/acknowledge/withdraw), threshold/price change                                                                                                                 |
+| `LIFECYCLE_STEP`   | Progress of a multi-step workflow that is _not_ itself the financial outcome        | refund authorized / cancelled / attempt started / attempt reported                                                                                                                                               |
+| `EXCEPTION_SIGNAL` | The system flagged something                                                        | operation rejected / needs attention, recovery claim registered                                                                                                                                                  |
+| `INTEGRITY`        | Presented as unknown or integrity-affected                                          | events whose source cannot be fully resolved                                                                                                                                                                     |
 
 This is a **presentation classification added to the reader output**, derived from the event type; it does not change source tables.
 
 **ACT-D2 Canonical sources.** Add, each as a `UNION ALL` branch with the same per-source `lim+1` index-walk pattern: sale amendments (correction), refund completion/payout, purchases, receipts, conversions, write-offs, inventory openings, product price versions, customer registration. Each requires a supporting index of the form `(shop_id, <time> desc, '<prefix>:'||id desc)` like the Sprint 12 indexes. Sources and index definitions are listed in Requirement ACT-R3.
 
-**ACT-D3 Ordering.** Keep `(server_time desc, event_id desc)` with a source-prefixed text id as the total order [B-style, unchanged]. Event time *basis* for business events is the server `recorded_at`. Add `clientCreatedAt` and `sessionId` as informational fields. **Order by client time is not proposed** (not total, clock-dependent, not append-stable). Whether to order by business time instead is **REQUIRES EXECUTIVE APPROVAL (ED-10)**.
+**ACT-D3 Ordering.** Keep `(server_time desc, event_id desc)` with a source-prefixed text id as the total order [B-style, unchanged]. Event time _basis_ for business events is the server `recorded_at`. Add `clientCreatedAt` and `sessionId` as informational fields. **Order by client time is not proposed** (not total, clock-dependent, not append-stable). Whether to order by business time instead is **REQUIRES EXECUTIVE APPROVAL (ED-10)**.
 
 **ACT-D4 Deduplication and identity.** One canonical source row ⇒ exactly one event id, stable across reads. Add an explicit `eventId` and `source` (`table` name constant) to each item, so the UI never builds React keys from type+time+index (`OwnerPages.tsx:944`). An operation that appears both as a business row (e.g. `sale:<id>`) and as an exception signal (`operation:<id>`) is **two events with different classes**, linked by `canonicalRef`/`operationId`; the UI groups them on the detail view, it does not merge or delete either.
 
@@ -232,13 +232,13 @@ This is a **presentation classification added to the reader output**, derived fr
 
 **ACT-D6 Actor attribution.** Replace `unknown` with the recorded actor where a source column exists; keep `unknown` only where the source truly lacks one (`product_stock_threshold_history` — **verify** whether a `changed_by` column exists). Display name resolution **REQUIRES EXECUTIVE APPROVAL (ED-10)** because it touches personal identifiers.
 
-**ACT-D7 Pagination.** Keep keyset cursors; keep `limit ≤ 100`; add optional server-side filters `p_event_classes text[]`, `p_from timestamptz`, `p_to timestamptz`, `p_session_id uuid` applied *inside every source branch* so paging stays correct. Filters change the cursor domain; a cursor is only valid with the filter set that produced it (bound into the cursor payload and validated).
+**ACT-D7 Pagination.** Keep keyset cursors; keep `limit ≤ 100`; add optional server-side filters `p_event_classes text[]`, `p_from timestamptz`, `p_to timestamptz`, `p_session_id uuid` applied _inside every source branch_ so paging stays correct. Filters change the cursor domain; a cursor is only valid with the filter set that produced it (bound into the cursor payload and validated).
 
 **ACT-D8 Detail navigation.** Map `canonicalRef.kind` → route: `sale` → sale detail (new reader, §5.9), `cash_count` → cash, `stock_count`/`product` → stock, `customer` → credit, `shop_session` → session detail, `operation`/`operation_resolution`/`local_recovery_claim` → `/owner/attention?item=`, `refund_authorization` → refund panel. Kinds with no destination render as text, not as dead links.
 
-**ACT-D9 Historical immutability.** An event, once emitted, must not change type, time, actor or disappear, with the single exception of an explicit *reversal event* that is a new row. Where a source can mutate (ACT-G6), either (a) read an append-only history table instead of the mutable row, or (b) emit both the original and a supersession event. The Phase 0 audit enumerates every source's mutability and selects (a) or (b) per source.
+**ACT-D9 Historical immutability.** An event, once emitted, must not change type, time, actor or disappear, with the single exception of an explicit _reversal event_ that is a new row. Where a source can mutate (ACT-G6), either (a) read an append-only history table instead of the mutable row, or (b) emit both the original and a supersession event. The Phase 0 audit enumerates every source's mutability and selects (a) or (b) per source.
 
-**ACT-D10 Refund and correction events.** `sale.correction.recorded` (`BUSINESS_EVENT`, new), `sale.refund.completed` (`BUSINESS_EVENT`, from `sale_refund_completions`), while authorization/attempt/report remain `LIFECYCLE_STEP`. Copy continues to state that an attempt *report* is not a payout (13.4 F-V). A refund attempt in `unresolved`/`uncertain` is shown with the exposure wording already accepted, never as completed.
+**ACT-D10 Refund and correction events.** `sale.correction.recorded` (`BUSINESS_EVENT`, new), `sale.refund.completed` (`BUSINESS_EVENT`, from `sale_refund_completions`), while authorization/attempt/report remain `LIFECYCLE_STEP`. Copy continues to state that an attempt _report_ is not a payout (13.4 F-V). A refund attempt in `unresolved`/`uncertain` is shown with the exposure wording already accepted, never as completed.
 
 **ACT-D11 Unknown / integrity presentation.** Events whose actor, session or source link cannot be resolved render with an explicit "not recorded" label and `INTEGRITY` class — never a blank or a guessed value. Fail-visible parsing of unrecognised event types is retained **[A]** (`kind:'unrecognised'` path).
 
@@ -292,7 +292,7 @@ Sprint 12 locked "no calendar month, no date-range input" **for the Sprint 12 da
 
 Two defensible rules exist. The current query branches source different populations; whether this creates the suspected runtime mismatch is pending CH-1 (XH-01):
 
-- **Event-session attribution (proposed default):** an amendment affects the period of the session in which it was *recorded* (`sale_amendments.event_session_id`). Closed periods never restate; cash movements already post in the event session.
+- **Event-session attribution (proposed default):** an amendment affects the period of the session in which it was _recorded_ (`sale_amendments.event_session_id`). Closed periods never restate; cash movements already post in the event session.
 - **Original-sale attribution:** the amendment restates the original sale's period. Closed days change retroactively; cash would no longer tie to the period's cash ledger.
 
 The catalog states every formula under the default and flags where the alternative changes the result.
@@ -326,11 +326,11 @@ R7 completed refund principal counted once; payout and credit reductions separat
 
 ### 5.7 Reporting scope staging
 
-| Stage | Reports | Blocked by |
-|---|---|---|
-| R-1 (sales & payments) | Net sales, payment mix, transactions, products, refunds & corrections, pending/at-risk disclosure | ED-01, ED-02, ED-06, ED-08, ED-09 |
-| R-2 (cash, expenses, purchases, credit, stock quantity) | Daily/weekly/monthly cash, deposits, variance trend, expenses by category, purchases & in-transit, credit issued/repaid/outstanding/ageing, stock quantities & losses (quantity) | ED-01, ED-05, ED-07 |
-| R-3 (deferred valuation & profit) | No valuation/profit in Sprint 13.5; future separate design may cover valuation, COGS, gross profit, operating result, category performance, supplier spend | Separate approval of ED-03/04/14 and accepted-writer amendment; deferred |
+| Stage                                                   | Reports                                                                                                                                                                          | Blocked by                                                               |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| R-1 (sales & payments)                                  | Net sales, payment mix, transactions, products, refunds & corrections, pending/at-risk disclosure                                                                                | ED-01, ED-02, ED-06, ED-08, ED-09                                        |
+| R-2 (cash, expenses, purchases, credit, stock quantity) | Daily/weekly/monthly cash, deposits, variance trend, expenses by category, purchases & in-transit, credit issued/repaid/outstanding/ageing, stock quantities & losses (quantity) | ED-01, ED-05, ED-07                                                      |
+| R-3 (deferred valuation & profit)                       | No valuation/profit in Sprint 13.5; future separate design may cover valuation, COGS, gross profit, operating result, category performance, supplier spend                       | Separate approval of ED-03/04/14 and accepted-writer amendment; deferred |
 
 R-3 is deferred from Sprint 13.5. Until a separate Phase 3 design and approvals, the Owner UI reports `UNAVAILABLE_COST_BASIS`/“Cost basis not recorded” and shows no profit or margin figure.
 
@@ -340,16 +340,16 @@ R-3 is deferred from Sprint 13.5. Until a separate Phase 3 design and approvals,
 
 ### 5.9 New readers (inventory)
 
-| Reader | Purpose | Stage |
-|---|---|---|
-| `owner_report_sales(p_shop_id,p_from,p_to)` | M-01…M-09, M-15 | R-1 |
-| `owner_report_sales_lines_page(…)` | drill-through of sale/amendment lines | R-1 |
-| `owner_sale_detail(p_shop_id,p_sale_id)` | one sale + lines + tenders + amendments + refund state | R-1 |
-| `owner_report_cash(p_shop_id,p_from,p_to)` | M-10…M-14 | R-2 |
-| `owner_report_expenses(…)`, `owner_report_purchases(…)` | M-16…M-19 | R-2 |
-| `owner_report_credit(…)` | M-20…M-24 | R-2 |
-| `owner_report_stock_movement(…)` | M-25…M-28 (quantity) | R-2 |
-| `owner_report_profit(…)` | M-29…M-33 | R-3, gated |
+| Reader                                                  | Purpose                                                | Stage      |
+| ------------------------------------------------------- | ------------------------------------------------------ | ---------- |
+| `owner_report_sales(p_shop_id,p_from,p_to)`             | M-01…M-09, M-15                                        | R-1        |
+| `owner_report_sales_lines_page(…)`                      | drill-through of sale/amendment lines                  | R-1        |
+| `owner_sale_detail(p_shop_id,p_sale_id)`                | one sale + lines + tenders + amendments + refund state | R-1        |
+| `owner_report_cash(p_shop_id,p_from,p_to)`              | M-10…M-14                                              | R-2        |
+| `owner_report_expenses(…)`, `owner_report_purchases(…)` | M-16…M-19                                              | R-2        |
+| `owner_report_credit(…)`                                | M-20…M-24                                              | R-2        |
+| `owner_report_stock_movement(…)`                        | M-25…M-28 (quantity)                                   | R-2        |
+| `owner_report_profit(…)`                                | M-29…M-33                                              | R-3, gated |
 
 ---
 
@@ -414,7 +414,7 @@ Phase 0 ─┬─► Phase 1 ─► Phase 2 ─► Phase 3 (gated)
 
 ### Phase 1 — Sales, payments, refunds and corrections report + sale drill-through (M–L)
 
-- **Scope:** `owner_report_sales`, `owner_report_sales_lines_page`, `owner_sale_detail`; fix XH-01 by making the *new* reader the canonical net-sales source and (if ED approves) re-pointing the Sales screen to it, leaving `owner_sales_summary` untouched.
+- **Scope:** `owner_report_sales`, `owner_report_sales_lines_page`, `owner_sale_detail`; fix XH-01 by making the _new_ reader the canonical net-sales source and (if ED approves) re-pointing the Sales screen to it, leaving `owner_sales_summary` untouched.
 - **Dependencies:** Phase 0; ED-01, ED-02, ED-06, ED-08, ED-09.
 - **Files:** new migration; `packages/sync-contracts/src/owner-dashboard.ts`; `apps/web/src/data/remote/owner-dashboard.ts` and `database.types.ts`; `scripts/owner-report-sales-api.test.mjs`; `supabase/tests/47x_*`; integration-suite registration (`scripts/integration-suites-guard.mjs`).
 - **Schema/API:** three new `SECURITY DEFINER` readers; indexes only if EXPLAIN demands.

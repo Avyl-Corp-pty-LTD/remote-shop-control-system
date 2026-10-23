@@ -20,6 +20,8 @@ const UNIT_NODE_TESTS = new Set([
   'scripts/sprint-11-6-data-matrix-guard.test.mjs',
   'scripts/sprint-13-3-conservation-manifest.test.mjs',
   'scripts/refund-contract-drift.test.mjs',
+  'scripts/attention-taxonomy-drift.test.mjs',
+  'scripts/activity-taxonomy-drift.test.mjs',
   'scripts/integration-suites-guard.test.mjs',
 ]);
 
@@ -48,20 +50,35 @@ function commandGraph(command, repositoryRoot = root) {
   const executables = new Set();
   for (const file of scripts) {
     const source = readFileSync(resolve(repositoryRoot, file), 'utf8');
-    for (const match of source.matchAll(/(?:execFileSync|spawnSync|spawn|execSync)\s*\(\s*['"]([^'"]+)['"]/gu))
+    for (const match of source.matchAll(
+      /(?:execFileSync|spawnSync|spawn|execSync)\s*\(\s*['"]([^'"]+)['"]/gu,
+    ))
       executables.add(match[1]);
     if (/execFileSync\(\s*['"]supabase['"]/u.test(source))
-      return { scripts: [...scripts].sort(), executables: [...executables].sort(), unscopedSupabaseCli: file };
+      return {
+        scripts: [...scripts].sort(),
+        executables: [...executables].sort(),
+        unscopedSupabaseCli: file,
+      };
   }
   for (const part of command.split(/&&/u)) {
     const executable = part.trim().match(/^(?:[A-Z0-9_]+=\S+\s+)*([A-Za-z0-9._-]+)/u)?.[1];
     if (executable) executables.add(executable);
   }
-  return { scripts: [...scripts].sort(), executables: [...executables].sort(), unscopedSupabaseCli: null };
+  return {
+    scripts: [...scripts].sort(),
+    executables: [...executables].sort(),
+    unscopedSupabaseCli: null,
+  };
 }
 
 function readFileExists(path) {
-  try { readFileSync(path); return true; } catch { return false; }
+  try {
+    readFileSync(path);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function validateIntegrationSuites({
@@ -92,11 +109,17 @@ export function validateIntegrationSuites({
       errors.push(`Aggregate suite ${name} must declare whether it rebuilds the database.`);
     if (!entry?.connectionSource?.includes('local-supabase-env.mjs'))
       errors.push(`Aggregate suite ${name} does not declare its guarded connection source.`);
-    if (entry?.target?.projectId !== APPROVED_DISPOSABLE.projectId
-      || entry?.target?.workdir !== APPROVED_DISPOSABLE.workdir
-      || entry?.target?.apiUrl !== APPROVED_DISPOSABLE.apiUrl
-      || !entry?.target?.dbUrl?.endsWith(`:${APPROVED_DISPOSABLE.dbPort}/${APPROVED_DISPOSABLE.database}`))
-      errors.push(`Aggregate suite ${name} does not pin the approved project, workdir, API and database target.`);
+    if (
+      entry?.target?.projectId !== APPROVED_DISPOSABLE.projectId ||
+      entry?.target?.workdir !== APPROVED_DISPOSABLE.workdir ||
+      entry?.target?.apiUrl !== APPROVED_DISPOSABLE.apiUrl ||
+      !entry?.target?.dbUrl?.endsWith(
+        `:${APPROVED_DISPOSABLE.dbPort}/${APPROVED_DISPOSABLE.database}`,
+      )
+    )
+      errors.push(
+        `Aggregate suite ${name} does not pin the approved project, workdir, API and database target.`,
+      );
     if (entry?.command) {
       const graph = commandGraph(entry.command);
       if (JSON.stringify(graph.scripts) !== JSON.stringify(entry.transitiveScripts))
@@ -104,11 +127,12 @@ export function validateIntegrationSuites({
       if (JSON.stringify(graph.executables) !== JSON.stringify(entry.externalExecutables))
         errors.push(`Aggregate suite ${name} external-command inventory is stale or incomplete.`);
       if (graph.unscopedSupabaseCli)
-        errors.push(`Aggregate suite ${name} invokes unscoped Supabase CLI from ${graph.unscopedSupabaseCli}.`);
+        errors.push(
+          `Aggregate suite ${name} invokes unscoped Supabase CLI from ${graph.unscopedSupabaseCli}.`,
+        );
       const rebuildsDatabase = graph.scripts.some((file) => {
         const source = readFileSync(resolve(root, file), 'utf8').replace(/^\s*\/\/.*$/gmu, '');
-        return /['"]db['"]\s*,\s*['"]reset['"]/u.test(source)
-          || /\bdb reset\b/u.test(source);
+        return /['"]db['"]\s*,\s*['"]reset['"]/u.test(source) || /\bdb reset\b/u.test(source);
       });
       if (rebuildsDatabase !== entry?.rebuildsDatabase)
         errors.push(`Aggregate suite ${name} has an inaccurate database-rebuild declaration.`);
@@ -122,7 +146,10 @@ export function validateIntegrationSuites({
   if (suites.at(-1) !== DATABASE_REBUILDING_SUITE)
     errors.push(`${DATABASE_REBUILDING_SUITE} rebuilds the database and must run last.`);
   const firstRebuild = suites.findIndex((name) => suiteManifest[name]?.rebuildsDatabase === true);
-  if (firstRebuild >= 0 && suites.slice(firstRebuild).some((name) => suiteManifest[name]?.rebuildsDatabase !== true))
+  if (
+    firstRebuild >= 0 &&
+    suites.slice(firstRebuild).some((name) => suiteManifest[name]?.rebuildsDatabase !== true)
+  )
     errors.push('All database-rebuilding suites must be a contiguous suffix of the aggregate.');
 
   const wired = Object.values(suiteManifest)
@@ -158,7 +185,10 @@ export function validateRepositoryIntegrationSuites(repositoryRoot = root) {
     errors.push('supabase:start must use the pinned disposable lifecycle guard.');
   if (packageScripts['supabase:stop'] !== 'node scripts/disposable-supabase-lifecycle.mjs stop')
     errors.push('supabase:stop must use the pinned disposable lifecycle guard.');
-  if (packageScripts['supabase:reset'] !== 'node scripts/with-disposable-supabase.mjs node scripts/reset-disposable-supabase.mjs')
+  if (
+    packageScripts['supabase:reset'] !==
+    'node scripts/with-disposable-supabase.mjs node scripts/reset-disposable-supabase.mjs'
+  )
     errors.push('supabase:reset must verify the pinned disposable identity before resetting.');
   return errors;
 }

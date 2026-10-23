@@ -30,7 +30,7 @@ Only canonical committed rows of accepted operations. A row exists in a source t
 
 ### G5 Corrections and refunds
 
-Corrections: signed effect from `sale_amendment_lines` (`line_role='replacement'` = +, `'reversed'` = −) `[B]` and `sale_amendment_tenders.direction` `[B]`. Refunds: only **completed** refunds create a `kind='refund'` amendment (completion record `private.sale_refund_completions`, `20261102070000:375`); authorizations, attempts and attempt *reports* are provisional and never enter any total `[B: 13.4 F-V]`.
+Corrections: signed effect from `sale_amendment_lines` (`line_role='replacement'` = +, `'reversed'` = −) `[B]` and `sale_amendment_tenders.direction` `[B]`. Refunds: only **completed** refunds create a `kind='refund'` amendment (completion record `private.sale_refund_completions`, `20261102070000:375`); authorizations, attempts and attempt _reports_ are provisional and never enter any total `[B: 13.4 F-V]`.
 
 ### G6 Pending, unknown and at-risk
 
@@ -136,7 +136,7 @@ R1…R7 as defined in the Technical Design §5.6.
 
 ### M-09 Pending and at-risk disclosure — `[A]` partial, `[D]`
 
-- **Meaning:** What the totals do *not* include.
+- **Meaning:** What the totals do _not_ include.
 - **Fields:** counts by operation category and canonical effect-risk for non-accepted operations whose source session is in P; separately show monetary exposure only when a canonical amount exists. `operations`/payloads may classify and disclose risk, but never supply booked totals.
 - **Rule:** disclosed, never added or subtracted. Sets `quality`.
 - **Tests:** REP-T8, REP-T12.
@@ -155,9 +155,11 @@ R1…R7 as defined in the Technical Design §5.6.
 Sources: `cash_movements(movement_type, delta_cents, shop_session_id)` `[A]` with types `cash_sale`, `cash_expense`, `bank_deposit`, `cash_repayment`, `cash_correction` (`20261102040000:106`); refund cash payouts post through `cash_correction` (`20261102070000:1870`); `cash_counts`, `bank_deposits`, `cash_policies`, `cash_opening_floats`, `cash_position_view`.
 
 ### M-10 Opening physical cash per session — `[A]`
+
 Opening = first-period float, or prior session's counted cash, plus explicit intervening movements (spec §4.5). Read from `cash_position_view` (`basis_source`). A `carried_uncounted` basis yields `availability=UNKNOWN`, not a number presented as counted (matches attention W6 `[A]`).
 
 ### M-11 Cash movements by type and expected closing — `[A]` current session, `[D]` per period
+
 - **Formula:** `Expected(s) = Opening(s) + Σ_{m ∈ cash_movements, session=s} m.delta_cents`; period flows `In_t(P)`, `Out_t(P)` by `movement_type`.
 - **Excludes:** card receipts, expected (unrecorded) deposits (spec §4.5).
 - **Refunds:** cash refund payouts appear as negative `cash_correction`; correction tender changes likewise.
@@ -165,15 +167,18 @@ Opening = first-period float, or prior session's counted cash, plus explicit int
 - **Tests:** REP-T13, REP-T14.
 
 ### M-12 Counted cash and variance — `[A]`
+
 - **Formula:** `Variance(s) = counted − expected` from the non-superseded `cash_counts` row (`variance_cents` stored). Owner review dispositions (REVIEWED/REOPENED) are shown but **never alter** the variance `[B: Sprint 12 E2]`.
 - **Empty:** no count ⇒ `NOT_RECORDED`.
 
 ### M-13 Deposits: expected, actual, variance — `[A]`
+
 - **Formula:** per deposit: `expected = max(available_before − petty_cash_target, 0)` (constraint on `bank_deposits`, `20261011010000:80`); `variance = amount − expected` as stored.
-- **Period:** `Σ amount`, `Σ expected`, `Σ variance`, count; Wed/Sat expectation without an actual deposit is *not* a deposit and is not reported as one. Deposit-slip evidence status is `Not tracked` unless ED-12 revises E3 `[B: Sprint 12 E3]`.
+- **Period:** `Σ amount`, `Σ expected`, `Σ variance`, count; Wed/Sat expectation without an actual deposit is _not_ a deposit and is not reported as one. Deposit-slip evidence status is `Not tracked` unless ED-12 revises E3 `[B: Sprint 12 E3]`.
 - **Tests:** REP-T15 (R2000 expected / R1950 actual ⇒ R1950 outflow and R50 variance, spec §11.11).
 
 ### M-14 Cash and stock variance trend — `[D]`
+
 - **Formula:** ordered series, one point per **session** (not per calendar day) of `Variance(s)` and total absolute stock-count variance quantity per session; gaps are gaps, not zeros ("A missing session is not a zero day", `SPRINT_12...:1000`).
 - **Tests:** REP-T16.
 
@@ -182,6 +187,7 @@ Opening = first-period float, or prior session's counted cash, plus explicit int
 ## 3. Expenses and purchases (Stage R-2)
 
 ### M-16 Expenses by category — `[D]`
+
 - **Sources:** `expenses(amount_cents, category_code, payment_source, shop_session_id)`, `expense_categories(is_operating_expense)` `[B]`.
 - **Formula:** `M16_c(P) = Σ expenses.amount_cents, category c, session ∈ S(P)`; `OperatingExpenses(P) = Σ over categories with is_operating_expense=true`.
 - **Key fact (source):** `purchase_payment` has `is_operating_expense=false`; `purchase_transport`, `utilities`, `repairs_maintenance`, `supplies`, `bank_charges`, `other` are operating. This already encodes "merchandise purchase cost is not an operating expense; transport is" (spec §4.6). ED-05 only asks the executive to confirm this classification is the intended P&L treatment.
@@ -189,15 +195,18 @@ Opening = first-period float, or prior session's counted cash, plus explicit int
 - **Tests:** REP-T17.
 
 ### M-17 Expenses by payment source — `[D]`
+
 `till_cash` vs `non_till`; `till_cash` total must equal the `cash_expense` movements for the same sessions (R2 cross-check). REP-T17.
 
 ### M-18 Purchases — `[D]`
+
 - **Sources:** `purchases(purchase_date, origin)`, `purchase_lines`, `purchase_line_costs(line_cost_cents)`, supplier.
 - **Attribution:** purchase event and purchase lines use the recorded `shop_session_id` for event reporting; `purchase_date` is a separate source business date and is not silently substituted for the event session. Costed line amounts use `line_cost_cents`; this is purchase spend evidence, not inventory valuation. Null line cost makes the costed subtotal partial and missing cost explicitly unavailable.
 - **Payment vs receipt:** reported separately: payment is the `purchase_payment` expense; receipt is `receipt_lines` (spec §4.6: payment date distinct from receipt date).
 - **Tests:** REP-T18.
 
 ### M-19 In-transit purchases — `[A]` partial, `[D]`
+
 `inTransitQty(line) = purchase_lines.quantity − Σ receipt_lines.quantity` for `origin='owner_procurement'` (`owner_stock_summary`); shown as quantity, with value only if costed. Paid-but-unreceived stock is never available inventory (spec §4.3). REP-T19.
 
 ---
@@ -207,20 +216,25 @@ Opening = first-period float, or prior session's counted cash, plus explicit int
 Sources: `credit_obligations`, `credit_repayments`, `credit_repayment_allocations`, `private.credit_obligation_reductions`, `private.checked_credit_obligation_ledger`, `private.credit_delinquency_state_now` — consumed only through the registered helpers (`private.credit_consumer_registry`).
 
 ### M-20 Credit issued — `[D]`
+
 `M20(P)` is gross receivable issuance: original committed-sale credit tenders plus signed credit tender effects from `correction` amendments in their event sessions. Exclude `refund` amendments; completed refund credit reductions are reported separately in M-15 and deducted once in R4. This is not equal to net credit tender mix M-05 when refunds occur.
 
 ### M-21 Repayments — `[D]`
+
 `M21(P) = Σ accepted credit_repayments.amount_cents, session ∈ S(P)` as collection evidence; split cash/other by method. For the receivable roll-forward use only canonical `credit_repayment_allocations.amount_cents` allocated to obligations in the same event sessions. Expose any collected-but-unallocated remainder separately; do not deduct a repayment request or unallocated collection from receivables. Not revenue (G7).
 
 ### M-22 Outstanding receivable — `[A]` current, `[D]` as-of
+
 - **Current:** `Σ remaining_cents` over `checked_credit_obligation_ledger` per customer `[A: owner_credit_summary]`.
 - **Historical as-of rule:** for a non-empty period, `T_start` is the `opened_at` instant of its first included session and `T_end` is the exclusive instant immediately after the last included closed session's `closed_at`. For an in-progress last session, use one response-level captured `asOf` as `T_end` and mark the period in progress. Select the same canonical obligation population at both boundaries. For each obligation issued by a boundary, subtract repayment allocations and `private.credit_obligation_reductions` whose canonical `recorded_at` is strictly before that boundary. A closed boundary is anchored by its session; timestamps only reconstruct the ledger at that session boundary and are not mixed with a separate business-date or ordinal cutoff. If required history is absent, fail visible as unavailable, not zero.
 - **R4:** change in independently reconstructed outstanding equals gross credit issuance (M-20, excluding refunds) less repayment allocations (not collections) and completed refund credit reductions (M-15) over the exact same event-session population and boundary pair.
 
 ### M-23 Ageing — `[D]`, as-of
+
 For the exact M-22 closing boundary, bucket each obligation's positive remaining amount using its canonical `due_on` and the `business_date` of the last included session (the in-progress session for an open period): not yet due, 1–30, 31–60, 61–90, >90 calendar days overdue. Reconstruct remaining amount per obligation using the same obligation population, allocations and reductions as M-22. Do not age an aggregate customer balance or use report-generation date for a historical period. If due-date or ledger history is missing, return unknown/unavailable, not zero.
 
 ### M-24 Delinquency summary — `[A]` current baseline, `[D]` period
+
 For a historical period, derive overdue customer count and amount from M-23's positive overdue obligation balances at the same closing boundary and last-session business date; derive banned state only if a canonical historical ban boundary exists. `private.credit_delinquency_state_now` is current-state evidence and may be shown only in a separately labelled current summary, never attributed to a historical period. Preserve Attention A9/W4 as the current operational baseline.
 
 Customer ID numbers, phone numbers and names are **not** selected by any report reader; customers are identified by an opaque id and a display label already permitted for Owner (`owner_credit_summary` rules). Tests: REP-T20…T24.
@@ -230,18 +244,23 @@ Customer ID numbers, phone numbers and names are **not** selected by any report 
 ## 5. Stock (Stage R-2 quantity; Stage R-3 value)
 
 ### M-25 Stock quantity position — `[A]`
+
 `inventory_balance_view.expected_quantity_thousandths` per product; negative quantities remain negative and flagged (spec §4.3). Quantities only.
 
 ### M-26 Stock movements by type — `[D]`
+
 `Σ inventory_movements.quantity_delta`, grouped by product and canonical `unit_code`, in its source event session. Do not combine unlike units or product dimensions. Source facts (receipt, sale, count decision, write-off, conversion) explain a movement; they are not additional movement quantities. R3 is beginning position + signed movements = ending position for the identical product/unit population.
 
 ### M-27 Losses (quantity) — `[D]`
+
 Show canonical loss source facts by product/unit: approved count adjustments, write-off lines, and conversion loss records, each with its source identity and signed source quantity. These explain/reclassify the corresponding `inventory_movements`; do not add source fact quantity to movement quantity or count a loss twice. Refund return disposition and inventory-effect state are reported as refund facts; a refund is not itself a loss. No incompatible quantities or monetary valuation are combined.
 
 ### M-28 Variance and reconciliation counts — `[A]`
+
 Unresolved discrepancy lines, products flagged negative; consistent with Attention A6/A7.
 
 ### M-29 Stock valuation — `[D]`, `[E] ED-03`, gated
+
 - **Meaning:** Estimated value of stock on hand.
 - **Why blocked:** no costing method is decided (spec §4.1), and cost exists only as `purchase_line_costs`, nullable. Conversion cost transfer is unimplemented.
 - **Formula:** none proposed until separate Phase 3 approval. The existing weighted-average sentence is insufficient to define treatment of opening inventory, conversions, adjustments, missing costs, returns, or historical restatement and is withdrawn as an executable costing contract.
@@ -253,18 +272,22 @@ Unresolved discrepancy lines, products flagged negative; consistent with Attenti
 ## 6. Profit (Stage R-3, gated by ED-03, ED-04, ED-05, ED-09)
 
 ### M-30 Cost of goods and services sold — `[D]`, `[C-1,C-2]`
+
 - **Spec rule:** cost is snapshotted at sale; later catalogue edits do not alter historical margin (§4.2).
 - **Source gap:** `sale_lines` has no cost; digital-service cost has no field.
 - **Formula:** unavailable in Sprint 13.5. No accepted sale-line cost snapshot or digital-service cost exists. Refund inventory treatment uses canonical disposition/effect fields; it does not imply a COGS reversal or a valuation. Any later COGS method must define sale-line snapshots, amendment/reversal behavior, refund disposition, conversions, adjustments, and digital services in a separate approved design.
 - **If not approved:** `status=UNAVAILABLE_COST_BASIS`; UI states "Cost basis not recorded"; **no margin or profit figure is shown**.
 
 ### M-31 Estimated gross profit — `[D]`, gated
+
 Not reportable in Sprint 13.5. A cost-covered revenue subtotal is not total gross profit. Missing historical cost is not imputed and revenue is not removed to make an incomplete figure look complete. Return `UNAVAILABLE_COST_BASIS` and `value=null`.
 
 ### M-32 Recorded operating expenses — `[D]`
+
 `OperatingExpenses(P)` from M-16 (`is_operating_expense=true`, includes transport).
 
 ### M-33 Estimated operating result — `[D]`, gated
+
 Not reportable in Sprint 13.5. It depends on complete gross profit, a costing method, opening basis, conversions, adjustments, sale-line snapshots, digital-service costs and approved historical treatment. Do not subtract unvalued quantities as money or label a partial calculation as total operating result.
 
 Tests: REP-T26…T30, each with a "missing cost" variant asserting `PARTIAL` and no silent zero.
@@ -274,21 +297,22 @@ Tests: REP-T26…T30, each with a "missing cost" variant asserting `PARTIAL` and
 ## 7. Freshness and quality — `[A]`
 
 ### M-34 Sync freshness and report quality
+
 Last successful shop sync and response-age labels use the locked thresholds (CURRENT ≤ 60 s, RECENT ≤ 5 min, STALE otherwise; worker check-in 15/60 min) `[B: Sprint 12 E1]`. `quality ∈ {GOOD, INCOMPLETE, NEEDS_ATTENTION, UNKNOWN}` follows `owner_sales_summary` rules: any `needs_attention` sale operation, or rejected with effect risk ⇒ `NEEDS_ATTENTION`; any `awaiting_dependencies` ⇒ `INCOMPLETE`; unallocated tender > 0 ⇒ `INCOMPLETE`. A report's `quality` is the worst of its constituent metrics' qualities.
 
 ---
 
 ## 8. Reconciliation expectations (executable)
 
-| Id | Assertion | Tolerance |
-|---|---|---|
-| R1 | Independently compute net sale value from committed `sales.total_cents` + signed correction line deltas − completed refund value; independently compute allocated tender effect from `sale_payments` + signed `sale_amendment_tenders`; compare net sale value to cash + card + credit + the independently computed legacy/unallocated balance. Legacy/unallocated is the signed residual `original sale total − recorded original tender total` for canonical legacy payload-version-1 sales only, carried forward with signed amendment tender effects. Any residual difference after that explicit legacy balance is integrity failure. | exact integer cents |
-| R2 | Per session: independently sourced opening position + `Σ cash_movements.delta_cents` = expected closing. Separately compare till-cash expense source rows to `cash_expense` movement rows by source id and signed amount. Period figures equal the sum of the same sessions. | exact integer cents |
-| R3 | Per `(shop_id, product_id, product_kind, unit_code)`: beginning position + signed `inventory_movements.quantity_delta` = ending position. Independently compare the movement ledger result to the balance projection at the corresponding ledger watermark. Loss-source facts are explanatory and are not added again. | exact in canonical unit precision |
-| R4 | For one same as-of population and boundaries: closing receivable − opening receivable = gross credit obligations issued (excluding refund reductions) − repayment allocations − canonical completed-refund credit obligation reductions. Compare reconstructed ledger result with `checked_credit_obligation_ledger` at each boundary; missing history fails visibly. | exact integer cents |
-| R5 | For adjacent disjoint closed periods, independently recomputed additive source facts for A plus B equal source facts for A∪B. Boundary tests prove no overlap/gap; non-additive snapshots excluded. | exact |
-| R6 | Each drill-through row has source identity; grouped rows independently reproduce the relevant headline from the same canonical source population and attribution rule. | exact |
-| R7 | Completed refund principal from completion-linked authorization/amendment is counted once as revenue reduction. Separately reconcile completed payout obligation to `sale_refund_payouts` (cash/card), and credit obligation reduction to canonical reduction ledger. These are separate consequence checks; their sum must not define the refund principal, and no payment-method mix is inferred from authorization/submission. | exact integer cents |
+| Id  | Assertion                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Tolerance                         |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------- |
+| R1  | Independently compute net sale value from committed `sales.total_cents` + signed correction line deltas − completed refund value; independently compute allocated tender effect from `sale_payments` + signed `sale_amendment_tenders`; compare net sale value to cash + card + credit + the independently computed legacy/unallocated balance. Legacy/unallocated is the signed residual `original sale total − recorded original tender total` for canonical legacy payload-version-1 sales only, carried forward with signed amendment tender effects. Any residual difference after that explicit legacy balance is integrity failure. | exact integer cents               |
+| R2  | Per session: independently sourced opening position + `Σ cash_movements.delta_cents` = expected closing. Separately compare till-cash expense source rows to `cash_expense` movement rows by source id and signed amount. Period figures equal the sum of the same sessions.                                                                                                                                                                                                                                                                                                                                                               | exact integer cents               |
+| R3  | Per `(shop_id, product_id, product_kind, unit_code)`: beginning position + signed `inventory_movements.quantity_delta` = ending position. Independently compare the movement ledger result to the balance projection at the corresponding ledger watermark. Loss-source facts are explanatory and are not added again.                                                                                                                                                                                                                                                                                                                     | exact in canonical unit precision |
+| R4  | For one same as-of population and boundaries: closing receivable − opening receivable = gross credit obligations issued (excluding refund reductions) − repayment allocations − canonical completed-refund credit obligation reductions. Compare reconstructed ledger result with `checked_credit_obligation_ledger` at each boundary; missing history fails visibly.                                                                                                                                                                                                                                                                      | exact integer cents               |
+| R5  | For adjacent disjoint closed periods, independently recomputed additive source facts for A plus B equal source facts for A∪B. Boundary tests prove no overlap/gap; non-additive snapshots excluded.                                                                                                                                                                                                                                                                                                                                                                                                                                        | exact                             |
+| R6  | Each drill-through row has source identity; grouped rows independently reproduce the relevant headline from the same canonical source population and attribution rule.                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | exact                             |
+| R7  | Completed refund principal from completion-linked authorization/amendment is counted once as revenue reduction. Separately reconcile completed payout obligation to `sale_refund_payouts` (cash/card), and credit obligation reduction to canonical reduction ledger. These are separate consequence checks; their sum must not define the refund principal, and no payment-method mix is inferred from authorization/submission.                                                                                                                                                                                                          | exact integer cents               |
 
 Money is integer cents; no tolerance exists for rounding because no rounding is applied inside aggregation (line totals are already rounded at capture, `sale_amendment_lines_exact_amount_ck`).
 
@@ -302,17 +326,17 @@ REP-S1 Owner (active) succeeds. REP-S2 Worker → `42501`. REP-S3 non-member →
 
 ## 10. Items requiring executive approval (index)
 
-| ED | Affects metrics |
-|---|---|
-| ED-01 period model | all |
-| ED-02 attribution | M-02, M-03, M-04, M-05, M-08, M-15, M-20 |
-| ED-03 costing method | M-27 (value), M-29, M-30, M-31, M-33 |
-| ED-04 cost snapshot + digital-service cost | M-30, M-31, M-33 |
-| ED-05 operating-expense classification | M-16, M-32, M-33 |
-| ED-06 revenue/discount definition | M-04 |
-| ED-07 credit recognition / bad debt | M-20…M-24, M-33 |
-| ED-08 transaction-count / basket basis | M-06, M-07 |
-| ED-09 refund stock classification | M-15, M-27, M-30 |
+| ED                                         | Affects metrics                          |
+| ------------------------------------------ | ---------------------------------------- |
+| ED-01 period model                         | all                                      |
+| ED-02 attribution                          | M-02, M-03, M-04, M-05, M-08, M-15, M-20 |
+| ED-03 costing method                       | M-27 (value), M-29, M-30, M-31, M-33     |
+| ED-04 cost snapshot + digital-service cost | M-30, M-31, M-33                         |
+| ED-05 operating-expense classification     | M-16, M-32, M-33                         |
+| ED-06 revenue/discount definition          | M-04                                     |
+| ED-07 credit recognition / bad debt        | M-20…M-24, M-33                          |
+| ED-08 transaction-count / basket basis     | M-06, M-07                               |
+| ED-09 refund stock classification          | M-15, M-27, M-30                         |
 
 ## 11. Targeted correction contract (normative over earlier conflicting text)
 
@@ -330,18 +354,18 @@ The accepted refund writer records line-level `return_disposition`, `inventory_e
 
 Exposure rows come from `operations` plus `private.owner_operation_effect_risk` and their canonical operation payload solely for classification/amount disclosure. Operation and payload rows never enter booked totals. Preserve original sale/session identifiers where resolvable; otherwise present the canonical operation reference and source session, marking absent identity unknown. Amount is `known` only from a validated amount field tied to that operation; it is `unknown` otherwise. Never derive an estimate from an effect-risk class. A fresh sync/check-in state is not resolution evidence.
 
-| Operation category / effect risk | Canonical source and amount rule | Permitted disclosure | Resolution and booked-total rule | Required acceptance check |
-|---|---|---|---|---|
-| Sale create — `POSSIBLE_CASH_CUSTODY`, `POSSIBLE_EXTERNAL_PAYMENT`, `POSSIBLE_PHYSICAL_GOODS`, `POSSIBLE_COMBINED` | `sale.create` operation + payload; amount known only if canonical payload total parses and agrees with accepted sale semantics; otherwise unknown | risk category, operation id, source session, known amount or literal “amount unknown” | link to accepted `sales.id` only when canonical; remain excluded from M-01…M-08 until committed sale exists; resolution does not book it | REP-T12: rejected/awaiting/needs-attention state changes no booked amount; known and unknown cases remain separate |
-| Sale correction — `POSSIBLE_COMBINED` or `POSSIBLE_CASH_CUSTODY` | `sale.correct` operation + `sale_id`/line corrections; amount known only from validated signed lines; do not infer from a tender object | category, original sale id if present, event session, amount known/unknown | exclude until accepted `sale_amendments` exists; after acceptance count amendment exactly once | REP-T2/T12: line-vs-tender mismatch fails, provisional operation excluded |
-| Expense — cash custody / external payment / unknown | `expense.record` operation; amount known only from validated `amountCents` | operation category and amount known/unknown | exclude until canonical `expenses` row; resolution is not a posting | REP-T12 |
-| Credit repayment — cash custody / external payment / unknown | `credit.repayment.record`; amount known only from validated requested amount; allocation is unknown until canonical repayment/allocation rows | requested amount may be shown as exposure, separately from allocated repayment | exclude from M-21 until committed repayment and allocations; never revenue | REP-T21/T12 |
-| Bank deposit — cash custody | `bank_deposit.record`; amount known only if valid canonical requested amount is present | amount known/unknown | exclude from actual deposits until `bank_deposits` row; no expected deposit is fabricated | REP-T15/T12 |
-| Emergency purchase — combined / unknown | `purchase.record_emergency`; split or total amount only if canonical payload gives an independently valid amount | amount known/unknown; disclose cash and non-cash consequence separately only when amounts exist | exclude from expenses/purchases/inventory until their accepted ledger rows exist | REP-T18/T12 |
-| Purchase receipt, conversion, write-off — physical goods | `purchase.receive`, `inventory.convert`, `inventory.write_off`; quantity known only from validated product+unit quantity; monetary exposure unknown absent an accepted cost basis | product/unit and known quantity, else explicit unknown; no currency estimate | exclude from movement/position until canonical movement row; resolution doesn't create one | REP-T19/T25/T12 |
-| Refund attempt start — cash custody / external payment / unknown | `sale.refund.attempt_start`; attempt and authorization sources; refund amount known from canonical authorization only, payout amount unknown until payout fact | authorized/refund principal known or unknown; payout outcome/status separate | exclude from M-03 and tender/cash totals until completion and canonical consequences; report/authorization is not payout | REP-T3/T8; unresolved/uncertain→resolved with no totals change until completion |
-| `NO_EXTERNAL_EFFECT`, `NO_EXTERNAL_EFFECT` control operations | canonical classifier result | optional count only; no monetary exposure | always excluded from financial totals | REP-T12 classifier-domain test |
-| `UNKNOWN_EFFECT` / unrecognized operation type | canonical operation classifier and source record | operation category plus amount “unknown” unless independently validated; never assign a guessed risk amount | excluded from all totals; resolution record is status evidence only | REP-T12 and fail-visible unknown-domain test |
+| Operation category / effect risk                                                                                   | Canonical source and amount rule                                                                                                                                                  | Permitted disclosure                                                                                        | Resolution and booked-total rule                                                                                                         | Required acceptance check                                                                                          |
+| ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Sale create — `POSSIBLE_CASH_CUSTODY`, `POSSIBLE_EXTERNAL_PAYMENT`, `POSSIBLE_PHYSICAL_GOODS`, `POSSIBLE_COMBINED` | `sale.create` operation + payload; amount known only if canonical payload total parses and agrees with accepted sale semantics; otherwise unknown                                 | risk category, operation id, source session, known amount or literal “amount unknown”                       | link to accepted `sales.id` only when canonical; remain excluded from M-01…M-08 until committed sale exists; resolution does not book it | REP-T12: rejected/awaiting/needs-attention state changes no booked amount; known and unknown cases remain separate |
+| Sale correction — `POSSIBLE_COMBINED` or `POSSIBLE_CASH_CUSTODY`                                                   | `sale.correct` operation + `sale_id`/line corrections; amount known only from validated signed lines; do not infer from a tender object                                           | category, original sale id if present, event session, amount known/unknown                                  | exclude until accepted `sale_amendments` exists; after acceptance count amendment exactly once                                           | REP-T2/T12: line-vs-tender mismatch fails, provisional operation excluded                                          |
+| Expense — cash custody / external payment / unknown                                                                | `expense.record` operation; amount known only from validated `amountCents`                                                                                                        | operation category and amount known/unknown                                                                 | exclude until canonical `expenses` row; resolution is not a posting                                                                      | REP-T12                                                                                                            |
+| Credit repayment — cash custody / external payment / unknown                                                       | `credit.repayment.record`; amount known only from validated requested amount; allocation is unknown until canonical repayment/allocation rows                                     | requested amount may be shown as exposure, separately from allocated repayment                              | exclude from M-21 until committed repayment and allocations; never revenue                                                               | REP-T21/T12                                                                                                        |
+| Bank deposit — cash custody                                                                                        | `bank_deposit.record`; amount known only if valid canonical requested amount is present                                                                                           | amount known/unknown                                                                                        | exclude from actual deposits until `bank_deposits` row; no expected deposit is fabricated                                                | REP-T15/T12                                                                                                        |
+| Emergency purchase — combined / unknown                                                                            | `purchase.record_emergency`; split or total amount only if canonical payload gives an independently valid amount                                                                  | amount known/unknown; disclose cash and non-cash consequence separately only when amounts exist             | exclude from expenses/purchases/inventory until their accepted ledger rows exist                                                         | REP-T18/T12                                                                                                        |
+| Purchase receipt, conversion, write-off — physical goods                                                           | `purchase.receive`, `inventory.convert`, `inventory.write_off`; quantity known only from validated product+unit quantity; monetary exposure unknown absent an accepted cost basis | product/unit and known quantity, else explicit unknown; no currency estimate                                | exclude from movement/position until canonical movement row; resolution doesn't create one                                               | REP-T19/T25/T12                                                                                                    |
+| Refund attempt start — cash custody / external payment / unknown                                                   | `sale.refund.attempt_start`; attempt and authorization sources; refund amount known from canonical authorization only, payout amount unknown until payout fact                    | authorized/refund principal known or unknown; payout outcome/status separate                                | exclude from M-03 and tender/cash totals until completion and canonical consequences; report/authorization is not payout                 | REP-T3/T8; unresolved/uncertain→resolved with no totals change until completion                                    |
+| `NO_EXTERNAL_EFFECT`, `NO_EXTERNAL_EFFECT` control operations                                                      | canonical classifier result                                                                                                                                                       | optional count only; no monetary exposure                                                                   | always excluded from financial totals                                                                                                    | REP-T12 classifier-domain test                                                                                     |
+| `UNKNOWN_EFFECT` / unrecognized operation type                                                                     | canonical operation classifier and source record                                                                                                                                  | operation category plus amount “unknown” unless independently validated; never assign a guessed risk amount | excluded from all totals; resolution record is status evidence only                                                                      | REP-T12 and fail-visible unknown-domain test                                                                       |
 
 Applicable enum coverage must be kept in lockstep with `private.owner_operation_effect_risk`: `NO_EXTERNAL_EFFECT`, `POSSIBLE_CASH_CUSTODY`, `POSSIBLE_EXTERNAL_PAYMENT`, `POSSIBLE_PHYSICAL_GOODS`, `POSSIBLE_COMBINED`, `UNKNOWN_EFFECT`. A newly added canonical classification requires an explicit matrix row and a failing-until-covered drift test.
 

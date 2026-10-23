@@ -4,8 +4,10 @@ import { localSupabaseEnvironment } from './local-supabase-env.mjs';
 
 const { DB_URL: dbUrl } = localSupabaseEnvironment();
 const target = new URL(dbUrl);
-assert.ok(['127.0.0.1', 'localhost'].includes(target.hostname) && target.port === '54442',
-  'refund security matrix refuses non-local databases');
+assert.ok(
+  ['127.0.0.1', 'localhost'].includes(target.hostname) && target.port === '54442',
+  'refund security matrix refuses non-local databases',
+);
 const relations = [
   'private.sale_refund_authorizations',
   'private.sale_refund_authorization_credit',
@@ -21,13 +23,14 @@ const relations = [
   'public.cash_movements',
 ];
 const quotedRelations = relations.map((name) => `'${name}'`).join(',');
-const query = (statement) => execFileSync('psql', [dbUrl, '-X', '-A', '-t', '-q', '-v', 'ON_ERROR_STOP=1', '-c', statement], {
-  encoding: 'utf8',
-}).trim();
-const snapshot = () => Object.fromEntries(relations.map((relation) => [
-  relation,
-  query(`select count(*) from ${relation}`),
-]));
+const query = (statement) =>
+  execFileSync('psql', [dbUrl, '-X', '-A', '-t', '-q', '-v', 'ON_ERROR_STOP=1', '-c', statement], {
+    encoding: 'utf8',
+  }).trim();
+const snapshot = () =>
+  Object.fromEntries(
+    relations.map((relation) => [relation, query(`select count(*) from ${relation}`)]),
+  );
 
 const before = snapshot();
 const sql = `begin;
@@ -57,5 +60,11 @@ end
 $sch1$;
 rollback;`;
 query(sql);
-assert.deepEqual(snapshot(), before, 'direct DML denials leave all canonical refund/cash facts unchanged');
-console.log(`SCH-1 PASS: ${relations.length} relations × 4 authenticated direct-DML operations denied; canonical fact counts unchanged.`);
+assert.deepEqual(
+  snapshot(),
+  before,
+  'direct DML denials leave all canonical refund/cash facts unchanged',
+);
+console.log(
+  `SCH-1 PASS: ${relations.length} relations × 4 authenticated direct-DML operations denied; canonical fact counts unchanged.`,
+);

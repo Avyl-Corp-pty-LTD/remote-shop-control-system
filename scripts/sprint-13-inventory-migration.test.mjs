@@ -3,7 +3,10 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
-import { disposableConfigFromEnvironment, requireDisposableSupabase } from './disposable-supabase-identity.mjs';
+import {
+  disposableConfigFromEnvironment,
+  requireDisposableSupabase,
+} from './disposable-supabase-identity.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const disposable = requireDisposableSupabase(disposableConfigFromEnvironment());
@@ -34,7 +37,15 @@ const query = (statement) => {
   return result.stdout.trim();
 };
 const restoreCanonical = () => {
-  const result = run('pnpm', ['exec', 'supabase', '--workdir', disposable.workdir, 'db', 'reset', '--local']);
+  const result = run('pnpm', [
+    'exec',
+    'supabase',
+    '--workdir',
+    disposable.workdir,
+    'db',
+    'reset',
+    '--local',
+  ]);
   assert.equal(result.status, 0, result.stderr || result.stdout);
 };
 

@@ -5,9 +5,10 @@ import manifest from './integration-suite-manifest.json' with { type: 'json' };
 
 export const INTEGRATION_SUITE_MANIFEST = Object.freeze(manifest);
 export const INTEGRATION_SUITES = Object.freeze(
-  Object.keys(INTEGRATION_SUITE_MANIFEST).sort((left, right) =>
-    Number(INTEGRATION_SUITE_MANIFEST[left].rebuildsDatabase)
-      - Number(INTEGRATION_SUITE_MANIFEST[right].rebuildsDatabase),
+  Object.keys(INTEGRATION_SUITE_MANIFEST).sort(
+    (left, right) =>
+      Number(INTEGRATION_SUITE_MANIFEST[left].rebuildsDatabase) -
+      Number(INTEGRATION_SUITE_MANIFEST[right].rebuildsDatabase),
   ),
 );
 

@@ -3,7 +3,10 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
 import { localSupabaseEnvironment, requireLocalUrl } from './local-supabase-env.mjs';
-import { disposableConfigFromEnvironment, requireDisposableSupabase } from './disposable-supabase-identity.mjs';
+import {
+  disposableConfigFromEnvironment,
+  requireDisposableSupabase,
+} from './disposable-supabase-identity.mjs';
 
 const target = requireDisposableSupabase(disposableConfigFromEnvironment());
 const env = localSupabaseEnvironment();
@@ -27,20 +30,33 @@ async function admin(path, method, body) {
 const email = `sprint135-ed15-${uuid()}@example.test`;
 const createdUser = await fetch(`${api}/auth/v1/admin/users`, {
   method: 'POST',
-  headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, 'Content-Type': 'application/json' },
+  headers: {
+    apikey: serviceKey,
+    Authorization: `Bearer ${serviceKey}`,
+    'Content-Type': 'application/json',
+  },
   body: JSON.stringify({ email, password: `Ed15-${uuid()}-Q7!`, email_confirm: true }),
 });
-if (createdUser.status !== 200) throw new Error(`Disposable Owner creation failed: ${createdUser.status}`);
+if (createdUser.status !== 200)
+  throw new Error(`Disposable Owner creation failed: ${createdUser.status}`);
 const owner = await createdUser.json();
 const shopId = uuid();
-const shopResult = await admin('/rest/v1/shops', 'POST', { id: shopId, name: `ED-15 benchmark ${uuid()}` });
-if (shopResult.status !== 201) throw new Error(`Disposable benchmark shop creation failed: ${shopResult.status}`);
-const membershipResult = await admin('/rest/v1/shop_memberships', 'POST', {
-  shop_id: shopId, user_id: owner.id, role: 'owner',
+const shopResult = await admin('/rest/v1/shops', 'POST', {
+  id: shopId,
+  name: `ED-15 benchmark ${uuid()}`,
 });
-if (membershipResult.status !== 201) throw new Error(`Disposable benchmark membership creation failed: ${membershipResult.status}`);
+if (shopResult.status !== 201)
+  throw new Error(`Disposable benchmark shop creation failed: ${shopResult.status}`);
+const membershipResult = await admin('/rest/v1/shop_memberships', 'POST', {
+  shop_id: shopId,
+  user_id: owner.id,
+  role: 'owner',
+});
+if (membershipResult.status !== 201)
+  throw new Error(`Disposable benchmark membership creation failed: ${membershipResult.status}`);
 
-const asBusinessDate = (date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Johannesburg' }).format(date);
+const asBusinessDate = (date) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Johannesburg' }).format(date);
 const businessToday = asBusinessDate(new Date());
 const dayOffset = (date, delta) => {
   const value = new Date(`${date}T00:00:00.000Z`);
@@ -52,13 +68,31 @@ const firstDate = dayOffset(businessToday, -730);
 const currentMonthAnchor = dayOffset(businessToday, -1);
 const repetitions = 5;
 const measures = [
-  ['sales-month', `select public.owner_report_sales_v1('${shopId}'::uuid,'MONTH','${currentMonthAnchor}'::date)`],
-  ['cash-month', `select public.owner_report_cash_v1('${shopId}'::uuid,'MONTH','${currentMonthAnchor}'::date)`],
-  ['procurement-month', `select public.owner_report_procurement_v1('${shopId}'::uuid,'MONTH','${currentMonthAnchor}'::date)`],
-  ['credit-month', `select public.owner_report_credit_v1('${shopId}'::uuid,'MONTH','${currentMonthAnchor}'::date)`],
-  ['stock-month', `select public.owner_report_stock_v1('${shopId}'::uuid,'MONTH','${currentMonthAnchor}'::date)`],
+  [
+    'sales-month',
+    `select public.owner_report_sales_v1('${shopId}'::uuid,'MONTH','${currentMonthAnchor}'::date)`,
+  ],
+  [
+    'cash-month',
+    `select public.owner_report_cash_v1('${shopId}'::uuid,'MONTH','${currentMonthAnchor}'::date)`,
+  ],
+  [
+    'procurement-month',
+    `select public.owner_report_procurement_v1('${shopId}'::uuid,'MONTH','${currentMonthAnchor}'::date)`,
+  ],
+  [
+    'credit-month',
+    `select public.owner_report_credit_v1('${shopId}'::uuid,'MONTH','${currentMonthAnchor}'::date)`,
+  ],
+  [
+    'stock-month',
+    `select public.owner_report_stock_v1('${shopId}'::uuid,'MONTH','${currentMonthAnchor}'::date)`,
+  ],
   ['attention-totals', `select public.owner_attention_quality_totals('${shopId}'::uuid)`],
-  ['activity-page', `select public.owner_activity_feed_v2('${shopId}'::uuid,50,null,null,null,null,null)`],
+  [
+    'activity-page',
+    `select public.owner_activity_feed_v2('${shopId}'::uuid,50,null,null,null,null,null)`,
+  ],
 ];
 
 const sqlParts = [
@@ -168,15 +202,21 @@ const sqlParts = [
     where s.shop_id='${shopId}';`,
 ];
 
-for (const [label, query] of measures) {
+for (const [, query] of measures) {
   for (let index = 0; index < repetitions; index += 1) {
     sqlParts.push(`explain (analyze,buffers,format json) ${query};`);
   }
 }
 sqlParts.push('rollback;');
-const execution = execFileSync('psql', [target.dbUrl, '-X', '-A', '-t', '-q', '-v', 'ON_ERROR_STOP=1'], {
-  input: sqlParts.join('\n'), encoding: 'utf8', maxBuffer: 32 * 1024 * 1024,
-});
+const execution = execFileSync(
+  'psql',
+  [target.dbUrl, '-X', '-A', '-t', '-q', '-v', 'ON_ERROR_STOP=1'],
+  {
+    input: sqlParts.join('\n'),
+    encoding: 'utf8',
+    maxBuffer: 32 * 1024 * 1024,
+  },
+);
 const planBlocks = [];
 let planLines = [];
 for (const line of execution.split(/\r?\n/u)) {
@@ -193,36 +233,49 @@ for (const line of execution.split(/\r?\n/u)) {
 }
 const plans = planBlocks;
 if (plans.length !== measures.length * repetitions) {
-  throw new Error(`Expected ${measures.length * repetitions} measured query plans; observed ${plans.length}`);
+  throw new Error(
+    `Expected ${measures.length * repetitions} measured query plans; observed ${plans.length}`,
+  );
 }
-const results = Object.fromEntries(measures.map(([label], index) => {
-  const samples = plans.slice(index * repetitions, (index + 1) * repetitions)
-    .map((plan) => plan['Execution Time']).sort((a, b) => a - b);
-  return [label, {
-    repetitions,
-    warmExecutionMs: samples,
-    p95Ms: samples[Math.ceil(samples.length * 0.95) - 1],
-    maximumMs: samples.at(-1),
-    passed10sCeiling: samples.every((duration) => duration <= 10_000),
-  }];
-}));
+const results = Object.fromEntries(
+  measures.map(([label], index) => {
+    const samples = plans
+      .slice(index * repetitions, (index + 1) * repetitions)
+      .map((plan) => plan['Execution Time'])
+      .sort((a, b) => a - b);
+    return [
+      label,
+      {
+        repetitions,
+        warmExecutionMs: samples,
+        p95Ms: samples[Math.ceil(samples.length * 0.95) - 1],
+        maximumMs: samples.at(-1),
+        passed10sCeiling: samples.every((duration) => duration <= 10_000),
+      },
+    ];
+  }),
+);
 const output = {
   executedAtUTC: new Date().toISOString(),
-  command: 'RCSS_TEST_DB_SYSTEM_IDENTIFIER=<verified-system-id> node scripts/with-disposable-supabase.mjs node scripts/sprint-13-5-ed15-benchmark.mjs',
+  command:
+    'RCSS_TEST_DB_SYSTEM_IDENTIFIER=<verified-system-id> node scripts/with-disposable-supabase.mjs node scripts/sprint-13-5-ed15-benchmark.mjs',
   source: {
     head: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
     benchmarkScriptSha256: createHash('sha256')
-      .update(readFileSync('scripts/sprint-13-5-ed15-benchmark.mjs')).digest('hex'),
-    migrationHashes: Object.fromEntries([
-      'supabase/migrations/20261103280000_sprint_13_5_sales_product_performance.sql',
-      'supabase/migrations/20261103290000_sprint_13_5_possible_effect_exposure.sql',
-      'supabase/migrations/20261103300000_sprint_13_5_cash_stock_variance_trend.sql',
-      'supabase/migrations/20261103330000_sprint_13_5_stock_report_source_integrity.sql',
-      'supabase/migrations/20261103340000_sprint_13_5_credit_report_fail_visible_integrity.sql',
-      'supabase/migrations/20261103350000_sprint_13_5_activity_source_page_indexes.sql',
-      'supabase/migrations/20261103360000_sprint_13_5_report_assumptions_metadata.sql',
-      'supabase/migrations/20261103370000_sprint_13_5_report_assumptions_all_states.sql',
-    ].map((path) => [path, createHash('sha256').update(readFileSync(path)).digest('hex')])),
+      .update(readFileSync('scripts/sprint-13-5-ed15-benchmark.mjs'))
+      .digest('hex'),
+    migrationHashes: Object.fromEntries(
+      [
+        'supabase/migrations/20261103280000_sprint_13_5_sales_product_performance.sql',
+        'supabase/migrations/20261103290000_sprint_13_5_possible_effect_exposure.sql',
+        'supabase/migrations/20261103300000_sprint_13_5_cash_stock_variance_trend.sql',
+        'supabase/migrations/20261103330000_sprint_13_5_stock_report_source_integrity.sql',
+        'supabase/migrations/20261103340000_sprint_13_5_credit_report_fail_visible_integrity.sql',
+        'supabase/migrations/20261103350000_sprint_13_5_activity_source_page_indexes.sql',
+        'supabase/migrations/20261103360000_sprint_13_5_report_assumptions_metadata.sql',
+        'supabase/migrations/20261103370000_sprint_13_5_report_assumptions_all_states.sql',
+      ].map((path) => [path, createHash('sha256').update(readFileSync(path)).digest('hex')]),
+    ),
   },
   identity: {
     projectId: target.projectId,
@@ -240,8 +293,10 @@ const output = {
     activityEventCount: 7300,
     selectedPeriod: 'MONTH',
     dateRange: { from: firstDate, to: lastDate },
-    fixtures: 'Synthetic accepted cash sales, closed sessions, generated source identities; entire canonical data fixture rolled back after timing.',
-    cacheCondition: 'Five consecutive warm executions per reader in one disposable PostgreSQL transaction.',
+    fixtures:
+      'Synthetic accepted cash sales, closed sessions, generated source identities; entire canonical data fixture rolled back after timing.',
+    cacheCondition:
+      'Five consecutive warm executions per reader in one disposable PostgreSQL transaction.',
   },
   queryResults: results,
   planSummary: plans.map((plan, index) => ({
@@ -256,7 +311,9 @@ const output = {
   ceilingMs: 10_000,
   allMeasuredRunsPassed: Object.values(results).every((result) => result.passed10sCeiling),
 };
-const outputPath = resolve('docs/evidence/sprint-13-5-implementation/logs/ed15-workload-benchmark.json');
+const outputPath = resolve(
+  'docs/evidence/sprint-13-5-implementation/logs/ed15-workload-benchmark.json',
+);
 mkdirSync(dirname(outputPath), { recursive: true });
 writeFileSync(outputPath, `${JSON.stringify(output, null, 2)}\n`);
 console.log(JSON.stringify(output, null, 2));

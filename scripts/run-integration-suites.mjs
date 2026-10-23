@@ -43,13 +43,19 @@ function main(argv) {
     let before;
     for (let attempt = 1; attempt <= 2; attempt += 1) {
       before = requireDisposableSupabase(disposableConfigFromEnvironment(env));
-      reset = spawnSync('pnpm', [
-        'exec', 'supabase', '--workdir', before.workdir, 'db', 'reset', '--local',
-      ], { cwd: root, env, stdio: 'inherit' });
+      reset = spawnSync(
+        'pnpm',
+        ['exec', 'supabase', '--workdir', before.workdir, 'db', 'reset', '--local'],
+        { cwd: root, env, stdio: 'inherit' },
+      );
       if (!reset.error && reset.status === 0) break;
       if (attempt === 2)
-        throw new Error(`Refusing to run ${suite}: guarded disposable database reset failed twice (${reset.status ?? reset.error?.message}).`);
-      console.warn(`Disposable reset attempt 1 failed for ${suite}; waiting for the verified stack to recover before one guarded retry.`);
+        throw new Error(
+          `Refusing to run ${suite}: guarded disposable database reset failed twice (${reset.status ?? reset.error?.message}).`,
+        );
+      console.warn(
+        `Disposable reset attempt 1 failed for ${suite}; waiting for the verified stack to recover before one guarded retry.`,
+      );
       waitForDisposableServices();
       const recovered = observeRebuiltDisposableIdentity(before.dbUrl);
       env.RCSS_TEST_DB_SYSTEM_IDENTIFIER = recovered.systemIdentifier;
@@ -60,13 +66,25 @@ function main(argv) {
     env.RCSS_TEST_DB_SYSTEM_IDENTIFIER = refreshed.systemIdentifier;
     env.RCSS_TEST_DISPOSABLE_MARKER = refreshed.marker;
     const after = requireDisposableSupabase(disposableConfigFromEnvironment(env));
-    const baseline = spawnSync('psql', [
-      after.dbUrl, '-X', '-v', 'ON_ERROR_STOP=1', '-f',
-      resolve(root, 'supabase/local/sprint-13-3-platform-baseline.sql'),
-    ], { cwd: root, env, encoding: 'utf8' });
+    const baseline = spawnSync(
+      'psql',
+      [
+        after.dbUrl,
+        '-X',
+        '-v',
+        'ON_ERROR_STOP=1',
+        '-f',
+        resolve(root, 'supabase/local/sprint-13-3-platform-baseline.sql'),
+      ],
+      { cwd: root, env, encoding: 'utf8' },
+    );
     if (baseline.status !== 0)
-      throw new Error(`Refusing to run ${suite}: reviewed disposable platform baseline failed (${(baseline.stderr || baseline.stdout || '').slice(-1000)}).`);
-    console.log(`Verified clean disposable target for ${suite}: ${refreshed.projectId}|${refreshed.systemIdentifier}; platform baseline applied.`);
+      throw new Error(
+        `Refusing to run ${suite}: reviewed disposable platform baseline failed (${(baseline.stderr || baseline.stdout || '').slice(-1000)}).`,
+      );
+    console.log(
+      `Verified clean disposable target for ${suite}: ${refreshed.projectId}|${refreshed.systemIdentifier}; platform baseline applied.`,
+    );
   };
   for (const suite of INTEGRATION_SUITES) {
     resetDisposableForSuite(suite);
@@ -95,17 +113,29 @@ function main(argv) {
       const refreshed = observeRebuiltDisposableIdentity(env.RCSS_TEST_DB_URL);
       env.RCSS_TEST_DB_SYSTEM_IDENTIFIER = refreshed.systemIdentifier;
       env.RCSS_TEST_DISPOSABLE_MARKER = refreshed.marker;
-      console.log(`Verified post-rebuild disposable identity: ${refreshed.projectId}|${refreshed.systemIdentifier}`);
+      console.log(
+        `Verified post-rebuild disposable identity: ${refreshed.projectId}|${refreshed.systemIdentifier}`,
+      );
       // PostgreSQL role settings and pg_net are platform provisioning, not
       // migration objects. Re-establish the reviewed local baseline only after
       // the reset has been positively identified as the disposable RCSS DB.
       const rebuiltTarget = requireDisposableSupabase(disposableConfigFromEnvironment(env));
-      const baseline = spawnSync('psql', [
-        rebuiltTarget.dbUrl, '-X', '-v', 'ON_ERROR_STOP=1', '-f',
-        resolve(root, 'supabase/local/sprint-13-3-platform-baseline.sql'),
-      ], { cwd: root, env, encoding: 'utf8' });
+      const baseline = spawnSync(
+        'psql',
+        [
+          rebuiltTarget.dbUrl,
+          '-X',
+          '-v',
+          'ON_ERROR_STOP=1',
+          '-f',
+          resolve(root, 'supabase/local/sprint-13-3-platform-baseline.sql'),
+        ],
+        { cwd: root, env, encoding: 'utf8' },
+      );
       if (baseline.status !== 0) {
-        console.error(`Disposable RCSS platform baseline failed after ${suite}: ${(baseline.stderr || baseline.stdout || '').slice(-1200)}`);
+        console.error(
+          `Disposable RCSS platform baseline failed after ${suite}: ${(baseline.stderr || baseline.stdout || '').slice(-1200)}`,
+        );
         failures.push(`${suite}:platform-baseline`);
         if (!continueOnFailure) return baseline.status || 1;
       } else {
@@ -118,7 +148,9 @@ function main(argv) {
     console.log(`  ${status === 0 ? 'ok' : 'FAIL'} ${suite} (${seconds}s)`);
   if (failures.length) {
     console.error(`Failed suites: ${failures.join(', ')}`);
-    console.error(`Completed ${results.length}/${INTEGRATION_SUITES.length} dedicated integration suites.`);
+    console.error(
+      `Completed ${results.length}/${INTEGRATION_SUITES.length} dedicated integration suites.`,
+    );
     return 1;
   }
   console.log(`All ${results.length} dedicated integration suites passed.`);

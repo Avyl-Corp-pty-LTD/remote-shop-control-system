@@ -158,12 +158,14 @@ const customerRegistered = await mustRpc(owner.token, 'register_customer', {
 });
 assert.equal(customerRegistered.code, 'registered');
 assert.equal(
-  (await mustRpc(owner.token, 'set_customer_credit_limit', {
-    p_shop_id: shopId,
-    p_customer_id: creditCustomerId,
-    p_request_id: uuid(),
-    p_limit_cents: '5000',
-  })).code,
+  (
+    await mustRpc(owner.token, 'set_customer_credit_limit', {
+      p_shop_id: shopId,
+      p_customer_id: creditCustomerId,
+      p_request_id: uuid(),
+      p_limit_cents: '5000',
+    })
+  ).code,
   'customer_credit_limit_set',
 );
 const creditSaleOperation = {
@@ -201,7 +203,10 @@ const creditReservation = await mustRpc(worker.token, 'reserve_credit_sale_opera
   p_payload_version: creditSaleOperation.payloadVersion,
 });
 creditSaleOperation.operationId = creditReservation.operationId;
-assert.equal((await mustRpc(worker.token, 'create_sale', { p_envelope: creditSaleOperation })).code, 'sale_recorded');
+assert.equal(
+  (await mustRpc(worker.token, 'create_sale', { p_envelope: creditSaleOperation })).code,
+  'sale_recorded',
+);
 
 const creditReport = await mustRpc(owner.token, 'owner_report_credit_v1', {
   p_shop_id: shopId,
@@ -214,7 +219,10 @@ assert.ok(creditReport.assumptions.includes('BALANCE_AS_OF_EVENT_TIME_BOUNDARY')
 assert.equal(creditReport.metrics.creditIssuedCents, '2000');
 assert.equal(creditReport.metrics.endingOutstandingCents, '2000');
 assert.equal(creditReport.reconciliation.R4, 'PASS');
-assert.ok(!JSON.stringify(creditReport).includes('0821234567'), 'report does not expose customer phone');
+assert.ok(
+  !JSON.stringify(creditReport).includes('0821234567'),
+  'report does not expose customer phone',
+);
 
 const repayment = await mustRpc(worker.token, 'record_credit_repayment', {
   p_envelope: {
@@ -257,7 +265,9 @@ assert.equal(
     'overdue31To60Cents',
     'overdue61To90Cents',
     'overdueOver90Cents',
-  ].reduce((sum, key) => sum + BigInt(creditAfterRepayment.metrics.aging[key]), 0n).toString(),
+  ]
+    .reduce((sum, key) => sum + BigInt(creditAfterRepayment.metrics.aging[key]), 0n)
+    .toString(),
   creditAfterRepayment.metrics.endingOutstandingCents,
   'M-23 age buckets partition the same historical ending obligation balance',
 );
@@ -269,7 +279,9 @@ const salesAfterRepayment = await mustRpc(owner.token, 'owner_report_sales_v1', 
 });
 assert.equal(
   salesAfterRepayment.metrics.netCompletedSalesCents,
-  (BigInt(report.metrics.netCompletedSalesCents) + BigInt(creditReport.metrics.creditIssuedCents)).toString(),
+  (
+    BigInt(report.metrics.netCompletedSalesCents) + BigInt(creditReport.metrics.creditIssuedCents)
+  ).toString(),
   'credit repayment reduces receivable and does not create sales revenue',
 );
 
@@ -280,13 +292,25 @@ update public.credit_repayment_allocations set amount_cents=amount_cents+2000
 select set_config('request.jwt.claim.sub','${owner.id}',true);
 select public.owner_report_credit_v1('${shopId}'::uuid,'DAY','${day}'::date);
 rollback;`;
-const creditMutationOutput = execFileSync('psql', [env.DB_URL, '-X', '-A', '-t', '-q', '-v', 'ON_ERROR_STOP=1'], {
-  input: creditMutationSql,
-  encoding: 'utf8',
-});
+const creditMutationOutput = execFileSync(
+  'psql',
+  [env.DB_URL, '-X', '-A', '-t', '-q', '-v', 'ON_ERROR_STOP=1'],
+  {
+    input: creditMutationSql,
+    encoding: 'utf8',
+  },
+);
 const mutatedCreditReport = JSON.parse(creditMutationOutput.trim().split(/\r?\n/u).at(-1));
-assert.equal(mutatedCreditReport.reconciliation.R4, 'MISMATCH', 'R4 rejects non-conserving checked credit ledger facts');
-assert.equal(mutatedCreditReport.quality, 'NEEDS_ATTENTION', 'R4 mismatch remains visible in report quality');
+assert.equal(
+  mutatedCreditReport.reconciliation.R4,
+  'MISMATCH',
+  'R4 rejects non-conserving checked credit ledger facts',
+);
+assert.equal(
+  mutatedCreditReport.quality,
+  'NEEDS_ATTENTION',
+  'R4 mismatch remains visible in report quality',
+);
 
 const stockReport = await mustRpc(owner.token, 'owner_report_stock_v1', {
   p_shop_id: shopId,
@@ -336,7 +360,12 @@ for (const [name, unitCode, quantityThousandths] of [
     },
   });
   assert.equal(opening.code, 'opening_recorded');
-  stockProducts.push({ productId, unitCode, openingOperationId, quantity: (Number(quantityThousandths) / 1000).toFixed(3) });
+  stockProducts.push({
+    productId,
+    unitCode,
+    openingOperationId,
+    quantity: (Number(quantityThousandths) / 1000).toFixed(3),
+  });
 }
 const stockWithMovements = await mustRpc(owner.token, 'owner_report_stock_v1', {
   p_shop_id: shopId,
@@ -344,7 +373,9 @@ const stockWithMovements = await mustRpc(owner.token, 'owner_report_stock_v1', {
   p_anchor_date: day,
 });
 for (const expected of stockProducts) {
-  const item = stockWithMovements.metrics.products.find((row) => row.productId === expected.productId);
+  const item = stockWithMovements.metrics.products.find(
+    (row) => row.productId === expected.productId,
+  );
   assert.ok(item, `missing product ${expected.productId}`);
   assert.equal(item.unitCode, expected.unitCode);
   assert.equal(item.beginningQuantity, '0');
@@ -369,12 +400,20 @@ delete from public.inventory_movements where shop_id='${shopId}'::uuid and opera
 select set_config('request.jwt.claim.sub','${owner.id}',true);
 select public.owner_report_stock_v1('${shopId}'::uuid,'DAY','${day}'::date);
 rollback;`;
-const mutationOutput = execFileSync('psql', [env.DB_URL, '-X', '-A', '-t', '-q', '-v', 'ON_ERROR_STOP=1'], {
-  input: mutationSql,
-  encoding: 'utf8',
-});
+const mutationOutput = execFileSync(
+  'psql',
+  [env.DB_URL, '-X', '-A', '-t', '-q', '-v', 'ON_ERROR_STOP=1'],
+  {
+    input: mutationSql,
+    encoding: 'utf8',
+  },
+);
 const mutatedStockReport = JSON.parse(mutationOutput.trim().split(/\r?\n/u).at(-1));
-assert.equal(mutatedStockReport.reconciliation.R3, 'MISMATCH', 'R3 detects missing source-linked stock movement');
+assert.equal(
+  mutatedStockReport.reconciliation.R3,
+  'MISMATCH',
+  'R3 detects missing source-linked stock movement',
+);
 assert.equal(mutatedStockReport.quality, 'NEEDS_ATTENTION', 'R3 mismatch stays visible to Owner');
 
 const attentionQuality = await mustRpc(owner.token, 'owner_attention_quality_totals', {
@@ -398,9 +437,10 @@ for (const name of [
   'owner_report_stock_v1',
   'owner_attention_quality_totals',
 ]) {
-  const args = name === 'owner_attention_quality_totals'
-    ? { p_shop_id: shopId }
-    : { p_shop_id: shopId, p_period: 'DAY', p_anchor_date: day };
+  const args =
+    name === 'owner_attention_quality_totals'
+      ? { p_shop_id: shopId }
+      : { p_shop_id: shopId, p_period: 'DAY', p_anchor_date: day };
   const denied = await rpc(worker.token, name, {
     ...args,
   });
@@ -457,12 +497,20 @@ delete from public.cash_movements where shop_id='${shopId}'::uuid and expense_id
 select set_config('request.jwt.claim.sub','${owner.id}',true);
 select public.owner_report_cash_v1('${shopId}'::uuid,'DAY','${day}'::date);
 rollback;`;
-const r2MutationOutput = execFileSync('psql', [env.DB_URL, '-X', '-A', '-t', '-q', '-v', 'ON_ERROR_STOP=1'], {
-  input: r2MutationSql,
-  encoding: 'utf8',
-});
+const r2MutationOutput = execFileSync(
+  'psql',
+  [env.DB_URL, '-X', '-A', '-t', '-q', '-v', 'ON_ERROR_STOP=1'],
+  {
+    input: r2MutationSql,
+    encoding: 'utf8',
+  },
+);
 const mutatedCashReport = JSON.parse(r2MutationOutput.trim().split(/\r?\n/u).at(-1));
-assert.equal(mutatedCashReport.reconciliation.R2, 'MISMATCH', 'R2 detects till expense without independent cash movement');
+assert.equal(
+  mutatedCashReport.reconciliation.R2,
+  'MISMATCH',
+  'R2 detects till expense without independent cash movement',
+);
 assert.equal(mutatedCashReport.quality, 'NEEDS_ATTENTION', 'R2 mismatch remains visible to Owner');
 
 const procurementReport = await mustRpc(owner.token, 'owner_report_procurement_v1', {
@@ -515,7 +563,14 @@ const purchaseRecord = await mustRpc(owner.token, 'purchase_record', {
       purchaseId,
       supplierId,
       purchaseDate: day,
-      lines: [{ lineId: purchaseLineId, productId: procurementProductId, quantityThousandths: '10000', lineCostCents: '5000' }],
+      lines: [
+        {
+          lineId: purchaseLineId,
+          productId: procurementProductId,
+          quantityThousandths: '10000',
+          lineCostCents: '5000',
+        },
+      ],
     },
   },
 });
@@ -526,48 +581,55 @@ const procurementWorkerMembership = await request(
 );
 assert.equal(procurementWorkerMembership.response.status, 200);
 assert.equal(
-  (await mustRpc(owner.token, 'inventory_opening_balance', {
-    p_envelope: {
-      envelopeVersion: 1,
-      operationId: uuid(),
-      operationType: 'inventory.opening_balance',
-      payloadVersion: 1,
-      shopId,
-      actorId: owner.id,
-      deviceId: uuid(),
-      localSequence: 2,
-      shopSessionId: sessionId,
-      clientCreatedAt: new Date().toISOString(),
-      timezone: 'Africa/Johannesburg',
-      dependencyIds: [],
-      payload: { openingId: uuid(), lines: [{ lineId: uuid(), productId: procurementProductId, quantityThousandths: '1000' }] },
-    },
-  })).code,
+  (
+    await mustRpc(owner.token, 'inventory_opening_balance', {
+      p_envelope: {
+        envelopeVersion: 1,
+        operationId: uuid(),
+        operationType: 'inventory.opening_balance',
+        payloadVersion: 1,
+        shopId,
+        actorId: owner.id,
+        deviceId: uuid(),
+        localSequence: 2,
+        shopSessionId: sessionId,
+        clientCreatedAt: new Date().toISOString(),
+        timezone: 'Africa/Johannesburg',
+        dependencyIds: [],
+        payload: {
+          openingId: uuid(),
+          lines: [{ lineId: uuid(), productId: procurementProductId, quantityThousandths: '1000' }],
+        },
+      },
+    })
+  ).code,
   'opening_recorded',
 );
 assert.equal(
-  (await mustRpc(worker.token, 'purchase_receive', {
-    p_envelope: {
-      envelopeVersion: 1,
-      operationId: uuid(),
-      operationType: 'purchase.receive',
-      payloadVersion: 1,
-      shopId,
-      actorId: worker.id,
-      actorMembershipId: procurementWorkerMembership.body[0].id,
-      deviceId: uuid(),
-      localSequence: 4,
-      shopSessionId: sessionId,
-      clientCreatedAt: new Date().toISOString(),
-      timezone: 'Africa/Johannesburg',
-      dependencyIds: [],
-      payload: {
-        receiptId: uuid(),
-        purchaseId,
-        lines: [{ receiptLineId: uuid(), purchaseLineId, quantityThousandths: '4000' }],
+  (
+    await mustRpc(worker.token, 'purchase_receive', {
+      p_envelope: {
+        envelopeVersion: 1,
+        operationId: uuid(),
+        operationType: 'purchase.receive',
+        payloadVersion: 1,
+        shopId,
+        actorId: worker.id,
+        actorMembershipId: procurementWorkerMembership.body[0].id,
+        deviceId: uuid(),
+        localSequence: 4,
+        shopSessionId: sessionId,
+        clientCreatedAt: new Date().toISOString(),
+        timezone: 'Africa/Johannesburg',
+        dependencyIds: [],
+        payload: {
+          receiptId: uuid(),
+          purchaseId,
+          lines: [{ receiptLineId: uuid(), purchaseLineId, quantityThousandths: '4000' }],
+        },
       },
-    },
-  })).code,
+    })
+  ).code,
   'receipt_recorded',
 );
 const procurementWithReceipt = await mustRpc(owner.token, 'owner_report_procurement_v1', {
@@ -575,14 +637,20 @@ const procurementWithReceipt = await mustRpc(owner.token, 'owner_report_procurem
   p_period: 'DAY',
   p_anchor_date: day,
 });
-const reportedPurchase = procurementWithReceipt.metrics.purchases.find((row) => row.purchaseId === purchaseId);
+const reportedPurchase = procurementWithReceipt.metrics.purchases.find(
+  (row) => row.purchaseId === purchaseId,
+);
 assert.ok(reportedPurchase, 'canonical purchase is reported');
 assert.equal(reportedPurchase.purchaseDate, day);
 assert.equal(reportedPurchase.purchaseSessionId, sessionId);
 assert.equal(reportedPurchase.lines[0].purchasedQuantity, '10.000');
 assert.equal(reportedPurchase.lines[0].receivedQuantity, '4.000');
 assert.equal(reportedPurchase.lines[0].inTransitQuantity, '6.000');
-assert.equal(reportedPurchase.payments.length, 0, 'purchase and receipt do not fabricate a payment');
+assert.equal(
+  reportedPurchase.payments.length,
+  0,
+  'purchase and receipt do not fabricate a payment',
+);
 assert.equal(reportedPurchase.receipts.length, 1);
 assert.equal(reportedPurchase.receipts[0].receiptSessionId, sessionId);
 assert.equal(reportedPurchase.receipts[0].lines[0].quantity, '4.000');
@@ -668,8 +736,15 @@ for (let offset = 0; offset < 7; offset += 1) {
     p_period: 'DAY',
     p_anchor_date: date,
   });
-  assert.equal(reportForDay.period.from, date, 'R5 daily ranges begin at their exact half-open date');
-  assert.equal(reportForDay.period.toExclusive, new Date(weekStartDate.getTime() + (offset + 1) * 86_400_000).toISOString().slice(0, 10));
+  assert.equal(
+    reportForDay.period.from,
+    date,
+    'R5 daily ranges begin at their exact half-open date',
+  );
+  assert.equal(
+    reportForDay.period.toExclusive,
+    new Date(weekStartDate.getTime() + (offset + 1) * 86_400_000).toISOString().slice(0, 10),
+  );
   dailyR5.push(reportForDay);
 }
 const weeklyR5 = await mustRpc(owner.token, 'owner_report_sales_v1', {
@@ -678,15 +753,32 @@ const weeklyR5 = await mustRpc(owner.token, 'owner_report_sales_v1', {
   p_anchor_date: weekStartDate.toISOString().slice(0, 10),
 });
 assert.equal(weeklyR5.period.from, weekStartDate.toISOString().slice(0, 10));
-assert.equal(weeklyR5.period.toExclusive, new Date(weekStartDate.getTime() + 7 * 86_400_000).toISOString().slice(0, 10));
+assert.equal(
+  weeklyR5.period.toExclusive,
+  new Date(weekStartDate.getTime() + 7 * 86_400_000).toISOString().slice(0, 10),
+);
 const dailyR5Net = dailyR5.reduce(
   (sum, reportForDay) => sum + BigInt(reportForDay.metrics?.netCompletedSalesCents ?? '0'),
   0n,
 );
-assert.equal(dailyR5Net.toString(), weeklyR5.metrics.netCompletedSalesCents, 'R5 adjacent disjoint day periods add to the Monday-start week total');
-const dailySessionIds = dailyR5.flatMap((reportForDay) => reportForDay.period.sessions.map((session) => session.sessionId));
-assert.equal(new Set(dailySessionIds).size, dailySessionIds.length, 'R5 daily periods have no overlapping session population');
-assert.deepEqual(new Set(dailySessionIds), new Set(weeklyR5.period.sessions.map((session) => session.sessionId)), 'R5 daily and weekly session populations agree');
+assert.equal(
+  dailyR5Net.toString(),
+  weeklyR5.metrics.netCompletedSalesCents,
+  'R5 adjacent disjoint day periods add to the Monday-start week total',
+);
+const dailySessionIds = dailyR5.flatMap((reportForDay) =>
+  reportForDay.period.sessions.map((session) => session.sessionId),
+);
+assert.equal(
+  new Set(dailySessionIds).size,
+  dailySessionIds.length,
+  'R5 daily periods have no overlapping session population',
+);
+assert.deepEqual(
+  new Set(dailySessionIds),
+  new Set(weeklyR5.period.sessions.map((session) => session.sessionId)),
+  'R5 daily and weekly session populations agree',
+);
 
 const detail = await mustRpc(owner.token, 'owner_sale_detail_v1', {
   p_shop_id: shopId,
@@ -706,9 +798,17 @@ const sourceIdentifiedSales = [
   detailForR6(saleId, detail),
   detailForR6(creditSaleOperation.payload.saleId, creditSaleDetail),
 ];
-assert.equal(new Set(sourceIdentifiedSales.map((row) => row.saleId)).size, 2, 'R6 source identity has no duplicate sale rows');
+assert.equal(
+  new Set(sourceIdentifiedSales.map((row) => row.saleId)).size,
+  2,
+  'R6 source identity has no duplicate sale rows',
+);
 const detailReproducedNet = sourceIdentifiedSales.reduce((sum, row) => sum + row.netCents, 0n);
-assert.equal(detailReproducedNet.toString(), afterCorrection.metrics.netCompletedSalesCents, 'R6 independently identified sale details reproduce the period headline');
+assert.equal(
+  detailReproducedNet.toString(),
+  afterCorrection.metrics.netCompletedSalesCents,
+  'R6 independently identified sale details reproduce the period headline',
+);
 
 for (let index = 0; index < 21; index += 1) {
   const tiedProductId = uuid();
@@ -723,9 +823,77 @@ for (let index = 0; index < 21; index += 1) {
     p_price_cents: null,
   });
   const tiedSaleId = uuid();
-  assert.equal((await mustRpc(worker.token, 'create_sale', { p_envelope: {
+  assert.equal(
+    (
+      await mustRpc(worker.token, 'create_sale', {
+        p_envelope: {
+          envelopeVersion: 1,
+          operationId: uuid(),
+          operationType: 'sale.create',
+          payloadVersion: 2,
+          shopId,
+          actorId: worker.id,
+          deviceId: uuid(),
+          localSequence: 1,
+          shopSessionId: sessionId,
+          clientCreatedAt: new Date().toISOString(),
+          timezone: 'Africa/Johannesburg',
+          dependencyIds: [],
+          payload: {
+            saleId: tiedSaleId,
+            payments: [{ paymentId: uuid(), method: 'cash', amountCents: '100' }],
+            lines: [
+              {
+                lineId: uuid(),
+                productId: tiedProductId,
+                pricingMode: 'entered_at_sale',
+                quantityThousandths: '1000',
+                unitPriceCents: '100',
+              },
+            ],
+          },
+        },
+      })
+    ).code,
+    'sale_recorded',
+  );
+}
+const productPerformance = await mustRpc(owner.token, 'owner_report_sales_v1', {
+  p_shop_id: shopId,
+  p_period: 'DAY',
+  p_anchor_date: day,
+});
+assert.equal(
+  productPerformance.metrics.productsByQuantity.length,
+  20,
+  'M-08 returns top 20 native product/unit groups',
+);
+assert.equal(productPerformance.metrics.productsByValue.length, 20);
+assert.equal(
+  productPerformance.metrics.productsTruncated,
+  true,
+  'M-08 explicitly reports when eligible product groups exceed 20',
+);
+const byQuantity = productPerformance.metrics.productsByQuantity;
+assert.deepEqual(
+  [...byQuantity].sort((a, b) => {
+    const quantityOrder = Number(
+      BigInt(b.netQuantity.replace('.', '')) - BigInt(a.netQuantity.replace('.', '')),
+    );
+    return (
+      quantityOrder ||
+      a.productId.localeCompare(b.productId) ||
+      a.unitCode.localeCompare(b.unitCode)
+    );
+  }),
+  byQuantity,
+  'M-08 ties use stable product and native-unit ordering',
+);
+const pendingOperationId = uuid();
+const pendingSale = await mustRpc(worker.token, 'create_sale', {
+  p_envelope: {
     envelopeVersion: 1,
-    operationId: uuid(),
+    operationId: pendingOperationId,
     operationType: 'sale.create',
     payloadVersion: 2,
     shopId,
@@ -735,56 +903,46 @@ for (let index = 0; index < 21; index += 1) {
     shopSessionId: sessionId,
     clientCreatedAt: new Date().toISOString(),
     timezone: 'Africa/Johannesburg',
-    dependencyIds: [],
+    dependencyIds: [uuid()],
     payload: {
-      saleId: tiedSaleId,
+      saleId: uuid(),
       payments: [{ paymentId: uuid(), method: 'cash', amountCents: '100' }],
-      lines: [{ lineId: uuid(), productId: tiedProductId, pricingMode: 'entered_at_sale',
-        quantityThousandths: '1000', unitPriceCents: '100' }],
+      lines: [
+        {
+          lineId: uuid(),
+          productId,
+          pricingMode: 'entered_at_sale',
+          quantityThousandths: '1000',
+          unitPriceCents: '100',
+        },
+      ],
     },
-  } })).code, 'sale_recorded');
-}
-const productPerformance = await mustRpc(owner.token, 'owner_report_sales_v1', {
-  p_shop_id: shopId, p_period: 'DAY', p_anchor_date: day,
-});
-assert.equal(productPerformance.metrics.productsByQuantity.length, 20, 'M-08 returns top 20 native product/unit groups');
-assert.equal(productPerformance.metrics.productsByValue.length, 20);
-assert.equal(productPerformance.metrics.productsTruncated, true, 'M-08 explicitly reports when eligible product groups exceed 20');
-const byQuantity = productPerformance.metrics.productsByQuantity;
-assert.deepEqual([...byQuantity].sort((a, b) => {
-  const quantityOrder = Number(BigInt(b.netQuantity.replace('.', '')) - BigInt(a.netQuantity.replace('.', '')));
-  return quantityOrder || a.productId.localeCompare(b.productId) || a.unitCode.localeCompare(b.unitCode);
-}), byQuantity, 'M-08 ties use stable product and native-unit ordering');
-const pendingOperationId = uuid();
-const pendingSale = await mustRpc(worker.token, 'create_sale', { p_envelope: {
-  envelopeVersion: 1,
-  operationId: pendingOperationId,
-  operationType: 'sale.create',
-  payloadVersion: 2,
-  shopId,
-  actorId: worker.id,
-  deviceId: uuid(),
-  localSequence: 1,
-  shopSessionId: sessionId,
-  clientCreatedAt: new Date().toISOString(),
-  timezone: 'Africa/Johannesburg',
-  dependencyIds: [uuid()],
-  payload: {
-    saleId: uuid(),
-    payments: [{ paymentId: uuid(), method: 'cash', amountCents: '100' }],
-    lines: [{ lineId: uuid(), productId, pricingMode: 'entered_at_sale',
-      quantityThousandths: '1000', unitPriceCents: '100' }],
   },
-} });
+});
 assert.equal(pendingSale.state, 'awaiting_dependencies');
 const pendingExposureReport = await mustRpc(owner.token, 'owner_report_sales_v1', {
-  p_shop_id: shopId, p_period: 'DAY', p_anchor_date: day,
+  p_shop_id: shopId,
+  p_period: 'DAY',
+  p_anchor_date: day,
 });
-assert.equal(pendingExposureReport.metrics.possibleEffects.count, 1, 'M-09 discloses a canonical pending operation');
-assert.equal(pendingExposureReport.metrics.possibleEffects.operations[0].operationId, pendingOperationId);
-assert.equal(pendingExposureReport.metrics.possibleEffects.operations[0].amountState, 'UNKNOWN_AMOUNT');
-assert.equal(pendingExposureReport.metrics.netCompletedSalesCents, productPerformance.metrics.netCompletedSalesCents,
-  'M-09 pending source payload never changes booked sales');
+assert.equal(
+  pendingExposureReport.metrics.possibleEffects.count,
+  1,
+  'M-09 discloses a canonical pending operation',
+);
+assert.equal(
+  pendingExposureReport.metrics.possibleEffects.operations[0].operationId,
+  pendingOperationId,
+);
+assert.equal(
+  pendingExposureReport.metrics.possibleEffects.operations[0].amountState,
+  'UNKNOWN_AMOUNT',
+);
+assert.equal(
+  pendingExposureReport.metrics.netCompletedSalesCents,
+  productPerformance.metrics.netCompletedSalesCents,
+  'M-09 pending source payload never changes booked sales',
+);
 
 const activityFirst = await mustRpc(owner.token, 'owner_activity_feed_v2', {
   p_shop_id: shopId,
@@ -845,17 +1003,29 @@ with first_page as (
 select jsonb_build_object('first',first_page.response,'second',second_page.response)::text
 from first_page cross join second_page;
 rollback;`;
-const equalTimeOutput = execFileSync('psql', [env.DB_URL, '-X', '-A', '-t', '-q', '-v', 'ON_ERROR_STOP=1'], {
-  input: equalTimeSql,
-  encoding: 'utf8',
-});
+const equalTimeOutput = execFileSync(
+  'psql',
+  [env.DB_URL, '-X', '-A', '-t', '-q', '-v', 'ON_ERROR_STOP=1'],
+  {
+    input: equalTimeSql,
+    encoding: 'utf8',
+  },
+);
 const equalTimePages = JSON.parse(equalTimeOutput.trim().split(/\r?\n/u).at(-1));
 const equalTimeEvents = [...equalTimePages.first.items, ...equalTimePages.second.items];
-assert.equal(equalTimePages.first.hasMore, true, 'equal-time Activity fixture continues through the cursor');
+assert.equal(
+  equalTimePages.first.hasMore,
+  true,
+  'equal-time Activity fixture continues through the cursor',
+);
 assert.equal(equalTimePages.second.hasMore, false);
 assert.deepEqual(
   equalTimeEvents.map((event) => event.eventId),
-  equalTimeEvents.map((event) => event.eventId).slice().sort().reverse(),
+  equalTimeEvents
+    .map((event) => event.eventId)
+    .slice()
+    .sort()
+    .reverse(),
   'Activity uses stable event-id descending order when server timestamps tie',
 );
 assert.deepEqual(
@@ -863,7 +1033,11 @@ assert.deepEqual(
   new Set(equalTimePriceIds),
   'equal-time keyset pagination returns every filtered source once',
 );
-assert.ok(equalTimeEvents.every((event) => Date.parse(event.serverTime) === Date.parse(equalTimeFilterFrom)));
+assert.ok(
+  equalTimeEvents.every(
+    (event) => Date.parse(event.serverTime) === Date.parse(equalTimeFilterFrom),
+  ),
+);
 const saleActivity = await mustRpc(owner.token, 'owner_activity_feed_v2', {
   p_shop_id: shopId,
   p_limit: 100,
@@ -881,19 +1055,32 @@ const saleEvents = saleActivity.items.filter((event) => event.eventType.startsWi
 assert.ok(saleEvents.length >= 2);
 assert.ok(saleEvents.every((event) => event.sourceClass === 'sale'));
 assert.ok(saleEvents.every((event) => event.source.id === event.sourceId));
-assert.ok(saleEvents.filter((event) => event.eventType === 'sale.recorded')
-  .every((event) => event.canonicalRef.id === event.sourceId));
+assert.ok(
+  saleEvents
+    .filter((event) => event.eventType === 'sale.recorded')
+    .every((event) => event.canonicalRef.id === event.sourceId),
+);
 assert.ok(saleEvents.every((event) => event.detailRoute.startsWith('/owner/')));
-const recordedSaleEvent = saleEvents.find((event) => event.eventType === 'sale.recorded' && event.sourceId === saleId);
+const recordedSaleEvent = saleEvents.find(
+  (event) => event.eventType === 'sale.recorded' && event.sourceId === saleId,
+);
 assert.equal(recordedSaleEvent.sourceId, saleId);
 assert.equal(recordedSaleEvent.source.id, saleId);
 assert.equal(recordedSaleEvent.recordedAt, recordedSaleEvent.serverTime);
 assert.equal(recordedSaleEvent.sessionId, sessionId);
-assert.equal(recordedSaleEvent.actorRef, operation.deviceId, 'Activity exposes only the opaque actor device reference');
+assert.equal(
+  recordedSaleEvent.actorRef,
+  operation.deviceId,
+  'Activity exposes only the opaque actor device reference',
+);
 assert.equal(recordedSaleEvent.detailRoute, `/owner/reports/sale/${saleId}`);
 const correctionActivity = saleActivity.items.find((event) => event.eventType === 'sale.corrected');
 assert.ok(correctionActivity, 'canonical correction appears exactly as a business event');
-assert.equal(correctionActivity.canonicalRef.id, saleId, 'correction keeps the original sale reference');
+assert.equal(
+  correctionActivity.canonicalRef.id,
+  saleId,
+  'correction keeps the original sale reference',
+);
 assert.equal(correctionActivity.eventSessionId, sessionId, 'correction keeps its event session');
 const businessEvents = await mustRpc(owner.token, 'owner_activity_feed_v2', {
   p_shop_id: shopId,
@@ -904,22 +1091,44 @@ const businessEvents = await mustRpc(owner.token, 'owner_activity_feed_v2', {
   p_from: null,
   p_to: null,
 });
-const purchaseActivity = businessEvents.items.find((event) => event.eventId === `purchase:${purchaseId}`);
+const purchaseActivity = businessEvents.items.find(
+  (event) => event.eventId === `purchase:${purchaseId}`,
+);
 assert.equal(purchaseActivity?.source.table, 'purchases');
-const receiptActivity = businessEvents.items.find((event) => event.eventType === 'purchase.received');
+const receiptActivity = businessEvents.items.find(
+  (event) => event.eventType === 'purchase.received',
+);
 assert.equal(receiptActivity?.source.table, 'receipts');
 assert.equal(receiptActivity?.eventClass, 'BUSINESS_EVENT');
-const openingActivity = businessEvents.items.find((event) => event.eventType === 'inventory.opening_recorded');
+const openingActivity = businessEvents.items.find(
+  (event) => event.eventType === 'inventory.opening_recorded',
+);
 assert.equal(openingActivity?.source.table, 'inventory_openings');
 assert.equal(openingActivity?.eventClass, 'BUSINESS_EVENT');
 for (const event of businessEvents.items) {
-  assert.equal(event.source.id, event.sourceId, `${event.eventType} preserves canonical source identity`);
-  assert.equal(event.recordedAt, event.serverTime, `${event.eventType} orders by server record time`);
-  assert.ok(['owner', 'worker', 'unknown'].includes(event.actorRole), `${event.eventType} preserves supported actor role`);
-  assert.ok(event.detailRoute === '/owner' || event.detailRoute.startsWith('/owner/'),
-    `${event.eventType} points to an Owner destination`);
+  assert.equal(
+    event.source.id,
+    event.sourceId,
+    `${event.eventType} preserves canonical source identity`,
+  );
+  assert.equal(
+    event.recordedAt,
+    event.serverTime,
+    `${event.eventType} orders by server record time`,
+  );
+  assert.ok(
+    ['owner', 'worker', 'unknown'].includes(event.actorRole),
+    `${event.eventType} preserves supported actor role`,
+  );
+  assert.ok(
+    event.detailRoute === '/owner' || event.detailRoute.startsWith('/owner/'),
+    `${event.eventType} points to an Owner destination`,
+  );
 }
-assert.equal(new Set(businessEvents.items.map((event) => event.eventId)).size, businessEvents.items.length);
+assert.equal(
+  new Set(businessEvents.items.map((event) => event.eventId)).size,
+  businessEvents.items.length,
+);
 const lifecycleActivity = await mustRpc(owner.token, 'owner_activity_feed_v2', {
   p_shop_id: shopId,
   p_limit: 100,
@@ -940,14 +1149,39 @@ const nonSessionActivity = await mustRpc(owner.token, 'owner_activity_feed_v2', 
   p_from: null,
   p_to: null,
 });
-assert.ok(nonSessionActivity.items.some((event) => event.eventType === 'customer.registered'
-  && event.source.table === 'customers' && event.actorRole === 'unknown' && event.eventClass === 'INTEGRITY'));
-assert.ok(nonSessionActivity.items.some((event) => event.eventType === 'customer.credit_limit_changed'
-  && event.source.table === 'customer_credit_limits' && event.eventClass === 'INTEGRITY'));
-assert.ok(nonSessionActivity.items.some((event) => event.eventType === 'catalogue.price_changed'
-  && event.source.table === 'product_prices' && event.eventClass === 'INTEGRITY'));
-assert.ok(nonSessionActivity.items.some((event) => event.eventType === 'credit.repayment.recorded'
-  && event.source.table === 'credit_repayments' && event.canonicalRef.kind === 'credit_repayment'));
+assert.ok(
+  nonSessionActivity.items.some(
+    (event) =>
+      event.eventType === 'customer.registered' &&
+      event.source.table === 'customers' &&
+      event.actorRole === 'unknown' &&
+      event.eventClass === 'INTEGRITY',
+  ),
+);
+assert.ok(
+  nonSessionActivity.items.some(
+    (event) =>
+      event.eventType === 'customer.credit_limit_changed' &&
+      event.source.table === 'customer_credit_limits' &&
+      event.eventClass === 'INTEGRITY',
+  ),
+);
+assert.ok(
+  nonSessionActivity.items.some(
+    (event) =>
+      event.eventType === 'catalogue.price_changed' &&
+      event.source.table === 'product_prices' &&
+      event.eventClass === 'INTEGRITY',
+  ),
+);
+assert.ok(
+  nonSessionActivity.items.some(
+    (event) =>
+      event.eventType === 'credit.repayment.recorded' &&
+      event.source.table === 'credit_repayments' &&
+      event.canonicalRef.kind === 'credit_repayment',
+  ),
+);
 const mismatchedCursor = await rpc(owner.token, 'owner_activity_feed_v2', {
   p_shop_id: shopId,
   p_limit: 2,
@@ -1007,16 +1241,26 @@ const otherOwner = await createActor('s135-other-owner');
 const revokedOwner = await createActor('s135-revoked-owner');
 const nonMember = await createActor('s135-non-member');
 const otherShopId = uuid();
-assert.equal((await admin('/rest/v1/shops', 'POST', {
-  id: otherShopId,
-  name: `Sprint 13.5 other ${uuid()}`,
-})).response.status, 201);
+assert.equal(
+  (
+    await admin('/rest/v1/shops', 'POST', {
+      id: otherShopId,
+      name: `Sprint 13.5 other ${uuid()}`,
+    })
+  ).response.status,
+  201,
+);
 for (const actor of [otherOwner, revokedOwner]) {
-  assert.equal((await admin('/rest/v1/shop_memberships', 'POST', {
-    shop_id: otherShopId,
-    user_id: actor.id,
-    role: 'owner',
-  })).response.status, 201);
+  assert.equal(
+    (
+      await admin('/rest/v1/shop_memberships', 'POST', {
+        shop_id: otherShopId,
+        user_id: actor.id,
+        role: 'owner',
+      })
+    ).response.status,
+    201,
+  );
 }
 const revokedMembership = await admin('/rest/v1/shop_memberships', 'POST', {
   shop_id: shopId,
@@ -1072,8 +1316,15 @@ const foreignSale = await mustRpc(otherOwner.token, 'create_sale', {
     payload: {
       saleId: foreignSaleId,
       payments: [{ paymentId: uuid(), method: 'cash', amountCents: '1' }],
-      lines: [{ lineId: uuid(), productId: foreignProductId, pricingMode: 'entered_at_sale',
-        quantityThousandths: '1000', unitPriceCents: '1' }],
+      lines: [
+        {
+          lineId: uuid(),
+          productId: foreignProductId,
+          pricingMode: 'entered_at_sale',
+          quantityThousandths: '1000',
+          unitPriceCents: '1',
+        },
+      ],
     },
   },
 });
@@ -1082,7 +1333,11 @@ const crossTenantDetail = await rpc(owner.token, 'owner_sale_detail_v1', {
   p_shop_id: shopId,
   p_sale_id: foreignSaleId,
 });
-assert.notEqual(crossTenantDetail.response.status, 200, 'foreign sale reference is not resolved in another shop scope');
+assert.notEqual(
+  crossTenantDetail.response.status,
+  200,
+  'foreign sale reference is not resolved in another shop scope',
+);
 assert.ok(
   !JSON.stringify(crossTenantDetail.body).includes(foreignSaleId),
   'foreign detail error does not leak referenced record identity',
@@ -1096,15 +1351,31 @@ for (const [reader, args] of [
   ['owner_report_stock_v1', { p_shop_id: shopId, p_period: 'DAY', p_anchor_date: day }],
   ['owner_report_procurement_v1', { p_shop_id: shopId, p_period: 'DAY', p_anchor_date: day }],
   ['owner_attention_quality_totals', { p_shop_id: shopId }],
-  ['owner_activity_feed_v2', {
-    p_shop_id: shopId, p_limit: 10, p_cursor: null, p_event_class: null,
-    p_session_id: null, p_from: null, p_to: null,
-  }],
+  [
+    'owner_activity_feed_v2',
+    {
+      p_shop_id: shopId,
+      p_limit: 10,
+      p_cursor: null,
+      p_event_class: null,
+      p_session_id: null,
+      p_from: null,
+      p_to: null,
+    },
+  ],
   ['owner_sale_detail_v1', { p_shop_id: shopId, p_sale_id: saleId }],
   ['owner_sale_detail_v2', { p_shop_id: shopId, p_sale_id: saleId }],
 ]) {
-  assert.notEqual((await rpc(worker.token, reader, args)).response.status, 200, `${reader} denies Worker role`);
-  assert.notEqual((await rpc(nonMember.token, reader, args)).response.status, 200, `${reader} denies non-member`);
+  assert.notEqual(
+    (await rpc(worker.token, reader, args)).response.status,
+    200,
+    `${reader} denies Worker role`,
+  );
+  assert.notEqual(
+    (await rpc(nonMember.token, reader, args)).response.status,
+    200,
+    `${reader} denies non-member`,
+  );
   const wrongShop = await rpc(otherOwner.token, reader, args);
   assert.notEqual(wrongShop.response.status, 200, `${reader} denies an Owner from another shop`);
   const revoked = await rpc(revokedOwner.token, reader, args);
@@ -1118,10 +1389,18 @@ for (const [reader, args] of [
   ['owner_report_stock_v1', { p_shop_id: null, p_period: 'DAY', p_anchor_date: day }],
   ['owner_report_procurement_v1', { p_shop_id: null, p_period: 'DAY', p_anchor_date: day }],
   ['owner_attention_quality_totals', { p_shop_id: null }],
-  ['owner_activity_feed_v2', {
-    p_shop_id: null, p_limit: 10, p_cursor: null, p_event_class: null,
-    p_session_id: null, p_from: null, p_to: null,
-  }],
+  [
+    'owner_activity_feed_v2',
+    {
+      p_shop_id: null,
+      p_limit: 10,
+      p_cursor: null,
+      p_event_class: null,
+      p_session_id: null,
+      p_from: null,
+      p_to: null,
+    },
+  ],
   ['owner_sale_detail_v1', { p_shop_id: null, p_sale_id: saleId }],
   ['owner_sale_detail_v2', { p_shop_id: null, p_sale_id: saleId }],
 ]) {
@@ -1133,7 +1412,11 @@ const serviceRoleDenied = await rpc(serviceKey, 'owner_report_sales_v1', {
   p_period: 'DAY',
   p_anchor_date: day,
 });
-assert.notEqual(serviceRoleDenied.response.status, 200, 'service_role has no report-reader execute grant');
+assert.notEqual(
+  serviceRoleDenied.response.status,
+  200,
+  'service_role has no report-reader execute grant',
+);
 for (const reader of [
   'owner_report_refund_settlement_v1',
   'owner_report_cash_v1',
@@ -1146,7 +1429,11 @@ for (const reader of [
     p_period: 'DAY',
     p_anchor_date: '2020-01-01',
   });
-  assert.equal(emptyPeriod.status, 'NO_SESSIONS_IN_PERIOD', `${reader} exposes an empty period distinctly`);
+  assert.equal(
+    emptyPeriod.status,
+    'NO_SESSIONS_IN_PERIOD',
+    `${reader} exposes an empty period distinctly`,
+  );
   assert.ok(emptyPeriod.assumptions.length > 0, `${reader} carries assumptions on empty periods`);
 }
 for (const [reader, args] of [
@@ -1157,15 +1444,31 @@ for (const [reader, args] of [
   ['owner_report_stock_v1', { p_shop_id: shopId, p_period: 'DAY', p_anchor_date: day }],
   ['owner_report_procurement_v1', { p_shop_id: shopId, p_period: 'DAY', p_anchor_date: day }],
   ['owner_attention_quality_totals', { p_shop_id: shopId }],
-  ['owner_activity_feed_v2', {
-    p_shop_id: shopId, p_limit: 10, p_cursor: null, p_event_class: null,
-    p_session_id: null, p_from: null, p_to: null,
-  }],
+  [
+    'owner_activity_feed_v2',
+    {
+      p_shop_id: shopId,
+      p_limit: 10,
+      p_cursor: null,
+      p_event_class: null,
+      p_session_id: null,
+      p_from: null,
+      p_to: null,
+    },
+  ],
   ['owner_sale_detail_v1', { p_shop_id: shopId, p_sale_id: saleId }],
   ['owner_sale_detail_v2', { p_shop_id: shopId, p_sale_id: saleId }],
 ]) {
-  assert.notEqual((await rpc(anonKey, reader, args)).response.status, 200, `${reader} denies anonymous callers`);
-  assert.notEqual((await rpc(serviceKey, reader, args)).response.status, 200, `${reader} denies service_role execute`);
+  assert.notEqual(
+    (await rpc(anonKey, reader, args)).response.status,
+    200,
+    `${reader} denies anonymous callers`,
+  );
+  assert.notEqual(
+    (await rpc(serviceKey, reader, args)).response.status,
+    200,
+    `${reader} denies service_role execute`,
+  );
 }
 
 console.log(
@@ -1177,6 +1480,9 @@ function detailForR6(saleId, saleDetail) {
   const correctionEffect = saleDetail.amendments
     .filter((amendment) => amendment.kind === 'correction')
     .flatMap((amendment) => amendment.lines)
-    .reduce((sum, line) => sum + BigInt(line.lineTotalCents) * (line.role === 'reversed' ? -1n : 1n), 0n);
+    .reduce(
+      (sum, line) => sum + BigInt(line.lineTotalCents) * (line.role === 'reversed' ? -1n : 1n),
+      0n,
+    );
   return { saleId, netCents: BigInt(saleDetail.originalGrossCents) + correctionEffect };
 }

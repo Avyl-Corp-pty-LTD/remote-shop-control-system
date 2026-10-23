@@ -1304,7 +1304,9 @@ export function OwnerAttentionPage() {
                 : ''}
             </p>
           ) : qualityTotals.isError ? (
-            <p role="alert">Attention quality totals are unavailable; all-clear cannot be verified.</p>
+            <p role="alert">
+              Attention quality totals are unavailable; all-clear cannot be verified.
+            </p>
           ) : null}
           <nav className="owner-attention-chips" aria-label="Attention categories">
             {(
@@ -1365,7 +1367,8 @@ export function OwnerAttentionPage() {
               </p>
             ) : displayedFirst.totals.openParents === 0 ? (
               <p role="status" tabIndex={-1} data-attention-empty>
-                The last loaded page has no open items, but a current all-clear could not be verified.
+                The last loaded page has no open items, but a current all-clear could not be
+                verified.
               </p>
             ) : (
               <p role="status">Attention items have not loaded yet.</p>
@@ -1519,7 +1522,8 @@ export function OwnerSalesPage() {
 
 export function OwnerSaleDetailPage() {
   const { saleId = '' } = useParams();
-  const validSaleId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(saleId);
+  const validSaleId =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(saleId);
   const detail = useOwnerRead('sale-detail-v2', saleId, (shop) => {
     if (!validSaleId) throw new Error('Sale reference is invalid.');
     return ownerDashboardReads.saleDetailV2(readClient(), shop, saleId);
@@ -1531,79 +1535,160 @@ export function OwnerSaleDetailPage() {
       <ReadState loading={detail.isLoading} failed={detail.isError} />
       {detail.data && (
         <>
-          <p>Sale {detail.data.saleId} · session {detail.data.originalSessionId}</p>
-          <p>Recorded {formatOwnerTime(detail.data.recordedAt)} · {detail.data.actorRole}</p>
+          <p>
+            Sale {detail.data.saleId} · session {detail.data.originalSessionId}
+          </p>
+          <p>
+            Recorded {formatOwnerTime(detail.data.recordedAt)} · {detail.data.actorRole}
+          </p>
           <dl>
-            <dt>Original sale gross</dt><dd><Money cents={detail.data.originalGrossCents} /></dd>
-            <dt>Refund completed</dt><dd>{detail.data.amendments.some((amendment) => amendment.refundCompleted) ? 'Yes' : 'No'}</dd>
+            <dt>Original sale gross</dt>
+            <dd>
+              <Money cents={detail.data.originalGrossCents} />
+            </dd>
+            <dt>Refund completed</dt>
+            <dd>
+              {detail.data.amendments.some((amendment) => amendment.refundCompleted) ? 'Yes' : 'No'}
+            </dd>
           </dl>
           <h2>Original lines</h2>
           <div className="owner-table-scroll">
             <table>
               <caption>Canonical sale lines</caption>
-              <thead><tr><th scope="col">Product</th><th scope="col">Quantity</th><th scope="col">Original line total</th></tr></thead>
-              <tbody>{detail.data.lines.map((line) => (
-                <tr key={line.lineId}><th scope="row">{line.productName} · {line.unitCode}</th><td>{line.quantity}</td><td><Money cents={line.lineTotalCents} /></td></tr>
-              ))}</tbody>
+              <thead>
+                <tr>
+                  <th scope="col">Product</th>
+                  <th scope="col">Quantity</th>
+                  <th scope="col">Original line total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {detail.data.lines.map((line) => (
+                  <tr key={line.lineId}>
+                    <th scope="row">
+                      {line.productName} · {line.unitCode}
+                    </th>
+                    <td>{line.quantity}</td>
+                    <td>
+                      <Money cents={line.lineTotalCents} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
             </table>
           </div>
           <h2>Original tenders</h2>
-          <ul>{detail.data.tenders.map((tender) => <li key={tender.paymentId}>{tender.method} · <Money cents={tender.amountCents} /></li>)}</ul>
-          <h2>Corrections and refunds</h2>
-          {detail.data.amendments.length === 0 ? <p>No sale amendments were recorded.</p> : (
-            <ol>{detail.data.amendments.map((amendment) => (
-              <li key={amendment.amendmentId}>
-                {amendment.kind} · event session {amendment.eventSessionId} · {formatOwnerTime(amendment.recordedAt)}
-                {amendment.kind === 'refund' && (
-                  <section aria-label="Refund settlement">
-                    <h3>Refund settlement</h3>
-                    {amendment.refundSettlement?.settlementState === 'NOT_COMPLETED' && (
-                      <p role="status">Refund is not completed; settlement amounts are unavailable.</p>
-                    )}
-                    {amendment.refundSettlement?.settlementState === 'UNKNOWN' && (
-                      <p role="alert">Refund settlement is unavailable from canonical records.</p>
-                    )}
-                    {amendment.refundSettlement?.settlementState === 'MISMATCH' && (
-                      <p role="alert">Refund settlement has conflicting canonical facts.</p>
-                    )}
-                    {amendment.refundSettlement?.settlementState === 'RECONCILED' && (
-                      <dl>
-                        <dt>Refund principal</dt><dd><Money cents={amendment.refundSettlement.principalCents!} /></dd>
-                        <dt>Cash payout</dt><dd><Money cents={amendment.refundSettlement.cashPayoutCents!} /></dd>
-                        <dt>Card payout</dt><dd><Money cents={amendment.refundSettlement.cardPayoutCents!} /></dd>
-                        <dt>Credit obligation reduction</dt><dd><Money cents={amendment.refundSettlement.creditReductionCents!} /></dd>
-                        <dt>Total settlement evidence</dt><dd><Money cents={amendment.refundSettlement.totalSettlementEvidenceCents!} /></dd>
-                        <dt>Refund completion</dt><dd>Completed {formatOwnerTime(amendment.refundSettlement.completedAt!)}</dd>
-                      </dl>
-                    )}
-                    {amendment.refundSettlement && amendment.refundSettlement.settlementState !== 'NOT_COMPLETED'
-                      && amendment.refundSettlement.settlementState !== 'UNKNOWN' && (
-                        <>
-                          <h4>Recorded payout sources</h4>
-                          {amendment.refundSettlement.payoutRows.length === 0
-                            ? <p>No cash or card payout rows were recorded.</p>
-                            : <ul>{amendment.refundSettlement.payoutRows.map((payout) => (
-                              <li key={payout.payoutId}>{payout.method} · <Money cents={payout.amountCents} /> · recorded {formatOwnerTime(payout.recordedAt)}</li>
-                            ))}</ul>}
-                          <h4>Recorded credit reductions</h4>
-                          {amendment.refundSettlement.creditReductionRows.length === 0
-                            ? <p>No credit obligation reduction rows were recorded.</p>
-                            : <ul>{amendment.refundSettlement.creditReductionRows.map((reduction) => (
-                              <li key={reduction.reductionId}><Money cents={reduction.amountCents} /> · recorded {formatOwnerTime(reduction.recordedAt)}</li>
-                            ))}</ul>}
-                        </>
-                      )}
-                    {amendment.refundSettlement === null && (
-                      <p role="status">Refund settlement is unavailable.</p>
-                    )}
-                  </section>
-                )}
-                <ul>{amendment.lines.map((line) => (
-                  <li key={line.lineId}>{line.role} · {line.quantity} {line.unitCode} · <Money cents={line.lineTotalCents} /> · inventory disposition {line.returnDisposition ?? 'not recorded'} · inventory effect state {line.inventoryEffectState}</li>
-                ))}</ul>
-                <p>Stock effect acknowledgement: {amendment.stockEffectAck}</p>
+          <ul>
+            {detail.data.tenders.map((tender) => (
+              <li key={tender.paymentId}>
+                {tender.method} · <Money cents={tender.amountCents} />
               </li>
-            ))}</ol>
+            ))}
+          </ul>
+          <h2>Corrections and refunds</h2>
+          {detail.data.amendments.length === 0 ? (
+            <p>No sale amendments were recorded.</p>
+          ) : (
+            <ol>
+              {detail.data.amendments.map((amendment) => (
+                <li key={amendment.amendmentId}>
+                  {amendment.kind} · event session {amendment.eventSessionId} ·{' '}
+                  {formatOwnerTime(amendment.recordedAt)}
+                  {amendment.kind === 'refund' && (
+                    <section aria-label="Refund settlement">
+                      <h3>Refund settlement</h3>
+                      {amendment.refundSettlement?.settlementState === 'NOT_COMPLETED' && (
+                        <p role="status">
+                          Refund is not completed; settlement amounts are unavailable.
+                        </p>
+                      )}
+                      {amendment.refundSettlement?.settlementState === 'UNKNOWN' && (
+                        <p role="alert">Refund settlement is unavailable from canonical records.</p>
+                      )}
+                      {amendment.refundSettlement?.settlementState === 'MISMATCH' && (
+                        <p role="alert">Refund settlement has conflicting canonical facts.</p>
+                      )}
+                      {amendment.refundSettlement?.settlementState === 'RECONCILED' && (
+                        <dl>
+                          <dt>Refund principal</dt>
+                          <dd>
+                            <Money cents={amendment.refundSettlement.principalCents!} />
+                          </dd>
+                          <dt>Cash payout</dt>
+                          <dd>
+                            <Money cents={amendment.refundSettlement.cashPayoutCents!} />
+                          </dd>
+                          <dt>Card payout</dt>
+                          <dd>
+                            <Money cents={amendment.refundSettlement.cardPayoutCents!} />
+                          </dd>
+                          <dt>Credit obligation reduction</dt>
+                          <dd>
+                            <Money cents={amendment.refundSettlement.creditReductionCents!} />
+                          </dd>
+                          <dt>Total settlement evidence</dt>
+                          <dd>
+                            <Money
+                              cents={amendment.refundSettlement.totalSettlementEvidenceCents!}
+                            />
+                          </dd>
+                          <dt>Refund completion</dt>
+                          <dd>
+                            Completed {formatOwnerTime(amendment.refundSettlement.completedAt!)}
+                          </dd>
+                        </dl>
+                      )}
+                      {amendment.refundSettlement &&
+                        amendment.refundSettlement.settlementState !== 'NOT_COMPLETED' &&
+                        amendment.refundSettlement.settlementState !== 'UNKNOWN' && (
+                          <>
+                            <h4>Recorded payout sources</h4>
+                            {amendment.refundSettlement.payoutRows.length === 0 ? (
+                              <p>No cash or card payout rows were recorded.</p>
+                            ) : (
+                              <ul>
+                                {amendment.refundSettlement.payoutRows.map((payout) => (
+                                  <li key={payout.payoutId}>
+                                    {payout.method} · <Money cents={payout.amountCents} /> ·
+                                    recorded {formatOwnerTime(payout.recordedAt)}
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                            <h4>Recorded credit reductions</h4>
+                            {amendment.refundSettlement.creditReductionRows.length === 0 ? (
+                              <p>No credit obligation reduction rows were recorded.</p>
+                            ) : (
+                              <ul>
+                                {amendment.refundSettlement.creditReductionRows.map((reduction) => (
+                                  <li key={reduction.reductionId}>
+                                    <Money cents={reduction.amountCents} /> · recorded{' '}
+                                    {formatOwnerTime(reduction.recordedAt)}
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </>
+                        )}
+                      {amendment.refundSettlement === null && (
+                        <p role="status">Refund settlement is unavailable.</p>
+                      )}
+                    </section>
+                  )}
+                  <ul>
+                    {amendment.lines.map((line) => (
+                      <li key={line.lineId}>
+                        {line.role} · {line.quantity} {line.unitCode} ·{' '}
+                        <Money cents={line.lineTotalCents} /> · inventory disposition{' '}
+                        {line.returnDisposition ?? 'not recorded'} · inventory effect state{' '}
+                        {line.inventoryEffectState}
+                      </li>
+                    ))}
+                  </ul>
+                  <p>Stock effect acknowledgement: {amendment.stockEffectAck}</p>
+                </li>
+              ))}
+            </ol>
           )}
         </>
       )}
@@ -1646,8 +1731,10 @@ export function OwnerReportsPage() {
   const stockReport = useOwnerRead('reports-stock-v1', { period, anchorDate }, (shop) =>
     ownerDashboardReads.stockReportV1(readClient(), shop, period, anchorDate),
   );
-  const refundSettlement = useOwnerRead('reports-refund-settlement-v1', { period, anchorDate }, (shop) =>
-    ownerDashboardReads.refundSettlementReportV1(readClient(), shop, period, anchorDate),
+  const refundSettlement = useOwnerRead(
+    'reports-refund-settlement-v1',
+    { period, anchorDate },
+    (shop) => ownerDashboardReads.refundSettlementReportV1(readClient(), shop, period, anchorDate),
   );
   const report = data.data;
   const metrics = report?.metrics;
@@ -1754,14 +1841,24 @@ export function OwnerReportsPage() {
               <div className="owner-table-scroll">
                 <table>
                   <caption>Top products by net quantity</caption>
-                  <thead><tr><th scope="col">Product</th><th scope="col">Net quantity</th><th scope="col">Net value</th></tr></thead>
-                  <tbody>{metrics.productsByQuantity.map((product) => (
-                    <tr key={`${product.productId}:${product.unitCode}`}>
-                      <th scope="row">{product.productId}</th>
-                      <td>{formatOwnerQuantity(product.netQuantity, product.unitCode)}</td>
-                      <td><Money cents={product.netValueCents} /></td>
+                  <thead>
+                    <tr>
+                      <th scope="col">Product</th>
+                      <th scope="col">Net quantity</th>
+                      <th scope="col">Net value</th>
                     </tr>
-                  ))}</tbody>
+                  </thead>
+                  <tbody>
+                    {metrics.productsByQuantity.map((product) => (
+                      <tr key={`${product.productId}:${product.unitCode}`}>
+                        <th scope="row">{product.productId}</th>
+                        <td>{formatOwnerQuantity(product.netQuantity, product.unitCode)}</td>
+                        <td>
+                          <Money cents={product.netValueCents} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
                 </table>
               </div>
             )}
@@ -1796,25 +1893,32 @@ export function OwnerReportsPage() {
           <section aria-labelledby="sales-possible-effects-heading">
             <h2 id="sales-possible-effects-heading">Possible effects not included in totals</h2>
             <p role={metrics.possibleEffects.count > 0 ? 'alert' : 'status'}>
-              {metrics.possibleEffects.count} non-accepted operations remain in this period’s canonical sessions.
+              {metrics.possibleEffects.count} non-accepted operations remain in this period’s
+              canonical sessions.
             </p>
             {metrics.possibleEffects.byCategoryRisk.length > 0 && (
               <ul>
                 {metrics.possibleEffects.byCategoryRisk.map((effect) => (
                   <li key={`${effect.operationCategory}:${effect.effectRisk}`}>
-                    {effect.operationCategory} · {effect.effectRisk} · {effect.operationCount} operations ·{' '}
-                    {effect.knownAmountCount} operations have a recorded request amount
+                    {effect.operationCategory} · {effect.effectRisk} · {effect.operationCount}{' '}
+                    operations · {effect.knownAmountCount} operations have a recorded request amount
                   </li>
                 ))}
               </ul>
             )}
-            {metrics.possibleEffects.truncated && <p role="status">More than 100 possible effects; showing the first 100.</p>}
+            {metrics.possibleEffects.truncated && (
+              <p role="status">More than 100 possible effects; showing the first 100.</p>
+            )}
             {metrics.possibleEffects.count > 0 && (
               <ul>
                 {metrics.possibleEffects.operations.map((effect) => (
                   <li key={effect.operationId}>
                     {effect.operationCategory} · {effect.state} · {effect.effectRisk} ·{' '}
-                    {effect.knownAmountCents === null ? 'Amount unknown' : <Money cents={effect.knownAmountCents} />}
+                    {effect.knownAmountCents === null ? (
+                      'Amount unknown'
+                    ) : (
+                      <Money cents={effect.knownAmountCents} />
+                    )}
                   </li>
                 ))}
               </ul>
@@ -1886,7 +1990,8 @@ export function OwnerReportsPage() {
             <div className="owner-table-scroll">
               <table>
                 <caption>
-                  Cash and native-unit stock variance by shop session; missing counts remain unavailable
+                  Cash and native-unit stock variance by shop session; missing counts remain
+                  unavailable
                 </caption>
                 <thead>
                   <tr>
@@ -1931,12 +2036,20 @@ export function OwnerReportsPage() {
                         )}
                       </td>
                       <td>
-                        {session.stockCountValidity === 'invalidated' ? 'Count invalidated' :
-                          session.stockCountVarianceByUnit === null ? 'Not recorded' :
-                            session.stockCountVarianceByUnit.length === 0 ? 'No variance lines' :
-                              session.stockCountVarianceByUnit.map((variance) =>
-                                formatOwnerQuantity(variance.absoluteVarianceQuantity, variance.unitCode),
-                              ).join(' · ')}
+                        {session.stockCountValidity === 'invalidated'
+                          ? 'Count invalidated'
+                          : session.stockCountVarianceByUnit === null
+                            ? 'Not recorded'
+                            : session.stockCountVarianceByUnit.length === 0
+                              ? 'No variance lines'
+                              : session.stockCountVarianceByUnit
+                                  .map((variance) =>
+                                    formatOwnerQuantity(
+                                      variance.absoluteVarianceQuantity,
+                                      variance.unitCode,
+                                    ),
+                                  )
+                                  .join(' · ')}
                       </td>
                     </tr>
                   ))}
@@ -1953,7 +2066,9 @@ export function OwnerReportsPage() {
         <h2 id="refund-settlement-heading">Refund settlement</h2>
         <ReadState loading={refundSettlement.isLoading} failed={refundSettlement.isError} />
         {refundSettlement.data?.status === 'NO_SESSIONS_IN_PERIOD' && (
-          <p role="status">No trading sessions opened in this reporting period; refund settlement is unavailable.</p>
+          <p role="status">
+            No trading sessions opened in this reporting period; refund settlement is unavailable.
+          </p>
         )}
         {refundSettlement.data?.status === 'AVAILABLE' && refundSettlement.data.metrics && (
           <>
@@ -1967,13 +2082,31 @@ export function OwnerReportsPage() {
                     : 'Completed refund settlements from canonical records.'}
             </p>
             <dl>
-              <dt>Refund principal</dt><dd><Money cents={refundSettlement.data.metrics.completedRefundPrincipalCents} /></dd>
-              <dt>Cash payout</dt><dd><Money cents={refundSettlement.data.metrics.cashPayoutCents} /></dd>
-              <dt>Card payout</dt><dd><Money cents={refundSettlement.data.metrics.cardPayoutCents} /></dd>
-              <dt>Credit obligation reduction</dt><dd><Money cents={refundSettlement.data.metrics.creditReductionCents} /></dd>
-              <dt>Total settlement evidence</dt><dd><Money cents={refundSettlement.data.metrics.totalSettlementEvidenceCents} /></dd>
+              <dt>Refund principal</dt>
+              <dd>
+                <Money cents={refundSettlement.data.metrics.completedRefundPrincipalCents} />
+              </dd>
+              <dt>Cash payout</dt>
+              <dd>
+                <Money cents={refundSettlement.data.metrics.cashPayoutCents} />
+              </dd>
+              <dt>Card payout</dt>
+              <dd>
+                <Money cents={refundSettlement.data.metrics.cardPayoutCents} />
+              </dd>
+              <dt>Credit obligation reduction</dt>
+              <dd>
+                <Money cents={refundSettlement.data.metrics.creditReductionCents} />
+              </dd>
+              <dt>Total settlement evidence</dt>
+              <dd>
+                <Money cents={refundSettlement.data.metrics.totalSettlementEvidenceCents} />
+              </dd>
             </dl>
-            <p>R7 independent settlement reconciliation: {refundSettlement.data.reconciliation?.R7 ?? 'Unavailable'}.</p>
+            <p>
+              R7 independent settlement reconciliation:{' '}
+              {refundSettlement.data.reconciliation?.R7 ?? 'Unavailable'}.
+            </p>
             <p>Settlement evidence is shown separately and is not deducted again from net sales.</p>
           </>
         )}
@@ -2116,19 +2249,41 @@ export function OwnerReportsPage() {
             </p>
             <dl>
               <dt>Credit issued</dt>
-              <dd><Money cents={creditReport.data.metrics.creditIssuedCents} /></dd>
+              <dd>
+                <Money cents={creditReport.data.metrics.creditIssuedCents} />
+              </dd>
               <dt>Repayments collected</dt>
-              <dd><Money cents={creditReport.data.metrics.repaymentsCollectedCents} /></dd>
+              <dd>
+                <Money cents={creditReport.data.metrics.repaymentsCollectedCents} />
+              </dd>
               <dt>Allocated to obligations</dt>
-              <dd><Money cents={creditReport.data.metrics.repaymentAllocationsCents} /></dd>
+              <dd>
+                <Money cents={creditReport.data.metrics.repaymentAllocationsCents} />
+              </dd>
               <dt>Collected but not allocated</dt>
-              <dd><Money cents={creditReport.data.metrics.unallocatedCollectionsCents} /></dd>
+              <dd>
+                <Money cents={creditReport.data.metrics.unallocatedCollectionsCents} />
+              </dd>
               <dt>Beginning outstanding</dt>
-              <dd>{creditReport.data.metrics.openingOutstandingCents === null ? 'Unavailable' : <Money cents={creditReport.data.metrics.openingOutstandingCents} />}</dd>
+              <dd>
+                {creditReport.data.metrics.openingOutstandingCents === null ? (
+                  'Unavailable'
+                ) : (
+                  <Money cents={creditReport.data.metrics.openingOutstandingCents} />
+                )}
+              </dd>
               <dt>Ending outstanding</dt>
-              <dd>{creditReport.data.metrics.endingOutstandingCents === null ? 'Unavailable' : <Money cents={creditReport.data.metrics.endingOutstandingCents} />}</dd>
+              <dd>
+                {creditReport.data.metrics.endingOutstandingCents === null ? (
+                  'Unavailable'
+                ) : (
+                  <Money cents={creditReport.data.metrics.endingOutstandingCents} />
+                )}
+              </dd>
               <dt>Refund credit reductions</dt>
-              <dd><Money cents={creditReport.data.metrics.refundCreditReductionsCents} /></dd>
+              <dd>
+                <Money cents={creditReport.data.metrics.refundCreditReductionsCents} />
+              </dd>
               <dt>Historical ban state</dt>
               <dd>Not recorded</dd>
             </dl>
@@ -2136,12 +2291,28 @@ export function OwnerReportsPage() {
               <>
                 <h3>Receivables ageing at period end</h3>
                 <dl>
-                  <dt>Not yet due</dt><dd><Money cents={creditReport.data.metrics.aging.notYetDueCents} /></dd>
-                  <dt>1–30 days overdue</dt><dd><Money cents={creditReport.data.metrics.aging.overdue1To30Cents} /></dd>
-                  <dt>31–60 days overdue</dt><dd><Money cents={creditReport.data.metrics.aging.overdue31To60Cents} /></dd>
-                  <dt>61–90 days overdue</dt><dd><Money cents={creditReport.data.metrics.aging.overdue61To90Cents} /></dd>
-                  <dt>Over 90 days overdue</dt><dd><Money cents={creditReport.data.metrics.aging.overdueOver90Cents} /></dd>
-                  <dt>Overdue customers</dt><dd>{creditReport.data.metrics.aging.overdueCustomerCount}</dd>
+                  <dt>Not yet due</dt>
+                  <dd>
+                    <Money cents={creditReport.data.metrics.aging.notYetDueCents} />
+                  </dd>
+                  <dt>1–30 days overdue</dt>
+                  <dd>
+                    <Money cents={creditReport.data.metrics.aging.overdue1To30Cents} />
+                  </dd>
+                  <dt>31–60 days overdue</dt>
+                  <dd>
+                    <Money cents={creditReport.data.metrics.aging.overdue31To60Cents} />
+                  </dd>
+                  <dt>61–90 days overdue</dt>
+                  <dd>
+                    <Money cents={creditReport.data.metrics.aging.overdue61To90Cents} />
+                  </dd>
+                  <dt>Over 90 days overdue</dt>
+                  <dd>
+                    <Money cents={creditReport.data.metrics.aging.overdueOver90Cents} />
+                  </dd>
+                  <dt>Overdue customers</dt>
+                  <dd>{creditReport.data.metrics.aging.overdueCustomerCount}</dd>
                 </dl>
               </>
             )}
@@ -2167,16 +2338,53 @@ export function OwnerReportsPage() {
                     : 'Stock quantities use canonical inventory movements.'}
             </p>
             {stockReport.data.metrics.historicalBasis === 'LEGACY_UNSEQUENCED' && (
-              <p role="alert">Historical position is incomplete because earlier movements have no recorded ledger sequence.</p>
+              <p role="alert">
+                Historical position is incomplete because earlier movements have no recorded ledger
+                sequence.
+              </p>
             )}
-            <p>R3 inventory conservation: {stockReport.data.reconciliation?.R3 ?? 'Unknown'} · ledger watermark {stockReport.data.metrics.movementLedgerWatermark}</p>
+            <p>
+              R3 inventory conservation: {stockReport.data.reconciliation?.R3 ?? 'Unknown'} · ledger
+              watermark {stockReport.data.metrics.movementLedgerWatermark}
+            </p>
             <div className="owner-table-scroll">
               <table>
-                <caption>Beginning quantity plus signed movements equals ending quantity. Units remain separate.</caption>
-                <thead><tr><th scope="col">Product</th><th scope="col">Unit</th><th scope="col">Beginning</th><th scope="col">Movement</th><th scope="col">Ending</th><th scope="col">Count variance</th><th scope="col">Movements</th></tr></thead>
-                <tbody>{stockReport.data.metrics.products.map((item) => (
-                  <tr key={item.productId}><th scope="row">{item.productName}</th><td>{item.unitCode}</td><td>{item.beginningQuantity} {item.unitCode}</td><td>{item.inPeriodMovement} {item.unitCode}</td><td>{item.endingQuantity} {item.unitCode}</td><td>{item.countVariance} {item.unitCode}</td><td>{item.movementCount}</td></tr>
-                ))}</tbody>
+                <caption>
+                  Beginning quantity plus signed movements equals ending quantity. Units remain
+                  separate.
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Product</th>
+                    <th scope="col">Unit</th>
+                    <th scope="col">Beginning</th>
+                    <th scope="col">Movement</th>
+                    <th scope="col">Ending</th>
+                    <th scope="col">Count variance</th>
+                    <th scope="col">Movements</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {stockReport.data.metrics.products.map((item) => (
+                    <tr key={item.productId}>
+                      <th scope="row">{item.productName}</th>
+                      <td>{item.unitCode}</td>
+                      <td>
+                        {item.beginningQuantity} {item.unitCode}
+                      </td>
+                      <td>
+                        {item.inPeriodMovement} {item.unitCode}
+                      </td>
+                      <td>
+                        {item.endingQuantity} {item.unitCode}
+                      </td>
+                      <td>
+                        {item.countVariance} {item.unitCode}
+                      </td>
+                      <td>{item.movementCount}</td>
+                    </tr>
+                  ))}
+                </tbody>
               </table>
             </div>
             <p>Stock valuation and cost basis are not reported.</p>
@@ -2525,8 +2733,7 @@ export function OwnerActivityV2Page() {
       parsedTo,
     );
   });
-  const displayedFirst =
-    firstSnapshot?.scope === filterScope ? firstSnapshot.value : data.data;
+  const displayedFirst = firstSnapshot?.scope === filterScope ? firstSnapshot.value : data.data;
   const scopedPages = pages?.scope === filterScope ? pages.values : [];
   const loaded = [displayedFirst, ...scopedPages].filter((page): page is OwnerActivityFeedV2 =>
     Boolean(page),

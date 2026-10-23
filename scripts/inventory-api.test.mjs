@@ -999,7 +999,9 @@ const activityV2 = await call(owner.token, 'owner_activity_feed_v2', {
   p_from: null,
   p_to: null,
 });
-const conversionEvent = activityV2.items.find((event) => event.eventId === `conversion:${conversionId}`);
+const conversionEvent = activityV2.items.find(
+  (event) => event.eventId === `conversion:${conversionId}`,
+);
 assert.equal(conversionEvent?.source.table, 'inventory_conversions');
 assert.equal(conversionEvent?.canonicalRef.kind, 'inventory_conversion');
 assert.equal(conversionEvent?.detailRoute, '/owner/stock');
@@ -1471,7 +1473,10 @@ async function heldOperation(env, productIds, lock = 'share', seconds = 1) {
 }
 async function controlledRace(heldEnv, productIds, lock, contender) {
   const held = heldOperation(heldEnv, productIds, lock, 1.2);
-  await waitForLocalFunctionSleep('submit_inventory_while_holding_products_local', heldEnv.operationId);
+  await waitForLocalFunctionSleep(
+    'submit_inventory_while_holding_products_local',
+    heldEnv.operationId,
+  );
   const competing = contender();
   const [heldResult, competingResult] = await Promise.all([held, competing]);
   assert.equal(heldResult.response.status, 200, JSON.stringify(heldResult.body));

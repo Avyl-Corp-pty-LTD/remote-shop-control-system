@@ -485,7 +485,7 @@ try {
     legacyCustomer,
     'credit_obligations',
     () => legacy(legacyCustomer, 3500),
-    (pre) => ({
+    () => ({
       outstandingCents: '3500',
       overdueOutstandingCents: '0',
       hasUnpaidOverdue: false,

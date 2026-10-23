@@ -1,10 +1,22 @@
 import { spawnSync } from 'node:child_process';
-import { disposableConfigFromEnvironment, disposableIdentityFor, requireDisposableSupabase, APPROVED_DISPOSABLE } from './disposable-supabase-identity.mjs';
+import {
+  disposableIdentityFor,
+  requireDisposableSupabase,
+  APPROVED_DISPOSABLE,
+} from './disposable-supabase-identity.mjs';
 
 const [command, ...args] = process.argv.slice(2);
-if (!command) throw new Error('Usage: node scripts/with-disposable-supabase.mjs <command> [args...]');
-const statusRun = spawnSync('pnpm', ['exec', 'supabase', '--workdir', APPROVED_DISPOSABLE.workdir, 'status', '-o', 'env'], { encoding: 'utf8' });
-if (statusRun.status !== 0) throw new Error(`Approved disposable Supabase status failed: ${(statusRun.stderr || statusRun.stdout).slice(-1000)}`);
+if (!command)
+  throw new Error('Usage: node scripts/with-disposable-supabase.mjs <command> [args...]');
+const statusRun = spawnSync(
+  'pnpm',
+  ['exec', 'supabase', '--workdir', APPROVED_DISPOSABLE.workdir, 'status', '-o', 'env'],
+  { encoding: 'utf8' },
+);
+if (statusRun.status !== 0)
+  throw new Error(
+    `Approved disposable Supabase status failed: ${(statusRun.stderr || statusRun.stdout).slice(-1000)}`,
+  );
 const status = {};
 for (const line of statusRun.stdout.split(/\r?\n/u)) {
   const match = line.match(/^([A-Z0-9_]+)=(.*)$/u);
@@ -24,7 +36,8 @@ const config = {
   expectedDbPort: '54442',
 };
 const target = requireDisposableSupabase(config);
-if (!status.ANON_KEY || !status.SERVICE_ROLE_KEY) throw new Error('Approved disposable Supabase status did not provide local API credentials.');
+if (!status.ANON_KEY || !status.SERVICE_ROLE_KEY)
+  throw new Error('Approved disposable Supabase status did not provide local API credentials.');
 const env = {
   ...process.env,
   RCSS_TEST_WORKDIR: target.workdir,

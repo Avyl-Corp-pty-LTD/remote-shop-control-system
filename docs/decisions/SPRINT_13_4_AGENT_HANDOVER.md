@@ -43,10 +43,12 @@ authorisation items (§4). Nothing is staged, committed or pushed (and must not 
 ## 3. Where things are
 
 **Shared packages**
+
 - `packages/sync/src/settlement.ts`: the classifier. Also `projection.ts` (with `buildDeviceProjection`), `projection-primitives.ts` and `model.ts`.
 - `packages/sync-contracts/src/owner-dashboard.ts`: fail-visible parsers and the refund tasks schema. Also `owner-refund-compat.ts`.
 
 **Web app — journal, transport and adapters**
+
 - Journal: `apps/web/src/data/local/resolution-journal.ts`, plus `sha256.ts` and `device-sequence.ts`.
 - Observations and faults: `apps/web/src/data/local/resolution-observation.ts`.
 - Transport: `apps/web/src/data/remote/resolution-transport.ts`.
@@ -62,11 +64,13 @@ authorisation items (§4). Nothing is staged, committed or pushed (and must not 
   - `use-attention-search.ts`
 
 **Web app — screens and coordination**
+
 - Worker: `apps/web/src/routes/worker/saved-item-data.ts`, `WorkerSavedItemPage.tsx`, `SavedItemChip.tsx` and `WorkerHomePage.tsx`.
 - Owner: `apps/web/src/routes/owner/ResolutionPanel.tsx`, `AttentionItemViews.tsx` and `OwnerPages.tsx` (the Attention page host).
 - Coordination: `apps/web/src/offline/projection-coordinator.ts`.
 
 **Tests**
+
 - Unit and UI tests sit next to each source file (`*.test.ts(x)`).
 - Gated disposable suite: `apps/web/src/features/resolution/resolution-client-stack.integration.test.ts` (8 tests). Run it with `pnpm supabase:test:resolution-client-stack`.
 - DRIFT suite: `apps/web/src/data/remote/owner-dashboard-refund-contract.integration.test.ts`.

@@ -8,14 +8,20 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { disposableConfigFromEnvironment, requireDisposableSupabase } from './disposable-supabase-identity.mjs';
+import {
+  disposableConfigFromEnvironment,
+  requireDisposableSupabase,
+} from './disposable-supabase-identity.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const migrations = readdirSync(resolve(root, 'supabase/migrations')).filter((name) =>
   /^\d{14}_.+\.sql$/u.test(name),
 );
 process.env.SUPABASE_TELEMETRY_DISABLED = 'true';
-assert.ok(migrations.length >= 91, 'the migration chain retains migration 86 and all subsequent slices');
+assert.ok(
+  migrations.length >= 91,
+  'the migration chain retains migration 86 and all subsequent slices',
+);
 assert.ok(migrations.includes('20261102080000_sprint_13_2b_freeze_finalization_child_set.sql'));
 assert.ok(migrations.includes('20261102020000_sprint_13_0b_sale_amendment_foundation.sql'));
 assert.ok(migrations.includes('20261102030000_pre_13_cash_float_anchor_basis.sql'));
@@ -62,7 +68,14 @@ function sql(statement) {
 }
 
 function applyPlatformBaseline() {
-  run('psql', [dbUrl, '-X', '-v', 'ON_ERROR_STOP=1', '-f', resolve(root, 'supabase/local/sprint-13-3-platform-baseline.sql')]);
+  run('psql', [
+    dbUrl,
+    '-X',
+    '-v',
+    'ON_ERROR_STOP=1',
+    '-f',
+    resolve(root, 'supabase/local/sprint-13-3-platform-baseline.sql'),
+  ]);
 }
 
 function reset(version) {
@@ -181,8 +194,16 @@ try {
   // remains intact after correction support is installed.
   run('pnpm', ['exec', 'supabase', '--workdir', disposable.workdir, 'migration', 'up', '--local']);
   applyPlatformBaseline();
-  assert.equal(sql('select count(*) from supabase_migrations.schema_migrations'), String(migrations.length));
-  assert.equal(sql("select count(*) from supabase_migrations.schema_migrations where version='20261102080000'"), '1');
+  assert.equal(
+    sql('select count(*) from supabase_migrations.schema_migrations'),
+    String(migrations.length),
+  );
+  assert.equal(
+    sql(
+      "select count(*) from supabase_migrations.schema_migrations where version='20261102080000'",
+    ),
+    '1',
+  );
   assert.equal(
     historySnapshot(),
     before,
@@ -214,8 +235,16 @@ try {
 } finally {
   try {
     reset();
-    assert.equal(sql('select count(*) from supabase_migrations.schema_migrations'), String(migrations.length));
-    assert.equal(sql("select count(*) from supabase_migrations.schema_migrations where version='20261102080000'"), '1');
+    assert.equal(
+      sql('select count(*) from supabase_migrations.schema_migrations'),
+      String(migrations.length),
+    );
+    assert.equal(
+      sql(
+        "select count(*) from supabase_migrations.schema_migrations where version='20261102080000'",
+      ),
+      '1',
+    );
     console.log(`canonical ${migrations.length}-migration reset restored`);
   } catch (restoreError) {
     if (error) error.message += `\ncanonical restore also failed: ${restoreError.message}`;

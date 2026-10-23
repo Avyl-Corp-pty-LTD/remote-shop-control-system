@@ -5,7 +5,10 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { disposableConfigFromEnvironment, requireDisposableSupabase } from './disposable-supabase-identity.mjs';
+import {
+  disposableConfigFromEnvironment,
+  requireDisposableSupabase,
+} from './disposable-supabase-identity.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const migrationCount = readdirSync(resolve(root, 'supabase/migrations')).filter((name) =>
@@ -225,8 +228,16 @@ try {
   );
   assert.equal(scenarioByCustomer[cutoverCustomer].obligations[0].dueOn, '2026-10-30');
   run('pnpm', ['exec', 'supabase', '--workdir', disposable.workdir, 'migration', 'up', '--local']);
-  assert.equal(sql('select count(*) from supabase_migrations.schema_migrations'), String(migrationCount));
-  assert.equal(sql("select count(*) from supabase_migrations.schema_migrations where version='20261102080000'"), '1');
+  assert.equal(
+    sql('select count(*) from supabase_migrations.schema_migrations'),
+    String(migrationCount),
+  );
+  assert.equal(
+    sql(
+      "select count(*) from supabase_migrations.schema_migrations where version='20261102080000'",
+    ),
+    '1',
+  );
   assert.equal(sql('select count(*) from private.credit_obligation_reductions'), '0');
   assert.equal(readerSnapshot(), readersBefore, 'zero-reduction reader outputs remain identical');
   assert.equal(
@@ -234,7 +245,9 @@ try {
     writersBefore,
     'rolled-back sale and repayment effects remain identical',
   );
-  console.log(`Migration 88 → ${migrationCount} preserved zero-reduction readers and rolled-back writer effects.`);
+  console.log(
+    `Migration 88 → ${migrationCount} preserved zero-reduction readers and rolled-back writer effects.`,
+  );
 } catch (caught) {
   error = caught;
 } finally {

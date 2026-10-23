@@ -17,7 +17,11 @@ import {
 export function RefundDetailPanel({ value }: { value: unknown }) {
   const parsed = refundAttentionSchema.safeParse(value);
   if (!parsed.success) {
-    return <p role="status" className="owner-expense-attention">Refund details could not be shown.</p>;
+    return (
+      <p role="status" className="owner-expense-attention">
+        Refund details could not be shown.
+      </p>
+    );
   }
   const item = parsed.data;
   const reasonCode = item.params.reasonCode;
@@ -30,26 +34,67 @@ export function RefundDetailPanel({ value }: { value: unknown }) {
     <section className="owner-attention" aria-label="Refund detail">
       <h3>Refund detail</h3>
       <dl>
-        <dt>Sale reference</dt><dd>{item.canonicalRef.saleId}</dd>
-        <dt>Refund authorisation</dt><dd>Authorised</dd>
-        <dt>Authorised amount</dt><dd>{formatRefundAmount(item.params.amountCents)}</dd>
-        <dt>Current status</dt><dd>{refundReasonRowCopy[reasonCode]}</dd>
-        {attemptLabels.length > 0 && <><dt>Reported attempts</dt><dd>{attemptLabels.join('; ')}</dd></>}
-        {reasonCode === 'refund_financial_finalization_pending' && <><dt>Financial finalisation</dt><dd>Pending</dd></>}
-        {reasonCode === 'refund_attempt_unresolved' && <><dt>Execution outcome</dt><dd>Uncertain; outcome not reported</dd></>}
-        {reasonCode === 'refund_authorizer_revoked' && <><dt>Execution</dt><dd>No attempt has started</dd></>}
+        <dt>Sale reference</dt>
+        <dd>{item.canonicalRef.saleId}</dd>
+        <dt>Refund authorisation</dt>
+        <dd>Authorised</dd>
+        <dt>Authorised amount</dt>
+        <dd>{formatRefundAmount(item.params.amountCents)}</dd>
+        <dt>Current status</dt>
+        <dd>{refundReasonRowCopy[reasonCode]}</dd>
+        {attemptLabels.length > 0 && (
+          <>
+            <dt>Reported attempts</dt>
+            <dd>{attemptLabels.join('; ')}</dd>
+          </>
+        )}
+        {reasonCode === 'refund_financial_finalization_pending' && (
+          <>
+            <dt>Financial finalisation</dt>
+            <dd>Pending</dd>
+          </>
+        )}
+        {reasonCode === 'refund_attempt_unresolved' && (
+          <>
+            <dt>Execution outcome</dt>
+            <dd>Uncertain; outcome not reported</dd>
+          </>
+        )}
+        {reasonCode === 'refund_authorizer_revoked' && (
+          <>
+            <dt>Execution</dt>
+            <dd>No attempt has started</dd>
+          </>
+        )}
       </dl>
       <p>{refundReasonDetailCopy[reasonCode]}</p>
-      <p>Approval is not proof that a refund happened. Only a reported and finalised refund changes cash, card or credit records.</p>
+      <p>
+        Approval is not proof that a refund happened. Only a reported and finalised refund changes
+        cash, card or credit records.
+      </p>
     </section>
   );
 }
 
-function AttentionRecord({ item, pageMetadataAvailable }: { item: ParsedAttention; pageMetadataAvailable: boolean }) {
+function AttentionRecord({
+  item,
+  pageMetadataAvailable,
+}: {
+  item: ParsedAttention;
+  pageMetadataAvailable: boolean;
+}) {
   return (
     <li>
-      {item.kind === 'unsupported' && !pageMetadataAvailable && <p role="status">Attention status unavailable</p>}
-      <strong>{item.kind === 'refund' ? 'Refund needs attention' : item.kind === 'known' ? item.title : item.title}</strong>
+      {item.kind === 'unsupported' && !pageMetadataAvailable && (
+        <p role="status">Attention status unavailable</p>
+      )}
+      <strong>
+        {item.kind === 'refund'
+          ? 'Refund needs attention'
+          : item.kind === 'known'
+            ? item.title
+            : item.title}
+      </strong>
       {item.kind === 'unsupported' ? (
         <>
           <span className={severityClass(item.severity)}>{item.severity}</span>
@@ -67,7 +112,11 @@ function AttentionRecord({ item, pageMetadataAvailable }: { item: ParsedAttentio
 
 /** Read-only detail/fallback surface for a single possibly unrecognised Attention record. */
 export function AttentionDetailFallback({ value }: { value: unknown }) {
-  return <ul className="owner-attention-list"><AttentionRecord item={parseAttentionRecord(value)} pageMetadataAvailable={false} /></ul>;
+  return (
+    <ul className="owner-attention-list">
+      <AttentionRecord item={parseAttentionRecord(value)} pageMetadataAvailable={false} />
+    </ul>
+  );
 }
 
 export function AttentionPagePresentation({ value }: { value: unknown }) {
@@ -75,14 +124,20 @@ export function AttentionPagePresentation({ value }: { value: unknown }) {
   return (
     <section className="owner-attention" aria-label="Attention items">
       {page.kind === 'unavailable' ? (
-        <p role="status" className="owner-attention-headline">Attention status unavailable</p>
+        <p role="status" className="owner-attention-headline">
+          Attention status unavailable
+        </p>
       ) : (
         <p className="owner-attention-headline">{page.totals.openParents} open Attention items</p>
       )}
       {page.items.length > 0 ? (
         <ul className="owner-attention-list">
           {page.items.map((item, index) => (
-            <AttentionRecord key={item.attentionId ?? `attention-row:${index}`} item={item} pageMetadataAvailable={page.kind === 'available'} />
+            <AttentionRecord
+              key={item.attentionId ?? `attention-row:${index}`}
+              item={item}
+              pageMetadataAvailable={page.kind === 'available'}
+            />
           ))}
         </ul>
       ) : page.kind === 'unavailable' ? (
@@ -98,7 +153,11 @@ export function AttentionPagePresentation({ value }: { value: unknown }) {
 
 export function RefundActivityLabel({ value }: { value: unknown }) {
   const parsed = parseRefundActivity(value);
-  return <span className="owner-severity-label">{parsed.success ? formatRefundActivity(parsed.data) : 'Shop activity recorded'}</span>;
+  return (
+    <span className="owner-severity-label">
+      {parsed.success ? formatRefundActivity(parsed.data) : 'Shop activity recorded'}
+    </span>
+  );
 }
 
 export function RefundActivityFeed({ value }: { value: unknown }) {
@@ -119,7 +178,14 @@ export function RefundActivityFeed({ value }: { value: unknown }) {
             ) : (
               <>
                 <RefundActivityLabel value={record} />
-                {fallbackMetadata?.success && <><span>{fallbackMetadata.data.actorRole}</span><time dateTime={fallbackMetadata.data.serverTime}>{fallbackMetadata.data.serverTime}</time></>}
+                {fallbackMetadata?.success && (
+                  <>
+                    <span>{fallbackMetadata.data.actorRole}</span>
+                    <time dateTime={fallbackMetadata.data.serverTime}>
+                      {fallbackMetadata.data.serverTime}
+                    </time>
+                  </>
+                )}
               </>
             )}
           </li>
@@ -132,14 +198,26 @@ export function RefundActivityFeed({ value }: { value: unknown }) {
 export function RefundLifecycleTile({ value }: { value: unknown }) {
   const result = parseRefundLifecycle(value);
   if (!result.success) {
-    return <section className="owner-attention" aria-label="Refund status unavailable">Refund status unavailable.</section>;
+    return (
+      <section className="owner-attention" aria-label="Refund status unavailable">
+        Refund status unavailable.
+      </section>
+    );
   }
 
   const lifecycle = result.data;
   const entries = [
     [lifecycle.unresolvedAttempts, 'unresolved attempt', 'unresolved attempts'],
-    [lifecycle.executedNotCompleted, 'refund step reported done; finalisation pending', 'refund steps reported done; finalisation pending'],
-    [lifecycle.revokedAuthorizerUntouched, 'approval with an Owner who no longer has access', 'approvals with an Owner who no longer has access'],
+    [
+      lifecycle.executedNotCompleted,
+      'refund step reported done; finalisation pending',
+      'refund steps reported done; finalisation pending',
+    ],
+    [
+      lifecycle.revokedAuthorizerUntouched,
+      'approval with an Owner who no longer has access',
+      'approvals with an Owner who no longer has access',
+    ],
     [lifecycle.nearExpiry, 'approval nearing expiry', 'approvals nearing expiry'],
   ] as const;
   const active = entries.filter(([count]) => count > 0);
@@ -150,7 +228,13 @@ export function RefundLifecycleTile({ value }: { value: unknown }) {
         <p>No refunds need action.</p>
       ) : (
         <>
-          <ul>{active.map(([count, singular, plural]) => <li key={singular}>{count} {count === 1 ? singular : plural}</li>)}</ul>
+          <ul>
+            {active.map(([count, singular, plural]) => (
+              <li key={singular}>
+                {count} {count === 1 ? singular : plural}
+              </li>
+            ))}
+          </ul>
           <Link to="/owner/attention">Open Attention</Link>
         </>
       )}
