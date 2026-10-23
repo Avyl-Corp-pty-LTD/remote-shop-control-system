@@ -1,0 +1,6 @@
+started 2026-10-22T10:39:02Z
+Connecting to local database...
+Applying migration 20261102220000_sprint_13_3m_capability_body_parity.sql...
+{"applied":["/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/migrations/20261102220000_sprint_13_3m_capability_body_parity.sql"],"message":"Migrations applied"}
+finished 2026-10-22T10:39:05Z
+command_exit=0

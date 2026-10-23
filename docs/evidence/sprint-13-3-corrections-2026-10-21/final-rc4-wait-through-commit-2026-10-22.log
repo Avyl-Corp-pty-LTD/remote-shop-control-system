@@ -1,0 +1,142 @@
+START 2026-10-22T20:53:22Z
+BEGIN
+DO
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 2
+INSERT 0 4
+              set_config              
+--------------------------------------
+ 13330000-0000-4000-8000-000000000005
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"13330000-0000-4000-8000-000000000005","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+CREATE TABLE
+GRANT
+SET
+                                                                                                                                              register_device_actor                                                                                                                                              
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ {"kind": "device_actor", "shopId": "13331000-0000-4000-8000-000000000005", "actorId": "13330000-0000-4000-8000-000000000005", "deviceId": "13333000-0000-4000-8000-000000000005", "replayed": false, "firstSeenAt": "2026-10-22T20:53:25.497831+00:00", "membershipId": "13332000-0000-4000-8000-000000000005"}
+(1 row)
+
+                                                                                                                                             register_device_actor                                                                                                                                              
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ {"kind": "device_actor", "shopId": "13331000-0000-4000-8000-000000000005", "actorId": "13330000-0000-4000-8000-000000000005", "deviceId": "13333000-0000-4000-8000-000000000006", "replayed": false, "firstSeenAt": "2026-10-22T20:53:25.49906+00:00", "membershipId": "13332000-0000-4000-8000-000000000005"}
+(1 row)
+
+                                                                                                                                              register_device_actor                                                                                                                                              
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ {"kind": "device_actor", "shopId": "13331000-0000-4000-8000-000000000005", "actorId": "13330000-0000-4000-8000-000000000005", "deviceId": "13333000-0000-4000-8000-000000000008", "replayed": false, "firstSeenAt": "2026-10-22T20:53:25.499757+00:00", "membershipId": "13332000-0000-4000-8000-000000000005"}
+(1 row)
+
+              set_config              
+--------------------------------------
+ 13330000-0000-4000-8000-000000000006
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"13330000-0000-4000-8000-000000000006","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                                                                                                                                              register_device_actor                                                                                                                                              
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ {"kind": "device_actor", "shopId": "13331000-0000-4000-8000-000000000005", "actorId": "13330000-0000-4000-8000-000000000006", "deviceId": "13333000-0000-4000-8000-000000000007", "replayed": false, "firstSeenAt": "2026-10-22T20:53:25.500936+00:00", "membershipId": "13332000-0000-4000-8000-000000000006"}
+(1 row)
+
+              set_config              
+--------------------------------------
+ 13330000-0000-4000-8000-000000000005
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"13330000-0000-4000-8000-000000000005","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                                                                                                                            create_product                                                                                                                            
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ (13334000-0000-4000-8000-000000000005,13331000-0000-4000-8000-000000000005,"Count race physical item",physical,each,fixed,t,"2026-10-22 20:53:25.50402+00",13330000-0000-4000-8000-000000000005,"2026-10-22 20:53:25.50402+00",13330000-0000-4000-8000-000000000005)
+(1 row)
+
+                                                                                               open_shop_session                                                                                                
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ (13336000-0000-4000-8000-000000000005,13331000-0000-4000-8000-000000000005,open,"2026-10-22 20:53:25.507528+00",13330000-0000-4000-8000-000000000005,,,"2026-10-22 20:53:25.454232+00",2026-10-22,1,allocated)
+(1 row)
+
+                                                                                              activate_shop_session                                                                                               
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ (13336000-0000-4000-8000-000000000005,13331000-0000-4000-8000-000000000005,active,"2026-10-22 20:53:25.507528+00",13330000-0000-4000-8000-000000000005,,,"2026-10-22 20:53:25.454232+00",2026-10-22,1,allocated)
+(1 row)
+
+  set_config  
+--------------
+ service_role
+(1 row)
+
+SET
+psql:supabase/local/operation-resolution-count-race.setup.sql:44: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:supabase/local/operation-resolution-count-race.setup.sql:44: NOTICE:  table "f16_ref" does not exist, skipping
+psql:supabase/local/operation-resolution-count-race.setup.sql:44: NOTICE:  table "f16_ref" does not exist, skipping
+psql:supabase/local/operation-resolution-count-race.setup.sql:44: NOTICE:  table "f16_ref" does not exist, skipping
+psql:supabase/local/operation-resolution-count-race.setup.sql:44: NOTICE:  table "f16_ref" does not exist, skipping
+psql:supabase/local/operation-resolution-count-race.setup.sql:44: NOTICE:  table "f16_ref" does not exist, skipping
+psql:supabase/local/operation-resolution-count-race.setup.sql:44: NOTICE:  table "f16_ref" does not exist, skipping
+psql:supabase/local/operation-resolution-count-race.setup.sql:44: NOTICE:  table "f16_ref" does not exist, skipping
+psql:supabase/local/operation-resolution-count-race.setup.sql:44: NOTICE:  table "f16_ref" does not exist, skipping
+psql:supabase/local/operation-resolution-count-race.setup.sql:44: NOTICE:  table "f16_ref" does not exist, skipping
+psql:supabase/local/operation-resolution-count-race.setup.sql:44: NOTICE:  table "f16_ref" does not exist, skipping
+psql:supabase/local/operation-resolution-count-race.setup.sql:44: NOTICE:  table "f16_ref" does not exist, skipping
+psql:supabase/local/operation-resolution-count-race.setup.sql:44: NOTICE:  table "f16_ref" does not exist, skipping
+psql:supabase/local/operation-resolution-count-race.setup.sql:44: NOTICE:  table "f16_ref" does not exist, skipping
+psql:supabase/local/operation-resolution-count-race.setup.sql:44: NOTICE:  table "f16_ref" does not exist, skipping
+psql:supabase/local/operation-resolution-count-race.setup.sql:44: NOTICE:  table "f16_ref" does not exist, skipping
+psql:supabase/local/operation-resolution-count-race.setup.sql:44: NOTICE:  table "f16_ref" does not exist, skipping
+psql:supabase/local/operation-resolution-count-race.setup.sql:44: NOTICE:  table "f16_ref" does not exist, skipping
+psql:supabase/local/operation-resolution-count-race.setup.sql:44: NOTICE:  table "f16_ref" does not exist, skipping
+psql:supabase/local/operation-resolution-count-race.setup.sql:44: NOTICE:  table "f16_ref" does not exist, skipping
+psql:supabase/local/operation-resolution-count-race.setup.sql:44: NOTICE:  table "f16_ref" does not exist, skipping
+psql:supabase/local/operation-resolution-count-race.setup.sql:44: NOTICE:  table "f16_ref" does not exist, skipping
+psql:supabase/local/operation-resolution-count-race.setup.sql:44: NOTICE:  table "f16_ref" does not exist, skipping
+psql:supabase/local/operation-resolution-count-race.setup.sql:44: NOTICE:  table "f16_ref" does not exist, skipping
+psql:supabase/local/operation-resolution-count-race.setup.sql:44: NOTICE:  table "f16_ref" does not exist, skipping
+psql:supabase/local/operation-resolution-count-race.setup.sql:44: NOTICE:  table "f16_ref" does not exist, skipping
+psql:supabase/local/operation-resolution-count-race.setup.sql:44: NOTICE:  table "f16_ref" does not exist, skipping
+psql:supabase/local/operation-resolution-count-race.setup.sql:44: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:supabase/local/operation-resolution-count-race.setup.sql:44: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:supabase/local/operation-resolution-count-race.setup.sql:44: ERROR:  sprint13_3_finite_timeout_contract_incomplete
+DETAIL:  service_role.statement_timeout=missing
+CONTEXT:  PL/pgSQL function private.assert_sprint13_3_1_finite_timeout_contract() line 32 at RAISE
+SQL statement "SELECT private.assert_sprint13_3_1_finite_timeout_contract()"
+PL/pgSQL function private.assert_closing_regime_capabilities() line 5 at PERFORM
+SQL statement "SELECT private.assert_closing_regime_capabilities()"
+PL/pgSQL function public.enable_closing_regime_activation(text,uuid) line 9 at PERFORM
+node:internal/errors:985
+  const err = new Error(message);
+              ^
+
+Error: Command failed: psql postgresql://postgres:postgres@127.0.0.1:54442/postgres -X -v ON_ERROR_STOP=1 -f supabase/local/operation-resolution-count-race.setup.sql
+    at genericNodeError (node:internal/errors:985:15)
+    at wrappedFn (node:internal/errors:539:14)
+    at checkExecSyncError (node:child_process:925:11)
+    at execFileSync (node:child_process:961:15)
+    at file:///Users/siyazingcaqithi/Documents/remote-shop-control-system/scripts/operation-resolution-count-race.run.mjs:63:3
+    at ModuleJob.run (node:internal/modules/esm/module_job:437:25)
+    at async node:internal/modules/esm/loader:639:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {
+  status: 3,
+  signal: null,
+  output: [ null, null, null ],
+  pid: 50571,
+  stdout: null,
+  stderr: null
+}
+
+Node.js v24.15.0
+END 2026-10-22T20:53:25Z
+EXIT=1

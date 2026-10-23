@@ -1,0 +1,5 @@
+Connecting to remote database...
+/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql .. ok
+All tests successful.
+Files=1, Tests=28,  0 wallclock secs ( 0.03 usr  0.01 sys +  0.01 cusr  0.01 csys =  0.06 CPU)
+Result: PASS

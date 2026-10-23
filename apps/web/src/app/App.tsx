@@ -16,6 +16,7 @@ const WorkerStockCountPage = lazy(() => import('../routes/worker/WorkerStockCoun
 const WorkerCashCountPage = lazy(() => import('../routes/worker/WorkerCashCountPage'));
 const WorkerReceivePage = lazy(() => import('../routes/worker/WorkerReceivePage'));
 const WorkerEmergencyPage = lazy(() => import('../routes/worker/WorkerEmergencyPage'));
+const WorkerSavedItemPage = lazy(() => import('../routes/worker/WorkerSavedItemPage'));
 const OwnerShell = lazy(() =>
   import('../routes/owner/OwnerShell').then((module) => ({ default: module.OwnerShell })),
 );
@@ -25,6 +26,12 @@ const OwnerAttentionPage = lazy(() =>
 );
 const OwnerSalesPage = lazy(() =>
   import('../routes/owner/OwnerPages').then((module) => ({ default: module.OwnerSalesPage })),
+);
+const OwnerSaleDetailPage = lazy(() =>
+  import('../routes/owner/OwnerPages').then((module) => ({ default: module.OwnerSaleDetailPage })),
+);
+const OwnerReportsPage = lazy(() =>
+  import('../routes/owner/OwnerPages').then((module) => ({ default: module.OwnerReportsPage })),
 );
 const OwnerCashPage = lazy(() =>
   import('../routes/owner/OwnerPages').then((module) => ({ default: module.OwnerCashPage })),
@@ -36,7 +43,7 @@ const OwnerCreditPage = lazy(() =>
   import('../routes/owner/OwnerPages').then((module) => ({ default: module.OwnerCreditPage })),
 );
 const OwnerActivityPage = lazy(() =>
-  import('../routes/owner/OwnerPages').then((module) => ({ default: module.OwnerActivityPage })),
+  import('../routes/owner/OwnerPages').then((module) => ({ default: module.OwnerActivityV2Page })),
 );
 const OwnerCataloguePage = lazy(() =>
   import('../routes/owner/OwnerPages').then((module) => ({ default: module.OwnerCataloguePage })),
@@ -324,6 +331,8 @@ function AppRoutes() {
                 <Route index element={<OwnerHomePage />} />
                 <Route path="attention" element={<OwnerAttentionPage />} />
                 <Route path="sales" element={<OwnerSalesPage />} />
+                <Route path="reports/sale/:saleId" element={<OwnerSaleDetailPage />} />
+                <Route path="reports" element={<OwnerReportsPage />} />
                 <Route path="cash" element={<OwnerCashPage />} />
                 <Route path="stock" element={<OwnerStockDashboardPage />} />
                 <Route path="credit" element={<OwnerCreditPage />} />
@@ -352,6 +361,10 @@ function AppRoutes() {
             <Route
               path="/worker/emergency"
               element={<WorkerOnlineInventoryRoute page={WorkerEmergencyPage} />}
+            />
+            <Route
+              path="/worker/saved/:operationId"
+              element={<WorkerOnlineInventoryRoute page={WorkerSavedItemPage} />}
             />
             <Route path="/worker/*" element={<WorkerRoute />} />
             <Route path="*" element={<Navigate to="/" replace />} />

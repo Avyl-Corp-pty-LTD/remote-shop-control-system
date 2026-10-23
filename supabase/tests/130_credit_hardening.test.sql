@@ -1,5 +1,5 @@
 begin;
-select plan(26);
+select plan(27);
 
 -- Sprint 9's permanent security and invariant manifest. The API contract is
 -- authenticated RPC/view access only; service_role has no credit reader/writer.
@@ -25,7 +25,7 @@ select ok(not exists (
   'effective_credit_limit','credit_position_current',
   'locked_customer_credit_position','credit_delinquency_state',
   'credit_delinquency_state_now','customer_credit_state','customer_credit_state_now',
-  'check_credit_allocation_commit',
+  'check_credit_settlement_conservation',
   'guard_credit_fact_insert','guard_repayment_fact','assert_repayment_operation')
  and (not p.prosecdef or not (p.proconfig @> array['search_path=""'])
   or exists(select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a where a.grantee=0 and a.privilege_type='EXECUTE')
@@ -68,7 +68,7 @@ select ok(not exists (
 ),'raw Sprint 9 facts cannot be directly mutated by API roles');
 select ok((select count(*)>=5 from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace join pg_proc p on p.oid=t.tgfoid where n.nspname='public' and c.relname in ('credit_obligations','credit_repayments','credit_repayment_allocations') and not t.tgisinternal and (p.proname like '%guard%' or p.proname like '%check_credit%')),'credit facts retain structural guard triggers');
 
-select ok((select p.prosrc like '%private.credit_delinquency_state(shop,customer_id,private.johannesburg_date(operation_instant))%' and p.prosrc like '%issue_date:=private.johannesburg_date(operation_instant)%' and (length(p.prosrc)-length(replace(p.prosrc,'operation_instant:=clock_timestamp()',''))) / length('operation_instant:=clock_timestamp()')=1 and position('johannesburg_date(clock_timestamp())' in lower(p.prosrc))=0 from pg_proc p where p.oid='public.create_sale(jsonb)'::regprocedure),'credit sale eligibility and obligation issuance share one captured instant');
+select ok((select p.prosrc like '%private.customer_credit_state(shop,customer_id,private.johannesburg_date(operation_instant))%' and p.prosrc like '%issue_date:=private.johannesburg_date(operation_instant)%' and (length(p.prosrc)-length(replace(p.prosrc,'operation_instant:=clock_timestamp()',''))) / length('operation_instant:=clock_timestamp()')=1 and position('johannesburg_date(clock_timestamp())' in lower(p.prosrc))=0 from pg_proc p where p.oid='public.create_sale(jsonb)'::regprocedure),'credit sale eligibility and obligation issuance share one captured instant');
 select is(private.johannesburg_date('2026-10-08 21:59:59.999999+00'::timestamptz),date '2026-10-08','Johannesburg date immediately before midnight is D');
 select is(private.johannesburg_date('2026-10-08 22:00:00+00'::timestamptz),date '2026-10-09','Johannesburg date at midnight is D+1');
 
@@ -104,11 +104,31 @@ select ok(not exists (
    or has_table_privilege('service_role',c.oid,'trigger'))
 ),'service_role has no direct privilege on any Sprint 9 credit table or view');
 
+select ok(not exists (
+ select 1 from unnest(array['anon','authenticated','service_role']) r(role_name)
+ where has_table_privilege(role_name,'private.credit_consumer_test_registry','SELECT')
+    or has_table_privilege(role_name,'private.credit_consumer_test_registry','INSERT')
+    or has_table_privilege(role_name,'private.credit_consumer_test_registry','UPDATE')
+    or has_table_privilege(role_name,'private.credit_consumer_test_registry','DELETE')
+    or has_table_privilege(role_name,'private.credit_consumer_test_registry','TRUNCATE')
+) and not exists(select 1 from private.credit_consumer_test_registry),
+'local consumer registry is empty after reset and inaccessible to API roles');
+
 -- Explicit Sprint 9 SECURITY DEFINER manifest. The discovered set is compared
 -- with this allowlist so a newly added customer/credit definer cannot pass by
 -- merely inheriting the broad hardening predicate above.
 with expected(oid) as (select unnest(array[
- 'private.check_credit_allocation_commit()'::regprocedure,
+ 'private.check_credit_settlement_conservation()'::regprocedure,
+ 'private.scan_unclassified_credit_balance()'::regprocedure,
+ 'private.credit_catalog_consumer_signatures()'::regprocedure,
+ 'private.credit_catalog_consumer_discovery()'::regprocedure,
+ 'private.credit_obligation_ledger(uuid,uuid)'::regprocedure,
+ 'private.checked_credit_obligation_ledger(uuid,uuid)'::regprocedure,
+ 'private.assert_credit_ledger_row(boolean)'::regprocedure,
+ 'private.assert_customer_credit_ledger(uuid,uuid)'::regprocedure,
+ 'private.credit_decrement_events(uuid,uuid)'::regprocedure,
+ 'private.guard_credit_obligation_reduction()'::regprocedure,
+ 'private.reject_credit_reduction_truncate()'::regprocedure,
  'private.credit_delinquency_state(uuid,uuid,date)'::regprocedure,
  'private.credit_delinquency_state_now(uuid,uuid)'::regprocedure,
  'private.credit_position_current(uuid,uuid)'::regprocedure,
@@ -285,7 +305,17 @@ with baseline(signature) as (values
  ('public.set_product_price(uuid, uuid, bigint)'),
  ('public.set_supplier_active(uuid, boolean)')
 ), sprint9(oid) as (select unnest(array[
- 'private.check_credit_allocation_commit()'::regprocedure,
+ 'private.check_credit_settlement_conservation()'::regprocedure,
+ 'private.scan_unclassified_credit_balance()'::regprocedure,
+ 'private.credit_catalog_consumer_signatures()'::regprocedure,
+ 'private.credit_catalog_consumer_discovery()'::regprocedure,
+ 'private.credit_obligation_ledger(uuid,uuid)'::regprocedure,
+ 'private.checked_credit_obligation_ledger(uuid,uuid)'::regprocedure,
+ 'private.assert_credit_ledger_row(boolean)'::regprocedure,
+ 'private.assert_customer_credit_ledger(uuid,uuid)'::regprocedure,
+ 'private.credit_decrement_events(uuid,uuid)'::regprocedure,
+ 'private.guard_credit_obligation_reduction()'::regprocedure,
+ 'private.reject_credit_reduction_truncate()'::regprocedure,
  'private.credit_delinquency_state(uuid,uuid,date)'::regprocedure,
  'private.credit_delinquency_state_now(uuid,uuid)'::regprocedure,
  'private.credit_position_current(uuid,uuid)'::regprocedure,
@@ -442,6 +472,103 @@ with baseline(signature) as (values
  'private.owner_current_stock_reconciliation(uuid)'::regprocedure,
  'private.owner_operation_effect_risk(uuid,uuid,text)'::regprocedure,
  'private.owner_stock_level_opened_at(uuid,uuid,text,numeric,numeric,timestamp with time zone,timestamp with time zone)'::regprocedure
+]::oid[])), sprint13_0a(oid) as (select unnest(array[
+ 'private.assert_required_check_semantics()'::regprocedure,
+ 'private.assert_required_check_semantics_sprint12()'::regprocedure,
+ 'private.assert_closing_regime_capabilities_sprint12()'::regprocedure,
+ 'private.assign_inventory_movement_ledger_seq()'::regprocedure,
+ 'private.capture_stock_count_inventory_watermark()'::regprocedure
+]::oid[])), sprint13_0b(oid) as (select unnest(array[
+ 'private.guard_sale_amendment_write()'::regprocedure,
+ 'private.guard_sale_amendment_child_write()'::regprocedure,
+ 'private.sale_amendment_revision(uuid,uuid)'::regprocedure,
+ 'private.effective_sale_tenders(uuid,uuid)'::regprocedure,
+ 'private.effective_sale_lines(uuid,uuid)'::regprocedure,
+ 'private.assert_amendment_event(uuid,uuid)'::regprocedure,
+ 'private.check_amendment_event_commit()'::regprocedure,
+ 'private.assert_amendment_ledger_semantics()'::regprocedure,
+ 'private.assert_closing_regime_capabilities_sprint13a()'::regprocedure
+]::oid[])), sprint13_0c(oid) as (select unnest(array[
+ 'private.assert_closing_regime_capabilities()'::regprocedure,
+ 'private.assert_closing_regime_capabilities_sprint13pre()'::regprocedure,
+ 'private.assert_closing_regime_capabilities_sprint13b()'::regprocedure,
+ 'private.sale_correction_cash_custody(uuid,uuid,uuid)'::regprocedure,
+ 'private.sale_correction_stock_overlap(uuid,uuid,text,uuid,uuid,numeric)'::regprocedure,
+ 'private.guard_sale_amendment_overlap_claim()'::regprocedure,
+ 'private.guard_sale_amendment_effect_movement()'::regprocedure,
+ 'public.correct_sale(jsonb)'::regprocedure,
+ 'private.assert_sale_correction_integrity(uuid,uuid)'::regprocedure,
+ 'private.check_sale_correction_integrity()'::regprocedure,
+ 'public.sale_effective_line_rows()'::regprocedure,
+ 'private.read_sale_tender_view()'::regprocedure,
+ 'private.assert_sprint13c_capabilities()'::regprocedure,
+ 'private.assert_amendment_event_13c(uuid,uuid)'::regprocedure
+ ,'public.owner_sales_summary_sprint12(uuid,text)'::regprocedure
+ ,'public.owner_cash_summary_sprint12(uuid)'::regprocedure
+]::oid[])), sprint13_1(oid) as (select unnest(array[
+ 'private.append_evidence_state_transition()'::regprocedure,
+ 'private.assert_closing_regime_capabilities_sprint13pre_evidence()'::regprocedure,
+ 'private.assert_evidence_capabilities()'::regprocedure,
+ 'private.eligible_evidence_for_operation(uuid,uuid,text,integer)'::regprocedure,
+ 'private.evidence_binding_valid(uuid)'::regprocedure,
+ 'private.evidence_object_identity_valid(uuid)'::regprocedure,
+ 'private.evidence_read_allowed(text,text)'::regprocedure,
+ 'private.evidence_upload_allowed(text,text)'::regprocedure,
+ 'private.guard_evidence_access_audit_write()'::regprocedure,
+ 'private.guard_evidence_record_write()'::regprocedure,
+ 'private.guard_evidence_review_write()'::regprocedure,
+ 'private.lock_evidence_source(uuid)'::regprocedure,
+ 'private.reject_evidence_immutable_mutation()'::regprocedure,
+ 'private.resolve_evidence_subject(text,uuid)'::regprocedure,
+ 'public.create_evidence_upload_intent(uuid,text,uuid)'::regprocedure,
+ 'public.evidence_cleanup_candidates(integer)'::regprocedure,
+ 'public.evidence_finalize_context(uuid,uuid)'::regprocedure,
+ 'public.evidence_retrieval_handle(uuid)'::regprocedure,
+ 'public.finalize_evidence(uuid,uuid,uuid,uuid,text,text,text,bigint,text,text,bytea,text)'::regprocedure,
+ 'public.review_evidence(uuid,text,text)'::regprocedure,
+ 'public.revoke_evidence(uuid,text)'::regprocedure
+]::oid[])), sprint13_2a(oid) as (select unnest(array[
+ 'private.assert_closing_regime_capabilities_sprint132a_pre()'::regprocedure,
+ 'private.assert_sprint13_2a_capabilities()'::regprocedure
+]::oid[])), sprint13_2b(oid) as (select unnest(array[
+ 'private.assert_sprint13_2b_capabilities()'::regprocedure,
+ 'private.assert_refund_consumer_registry()'::regprocedure,
+ 'private.refund_catalog_consumer_discovery()'::regprocedure,
+ 'private.assert_refund_plan(uuid,uuid)'::regprocedure,
+ 'private.assert_sale_refund_integrity(uuid,uuid,text)'::regprocedure,
+ 'private.check_sale_refund_commit()'::regprocedure,
+ 'private.guard_refund_financial_child()'::regprocedure,
+ 'private.sale_refund_complete(uuid,uuid,uuid,text)'::regprocedure,
+ 'public.refund_execution_tasks(uuid)'::regprocedure,
+ 'public.sale_refund_finalize(jsonb)'::regprocedure,
+ 'private.guard_refund_cash_session_close()'::regprocedure,
+ 'public.sale_refund_authorize(jsonb)'::regprocedure,
+ 'private.sale_refund_transition(uuid,uuid,uuid,text,text)'::regprocedure,
+ 'public.sale_refund_cancel(jsonb)'::regprocedure,
+ 'private.guard_refund_authorization_state()'::regprocedure,
+ 'private.guard_refund_plan_child()'::regprocedure,
+ 'private.guard_refund_attempt_write()'::regprocedure,
+ 'public.sale_refund_attempt_start(jsonb)'::regprocedure,
+ 'private.refund_phase_open(uuid,uuid,uuid)'::regprocedure,
+ 'private.guard_refund_authorization_insert()'::regprocedure,
+ 'public.sale_refund_attempt_report(jsonb)'::regprocedure,
+ 'private.guard_cash_refund_movement()'::regprocedure,
+ 'private.stock_count_line_decision_state(uuid,uuid,uuid)'::regprocedure,
+ 'private.guard_refund_transition_insert()'::regprocedure,
+ 'private.guard_refund_phase_write()'::regprocedure,
+ 'private.guard_refund_attempt_report_write()'::regprocedure,
+ 'private.reject_refund_phase_truncate()'::regprocedure
+]::oid[])), sprint13_3(oid) as (select unnest(array[
+ 'private.assert_sprint13_3_capabilities()'::regprocedure,
+ 'private.assert_sprint13_3_1_finite_timeout_contract()'::regprocedure,
+ 'private.assert_closing_regime_capabilities_pre_sprint133()'::regprocedure,
+ 'public.resolution_verify(jsonb)'::regprocedure,
+ 'public.resolution_acknowledge(jsonb)'::regprocedure,
+ 'public.resolution_withdraw(jsonb)'::regprocedure,
+ 'public.recovery_claim_submit(jsonb)'::regprocedure,
+ 'public.owner_resolution_subject(uuid,text,uuid)'::regprocedure,
+ 'public.owner_local_recovery_claims_page(uuid,integer,jsonb)'::regprocedure,
+ 'public.worker_resolution_observations(uuid,uuid,uuid[])'::regprocedure
 ]::oid[])), expected(signature) as (
  select signature from baseline
  union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
@@ -462,6 +589,20 @@ with baseline(signature) as (values
  from sprint11_5 s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
  union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
  from sprint12_1 s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
+ union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
+ from sprint13_0a s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
+ union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
+ from sprint13_0b s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
+ union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
+ from sprint13_0c s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
+ union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
+ from sprint13_1 s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
+ union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
+ from sprint13_2a s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
+ union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
+ from sprint13_2b s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
+ union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
+ from sprint13_3 s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
 ), actual(signature) as (
  select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
  from pg_proc p join pg_namespace n on n.oid=p.pronamespace
@@ -470,12 +611,25 @@ with baseline(signature) as (values
 )
 select ok(not exists(select signature from expected except select signature from actual)
  and not exists(select signature from actual except select signature from expected),
- 'all public/private SECURITY DEFINER signatures equal frozen baseline UNION explicit Sprint 9 through Sprint 12.3 manifests');
+ 'all public/private SECURITY DEFINER signatures equal frozen baseline UNION explicit Sprint 9 through Sprint 13.3 manifests; missing='||
+ coalesce((select string_agg(signature,',') from (select signature from actual except select signature from expected) d),'none')||
+ '; stale='||coalesce((select string_agg(signature,',') from (select signature from expected except select signature from actual) d),'none'));
 
 with expected(oid,authenticated_exec) as (select x.oid,
- n.nspname='public' or (n.nspname='private' and p.proname like 'read_%' and p.proname<>'read_customer_directory')
+ (n.nspname='public' and p.proname not in ('owner_sales_summary_sprint12','owner_cash_summary_sprint12'))
+ or (n.nspname='private' and p.proname like 'read_%' and p.proname<>'read_customer_directory')
  from unnest(array[
- 'private.check_credit_allocation_commit()'::regprocedure,
+ 'private.check_credit_settlement_conservation()'::regprocedure,
+ 'private.scan_unclassified_credit_balance()'::regprocedure,
+ 'private.credit_catalog_consumer_signatures()'::regprocedure,
+ 'private.credit_catalog_consumer_discovery()'::regprocedure,
+ 'private.credit_obligation_ledger(uuid,uuid)'::regprocedure,
+ 'private.checked_credit_obligation_ledger(uuid,uuid)'::regprocedure,
+ 'private.assert_credit_ledger_row(boolean)'::regprocedure,
+ 'private.assert_customer_credit_ledger(uuid,uuid)'::regprocedure,
+ 'private.credit_decrement_events(uuid,uuid)'::regprocedure,
+ 'private.guard_credit_obligation_reduction()'::regprocedure,
+ 'private.reject_credit_reduction_truncate()'::regprocedure,
  'private.credit_delinquency_state(uuid,uuid,date)'::regprocedure,
  'private.credit_delinquency_state_now(uuid,uuid)'::regprocedure,
  'private.credit_position_current(uuid,uuid)'::regprocedure,
@@ -542,14 +696,51 @@ with expected(oid,authenticated_exec) as (select x.oid,
  ,'private.owner_current_stock_reconciliation(uuid)'::regprocedure
  ,'private.owner_operation_effect_risk(uuid,uuid,text)'::regprocedure
  ,'private.owner_stock_level_opened_at(uuid,uuid,text,numeric,numeric,timestamp with time zone,timestamp with time zone)'::regprocedure
+ ,'private.guard_sale_amendment_write()'::regprocedure
+ ,'private.guard_sale_amendment_child_write()'::regprocedure
+ ,'private.sale_amendment_revision(uuid,uuid)'::regprocedure
+ ,'private.effective_sale_tenders(uuid,uuid)'::regprocedure
+ ,'private.effective_sale_lines(uuid,uuid)'::regprocedure
+ ,'private.assert_amendment_event(uuid,uuid)'::regprocedure
+ ,'private.check_amendment_event_commit()'::regprocedure
+ ,'private.assert_amendment_ledger_semantics()'::regprocedure
+ ,'private.assert_closing_regime_capabilities_sprint13a()'::regprocedure
+ ,'private.assert_closing_regime_capabilities()'::regprocedure
+ ,'private.assert_closing_regime_capabilities_sprint132a_pre()'::regprocedure
+ ,'private.assert_sprint13_2a_capabilities()'::regprocedure
+ ,'private.assert_closing_regime_capabilities_sprint13pre()'::regprocedure
+ ,'private.assert_closing_regime_capabilities_sprint13b()'::regprocedure
+ ,'private.sale_correction_cash_custody(uuid,uuid,uuid)'::regprocedure
+ ,'private.sale_correction_stock_overlap(uuid,uuid,text,uuid,uuid,numeric)'::regprocedure
+ ,'private.guard_sale_amendment_overlap_claim()'::regprocedure
+ ,'private.guard_sale_amendment_effect_movement()'::regprocedure
+ ,'public.correct_sale(jsonb)'::regprocedure
+ ,'private.assert_sale_correction_integrity(uuid,uuid)'::regprocedure
+ ,'private.check_sale_correction_integrity()'::regprocedure
+ ,'public.sale_effective_line_rows()'::regprocedure
+ ,'private.read_sale_tender_view()'::regprocedure
+ ,'private.assert_sprint13c_capabilities()'::regprocedure
+ ,'public.owner_sales_summary_sprint12(uuid,text)'::regprocedure
+ ,'public.owner_cash_summary_sprint12(uuid)'::regprocedure
  ]::oid[]) x(oid) join pg_proc p on p.oid=x.oid join pg_namespace n on n.oid=p.pronamespace)
 select ok(not exists(select 1 from expected e join pg_proc p on p.oid=e.oid
  where not p.prosecdef or not (p.proconfig @> array['search_path=""'])
   or has_function_privilege('anon',p.oid,'EXECUTE')
-  or has_function_privilege('service_role',p.oid,'EXECUTE')
+  or has_function_privilege('service_role',p.oid,'EXECUTE') <>
+    (p.oid=any(array['private.read_sale_tender_view()'::regprocedure,
+      'public.sale_effective_line_rows()'::regprocedure,
+      'private.assert_closing_regime_capabilities()'::regprocedure]::oid[]))
   or has_function_privilege('authenticated',p.oid,'EXECUTE')<>e.authenticated_exec
   or exists(select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a where a.grantee=0 and a.privilege_type='EXECUTE')),
- 'explicit SECURITY DEFINER manifest pins search_path, PUBLIC, anon, authenticated and service_role ACLs');
+ 'explicit SECURITY DEFINER manifest pins search_path, PUBLIC, anon, authenticated and service_role ACLs; violations='||
+ coalesce((select string_agg(p.proname||'('||oidvectortypes(p.proargtypes)||')',',') from expected e join pg_proc p on p.oid=e.oid
+  where not p.prosecdef or not (p.proconfig @> array['search_path=""'])
+   or has_function_privilege('anon',p.oid,'EXECUTE')
+   or has_function_privilege('service_role',p.oid,'EXECUTE') <>
+      (p.oid=any(array['private.read_sale_tender_view()'::regprocedure,'public.sale_effective_line_rows()'::regprocedure,
+        'private.assert_closing_regime_capabilities()'::regprocedure]::oid[]))
+   or has_function_privilege('authenticated',p.oid,'EXECUTE')<>e.authenticated_exec
+   or exists(select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a where a.grantee=0 and a.privilege_type='EXECUTE')),'none'));
 
 select ok((select prosecdef and proconfig @> array['search_path=""']
   and not has_function_privilege('anon',oid,'EXECUTE')

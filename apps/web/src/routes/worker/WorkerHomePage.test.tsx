@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WorkerHomeData } from './worker-home-data';
 import WorkerHomePage from './WorkerHomePage';
+import { savedItemStatusForTest } from '../../test/support/saved-item-status';
 
 const mocks = vi.hoisted(() => ({
   startupState: 'ONLINE_READY',
@@ -93,6 +94,7 @@ function operationalData(overrides: Partial<WorkerHomeData> = {}): WorkerHomeDat
     stock: { available: true, tracked: 2, outOfStock: 1 },
     work: inspection,
     savedItems: [],
+    savedItemStatuses: [],
     ...overrides,
   } as WorkerHomeData;
 }
@@ -149,22 +151,43 @@ describe('Worker operational Home', () => {
     );
   });
 
+  // Sprint 13.4 §6.1 replaces the one-line state text with the §8.3.3 chip and status sentence;
+  // the list stays minimal and plain-language, and each row now links to its detail screen.
   it('shows a minimal plain-language list of the current Worker saved items', async () => {
-    mocks.homeData = operationalData({
-      savedItems: [
-        {
-          createdAt: '2026-10-14T08:00:00.000Z',
-          type: 'Sale',
-          totalCents: '1200',
-          state: 'Saved. Waiting to send.',
-        },
-      ],
-    });
+    const item = savedItemStatusForTest();
+    mocks.homeData = operationalData({ savedItemStatuses: [item] });
     renderWorkerHome();
     expect(await screen.findByRole('heading', { name: 'Your saved items' })).toBeInTheDocument();
     expect(await screen.findByText('Sale')).toBeInTheDocument();
     expect(screen.getByText('R12.00')).toBeInTheDocument();
-    expect(screen.getByText('Saved. Waiting to send.')).toBeInTheDocument();
+    expect(screen.getByText('Saved on this tablet')).toBeInTheDocument();
+    expect(screen.getByText('Waiting to send. Do not enter it again.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Sale, Saved on this tablet' })).toHaveAttribute(
+      'href',
+      `/worker/saved/${item.operationId}`,
+    );
+  });
+
+  it('§6.4 the attention card counts persistent faults and links to the first such item', async () => {
+    const faulted = savedItemStatusForTest({
+      operationId: '40000000-0000-4000-8000-0000000000f1',
+      deliveryState: 'DELIVERED',
+      businessOutcome: 'ACCEPTED',
+      headline: 'integrity_alarm',
+      claimConflict: true,
+    });
+    mocks.homeData = operationalData({
+      work: { ...inspection, recoveryOrAttentionCount: 1 },
+      savedItemStatuses: [savedItemStatusForTest(), faulted],
+    });
+    renderWorkerHome();
+    expect(
+      await screen.findByText('2 items need review. Do not enter them again.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'View items' })).toHaveAttribute(
+      'href',
+      `/worker/saved/${faulted.operationId}`,
+    );
   });
 
   it('maps ACTIVE to Shop open and enables the real sale flow after local data is ready', async () => {

@@ -1,0 +1,120 @@
+[1A[2K[2m[WebServer] [22m[2m$ tsc --noEmit -p tsconfig.json && vite build[22m
+
+[1A[2K[2m[WebServer] [22m[33m
+[2m[WebServer] [22m(!) Some chunks are larger than 500 kB after minification. Consider:
+[2m[WebServer] [22m- Using dynamic import() to code-split the application
+[2m[WebServer] [22m- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+[2m[WebServer] [22m- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+
+[1A[2K[2m[WebServer] [22m[2m$ vite preview --host 127.0.0.1 --port 4173[22m
+
+
+Running 62 tests using 4 workers
+
+[1A[2K[1/62] [desktop-chromium] › tests/e2e/shell.spec.ts:3:1 › configured browser build protects owner and worker routes before authentication
+[1A[2K[2/62] [desktop-chromium] › tests/e2e/worker-home.spec.ts:29:1 › Worker Home shows operational status and preserves queued work when sign-out is cancelled
+[1A[2K[3/62] [desktop-chromium] › tests/e2e/worker-sale.spec.ts:274:1 › Worker records an eligible offline cash sale and starts a clean next sale
+[1A[2K[4/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:282:1 › Owner dashboard uses responsive navigation and keeps direct Sales windows addressable
+[1A[2K[5/62] [desktop-chromium] › tests/e2e/worker-sale.spec.ts:316:1 › Worker verifies the customer and records one online full-credit sale
+[1A[2K[6/62] [desktop-chromium] › tests/e2e/worker-sale.spec.ts:345:1 › Worker records mixed cash and credit using exact cents and cash-only change
+[1A[2K[7/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:435:1 › desktop Attention selects a loaded row into an accessible detail pane without changing order
+[1A[2K[8/62] [desktop-chromium] › tests/e2e/worker-sale.spec.ts:373:1 › credit customer, position, split, and confirmation remain usable in portrait and landscape
+[1A[2K[9/62] [desktop-chromium] › tests/e2e/worker-home.spec.ts:67:1 › Worker navigation moves to a bottom bar in portrait and a side rail in landscape
+[1A[2K[10/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:464:1 › Home keeps successful module facts and separate Owner reads visible during partial failure
+[1A[2K[11/62] [desktop-chromium] › tests/e2e/worker-home.spec.ts:82:1 › expired Worker session reaches sign-in without deleting saved work
+[1A[2K[12/62] [desktop-chromium] › tests/e2e/worker-home.spec.ts:99:1 › saved items remain readable after reload without restoring offline creation authority
+[1A[2K[13/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:511:1 › Home keeps canonical Cash, Sales, and Stock secondary facts visible
+[1A[2K[14/62] [desktop-chromium] › tests/e2e/worker-home.spec.ts:125:1 › offline sign-out warns that a connection is required before another sign-in
+[1A[2K[15/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:596:1 › Home Attention headline uses the same canonical page as its preview
+[1A[2K[16/62] [desktop-chromium] › tests/e2e/worker-sale.spec.ts:436:1 › credit ineligibility remains readable in landscape
+[1A[2K[17/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:623:1 › Attention nav badge reports unavailable instead of zero when its canonical read fails
+[1A[2K[18/62] [desktop-chromium] › tests/e2e/worker-home.spec.ts:140:1 › visible Worker runtime advances its clock high-water on the five-minute heartbeat
+[1A[2K[19/62] [desktop-chromium] › tests/e2e/worker-sale.spec.ts:457:1 › a terminal credit review releases the active pointer for a new sale
+[1A[2K[20/62] [desktop-chromium] › tests/e2e/worker-sale.spec.ts:500:1 › Resolve preserves a reloaded unknown operation that remains the primary claim
+[1A[2K[21/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:647:1 › Attention badge becomes unavailable after a failed refetch while cached preview remains
+[1A[2K[22/62] [desktop-chromium] › tests/e2e/worker-sale.spec.ts:686:1 › card decline creates no sale and explicit terminal approval saves one offline card sale
+[1A[2K[23/62] [desktop-chromium] › tests/e2e/worker-sale.spec.ts:734:1 › product browsing and cart stay usable in tablet portrait and landscape
+[1A[2K[24/62] [desktop-chromium] › tests/e2e/worker-sale.spec.ts:761:1 › a rapid cash confirmation creates exactly one durable sale operation
+[1A[2K[25/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:698:1 › phone Attention badge shows the canonical count with an accessible singular label
+[1A[2K[26/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:720:1 › Home labels Today Sales separately from Last 7 trading sessions
+[1A[2K[27/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:772:1 › Sales non-available statuses never present zero-like payload fields as facts
+[1A[2K[28/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:819:1 › an older Home response completing after a newer one cannot replace the displayed facts
+[1A[2K[29/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:853:1 › Home request failure is local while independent Attention, freshness, and Activity reads stay usable
+[1A[2K[30/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:870:1 › strict Home contract failure stays local while Attention, freshness, and Activity still render
+[1A[2K[31/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:1022:3 › Cash established basis shows canonical expected amount
+[1A[2K[32/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:1022:3 › Cash no opening basis stays unknown instead of zero
+[1A[2K[33/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:1022:3 › Cash unknown expected amount is explicit
+[1A[2K[34/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:1022:3 › Cash active session without a count is not closing
+[1A[2K[35/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:1022:3 › Cash closing session without a count is explicit
+[1A[2K[36/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:1022:3 › Cash zero variance matches the established expected amount
+[1A[2K[37/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:1022:3 › Cash negative variance is short
+[1A[2K[38/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:1022:3 › Cash positive variance is over
+[1A[2K[39/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:1022:3 › Cash reviewed disposition is human readable
+[1A[2K[40/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:1022:3 › Cash reopened disposition is human readable
+[1A[2K[41/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:1022:3 › Cash not applicable count is explicit
+[1A[2K[42/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:1022:3 › Cash possible unsynced and estimated bank copy stays hedged
+[1A[2K[43/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:1069:1 › Home labels a NOT_APPLICABLE cash review as not applicable
+[1A[2K[44/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:1095:1 › Attention appends canonical pages, deduplicates defensively, and preserves server order
+[1A[2K[45/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:1129:1 › cash review uses historical evidence and resets appended Attention after canonical success
+[1A[2K[46/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:1275:1 › historical A4 keeps its stored money when current Cash values are also available
+[1A[2K[47/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:1375:3 › failed definitive rejection keeps A4 in appended Attention state
+[1A[2K[48/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:1375:3 › failed unknown transport result keeps A4 in appended Attention state
+[1A[2K[49/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:1468:3 › authoritative stale cash rejection preserves appended Attention until canonical page still includes the item
+[1A[2K[50/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:1468:3 › authoritative stale cash rejection preserves appended Attention until canonical page removes the item
+[1A[2K[51/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:1614:1 › paged Attention keeps its snapshot and offers Updates available after a newer first page arrives
+[1A[2K[52/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:1640:1 › Attention changed totals refuse the page append and offer refresh
+[1A[2K[53/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:1663:1 › Credit displays only bounded allowed summary fields and rejects hidden identity extras
+[1A[2K[54/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:1718:1 › Cash UNAVAILABLE renders a local error without a fabricated amount
+[1A[2K[55/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:1731:1 › Stock selling risk and inventory integrity remain distinct with inactive products present
+[1A[2K[56/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:1774:1 › Credit strict contract rejection does not expose forbidden identity fields
+[1A[2K[57/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:1811:1 › 768px tablet keeps bottom navigation and inline Attention disclosure without overflow
+[1A[2K[58/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:1852:1 › Owner pages reflow at effective 200% zoom width without clipping primary controls
+[1A[2K[59/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:1896:1 › Owner Home, Cash, Credit, and Attention values remain in memory instead of browser storage
+[1A[2K[60/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:1981:1 › Owner content is concealed after an Owner-to-Worker identity change
+[1A[2K[61/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:2038:1 › same-shop Owner account switch cannot reuse prior-generation Credit or Cash data
+[1A[2K[62/62] [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:2099:1 › real local Supabase Owner Home smoke uses real authentication, membership, and canonical RPCs
+[1A[2K[desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:2099:1 › real local Supabase Owner Home smoke uses real authentication, membership, and canonical RPCs
+Stopped services: [supabase_imgproxy_remote-shop-control-system supabase_edge_runtime_remote-shop-control-system supabase_pooler_remote-shop-control-system]
+
+[1A[2K  1) [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:2099:1 › real local Supabase Owner Home smoke uses real authentication, membership, and canonical RPCs 
+
+    [31mTest timeout of 30000ms exceeded.[39m
+
+    Error: page.waitForResponse: Test timeout of 30000ms exceeded.
+
+      2144 |   expect(membership.status).toBe(201);
+      2145 |
+    > 2146 |   const homeResponse = page.waitForResponse(
+           |                             ^
+      2147 |     (response) =>
+      2148 |       response.url().includes('/rest/v1/rpc/owner_home_summary') &&
+      2149 |       response.request().method() === 'POST',
+        at /Users/siyazingcaqithi/Documents/remote-shop-control-system/tests/e2e/owner-dashboard.spec.ts:2146:29
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m([22m[2m)[22m failed
+
+    Locator: getByRole('heading', { name: 'Shop overview' })
+    Expected: visible
+    Error: element(s) not found
+
+    Call log:
+    [2m  - Expect "toBeVisible" with timeout 60000ms[22m
+    [2m  - waiting for getByRole('heading', { name: 'Shop overview' })[22m
+
+
+      2153 |   await page.getByLabel('Password').fill(password);
+      2154 |   await page.getByRole('button', { name: 'Sign in' }).click();
+    > 2155 |   await expect(page.getByRole('heading', { name: 'Shop overview' })).toBeVisible({
+           |                                                                      ^
+      2156 |     timeout: 60_000,
+      2157 |   });
+      2158 |   const response = await homeResponse;
+        at /Users/siyazingcaqithi/Documents/remote-shop-control-system/tests/e2e/owner-dashboard.spec.ts:2155:70
+
+    Error Context: ../../../../tmp/avyl-playwright-results/owner-dashboard-real-local-787b0-mbership-and-canonical-RPCs-desktop-chromium/error-context.md
+
+
+[1A[2K  1 failed
+    [desktop-chromium] › tests/e2e/owner-dashboard.spec.ts:2099:1 › real local Supabase Owner Home smoke uses real authentication, membership, and canonical RPCs 
+  2 skipped
+  59 passed (1.3m)

@@ -15,7 +15,7 @@ language plpgsql security definer set search_path = '' as $function$
 declare source text; old_entry text:='(''cash_counts'',''count_regime'',''CK3''),'; changed text;
   detail text; enable_refused boolean:=false; activation_refused boolean:=false;
 begin
-  source:=pg_catalog.pg_get_functiondef('private.assert_required_check_semantics()'::regprocedure);
+  source:=pg_catalog.pg_get_functiondef('private.assert_required_check_semantics_sprint12()'::regprocedure);
   if pg_catalog.strpos(source,old_entry)=0 then raise exception 'test_manifest_entry_not_found'; end if;
   changed:=pg_catalog.replace(source,old_entry,'');
   execute changed;

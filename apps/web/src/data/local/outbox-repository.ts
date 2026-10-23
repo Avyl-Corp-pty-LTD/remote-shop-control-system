@@ -312,6 +312,13 @@ export function isRecognizableTypedOutbox(value: unknown): value is OutboxRecord
     'lastTransportMessageCode',
     'createdAt',
     'observedPhysicalDomains',
+    'resolutionObservations',
+    'resolutionObservationFaults',
+    'resolutionObservation',
+    'resolutionObservationFault',
+    'claimRegisteredId',
+    // Sprint 13.4 F-13 (coordinated window, design §11.5): a refused conflicting claim id.
+    'claimConflictId',
   ]);
   if (Object.keys(row).some((field) => !allowedFields.has(field))) return false;
   // Dexie v15 migrates every pre-capture row to explicit null. Missing is therefore

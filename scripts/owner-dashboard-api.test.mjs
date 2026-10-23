@@ -83,10 +83,18 @@ assert.match(
 const cashFunction = sql(
   "select pg_get_functiondef('public.owner_cash_summary(uuid)'::regprocedure)",
 );
+const priorCashFunction = sql(
+  "select pg_get_functiondef('public.owner_cash_summary_sprint12(uuid)'::regprocedure)",
+);
+assert.match(
+  priorCashFunction,
+  /o\.state='awaiting_dependencies'[\s\S]*?private\.owner_possible_unsynced\(p_shop_id\)\) then 'INCOMPLETE'/iu,
+  'the preserved cash summary keeps its frozen awaiting-operation quality rule',
+);
 assert.match(
   cashFunction,
-  /o\.state='awaiting_dependencies'[\s\S]*?private\.owner_possible_unsynced\(p_shop_id\)\) then 'INCOMPLETE'/iu,
-  'awaiting Cash operations use the frozen incomplete quality state',
+  /result:=public\.owner_cash_summary_sprint12\(p_shop_id\)[\s\S]*?o\.operation_type='sale\.correct'[\s\S]*?o\.state in \('awaiting_dependencies','needs_attention'\)[\s\S]*?correction_unresolved>0[\s\S]*?INCOMPLETE/iu,
+  'correction-aware cash summary composes the frozen rule with unresolved correction operations',
 );
 const stockFunction = sql(
   "select pg_get_functiondef('public.owner_stock_summary(uuid)'::regprocedure)",
@@ -323,28 +331,7 @@ for (const [index, productId] of tiedThresholdProducts.entries()) {
   });
   assert.equal(made.response.status, 200, JSON.stringify(made.body));
 }
-for (let version = 1; version <= 650; version += 1) {
-  const changed = await request('/rest/v1/rpc/set_product_low_stock_threshold', {
-    token: owner.token,
-    method: 'POST',
-    body: { p_shop_id: shop, p_product_id: productIds[0], p_threshold: String(version) },
-  });
-  assert.equal(
-    changed.response.status,
-    200,
-    `activity fixture threshold ${version}: ${JSON.stringify(changed.body)}`,
-  );
-}
 const tiedAt = '2026-10-15T12:00:00Z';
-sql(`begin;
-  ${tiedThresholdProducts
-    .map(
-      (productId) => `select set_config('avyl.threshold_write','${shop}:${productId}',true);
-        insert into public.product_stock_threshold_history(shop_id,product_id,version,low_stock_threshold,effective_at,changed_by)
-        values('${shop}','${productId}',1,1,'${tiedAt}','${owner.id}');`,
-    )
-    .join('\n')}
-  commit;`);
 const inactiveProductId = productIds[1];
 const deactivatedProduct = await request('/rest/v1/rpc/set_product_active', {
   token: owner.token,
@@ -1085,19 +1072,24 @@ assert.ok(
   ),
   'more than 100 synthetic current-state subjects paginate without omissions',
 );
-await Promise.all(
-  syntheticDeviceIds.map((deviceId) =>
-    workerLifecycle('worker_sync_check_in', {
-      p_shop_id: shop,
-      p_device_id: deviceId,
-      p_pass_seq: 1,
-      p_check_in_id: randomUUID(),
-      p_app_version: 'owner-read-test',
-      p_pending_count: 0,
-      p_device_label: 'Synthetic checked-in device',
-    }),
-  ),
-);
+// Keep enough parallel check-ins to exercise independent-device writes while
+// avoiding a 100-request burst that saturates the disposable PostgreSQL WAL
+// path and makes unrelated requests hit the reviewed 8s statement timeout.
+for (let offset = 0; offset < syntheticDeviceIds.length; offset += 8) {
+  await Promise.all(
+    syntheticDeviceIds.slice(offset, offset + 8).map((deviceId) =>
+      workerLifecycle('worker_sync_check_in', {
+        p_shop_id: shop,
+        p_device_id: deviceId,
+        p_pass_seq: 1,
+        p_check_in_id: randomUUID(),
+        p_app_version: 'owner-read-test',
+        p_pending_count: 0,
+        p_device_label: 'Synthetic checked-in device',
+      }),
+    ),
+  );
+}
 const windows = await lifecycle('owner_session_windows', { p_shop_id: shop });
 assert.equal(windows.currentSession.state, 'ACTIVE');
 ownerSessionWindowsSchema.parse(windows);
@@ -1194,6 +1186,28 @@ assert.deepEqual(
   freshness.devices.map((device) => device.freshness).sort(),
 );
 
+// Activity pagination needs a corpus larger than six pages. Seed that read
+// fixture immediately before pagination, in one guarded local transaction.
+// This keeps the 653-row threshold history out of earlier Owner Attention
+// queries, which deliberately run under the finite authenticated timeout.
+sql(`begin;
+  select set_config('avyl.threshold_write','${shop}:${productIds[0]}',true);
+  insert into public.product_stock_threshold_history
+    (shop_id,product_id,version,low_stock_threshold,effective_at,changed_by)
+  select '${shop}'::uuid,'${productIds[0]}'::uuid,version,version::numeric,
+    '2026-10-16T12:00:00Z'::timestamptz + make_interval(secs => version),
+    '${owner.id}'::uuid
+  from generate_series(1,650) version;
+  commit;`);
+sql(`begin;
+  ${tiedThresholdProducts
+    .map(
+      (productId) => `select set_config('avyl.threshold_write','${shop}:${productId}',true);
+        insert into public.product_stock_threshold_history(shop_id,product_id,version,low_stock_threshold,effective_at,changed_by)
+        values('${shop}','${productId}',1,1,'${tiedAt}','${owner.id}');`,
+    )
+    .join('\n')}
+  commit;`);
 const cappedPage = await request('/rest/v1/rpc/owner_activity_page', {
   token: owner.token,
   method: 'POST',

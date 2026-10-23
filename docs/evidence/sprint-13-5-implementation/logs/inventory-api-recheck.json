@@ -1,0 +1,19 @@
+{
+  "name": "inventory-api-focused-regression",
+  "command": "RCSS_TEST_DB_SYSTEM_IDENTIFIER=7699717563723075621 node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs inventory-api",
+  "startedAtUTC": "2026-10-23T15:42:00Z",
+  "completedAtUTC": "2026-10-23T15:43:55Z",
+  "exitStatus": 0,
+  "stdoutPath": "docs/evidence/sprint-13-5-implementation/logs/inventory-api-recheck.stdout.log",
+  "stdoutSha256": "d148d935c99d6d5140d4823b9bc1ff781ee5965549c3d87f095d29a424b64b69",
+  "stderrPath": "docs/evidence/sprint-13-5-implementation/logs/inventory-api-recheck.stderr.log",
+  "stderrSha256": "01589ad72c086720a7a7e3194dc927dcc7e5ad62e86e6612b34ce53943c458ae",
+  "database": {
+    "projectId": "rcss-sprint133-replay-20261021",
+    "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+    "api": "http://127.0.0.1:54441",
+    "postgres": "127.0.0.1:54442/postgres",
+    "systemIdentifier": "7699717563723075621"
+  },
+  "result": "PASS; Sprint 11.4b API flow and Inventory API tests passed. The earlier unarchived attempt exited at a natural query-plan check; this guarded rerun passed without changing or weakening the assertion."
+}

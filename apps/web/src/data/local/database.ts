@@ -4,6 +4,7 @@ import { canonicalizeUuid } from '@avyl/sync';
 import type { OutboxRecord, OperationResultRecord, SnapshotRecord } from '@avyl/sync';
 import { AppUpdateRequiredError, mapLocalStorageError } from './storage-errors';
 import { publishCoordinationEvent } from '../../offline/browser-coordination';
+import type { ResolutionCommandAttemptRecord } from './resolution-journal';
 
 /** Conceptual local persistence only. No business ledger behavior is implemented here. */
 export interface LocalRecord {
@@ -264,6 +265,8 @@ export class ShopLocalDatabase extends Dexie {
   inventoryOperationAttempts!: Table<InventoryOperationAttemptRecord, [string, string, string]>;
   inventoryAttemptRecoveryIndex!: Table<InventoryAttemptRecoveryRecord, [string, string]>;
   stockCountDrafts!: Table<StockCountDraftRecord, string>;
+  /** Sprint 13.4 durable resolution command journal (design §11.2). */
+  resolutionCommandAttempts!: Table<ResolutionCommandAttemptRecord, [string, string, string]>;
 
   constructor(name = 'avyl-remote-shop-control') {
     super(name);
@@ -683,6 +686,12 @@ export class ShopLocalDatabase extends Dexie {
             if (row.authorityVerifiedAt === undefined) row.authorityVerifiedAt = null;
           });
       });
+    // Sprint 13.4: adds only the durable resolution command journal (design §11.2). Every v15 store
+    // is unchanged and no upgrade() rewrites existing rows; new outbox fields are introduced lazily.
+    this.version(16).stores({
+      resolutionCommandAttempts:
+        '[shopId+actorId+attemptId], [shopId+operationId], [shopId+deviceId+localSequence], [shopId+actorId+state], [shopId+actorId+subjectKey]',
+    });
     const immutableFields = new Set([
       'operationId',
       'actorMembershipId',
@@ -765,7 +774,7 @@ export class ShopLocalDatabase extends Dexie {
   }
 }
 
-export const LOCAL_DATABASE_VERSION = 15;
+export const LOCAL_DATABASE_VERSION = 16;
 export const localDatabase = new ShopLocalDatabase();
 
 /** Open the versioned local database without clearing or rewriting existing records. */

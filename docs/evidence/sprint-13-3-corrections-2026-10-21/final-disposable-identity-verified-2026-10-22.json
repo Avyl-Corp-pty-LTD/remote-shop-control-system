@@ -1,0 +1,37 @@
+{
+  "expected": {
+    "projectId": "rcss-sprint133-replay-20261021",
+    "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+    "apiUrl": "http://127.0.0.1:54441",
+    "dbHost": "127.0.0.1",
+    "dbPort": "54442",
+    "database": "postgres",
+    "systemIdentifier": "7699599891575754789",
+    "marker": "RCSS-DISPOSABLE:rcss-sprint133-replay-20261021:7699599891575754789"
+  },
+  "actual": {
+    "projectId": "rcss-sprint133-replay-20261021",
+    "configuredApiPort": "54441",
+    "configuredDbPort": "54442",
+    "configuredAnalyticsEnabled": false,
+    "apiContainer": {
+      "container": "supabase_kong_rcss-sprint133-replay-20261021",
+      "projectLabel": "rcss-sprint133-replay-20261021",
+      "workdirLabel": "/tmp/rcss-sprint133-replay-20261021-2",
+      "publishedHostPorts": [
+        "54441",
+        "54441"
+      ]
+    },
+    "dbContainer": {
+      "container": "supabase_db_rcss-sprint133-replay-20261021",
+      "projectLabel": "rcss-sprint133-replay-20261021",
+      "workdirLabel": "/tmp/rcss-sprint133-replay-20261021-2",
+      "publishedHostPorts": [
+        "54442",
+        "54442"
+      ]
+    },
+    "databaseIdentity": "postgres|7699599891575754789|17.11"
+  }
+}

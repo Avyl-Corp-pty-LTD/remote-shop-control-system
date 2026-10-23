@@ -111,6 +111,7 @@ describe('local database foundation', () => {
       'inventoryOperationAttempts',
       'inventoryAttemptRecoveryIndex',
       'stockCountDrafts',
+      'resolutionCommandAttempts',
     ]);
   });
 

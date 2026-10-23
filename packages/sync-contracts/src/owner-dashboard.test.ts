@@ -11,6 +11,18 @@ import {
   ownerCashVarianceSubjectSchema,
   ownerCashVarianceReviewStateSchema,
   ownerCashVarianceReviewCommandResultSchema,
+  ownerActivityPageSchema,
+  ownerAttentionPageEnvelopeSchema,
+  ownerAttentionPageSchema,
+  REFUND_ATTENTION_CHILD_REASON_CODES,
+  REFUND_ATTENTION_PARENT_REASON_CODES,
+  REFUND_ATTENTION_REASON_CODES,
+  attentionReasonCodeSchema,
+  ownerHomeSummaryEnvelopeSchema,
+  parseOwnerActivityItemsPage,
+  parseOwnerAttentionItem,
+  parseOwnerAttentionItemsPage,
+  refundExecutionTasksSchema,
 } from './owner-dashboard';
 
 const validAttention = {
@@ -109,6 +121,84 @@ describe('Sprint 12 attention contract', () => {
     expect(() =>
       attentionEnvelopeSchema.parse({ ...validAttention, attentionId: 'Cash Variance 1' }),
     ).toThrow();
+  });
+
+  it('accepts only the explicit Sprint 13.3 resolution child and reference kinds', () => {
+    const resolution = {
+      ...validAttention,
+      attentionId: 'operation:2b000000-0000-4000-8000-000000000009',
+      type: 'C1',
+      severity: 'CRITICAL',
+      effectRisk: 'UNKNOWN_EFFECT',
+      canonicalRef: { kind: 'operation', id: '2b000000-0000-4000-8000-000000000009' },
+      childReasons: [
+        {
+          reasonCode: 'owner_acknowledged',
+          canonicalRef: {
+            kind: 'operation_resolution',
+            id: '2b000000-0000-4000-8000-000000000010',
+          },
+          severity: 'WARNING',
+        },
+        {
+          reasonCode: 'device_claim_registered',
+          canonicalRef: {
+            kind: 'local_recovery_claim',
+            id: '2b000000-0000-4000-8000-000000000011',
+          },
+          severity: 'WARNING',
+        },
+      ],
+    };
+    expect(attentionEnvelopeSchema.parse(resolution)).toEqual(resolution);
+    expect(() =>
+      attentionEnvelopeSchema.parse({
+        ...resolution,
+        childReasons: [
+          {
+            reasonCode: 'owner_acknowledged',
+            canonicalRef: {
+              kind: 'sale_refund_attempt',
+              id: '2b000000-0000-4000-8000-000000000010',
+            },
+            severity: 'WARNING',
+          },
+        ],
+      }),
+    ).toThrow();
+  });
+
+  it('accepts resolution and claim provenance in the bounded activity feed', () => {
+    const activity = {
+      asOf: '2026-10-15T10:00:00.000Z',
+      status: 'AVAILABLE',
+      limit: 100,
+      hasMore: false,
+      nextCursor: null,
+      items: [
+        {
+          eventType: 'operation_resolution.verify',
+          actorRole: 'owner',
+          serverTime: '2026-10-15T09:00:00.000Z',
+          canonicalRef: {
+            kind: 'operation_resolution',
+            id: '2b000000-0000-4000-8000-000000000010',
+          },
+          summaryCode: 'operation_resolution_recorded',
+        },
+        {
+          eventType: 'local_recovery.claim_registered',
+          actorRole: 'worker',
+          serverTime: '2026-10-15T09:01:00.000Z',
+          canonicalRef: {
+            kind: 'local_recovery_claim',
+            id: '2b000000-0000-4000-8000-000000000011',
+          },
+          summaryCode: 'local_recovery_claim_registered',
+        },
+      ],
+    };
+    expect(ownerActivityPageSchema.parse(activity)).toEqual(activity);
   });
 });
 
@@ -245,6 +335,7 @@ describe('strict dashboard module contracts', () => {
       quality: 'UNKNOWN',
       sessionId: '2c000000-0000-4000-8000-000000000001',
       basisState: 'EXPECTED_UNKNOWN',
+      openRefundLifecycleItems: 2,
       expectedCents: null,
       countState: 'SUBMITTED',
       latestCount: {
@@ -266,6 +357,14 @@ describe('strict dashboard module contracts', () => {
           varianceCents: '-1',
         },
       ],
+      movementTotals: {
+        cashSalesCents: '0',
+        cashExpensesCents: '0',
+        depositsCents: '0',
+        repaymentsCents: '0',
+        cashCorrectionsNetCents: '0',
+        cashRefundsNetCents: '1200',
+      },
     } as const;
     expect(ownerCashSummarySchema.parse(cash)).toEqual(cash);
     expect(() => ownerCashSummarySchema.parse({ ...cash, expectedCents: 0 })).toThrow();
@@ -443,6 +542,12 @@ describe('strict dashboard module contracts', () => {
         bannedCustomers: 0,
       },
       attention: { status: 'UNAVAILABLE', actionableCount: null, hasMore: null },
+      refundLifecycle: {
+        unresolvedAttempts: 0,
+        executedNotCompleted: 0,
+        revokedAuthorizerUntouched: 0,
+        nearExpiry: 0,
+      },
       freshness: { status: 'AVAILABLE', quality: 'UNKNOWN', devices: [] },
     } as const;
     expect(ownerHomeSummarySchema.parse(home)).toEqual(home);
@@ -452,5 +557,363 @@ describe('strict dashboard module contracts', () => {
     expect(() =>
       ownerHomeSummarySchema.parse({ ...home, attention: { ...home.attention, count: 0 } }),
     ).toThrow();
+  });
+});
+
+describe('Sprint 13.4 Phase 0 F-1 refund contract alignment', () => {
+  const authorizationId = '2d000000-0000-4000-8000-000000000001';
+  const saleId = '2d000000-0000-4000-8000-000000000002';
+  const attemptId = '2d000000-0000-4000-8000-000000000003';
+  const sessionId = '2d000000-0000-4000-8000-000000000004';
+  // Shape exactly as 13.2B owner_attention_page emits it (…070000…:2473-2497).
+  const refundItem = (reasonCode: string, childReasons: unknown[] = []) => ({
+    attentionId: `refund:${authorizationId}`,
+    type: 'A1',
+    severity: 'ACTION_REQUIRED',
+    effectRisk: 'POSSIBLE_CASH_CUSTODY',
+    status: 'OPEN',
+    openedAt: '2026-10-22T08:00:00.123456+02:00',
+    canonicalRef: { kind: 'refund_authorization', id: authorizationId, saleId },
+    titleCode: 'A1',
+    params: { amountCents: '4500', reasonCode },
+    childReasons,
+    actionRoute: 'refund',
+    quality: 'NEEDS_ATTENTION',
+    sourceLatestAt: '2026-10-22T08:05:00.000000+02:00',
+  });
+  const attemptChild = (outcome: 'unresolved' | 'executed') => ({
+    reasonCode: `refund_attempt_${outcome}`,
+    canonicalRef: { kind: 'refund_attempt', id: attemptId, sessionId },
+    severity: 'ACTION_REQUIRED',
+  });
+  const page = (items: unknown[]) => ({
+    asOf: '2026-10-22T08:06:00.000Z',
+    status: 'AVAILABLE',
+    items,
+    count: items.length,
+    totals: {
+      openParents: items.length,
+      critical: 0,
+      actionRequired: items.length,
+      warning: 0,
+      informational: 0,
+      actionable: items.length,
+      categories: {
+        cashIntegrity: 0,
+        stockIntegrity: 0,
+        unresolvedOperations: items.length,
+        credit: 0,
+        stockLevel: 0,
+        freshness: 0,
+      },
+      effectRisk: {
+        NO_EXTERNAL_EFFECT: 0,
+        POSSIBLE_CASH_CUSTODY: items.length,
+        POSSIBLE_EXTERNAL_PAYMENT: 0,
+        POSSIBLE_PHYSICAL_GOODS: 0,
+        POSSIBLE_COMBINED: 0,
+        UNKNOWN_EFFECT: 0,
+      },
+    },
+    hasMore: false,
+    nextCursor: null,
+  });
+
+  it('accepts every emitted refund Attention item in the live strict page parser', () => {
+    const items = [
+      refundItem('refund_attempt_unresolved', [attemptChild('unresolved')]),
+      refundItem('refund_financial_finalization_pending', [attemptChild('executed')]),
+      refundItem('refund_authorizer_revoked'),
+    ];
+    for (const item of items) expect(attentionEnvelopeSchema.safeParse(item).success).toBe(true);
+    // One refund item no longer makes the whole Attention page unavailable (F-1).
+    const parsed = ownerAttentionPageSchema.parse(page([validAttention, ...items]));
+    expect(parsed.items.map((item) => item.canonicalRef.kind)).toEqual([
+      'cash_count',
+      'refund_authorization',
+      'refund_authorization',
+      'refund_authorization',
+    ]);
+    expect(parsed.items[1]?.canonicalRef.saleId).toBe(saleId);
+    expect(parsed.items[1]?.actionRoute).toBe('refund');
+  });
+
+  it('accepts the emitted refund reasons plus the attempt-outcome CHECK expansion, nothing else', () => {
+    const refundCodes = attentionReasonCodeSchema.options.filter((code) =>
+      code.startsWith('refund_'),
+    );
+    expect([...refundCodes].sort()).toEqual([...REFUND_ATTENTION_REASON_CODES].sort());
+    expect([...REFUND_ATTENTION_REASON_CODES].sort()).toEqual(
+      [
+        ...new Set([
+          ...REFUND_ATTENTION_PARENT_REASON_CODES,
+          ...REFUND_ATTENTION_CHILD_REASON_CODES,
+          'refund_attempt_not_executed',
+        ]),
+      ].sort(),
+    );
+    // The shared schema accepts the CHECK-domain value DRIFT-T2 discovers; an invented value is still refused.
+    const withChild = (reasonCode: string) =>
+      refundItem('refund_attempt_unresolved', [{ ...attemptChild('executed'), reasonCode }]);
+    expect(
+      attentionEnvelopeSchema.safeParse(withChild('refund_attempt_not_executed')).success,
+    ).toBe(true);
+    expect(attentionEnvelopeSchema.safeParse(withChild('refund_attempt_reversed')).success).toBe(
+      false,
+    );
+  });
+
+  it('keeps unknown values strict in the live parser and visible to the per-item boundary', () => {
+    const unknownRoute = { ...refundItem('refund_authorizer_revoked'), actionRoute: 'refund_v2' };
+    const unknownKind = {
+      ...refundItem('refund_authorizer_revoked'),
+      canonicalRef: { kind: 'refund_ledger', id: authorizationId },
+    };
+    const unknownField = { ...refundItem('refund_authorizer_revoked'), payoutConfirmed: true };
+    for (const item of [unknownRoute, unknownKind, unknownField])
+      expect(attentionEnvelopeSchema.safeParse(item).success).toBe(false);
+    expect(ownerAttentionPageSchema.safeParse(page([unknownRoute])).success).toBe(false);
+    const envelope = ownerAttentionPageEnvelopeSchema.parse(
+      page([unknownRoute, refundItem('refund_authorizer_revoked')]),
+    );
+    expect(envelope.items).toHaveLength(2);
+    expect(envelope.totals.openParents).toBe(2);
+    expect(
+      ownerAttentionPageEnvelopeSchema.safeParse({ ...page([]), totals: { openParents: 0 } })
+        .success,
+    ).toBe(false);
+  });
+
+  it('accepts refund Activity events with the refund_authorization reference', () => {
+    const activity = {
+      asOf: '2026-10-22T08:06:00.000Z',
+      status: 'AVAILABLE',
+      items: [
+        ['sale.refund.authorized', 'owner', 'refund_state_changed'],
+        ['sale.refund.attempt_started', 'worker', 'refund_attempt_started'],
+        ['sale.refund.attempt_reported', 'worker', 'refund_attempt_uncertain'],
+      ].map(([eventType, actorRole, summaryCode]) => ({
+        eventType,
+        actorRole,
+        serverTime: '2026-10-22T08:00:00.000Z',
+        canonicalRef: { kind: 'refund_authorization', id: authorizationId },
+        summaryCode,
+      })),
+      limit: 50,
+      hasMore: false,
+      nextCursor: null,
+    };
+    expect(ownerActivityPageSchema.parse(activity).items).toHaveLength(3);
+    expect(
+      ownerActivityPageSchema.safeParse({
+        ...activity,
+        items: [{ ...activity.items[0], canonicalRef: { kind: 'refund_attempt', id: attemptId } }],
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe('DRIFT-T3 fail-visible item parsing and refund readers (design §12.1)', () => {
+  const authorizationId = '2e000000-0000-4000-8000-000000000001';
+  const refund = {
+    attentionId: `refund:${authorizationId}`,
+    type: 'A1',
+    severity: 'ACTION_REQUIRED',
+    effectRisk: 'POSSIBLE_COMBINED',
+    status: 'OPEN',
+    openedAt: '2026-10-22T08:00:00.000Z',
+    canonicalRef: {
+      kind: 'refund_authorization',
+      id: authorizationId,
+      saleId: '2e000000-0000-4000-8000-000000000002',
+    },
+    titleCode: 'A1',
+    params: { amountCents: '100', reasonCode: 'refund_authorizer_revoked' },
+    childReasons: [],
+    actionRoute: 'refund',
+    quality: 'NEEDS_ATTENTION',
+    sourceLatestAt: null,
+  };
+  const page = (items: unknown[]) => ({
+    asOf: '2026-10-22T08:06:00.000Z',
+    status: 'AVAILABLE',
+    items,
+    count: items.length,
+    totals: {
+      openParents: 5,
+      critical: 0,
+      actionRequired: 5,
+      warning: 0,
+      informational: 0,
+      actionable: 5,
+      categories: {
+        cashIntegrity: 0,
+        stockIntegrity: 0,
+        unresolvedOperations: 5,
+        credit: 0,
+        stockLevel: 0,
+        freshness: 0,
+      },
+      effectRisk: {
+        NO_EXTERNAL_EFFECT: 0,
+        POSSIBLE_CASH_CUSTODY: 0,
+        POSSIBLE_EXTERNAL_PAYMENT: 0,
+        POSSIBLE_PHYSICAL_GOODS: 0,
+        POSSIBLE_COMBINED: 5,
+        UNKNOWN_EFFECT: 0,
+      },
+    },
+    hasMore: true,
+    nextCursor: null,
+  });
+
+  it('keeps representative refund items strict and routes unknown values to visible fallbacks', () => {
+    expect(parseOwnerAttentionItem(refund)).toMatchObject({
+      kind: 'envelope',
+      attentionId: refund.attentionId,
+    });
+    expect(parseOwnerAttentionItem({ ...refund, actionRoute: 'refund_v2' })).toEqual({
+      kind: 'unrecognised',
+      attentionId: refund.attentionId,
+      severity: 'ACTION_REQUIRED',
+      openedAt: refund.openedAt,
+    });
+    expect(parseOwnerAttentionItem({ ...refund, attentionId: 'Not An Id' })).toEqual({
+      kind: 'placeholder',
+      attentionId: null,
+      severity: 'UNKNOWN',
+      openedAt: null,
+    });
+    expect(parseOwnerAttentionItem(null).kind).toBe('placeholder');
+  });
+
+  it('never drops an item and never recomputes totals from parsed items', () => {
+    const parsed = parseOwnerAttentionItemsPage(
+      page([
+        refund,
+        { ...refund, attentionId: 'refund:future', actionRoute: 'other' },
+        42,
+        validAttention,
+      ]),
+    );
+    expect(parsed.items.map((item) => item.kind)).toEqual([
+      'envelope',
+      'unrecognised',
+      'placeholder',
+      'envelope',
+    ]);
+    expect(parsed.totals.openParents).toBe(5);
+    expect(parsed.hasMore).toBe(true);
+    // Page metadata and totals stay strict.
+    expect(() =>
+      parseOwnerAttentionItemsPage({ ...page([refund]), totals: { openParents: 1 } }),
+    ).toThrow();
+    expect(() => parseOwnerAttentionItemsPage({ ...page([refund]), surprise: 1 })).toThrow();
+  });
+
+  it('keeps unrecognised Activity events with their role and time when those parse', () => {
+    const parsed = parseOwnerActivityItemsPage({
+      asOf: '2026-10-22T08:06:00.000Z',
+      status: 'AVAILABLE',
+      items: [
+        { eventType: 'future.thing', actorRole: 'worker', serverTime: '2026-10-22T08:00:00.000Z' },
+        { eventType: 1, actorRole: 'robot', serverTime: 'yesterday' },
+      ],
+      limit: 50,
+      hasMore: false,
+      nextCursor: null,
+    });
+    expect(parsed.items).toEqual([
+      { kind: 'unrecognised', actorRole: 'worker', serverTime: '2026-10-22T08:00:00.000Z' },
+      { kind: 'unrecognised', actorRole: null, serverTime: null },
+    ]);
+  });
+
+  it('parses Home with refundLifecycle isolated for the tile', () => {
+    const home = {
+      asOf: '2026-10-22T08:06:00.000Z',
+      quality: 'GOOD',
+      currentSession: { status: 'NO_TRADING_SESSIONS', session: null },
+      sales: {
+        status: 'NO_TRADING_SESSIONS',
+        quality: 'GOOD',
+        grossSalesCents: null,
+        transactionCount: null,
+      },
+      cash: {
+        status: 'UNAVAILABLE',
+        quality: 'UNKNOWN',
+        basisState: null,
+        expectedCents: null,
+        countState: null,
+        varianceCents: null,
+        possibleUnsynced: null,
+      },
+      stock: {
+        status: 'UNAVAILABLE',
+        quality: 'UNKNOWN',
+        counts: null,
+        countState: null,
+        possibleUnsynced: null,
+      },
+      credit: {
+        status: 'UNAVAILABLE',
+        quality: 'UNKNOWN',
+        outstandingCents: null,
+        overdueCents: null,
+        bannedCustomers: null,
+      },
+      attention: { status: 'UNAVAILABLE', actionableCount: null, hasMore: null },
+      refundLifecycle: { unresolvedAttempts: 'drifted' },
+      freshness: { status: 'UNAVAILABLE', quality: 'UNKNOWN', devices: [] },
+    };
+    expect(ownerHomeSummarySchema.safeParse(home).success).toBe(false);
+    expect(ownerHomeSummaryEnvelopeSchema.parse(home).refundLifecycle).toEqual({
+      unresolvedAttempts: 'drifted',
+    });
+    expect(
+      ownerHomeSummaryEnvelopeSchema.safeParse({
+        ...home,
+        cash: { ...home.cash, expectedCents: '1' },
+      }).success,
+    ).toBe(false);
+  });
+
+  it('parses refund execution tasks strictly and drops the authoriser identity', () => {
+    const task = {
+      authorizationId,
+      saleId: '2e000000-0000-4000-8000-000000000002',
+      state: 'authorized',
+      authorizedAt: '2026-10-22T07:00:00.000Z',
+      expiresAt: '2026-10-23T07:00:00.000Z',
+      authorizedBy: '2e000000-0000-4000-8000-000000000003',
+      authorizedRole: 'owner',
+      amountCents: '500',
+      method: 'card',
+      amountToExecuteCents: '500',
+      action: 'start',
+      attemptId: null,
+      attemptOutcome: null,
+      executionSessionId: null,
+      cardLegExecuted: false,
+    };
+    const value = { status: 'AVAILABLE', asOf: '2026-10-22T08:00:00.000Z', tasks: [task] };
+    const parsed = refundExecutionTasksSchema.parse(value);
+    expect(parsed.tasks[0]).not.toHaveProperty('authorizedBy');
+    expect(
+      refundExecutionTasksSchema.safeParse({ ...value, tasks: [{ ...task, surprise: 1 }] }).success,
+    ).toBe(false);
+    expect(
+      refundExecutionTasksSchema.safeParse({ ...value, tasks: [{ ...task, method: 'eft' }] })
+        .success,
+    ).toBe(false);
+    expect(
+      refundExecutionTasksSchema.safeParse({ ...value, tasks: [{ ...task, action: 'report' }] })
+        .success,
+    ).toBe(false);
+    expect(
+      refundExecutionTasksSchema.safeParse({ ...value, tasks: [{ ...task, state: 'completed' }] })
+        .success,
+    ).toBe(false);
   });
 });

@@ -58,4 +58,8 @@ $function$;
 revoke all on function public.create_sale_with_local_fault(jsonb,text,uuid) from public, anon;
 grant execute on function public.create_sale_with_local_fault(jsonb,text,uuid) to authenticated;
 
+insert into private.credit_consumer_test_registry(consumer_signature,classification)
+values ('public.create_sale_with_local_fault(jsonb,text,uuid)','canonical_helper')
+on conflict (consumer_signature) do nothing;
+
 commit;

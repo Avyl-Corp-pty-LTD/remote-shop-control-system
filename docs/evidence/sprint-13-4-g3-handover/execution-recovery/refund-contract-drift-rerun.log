@@ -1,0 +1,12 @@
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs owner-refund-contract-drift
+
+ RUN  v4.0.15 /Users/siyazingcaqithi/Documents/remote-shop-control-system
+
+ ✓ |web| apps/web/src/data/remote/owner-dashboard-refund-contract.integration.test.ts (2 tests) 3196ms
+     ✓ DRIFT-T1: every real refund lifecycle state parses with the strict client schemas and zero fallback items  3046ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  12:51:58
+   Duration  3.94s (transform 94ms, setup 84ms, import 145ms, tests 3.20s, environment 422ms)
+

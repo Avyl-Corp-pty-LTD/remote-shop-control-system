@@ -5,7 +5,7 @@ import { localSupabaseEnvironment } from './local-supabase-env.mjs';
 
 const env = localSupabaseEnvironment();
 const dbUrl = env.DB_URL;
-assert.equal(new URL(dbUrl).port, '54332', 'mutation is limited to this project local database');
+assert.equal(new URL(dbUrl).port, '54442', 'mutation is limited to this project local database');
 const sql = (statement) =>
   execFileSync('psql', [dbUrl, '-X', '-v', 'ON_ERROR_STOP=1', '-q', '-c', statement], {
     encoding: 'utf8',

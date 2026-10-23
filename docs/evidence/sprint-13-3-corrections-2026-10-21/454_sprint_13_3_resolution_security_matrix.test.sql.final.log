@@ -1,0 +1,61 @@
+BEGIN
+ no_plan 
+---------
+(0 rows)
+
+                                        ok                                        
+----------------------------------------------------------------------------------
+ ok 1 - only authenticated callers can reach the four public command entry points
+(1 row)
+
+                                       ok                                        
+---------------------------------------------------------------------------------
+ ok 2 - clients cannot reach trusted bridges or the writer-owned append function
+(1 row)
+
+                                             ok                                              
+---------------------------------------------------------------------------------------------
+ ok 3 - all public command entry points are security definers with pinned empty search paths
+(1 row)
+
+                                  ok                                   
+-----------------------------------------------------------------------
+ ok 4 - all four public commands execute only as the restricted writer
+(1 row)
+
+                                                 ok                                                 
+----------------------------------------------------------------------------------------------------
+ ok 5 - the writer cannot execute canonical sale, refund, procurement or operation-kernel functions
+(1 row)
+
+                                                 ok                                                 
+----------------------------------------------------------------------------------------------------
+ ok 6 - effective writer privileges deny private helpers and canonical financial or inventory facts
+(1 row)
+
+CREATE FUNCTION
+GRANT
+SET
+ assert_writer_denials 
+-----------------------
+ t
+(1 row)
+
+RESET
+DROP FUNCTION
+                                                     ok                                                      
+-------------------------------------------------------------------------------------------------------------
+ ok 7 - SEC-9..11: actual restricted-writer INSERT, SELECT and helper calls all raise insufficient privilege
+(1 row)
+
+                                               is                                               
+------------------------------------------------------------------------------------------------
+ ok 8 - all actual entry-point and reachable graph checks still pass after denied access probes
+(1 row)
+
+ finish 
+--------
+ 1..8
+(1 row)
+
+ROLLBACK

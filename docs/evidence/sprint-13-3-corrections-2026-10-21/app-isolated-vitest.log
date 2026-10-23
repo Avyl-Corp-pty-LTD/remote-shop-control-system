@@ -1,0 +1,14 @@
+
+ RUN  v4.0.15 /Users/siyazingcaqithi/Documents/remote-shop-control-system
+
+stdout | apps/web/src/app/App.test.tsx
+Download the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+ ✓ |web| apps/web/src/app/App.test.tsx (16 tests) 868ms
+     ✓ shows only the resolved Owner or Worker surface  406ms
+
+ Test Files  1 passed (1)
+      Tests  16 passed (16)
+   Start at  21:19:08
+   Duration  1.92s (transform 458ms, setup 74ms, import 522ms, tests 868ms, environment 375ms)
+

@@ -1,0 +1,12 @@
+17.11|105|20261005000000|20261102160000
+CREATE OR REPLACE FUNCTION private.assert_closing_regime_capabilities()
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+  perform private.assert_closing_regime_capabilities_sprint132a_pre();
+  perform private.assert_sprint13_2a_capabilities();
+end $function$
+

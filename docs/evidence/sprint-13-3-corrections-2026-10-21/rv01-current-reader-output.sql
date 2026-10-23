@@ -1,0 +1,25 @@
+-- Read-only authenticated Owner reader check for the four superseded synthetic API subjects.
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','e175d93d-f1b4-4900-af31-5d2dd57a0789',true);
+select set_config('request.jwt.claims','{"sub":"e175d93d-f1b4-4900-af31-5d2dd57a0789","role":"authenticated","aud":"authenticated"}',true);
+select public.owner_resolution_subject('18e9e2bd-9948-4599-b92c-c95cdb48c221','operation','4d337e91-9ad2-46d7-a0de-edc3e955bd1c');
+rollback;
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','df58f015-ff6e-46b2-99ee-03812a41e0ac',true);
+select set_config('request.jwt.claims','{"sub":"df58f015-ff6e-46b2-99ee-03812a41e0ac","role":"authenticated","aud":"authenticated"}',true);
+select public.owner_resolution_subject('f3bb1b29-0b8a-4dbc-836e-81b77c253092','operation','95d0c6d8-4b08-4772-bc68-972bb1a3c80f');
+rollback;
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','700144d7-fab0-4e7a-ad6c-e1e703f7fa46',true);
+select set_config('request.jwt.claims','{"sub":"700144d7-fab0-4e7a-ad6c-e1e703f7fa46","role":"authenticated","aud":"authenticated"}',true);
+select public.owner_resolution_subject('65571f75-a691-4218-8ff6-6157ca29b28d','operation','5f3545d5-1ae4-471a-be48-9d8f7d6ce9d0');
+rollback;
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','e0eee3f2-b3c3-48be-902d-fded3efbb3d7',true);
+select set_config('request.jwt.claims','{"sub":"e0eee3f2-b3c3-48be-902d-fded3efbb3d7","role":"authenticated","aud":"authenticated"}',true);
+select public.owner_resolution_subject('a7da07e5-25d1-42f2-a04c-e57de316a4c8','operation','6b2d0172-9d1f-4c3a-a1b8-53778b110ba6');
+rollback;

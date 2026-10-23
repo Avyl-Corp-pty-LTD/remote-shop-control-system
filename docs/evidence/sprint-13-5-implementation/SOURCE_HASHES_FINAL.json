@@ -1,0 +1,269 @@
+{
+  "recordedAtUtc": "2026-10-23T13:52:18Z",
+  "files": [
+    {
+      "path": "apps/web/src/app/App.tsx",
+      "beforeSha256": null,
+      "beforeAvailability": "not captured (pre-existing dirty/unprotected or new path)",
+      "afterSha256": "734b25b16de0c39c62be0220c8a342e31e2ce58dab634931464f0c108ec591ba"
+    },
+    {
+      "path": "apps/web/src/data/remote/database.types.ts",
+      "beforeSha256": "61dc21a2d32788d702b2ef5528ae78746cb668ee06851e06c9c266c29a72b797",
+      "beforeAvailability": "manifest baseline",
+      "afterSha256": "5df1a29dd757493dc3519382fb21b378c2bf7b395f75d350e749c80f23944ea8"
+    },
+    {
+      "path": "apps/web/src/data/remote/owner-dashboard.ts",
+      "beforeSha256": "1057a63aca9604139a37a100600472a5523f548e1d168b76456b5a2a24b10163",
+      "beforeAvailability": "manifest baseline",
+      "afterSha256": "c2a4fc042eb6de546c2ae079b1917ad04ad689b37bf73d7ec29bac08a5cb9a0b"
+    },
+    {
+      "path": "apps/web/src/routes/owner/OwnerPages.tsx",
+      "beforeSha256": "638dd0f4412ace35314769e830d0f2e11e6acd5b94fadcea1e0a77d4f6bc5acc",
+      "beforeAvailability": "manifest baseline",
+      "afterSha256": "b07e856df15e6bc72032fd56a05b55f346ec21e52fecd895bdde87b36df385f9"
+    },
+    {
+      "path": "apps/web/src/routes/owner/OwnerShell.tsx",
+      "beforeSha256": null,
+      "beforeAvailability": "not captured (pre-existing dirty/unprotected or new path)",
+      "afterSha256": "f705177c01f6bb6920bc49ee7074f1a0308c13bd9df298b3266e6af35e5eb9e9"
+    },
+    {
+      "path": "packages/sync-contracts/src/index.ts",
+      "beforeSha256": "449501d02379214f99d644859d313803cc4a9f911d1e6148982db5787b6c7b7c",
+      "beforeAvailability": "manifest baseline",
+      "afterSha256": "28a925bf8bb5ccdb07b8c17f903fe5138d2454e2027fd41b656c036d85d2ba53"
+    },
+    {
+      "path": "packages/sync-contracts/src/owner-reports.ts",
+      "beforeSha256": null,
+      "beforeAvailability": "not captured (pre-existing dirty/unprotected or new path)",
+      "afterSha256": "fa61a9f3facd59bd57f89c2cc27ba3b3aec803bee63bb0d4472dfb6b2ad28362"
+    },
+    {
+      "path": "packages/sync-contracts/src/owner-reports.test.ts",
+      "beforeSha256": null,
+      "beforeAvailability": "not captured (pre-existing dirty/unprotected or new path)",
+      "afterSha256": "8f443f932e4771d8fc0b939feb24481ee7e6c64f2f59e43af288d4199f503dd8"
+    },
+    {
+      "path": "scripts/sprint-13-5-sales-report-api.test.mjs",
+      "beforeSha256": null,
+      "beforeAvailability": "not captured (pre-existing dirty/unprotected or new path)",
+      "afterSha256": "9843d91ddd0d59fde926fd148826d840e02f7ffe211b0c556452fc38b7cafc9f"
+    },
+    {
+      "path": "tests/e2e/sprint-13-5-owner-reporting-activity.spec.ts",
+      "beforeSha256": null,
+      "beforeAvailability": "not captured (pre-existing dirty/unprotected or new path)",
+      "afterSha256": "41afc95370f690195191c29df0bcb022c7e4058667d5ab0214392541de205fcc"
+    },
+    {
+      "path": "supabase/migrations/20261103010000_sprint_13_5_reporting_sales_v1.sql",
+      "beforeSha256": null,
+      "beforeAvailability": "not captured (pre-existing dirty/unprotected or new path)",
+      "afterSha256": "f644473e79d764808ce73e41db8c3988f022d42865a824365be7fa638012eebe"
+    },
+    {
+      "path": "supabase/migrations/20261103020000_sprint_13_5_activity_v2.sql",
+      "beforeSha256": null,
+      "beforeAvailability": "not captured (pre-existing dirty/unprotected or new path)",
+      "afterSha256": "a50d62d222d0198fed17afb8af95c400eeda87abad8e830e04f300db02e25374"
+    },
+    {
+      "path": "supabase/migrations/20261103030000_sprint_13_5_reader_integrity_fixes.sql",
+      "beforeSha256": null,
+      "beforeAvailability": "not captured (pre-existing dirty/unprotected or new path)",
+      "afterSha256": "00595c70742608b2bdec5653927a9d087935f84f2b82cb5e02f46d25ec220e6c"
+    },
+    {
+      "path": "supabase/migrations/20261103040000_sprint_13_5_sales_reconciliation_hardening.sql",
+      "beforeSha256": null,
+      "beforeAvailability": "not captured (pre-existing dirty/unprotected or new path)",
+      "afterSha256": "b8c8f8e33ca126e1df0149b0ce924a22fd7cf4c2bf9661bf04afa4ff3de2226d"
+    },
+    {
+      "path": "supabase/migrations/20261103050000_sprint_13_5_cash_expense_reports_v1.sql",
+      "beforeSha256": null,
+      "beforeAvailability": "not captured (pre-existing dirty/unprotected or new path)",
+      "afterSha256": "7aeb11270fca195deb74df27ba9800257317bd23e228a0426955c18682d18d9e"
+    },
+    {
+      "path": "supabase/migrations/20261103060000_sprint_13_5_cash_reader_aggregation_fix.sql",
+      "beforeSha256": null,
+      "beforeAvailability": "not captured (pre-existing dirty/unprotected or new path)",
+      "afterSha256": "3ff31bff0ca3288bde619083c5ab71424f7c613841049026aa183fecc3cc4424"
+    },
+    {
+      "path": "supabase/migrations/20261103070000_sprint_13_5_cash_category_reconciliation_fix.sql",
+      "beforeSha256": null,
+      "beforeAvailability": "not captured (pre-existing dirty/unprotected or new path)",
+      "afterSha256": "816fe50bed9418c4dabac1a4dcace0c1a8c61d311913f402ac8488d8624608ec"
+    },
+    {
+      "path": "supabase/migrations/20261103080000_sprint_13_5_quality_and_reconciliation_contract_fix.sql",
+      "beforeSha256": null,
+      "beforeAvailability": "not captured (pre-existing dirty/unprotected or new path)",
+      "afterSha256": "4fca5625fcb0867005f843589d13510968ed1239808860483669197ce6d9a67c"
+    },
+    {
+      "path": "supabase/migrations/20261103090000_sprint_13_5_cash_quality_contract_fix.sql",
+      "beforeSha256": null,
+      "beforeAvailability": "not captured (pre-existing dirty/unprotected or new path)",
+      "afterSha256": "01d8ef2684d08e03fd12a787e3d2cb99f0efb10bf932033a39b38d92b16e61f6"
+    },
+    {
+      "path": "supabase/migrations/20261103100000_sprint_13_5_net_tender_effect_correction.sql",
+      "beforeSha256": null,
+      "beforeAvailability": "not captured (pre-existing dirty/unprotected or new path)",
+      "afterSha256": "89b940176c1ee91c5d779b970b54217c30b263cbc7af670cb8f10a9954d4729a"
+    },
+    {
+      "path": "supabase/migrations/20261103110000_sprint_13_5_purchase_receiving_report_v1.sql",
+      "beforeSha256": null,
+      "beforeAvailability": "not captured (pre-existing dirty/unprotected or new path)",
+      "afterSha256": "5bf817e9f36b65175841919dadda7f8f694f7e71f78b58fe706dc2cc5bd2c5ce"
+    },
+    {
+      "path": "supabase/migrations/20261103120000_sprint_13_5_procurement_empty_period_fix.sql",
+      "beforeSha256": null,
+      "beforeAvailability": "not captured (pre-existing dirty/unprotected or new path)",
+      "afterSha256": "9f1658b52f595f4e8c7aaf7b84d007af3cf44c7c78a4760ac4ff2e9c2ec834d9"
+    },
+    {
+      "path": "supabase/migrations/20261103130000_sprint_13_5_unknown_cash_reconciliation_fix.sql",
+      "beforeSha256": null,
+      "beforeAvailability": "not captured (pre-existing dirty/unprotected or new path)",
+      "afterSha256": "aad5a1dc555a419879a192c0f698d6ea9ce06c29433f6a0eb5cccf1e427aa609"
+    },
+    {
+      "path": "docs/evidence/sprint-13-5-implementation/SPRINT_13_5_EXECUTIVE_APPROVAL_RECORD.md",
+      "beforeSha256": null,
+      "beforeAvailability": "not captured (pre-existing dirty/unprotected or new path)",
+      "afterSha256": "f77a071852e0d26e1c24b259fefa21c804099605865c28353ae7c1a9d85a8289"
+    },
+    {
+      "path": "docs/evidence/sprint-13-5-implementation/EDIT_LOG.md",
+      "beforeSha256": null,
+      "beforeAvailability": "not captured (pre-existing dirty/unprotected or new path)",
+      "afterSha256": "e49785fe7f3be56da1fccc163aa5f76e8fb61378ac4cd7554ef525150d2ae710"
+    },
+    {
+      "path": "docs/evidence/sprint-13-5-implementation/SPRINT_13_5_CHARACTERIZATION.md",
+      "beforeSha256": null,
+      "beforeAvailability": "not captured (pre-existing dirty/unprotected or new path)",
+      "afterSha256": "3c5f526843ba017fc5b415766f2f7a3cba641d47864776824033272ea8a705cc"
+    },
+    {
+      "path": "docs/evidence/sprint-13-5-implementation/SPRINT_13_5_REQUIREMENT_STATUS.md",
+      "beforeSha256": null,
+      "beforeAvailability": "not captured (pre-existing dirty/unprotected or new path)",
+      "afterSha256": "620fd418c7bcff634ecc9e5811bab471ba2afff5989477c23d12292dae0e5649"
+    },
+    {
+      "path": "docs/evidence/sprint-13-5-implementation/SPRINT_13_5_FULL_PRODUCT_IMPLEMENTATION_AND_VERIFICATION_REPORT.md",
+      "beforeSha256": null,
+      "beforeAvailability": "not captured (pre-existing dirty/unprotected or new path)",
+      "afterSha256": "ff4229edfd1ac1f51ca7738ca592c41d012f0883f0d7fa109307ce16da1b5c53"
+    },
+    {
+      "path": "docs/evidence/sprint-13-5-implementation/EXECUTION_LOG.json",
+      "beforeSha256": null,
+      "beforeAvailability": "not captured (pre-existing dirty/unprotected or new path)",
+      "afterSha256": "3df665ea7cd12c03754e53eb6b0bb46e8035ee6ab037084dc3e3cd1376922e9c"
+    },
+    {
+      "path": "docs/evidence/sprint-13-5-implementation/EXECUTION_ARCHIVE.json",
+      "beforeSha256": null,
+      "beforeAvailability": "not captured (pre-existing dirty/unprotected or new path)",
+      "afterSha256": "9aa8f35c44f655f5ec7da80e16748178ceb26bda37ebfeb49af3e13ba7e2f208"
+    },
+    {
+      "path": "docs/evidence/sprint-13-5-implementation/ED16_FINAL_COMPARISON.json",
+      "beforeSha256": null,
+      "beforeAvailability": "not captured (pre-existing dirty/unprotected or new path)",
+      "afterSha256": "29367cda50f50cd3e1307d21d9c02e8bfe8de1030482419fce96c293d5d3693d"
+    },
+    {
+      "path": "docs/evidence/sprint-13-5-implementation/disposable-identity-final.json",
+      "beforeSha256": null,
+      "beforeAvailability": "not captured (pre-existing dirty/unprotected or new path)",
+      "afterSha256": "ef6f60ff82d44018e95ea261fae09a7635ef79eea383d19a27b23d59dc827b34"
+    },
+    {
+      "path": "docs/evidence/sprint-13-5-implementation/logs/disposable-identity.log",
+      "beforeSha256": null,
+      "beforeAvailability": "not captured (pre-existing dirty/unprotected or new path)",
+      "afterSha256": "256e628c2105f83c19fe731dea8fbcf9042ad365cac4f5073b53ea57cf7af710"
+    },
+    {
+      "path": "docs/evidence/sprint-13-5-implementation/logs/owner-browser-e2e.log",
+      "beforeSha256": null,
+      "beforeAvailability": "not captured (pre-existing dirty/unprotected or new path)",
+      "afterSha256": "dce7f3181b2cfeb4b563f52292914e595764e1f1d36971e1f56b916f83fb36b4"
+    },
+    {
+      "path": "docs/evidence/sprint-13-5-implementation/logs/owner-typecheck.log",
+      "beforeSha256": null,
+      "beforeAvailability": "not captured (pre-existing dirty/unprotected or new path)",
+      "afterSha256": "e4839ab52a9cc0d429bc3e41edd2497c7b178dff56205a1d183e4659ec1511b7"
+    },
+    {
+      "path": "docs/evidence/sprint-13-5-implementation/logs/report-contract-tests.log",
+      "beforeSha256": null,
+      "beforeAvailability": "not captured (pre-existing dirty/unprotected or new path)",
+      "afterSha256": "e74fb909196e3349b28c6581b55498400e068e5ae66293a766548c6ae574acfa"
+    },
+    {
+      "path": "docs/evidence/sprint-13-5-implementation/logs/sales-cash-procurement-activity-api.log",
+      "beforeSha256": null,
+      "beforeAvailability": "not captured (pre-existing dirty/unprotected or new path)",
+      "afterSha256": "b24280a012ba5b7fec2299f6fb6488ba4b4d4537907ccd704b4e8f85d762c787"
+    }
+  ],
+  "continuationChangedFiles": [
+    {
+      "path": "apps/web/src/routes/owner/OwnerPages.tsx",
+      "sha256": "b07e856df15e6bc72032fd56a05b55f346ec21e52fecd895bdde87b36df385f9",
+      "reason": "Owner report integration, Attention quality totals, filter-scoped Activity paging state."
+    },
+    {
+      "path": "packages/sync-contracts/src/owner-reports.ts",
+      "sha256": "fa61a9f3facd59bd57f89c2cc27ba3b3aec803bee63bb0d4472dfb6b2ad28362",
+      "reason": "Strict credit/stock/Attention contracts with fail-closed all-clear refinement."
+    },
+    {
+      "path": "packages/sync-contracts/src/owner-reports.test.ts",
+      "sha256": "8f443f932e4771d8fc0b939feb24481ee7e6c64f2f59e43af288d4199f503dd8",
+      "reason": "Seven targeted report/Activity/credit/stock/Attention contract tests."
+    },
+    {
+      "path": "scripts/sprint-13-5-sales-report-api.test.mjs",
+      "sha256": "9843d91ddd0d59fde926fd148826d840e02f7ffe211b0c556452fc38b7cafc9f",
+      "reason": "Guarded canonical sales, credit, stock, procurement, Attention, authority and scoped R6 integration coverage."
+    },
+    {
+      "path": "supabase/migrations/20261103140000_sprint_13_5_historical_credit_stock_reports.sql",
+      "sha256": "5f67754815958642d62378f6ea60bed668d5db1690a32b446ea48909171404b8",
+      "reason": "Historical Credit and Stock Owner readers."
+    },
+    {
+      "path": "supabase/migrations/20261103220000_sprint_13_5_attention_quality_totals.sql",
+      "sha256": "ff2cf8603e1a1114ab4fdb5a7399bd81df1813c5f3b99477dce915a9504c09eb",
+      "reason": "Derived Attention quality totals reader."
+    },
+    {
+      "path": "docs/evidence/sprint-13-5-implementation/SPRINT_13_5_REQUIREMENT_STATUS.md",
+      "sha256": "620fd418c7bcff634ecc9e5811bab471ba2afff5989477c23d12292dae0e5649",
+      "reason": "Updated requirement completion and outstanding matrix."
+    },
+    {
+      "path": "docs/evidence/sprint-13-5-implementation/SPRINT_13_5_FULL_PRODUCT_IMPLEMENTATION_AND_VERIFICATION_REPORT.md",
+      "sha256": "ff4229edfd1ac1f51ca7738ca592c41d012f0883f0d7fa109307ce16da1b5c53",
+      "reason": "Consolidated continuation implementation and verification report."
+    }
+  ]
+}

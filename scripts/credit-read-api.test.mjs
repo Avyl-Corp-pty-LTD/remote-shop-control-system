@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { localSupabaseEnvironment } from './local-supabase-env.mjs';
 import {
   canExtendCredit,
   parseCreditObligationPage,
@@ -22,22 +23,15 @@ import {
  * this file.
  */
 
-const env = Object.fromEntries(
-  execFileSync('pnpm', ['exec', 'supabase', 'status', '-o', 'env'], {
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'inherit'],
-  })
-    .split(/\r?\n/)
-    .flatMap((line) => {
-      const match = line.match(/^([A-Z0-9_]+)=(.*)$/);
-      return match ? [[match[1], match[2].replace(/^['"]|['"]$/g, '')]] : [];
-    }),
-);
+// Validate the explicit disposable project and live PostgreSQL identity before
+// any network request or fixture creation. Never infer a target from the
+// current working directory or an unscoped `supabase status` command.
+const env = localSupabaseEnvironment();
 const dbUrl = env.DB_URL;
-const api = new URL(env.API_URL ?? '');
+const api = new URL(env.API_URL);
 assert.equal(api.protocol, 'http:');
 assert.equal(api.hostname, '127.0.0.1');
-assert.equal(api.port, '54331');
+assert.equal(api.port, '54441');
 const url = api.origin;
 const anonKey = env.ANON_KEY;
 const serviceKey = env.SERVICE_ROLE_KEY;
@@ -246,6 +240,43 @@ async function insertTrustedOverdueSchedule(id, obligations) {
   sql(`begin; ${inserts} commit;`);
 }
 
+// Shop-wide, not operation-scoped: a rejected operation that persisted a business fact under any
+// operation id or for any customer in this shop changes at least one of these six counts.
+const canonicalFactCategories = ['sales', 'lines', 'payments', 'inventory', 'cash', 'obligations'];
+function businessFactCounts(targetShopId) {
+  const target = quoteUuid(targetShopId);
+  return JSON.parse(
+    sql(`select json_build_object(
+      'sales',(select count(*) from public.sales where shop_id=${target}),
+      'lines',(select count(*) from public.sale_lines where shop_id=${target}),
+      'payments',(select count(*) from public.sale_payments where shop_id=${target}),
+      'inventory',(select count(*) from public.inventory_movements where shop_id=${target}),
+      'cash',(select count(*) from public.cash_movements where shop_id=${target}),
+      'obligations',(select count(*) from public.credit_obligations where shop_id=${target} and source='sale')
+    )::text;`),
+  );
+}
+
+function assertBusinessFactsUnchanged(before, after) {
+  assert.deepEqual(Object.keys(before).sort(), [...canonicalFactCategories].sort());
+  assert.deepEqual(Object.keys(after).sort(), [...canonicalFactCategories].sort());
+  for (const category of canonicalFactCategories) {
+    assert.equal(after[category], before[category], `${category} business-fact count is unchanged`);
+  }
+}
+
+const businessFactBaseline = Object.fromEntries(canonicalFactCategories.map((key) => [key, 10]));
+for (const category of canonicalFactCategories) {
+  assert.throws(
+    () =>
+      assertBusinessFactsUnchanged(businessFactBaseline, {
+        ...businessFactBaseline,
+        [category]: businessFactBaseline[category] + 1,
+      }),
+    new RegExp(`${category} business-fact count is unchanged`),
+  );
+}
+
 const hugeLimitCustomer = await registerRangeCustomer('HugeLimit');
 await setLimit(hugeLimitCustomer, '9007199254740993');
 const hugeLimitPosition = await positionFor(hugeLimitCustomer);
@@ -337,10 +368,17 @@ assert.equal(bigintMaxPosition.outstandingCents, bigintMax);
 assert.equal(bigintMaxPosition.availableHeadroomCents, '0');
 assert.equal(bigintMaxPosition.eligible, false);
 assert.equal(bigintMaxPosition.eligibilityReason, 'credit_balance_out_of_range');
+const bigintMaxFactsBefore = businessFactCounts(shopId);
+assert.deepEqual(Object.keys(bigintMaxFactsBefore), canonicalFactCategories);
 const bigintMaxSale = await submitCreditSale(bigintMaxCustomer, 1);
 assert.equal(bigintMaxSale.code, 'credit_balance_out_of_range');
 assert.equal(bigintMaxSale.code, bigintMaxPosition.eligibilityReason);
 assert.equal(bigintMaxSale.state, 'rejected');
+assert.deepEqual(
+  businessFactCounts(shopId),
+  bigintMaxFactsBefore,
+  'rejected bigint overflow leaves all six canonical business-fact categories unchanged',
+);
 
 const belowMaxCustomer = await registerRangeCustomer('BelowBigintMax');
 await setLimit(belowMaxCustomer, bigintMax);
@@ -378,10 +416,14 @@ assert.doesNotMatch(
   JSON.stringify(aggregateRaw),
   /bigint out of range|numeric field overflow|SQLSTATE|constraint/i,
 );
+const aggregateFactsBefore = businessFactCounts(shopId);
+assert.deepEqual(Object.keys(aggregateFactsBefore).sort(), [...canonicalFactCategories].sort());
 const aggregateSale = await submitCreditSale(aggregateCustomer, 1);
 assert.equal(aggregateSale.code, aggregatePosition.eligibilityReason);
 assert.equal(aggregateSale.code, 'credit_balance_out_of_range');
 assert.equal(aggregateSale.state, 'rejected');
+const aggregateFactsAfter = businessFactCounts(shopId);
+assertBusinessFactsUnchanged(aggregateFactsBefore, aggregateFactsAfter);
 
 const ownerPosition = await rpc(owner.token, 'get_customer_credit_position', posArgs);
 assert.deepEqual(parseCustomerCreditPosition(unwrap(ownerPosition)), position);
@@ -609,7 +651,79 @@ assert.match(
   recentSalesChronologyPlan,
   /Index (?:Only )?Scan using (?:sales_shop_recent_owner_idx|sales_shop_recorded_idx)/,
 );
-assert.doesNotMatch(recentSalesChronologyPlan, /Sort\s+\(cost=/);
+function assertBoundedChronologyPlan(plan, label) {
+  const limit = plan.match(/^\s*(?:->\s+)?Limit\s+\(cost=[^\n]*rows=(\d+)/m);
+  assert.ok(limit, `${label}: the query keeps its row bound`);
+  const limitRows = Number(limit[1]);
+  assert.doesNotMatch(plan, /^\s*(?:->\s+)?Sort\s+\(cost=/m, `${label}: full Sort is rejected`);
+  assert.match(
+    plan,
+    /Index (?:Only )?Scan using (?:sales_shop_recent_owner_idx|sales_shop_recorded_idx)/,
+    `${label}: chronology uses the approved ordered index path`,
+  );
+  // Planner estimates for input rows are not a LIMIT bound. The live EXPLAIN
+  // path supplies cost/runtime evidence; synthetic plans check node shape.
+  if (/^\s*(?:->\s+)?Incremental Sort\s+\(cost=/m.test(plan)) {
+    assert.match(plan, /^\s+Presorted Key:/m, `${label}: Incremental Sort has a presorted prefix`);
+    if (!/Sort Method: top-N heapsort/.test(plan)) {
+      const groups = plan.match(/Full-sort Groups: (\d+)\s+Sort Method: quicksort/);
+      assert.ok(
+        groups && Number(groups[1]) > 0 && Number(groups[1]) <= limitRows,
+        `${label}: quicksort is confined to a bounded number of presorted groups`,
+      );
+    }
+  }
+}
+const orderedIndexPlan = `Limit  (cost=0.00..8.20 rows=20 width=24)
+  ->  Index Scan using sales_shop_recent_owner_idx on sales s  (cost=0.00..80.00 rows=200 width=24)`;
+const boundedIncrementalSortPlan = `Limit  (cost=10.00..12.00 rows=20 width=24)
+  ->  Incremental Sort  (cost=10.00..1200.00 rows=200000 width=24)
+        Sort Key: recorded_at DESC, id DESC
+        Presorted Key: recorded_at
+        Sort Method: top-N heapsort  Memory: 25kB
+        ->  Index Scan using sales_shop_recorded_idx on sales s  (cost=0.00..1000.00 rows=200000 width=24)`;
+const unboundedIncrementalSortPlan = `Limit  (cost=1.00..3.00 rows=20 width=24)
+  ->  Incremental Sort  (cost=1.00..200.00 rows=10000 width=24)
+        Sort Key: recorded_at DESC, id DESC
+        Presorted Key: recorded_at
+        Full-sort Groups: 1000  Sort Method: quicksort  Average Memory: 64kB
+        ->  Index Scan using sales_shop_recorded_idx on sales s  (cost=0.00..10.00 rows=10000 width=24)`;
+const boundedQuicksortIncrementalPlan = `Limit  (cost=10.00..12.00 rows=20 width=24)
+  ->  Incremental Sort  (cost=10.00..1200.00 rows=200000 width=24)
+        Sort Key: recorded_at DESC, id DESC
+        Presorted Key: recorded_at
+        Full-sort Groups: 1 Sort Method: quicksort  Average Memory: 32kB
+        ->  Index Scan using sales_shop_recorded_idx on sales s  (cost=0.00..1000.00 rows=200000 width=24)`;
+const fullSortPlan = `Limit  (cost=10.00..10.05 rows=20 width=24)
+  ->  Sort  (cost=10.00..20.00 rows=10000 width=24)
+        Sort Key: recorded_at DESC, id DESC
+        Sort Method: quicksort  Memory: 1024kB
+        ->  Seq Scan on sales s  (cost=0.00..5.00 rows=10000 width=24)`;
+assertBoundedChronologyPlan(orderedIndexPlan, 'ordered index plan');
+assertBoundedChronologyPlan(boundedIncrementalSortPlan, 'bounded incremental sort plan');
+assertBoundedChronologyPlan(boundedQuicksortIncrementalPlan, 'bounded incremental quicksort plan');
+assert.throws(
+  () => assertBoundedChronologyPlan(fullSortPlan, 'unacceptable full sort'),
+  /full Sort is rejected/,
+);
+const incrementalSortWithoutPresortedKey = `Limit  (cost=1.00..3.00 rows=20 width=24)
+  ->  Incremental Sort  (cost=1.00..20.00 rows=200000 width=24)
+        Sort Key: recorded_at DESC, id DESC
+        Sort Method: top-N heapsort  Memory: 25kB
+        ->  Index Scan using sales_shop_recorded_idx on sales s  (cost=0.00..10.00 rows=200000 width=24)`;
+assert.throws(
+  () =>
+    assertBoundedChronologyPlan(
+      incrementalSortWithoutPresortedKey,
+      'incremental sort missing prefix',
+    ),
+  /has a presorted prefix/,
+);
+assert.throws(
+  () => assertBoundedChronologyPlan(unboundedIncrementalSortPlan, 'unbounded incremental sort'),
+  /quicksort is confined to a bounded number of presorted groups/,
+);
+assertBoundedChronologyPlan(recentSalesChronologyPlan, 'observed recent-sales plan');
 const recentCreditProbeSale = sql(`select s.id::text from public.sales s
   where s.shop_id=${quoteUuid(shopId)} and exists(select 1 from public.sale_payments sp
     where sp.shop_id=s.shop_id and sp.sale_id=s.id and sp.method='credit')

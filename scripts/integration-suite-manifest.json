@@ -1,0 +1,1087 @@
+{
+  "identity-api": {
+    "command": "node scripts/provision-local-identities.mjs && node scripts/identity-api.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/identity-api.test.mjs",
+      "scripts/provision-local-identities.mjs"
+    ],
+    "externalExecutables": [
+      "node"
+    ],
+    "rebuildsDatabase": false
+  },
+  "session-api": {
+    "command": "node scripts/session-api.test.mjs && node scripts/owner-dashboard-api.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/owner-dashboard-api.test.mjs",
+      "scripts/session-api.test.mjs"
+    ],
+    "externalExecutables": [
+      "node",
+      "psql"
+    ],
+    "rebuildsDatabase": false
+  },
+  "catalogue-api": {
+    "command": "node scripts/catalogue-api.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/catalogue-api.test.mjs"
+    ],
+    "externalExecutables": [
+      "node"
+    ],
+    "rebuildsDatabase": false
+  },
+  "operation-api": {
+    "command": "node scripts/setup-operation-probe.mjs && node scripts/operation-api.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/operation-api.test.mjs",
+      "scripts/setup-operation-probe.mjs"
+    ],
+    "externalExecutables": [
+      "node",
+      "psql"
+    ],
+    "rebuildsDatabase": false
+  },
+  "operation-resolution-api": {
+    "command": "node scripts/operation-resolution-api.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/operation-resolution-api.test.mjs"
+    ],
+    "externalExecutables": [
+      "node",
+      "psql"
+    ],
+    "rebuildsDatabase": false
+  },
+  "operation-resolution-differential": {
+    "command": "node scripts/operation-resolution-api.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/operation-resolution-api.test.mjs"
+    ],
+    "externalExecutables": [
+      "node",
+      "psql"
+    ],
+    "rebuildsDatabase": false
+  },
+  "local-recovery-claim-api": {
+    "command": "node scripts/local-recovery-claim-api.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/local-recovery-claim-api.test.mjs"
+    ],
+    "externalExecutables": [
+      "node",
+      "psql"
+    ],
+    "rebuildsDatabase": false
+  },
+  "evidence-resolution-kinds": {
+    "command": "node scripts/evidence-resolution-kinds.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/evidence-resolution-kinds.test.mjs"
+    ],
+    "externalExecutables": [
+      "node",
+      "psql"
+    ],
+    "rebuildsDatabase": false
+  },
+  "sales-api": {
+    "command": "node scripts/run-local-credit-consumer-suite.mjs sales-api scripts/sales-api.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/cash-api.test.mjs",
+      "scripts/cash-concurrency.test.mjs",
+      "scripts/inventory-api.test.mjs",
+      "scripts/run-local-credit-consumer-suite.mjs",
+      "scripts/sales-api.test.mjs",
+      "scripts/setup-cash-faults.mjs",
+      "scripts/setup-inventory-faults.mjs",
+      "scripts/setup-sales-faults.mjs"
+    ],
+    "externalExecutables": [
+      "node",
+      "psql"
+    ],
+    "rebuildsDatabase": false
+  },
+  "sale-correction-api": {
+    "command": "node scripts/sale-correction-api.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/sale-correction-api.test.mjs"
+    ],
+    "externalExecutables": [
+      "node",
+      "psql"
+    ],
+    "rebuildsDatabase": false
+  },
+  "refund-lifecycle-api": {
+    "command": "node scripts/refund-lifecycle-api.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/refund-lifecycle-api.test.mjs"
+    ],
+    "externalExecutables": [
+      "node",
+      "psql"
+    ],
+    "rebuildsDatabase": false
+  },
+  "refund-security-matrix": {
+    "command": "node scripts/refund-security-matrix.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/refund-security-matrix.test.mjs"
+    ],
+    "externalExecutables": [
+      "node",
+      "psql"
+    ],
+    "rebuildsDatabase": false
+  },
+  "sale-amendment-concurrency": {
+    "command": "node scripts/sale-amendment-concurrency.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/sale-amendment-concurrency.test.mjs"
+    ],
+    "externalExecutables": [
+      "node"
+    ],
+    "rebuildsDatabase": false
+  },
+  "evidence-storage-api": {
+    "command": "node scripts/evidence-storage-api.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/evidence-storage-api.test.mjs"
+    ],
+    "externalExecutables": [
+      "docker",
+      "node",
+      "pnpm",
+      "psql"
+    ],
+    "rebuildsDatabase": false
+  },
+  "evidence-concurrency": {
+    "command": "node scripts/evidence-concurrency.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/evidence-concurrency.test.mjs"
+    ],
+    "externalExecutables": [
+      "node",
+      "pnpm",
+      "psql"
+    ],
+    "rebuildsDatabase": false
+  },
+  "evidence-activation-inventory": {
+    "command": "node scripts/evidence-activation-inventory.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/evidence-activation-inventory.test.mjs"
+    ],
+    "externalExecutables": [
+      "node"
+    ],
+    "rebuildsDatabase": false
+  },
+  "evidence-capability-rls-mutation": {
+    "command": "node scripts/evidence-capability-rls-mutation.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/evidence-capability-rls-mutation.test.mjs"
+    ],
+    "externalExecutables": [
+      "node",
+      "psql"
+    ],
+    "rebuildsDatabase": false
+  },
+  "inventory-api": {
+    "command": "node scripts/run-local-credit-consumer-suite.mjs inventory-api scripts/inventory-api.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/cash-api.test.mjs",
+      "scripts/cash-concurrency.test.mjs",
+      "scripts/inventory-api.test.mjs",
+      "scripts/run-local-credit-consumer-suite.mjs",
+      "scripts/sales-api.test.mjs",
+      "scripts/setup-cash-faults.mjs",
+      "scripts/setup-inventory-faults.mjs",
+      "scripts/setup-sales-faults.mjs"
+    ],
+    "externalExecutables": [
+      "node",
+      "psql"
+    ],
+    "rebuildsDatabase": false
+  },
+  "cash-api": {
+    "command": "node scripts/run-local-credit-consumer-suite.mjs cash-api scripts/cash-api.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/cash-api.test.mjs",
+      "scripts/cash-concurrency.test.mjs",
+      "scripts/inventory-api.test.mjs",
+      "scripts/run-local-credit-consumer-suite.mjs",
+      "scripts/sales-api.test.mjs",
+      "scripts/setup-cash-faults.mjs",
+      "scripts/setup-inventory-faults.mjs",
+      "scripts/setup-sales-faults.mjs"
+    ],
+    "externalExecutables": [
+      "node",
+      "psql"
+    ],
+    "rebuildsDatabase": false
+  },
+  "cash-concurrency": {
+    "command": "node scripts/run-local-credit-consumer-suite.mjs cash-concurrency scripts/cash-concurrency.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/cash-api.test.mjs",
+      "scripts/cash-concurrency.test.mjs",
+      "scripts/inventory-api.test.mjs",
+      "scripts/run-local-credit-consumer-suite.mjs",
+      "scripts/sales-api.test.mjs",
+      "scripts/setup-cash-faults.mjs",
+      "scripts/setup-inventory-faults.mjs",
+      "scripts/setup-sales-faults.mjs"
+    ],
+    "externalExecutables": [
+      "node",
+      "psql"
+    ],
+    "rebuildsDatabase": false
+  },
+  "customer-concurrency": {
+    "command": "node scripts/customer-concurrency.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/customer-concurrency.test.mjs"
+    ],
+    "externalExecutables": [
+      "node",
+      "psql"
+    ],
+    "rebuildsDatabase": false
+  },
+  "customer-logs": {
+    "command": "node scripts/customer-log-safety.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/customer-log-safety.test.mjs"
+    ],
+    "externalExecutables": [
+      "docker",
+      "node",
+      "psql"
+    ],
+    "rebuildsDatabase": false
+  },
+  "credit-concurrency": {
+    "command": "node scripts/credit-concurrency.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/credit-concurrency.test.mjs"
+    ],
+    "externalExecutables": [
+      "node",
+      "psql"
+    ],
+    "rebuildsDatabase": false
+  },
+  "sale-credit-concurrency": {
+    "command": "node scripts/sale-credit-concurrency.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/sale-credit-concurrency.test.mjs"
+    ],
+    "externalExecutables": [
+      "node",
+      "psql"
+    ],
+    "rebuildsDatabase": false
+  },
+  "credit-recovery-api": {
+    "command": "node scripts/credit-recovery-api.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/credit-recovery-api.test.mjs"
+    ],
+    "externalExecutables": [
+      "node",
+      "psql"
+    ],
+    "rebuildsDatabase": false
+  },
+  "sale-credit-lock-mutation": {
+    "command": "node scripts/sale-credit-lock-mutation.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/sale-credit-concurrency.test.mjs",
+      "scripts/sale-credit-lock-mutation.test.mjs"
+    ],
+    "externalExecutables": [
+      "node",
+      "psql"
+    ],
+    "rebuildsDatabase": false
+  },
+  "repayment-api": {
+    "command": "node scripts/repayment-api.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/repayment-api.test.mjs"
+    ],
+    "externalExecutables": [
+      "node",
+      "psql"
+    ],
+    "rebuildsDatabase": false
+  },
+  "credit-read-api": {
+    "command": "node scripts/credit-read-api.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/credit-read-api.test.mjs"
+    ],
+    "externalExecutables": [
+      "node",
+      "psql"
+    ],
+    "rebuildsDatabase": false
+  },
+  "credit-hardening-api": {
+    "command": "node scripts/credit-hardening-api.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/credit-hardening-api.test.mjs"
+    ],
+    "externalExecutables": [
+      "node",
+      "psql"
+    ],
+    "rebuildsDatabase": false
+  },
+  "credit-faults": {
+    "command": "node scripts/setup-credit-faults.mjs && node scripts/credit-faults.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/credit-faults.test.mjs",
+      "scripts/setup-credit-faults.mjs",
+      "scripts/teardown-credit-faults.mjs"
+    ],
+    "externalExecutables": [
+      "node",
+      "psql"
+    ],
+    "rebuildsDatabase": false
+  },
+  "credit-hardening-concurrency": {
+    "command": "node scripts/credit-hardening-concurrency.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/credit-hardening-concurrency.test.mjs",
+      "scripts/credit-hardening-races.test.mjs",
+      "scripts/customer-concurrency.test.mjs",
+      "scripts/repayment-concurrency.test.mjs",
+      "scripts/sale-credit-concurrency.test.mjs"
+    ],
+    "externalExecutables": [
+      "node",
+      "psql"
+    ],
+    "rebuildsDatabase": false
+  },
+  "credit-hardening-races": {
+    "command": "node scripts/credit-hardening-races.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/credit-hardening-races.test.mjs"
+    ],
+    "externalExecutables": [
+      "node",
+      "psql"
+    ],
+    "rebuildsDatabase": false
+  },
+  "credit-read-concurrency": {
+    "command": "node scripts/credit-read-concurrency.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/credit-read-concurrency.test.mjs"
+    ],
+    "externalExecutables": [
+      "node",
+      "psql"
+    ],
+    "rebuildsDatabase": false
+  },
+  "credit-reduction-concurrency": {
+    "command": "node scripts/credit-reduction-concurrency.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/credit-reduction-concurrency.test.mjs"
+    ],
+    "externalExecutables": [
+      "node",
+      "psql"
+    ],
+    "rebuildsDatabase": false
+  },
+  "repayment-concurrency": {
+    "command": "node scripts/repayment-concurrency.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/repayment-concurrency.test.mjs"
+    ],
+    "externalExecutables": [
+      "node",
+      "psql"
+    ],
+    "rebuildsDatabase": false
+  },
+  "repayment-lock-mutation": {
+    "command": "node scripts/repayment-lock-mutation.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/repayment-lock-mutation.test.mjs"
+    ],
+    "externalExecutables": [
+      "node",
+      "psql"
+    ],
+    "rebuildsDatabase": false
+  },
+  "repayment-fifo-mutation": {
+    "command": "node scripts/repayment-fifo-mutation.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/repayment-fifo-mutation.test.mjs"
+    ],
+    "externalExecutables": [
+      "node",
+      "pnpm",
+      "psql"
+    ],
+    "rebuildsDatabase": false
+  },
+  "offline-ingestion-api": {
+    "command": "node scripts/offline-ingestion-api.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/offline-ingestion-api.test.mjs"
+    ],
+    "externalExecutables": [
+      "node",
+      "psql"
+    ],
+    "rebuildsDatabase": false
+  },
+  "offline-ingestion-concurrency": {
+    "command": "node scripts/offline-ingestion-concurrency.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/offline-ingestion-concurrency.test.mjs"
+    ],
+    "externalExecutables": [
+      "node",
+      "psql"
+    ],
+    "rebuildsDatabase": false
+  },
+  "offline-sync-transport": {
+    "command": "node scripts/offline-sync-transport.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/offline-sync-transport.test.mjs"
+    ],
+    "externalExecutables": [
+      "node",
+      "psql"
+    ],
+    "rebuildsDatabase": false
+  },
+  "pull-rebase": {
+    "command": "node scripts/run-gated-vitest.mjs apps/web/src/offline/sync-pull-rebase.integration.test.ts",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/run-gated-vitest.mjs"
+    ],
+    "externalExecutables": [
+      "node",
+      "pnpm"
+    ],
+    "rebuildsDatabase": false
+  },
+  "expense-policy-parity": {
+    "command": "node scripts/run-gated-vitest.mjs apps/web/src/offline/expense-policy-parity.integration.test.ts",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/run-gated-vitest.mjs"
+    ],
+    "externalExecutables": [
+      "node",
+      "pnpm"
+    ],
+    "rebuildsDatabase": false
+  },
+  "worker-expense-api": {
+    "command": "node scripts/worker-expense-api.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/worker-expense-api.test.mjs"
+    ],
+    "externalExecutables": [
+      "node",
+      "psql"
+    ],
+    "rebuildsDatabase": false
+  },
+  "sprint-11-5-activation-race": {
+    "command": "node scripts/sprint-11-5-activation-race.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "rebuildsDatabase": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/sprint-11-5-activation-race.test.mjs"
+    ],
+    "externalExecutables": [
+      "node",
+      "psql"
+    ]
+  },
+  "sprint-13-inventory-migration": {
+    "command": "node scripts/sprint-13-inventory-migration.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "rebuildsDatabase": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/sprint-13-inventory-migration.test.mjs"
+    ],
+    "externalExecutables": [
+      "node"
+    ]
+  },
+  "cash-basis-migration-86": {
+    "command": "node scripts/cash-basis-migration-86.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "rebuildsDatabase": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/cash-basis-migration-86.test.mjs"
+    ],
+    "externalExecutables": [
+      "node"
+    ]
+  },
+  "credit-zero-reduction-upgrade": {
+    "command": "node scripts/credit-zero-reduction-upgrade.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "rebuildsDatabase": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/credit-zero-reduction-upgrade.test.mjs"
+    ],
+    "externalExecutables": [
+      "node"
+    ]
+  },
+  "owner-refund-contract-drift": {
+    "command": "node scripts/run-gated-vitest.mjs apps/web/src/data/remote/owner-dashboard-refund-contract.integration.test.ts",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/run-gated-vitest.mjs"
+    ],
+    "externalExecutables": [
+      "node",
+      "pnpm"
+    ],
+    "rebuildsDatabase": false
+  },
+  "resolution-client-stack": {
+    "command": "node scripts/run-gated-vitest.mjs apps/web/src/features/resolution/resolution-client-stack.integration.test.ts",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/run-gated-vitest.mjs"
+    ],
+    "externalExecutables": [
+      "node",
+      "pnpm"
+    ],
+    "rebuildsDatabase": false
+  },
+  "migration-stop-paths": {
+    "command": "node scripts/migration-stop-paths.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "rebuildsDatabase": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": [
+      "scripts/migration-stop-paths.test.mjs"
+    ],
+    "externalExecutables": [
+      "node"
+    ]
+  }
+}

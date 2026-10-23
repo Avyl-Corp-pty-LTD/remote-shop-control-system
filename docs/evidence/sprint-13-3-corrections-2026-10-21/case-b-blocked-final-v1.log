@@ -1,0 +1,2 @@
+NOTICE:  trigger "zz_sprint_13_3_test_reconciliation_barrier" for relation "public.stock_reconciliation_decisions" does not exist, skipping
+Case B blocked-sale branch passed (17 assertions); canceled sale rolled back, then the same valid card sale envelope posted exactly once after the reconciliation lock released.

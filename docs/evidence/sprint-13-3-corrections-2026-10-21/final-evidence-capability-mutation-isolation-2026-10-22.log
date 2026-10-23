@@ -1,0 +1,4 @@
+started 2026-10-22T11:46:21Z
+Storage RLS, SELECT operation, critical constraint/FK, and helper ACL capability mutations rejected as expected.
+finished 2026-10-22T11:46:24Z
+command_exit=0

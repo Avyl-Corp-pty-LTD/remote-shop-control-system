@@ -1,0 +1,10 @@
+
+ RUN  v4.0.15 /Users/siyazingcaqithi/Documents/remote-shop-control-system
+
+ ✓ |shared-packages| packages/sync-contracts/src/owner-reports.test.ts (11 tests) 23ms
+
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+   Start at  22:47:45
+   Duration  352ms (transform 106ms, setup 0ms, import 178ms, tests 23ms, environment 0ms)
+

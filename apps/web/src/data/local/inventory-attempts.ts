@@ -6,6 +6,7 @@ import type {
 } from './database';
 import { authContextSchema, liveAuthIdentityMatches } from './auth-context';
 import { classifyLocalStorageError, StorageUnavailableError } from './storage-errors';
+import { allocateDeviceLocalSequence, DeviceSequenceAllocationError } from './device-sequence';
 
 export type InventoryAttemptState = InventoryOperationAttemptRecord['state'];
 
@@ -130,18 +131,22 @@ export async function prepareInventoryAttempt(
             throw new InventoryAttemptRefusedError('attempt_conflict');
           return { kind: 'existing' as const, attempt: existing };
         }
-        const stateId = `${input.shopId}:${input.deviceId}`;
-        const deviceState = await db.deviceStates.get(stateId);
-        if (!deviceState) throw new InventoryAttemptRefusedError('device_not_enrolled');
-        if (
-          !Number.isSafeInteger(deviceState.nextLocalSequence) ||
-          deviceState.nextLocalSequence < 1 ||
-          deviceState.nextLocalSequence >= Number.MAX_SAFE_INTEGER
-        )
-          throw new InventoryAttemptRefusedError('sequence_exhausted');
-        const localSequence = deviceState.nextLocalSequence;
-        const operationId = crypto.randomUUID();
         const createdAt = input.createdAt ?? new Date().toISOString();
+        // The device sequence is consumed by this commit and is never reused, even if the attempt is cancelled.
+        let localSequence: number;
+        try {
+          localSequence = await allocateDeviceLocalSequence(
+            db,
+            input.shopId,
+            input.deviceId,
+            createdAt,
+          );
+        } catch (error) {
+          if (error instanceof DeviceSequenceAllocationError)
+            throw new InventoryAttemptRefusedError(error.reason);
+          throw error;
+        }
+        const operationId = crypto.randomUUID();
         const envelope: Record<string, unknown> = {
           envelopeVersion: 1,
           operationId,
@@ -177,14 +182,6 @@ export async function prepareInventoryAttempt(
           submittedAt: null,
           closedAt: null,
         };
-        // The device sequence is consumed by this commit and is never reused, even if the attempt is cancelled.
-        await db.deviceStates.update(stateId, { nextLocalSequence: localSequence + 1 });
-        await db.syncMetadata.put({
-          id: `local_sequence:${input.shopId}:${input.deviceId}`,
-          shopId: input.shopId,
-          updatedAt: createdAt,
-          value: localSequence,
-        });
         await db.inventoryOperationAttempts.add(attempt);
         await db.inventoryAttemptRecoveryIndex.add(recoveryFor(attempt, 'open', null));
         return { kind: 'prepared' as const, attempt };

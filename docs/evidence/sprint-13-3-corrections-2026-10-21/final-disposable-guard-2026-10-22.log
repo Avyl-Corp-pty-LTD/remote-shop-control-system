@@ -1,0 +1,23 @@
+started 2026-10-22T11:02:34Z
+✔ the aggregate covers every dedicated integration suite in the repository (4.362833ms)
+✔ accepts a complete, correctly ordered aggregate (0.107125ms)
+✔ rejects a new package suite that the aggregate omits (0.12025ms)
+✔ rejects a test file or env-gated Vitest file that no script runs (0.080625ms)
+✔ rejects duplicates, stale entries and a database-rebuilding suite that is not last (0.075375ms)
+✔ the real aggregate ends with the database-rebuilding suite (0.063458ms)
+✔ the real aggregate and destructive runners require the same explicit disposable identity (1.44225ms)
+✔ accepts only the complete approved disposable project identity (without I/O in guard-only tests) (0.529459ms)
+✔ rejects missing explicit environment before any connection or mutation (0.229875ms)
+✔ rejects preserved working RCSS project and ports (0.502875ms)
+✔ rejects AVYL and mismatched project, database, marker, or cluster identity (0.179375ms)
+✔ the real destructive and 13.3 API entrypoints fail closed when explicit identity is absent (601.816333ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 656.232625
+finished 2026-10-22T11:02:37Z
+command_exit=0

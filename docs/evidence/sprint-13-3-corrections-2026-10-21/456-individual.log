@@ -1,0 +1,66 @@
+BEGIN
+ plan  
+-------
+ 1..11
+(1 row)
+
+                          is                          
+------------------------------------------------------
+ ok 1 - refund authorization is a no-effect operation
+(1 row)
+
+                          is                           
+-------------------------------------------------------
+ ok 2 - refund attempt report is a no-effect operation
+(1 row)
+
+                         is                          
+-----------------------------------------------------
+ ok 3 - refund finalization is a no-effect operation
+(1 row)
+
+                         is                          
+-----------------------------------------------------
+ ok 4 - refund cancellation is a no-effect operation
+(1 row)
+
+                                   is                                    
+-------------------------------------------------------------------------
+ ok 5 - refund attempt start stays unknown without its canonical payload
+(1 row)
+
+                            is                             
+-----------------------------------------------------------
+ ok 6 - resolution verification records no external effect
+(1 row)
+
+                              is                              
+--------------------------------------------------------------
+ ok 7 - resolution acknowledgement records no external effect
+(1 row)
+
+                           is                            
+---------------------------------------------------------
+ ok 8 - resolution withdrawal records no external effect
+(1 row)
+
+                             is                              
+-------------------------------------------------------------
+ ok 9 - recovery claim submission records no external effect
+(1 row)
+
+                                   ok                                    
+-------------------------------------------------------------------------
+ ok 10 - effect-risk helper remains unavailable to authenticated callers
+(1 row)
+
+                               ok                               
+----------------------------------------------------------------
+ ok 11 - effect-risk helper remains unavailable to service role
+(1 row)
+
+ finish 
+--------
+(0 rows)
+
+ROLLBACK

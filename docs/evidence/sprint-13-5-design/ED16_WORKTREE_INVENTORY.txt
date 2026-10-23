@@ -1,0 +1,537 @@
+ M apps/web/src/app/App.test.tsx
+ M apps/web/src/app/App.tsx
+ M apps/web/src/data/local/database.test.ts
+ M apps/web/src/data/local/database.ts
+ M apps/web/src/data/local/inventory-attempts.ts
+ M apps/web/src/data/local/local-integrity.ts
+ M apps/web/src/data/local/outbox-repository.ts
+ M apps/web/src/data/local/sign-out-inspection.ts
+ M apps/web/src/data/remote/database.types.ts
+ M apps/web/src/data/remote/owner-dashboard.ts
+ M apps/web/src/data/remote/sync-pull.ts
+ M apps/web/src/e2e/avyl-test-bridge.ts
+ M apps/web/src/offline/projection-coordinator.test.ts
+ M apps/web/src/offline/projection-coordinator.ts
+ M apps/web/src/offline/projection-input-repository.test.ts
+ M apps/web/src/offline/projection-input-repository.ts
+ M apps/web/src/offline/sync-pull-rebase.integration.test.ts
+ M apps/web/src/routes/owner/OwnerPages.tsx
+ M apps/web/src/routes/worker/WorkerHomePage.test.tsx
+ M apps/web/src/routes/worker/WorkerHomePage.tsx
+ M apps/web/src/routes/worker/WorkerSalePage.test.tsx
+ M apps/web/src/routes/worker/worker-home-data.ts
+ M apps/web/src/styles/global.css
+ M apps/web/src/test/support/enqueue.ts
+ M docs/decisions/SPRINT_12_1_OWNER_READ_MODEL_PERFORMANCE.md
+ M package.json
+ M packages/sync-contracts/package.json
+ M packages/sync-contracts/src/index.ts
+ M packages/sync-contracts/src/owner-dashboard.test.ts
+ M packages/sync-contracts/src/owner-dashboard.ts
+ M packages/sync/src/index.ts
+ M packages/sync/src/model.ts
+ M packages/sync/src/projection.test.ts
+ M packages/sync/src/projection.ts
+ M scripts/cash-api.test.mjs
+ M scripts/cash-concurrency.test.mjs
+ M scripts/credit-concurrency.test.mjs
+ M scripts/credit-faults.test.mjs
+ M scripts/credit-hardening-api.test.mjs
+ M scripts/credit-hardening-races.test.mjs
+ M scripts/credit-read-api.test.mjs
+ M scripts/credit-read-concurrency.test.mjs
+ M scripts/customer-concurrency.test.mjs
+ M scripts/customer-log-safety.test.mjs
+ M scripts/integration-suites-guard.mjs
+ M scripts/integration-suites-guard.test.mjs
+ M scripts/integration-suites.mjs
+ M scripts/inventory-api.test.mjs
+ M scripts/local-supabase-env.mjs
+ M scripts/local-supabase-env.test.mjs
+ M scripts/migration-stop-paths.test.mjs
+ M scripts/owner-dashboard-api.test.mjs
+ M scripts/repayment-api.test.mjs
+ M scripts/repayment-concurrency.test.mjs
+ M scripts/repayment-lock-mutation.test.mjs
+ M scripts/run-integration-suites.mjs
+ M scripts/sale-credit-lock-mutation.test.mjs
+ M scripts/sales-api.test.mjs
+ M scripts/setup-cash-faults.mjs
+ M scripts/setup-credit-faults.mjs
+ M scripts/setup-inventory-faults.mjs
+ M scripts/setup-operation-probe.mjs
+ M scripts/setup-sales-faults.mjs
+ M scripts/sprint-11-5-activation-race.test.mjs
+ M scripts/teardown-credit-faults.mjs
+ M supabase/config.toml
+ M supabase/local/cash-faults.setup.sql
+ M supabase/local/inventory-faults.setup.sql
+ M supabase/local/sales-faults.setup.sql
+ M supabase/migrations/20261005010000_identity_foundation.sql
+ M supabase/tests/100_sale_credit.test.sql
+ M supabase/tests/110_repayments.test.sql
+ M supabase/tests/130_credit_hardening.test.sql
+ M supabase/tests/270_sprint_11_5_attestation.test.sql
+ M supabase/tests/280_sprint_11_5_close_exception_integrity.test.sql
+ M supabase/tests/340_sprint_11_5_manifest_completeness.test.sql
+ M supabase/tests/370_sprint_12_owner_reads.test.sql
+ M supabase/tests/40_sales.test.sql
+ M supabase/tests/60_procurement.test.sql
+ M tests/e2e/owner-dashboard.spec.ts
+?? apps/web/src/data/local/device-sequence.ts
+?? apps/web/src/data/local/resolution-journal.test.ts
+?? apps/web/src/data/local/resolution-journal.ts
+?? apps/web/src/data/local/resolution-observation.faults.test.ts
+?? apps/web/src/data/local/resolution-observation.test.ts
+?? apps/web/src/data/local/resolution-observation.ts
+?? apps/web/src/data/local/sha256.ts
+?? apps/web/src/data/remote/operation-resolution.test.ts
+?? apps/web/src/data/remote/operation-resolution.ts
+?? apps/web/src/data/remote/owner-dashboard-refund-contract.integration.test.ts
+?? apps/web/src/data/remote/resolution-transport.ts
+?? apps/web/src/features/resolution/attempt-copy.test.ts
+?? apps/web/src/features/resolution/attempt-copy.ts
+?? apps/web/src/features/resolution/outcome.test.ts
+?? apps/web/src/features/resolution/outcome.ts
+?? apps/web/src/features/resolution/owner-commands.ts
+?? apps/web/src/features/resolution/presentation.test.ts
+?? apps/web/src/features/resolution/presentation.ts
+?? apps/web/src/features/resolution/resolution-client-stack.integration.test.ts
+?? apps/web/src/features/resolution/resolution-subject.ts
+?? apps/web/src/features/resolution/security-static.test.ts
+?? apps/web/src/features/resolution/tablet-reference.ts
+?? apps/web/src/features/resolution/use-attention-search.test.ts
+?? apps/web/src/features/resolution/use-attention-search.ts
+?? apps/web/src/features/resolution/worker-claim.test.ts
+?? apps/web/src/features/resolution/worker-claim.ts
+?? apps/web/src/features/resolution/worker-presentation.test.ts
+?? apps/web/src/features/resolution/worker-presentation.ts
+?? apps/web/src/offline/projection-oracle-subjects.test.ts
+?? apps/web/src/offline/projection-settlement.test.ts
+?? apps/web/src/routes/owner/AttentionItemViews.tsx
+?? apps/web/src/routes/owner/OwnerAttentionRefund.test.tsx
+?? apps/web/src/routes/owner/OwnerAttentionResolution.test.tsx
+?? apps/web/src/routes/owner/RefundPresentation.helpers.ts
+?? apps/web/src/routes/owner/RefundPresentation.test.tsx
+?? apps/web/src/routes/owner/RefundPresentation.tsx
+?? apps/web/src/routes/owner/ResolutionPanel.test.tsx
+?? apps/web/src/routes/owner/ResolutionPanel.tsx
+?? apps/web/src/routes/worker/SavedItemChip.tsx
+?? apps/web/src/routes/worker/WorkerSavedItemPage.test.tsx
+?? apps/web/src/routes/worker/WorkerSavedItemPage.tsx
+?? apps/web/src/routes/worker/saved-item-data.ts
+?? apps/web/src/test/e2e-disposable-target.test.ts
+?? apps/web/src/test/support/resolution-journal-writer.ts
+?? apps/web/src/test/support/saved-item-status.ts
+?? docs/decisions/SPRINT_13_1_SIGNED_DOWNLOAD_REVIEW_NOTES.md
+?? docs/decisions/SPRINT_13_2B_REVISED_TECHNICAL_DESIGN.md
+?? docs/decisions/SPRINT_13_3_C4_POSTGRESQL_17_PROVISIONING_AMENDMENT.md
+?? docs/decisions/SPRINT_13_3_FINAL_ACCEPTED_CONTRACT_AND_SPRINT_13_4_HANDOVER.md
+?? docs/decisions/SPRINT_13_3_L04_CLAIM_MATCH_CONSERVATIVE_DISPOSITION.md
+?? docs/decisions/SPRINT_13_3_M06_PLATFORM_STORAGE_CONSERVATION_DISPOSITION.md
+?? docs/decisions/SPRINT_13_3_OPERATION_RESOLUTION_TECHNICAL_DESIGN.md
+?? docs/decisions/SPRINT_13_3_RC4_PRODUCT_LOCK_AMENDMENT_PROPOSAL.md
+?? docs/decisions/SPRINT_13_3_RC4_WAIT_SEMANTICS_AMENDMENT_PROPOSAL.md
+?? docs/decisions/SPRINT_13_3_RC4_WAIT_SEMANTICS_AMENDMENT_V1.md
+?? docs/decisions/SPRINT_13_4_AGENT_HANDOVER.md
+?? docs/decisions/SPRINT_13_4_PHASE_0_EARLY_PARALLEL_HANDOVER.md
+?? docs/decisions/SPRINT_13_4_THREE_CONTRADICTION_ACCEPTANCE_AMENDMENT.md
+?? docs/decisions/SPRINT_13_4_WORKER_OWNER_UI_TECHNICAL_DESIGN.md
+?? docs/decisions/SPRINT_13_5_EXECUTIVE_DECISIONS_REQUIRED.md
+?? docs/decisions/SPRINT_13_5_REPORTING_METRIC_CONTRACT_CATALOG.md
+?? docs/decisions/SPRINT_13_5_REQUIREMENT_MATRIX.md
+?? docs/decisions/SPRINT_13_5_TECHNICAL_DESIGN.md
+?? docs/decisions/SPRINT_13_REFUNDS_CORRECTIONS_EVIDENCE_DECISIONS.md
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/105-to-106-disposable-migration-up.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/370_sprint_12_owner_reads.test.sql.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/430_sprint_13_1_evidence_foundation.test.sql.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/445_sprint_13_2b_refund_lifecycle.test.sql.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/446_sprint_13_2b_review_corrections.test.sql.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/450-individual.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/450_sprint_13_3_schema.test.sql.final.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/450_sprint_13_3_schema.test.sql.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/451-individual.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/451_sprint_13_3_exposure.test.sql.final.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/451_sprint_13_3_exposure.test.sql.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/452-individual.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/452-l04-diagnostic-2026-10-23.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/452-l04-diagnostic-2026-10-23b.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/452_sprint_13_3_resolution_state_machine.test.sql.final.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/452_sprint_13_3_resolution_state_machine.test.sql.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/453-individual.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/453_sprint_13_3_effective_privilege_boundary.test.sql.final.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/453_sprint_13_3_effective_privilege_boundary.test.sql.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/454-individual.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/454_sprint_13_3_resolution_security_matrix.test.sql.final.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/454_sprint_13_3_resolution_security_matrix.test.sql.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/455-individual.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/455_sprint_13_3_boundary_mutations.test.sql.final.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/455_sprint_13_3_boundary_mutations.test.sql.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/456-individual.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/456_sprint_13_3_effect_risk.test.sql.final.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/456_sprint_13_3_effect_risk.test.sql.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/457-individual.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/457_sprint_13_3_conservation_manifest.test.sql.final.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/457_sprint_13_3_conservation_manifest.test.sql.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/458-individual.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/458_sprint_13_3_d8_count_proofs.test.sql.final.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/458_sprint_13_3_d8_count_proofs.test.sql.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/README.md
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/SPRINT_13_3_THREE_BLOCKER_TARGETED_CLOSURE_REPORT.md
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/aggregate-contamination-repro-prelude-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/app-isolated-vitest.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/case-a-lock-run.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/case-b-blocked-final-v1.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/case-b-final-lock-run.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/case-b-sale-first-final-v1.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/conservation-manifest-node.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/count-race-concurrency.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/count-race-fixture-cancel-final.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/count-race-fixture-setup-108.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/count-race-fixture-setup.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/count-race-fixture-timeout-final.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/count-race-fixture-waitthrough-final.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/count-race-no-key-update.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/count-race-original-for-update-final.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/count-race-original-for-update.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/disposable-analytics-disabled-restart-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/disposable-checkpoint-test-profile-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/disposable-database-state.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/disposable-identity-positive-2026-10-22.json
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/disposable-migrations-106-g.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/disposable-migrations-106.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/disposable-migrations-final.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/disposable-migrations.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/disposable-operation-probe-setup.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/disposable-reset-final.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/disposable-reset.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/evidence-kinds-final-v1.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/evidence-resolution-kinds-rc4-final-v1.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/evidence-resolution-kinds.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-13-3-migration-source-hashes-2026-10-22.txt
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-app-node-tests-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-clean-replay-111-2026-10-22-rerun.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-clean-replay-111-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-clean-replay-after-fixture-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-clean-replay-aggregate-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-concurrency-fixture-setup-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-count-race-fixture-reset-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-count-race-fixture-setup-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-credit-read-api-isolation-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-disposable-guard-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-disposable-identity-verified-2026-10-22.json
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-disposable-replay-source-identical.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-disposable-replay.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-evidence-capability-mutation-isolation-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-evidence-kinds-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-full-clean-per-suite-aggregate-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-full-clean-per-suite-aggregate-analytics-disabled-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-full-clean-per-suite-aggregate-guarded-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-full-clean-per-suite-aggregate-health-guard-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-full-guarded-aggregate-after-isolation-fixes-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-full-guarded-aggregate-continue-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-full-sql-matrix.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-guarded-aggregate-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-guarded-integration-aggregate-2026-10-22-acceptance.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-guarded-integration-aggregate-2026-10-22-final.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-guarded-integration-aggregate-2026-10-22-rerun.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-guarded-integration-aggregate-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-installed-parity-rc4-v1.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-local-recovery-api-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-migration-source-hashes.txt
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-migration-stop-paths-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-node-and-conservation-guards-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-platform-baseline-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-platform-baseline-after-fixture-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-platform-baseline-aggregate-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-pnpm-test-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-pnpm-test-isolation-corrections-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-pnpm-test-retry-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-positive-disposable-identity-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-projection-coordinator-test-retry-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-rc1-rc8-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-rc1-rc8-concurrency-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-rc4-cancellation-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-rc4-cancellation-final-source-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-rc4-count-race-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-rc4-default-approved-wait-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-rc4-timeout-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-rc4-timeout-final-source-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-rc4-wait-through-commit-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-rc4-wait-through-commit-validated-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-repository-state-2026-10-22.txt
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-resolution-api-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-sales-api-120-history-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-sales-api-diagnostic-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-session-api-bounded-checkins-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-session-api-bulk-fixture-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-session-api-bulk-fixture-clean-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-session-api-bulk-fixture-v2-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-session-api-diagnostic-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-session-api-lock-diagnostic-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-session-api-warm-retry-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-source-full-sql-matrix-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-source-identical-replay-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-source-identical-sql-matrix-111-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-source-sha256-2026-10-22.txt
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-sql-matrix-111-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-sql-matrix-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-sql-matrix-2026-10-23.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-sql-matrix-closure-2026-10-23.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-sql-matrix-source-matched-2026-10-23.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-sql-matrix-success-2026-10-23.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-sql-matrix-validated-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-sql-source-hashes-2026-10-23.json
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-stock-case-a-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-stock-case-b-blocked-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-stock-case-b-first-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-stock-lock-cases-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-tested-source-hashes-2026-10-22.txt
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-typecheck-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-typecheck-isolation-corrections-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-vitest-max1-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-vitest-max2-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/final-working-tree-source-sha256-2026-10-22.txt
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/focused-vitest.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/full-application-test-rc4-v1.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/full-application-test.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/full-sql-matrix-final.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/full-sql-matrix.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/full-vitest.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/guarded-disposable-reset-closure-2026-10-23.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/h-boundary-rollback-probe.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/inventory-api-barrier-specific-repro-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/inventory-api-clean-repro-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/inventory-api-diagnostic-reset-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/inventory-api-final-clean-reset-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/inventory-api-healthy-stack-rerun-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/inventory-api-isolated-postgres-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/inventory-api-isolated-repro-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/inventory-api-lock-monitor-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/inventory-api-owner-timeout-monitor-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/inventory-api-postgres-log-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/local-recovery-and-evidence-api.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/local-recovery-api-final-v1.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/local-recovery-claim-api-rc4-final-v1.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/local-recovery-claim-api.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/lock-review-source-and-run-metadata.txt
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/node-guard-tests.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/operation-resolution-api-closure-2026-10-23.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/operation-resolution-api.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/operation-resolution-concurrency-final.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/operation-resolution-concurrency.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/operation-resolution-differential.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/platform-baseline-final.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/platform-baseline-replay.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/platform-baseline.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/procurement-60.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/rc1-rc8-final-v1.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/rc4-cancel-final-v1.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/rc4-cancel-reset-final.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/rc4-final-safety-assessment.md
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/rc4-timeout-final-v1.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/rc4-wait-through-commit-final-v1.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/rc4-wait-through-commit-v1.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/rc4-wait-through-commit.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/rc4-waitthrough-reset-final.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/resolution-api-differential-rc4-final-v1.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/resolution-api-differential-rc4-v1.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/resolution-api-differential-rc4-v2.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/resolution-api-differential-rc4-v3.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/resolution-api-final-v1.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/resolution-api-kr-final-v1.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/rv01-current-reader-output.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/rv01-current-reader-output.sql
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/rv01-historical-readonly-audit.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/rv01-historical-readonly-audit.sql
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/rv01-working-reader-audit.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/sales-api-contamination-postgres-log-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/sales-api-contamination-repro-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/sales-api-isolated-rerun-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/session-api-isolated-postgres-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/session-api-isolated-repro-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/source-identical-replay-108-migration-sha256.txt
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/source-identical-replay-108-v1.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/sql-450-458-final-counts.json
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/sql-450-458-final.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/sql-450-458-individual-counts.json
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/sql-full-matrix-108-v1.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/sql-test-probe-setup-108.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/stock-case-a-reset-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/stock-case-b-blocked-reset-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/stock-case-b-first-reset-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/stock-lock-cases-final-v1.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/targeted-source-sha256-2026-10-23.txt
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/targeted-sql-matrix-2026-10-23.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/typecheck-rc4-v1.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/typecheck.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/working-13-3h-migration-up.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/working-13-3j-migration-up.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/working-13-3k-migration-up-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/working-13-3l-migration-up-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/working-13-3m-migration-up-2026-10-22.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/working-after-13-3i-lock-boundary.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/working-boundary-catalog.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/working-boundary-catalog.sql
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/working-database-read-only-state.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/working-db-unintended-api-fixture-audit.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/working-disposable-parity.log
+?? docs/evidence/sprint-13-3-corrections-2026-10-21/working-disposable-security-assertions.log
+?? docs/evidence/sprint-13-4-g3-handover/INC-13.4-1-incident-evidence-and-cleanup-proposal.md
+?? docs/evidence/sprint-13-4-g3-handover/SPRINT_13_4_EXECUTION_EVIDENCE_RECOVERY_AND_ACCEPTANCE_CLOSURE_REPORT.md
+?? docs/evidence/sprint-13-4-g3-handover/SPRINT_13_4_THREE_CONTRADICTION_AMENDMENT_AND_FINAL_CLOSURE_REPORT.md
+?? docs/evidence/sprint-13-4-g3-handover/execution-recovery/EVIDENCE_INDEX.md
+?? docs/evidence/sprint-13-4-g3-handover/execution-recovery/SHA256SUMS.txt
+?? docs/evidence/sprint-13-4-g3-handover/execution-recovery/changed-file-eslint-rerun.log
+?? docs/evidence/sprint-13-4-g3-handover/execution-recovery/disposable-identity-preflight.json
+?? docs/evidence/sprint-13-4-g3-handover/execution-recovery/disposable-migration-state.txt
+?? docs/evidence/sprint-13-4-g3-handover/execution-recovery/focused-closure-203-rerun.log
+?? docs/evidence/sprint-13-4-g3-handover/execution-recovery/git-diff-check.log
+?? docs/evidence/sprint-13-4-g3-handover/execution-recovery/original/disposable-guard-2026-10-23.txt
+?? docs/evidence/sprint-13-4-g3-handover/execution-recovery/original/eslint-broad-failure-2026-10-23.txt
+?? docs/evidence/sprint-13-4-g3-handover/execution-recovery/original/full-vitest-2026-10-23.txt
+?? docs/evidence/sprint-13-4-g3-handover/execution-recovery/original/playwright-early-1-2026-10-23.txt
+?? docs/evidence/sprint-13-4-g3-handover/execution-recovery/original/playwright-early-2-2026-10-23.txt
+?? docs/evidence/sprint-13-4-g3-handover/execution-recovery/original/playwright-early-3-2026-10-23.txt
+?? docs/evidence/sprint-13-4-g3-handover/execution-recovery/original/playwright-early-4-2026-10-23.txt
+?? docs/evidence/sprint-13-4-g3-handover/execution-recovery/original/playwright-early-5-2026-10-23.txt
+?? docs/evidence/sprint-13-4-g3-handover/execution-recovery/original/playwright-main-2026-10-23.txt
+?? docs/evidence/sprint-13-4-g3-handover/execution-recovery/original/playwright-owner-regression-failure-2026-10-23.txt
+?? docs/evidence/sprint-13-4-g3-handover/execution-recovery/original/playwright-two-tab-2026-10-23.txt
+?? docs/evidence/sprint-13-4-g3-handover/execution-recovery/original/resolution-client-stack-2026-10-23.txt
+?? docs/evidence/sprint-13-4-g3-handover/execution-recovery/original/typecheck-2026-10-23.txt
+?? docs/evidence/sprint-13-4-g3-handover/execution-recovery/playwright-owner-smoke-rerun.log
+?? docs/evidence/sprint-13-4-g3-handover/execution-recovery/playwright-required-suites-rerun.log
+?? docs/evidence/sprint-13-4-g3-handover/execution-recovery/refund-contract-drift-rerun.log
+?? docs/evidence/sprint-13-4-g3-handover/execution-recovery/resolution-client-stack-rerun.log
+?? docs/evidence/sprint-13-4-g3-handover/execution-recovery/source-integrity-review.md
+?? docs/evidence/sprint-13-4-g3-handover/execution-recovery/typecheck-rerun.log
+?? docs/evidence/sprint-13-4-g3-handover/frozen-contract-manifest.json
+?? docs/evidence/sprint-13-4-g3-handover/full-implementation-edit-log.json
+?? docs/evidence/sprint-13-4-g3-handover/phase-0-slice-1-edit-log.json
+?? docs/evidence/sprint-13-5-baseline/RUN_MANIFEST.md
+?? docs/evidence/sprint-13-5-baseline/SHA256SUMS.txt
+?? docs/evidence/sprint-13-5-baseline/SPRINT_13_5_BASELINE_AND_SCOPE_GAP.md
+?? docs/evidence/sprint-13-5-baseline/disposable-identity.json
+?? docs/evidence/sprint-13-5-baseline/disposable-migration-state.txt
+?? docs/evidence/sprint-13-5-baseline/eslint.log
+?? docs/evidence/sprint-13-5-baseline/focused-vitest.log
+?? docs/evidence/sprint-13-5-baseline/owner-browser.log
+?? docs/evidence/sprint-13-5-baseline/session-api-verified.log
+?? docs/evidence/sprint-13-5-baseline/session-api.log
+?? docs/evidence/sprint-13-5-baseline/typecheck.log
+?? docs/evidence/sprint-13-5-design/ED16_CONTRACT_SHA256SUMS.txt
+?? docs/evidence/sprint-13-5-design/ED16_EXISTING_EVIDENCE_SHA256SUMS.txt
+?? docs/evidence/sprint-13-5-design/ED16_MIGRATION_SHA256SUMS.txt
+?? docs/evidence/sprint-13-5-design/ED16_SQL_TEST_SHA256SUMS.txt
+?? docs/evidence/sprint-13-5-design/ED16_WORKTREE_INVENTORY.txt
+?? docs/evidence/sprint-13-5-design/SPRINT_13_5_CORRECTED_DESIGN_AND_EXECUTIVE_APPROVAL_REPORT.md
+?? docs/evidence/sprint-13-5-design/SPRINT_13_5_CROSS_SYSTEM_HARDENING_RISK_REGISTER.md
+?? packages/sync-contracts/src/owner-refund-compat.test.ts
+?? packages/sync-contracts/src/owner-refund-compat.ts
+?? packages/sync/src/__fixtures__/projection-oracle-v1.ts
+?? packages/sync/src/projection-oracle.test.ts
+?? packages/sync/src/projection-primitives.ts
+?? packages/sync/src/settlement.test.ts
+?? packages/sync/src/settlement.ts
+?? scripts/cash-basis-migration-86.test.mjs
+?? scripts/cleanup-operation-probe.mjs
+?? scripts/credit-reduction-concurrency.test.mjs
+?? scripts/credit-zero-reduction-upgrade.test.mjs
+?? scripts/disposable-identity-evidence.mjs
+?? scripts/disposable-supabase-identity.mjs
+?? scripts/disposable-supabase-lifecycle.mjs
+?? scripts/evidence-activation-inventory.mjs
+?? scripts/evidence-activation-inventory.test.mjs
+?? scripts/evidence-capability-rls-mutation.test.mjs
+?? scripts/evidence-concurrency.test.mjs
+?? scripts/evidence-resolution-kinds.test.mjs
+?? scripts/evidence-storage-api.test.mjs
+?? scripts/evidence-test-fixtures.mjs
+?? scripts/fixtures/sprint-13-3-conservation-manifest.json
+?? scripts/integration-suite-manifest.json
+?? scripts/local-recovery-claim-api.test.mjs
+?? scripts/operation-resolution-api.test.mjs
+?? scripts/operation-resolution-concurrency.run.mjs
+?? scripts/operation-resolution-count-race.run.mjs
+?? scripts/refund-contract-drift.test.mjs
+?? scripts/refund-lifecycle-api.test.mjs
+?? scripts/refund-security-matrix.test.mjs
+?? scripts/reset-disposable-supabase.mjs
+?? scripts/run-gated-vitest.mjs
+?? scripts/run-integration-suite.mjs
+?? scripts/run-local-credit-consumer-suite.mjs
+?? scripts/sale-amendment-concurrency.test.mjs
+?? scripts/sale-correction-api.test.mjs
+?? scripts/sprint-13-3-conservation-manifest.test.mjs
+?? scripts/sprint-13-inventory-migration.test.mjs
+?? scripts/stock-reconciliation-lock-cases.run.mjs
+?? scripts/with-disposable-supabase.mjs
+?? supabase/functions/finalize-evidence/index.ts
+?? supabase/local/SPRINT_13_3_REPLAY.md
+?? supabase/local/credit-reduction-concurrency.setup.sql
+?? supabase/local/operation-resolution-barriers.setup.sql
+?? supabase/local/operation-resolution-concurrency.setup.sql
+?? supabase/local/operation-resolution-count-race.setup.sql
+?? supabase/local/sprint-13-3-platform-baseline.sql
+?? supabase/migrations/20261102010000_sprint_13_0a_inventory_ledger_watermark.sql
+?? supabase/migrations/20261102020000_sprint_13_0b_sale_amendment_foundation.sql
+?? supabase/migrations/20261102030000_pre_13_cash_float_anchor_basis.sql
+?? supabase/migrations/20261102040000_sprint_13_0c_sale_correction_command.sql
+?? supabase/migrations/20261102050000_sprint_13_1_evidence_foundation.sql
+?? supabase/migrations/20261102060000_sprint_13_2a_credit_helper_refactor.sql
+?? supabase/migrations/20261102070000_sprint_13_2b_refund_lifecycle.sql
+?? supabase/migrations/20261102080000_sprint_13_2b_freeze_finalization_child_set.sql
+?? supabase/migrations/20261102090000_sprint_13_2b_review_corrections.sql
+?? supabase/migrations/20261102091000_sprint_13_2b_expiry_reservation_recovery.sql
+?? supabase/migrations/20261102092000_sprint_13_2b_expiry_replacement_transition.sql
+?? supabase/migrations/20261102093000_sprint_13_2b_zero_leg_overlap_rejection.sql
+?? supabase/migrations/20261102094000_sprint_13_2b_amendment_guard_capability_repin.sql
+?? supabase/migrations/20261102095000_sprint_13_2b_second_review_corrections.sql
+?? supabase/migrations/20261102096000_sprint_13_2b_finalize_overlap_rejection.sql
+?? supabase/migrations/20261102100000_sprint_13_3a_refund_effect_risk.sql
+?? supabase/migrations/20261102110000_sprint_13_3b_resolution_schema.sql
+?? supabase/migrations/20261102120000_sprint_13_3c_resolution_commands.sql
+?? supabase/migrations/20261102130000_sprint_13_3d_local_recovery_claims.sql
+?? supabase/migrations/20261102140000_sprint_13_3e_attention_and_observation.sql
+?? supabase/migrations/20261102150000_sprint_13_3f_evidence_kind_versions.sql
+?? supabase/migrations/20261102160000_sprint_13_3g_capabilities.sql
+?? supabase/migrations/20261102170000_sprint_13_3h_activation_reconciliation.sql
+?? supabase/migrations/20261102180000_sprint_13_3i_final_review_corrections.sql
+?? supabase/migrations/20261102190000_sprint_13_3j_rc4_retry_signal.sql
+?? supabase/migrations/20261102200000_sprint_13_3k_registry_timeout_gate.sql
+?? supabase/migrations/20261102210000_sprint_13_3l_capability_replay_alignment.sql
+?? supabase/migrations/20261102220000_sprint_13_3m_capability_body_parity.sql
+?? supabase/migrations/20261102230000_sprint_13_3n_f2_and_observation_identity.sql
+?? supabase/tests/390_sprint_13_0a_inventory_watermark.test.sql
+?? supabase/tests/400_sprint_13_0b_amendment_foundation.test.sql
+?? supabase/tests/410_pre_13_float_anchor_basis.test.sql
+?? supabase/tests/420_sprint_13_0c_sale_correction.test.sql
+?? supabase/tests/421_sprint_13_0c_capability_manifest.test.sql
+?? supabase/tests/422_sprint_13_0c_stock_overlap.test.sql
+?? supabase/tests/430_sprint_13_1_evidence_foundation.test.sql
+?? supabase/tests/440_sprint_13_2a_credit_foundation.test.sql
+?? supabase/tests/441_sprint_13_2a_invalid_ledger.test.sql
+?? supabase/tests/442_sprint_13_2a_reduction_fixture.test.sql
+?? supabase/tests/443_sprint_13_2a_delinquency_order.test.sql
+?? supabase/tests/444_sprint_13_2a_temporary_registry.test.sql
+?? supabase/tests/445_sprint_13_2b_refund_lifecycle.test.sql
+?? supabase/tests/446_sprint_13_2b_review_corrections.test.sql
+?? supabase/tests/450_sprint_13_3_schema.test.sql
+?? supabase/tests/451_sprint_13_3_exposure.test.sql
+?? supabase/tests/452_sprint_13_3_resolution_state_machine.test.sql
+?? supabase/tests/453_sprint_13_3_effective_privilege_boundary.test.sql
+?? supabase/tests/454_sprint_13_3_resolution_security_matrix.test.sql
+?? supabase/tests/455_sprint_13_3_boundary_mutations.test.sql
+?? supabase/tests/456_sprint_13_3_effect_risk.test.sql
+?? supabase/tests/457_sprint_13_3_conservation_manifest.test.sql
+?? supabase/tests/458_sprint_13_3_d8_count_proofs.test.sql
+?? supabase/tests/fixtures/sprint-13-3-conservation-manifest.inc
+?? tasks/plan.md
+?? tasks/todo.md
+?? tests/e2e/owner-refund-visibility.spec.ts
+?? tests/e2e/owner-resolution-two-tab.spec.ts
+?? tests/e2e/owner-resolution.spec.ts
+?? tests/e2e/support/disposable-target.ts
+?? tests/e2e/support/owner-resolution-browser.ts
+?? tests/e2e/worker-saved-item.spec.ts

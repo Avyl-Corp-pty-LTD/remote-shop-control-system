@@ -9,7 +9,7 @@ const apiUrl = requireLocalUrl(env.API_URL);
 const dbUrl = new URL(env.DB_URL);
 assert.equal(dbUrl.protocol, 'postgresql:');
 assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(dbUrl.hostname));
-assert.equal(dbUrl.port, '54332');
+assert.equal(dbUrl.port, '54442');
 assert.equal(dbUrl.pathname, '/postgres');
 const anonKey = env.ANON_KEY;
 const serviceKey = env.SERVICE_ROLE_KEY;

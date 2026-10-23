@@ -1,0 +1,22 @@
+started 2026-10-22T10:31:10Z
+BEGIN
+DO
+CREATE FUNCTION
+REVOKE
+DROP TRIGGER
+psql:supabase/local/operation-resolution-barriers.setup.sql:26: NOTICE:  trigger "zz_sprint_13_3_test_barrier" for relation "rcss_resolution.local_recovery_claims" does not exist, skipping
+DROP TRIGGER
+psql:supabase/local/operation-resolution-barriers.setup.sql:27: NOTICE:  trigger "zz_sprint_13_3_test_barrier" for relation "rcss_resolution.resolution_dispositions" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+CREATE TRIGGER
+CREATE TRIGGER
+COMMIT
+ERROR:  not_authorized
+CONTEXT:  PL/pgSQL function private.preserve_revoked_operation(jsonb,text) line 58 at RAISE
+PL/pgSQL function private.begin_operation(jsonb,text) line 33 at RETURN
+PL/pgSQL function rcss_resolution.resolution_begin(jsonb,text) line 8 at assignment
+PL/pgSQL function public.resolution_withdraw(jsonb) line 6 at assignment
+Operation-resolution concurrency passed (43 assertions; RC-1, RC-2, RC-3, RC-5A, RC-5B, RC-6, RC-7A, RC-7B, RC-8).
+finished 2026-10-22T10:31:16Z
+command_exit=0

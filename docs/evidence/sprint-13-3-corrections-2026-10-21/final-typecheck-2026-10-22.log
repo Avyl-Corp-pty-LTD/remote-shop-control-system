@@ -1,0 +1,13 @@
+START 2026-10-22T20:50:31Z
+$ pnpm -r typecheck
+Scope: 4 of 5 workspace projects
+packages/domain typecheck$ tsc --noEmit -p tsconfig.json
+packages/domain typecheck: Done
+packages/sync-contracts typecheck$ tsc --noEmit -p tsconfig.json
+packages/sync-contracts typecheck: Done
+packages/sync typecheck$ tsc --noEmit -p tsconfig.json
+packages/sync typecheck: Done
+apps/web typecheck$ tsc --noEmit -p tsconfig.json
+apps/web typecheck: Done
+END 2026-10-22T20:51:01Z
+EXIT=0

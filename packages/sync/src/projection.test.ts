@@ -146,6 +146,30 @@ describe('offline physical projection', () => {
     expect(op.businessOutcome).toBe('NONE');
   });
 
+  it('clears only canonically verified resolution domains and products', () => {
+    const op = sale(op1, 1);
+    const observation = {
+      operationId: op1,
+      recordId: op2,
+      resolutionSeq: 1,
+      classifierVersion: 'rcss.resolution.exposure.v1' as const,
+      verifiedDomains: ['inventory'] as const,
+      verifiedProducts: [product],
+    };
+    const partial = [{ envelope: op, deliveryState: 'LOCAL_RECOVERY' as const,
+      businessOutcome: 'NONE' as const, resolutionObservation: observation }];
+    expect(projectInventory(inventory([]), partial).quantitiesThousandths[product]).toBe('1000');
+    expect(buildCashProjection(cash([]), partial).projectedCurrentCashCents).toBe('1300');
+    expect(selectProjectionRelevantOperations(partial, { inventory: { movementOperationIds: [] }, cash: { movementOperationIds: [] } })).toHaveLength(1);
+
+    const complete = [{ envelope: op, deliveryState: 'LOCAL_RECOVERY' as const,
+      businessOutcome: 'NONE' as const,
+      resolutionObservation: { ...observation, verifiedDomains: ['inventory', 'cash'] as const } }];
+    expect(projectInventory(inventory([]), complete).quantitiesThousandths[product]).toBe('1000');
+    expect(buildCashProjection(cash([]), complete).projectedCurrentCashCents).toBe('1000');
+    expect(selectProjectionRelevantOperations(complete, { inventory: { movementOperationIds: [] }, cash: { movementOperationIds: [] } })).toHaveLength(0);
+  });
+
   it('suppresses only observed pending domains before the canonical result arrives', () => {
     const op = sale(op1, 1);
     const pending = [

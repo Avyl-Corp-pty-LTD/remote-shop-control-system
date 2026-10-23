@@ -1,0 +1,5 @@
+Connecting to remote database...
+/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/451_sprint_13_3_exposure.test.sql .. ok
+All tests successful.
+Files=1, Tests=11,  0 wallclock secs ( 0.02 usr  0.03 sys +  0.01 cusr  0.02 csys =  0.08 CPU)
+Result: PASS

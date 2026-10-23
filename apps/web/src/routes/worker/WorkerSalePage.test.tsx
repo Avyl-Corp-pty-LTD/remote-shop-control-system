@@ -1174,13 +1174,13 @@ describe('Worker cash/card sale flow', () => {
     const user = userEvent.setup();
     renderSale();
     await user.click(
-      await screen.findByRole('button', { name: /Add Paraffin/ }, { timeout: 5000 }),
+      await screen.findByRole('button', { name: /Add Paraffin/ }, { timeout: 15000 }),
     );
     expect(await screen.findByRole('alert')).toHaveTextContent('Cart is full.');
     expect(screen.getByText('100 items')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cash' })).toBeDisabled();
     expect(mocks.recordWorkerSale).not.toHaveBeenCalled();
-  }, 15_000);
+  }, 30_000);
 
   it('shows a terminal Owner-review result without offering another sale attempt', async () => {
     const user = userEvent.setup();

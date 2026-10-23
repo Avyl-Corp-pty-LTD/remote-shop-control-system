@@ -1,0 +1,452 @@
+{
+  "executedAtUTC": "2026-10-23T15:39:23.494Z",
+  "command": "RCSS_TEST_DB_SYSTEM_IDENTIFIER=<verified-system-id> node scripts/with-disposable-supabase.mjs node scripts/sprint-13-5-ed15-benchmark.mjs",
+  "source": {
+    "head": "0cc474bd5a717545cf06a97dae6e310bf0237bb8",
+    "benchmarkScriptSha256": "a266b699de32608e203bc44511f639b1d406d814b697c8c20abe9a230d95f3ff",
+    "migrationHashes": {
+      "supabase/migrations/20261103280000_sprint_13_5_sales_product_performance.sql": "d3ef866d96673595c70f06bf3f8c5ed89acde0b93416d30e39921c118df067e8",
+      "supabase/migrations/20261103290000_sprint_13_5_possible_effect_exposure.sql": "7911dd5b3a8ef9e7b3777f186bdca6718a36f15d4198c759ca72dcb9ee7cecc4",
+      "supabase/migrations/20261103300000_sprint_13_5_cash_stock_variance_trend.sql": "9b6736a5ee5ad408f7e6c2fcfe28c5425d3dc202d888d0de1c11dcbaaa91d3c5",
+      "supabase/migrations/20261103330000_sprint_13_5_stock_report_source_integrity.sql": "b0ae534ec8bac574b9a07592689d7710752b4ab09d6165c16d8120a5c23784b4",
+      "supabase/migrations/20261103340000_sprint_13_5_credit_report_fail_visible_integrity.sql": "05a9f0deda02dfec4b2df0054a8a0895ed89f6e1a712871a0f4f917d1888e7a0",
+      "supabase/migrations/20261103350000_sprint_13_5_activity_source_page_indexes.sql": "4c62c16b5d9bbdb652427f8d43be087c4d9f95b8fc5cfce96708649fa31f49db",
+      "supabase/migrations/20261103360000_sprint_13_5_report_assumptions_metadata.sql": "c7260f5b03d9504c9fd2ecc753da3a166e2049d0ca707259beff08eb6a7f0e33",
+      "supabase/migrations/20261103370000_sprint_13_5_report_assumptions_all_states.sql": "7dff035e311a06f50433831a567545750fb66a413620373b7173c9e4f4ee6b1a"
+    }
+  },
+  "identity": {
+    "projectId": "rcss-sprint133-replay-20261021",
+    "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+    "apiUrl": "http://127.0.0.1:54441",
+    "dbUrl": "127.0.0.1:54442/postgres",
+    "systemIdentifier": "7699717563723075621"
+  },
+  "workload": {
+    "shopCount": 1,
+    "sessionCount": 730,
+    "productCount": 35,
+    "salesPerSession": 10,
+    "saleCount": 7300,
+    "activityEventCount": 7300,
+    "selectedPeriod": "MONTH",
+    "dateRange": {
+      "from": "2024-10-23",
+      "to": "2026-10-22"
+    },
+    "fixtures": "Synthetic accepted cash sales, closed sessions, generated source identities; entire canonical data fixture rolled back after timing.",
+    "cacheCondition": "Five consecutive warm executions per reader in one disposable PostgreSQL transaction."
+  },
+  "queryResults": {
+    "sales-month": {
+      "repetitions": 5,
+      "warmExecutionMs": [
+        400.653,
+        404.65,
+        415.192,
+        420.752,
+        592.101
+      ],
+      "p95Ms": 592.101,
+      "maximumMs": 592.101,
+      "passed10sCeiling": true
+    },
+    "cash-month": {
+      "repetitions": 5,
+      "warmExecutionMs": [
+        3.139,
+        3.69,
+        4.97,
+        5.138,
+        17.262
+      ],
+      "p95Ms": 17.262,
+      "maximumMs": 17.262,
+      "passed10sCeiling": true
+    },
+    "procurement-month": {
+      "repetitions": 5,
+      "warmExecutionMs": [
+        0.984,
+        0.998,
+        1.296,
+        1.804,
+        5.385
+      ],
+      "p95Ms": 5.385,
+      "maximumMs": 5.385,
+      "passed10sCeiling": true
+    },
+    "credit-month": {
+      "repetitions": 5,
+      "warmExecutionMs": [
+        1.93,
+        1.975,
+        2,
+        2.021,
+        4.187
+      ],
+      "p95Ms": 4.187,
+      "maximumMs": 4.187,
+      "passed10sCeiling": true
+    },
+    "stock-month": {
+      "repetitions": 5,
+      "warmExecutionMs": [
+        1469.84,
+        1716.973,
+        1768.087,
+        1989.961,
+        5305.113
+      ],
+      "p95Ms": 5305.113,
+      "maximumMs": 5305.113,
+      "passed10sCeiling": true
+    },
+    "attention-totals": {
+      "repetitions": 5,
+      "warmExecutionMs": [
+        91.394,
+        94.905,
+        97.963,
+        103.612,
+        168.535
+      ],
+      "p95Ms": 168.535,
+      "maximumMs": 168.535,
+      "passed10sCeiling": true
+    },
+    "activity-page": {
+      "repetitions": 5,
+      "warmExecutionMs": [
+        1642.953,
+        1647.879,
+        1883.93,
+        1940.35,
+        2029.795
+      ],
+      "p95Ms": 2029.795,
+      "maximumMs": 2029.795,
+      "passed10sCeiling": true
+    }
+  },
+  "planSummary": [
+    {
+      "label": "sales-month",
+      "planningMs": 0.02,
+      "executionMs": 400.653,
+      "sharedHitBlocks": 1621937,
+      "sharedReadBlocks": 0,
+      "tempReadBlocks": 0,
+      "tempWrittenBlocks": 0
+    },
+    {
+      "label": "sales-month",
+      "planningMs": 0.039,
+      "executionMs": 420.752,
+      "sharedHitBlocks": 1621928,
+      "sharedReadBlocks": 0,
+      "tempReadBlocks": 0,
+      "tempWrittenBlocks": 0
+    },
+    {
+      "label": "sales-month",
+      "planningMs": 0.107,
+      "executionMs": 415.192,
+      "sharedHitBlocks": 1621928,
+      "sharedReadBlocks": 0,
+      "tempReadBlocks": 0,
+      "tempWrittenBlocks": 0
+    },
+    {
+      "label": "sales-month",
+      "planningMs": 0.041,
+      "executionMs": 592.101,
+      "sharedHitBlocks": 1621928,
+      "sharedReadBlocks": 0,
+      "tempReadBlocks": 0,
+      "tempWrittenBlocks": 0
+    },
+    {
+      "label": "sales-month",
+      "planningMs": 0.179,
+      "executionMs": 404.65,
+      "sharedHitBlocks": 1621928,
+      "sharedReadBlocks": 0,
+      "tempReadBlocks": 0,
+      "tempWrittenBlocks": 0
+    },
+    {
+      "label": "cash-month",
+      "planningMs": 0.019,
+      "executionMs": 17.262,
+      "sharedHitBlocks": 2701,
+      "sharedReadBlocks": 0,
+      "tempReadBlocks": 0,
+      "tempWrittenBlocks": 0
+    },
+    {
+      "label": "cash-month",
+      "planningMs": 0.004,
+      "executionMs": 3.69,
+      "sharedHitBlocks": 715,
+      "sharedReadBlocks": 0,
+      "tempReadBlocks": 0,
+      "tempWrittenBlocks": 0
+    },
+    {
+      "label": "cash-month",
+      "planningMs": 0.005,
+      "executionMs": 3.139,
+      "sharedHitBlocks": 715,
+      "sharedReadBlocks": 0,
+      "tempReadBlocks": 0,
+      "tempWrittenBlocks": 0
+    },
+    {
+      "label": "cash-month",
+      "planningMs": 0.006,
+      "executionMs": 5.138,
+      "sharedHitBlocks": 715,
+      "sharedReadBlocks": 0,
+      "tempReadBlocks": 0,
+      "tempWrittenBlocks": 0
+    },
+    {
+      "label": "cash-month",
+      "planningMs": 0.01,
+      "executionMs": 4.97,
+      "sharedHitBlocks": 715,
+      "sharedReadBlocks": 0,
+      "tempReadBlocks": 0,
+      "tempWrittenBlocks": 0
+    },
+    {
+      "label": "procurement-month",
+      "planningMs": 0.012,
+      "executionMs": 5.385,
+      "sharedHitBlocks": 819,
+      "sharedReadBlocks": 0,
+      "tempReadBlocks": 0,
+      "tempWrittenBlocks": 0
+    },
+    {
+      "label": "procurement-month",
+      "planningMs": 0.01,
+      "executionMs": 1.804,
+      "sharedHitBlocks": 43,
+      "sharedReadBlocks": 0,
+      "tempReadBlocks": 0,
+      "tempWrittenBlocks": 0
+    },
+    {
+      "label": "procurement-month",
+      "planningMs": 0.008,
+      "executionMs": 1.296,
+      "sharedHitBlocks": 43,
+      "sharedReadBlocks": 0,
+      "tempReadBlocks": 0,
+      "tempWrittenBlocks": 0
+    },
+    {
+      "label": "procurement-month",
+      "planningMs": 0.004,
+      "executionMs": 0.984,
+      "sharedHitBlocks": 43,
+      "sharedReadBlocks": 0,
+      "tempReadBlocks": 0,
+      "tempWrittenBlocks": 0
+    },
+    {
+      "label": "procurement-month",
+      "planningMs": 0.005,
+      "executionMs": 0.998,
+      "sharedHitBlocks": 43,
+      "sharedReadBlocks": 0,
+      "tempReadBlocks": 0,
+      "tempWrittenBlocks": 0
+    },
+    {
+      "label": "credit-month",
+      "planningMs": 0.005,
+      "executionMs": 4.187,
+      "sharedHitBlocks": 368,
+      "sharedReadBlocks": 0,
+      "tempReadBlocks": 0,
+      "tempWrittenBlocks": 0
+    },
+    {
+      "label": "credit-month",
+      "planningMs": 0.004,
+      "executionMs": 2.021,
+      "sharedHitBlocks": 66,
+      "sharedReadBlocks": 0,
+      "tempReadBlocks": 0,
+      "tempWrittenBlocks": 0
+    },
+    {
+      "label": "credit-month",
+      "planningMs": 0.004,
+      "executionMs": 2,
+      "sharedHitBlocks": 66,
+      "sharedReadBlocks": 0,
+      "tempReadBlocks": 0,
+      "tempWrittenBlocks": 0
+    },
+    {
+      "label": "credit-month",
+      "planningMs": 0.004,
+      "executionMs": 1.93,
+      "sharedHitBlocks": 66,
+      "sharedReadBlocks": 0,
+      "tempReadBlocks": 0,
+      "tempWrittenBlocks": 0
+    },
+    {
+      "label": "credit-month",
+      "planningMs": 0.004,
+      "executionMs": 1.975,
+      "sharedHitBlocks": 66,
+      "sharedReadBlocks": 0,
+      "tempReadBlocks": 0,
+      "tempWrittenBlocks": 0
+    },
+    {
+      "label": "stock-month",
+      "planningMs": 0.004,
+      "executionMs": 5305.113,
+      "sharedHitBlocks": 3053719,
+      "sharedReadBlocks": 0,
+      "tempReadBlocks": 0,
+      "tempWrittenBlocks": 0
+    },
+    {
+      "label": "stock-month",
+      "planningMs": 0.012,
+      "executionMs": 1716.973,
+      "sharedHitBlocks": 95328,
+      "sharedReadBlocks": 0,
+      "tempReadBlocks": 0,
+      "tempWrittenBlocks": 0
+    },
+    {
+      "label": "stock-month",
+      "planningMs": 0.01,
+      "executionMs": 1469.84,
+      "sharedHitBlocks": 95328,
+      "sharedReadBlocks": 0,
+      "tempReadBlocks": 0,
+      "tempWrittenBlocks": 0
+    },
+    {
+      "label": "stock-month",
+      "planningMs": 0.004,
+      "executionMs": 1989.961,
+      "sharedHitBlocks": 95328,
+      "sharedReadBlocks": 0,
+      "tempReadBlocks": 0,
+      "tempWrittenBlocks": 0
+    },
+    {
+      "label": "stock-month",
+      "planningMs": 0.011,
+      "executionMs": 1768.087,
+      "sharedHitBlocks": 95328,
+      "sharedReadBlocks": 0,
+      "tempReadBlocks": 0,
+      "tempWrittenBlocks": 0
+    },
+    {
+      "label": "attention-totals",
+      "planningMs": 0.017,
+      "executionMs": 168.535,
+      "sharedHitBlocks": 15673,
+      "sharedReadBlocks": 0,
+      "tempReadBlocks": 0,
+      "tempWrittenBlocks": 0
+    },
+    {
+      "label": "attention-totals",
+      "planningMs": 0.005,
+      "executionMs": 97.963,
+      "sharedHitBlocks": 12490,
+      "sharedReadBlocks": 0,
+      "tempReadBlocks": 0,
+      "tempWrittenBlocks": 0
+    },
+    {
+      "label": "attention-totals",
+      "planningMs": 0.006,
+      "executionMs": 94.905,
+      "sharedHitBlocks": 12490,
+      "sharedReadBlocks": 0,
+      "tempReadBlocks": 0,
+      "tempWrittenBlocks": 0
+    },
+    {
+      "label": "attention-totals",
+      "planningMs": 0.006,
+      "executionMs": 103.612,
+      "sharedHitBlocks": 12490,
+      "sharedReadBlocks": 0,
+      "tempReadBlocks": 0,
+      "tempWrittenBlocks": 0
+    },
+    {
+      "label": "attention-totals",
+      "planningMs": 0.006,
+      "executionMs": 91.394,
+      "sharedHitBlocks": 12490,
+      "sharedReadBlocks": 0,
+      "tempReadBlocks": 0,
+      "tempWrittenBlocks": 0
+    },
+    {
+      "label": "activity-page",
+      "planningMs": 0.007,
+      "executionMs": 1647.879,
+      "sharedHitBlocks": 125763,
+      "sharedReadBlocks": 0,
+      "tempReadBlocks": 0,
+      "tempWrittenBlocks": 0
+    },
+    {
+      "label": "activity-page",
+      "planningMs": 0.005,
+      "executionMs": 1642.953,
+      "sharedHitBlocks": 124986,
+      "sharedReadBlocks": 0,
+      "tempReadBlocks": 0,
+      "tempWrittenBlocks": 0
+    },
+    {
+      "label": "activity-page",
+      "planningMs": 0.005,
+      "executionMs": 1883.93,
+      "sharedHitBlocks": 124986,
+      "sharedReadBlocks": 0,
+      "tempReadBlocks": 0,
+      "tempWrittenBlocks": 0
+    },
+    {
+      "label": "activity-page",
+      "planningMs": 0.006,
+      "executionMs": 2029.795,
+      "sharedHitBlocks": 124986,
+      "sharedReadBlocks": 0,
+      "tempReadBlocks": 0,
+      "tempWrittenBlocks": 0
+    },
+    {
+      "label": "activity-page",
+      "planningMs": 0.016,
+      "executionMs": 1940.35,
+      "sharedHitBlocks": 124986,
+      "sharedReadBlocks": 0,
+      "tempReadBlocks": 0,
+      "tempWrittenBlocks": 0
+    }
+  ],
+  "ceilingMs": 10000,
+  "allMeasuredRunsPassed": true
+}

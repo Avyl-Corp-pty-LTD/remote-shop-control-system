@@ -1,0 +1,26 @@
+✔ extracts public functions from local setup fixtures, including CREATE FUNCTION forms (2.096041ms)
+✔ rejects every local fixture function found as a generated public type entry (1.25725ms)
+✔ allows canonical generated types when no local fixture function is present (0.144458ms)
+✔ keeps ordinary generated type drift detection intact (0.465916ms)
+✔ the aggregate covers every dedicated integration suite in the repository (5.443208ms)
+✔ accepts a complete, correctly ordered aggregate (0.53025ms)
+✔ rejects a new package suite that the aggregate omits (0.184125ms)
+✔ rejects a test file or env-gated Vitest file that no script runs (0.1655ms)
+✔ rejects duplicates, stale entries and a database-rebuilding suite that is not last (0.093ms)
+✔ the real aggregate ends with the database-rebuilding suite (0.068083ms)
+✔ accepts this project local API URL (0.949542ms)
+✔ rejects another local Supabase port (0.276167ms)
+✔ rejects remote, malformed, and fake-loopback targets (0.198791ms)
+✔ accepts an explicit isolated test stack override without consulting the default project (0.189458ms)
+✔ classifies every current Dexie table and frozen browser storage path (22.653791ms)
+✔ rejects an unclassified Dexie table, storage key and runtime cache (0.236291ms)
+Sprint 13.3 conservation manifest passed (8 assertions; 107 tables, 4 sequences).
+✔ scripts/sprint-13-3-conservation-manifest.test.mjs (89.313084ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 98.208375

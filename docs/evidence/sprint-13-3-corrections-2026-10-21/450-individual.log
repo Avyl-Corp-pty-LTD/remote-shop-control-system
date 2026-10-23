@@ -1,0 +1,111 @@
+BEGIN
+ no_plan 
+---------
+(0 rows)
+
+                                  lives_ok                                   
+-----------------------------------------------------------------------------
+ ok 1 - the exact PostgreSQL 17 creator row plus explicit SET row passes C-4
+(1 row)
+
+                                   ok                                   
+------------------------------------------------------------------------
+ ok 2 - C-4 enumerates exactly two membership rows involving the writer
+(1 row)
+
+                                    ok                                    
+--------------------------------------------------------------------------
+ ok 3 - the exact grantor, member, ADMIN, INHERIT and SET tuple is pinned
+(1 row)
+
+                                        ok                                         
+-----------------------------------------------------------------------------------
+ ok 4 - effective role switching and inheritance match the reviewed writer context
+(1 row)
+
+                         ok                          
+-----------------------------------------------------
+ ok 5 - writer attributes remain strictly restricted
+(1 row)
+
+                                  ok                                   
+-----------------------------------------------------------------------
+ ok 6 - writer cannot enter private helpers or create database objects
+(1 row)
+
+                              ok                               
+---------------------------------------------------------------
+ ok 7 - writer cannot execute private financial refund helpers
+(1 row)
+
+                                 ok                                 
+--------------------------------------------------------------------
+ ok 8 - writer has no direct financial or inventory write authority
+(1 row)
+
+                             ok                             
+------------------------------------------------------------
+ ok 9 - all five resolution tables force row level security
+(1 row)
+
+                                 ok                                  
+---------------------------------------------------------------------
+ ok 10 - resolution tables expose only writer-scoped INSERT policies
+(1 row)
+
+                              ok                              
+--------------------------------------------------------------
+ ok 11 - API roles have no direct resolution-table privileges
+(1 row)
+
+                                                   ok                                                   
+--------------------------------------------------------------------------------------------------------
+ ok 12 - D8 count proof is a pinned stable definer reader available only to the restricted writer graph
+(1 row)
+
+                                                     ok                                                      
+-------------------------------------------------------------------------------------------------------------
+ ok 13 - M-04: proof_operation_id is required only for frozen claim codes and the unsupported code is absent
+(1 row)
+
+CREATE ROLE
+GRANT ROLE
+                           ok                            
+---------------------------------------------------------
+ ok 14 - an unexpected third membership row fails closed
+(1 row)
+
+REVOKE ROLE
+GRANT ROLE
+                          ok                           
+-------------------------------------------------------
+ ok 15 - an unexpected SET-capable member fails closed
+(1 row)
+
+REVOKE ROLE
+GRANT ROLE
+                            ok                             
+-----------------------------------------------------------
+ ok 16 - an unexpected INHERIT-capable member fails closed
+(1 row)
+
+REVOKE ROLE
+GRANT ROLE
+                       ok                       
+------------------------------------------------
+ ok 17 - an unapproved ADMIN grant fails closed
+(1 row)
+
+REVOKE ROLE
+DROP ROLE
+                                  lives_ok                                  
+----------------------------------------------------------------------------
+ ok 18 - rollback-only membership mutations leave the approved graph intact
+(1 row)
+
+ finish 
+--------
+ 1..18
+(1 row)
+
+ROLLBACK

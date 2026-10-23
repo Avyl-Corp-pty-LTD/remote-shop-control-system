@@ -1,0 +1,2 @@
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs operation-resolution-api
+Operation-resolution API passed (261 assertions; Owner commands, exact replay/conflict, Worker authority, rollback/revocation, readers, attention/activity, F/C/K/R differential).

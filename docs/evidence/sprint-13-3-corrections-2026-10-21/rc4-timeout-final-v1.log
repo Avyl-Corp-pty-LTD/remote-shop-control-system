@@ -1,0 +1,3 @@
+NOTICE:  trigger "zz_sprint_13_3_test_count_decision_barrier" for relation "public.stock_reconciliation_decisions" does not exist, skipping
+Observed RC-4 timeout SQLSTATE 57014; authenticated statement_timeout=8s, lock_timeout=8s.
+RC-4 count-decision/verify race passed (18 assertions).

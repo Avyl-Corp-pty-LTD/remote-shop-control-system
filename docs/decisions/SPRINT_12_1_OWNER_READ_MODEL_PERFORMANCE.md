@@ -35,6 +35,10 @@ This evidence directly exercises first, deep, and equal-timestamp cursor plans f
 
 Migration backfill UUID values for canonical excess reports may differ between separate database environments. Once a backfilled UUID is stored, it is the immutable canonical identity of that report row, so its derived Attention identity remains stable thereafter.
 
+## Owner stock projection statistics sensitivity
+
+`private.stock_reconciliation_counts` evaluates each count line with correlated subqueries, including the physical-operation association view, so its cost is proportional to lines multiplied by the per-line plan. Measured on a 35-count, 3,523-line shop, the projection ran about 4.7 times faster after ANALYZE of the involved tables than with the planner's pre-bulk-write estimates (2,337 ms stale versus 493 ms refreshed, one local session). The same owner read timed out at the authenticated role's 8-second statement limit in a fixture run that had just written those rows. No elapsed-time threshold is part of acceptance, and the candidate-selection rewrite in migration `20261102060000` is not the cost driver (about 160 ms of execution for the same shop). The remaining mitigation is operational: statistics must be current, and the projection should eventually become set-based to reduce plan sensitivity. No production SQL was changed for this observation. Owner-stock fixtures refresh statistics before reading.
+
 ## Cumulative Sprint 12 provenance
 
 `apps/web/vite.config.ts` defines `__AVYL_APP_VERSION__` from the package version so Sprint 12.0 Worker check-in can report the built app version. The corresponding declaration in `apps/web/src/vite-env.d.ts` is also Sprint 12.0 work. The `supabase:test:session-api` script additionally invokes `scripts/owner-dashboard-api.test.mjs`; this is 12.1 test plumbing so the actual Owner RPC authority and contract suite is part of the existing integration aggregate.

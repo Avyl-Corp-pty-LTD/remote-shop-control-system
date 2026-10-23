@@ -1,0 +1,69 @@
+{
+  "verificationDate": "2026-10-23",
+  "disposableTarget": {
+    "projectId": "rcss-sprint133-replay-20261021",
+    "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+    "apiUrl": "http://127.0.0.1:54441",
+    "postgres": "127.0.0.1:54442/postgres",
+    "systemIdentifier": "7699717563723075621",
+    "version": "17.11",
+    "migrationAtFinalInspection": "20261103380000",
+    "identityEvidenceCommand": "RCSS_TEST_DB_SYSTEM_IDENTIFIER=7699717563723075621 node scripts/with-disposable-supabase.mjs node scripts/disposable-identity-evidence.mjs",
+    "finalReaderInspectionCommand": "RCSS_TEST_DB_SYSTEM_IDENTIFIER=7699717563723075621 node scripts/with-disposable-supabase.mjs sh -c 'psql \"$RCSS_TEST_DB_URL\" -X -A -t -v ON_ERROR_STOP=1 -c \"select (select max(version) from supabase_migrations.schema_migrations), to_regprocedure(\\\"public.owner_report_refund_settlement_v1(uuid,text,date)\\\") is not null, to_regprocedure(\\\"public.owner_sale_detail_v2(uuid,uuid)\\\") is not null\"'",
+    "finalReaderInspectionObserved": "20261103380000|t|t"
+  },
+  "runs": [
+    {
+      "command": "pnpm exec vitest run packages/sync-contracts/src/owner-reports.test.ts",
+      "startedLocal": "2026-10-23T22:47:45+02:00",
+      "exitCode": 0,
+      "result": "1 file passed; 11 tests passed",
+      "outputPath": "docs/evidence/sprint-13-5-implementation/logs/m15-contracts.log",
+      "outputSha256": "c2bdb9d750dee6c4d4d811d67f3f08c6f8d9864fb333e63d7aec3a6c1d0876ba"
+    },
+    {
+      "command": "pnpm --filter @avyl/web typecheck",
+      "startedLocal": "2026-10-23T22:47:45+02:00",
+      "exitCode": 0,
+      "result": "Owner package TypeScript check passed",
+      "outputPath": "docs/evidence/sprint-13-5-implementation/logs/m15-typecheck.log",
+      "outputSha256": "70685b4df7789c854b9e1ceab7d78a6d0f9a0831c11eb0010b7b5fdbe0e50c39"
+    },
+    {
+      "command": "Targeted ESLint over changed TypeScript/JavaScript sources and tests",
+      "startedLocal": "2026-10-23T22:47:48+02:00",
+      "exitCode": 0,
+      "result": "Zero errors; two ignored-SQL-file warnings",
+      "outputPath": "docs/evidence/sprint-13-5-implementation/logs/m15-eslint.log",
+      "outputSha256": "204f58336b870932f96dedc333c9248d80e6973a738ebc05468ae88905d7f17c"
+    },
+    {
+      "command": "RCSS_TEST_DB_SYSTEM_IDENTIFIER=7699717563723075621 node scripts/with-disposable-supabase.mjs node scripts/sprint-13-5-sales-report-api.test.mjs",
+      "startedLocal": "2026-10-23T22:48:02+02:00",
+      "exitCode": 0,
+      "result": "Sales/R1, Credit/R4, Stock/R3, Procurement, Attention, Activity, R5/R6, M-15 readers and authority checks passed",
+      "outputPath": "docs/evidence/sprint-13-5-implementation/logs/m15-report-api.log",
+      "outputSha256": "92cbc992aeaefc2bef76b333796a45bbfb40984ae8e7289d78e7f0a08e454a78"
+    },
+    {
+      "command": "RCSS_TEST_DB_SYSTEM_IDENTIFIER=7699717563723075621 node scripts/with-disposable-supabase.mjs node scripts/refund-lifecycle-api.test.mjs",
+      "startedLocal": "2026-10-23T22:48:28+02:00",
+      "exitCode": 0,
+      "result": "783 assertions passed; includes independent settlement sums, multiple-payout anti-fanout, completion/mismatch and revenue non-duplication probes",
+      "outputPath": "docs/evidence/sprint-13-5-implementation/logs/m15-refund-api.log",
+      "outputSha256": "904746f32e58ccf2d89f6ff455e44b7b9c5f83aadc31e0a5f985723e02d6e2b1"
+    },
+    {
+      "command": "pnpm exec playwright test tests/e2e/sprint-13-5-owner-reporting-activity.spec.ts --reporter=line",
+      "startedLocal": "2026-10-23T22:48:51+02:00",
+      "exitCode": 0,
+      "result": "1 Chromium test passed; presentation test uses stubbed reader responses; build/typecheck passed; Axe checks passed",
+      "outputPath": "docs/evidence/sprint-13-5-implementation/logs/m15-owner-browser.log",
+      "outputSha256": "b0fe86faee43a26c79923ec03f090423d3443db380ef3743ea1eb045c3cdcf16"
+    }
+  ],
+  "limitations": [
+    "The browser run verifies real Owner rendering against stubbed responses; the separate guarded report/refund API tests verify the canonical disposable PostgreSQL readers and settlement fixture.",
+    "No test wrote to the working database. The only migration and deliberate corruption fixture were restricted to the positively revalidated disposable project; mutation fixtures use rollback/cleanup boundaries."
+  ]
+}

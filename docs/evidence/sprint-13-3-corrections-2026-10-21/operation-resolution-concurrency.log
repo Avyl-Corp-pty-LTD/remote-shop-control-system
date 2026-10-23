@@ -1,0 +1,77 @@
+$ node scripts/operation-resolution-concurrency.run.mjs
+BEGIN
+DO
+CREATE FUNCTION
+REVOKE
+psql:supabase/local/operation-resolution-concurrency.setup.sql:28: NOTICE:  trigger "zz_sprint_13_3_test_barrier" for relation "rcss_resolution.resolution_records" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 2
+              set_config              
+--------------------------------------
+ 13330000-0000-4000-8000-000000000001
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"13330000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                                                                                                                             create_product                                                                                                                              
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ (13334000-0000-4000-8000-000000000001,13331000-0000-4000-8000-000000000001,"Concurrency physical item",physical,each,fixed,t,"2026-10-21 20:33:30.465514+00",13330000-0000-4000-8000-000000000001,"2026-10-21 20:33:30.465514+00",13330000-0000-4000-8000-000000000001)
+(1 row)
+
+                                                                                               open_shop_session                                                                                                
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ (13336000-0000-4000-8000-000000000001,13331000-0000-4000-8000-000000000001,open,"2026-10-21 20:33:30.479359+00",13330000-0000-4000-8000-000000000001,,,"2026-10-21 20:33:30.380176+00",2026-10-21,1,allocated)
+(1 row)
+
+                                                                                                                                                                              create_sale                                                                                                                                                                               
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ {"code": "payment_allocation_required", "kind": "result", "state": "needs_attention", "metadata": {}, "replayed": false, "receivedAt": "2026-10-21T20:33:30.50445+00:00", "operationId": "13337000-0000-4000-8000-000000000001", "payloadHash": "a6336963557f45aed4e57142cce758ee3d71a800fbe51f42e56ce8a63c7fd826", "processedAt": "2026-10-21T20:33:30.511997+00:00"}
+(1 row)
+
+                                                                                              activate_shop_session                                                                                               
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ (13336000-0000-4000-8000-000000000001,13331000-0000-4000-8000-000000000001,active,"2026-10-21 20:33:30.479359+00",13330000-0000-4000-8000-000000000001,,,"2026-10-21 20:33:30.380176+00",2026-10-21,1,allocated)
+(1 row)
+
+                                                                                                                                                                                                       inventory_opening_balance                                                                                                                                                                                                        
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ {"code": "opening_recorded", "kind": "result", "state": "accepted", "metadata": {"entity_refs": [{"id": "13338000-0000-4000-8000-000000000003", "type": "opening"}]}, "replayed": false, "receivedAt": "2026-10-21T20:33:30.519226+00:00", "operationId": "13337000-0000-4000-8000-000000000003", "payloadHash": "d9c2651f08b3d4b404bc2ad8ef228cb794e423d92d4a25a8d306dd063ed5607d", "processedAt": "2026-10-21T20:33:30.53168+00:00"}
+(1 row)
+
+                                                                                                                                                                                                            create_sale                                                                                                                                                                                                            
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ {"code": "sale_recorded", "kind": "result", "state": "accepted", "metadata": {"entity_refs": [{"id": "13338000-0000-4000-8000-000000000002", "type": "sale"}]}, "replayed": false, "receivedAt": "2026-10-21T20:33:30.534873+00:00", "operationId": "13337000-0000-4000-8000-000000000002", "payloadHash": "8bce1663f2bb5b45fe5862f576108e2f81352a07294decb294e9e329c551485b", "processedAt": "2026-10-21T20:33:30.547194+00:00"}
+(1 row)
+
+                                                                                                                                                                                                                 sale_refund_authorize                                                                                                                                                                                                                 
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ {"code": "refund_authorized", "kind": "result", "state": "accepted", "metadata": {"entity_refs": [{"id": "cd02e3d3-ab7e-431b-9f59-3f47ca2f73f7", "type": "refund_authorization"}]}, "replayed": false, "receivedAt": "2026-10-21T20:33:30.551391+00:00", "operationId": "13337000-0000-4000-8000-000000000004", "payloadHash": "25db1dfb03476443721e80a4323a9810435e141eefe54d0983630e69af66072f", "processedAt": "2026-10-21T20:33:30.573067+00:00"}
+(1 row)
+
+COMMIT
+BEGIN
+DO
+CREATE FUNCTION
+REVOKE
+DROP TRIGGER
+psql:supabase/local/operation-resolution-barriers.setup.sql:26: NOTICE:  trigger "zz_sprint_13_3_test_barrier" for relation "rcss_resolution.local_recovery_claims" does not exist, skipping
+DROP TRIGGER
+psql:supabase/local/operation-resolution-barriers.setup.sql:27: NOTICE:  trigger "zz_sprint_13_3_test_barrier" for relation "rcss_resolution.resolution_dispositions" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+CREATE TRIGGER
+CREATE TRIGGER
+COMMIT
+ERROR:  not_authorized
+CONTEXT:  PL/pgSQL function private.preserve_revoked_operation(jsonb,text) line 58 at RAISE
+PL/pgSQL function private.begin_operation(jsonb,text) line 33 at RETURN
+PL/pgSQL function rcss_resolution.resolution_begin(jsonb,text) line 8 at assignment
+PL/pgSQL function public.resolution_withdraw(jsonb) line 6 at assignment
+Operation-resolution concurrency passed (43 assertions; RC-1, RC-2, RC-3, RC-5A, RC-5B, RC-6, RC-7A, RC-7B, RC-8).

@@ -1,0 +1,14 @@
+
+ RUN  v4.0.15 /Users/siyazingcaqithi/Documents/remote-shop-control-system
+
+ ✓ |shared-packages| packages/sync-contracts/src/owner-reports.test.ts (8 tests) 60ms
+stdout | apps/web/src/routes/owner/OwnerAttentionResolution.test.tsx
+Download the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+ ✓ |web| apps/web/src/routes/owner/OwnerAttentionResolution.test.tsx (6 tests) 254ms
+
+ Test Files  2 passed (2)
+      Tests  14 passed (14)
+   Start at  17:39:32
+   Duration  1.82s (transform 483ms, setup 68ms, import 934ms, tests 314ms, environment 623ms)
+

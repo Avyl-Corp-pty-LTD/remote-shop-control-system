@@ -1,0 +1,72 @@
+database port 54332
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  schema "pg_temp" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+DO
+ resolution_boundary | c4_membership | no_resolution_column_acl | pg_net_version | reviewed_net_definers 
+---------------------+---------------+--------------------------+----------------+-----------------------
+ t                   | t             | t                        | 0.20.4         |                     2
+(1 row)
+
+database port 54442
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  schema "pg_temp" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/rcss-final-security-check.sql:6: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+DO
+ resolution_boundary | c4_membership | no_resolution_column_acl | pg_net_version | reviewed_net_definers 
+---------------------+---------------+--------------------------+----------------+-----------------------
+ t                   | t             | t                        | 0.20.4         |                     2
+(1 row)
+

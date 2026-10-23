@@ -1,0 +1,304 @@
+192.168.65.1 2026-10-22 18:56:38.592 UTC [479] postgres@postgres LOG:  statement: alter role authenticator set statement_timeout='8s';
+192.168.65.1 2026-10-22 18:56:38.593 UTC [479] postgres@postgres LOG:  statement: alter role authenticator set lock_timeout='8s';
+192.168.65.1 2026-10-22 18:56:38.594 UTC [479] postgres@postgres LOG:  statement: alter role authenticated set statement_timeout='8s';
+192.168.65.1 2026-10-22 18:56:38.595 UTC [479] postgres@postgres LOG:  statement: alter role service_role set statement_timeout='8s';
+192.168.65.1 2026-10-22 18:56:41.706 UTC [486] postgres@postgres LOG:  statement: create or replace function private.inventory_local_fault()
+	returns trigger language plpgsql security definer set search_path=''
+	as $function$
+	begin
+	 if current_setting('avyl.test_inventory_fault',true)='movement_insert' and tg_table_name='inventory_movements' then
+	  raise exception 'local inventory fault during movement insert' using errcode='P0001';
+	 end if;
+	 if current_setting('avyl.test_inventory_fault',true)='unique_violation' and tg_table_name='purchase_lines' then
+	  raise exception 'synthetic unexpected inventory unique violation' using errcode='23505', constraint='synthetic_inventory_unique';
+	 end if;
+	 if current_setting('avyl.test_inventory_fault',true)='finish' and tg_table_name='operations' and to_jsonb(new)->>'state'='accepted' then
+	  raise exception 'local inventory fault during operation finish' using errcode='P0001';
+	 end if;
+	 return new;
+	end; $function$;
+192.168.65.1 2026-10-22 18:56:41.717 UTC [486] postgres@postgres LOG:  statement: drop trigger if exists inventory_local_movement_fault on public.inventory_movements;
+192.168.65.1 2026-10-22 18:56:41.720 UTC [486] postgres@postgres LOG:  statement: create trigger inventory_local_movement_fault before insert on public.inventory_movements for each row execute function private.inventory_local_fault();
+192.168.65.1 2026-10-22 18:56:41.723 UTC [486] postgres@postgres LOG:  statement: drop trigger if exists inventory_local_unique_fault on public.purchase_lines;
+192.168.65.1 2026-10-22 18:56:41.724 UTC [486] postgres@postgres LOG:  statement: create trigger inventory_local_unique_fault before insert on public.purchase_lines for each row execute function private.inventory_local_fault();
+192.168.65.1 2026-10-22 18:56:41.725 UTC [486] postgres@postgres LOG:  statement: drop trigger if exists inventory_local_finish_fault on public.operations;
+192.168.65.1 2026-10-22 18:56:41.727 UTC [486] postgres@postgres LOG:  statement: create trigger inventory_local_finish_fault after update on public.operations for each row execute function private.inventory_local_fault();
+192.168.65.1 2026-10-22 18:56:41.728 UTC [486] postgres@postgres LOG:  statement: create or replace function private.inventory_local_deferred_fault()
+	returns trigger language plpgsql security definer set search_path=''
+	as $function$
+	begin
+	 if current_setting('avyl.test_inventory_fault',true)='deferred' then raise exception 'local deferred inventory fault' using errcode='P0001'; end if;
+	 return null;
+	end; $function$;
+192.168.65.1 2026-10-22 18:56:41.729 UTC [486] postgres@postgres LOG:  statement: drop trigger if exists inventory_local_deferred_fault on public.inventory_movements;
+192.168.65.1 2026-10-22 18:56:41.730 UTC [486] postgres@postgres LOG:  statement: create constraint trigger inventory_local_deferred_fault after insert on public.inventory_movements deferrable initially deferred for each row execute function private.inventory_local_deferred_fault();
+192.168.65.1 2026-10-22 18:56:41.733 UTC [486] postgres@postgres LOG:  statement: create or replace function public.submit_inventory_with_local_fault(p_envelope jsonb,p_fault text)
+	returns jsonb language plpgsql security definer set search_path=''
+	as $function$
+	declare result jsonb; op_type text:=p_envelope->>'operationType';
+	begin
+	 if p_fault not in ('movement_insert','finish','deferred','unique_violation') then raise exception 'invalid local inventory fault selector' using errcode='22023'; end if;
+	 perform set_config('avyl.test_inventory_fault',p_fault,true);
+	 case op_type
+	  when 'sale.create' then result:=public.create_sale(p_envelope);
+	  when 'purchase.record' then result:=public.purchase_record(p_envelope);
+	  when 'purchase.receive' then result:=public.purchase_receive(p_envelope);
+	  when 'purchase.record_emergency' then result:=public.purchase_record_emergency(p_envelope);
+	  when 'inventory.convert' then result:=public.inventory_convert(p_envelope);
+	  when 'inventory.write_off' then result:=public.inventory_write_off(p_envelope);
+	  when 'inventory.opening_balance' then result:=public.inventory_opening_balance(p_envelope);
+	  else raise exception 'unsupported local inventory operation' using errcode='22023';
+	 end case;
+	 return result;
+	end; $function$;
+192.168.65.1 2026-10-22 18:56:41.737 UTC [486] postgres@postgres LOG:  statement: revoke all on function public.submit_inventory_with_local_fault(jsonb,text) from public,anon;
+192.168.65.1 2026-10-22 18:56:41.739 UTC [486] postgres@postgres LOG:  statement: grant execute on function public.submit_inventory_with_local_fault(jsonb,text) to authenticated;
+192.168.65.1 2026-10-22 18:56:41.740 UTC [486] postgres@postgres LOG:  statement: create or replace function public.hold_inventory_products_local(p_shop_id uuid,p_session_id uuid,p_product_ids uuid[],p_lock text,p_seconds numeric default 2)
+	returns boolean language plpgsql security definer set search_path=''
+	as $function$
+	declare product uuid;
+	begin
+	 if p_lock not in ('share','update') or p_seconds<0 or p_seconds>10 or not exists(select 1 from public.shop_memberships m where m.shop_id=p_shop_id and m.user_id=(select auth.uid()) and m.role='owner' and m.revoked_at is null) then
+	  raise exception 'invalid local inventory hold request' using errcode='42501'; end if;
+	 perform 1 from public.shop_sessions s where s.shop_id=p_shop_id and s.id=p_session_id for share;
+	 for product in select distinct unnest(p_product_ids) order by 1 loop
+	  if p_lock='update' then perform 1 from public.products p where p.shop_id=p_shop_id and p.id=product for update;
+	  else perform 1 from public.products p where p.shop_id=p_shop_id and p.id=product for share; end if;
+	 end loop;
+	 perform pg_sleep(p_seconds); return true;
+	end; $function$;
+192.168.65.1 2026-10-22 18:56:41.743 UTC [486] postgres@postgres LOG:  statement: revoke all on function public.hold_inventory_products_local(uuid,uuid,uuid[],text,numeric) from public,anon;
+192.168.65.1 2026-10-22 18:56:41.745 UTC [486] postgres@postgres LOG:  statement: grant execute on function public.hold_inventory_products_local(uuid,uuid,uuid[],text,numeric) to authenticated;
+192.168.65.1 2026-10-22 18:56:41.748 UTC [486] postgres@postgres LOG:  statement: create or replace function public.submit_inventory_while_holding_products_local(
+	 p_envelope jsonb,p_product_ids uuid[],p_lock text,p_seconds numeric default 1
+	)
+	returns jsonb language plpgsql security definer set search_path=''
+	as $function$
+	declare product uuid; result jsonb; p_shop_id uuid:=(p_envelope->>'shopId')::uuid;
+	begin
+	 if p_lock not in ('share','update') or p_seconds<0 or p_seconds>10 or not exists(
+	  select 1 from public.shop_memberships m where m.shop_id=p_shop_id and m.user_id=(select auth.uid()) and m.revoked_at is null
+	 ) then raise exception 'invalid local inventory hold request' using errcode='42501'; end if;
+	 perform 1 from public.shop_sessions s where s.shop_id=p_shop_id and s.id=(p_envelope->>'shopSessionId')::uuid for share;
+	 for product in select distinct unnest(p_product_ids) order by 1 loop
+	  if p_lock='update' then perform 1 from public.products p where p.shop_id=p_shop_id and p.id=product for update;
+	  else perform 1 from public.products p where p.shop_id=p_shop_id and p.id=product for share; end if;
+	 end loop;
+	 case p_envelope->>'operationType'
+	  when 'sale.create' then result:=public.create_sale(p_envelope);
+	  when 'purchase.receive' then result:=public.purchase_receive(p_envelope);
+	  when 'purchase.record_emergency' then result:=public.purchase_record_emergency(p_envelope);
+	  when 'inventory.convert' then result:=public.inventory_convert(p_envelope);
+	  when 'inventory.write_off' then result:=public.inventory_write_off(p_envelope);
+	  when 'inventory.opening_balance' then result:=public.inventory_opening_balance(p_envelope);
+	  else raise exception 'unsupported local inventory operation' using errcode='22023';
+	 end case;
+	 perform pg_sleep(p_seconds);
+	 return result;
+	end; $function$;
+192.168.65.1 2026-10-22 18:56:41.751 UTC [486] postgres@postgres LOG:  statement: revoke all on function public.submit_inventory_while_holding_products_local(jsonb,uuid[],text,numeric) from public,anon;
+192.168.65.1 2026-10-22 18:56:41.753 UTC [486] postgres@postgres LOG:  statement: grant execute on function public.submit_inventory_while_holding_products_local(jsonb,uuid[],text,numeric) to authenticated;
+192.168.65.1 2026-10-22 18:56:41.755 UTC [486] postgres@postgres LOG:  statement: create or replace function public.begin_shop_closing_while_holding_session_local(
+	 p_session_id uuid,p_blind_contract integer,p_seconds numeric default 1
+	)
+	returns public.shop_sessions language plpgsql security definer set search_path=''
+	as $function$
+	declare result public.shop_sessions;
+	begin
+	 if p_seconds<0 or p_seconds>10 or not exists(
+	  select 1 from public.shop_sessions s join public.shop_memberships m on m.shop_id=s.shop_id
+	   where s.id=p_session_id and m.user_id=(select auth.uid()) and m.role='owner' and m.revoked_at is null
+	 ) then raise exception 'invalid local closing hold request' using errcode='42501'; end if;
+	 result:=public.begin_shop_closing_v2(p_session_id,p_blind_contract);
+	 perform pg_sleep(p_seconds);
+	 return result;
+	end; $function$;
+192.168.65.1 2026-10-22 18:56:41.760 UTC [486] postgres@postgres LOG:  statement: revoke all on function public.begin_shop_closing_while_holding_session_local(uuid,integer,numeric) from public,anon;
+192.168.65.1 2026-10-22 18:56:41.761 UTC [486] postgres@postgres LOG:  statement: grant execute on function public.begin_shop_closing_while_holding_session_local(uuid,integer,numeric) to authenticated;
+192.168.65.1 2026-10-22 18:56:41.761 UTC [486] postgres@postgres LOG:  statement: create or replace function public.begin_shop_closing_v2_while_holding_session_local(
+	 p_session_id uuid,p_blind_contract integer,p_seconds numeric default 1
+	)
+	returns public.shop_sessions language plpgsql security definer set search_path=''
+	as $function$
+	declare result public.shop_sessions;
+	begin
+	 if p_seconds<0 or p_seconds>10 or not exists(
+	  select 1 from public.shop_sessions s join public.shop_memberships m on m.shop_id=s.shop_id
+	   where s.id=p_session_id and m.user_id=(select auth.uid()) and m.role in ('owner','worker') and m.revoked_at is null
+	 ) then raise exception 'invalid local closing hold request' using errcode='42501'; end if;
+	 result:=public.begin_shop_closing_v2(p_session_id,p_blind_contract);
+	 perform pg_sleep(p_seconds);
+	 return result;
+	end; $function$;
+192.168.65.1 2026-10-22 18:56:41.762 UTC [486] postgres@postgres LOG:  statement: revoke all on function public.begin_shop_closing_v2_while_holding_session_local(uuid,integer,numeric) from public,anon;
+192.168.65.1 2026-10-22 18:56:41.763 UTC [486] postgres@postgres LOG:  statement: grant execute on function public.begin_shop_closing_v2_while_holding_session_local(uuid,integer,numeric) to authenticated;
+192.168.65.1 2026-10-22 18:56:41.764 UTC [486] postgres@postgres LOG:  statement: create or replace function public.mutate_catalogue_while_holding_shop_local(
+	 p_action text,p_shop_id uuid,p_product_id uuid,p_name text,p_active boolean,p_seconds numeric default 1
+	)
+	returns jsonb language plpgsql security definer set search_path=''
+	as $function$
+	begin
+	 if p_action not in ('create_physical','activate','deactivate') or p_seconds<0 or p_seconds>10 or not exists(
+	  select 1 from public.shop_memberships m where m.shop_id=p_shop_id and m.user_id=(select auth.uid()) and m.role='owner' and m.revoked_at is null
+	 ) then raise exception 'invalid local catalogue hold request' using errcode='42501'; end if;
+	 if p_action='create_physical' then
+	  perform public.create_product(p_product_id,p_shop_id,p_name,'physical','each','fixed',gen_random_uuid(),100);
+	 else
+	  perform public.set_product_active(p_product_id,p_active);
+	 end if;
+	 perform pg_sleep(p_seconds);
+	 return jsonb_build_object('result','mutated','action',p_action,'productId',p_product_id);
+	end; $function$;
+192.168.65.1 2026-10-22 18:56:41.765 UTC [486] postgres@postgres LOG:  statement: revoke all on function public.mutate_catalogue_while_holding_shop_local(text,uuid,uuid,text,boolean,numeric) from public,anon;
+192.168.65.1 2026-10-22 18:56:41.766 UTC [486] postgres@postgres LOG:  statement: grant execute on function public.mutate_catalogue_while_holding_shop_local(text,uuid,uuid,text,boolean,numeric) to authenticated;
+192.168.65.1 2026-10-22 18:56:41.766 UTC [486] postgres@postgres LOG:  statement: create or replace function public.decide_stock_reconciliation_while_holding_shop_local(p_envelope jsonb,p_seconds numeric default 1)
+	returns jsonb language plpgsql security definer set search_path=''
+	as $function$
+	declare result jsonb; shop uuid:=(p_envelope->>'shopId')::uuid;
+	begin
+	 if p_seconds<0 or p_seconds>10 or not exists(select 1 from public.shop_memberships m where m.shop_id=shop and m.user_id=(select auth.uid()) and m.role='owner' and m.revoked_at is null) then
+	  raise exception 'invalid local reconciliation hold request' using errcode='42501'; end if;
+	 result:=public.stock_reconciliation_decide(p_envelope);
+	 perform pg_sleep(p_seconds);
+	 return result;
+	end; $function$;
+192.168.65.1 2026-10-22 18:56:41.767 UTC [486] postgres@postgres LOG:  statement: revoke all on function public.decide_stock_reconciliation_while_holding_shop_local(jsonb,numeric) from public,anon;
+192.168.65.1 2026-10-22 18:56:41.767 UTC [486] postgres@postgres LOG:  statement: grant execute on function public.decide_stock_reconciliation_while_holding_shop_local(jsonb,numeric) to authenticated;
+192.168.65.1 2026-10-22 18:56:41.769 UTC [486] postgres@postgres LOG:  statement: create or replace function public.resume_shop_trading_while_holding_session_local(p_session_id uuid,p_expected_closing_attempt_seq integer,p_seconds numeric default 1)
+	returns public.shop_sessions language plpgsql security definer set search_path=''
+	as $function$
+	declare result public.shop_sessions;
+	begin
+	 if p_seconds<0 or p_seconds>10 or not exists(select 1 from public.shop_sessions s join public.shop_memberships m on m.shop_id=s.shop_id where s.id=p_session_id and m.user_id=(select auth.uid()) and m.role='owner' and m.revoked_at is null) then
+	  raise exception 'invalid local resume hold request' using errcode='42501'; end if;
+	 result:=public.resume_shop_trading(p_session_id,p_expected_closing_attempt_seq);
+	 perform pg_sleep(p_seconds);
+	 return result;
+	end; $function$;
+192.168.65.1 2026-10-22 18:56:41.770 UTC [486] postgres@postgres LOG:  statement: revoke all on function public.resume_shop_trading_while_holding_session_local(uuid,integer,numeric) from public,anon;
+192.168.65.1 2026-10-22 18:56:41.771 UTC [486] postgres@postgres LOG:  statement: grant execute on function public.resume_shop_trading_while_holding_session_local(uuid,integer,numeric) to authenticated;
+192.168.65.1 2026-10-22 18:56:41.771 UTC [486] postgres@postgres LOG:  statement: create table if not exists public.inventory_test_barriers_local(
+	 barrier_id uuid primary key,
+	 released boolean not null default false
+	);
+192.168.65.1 2026-10-22 18:56:41.776 UTC [486] postgres@postgres LOG:  statement: revoke all on public.inventory_test_barriers_local from public,anon,authenticated,service_role;
+192.168.65.1 2026-10-22 18:56:41.778 UTC [486] postgres@postgres LOG:  statement: create or replace function public.submit_inventory_and_wait_barrier_local(
+	 p_envelope jsonb,p_product_ids uuid[],p_barrier_id uuid
+	)
+	returns jsonb language plpgsql security definer set search_path=''
+	as $function$
+	declare product uuid; result jsonb; op_type text:=p_envelope->>'operationType';
+	begin
+	 if not exists(select 1 from public.inventory_test_barriers_local b where b.barrier_id=p_barrier_id and not b.released)
+	   or not exists(select 1 from public.shop_memberships m where m.shop_id=(p_envelope->>'shopId')::uuid and m.user_id=(select auth.uid()) and m.revoked_at is null) then
+	  raise exception 'invalid local inventory barrier request' using errcode='42501'; end if;
+	 perform 1 from public.shop_sessions s where s.shop_id=(p_envelope->>'shopId')::uuid and s.id=(p_envelope->>'shopSessionId')::uuid for share;
+	 for product in select distinct unnest(p_product_ids) order by 1 loop
+	  perform 1 from public.products p where p.shop_id=(p_envelope->>'shopId')::uuid and p.id=product for share;
+	 end loop;
+	 case op_type
+	  when 'sale.create' then result:=public.create_sale(p_envelope);
+	  when 'purchase.receive' then result:=public.purchase_receive(p_envelope);
+	  when 'purchase.record_emergency' then result:=public.purchase_record_emergency(p_envelope);
+	  when 'inventory.convert' then result:=public.inventory_convert(p_envelope);
+	  when 'inventory.write_off' then result:=public.inventory_write_off(p_envelope);
+	  when 'inventory.opening_balance' then result:=public.inventory_opening_balance(p_envelope);
+	  else raise exception 'unsupported local inventory barrier operation' using errcode='22023';
+	 end case;
+	 while not (select b.released from public.inventory_test_barriers_local b where b.barrier_id=p_barrier_id) loop
+	  perform pg_sleep(0.01);
+	 end loop;
+	 return result;
+	end; $function$;
+192.168.65.1 2026-10-22 18:56:41.779 UTC [486] postgres@postgres LOG:  statement: revoke all on function public.submit_inventory_and_wait_barrier_local(jsonb,uuid[],uuid) from public,anon;
+192.168.65.1 2026-10-22 18:56:41.779 UTC [486] postgres@postgres LOG:  statement: grant execute on function public.submit_inventory_and_wait_barrier_local(jsonb,uuid[],uuid) to authenticated;
+192.168.65.1 2026-10-22 18:56:41.780 UTC [486] postgres@postgres LOG:  statement: create or replace function public.submit_count_and_wait_barrier_local(p_envelope jsonb,p_barrier_id uuid)
+	returns jsonb language plpgsql security definer set search_path=''
+	as $function$
+	declare result jsonb;
+	begin
+	 if not exists(select 1 from public.inventory_test_barriers_local b where b.barrier_id=p_barrier_id and not b.released)
+	   or not exists(select 1 from public.shop_memberships m where m.shop_id=(p_envelope->>'shopId')::uuid and m.user_id=(select auth.uid()) and m.revoked_at is null) then
+	  raise exception 'invalid local count barrier request' using errcode='42501'; end if;
+	 result:=public.stock_count_submit(p_envelope);
+	 while not (select b.released from public.inventory_test_barriers_local b where b.barrier_id=p_barrier_id) loop
+	  perform pg_sleep(0.01);
+	 end loop;
+	 return result;
+	end; $function$;
+192.168.65.1 2026-10-22 18:56:41.781 UTC [486] postgres@postgres LOG:  statement: revoke all on function public.submit_count_and_wait_barrier_local(jsonb,uuid) from public,anon;
+192.168.65.1 2026-10-22 18:56:41.782 UTC [486] postgres@postgres LOG:  statement: grant execute on function public.submit_count_and_wait_barrier_local(jsonb,uuid) to authenticated;
+192.168.65.1 2026-10-22 18:56:41.782 UTC [486] postgres@postgres LOG:  statement: create or replace function public.begin_closing_and_wait_barrier_local(p_session_id uuid,p_blind_contract integer,p_barrier_id uuid)
+	returns public.shop_sessions language plpgsql security definer set search_path=''
+	as $function$
+	declare result public.shop_sessions;
+	begin
+	 if not exists(select 1 from public.inventory_test_barriers_local b where b.barrier_id=p_barrier_id and not b.released)
+	   or not exists(select 1 from public.shop_sessions s join public.shop_memberships m on m.shop_id=s.shop_id
+	      where s.id=p_session_id and m.user_id=(select auth.uid()) and m.role='owner' and m.revoked_at is null) then
+	  raise exception 'invalid local closing barrier request' using errcode='42501'; end if;
+	 result:=public.begin_shop_closing_v2(p_session_id,p_blind_contract);
+	 while not (select b.released from public.inventory_test_barriers_local b where b.barrier_id=p_barrier_id) loop
+	  perform pg_sleep(0.01);
+	 end loop;
+	 return result;
+	end; $function$;
+192.168.65.1 2026-10-22 18:56:41.783 UTC [486] postgres@postgres LOG:  statement: revoke all on function public.begin_closing_and_wait_barrier_local(uuid,integer,uuid) from public,anon;
+192.168.65.1 2026-10-22 18:56:41.784 UTC [486] postgres@postgres LOG:  statement: grant execute on function public.begin_closing_and_wait_barrier_local(uuid,integer,uuid) to authenticated;
+192.168.65.1 2026-10-22 18:56:42.983 UTC [492] postgres@postgres LOG:  statement: begin; alter table public.shop_sessions disable trigger shop_sessions_guard; update public.shop_sessions set business_date = date '2000-01-01' where id = 'edbaff60-d706-45db-b69f-2d7cb5540d72' and shop_id = 'f1d5f4a6-0b1b-4ee4-9930-8f7fd3ed1035'; set constraints all immediate; alter table public.shop_sessions enable trigger shop_sessions_guard; commit;
+172.20.0.9 2026-10-22 18:56:43.814 UTC [494] authenticator@postgres ERROR:  permission denied for view purchase_line_cost_view
+172.20.0.9 2026-10-22 18:56:43.814 UTC [494] authenticator@postgres STATEMENT:  WITH pgrst_source AS ( SELECT "public"."purchase_line_cost_view"."purchase_line_id", "public"."purchase_line_cost_view"."line_cost_cents" FROM "public"."purchase_line_cost_view" WHERE  "public"."purchase_line_cost_view"."shop_id" = $1 AND  "public"."purchase_line_cost_view"."purchase_line_id" = $2   LIMIT $3 OFFSET $4 )  SELECT null::bigint AS total_result_set, pg_catalog.count(_postgrest_t) AS page_total, coalesce(json_agg(_postgrest_t), '[]') AS body, nullif(current_setting('response.headers', true), '') AS response_headers, nullif(current_setting('response.status', true), '') AS response_status, '' AS response_inserted FROM ( SELECT * FROM pgrst_source ) _postgrest_t
+172.20.0.9 2026-10-22 18:56:43.855 UTC [494] authenticator@postgres ERROR:  not_authorized
+172.20.0.9 2026-10-22 18:56:43.855 UTC [494] authenticator@postgres CONTEXT:  PL/pgSQL function private.require_catalogue_owner(uuid) line 7 at RAISE
+	SQL statement "SELECT private.require_catalogue_owner(p_shop_id)"
+	PL/pgSQL function public.create_supplier(uuid,uuid,text) line 4 at PERFORM
+172.20.0.9 2026-10-22 18:56:43.855 UTC [494] authenticator@postgres STATEMENT:  WITH pgrst_source AS (SELECT "pgrst_call".* FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT "p_supplier_id", "p_shop_id", "p_name" FROM json_to_record(pgrst_payload.json_data) AS _("p_supplier_id" uuid, "p_shop_id" uuid, "p_name" text) LIMIT 1) pgrst_body , LATERAL "public"."create_supplier"("p_supplier_id" := pgrst_body."p_supplier_id", "p_shop_id" := pgrst_body."p_shop_id", "p_name" := pgrst_body."p_name") pgrst_call) SELECT null::bigint AS total_result_set, 1 AS page_total, coalesce(json_agg(_postgrest_t)->0, 'null') AS body, nullif(current_setting('response.headers', true), '') AS response_headers, nullif(current_setting('response.status', true), '') AS response_status, '' AS response_inserted FROM (SELECT "suppliers".* FROM "pgrst_source" AS "suppliers"   LIMIT $2 OFFSET $3) _postgrest_t
+192.168.65.1 2026-10-22 18:56:44.206 UTC [503] postgres@postgres ERROR:  inventory movements are immutable
+192.168.65.1 2026-10-22 18:56:44.206 UTC [503] postgres@postgres CONTEXT:  PL/pgSQL function private.guard_inventory_movement() line 4 at RAISE
+192.168.65.1 2026-10-22 18:56:44.206 UTC [503] postgres@postgres STATEMENT:  update public.inventory_movements set ledger_seq=ledger_seq+1 where shop_id='f1d5f4a6-0b1b-4ee4-9930-8f7fd3ed1035' and write_off_line_id in (select id from public.stock_write_off_lines where shop_id='f1d5f4a6-0b1b-4ee4-9930-8f7fd3ed1035' and write_off_id='270d7061-b9a9-4937-b2ca-9a089b074ae2')
+172.20.0.8 2026-10-22 18:56:51.234 UTC [469] supabase_admin@_supabase LOG:  unexpected EOF on standby connection
+172.20.0.8 2026-10-22 18:56:51.234 UTC [469] supabase_admin@_supabase STATEMENT:  START_REPLICATION SLOT cainophile_fq9dzrxy LOGICAL 0/0 (proto_version '1', publication_names '"logflare_pub"')
+172.20.0.8 2026-10-22 18:56:51.385 UTC [446] supabase_admin@_supabase LOG:  could not receive data from client: Connection reset by peer
+172.20.0.8 2026-10-22 18:56:51.386 UTC [446] supabase_admin@_supabase LOG:  unexpected EOF on client connection with an open transaction
+172.20.0.9 2026-10-22 18:57:10.690 UTC [510] authenticator@postgres ERROR:  canceling statement due to statement timeout
+172.20.0.9 2026-10-22 18:57:10.690 UTC [510] authenticator@postgres CONTEXT:  SQL statement "select *              from public.products where shop_id=shop and id=(item->>'productId')::uuid"
+	PL/pgSQL function public.inventory_opening_balance(jsonb) line 12 at SQL statement
+172.20.0.9 2026-10-22 18:57:10.690 UTC [510] authenticator@postgres STATEMENT:  WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT "p_envelope" FROM json_to_record(pgrst_payload.json_data) AS _("p_envelope" jsonb) LIMIT 1) pgrst_body , LATERAL (SELECT "public"."inventory_opening_balance"("p_envelope" := pgrst_body."p_envelope") pgrst_scalar) pgrst_call) SELECT null::bigint AS total_result_set, 1 AS page_total, coalesce(json_agg(_postgrest_t.pgrst_scalar)->0, 'null') AS body, nullif(current_setting('response.headers', true), '') AS response_headers, nullif(current_setting('response.status', true), '') AS response_status, '' AS response_inserted FROM (SELECT "inventory_opening_balance".* FROM "pgrst_source" AS "inventory_opening_balance"   LIMIT $2 OFFSET $3) _postgrest_t
+192.168.65.1 2026-10-22 18:57:14.318 UTC [546] postgres@postgres LOG:  statement: begin;
+	    drop trigger if exists inventory_local_movement_fault on public.inventory_movements;
+	    drop trigger if exists inventory_local_unique_fault on public.purchase_lines;
+	    drop trigger if exists inventory_local_finish_fault on public.operations;
+	    drop trigger if exists inventory_local_deferred_fault on public.inventory_movements;
+	    drop function if exists public.submit_inventory_with_local_fault(jsonb,text);
+	    drop function if exists public.hold_inventory_products_local(uuid,uuid,uuid[],text,numeric);
+	    drop function if exists public.submit_inventory_while_holding_products_local(jsonb,uuid[],text,numeric);
+	    drop function if exists public.begin_shop_closing_while_holding_session_local(uuid,integer,numeric);
+	    drop function if exists public.begin_shop_closing_v2_while_holding_session_local(uuid,integer,numeric);
+	    drop function if exists public.mutate_catalogue_while_holding_shop_local(text,uuid,uuid,text,boolean,numeric);
+	    drop function if exists public.decide_stock_reconciliation_while_holding_shop_local(jsonb,numeric);
+	    drop function if exists public.resume_shop_trading_while_holding_session_local(uuid,integer,numeric);
+	    drop function if exists public.submit_inventory_and_wait_barrier_local(jsonb,uuid[],uuid);
+	    drop function if exists public.submit_count_and_wait_barrier_local(jsonb,uuid);
+	    drop function if exists public.begin_closing_and_wait_barrier_local(uuid,integer,uuid);
+	    drop function if exists private.inventory_local_fault();
+	    drop function if exists private.inventory_local_deferred_fault();
+	    drop table if exists public.inventory_test_barriers_local;
+	    delete from private.credit_consumer_test_registry where consumer_signature = any(array['public.submit_inventory_with_local_fault(jsonb,text)','public.submit_inventory_while_holding_products_local(jsonb,uuid[],text,numeric)','public.submit_inventory_and_wait_barrier_local(jsonb,uuid[],uuid)']);
+	    do $teardown$
+	    declare leftovers text;
+	    begin
+	      select string_agg(x, '; ') into leftovers from (
+	    select 'trigger ' || c.relname || '.' || t.tgname
+	    from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace
+	    where not t.tgisinternal and (n.nspname || '.' || c.relname || '|' || t.tgname) = any(array['public.inventory_movements|inventory_local_movement_fault','public.purchase_lines|inventory_local_unique_fault','public.operations|inventory_local_finish_fault','public.inventory_movements|inventory_local_deferred_fault'])
+	    union all select 'function ' || sig from unnest(array['public.submit_inventory_with_local_fault(jsonb,text)','public.hold_inventory_products_local(uuid,uuid,uuid[],text,numeric)','public.submit_inventory_while_holding_products_local(jsonb,uuid[],text,numeric)','public.begin_shop_closing_while_holding_session_local(uuid,integer,numeric)','public.begin_shop_closing_v2_while_holding_session_local(uuid,integer,numeric)','public.mutate_catalogue_while_holding_shop_local(text,uuid,uuid,text,boolean,numeric)','public.decide_stock_reconciliation_while_holding_shop_local(jsonb,numeric)','public.resume_shop_trading_while_holding_session_local(uuid,integer,numeric)','public.submit_inventory_and_wait_barrier_local(jsonb,uuid[],uuid)','public.submit_count_and_wait_barrier_local(jsonb,uuid)','public.begin_closing_and_wait_barrier_local(uuid,integer,uuid)','private.inventory_local_fault()','private.inventory_local_deferred_fault()']::text[]) sig
+	      where to_regprocedure(sig) is not null
+	    union all select 'table ' || tbl from unnest(array['public.inventory_test_barriers_local']::text[]) tbl where to_regclass(tbl) is not null
+	    union all select 'registration ' || consumer_signature from private.credit_consumer_test_registry
+	      where consumer_signature = any(array['public.submit_inventory_with_local_fault(jsonb,text)','public.submit_inventory_while_holding_products_local(jsonb,uuid[],text,numeric)','public.submit_inventory_and_wait_barrier_local(jsonb,uuid[],uuid)'])) left_objects(x);
+	      if leftovers is not null then
+	        raise exception 'fault teardown left owned objects: %', leftovers;
+	      end if;
+	    end
+	    $teardown$;
+	    commit;

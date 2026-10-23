@@ -1,0 +1,5 @@
+Connecting to remote database...
+/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/450_sprint_13_3_schema.test.sql .. ok
+All tests successful.
+Files=1, Tests=18,  0 wallclock secs ( 0.01 usr  0.01 sys +  0.00 cusr  0.01 csys =  0.03 CPU)
+Result: PASS

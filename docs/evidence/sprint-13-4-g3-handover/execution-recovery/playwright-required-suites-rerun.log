@@ -1,0 +1,48 @@
+[2m[WebServer] [22m(node:36099) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[2m[WebServer] [22m(Use `node --trace-warnings ...` to show where the warning was created)
+[2m[WebServer] [22m[2m$ tsc --noEmit -p tsconfig.json && vite build[22m
+[2m[WebServer] [22m(node:36124) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[2m[WebServer] [22m(Use `node --trace-warnings ...` to show where the warning was created)
+[2m[WebServer] [22m
+[2m[WebServer] [22m(!) Some chunks are larger than 500 kB after minification. Consider:
+[2m[WebServer] [22m- Using dynamic import() to code-split the application
+[2m[WebServer] [22m- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+[2m[WebServer] [22m- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+[2m[WebServer] [22m(node:36155) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[2m[WebServer] [22m(Use `node --trace-warnings ...` to show where the warning was created)
+[2m[WebServer] [22m[2m$ vite preview --host 127.0.0.1 --port 4173[22m
+[2m[WebServer] [22m(node:36171) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[2m[WebServer] [22m(Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 12 tests using 4 workers
+
+(node:36180) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:36179) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:36182) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:36181) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:36179) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:36181) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:36182) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:36180) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   2 [desktop-chromium] › tests/e2e/worker-saved-item.spec.ts:57:1 › Worker opens a kept sale, sees its status and tablet reference, and the send dialog is keyboard-accessible (2.4s)
+  ✓   3 [desktop-chromium] › tests/e2e/owner-refund-visibility.spec.ts:45:1 › E2E-T3 Owner sees refund status read-only on Attention, Home and Activity (3.1s)
+  ✓   4 [desktop-chromium] › tests/e2e/owner-resolution.spec.ts:123:3 › Owner ResolutionPanel › A11Y-T1/A11Y-T2 keyboard-only acknowledgement with axe-clean states and dialog (3.2s)
+  ✓   5 [desktop-chromium] › tests/e2e/worker-saved-item.spec.ts:115:1 › SEC-T5 another id on the Worker detail route reveals nothing (946ms)
+  ✓   1 [desktop-chromium] › tests/e2e/owner-resolution-two-tab.spec.ts:139:3 › E2E-T4/J-T52 overlapping identical sends from two tabs (newer first) give one result and no alarm (4.2s)
+  ✓   6 [desktop-chromium] › tests/e2e/owner-resolution.spec.ts:185:3 › Owner ResolutionPanel › A11Y-T2 keyboard-only resend of an unconfirmed request sends the frozen envelope (1.2s)
+  ✓   8 [desktop-chromium] › tests/e2e/owner-resolution.spec.ts:238:3 › Owner ResolutionPanel › A11Y-T1/RESP-T1 deep-link search status and panel fit every width (1.2s)
+  ✓   7 [desktop-chromium] › tests/e2e/owner-resolution-two-tab.spec.ts:139:3 › E2E-T4/J-T52 overlapping identical sends from two tabs (older first) give one result and no alarm (3.0s)
+  ✓   9 [desktop-chromium] › tests/e2e/owner-resolution-two-tab.spec.ts:214:1 › E2E-T4/J-T56 after "not saved", a crash during the next send never shows "not saved" again (18.1s)
+  ✓  10 [desktop-chromium] › tests/e2e/owner-resolution-two-tab.spec.ts:311:1 › E2E-T4/J-T44 a stale E after a newer D changes only its own entry; the D signal stays (2.8s)
+  ✓  11 [desktop-chromium] › tests/e2e/owner-resolution-two-tab.spec.ts:348:1 › E2E-T4/J-T46 an older authoritative A after a newer E closes the attempt on t1 (2.8s)
+  ✓  12 [desktop-chromium] › tests/e2e/owner-resolution-two-tab.spec.ts:386:1 › E2E-T4/J-T49 a resumed stale tab cannot clear the newer lease, set a signal or send (1.9s)
+
+  12 passed (47.2s)

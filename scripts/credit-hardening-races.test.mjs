@@ -282,7 +282,7 @@ async function fixture(label) {
     });
     assert.equal(registered.code, 'registered', JSON.stringify(registered));
     if (legacy) {
-      const today = sql('select private.johannesburg_date(clock_timestamp())::text');
+      const today = sql('select current_date::text');
       const imported = await rpc(owner.token, 'record_legacy_credit_balance', {
         p_shop_id: shopId,
         p_legacy_balance_id: randomUUID(),

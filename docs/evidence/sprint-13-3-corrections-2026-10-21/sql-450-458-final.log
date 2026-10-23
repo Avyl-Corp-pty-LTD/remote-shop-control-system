@@ -1,0 +1,161 @@
+Run start: 2026-10-21T21:40:50Z
+Connecting to local database...
+/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/450_sprint_13_3_schema.test.sql ........................ ok
+/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/451_sprint_13_3_exposure.test.sql ...................... ok
+/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/452_sprint_13_3_resolution_state_machine.test.sql ...... ok
+/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/453_sprint_13_3_effective_privilege_boundary.test.sql .. ok
+/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/454_sprint_13_3_resolution_security_matrix.test.sql .... ok
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:22: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:22: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:22: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:37: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:37: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:37: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:37: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:37: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:37: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:37: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:37: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:37: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:37: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:37: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:37: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:37: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:37: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:37: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:37: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:37: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:37: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:37: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:37: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:37: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:37: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:37: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:37: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:37: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:37: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:37: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:37: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:37: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:52: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:52: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:52: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:52: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:52: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:52: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:52: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:52: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:52: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:52: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:52: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:52: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:52: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:52: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:52: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:52: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:52: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:52: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:52: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:52: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:52: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:52: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:52: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:52: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:52: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:52: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:52: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:52: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql:52: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/455_sprint_13_3_boundary_mutations.test.sql ............ ok
+/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/456_sprint_13_3_effect_risk.test.sql ................... ok
+/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/457_sprint_13_3_conservation_manifest.test.sql ......... ok
+/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/458_sprint_13_3_d8_count_proofs.test.sql ............... ok
+All tests successful.
+Files=9, Tests=236,  5 wallclock secs ( 0.07 usr  0.03 sys +  0.06 cusr  0.07 csys =  0.23 CPU)
+Result: PASS
+Run exit: 0
+Run end: 2026-10-21T21:41:07Z

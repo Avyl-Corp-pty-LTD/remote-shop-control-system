@@ -1,0 +1,6 @@
+
+Running 1 test using 1 worker
+
+  ✓  1 [desktop-chromium] › tests/e2e/sprint-13-5-live-owner.spec.ts:127:1 › Owner reporting, Activity detail and Attention use live disposable canonical records (4.3s)
+
+  1 passed (21.7s)

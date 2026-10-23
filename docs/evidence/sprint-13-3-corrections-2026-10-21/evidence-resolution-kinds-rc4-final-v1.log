@@ -1,0 +1,2 @@
+Stopped services: [supabase_imgproxy_rcss-sprint133-replay-20261021 supabase_pooler_rcss-sprint133-replay-20261021]
+Evidence resolution kinds passed (9 assertions; v1 compatibility, v2 operation support, isolated LOCAL_RECOVERY evidence).

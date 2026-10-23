@@ -153,6 +153,11 @@ end $function$;
 revoke all on function private.cash_local_fault(),private.cash_local_deferred_fault(),private.cash_local_transition_hold(),public.cash_with_local_fault(jsonb,text),public.cash_set_policy_with_local_fault(uuid,uuid,text,smallint[]),public.cash_record_float_with_local_fault(uuid,uuid,uuid,text),public.cash_with_session_hold_local(jsonb,text),public.close_with_session_hold_local(uuid,integer,uuid,text,text[]),public.resume_with_session_hold_local(uuid,integer) from public,anon;
 grant execute on function public.cash_with_local_fault(jsonb,text),public.cash_set_policy_with_local_fault(uuid,uuid,text,smallint[]),public.cash_record_float_with_local_fault(uuid,uuid,uuid,text),public.cash_with_session_hold_local(jsonb,text),public.close_with_session_hold_local(uuid,integer,uuid,text,text[]),public.resume_with_session_hold_local(uuid,integer) to authenticated;
 
+insert into private.credit_consumer_test_registry(consumer_signature,classification) values
+  ('public.cash_with_local_fault(jsonb,text)','canonical_helper'),
+  ('public.cash_with_session_hold_local(jsonb,text)','canonical_helper')
+on conflict (consumer_signature) do nothing;
+
 notify pgrst, 'reload schema';
 
 commit;

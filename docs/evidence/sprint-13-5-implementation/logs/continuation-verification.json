@@ -1,0 +1,282 @@
+{
+  "generatedAtUTC": "2026-10-23T15:40:33.428Z",
+  "gitHead": "0cc474bd5a717545cf06a97dae6e310bf0237bb8",
+  "protectedManifestSha256": "d0436aec94f1d32d4338e3261dec6978354fb67bfc353eabdc722c46df09772e",
+  "sourceHashes": {
+    "scripts/attention-taxonomy-drift.test.mjs": "412a495a9f71e7bb88e97d52bb8bf7e00ded89eda499b2f0bb3f85b09c68da4f",
+    "scripts/activity-taxonomy-drift.test.mjs": "364b3f69ee501798bca8fb74a3a6c075f9e8b773d70eb2d647e779f6d04b41d8",
+    "scripts/sprint-13-5-sales-report-api.test.mjs": "86dc4721276632f2601258ac40276bd523b03420d0a4d52ca2c5e9517ca9fda7",
+    "scripts/refund-lifecycle-api.test.mjs": "1a8556ed090235a67cf467c2b08787574bb41218dd52169ee09bb2cc5e136be0",
+    "scripts/inventory-api.test.mjs": "db8ccfccc8545aedd27a4be09f01595d42000f126cff90c8656d52baccd3e8ad",
+    "scripts/sprint-13-5-ed15-benchmark.mjs": "a266b699de32608e203bc44511f639b1d406d814b697c8c20abe9a230d95f3ff",
+    "scripts/capture-sprint-13-5-verification.mjs": "506ca8a66c53734e91c190a5c80e42a039f2c112fd65ac6ec5521a7006dd459b",
+    "tests/e2e/sprint-13-5-live-owner.spec.ts": "e51ea3543dd6104dab74d681906b03eb8c17be32b228cdd0ef7b1c53c0a4a5af",
+    "apps/web/src/routes/owner/OwnerPages.tsx": "ccf328058e2aea9ec78339dcc609716a3f04b75d5856189c849e727d31f1d3d7",
+    "apps/web/src/routes/owner/OwnerAttentionResolution.test.tsx": "f6d8a59c407d99f93c1a18236c923390e923fd3fd1e16c4547b5c76659c4df7d",
+    "packages/sync-contracts/src/owner-reports.ts": "09fbe26048a73495de7e2a927cb67f3f4bcb302d710bead7ec37c7bc5c1b0a22",
+    "packages/sync-contracts/src/owner-reports.test.ts": "386e0a38c1506bed7f3a759bdd4d9abeb5fc989d0636c3b27cbc0b03931d0568",
+    "supabase/migrations/20261103280000_sprint_13_5_sales_product_performance.sql": "d3ef866d96673595c70f06bf3f8c5ed89acde0b93416d30e39921c118df067e8",
+    "supabase/migrations/20261103290000_sprint_13_5_possible_effect_exposure.sql": "7911dd5b3a8ef9e7b3777f186bdca6718a36f15d4198c759ca72dcb9ee7cecc4",
+    "supabase/migrations/20261103300000_sprint_13_5_cash_stock_variance_trend.sql": "9b6736a5ee5ad408f7e6c2fcfe28c5425d3dc202d888d0de1c11dcbaaa91d3c5",
+    "supabase/migrations/20261103330000_sprint_13_5_stock_report_source_integrity.sql": "b0ae534ec8bac574b9a07592689d7710752b4ab09d6165c16d8120a5c23784b4",
+    "supabase/migrations/20261103340000_sprint_13_5_credit_report_fail_visible_integrity.sql": "05a9f0deda02dfec4b2df0054a8a0895ed89f6e1a712871a0f4f917d1888e7a0",
+    "supabase/migrations/20261103350000_sprint_13_5_activity_source_page_indexes.sql": "4c62c16b5d9bbdb652427f8d43be087c4d9f95b8fc5cfce96708649fa31f49db",
+    "supabase/migrations/20261103360000_sprint_13_5_report_assumptions_metadata.sql": "c7260f5b03d9504c9fd2ecc753da3a166e2049d0ca707259beff08eb6a7f0e33",
+    "supabase/migrations/20261103370000_sprint_13_5_report_assumptions_all_states.sql": "7dff035e311a06f50433831a567545750fb66a413620373b7173c9e4f4ee6b1a",
+    "docs/decisions/SPRINT_13_5_ACTIVITY_TAXONOMY.md": "ad0aab3d0f08652bfc167e835ee66833fb0465952255d3eeae8dd8bb46302081",
+    "docs/decisions/SPRINT_13_5_ATTENTION_TAXONOMY.md": "715e4dc9d87937340e7bed752060ab501cdac0193bfce9dfce2ef1dcedf9064d"
+  },
+  "disposable": {
+    "projectId": "rcss-sprint133-replay-20261021",
+    "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+    "api": "http://127.0.0.1:54441",
+    "postgres": "127.0.0.1:54442/postgres",
+    "systemIdentifier": "7699717563723075621"
+  },
+  "benchmark": {
+    "executedAtUTC": "2026-10-23T15:39:23.494Z",
+    "sourceMigrationHashes": {
+      "supabase/migrations/20261103280000_sprint_13_5_sales_product_performance.sql": "d3ef866d96673595c70f06bf3f8c5ed89acde0b93416d30e39921c118df067e8",
+      "supabase/migrations/20261103290000_sprint_13_5_possible_effect_exposure.sql": "7911dd5b3a8ef9e7b3777f186bdca6718a36f15d4198c759ca72dcb9ee7cecc4",
+      "supabase/migrations/20261103300000_sprint_13_5_cash_stock_variance_trend.sql": "9b6736a5ee5ad408f7e6c2fcfe28c5425d3dc202d888d0de1c11dcbaaa91d3c5",
+      "supabase/migrations/20261103330000_sprint_13_5_stock_report_source_integrity.sql": "b0ae534ec8bac574b9a07592689d7710752b4ab09d6165c16d8120a5c23784b4",
+      "supabase/migrations/20261103340000_sprint_13_5_credit_report_fail_visible_integrity.sql": "05a9f0deda02dfec4b2df0054a8a0895ed89f6e1a712871a0f4f917d1888e7a0",
+      "supabase/migrations/20261103350000_sprint_13_5_activity_source_page_indexes.sql": "4c62c16b5d9bbdb652427f8d43be087c4d9f95b8fc5cfce96708649fa31f49db",
+      "supabase/migrations/20261103360000_sprint_13_5_report_assumptions_metadata.sql": "c7260f5b03d9504c9fd2ecc753da3a166e2049d0ca707259beff08eb6a7f0e33",
+      "supabase/migrations/20261103370000_sprint_13_5_report_assumptions_all_states.sql": "7dff035e311a06f50433831a567545750fb66a413620373b7173c9e4f4ee6b1a"
+    },
+    "workload": {
+      "shopCount": 1,
+      "sessionCount": 730,
+      "productCount": 35,
+      "salesPerSession": 10,
+      "saleCount": 7300,
+      "activityEventCount": 7300,
+      "selectedPeriod": "MONTH",
+      "dateRange": {
+        "from": "2024-10-23",
+        "to": "2026-10-22"
+      },
+      "fixtures": "Synthetic accepted cash sales, closed sessions, generated source identities; entire canonical data fixture rolled back after timing.",
+      "cacheCondition": "Five consecutive warm executions per reader in one disposable PostgreSQL transaction."
+    },
+    "queryResults": {
+      "sales-month": {
+        "repetitions": 5,
+        "warmExecutionMs": [
+          400.653,
+          404.65,
+          415.192,
+          420.752,
+          592.101
+        ],
+        "p95Ms": 592.101,
+        "maximumMs": 592.101,
+        "passed10sCeiling": true
+      },
+      "cash-month": {
+        "repetitions": 5,
+        "warmExecutionMs": [
+          3.139,
+          3.69,
+          4.97,
+          5.138,
+          17.262
+        ],
+        "p95Ms": 17.262,
+        "maximumMs": 17.262,
+        "passed10sCeiling": true
+      },
+      "procurement-month": {
+        "repetitions": 5,
+        "warmExecutionMs": [
+          0.984,
+          0.998,
+          1.296,
+          1.804,
+          5.385
+        ],
+        "p95Ms": 5.385,
+        "maximumMs": 5.385,
+        "passed10sCeiling": true
+      },
+      "credit-month": {
+        "repetitions": 5,
+        "warmExecutionMs": [
+          1.93,
+          1.975,
+          2,
+          2.021,
+          4.187
+        ],
+        "p95Ms": 4.187,
+        "maximumMs": 4.187,
+        "passed10sCeiling": true
+      },
+      "stock-month": {
+        "repetitions": 5,
+        "warmExecutionMs": [
+          1469.84,
+          1716.973,
+          1768.087,
+          1989.961,
+          5305.113
+        ],
+        "p95Ms": 5305.113,
+        "maximumMs": 5305.113,
+        "passed10sCeiling": true
+      },
+      "attention-totals": {
+        "repetitions": 5,
+        "warmExecutionMs": [
+          91.394,
+          94.905,
+          97.963,
+          103.612,
+          168.535
+        ],
+        "p95Ms": 168.535,
+        "maximumMs": 168.535,
+        "passed10sCeiling": true
+      },
+      "activity-page": {
+        "repetitions": 5,
+        "warmExecutionMs": [
+          1642.953,
+          1647.879,
+          1883.93,
+          1940.35,
+          2029.795
+        ],
+        "p95Ms": 2029.795,
+        "maximumMs": 2029.795,
+        "passed10sCeiling": true
+      }
+    },
+    "allMeasuredRunsPassed": true
+  },
+  "commands": [
+    {
+      "name": "attention-taxonomy",
+      "command": "node scripts/attention-taxonomy-drift.test.mjs",
+      "startedAtUTC": "2026-10-23T15:39:31.237Z",
+      "completedAtUTC": "2026-10-23T15:39:31.292Z",
+      "exitStatus": 0,
+      "signal": null,
+      "stdoutPath": "docs/evidence/sprint-13-5-implementation/logs/attention-taxonomy.stdout.log",
+      "stdoutSha256": "861f3a7c505ce679c31ba43c348bf43ad2359bea0d38f2f13f1be5948124b006",
+      "stderrPath": "docs/evidence/sprint-13-5-implementation/logs/attention-taxonomy.stderr.log",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "database": null
+    },
+    {
+      "name": "activity-taxonomy",
+      "command": "node scripts/activity-taxonomy-drift.test.mjs",
+      "startedAtUTC": "2026-10-23T15:39:31.295Z",
+      "completedAtUTC": "2026-10-23T15:39:31.369Z",
+      "exitStatus": 0,
+      "signal": null,
+      "stdoutPath": "docs/evidence/sprint-13-5-implementation/logs/activity-taxonomy.stdout.log",
+      "stdoutSha256": "bbd7d47bfd4dd4e41df1e0479f785b892ca162f9c52c5cd4ae85ec199462354a",
+      "stderrPath": "docs/evidence/sprint-13-5-implementation/logs/activity-taxonomy.stderr.log",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "database": null
+    },
+    {
+      "name": "contracts-and-attention-ui",
+      "command": "pnpm exec vitest run apps/web/src/routes/owner/OwnerAttentionResolution.test.tsx packages/sync-contracts/src/owner-reports.test.ts",
+      "startedAtUTC": "2026-10-23T15:39:31.370Z",
+      "completedAtUTC": "2026-10-23T15:39:34.002Z",
+      "exitStatus": 0,
+      "signal": null,
+      "stdoutPath": "docs/evidence/sprint-13-5-implementation/logs/contracts-and-attention-ui.stdout.log",
+      "stdoutSha256": "9f86010b2e96ce83918eb0002d3a02427725c2b10970648c7e441c0670c42d2c",
+      "stderrPath": "docs/evidence/sprint-13-5-implementation/logs/contracts-and-attention-ui.stderr.log",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "database": null
+    },
+    {
+      "name": "owner-typecheck",
+      "command": "pnpm exec tsc --noEmit -p apps/web/tsconfig.json",
+      "startedAtUTC": "2026-10-23T15:39:34.004Z",
+      "completedAtUTC": "2026-10-23T15:39:40.180Z",
+      "exitStatus": 0,
+      "signal": null,
+      "stdoutPath": "docs/evidence/sprint-13-5-implementation/logs/owner-typecheck.stdout.log",
+      "stdoutSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderrPath": "docs/evidence/sprint-13-5-implementation/logs/owner-typecheck.stderr.log",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "database": null
+    },
+    {
+      "name": "owner-eslint",
+      "command": "pnpm exec eslint apps/web/src/routes/owner/OwnerPages.tsx packages/sync-contracts/src/owner-reports.ts",
+      "startedAtUTC": "2026-10-23T15:39:40.181Z",
+      "completedAtUTC": "2026-10-23T15:39:42.582Z",
+      "exitStatus": 0,
+      "signal": null,
+      "stdoutPath": "docs/evidence/sprint-13-5-implementation/logs/owner-eslint.stdout.log",
+      "stdoutSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderrPath": "docs/evidence/sprint-13-5-implementation/logs/owner-eslint.stderr.log",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "database": null
+    },
+    {
+      "name": "report-api-authority-r1-r2-r3-r4-r5-r6",
+      "command": "RCSS_TEST_DB_SYSTEM_IDENTIFIER=7699717563723075621 node scripts/with-disposable-supabase.mjs node scripts/sprint-13-5-sales-report-api.test.mjs",
+      "startedAtUTC": "2026-10-23T15:39:42.583Z",
+      "completedAtUTC": "2026-10-23T15:39:47.390Z",
+      "exitStatus": 0,
+      "signal": null,
+      "stdoutPath": "docs/evidence/sprint-13-5-implementation/logs/report-api-authority-r1-r2-r3-r4-r5-r6.stdout.log",
+      "stdoutSha256": "92cbc992aeaefc2bef76b333796a45bbfb40984ae8e7289d78e7f0a08e454a78",
+      "stderrPath": "docs/evidence/sprint-13-5-implementation/logs/report-api-authority-r1-r2-r3-r4-r5-r6.stderr.log",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "database": {
+        "projectId": "rcss-sprint133-replay-20261021",
+        "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+        "api": "http://127.0.0.1:54441",
+        "postgres": "127.0.0.1:54442/postgres",
+        "systemIdentifier": "7699717563723075621"
+      }
+    },
+    {
+      "name": "refund-lifecycle-r1-r7-activity",
+      "command": "RCSS_TEST_DB_SYSTEM_IDENTIFIER=7699717563723075621 node scripts/with-disposable-supabase.mjs node scripts/refund-lifecycle-api.test.mjs",
+      "startedAtUTC": "2026-10-23T15:39:47.391Z",
+      "completedAtUTC": "2026-10-23T15:40:08.727Z",
+      "exitStatus": 0,
+      "signal": null,
+      "stdoutPath": "docs/evidence/sprint-13-5-implementation/logs/refund-lifecycle-r1-r7-activity.stdout.log",
+      "stdoutSha256": "81e6609a163139f02cd43d594050a9fce53828cd5964e89df417a581a2799fc3",
+      "stderrPath": "docs/evidence/sprint-13-5-implementation/logs/refund-lifecycle-r1-r7-activity.stderr.log",
+      "stderrSha256": "c77ff8d4cd5a5c711cece1adef3015476bab5144b748315a26592f5482e4a2be",
+      "database": {
+        "projectId": "rcss-sprint133-replay-20261021",
+        "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+        "api": "http://127.0.0.1:54441",
+        "postgres": "127.0.0.1:54442/postgres",
+        "systemIdentifier": "7699717563723075621"
+      }
+    },
+    {
+      "name": "real-backend-browser",
+      "command": "RCSS_TEST_DB_SYSTEM_IDENTIFIER=7699717563723075621 node scripts/with-disposable-supabase.mjs pnpm exec playwright test tests/e2e/sprint-13-5-live-owner.spec.ts --project=desktop-chromium --timeout=60000",
+      "startedAtUTC": "2026-10-23T15:40:08.728Z",
+      "completedAtUTC": "2026-10-23T15:40:33.422Z",
+      "exitStatus": 0,
+      "signal": null,
+      "stdoutPath": "docs/evidence/sprint-13-5-implementation/logs/real-backend-browser.stdout.log",
+      "stdoutSha256": "33c80571ff38a7ef54d63dfeb361bdef0710b9d8a59b3882bef8e26e440fbfb7",
+      "stderrPath": "docs/evidence/sprint-13-5-implementation/logs/real-backend-browser.stderr.log",
+      "stderrSha256": "be78f5172007c7df1218323a232ccbf10f87e3f8d0b8509220af41cbfae05a62",
+      "database": {
+        "projectId": "rcss-sprint133-replay-20261021",
+        "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+        "api": "http://127.0.0.1:54441",
+        "postgres": "127.0.0.1:54442/postgres",
+        "systemIdentifier": "7699717563723075621"
+      }
+    }
+  ]
+}

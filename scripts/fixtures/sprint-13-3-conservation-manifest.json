@@ -1,0 +1,1016 @@
+{
+  "version": 1,
+  "relations": [
+    {
+      "name": "credit_consumer_registry",
+      "class": "C",
+      "schema": "private",
+      "primaryKey": [
+        "consumer_signature"
+      ]
+    },
+    {
+      "name": "credit_consumer_test_registry",
+      "class": "C",
+      "schema": "private",
+      "primaryKey": [
+        "consumer_signature"
+      ]
+    },
+    {
+      "name": "credit_obligation_reductions",
+      "class": "F",
+      "schema": "private",
+      "primaryKey": [
+        "shop_id",
+        "id"
+      ]
+    },
+    {
+      "name": "customer_identity_reservations",
+      "class": "F",
+      "schema": "private",
+      "primaryKey": [
+        "shop_id",
+        "blind_index"
+      ]
+    },
+    {
+      "name": "customer_identity_reveal_audit",
+      "class": "F",
+      "schema": "private",
+      "primaryKey": [
+        "id"
+      ]
+    },
+    {
+      "name": "customer_identity_versions",
+      "class": "F",
+      "schema": "private",
+      "primaryKey": [
+        "shop_id",
+        "customer_id",
+        "version_no"
+      ]
+    },
+    {
+      "name": "evidence_access_handle_audit",
+      "class": "F",
+      "schema": "private",
+      "primaryKey": [
+        "id"
+      ]
+    },
+    {
+      "name": "evidence_kind_registry",
+      "class": "C",
+      "schema": "private",
+      "primaryKey": [
+        "kind_code",
+        "kind_version"
+      ]
+    },
+    {
+      "name": "evidence_records",
+      "class": "F",
+      "schema": "private",
+      "primaryKey": [
+        "evidence_id"
+      ]
+    },
+    {
+      "name": "evidence_reviews",
+      "class": "F",
+      "schema": "private",
+      "primaryKey": [
+        "evidence_id",
+        "review_seq"
+      ]
+    },
+    {
+      "name": "evidence_state_transitions",
+      "class": "F",
+      "schema": "private",
+      "primaryKey": [
+        "evidence_id",
+        "transition_seq"
+      ]
+    },
+    {
+      "name": "refund_consumer_registry",
+      "class": "C",
+      "schema": "private",
+      "primaryKey": [
+        "consumer_signature"
+      ]
+    },
+    {
+      "name": "sale_refund_attempt_reports",
+      "class": "F",
+      "schema": "private",
+      "primaryKey": [
+        "shop_id",
+        "attempt_id",
+        "seq"
+      ]
+    },
+    {
+      "name": "sale_refund_attempts",
+      "class": "F",
+      "schema": "private",
+      "primaryKey": [
+        "shop_id",
+        "id"
+      ]
+    },
+    {
+      "name": "sale_refund_authorization_credit",
+      "class": "F",
+      "schema": "private",
+      "primaryKey": [
+        "shop_id",
+        "authorization_id"
+      ]
+    },
+    {
+      "name": "sale_refund_authorization_legs",
+      "class": "F",
+      "schema": "private",
+      "primaryKey": [
+        "shop_id",
+        "authorization_id",
+        "method"
+      ]
+    },
+    {
+      "name": "sale_refund_authorization_lines",
+      "class": "F",
+      "schema": "private",
+      "primaryKey": [
+        "shop_id",
+        "authorization_id",
+        "line_number"
+      ]
+    },
+    {
+      "name": "sale_refund_authorization_transitions",
+      "class": "F",
+      "schema": "private",
+      "primaryKey": [
+        "shop_id",
+        "authorization_id",
+        "seq"
+      ]
+    },
+    {
+      "name": "sale_refund_authorizations",
+      "class": "F",
+      "schema": "private",
+      "primaryKey": [
+        "shop_id",
+        "id"
+      ]
+    },
+    {
+      "name": "sale_refund_completions",
+      "class": "F",
+      "schema": "private",
+      "primaryKey": [
+        "shop_id",
+        "authorization_id"
+      ]
+    },
+    {
+      "name": "sale_refund_finalization_phases",
+      "class": "F",
+      "schema": "private",
+      "primaryKey": [
+        "shop_id",
+        "authorization_id"
+      ]
+    },
+    {
+      "name": "sale_refund_payout_reimbursements",
+      "class": "F",
+      "schema": "private",
+      "primaryKey": [
+        "shop_id",
+        "payout_id"
+      ]
+    },
+    {
+      "name": "sale_refund_payouts",
+      "class": "F",
+      "schema": "private",
+      "primaryKey": [
+        "shop_id",
+        "id"
+      ]
+    },
+    {
+      "name": "bank_deposits",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "id"
+      ]
+    },
+    {
+      "name": "cash_counts",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "id"
+      ]
+    },
+    {
+      "name": "cash_movements",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "id"
+      ]
+    },
+    {
+      "name": "cash_opening_floats",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "id"
+      ]
+    },
+    {
+      "name": "cash_policies",
+      "class": "C",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "id"
+      ]
+    },
+    {
+      "name": "closing_attempt_contexts",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "session_id",
+        "closing_attempt_seq"
+      ]
+    },
+    {
+      "name": "closing_regime_activation_gate",
+      "class": "C",
+      "schema": "public",
+      "primaryKey": [
+        "id"
+      ]
+    },
+    {
+      "name": "closing_regime_activations",
+      "class": "C",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id"
+      ]
+    },
+    {
+      "name": "closing_regime_cutover_classification",
+      "class": "C",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id"
+      ]
+    },
+    {
+      "name": "conversion_lines",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "id"
+      ]
+    },
+    {
+      "name": "credit_obligations",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "id"
+      ]
+    },
+    {
+      "name": "credit_policies",
+      "class": "C",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "version_no"
+      ]
+    },
+    {
+      "name": "credit_repayment_allocations",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "repayment_id",
+        "allocation_seq"
+      ]
+    },
+    {
+      "name": "credit_repayments",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "id"
+      ]
+    },
+    {
+      "name": "customer_credit_limits",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "customer_id",
+        "version_no"
+      ]
+    },
+    {
+      "name": "customer_profile_versions",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "customer_id",
+        "version_no"
+      ]
+    },
+    {
+      "name": "customers",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "id"
+      ]
+    },
+    {
+      "name": "device_actors",
+      "class": "K",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "device_id",
+        "actor_user_id",
+        "membership_id"
+      ]
+    },
+    {
+      "name": "devices",
+      "class": "K",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "id"
+      ]
+    },
+    {
+      "name": "expense_categories",
+      "class": "C",
+      "schema": "public",
+      "primaryKey": [
+        "code"
+      ]
+    },
+    {
+      "name": "expenses",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "id"
+      ]
+    },
+    {
+      "name": "inventory_conversions",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "id"
+      ]
+    },
+    {
+      "name": "inventory_movements",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "id"
+      ]
+    },
+    {
+      "name": "inventory_opening_lines",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "id"
+      ]
+    },
+    {
+      "name": "inventory_openings",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "id"
+      ]
+    },
+    {
+      "name": "operation_conflicts",
+      "class": "K",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "operation_id"
+      ]
+    },
+    {
+      "name": "operation_dependencies",
+      "class": "K",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "operation_id",
+        "depends_on_operation_id"
+      ]
+    },
+    {
+      "name": "operation_payloads",
+      "class": "K",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "operation_id"
+      ]
+    },
+    {
+      "name": "operation_types",
+      "class": "C",
+      "schema": "public",
+      "primaryKey": [
+        "code"
+      ]
+    },
+    {
+      "name": "operations",
+      "class": "K",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "operation_id"
+      ]
+    },
+    {
+      "name": "owner_cash_variance_review_commands",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "review_command_id"
+      ]
+    },
+    {
+      "name": "owner_cash_variance_reviews",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "cash_count_id",
+        "revision"
+      ]
+    },
+    {
+      "name": "product_prices",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "id"
+      ]
+    },
+    {
+      "name": "product_stock_threshold_history",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "product_id",
+        "version"
+      ]
+    },
+    {
+      "name": "products",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "id"
+      ]
+    },
+    {
+      "name": "purchase_line_costs",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "purchase_line_id"
+      ]
+    },
+    {
+      "name": "purchase_lines",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "id"
+      ]
+    },
+    {
+      "name": "purchases",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "id"
+      ]
+    },
+    {
+      "name": "receipt_excess_attention",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "operation_id",
+        "purchase_line_id"
+      ]
+    },
+    {
+      "name": "receipt_lines",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "id"
+      ]
+    },
+    {
+      "name": "receipts",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "id"
+      ]
+    },
+    {
+      "name": "sale_amendment_inventory_overlap_claims",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "id"
+      ]
+    },
+    {
+      "name": "sale_amendment_lines",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "id"
+      ]
+    },
+    {
+      "name": "sale_amendment_tenders",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "id"
+      ]
+    },
+    {
+      "name": "sale_amendments",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "id"
+      ]
+    },
+    {
+      "name": "sale_lines",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "id"
+      ]
+    },
+    {
+      "name": "sale_payments",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "id"
+      ]
+    },
+    {
+      "name": "sales",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "id"
+      ]
+    },
+    {
+      "name": "shop_memberships",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "id"
+      ]
+    },
+    {
+      "name": "shop_session_close_exception_items",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "close_id",
+        "item_code"
+      ]
+    },
+    {
+      "name": "shop_session_close_exceptions",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "close_id"
+      ]
+    },
+    {
+      "name": "shop_session_closes",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "close_id"
+      ]
+    },
+    {
+      "name": "shop_session_counters",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id"
+      ]
+    },
+    {
+      "name": "shop_session_state_history",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "id"
+      ]
+    },
+    {
+      "name": "shop_session_visibility_signals",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "session_id",
+        "visibility_generation"
+      ]
+    },
+    {
+      "name": "shop_sessions",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "id"
+      ]
+    },
+    {
+      "name": "shops",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "id"
+      ]
+    },
+    {
+      "name": "stock_count_line_unresolved_ops",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "count_id",
+        "count_line_product_id",
+        "operation_id"
+      ]
+    },
+    {
+      "name": "stock_count_lines",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "count_id",
+        "product_id"
+      ]
+    },
+    {
+      "name": "stock_count_regime_activations",
+      "class": "C",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id"
+      ]
+    },
+    {
+      "name": "stock_count_scope_exclusions",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "count_id",
+        "product_id"
+      ]
+    },
+    {
+      "name": "stock_counts",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "id"
+      ]
+    },
+    {
+      "name": "stock_reconciliation_decision_lines",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "id"
+      ]
+    },
+    {
+      "name": "stock_reconciliation_decisions",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "id"
+      ]
+    },
+    {
+      "name": "stock_write_off_lines",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "id"
+      ]
+    },
+    {
+      "name": "stock_write_offs",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "id"
+      ]
+    },
+    {
+      "name": "suppliers",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "id"
+      ]
+    },
+    {
+      "name": "units",
+      "class": "C",
+      "schema": "public",
+      "primaryKey": [
+        "code"
+      ]
+    },
+    {
+      "name": "worker_sync_checkin_heads",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "device_id"
+      ]
+    },
+    {
+      "name": "local_recovery_claim_payloads",
+      "class": "R",
+      "schema": "rcss_resolution",
+      "primaryKey": [
+        "shop_id",
+        "claim_id"
+      ]
+    },
+    {
+      "name": "local_recovery_claims",
+      "class": "R",
+      "schema": "rcss_resolution",
+      "primaryKey": [
+        "shop_id",
+        "id"
+      ]
+    },
+    {
+      "name": "resolution_dispositions",
+      "class": "R",
+      "schema": "rcss_resolution",
+      "primaryKey": [
+        "shop_id",
+        "record_id",
+        "line_no"
+      ]
+    },
+    {
+      "name": "resolution_links",
+      "class": "R",
+      "schema": "rcss_resolution",
+      "primaryKey": [
+        "shop_id",
+        "record_id",
+        "linked_operation_id"
+      ]
+    },
+    {
+      "name": "resolution_records",
+      "class": "R",
+      "schema": "rcss_resolution",
+      "primaryKey": [
+        "shop_id",
+        "id"
+      ]
+    },
+    {
+      "name": "buckets",
+      "class": "F",
+      "schema": "storage",
+      "primaryKey": [
+        "id"
+      ]
+    },
+    {
+      "name": "buckets_analytics",
+      "class": "F",
+      "schema": "storage",
+      "primaryKey": [
+        "id"
+      ]
+    },
+    {
+      "name": "buckets_vectors",
+      "class": "F",
+      "schema": "storage",
+      "primaryKey": [
+        "id"
+      ]
+    },
+    {
+      "name": "iceberg_namespaces",
+      "class": "F",
+      "schema": "storage",
+      "primaryKey": [
+        "id"
+      ]
+    },
+    {
+      "name": "iceberg_tables",
+      "class": "F",
+      "schema": "storage",
+      "primaryKey": [
+        "id"
+      ]
+    },
+    {
+      "name": "migrations",
+      "class": "F",
+      "schema": "storage",
+      "primaryKey": [
+        "id"
+      ]
+    },
+    {
+      "name": "objects",
+      "class": "F",
+      "schema": "storage",
+      "primaryKey": [
+        "id"
+      ]
+    },
+    {
+      "name": "s3_multipart_uploads",
+      "class": "F",
+      "schema": "storage",
+      "primaryKey": [
+        "id"
+      ]
+    },
+    {
+      "name": "s3_multipart_uploads_parts",
+      "class": "F",
+      "schema": "storage",
+      "primaryKey": [
+        "id"
+      ]
+    },
+    {
+      "name": "vector_indexes",
+      "class": "F",
+      "schema": "storage",
+      "primaryKey": [
+        "id"
+      ]
+    }
+  ],
+  "sequences": [
+    {
+      "name": "customer_identity_reveal_audit_id_seq",
+      "class": "F",
+      "schema": "private"
+    },
+    {
+      "name": "evidence_access_handle_audit_id_seq",
+      "class": "F",
+      "schema": "private"
+    },
+    {
+      "name": "inventory_movement_ledger_seq",
+      "class": "F",
+      "schema": "private"
+    },
+    {
+      "name": "cash_movements_ledger_seq_seq",
+      "class": "F",
+      "schema": "public"
+    }
+  ],
+  "databaseEngine": "PostgreSQL 17",
+  "excludedSchemas": {
+    "net": "pg_net queue; PUBLIC baseline pinned under F-NET",
+    "auth": "platform identity and session state mutated by test logins",
+    "vault": "platform secrets",
+    "graphql": "platform extension schema",
+    "realtime": "platform broadcast",
+    "_realtime": "platform broadcast internals",
+    "extensions": "platform or extension objects",
+    "graphql_public": "platform extension schema",
+    "supabase_functions": "platform function metadata",
+    "supabase_migrations": "platform migration metadata"
+  },
+  "includedSchemas": [
+    "public",
+    "private",
+    "storage",
+    "rcss_resolution"
+  ],
+  "platformManagedStorage": {
+    "relations": [
+      "buckets_analytics",
+      "buckets_vectors",
+      "iceberg_namespaces",
+      "iceberg_tables",
+      "migrations",
+      "s3_multipart_uploads",
+      "s3_multipart_uploads_parts",
+      "vector_indexes"
+    ],
+    "differentialClass": "F",
+    "allowedDelta": 0,
+    "rationale": "These eight relations are platform-managed storage metadata introduced by the installed Storage schema. They are not RCSS canonical business facts. §12.6 requires complete storage-schema coverage, so the differential includes them as a strict zero-delta guard."
+  }
+}

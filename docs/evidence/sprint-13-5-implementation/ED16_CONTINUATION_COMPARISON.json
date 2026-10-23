@@ -1,0 +1,53 @@
+{
+  "generatedAtUTC": "2026-10-23T15:41:23.084Z",
+  "manifestPath": "docs/evidence/sprint-13-5-design/ED16_PROTECTED_BASELINE_MANIFEST.json",
+  "manifestSha256": "d0436aec94f1d32d4338e3261dec6978354fb67bfc353eabdc722c46df09772e",
+  "protectedPathCount": 605,
+  "missingPaths": [],
+  "mismatches": [
+    {
+      "path": "apps/web/src/data/remote/database.types.ts",
+      "baselineSha256": "61dc21a2d32788d702b2ef5528ae78746cb668ee06851e06c9c266c29a72b797",
+      "currentSha256": "5df1a29dd757493dc3519382fb21b378c2bf7b395f75d350e749c80f23944ea8",
+      "reason": "Authorized additive Sprint 13.5 reporting RPC signatures; accepted writer contracts are unchanged."
+    },
+    {
+      "path": "apps/web/src/data/remote/owner-dashboard.ts",
+      "baselineSha256": "1057a63aca9604139a37a100600472a5523f548e1d168b76456b5a2a24b10163",
+      "currentSha256": "c2a4fc042eb6de546c2ae079b1917ad04ad689b37bf73d7ec29bac08a5cb9a0b",
+      "reason": "Authorized additive wrappers for canonical Sprint 13.5 report readers."
+    },
+    {
+      "path": "apps/web/src/routes/owner/OwnerAttentionResolution.test.tsx",
+      "baselineSha256": "9bc95526a59dbff9d70d5e72613b5f2c6dc7f83b3c863f8625f6afa38fd9f4d4",
+      "currentSha256": "f6d8a59c407d99f93c1a18236c923390e923fd3fd1e16c4547b5c76659c4df7d",
+      "reason": "Additive Sprint 13.5 regression cases for stale/offline/unavailable Attention all-clear behavior; existing assertions retained."
+    },
+    {
+      "path": "apps/web/src/routes/owner/OwnerPages.tsx",
+      "baselineSha256": "638dd0f4412ace35314769e830d0f2e11e6acd5b94fadcea1e0a77d4f6bc5acc",
+      "currentSha256": "ccf328058e2aea9ec78339dcc609716a3f04b75d5856189c849e727d31f1d3d7",
+      "reason": "Authorized Owner Reports, Attention quality, and Activity v2 UI integration."
+    },
+    {
+      "path": "packages/sync-contracts/src/index.ts",
+      "baselineSha256": "449501d02379214f99d644859d313803cc4a9f911d1e6148982db5787b6c7b7c",
+      "currentSha256": "28a925bf8bb5ccdb07b8c17f903fe5138d2454e2027fd41b656c036d85d2ba53",
+      "reason": "Authorized public exports of additive report response contracts."
+    },
+    {
+      "path": "scripts/inventory-api.test.mjs",
+      "baselineSha256": "3d13ebe3634dc125fff8ee5f4f17d275adfcc664837ccbd37019a77462b8b46e",
+      "currentSha256": "db8ccfccc8545aedd27a4be09f01595d42000f126cff90c8656d52baccd3e8ad",
+      "reason": "Additive Activity v2 conversion/write-off source assertions; existing protected stock assertions retained. The suite still surfaces its existing natural query-plan assertion separately."
+    },
+    {
+      "path": "scripts/refund-lifecycle-api.test.mjs",
+      "baselineSha256": "69372daebbf6dd2e531b815a81a727881f46baa9890be5150eb18a84fdbabf84",
+      "currentSha256": "1a8556ed090235a67cf467c2b08787574bb41218dd52169ee09bb2cc5e136be0",
+      "reason": "Additive Sprint 13.5 reconciliation mutation scenarios; accepted refund lifecycle assertions are retained."
+    }
+  ],
+  "historicalHashLineage": "Original ED-16 manifest remains unchanged; historical source lineage limitations are preserved. This continuation file records a new comparison and does not update baseline hashes.",
+  "assessment": "All protected paths are present; the seven changed paths are itemized additive Sprint 13.5 source/API/UI/test additions. No protected path is silently accepted."
+}

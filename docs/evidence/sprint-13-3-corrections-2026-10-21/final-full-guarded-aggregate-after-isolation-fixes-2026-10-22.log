@@ -1,0 +1,1272 @@
+started=2026-10-22T14:41:14Z
+
+=== integration suite 1/48: identity-api
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs identity-api
+Provisioned fictional local owner account owner@example.test.
+Provisioned fictional local worker account worker@example.test.
+Local Supabase identity API checks passed (signup, role-scoped reads, provisioning guard, and denied writes).
+
+=== integration suite 2/48: session-api
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs session-api
+Local Supabase session API checks passed, including ten-way parallel open and revoked access.
+Activity event type counts: {"operation.rejected":2,"session.active":2,"session.open":2,"session.closed":1,"session.closing":1,"stock.threshold_changed":653}
+Activity first-page EXPLAIN on 653 threshold events:
+Limit  (cost=0.28..18.68 rows=101 width=40) (actual time=0.058..0.134 rows=101 loops=1)
+  Buffers: shared hit=6
+  ->  Index Scan using thresholds_owner_activity_idx on product_stock_threshold_history t  (cost=0.28..119.26 rows=653 width=40) (actual time=0.056..0.118 rows=101 loops=1)
+        Index Cond: (shop_id = '838ba57f-a172-4e8c-aed1-36ee016440da'::uuid)
+        Buffers: shared hit=6
+Planning:
+  Buffers: shared hit=152
+Planning Time: 0.937 ms
+Execution Time: 0.273 ms
+Deep-cursor EXPLAIN:
+Limit  (cost=0.28..19.81 rows=101 width=40) (actual time=0.082..0.229 rows=101 loops=1)
+  Buffers: shared hit=7
+  ->  Index Scan using thresholds_owner_activity_idx on product_stock_threshold_history t  (cost=0.28..108.61 rows=560 width=40) (actual time=0.080..0.211 rows=101 loops=1)
+        Index Cond: ((shop_id = '838ba57f-a172-4e8c-aed1-36ee016440da'::uuid) AND (ROW(effective_at, ((('threshold:'::text || (product_id)::text) || ':'::text) || lpad((version)::text, 10, '0'::text))) < ROW('2026-10-16 12:09:19+00'::timestamp with time zone, 'threshold:a3f9dfc9-559c-41db-9481-d9d0a8f84d54:0000000559'::text)))
+        Buffers: shared hit=7
+Planning:
+  Buffers: shared hit=151
+Planning Time: 1.195 ms
+Execution Time: 0.394 ms
+Equal-timestamp cursor EXPLAIN:
+Limit  (cost=0.28..8.31 rows=1 width=40) (actual time=0.123..0.127 rows=1 loops=1)
+  Buffers: shared hit=3
+  ->  Index Scan using thresholds_owner_activity_idx on product_stock_threshold_history t  (cost=0.28..8.31 rows=1 width=40) (actual time=0.121..0.124 rows=1 loops=1)
+        Index Cond: ((shop_id = '838ba57f-a172-4e8c-aed1-36ee016440da'::uuid) AND (ROW(effective_at, ((('threshold:'::text || (product_id)::text) || ':'::text) || lpad((version)::text, 10, '0'::text))) < ROW('2026-10-15 12:00:00+00'::timestamp with time zone, 'threshold:41f21959-e06c-4a0f-aa69-000000000002:0000000001'::text)))
+        Buffers: shared hit=3
+Planning:
+  Buffers: shared hit=151
+Planning Time: 1.153 ms
+Execution Time: 0.273 ms
+Owner dashboard API authority: 9 RPCs passed Owner/Worker/revoked/wrong-shop/anon matrix.
+
+=== integration suite 3/48: catalogue-api
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs catalogue-api
+Local Supabase catalogue API checks passed, including concurrent price history serialization.
+
+=== integration suite 4/48: operation-api
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs operation-api
+BEGIN
+INSERT 0 1
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMIT
+Local Supabase operation API checks passed, including 10-way READ COMMITTED same-ID concurrency.
+
+=== integration suite 5/48: operation-resolution-api
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs operation-resolution-api
+Operation-resolution API passed (226 assertions; Owner commands, exact replay/conflict, Worker authority, rollback/revocation, readers, attention/activity, F/C/K/R differential).
+
+=== integration suite 6/48: operation-resolution-differential
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs operation-resolution-differential
+Operation-resolution API passed (226 assertions; Owner commands, exact replay/conflict, Worker authority, rollback/revocation, readers, attention/activity, F/C/K/R differential).
+
+=== integration suite 7/48: local-recovery-claim-api
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs local-recovery-claim-api
+LOCAL_RECOVERY claim API passed (31 assertions; submission, dedupe, conflict, owner visibility, authority, tenancy, and zero-effect).
+
+=== integration suite 8/48: evidence-resolution-kinds
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs evidence-resolution-kinds
+Evidence resolution kinds passed (9 assertions; v1 compatibility, v2 operation support, isolated LOCAL_RECOVERY evidence).
+
+=== integration suite 9/48: sales-api
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs sales-api
+BEGIN
+CREATE FUNCTION
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/sales-faults.setup.sql:22: NOTICE:  trigger "sales_local_line_fault" for relation "public.sale_lines" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/sales-faults.setup.sql:25: NOTICE:  trigger "sales_local_finish_fault" for relation "public.operations" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+CREATE FUNCTION
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/sales-faults.setup.sql:39: NOTICE:  trigger "sales_local_deferred_fault" for relation "public.sales" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+CREATE FUNCTION
+REVOKE
+GRANT
+INSERT 0 1
+COMMIT
+ERROR:  insert or update on table "credit_obligations" violates foreign key constraint "credit_obligations_sale_provenance_fkey"
+DETAIL:  Key (shop_id, sale_id, operation_id)=(62507107-baf4-4061-95c3-6058564e1c70, a7699baf-599d-4a1b-a31b-7205d707f99f, a788fd0a-a7db-4e8b-aac1-5e549055e7e9) is not present in table "sales".
+ERROR:  insert or update on table "credit_obligations" violates foreign key constraint "credit_obligations_sale_provenance_fkey"
+DETAIL:  Key (shop_id, sale_id, operation_id)=(62507107-baf4-4061-95c3-6058564e1c70, cbfe5cb6-d935-42c7-8216-1f2fc3843b5c, bc8f3c38-2500-4814-8b6b-6f04676c6454) is not present in table "sales".
+ERROR:  insert or update on table "credit_obligations" violates foreign key constraint "credit_obligations_shop_id_customer_id_fkey"
+DETAIL:  Key (shop_id, customer_id)=(62507107-baf4-4061-95c3-6058564e1c70, 35af01eb-aee6-4fd8-bd45-fd984eebfa13) is not present in table "customers".
+ERROR:  insert or update on table "credit_obligations" violates foreign key constraint "credit_obligations_customer_sale_fkey"
+DETAIL:  Key (shop_id, sale_id, customer_id)=(62507107-baf4-4061-95c3-6058564e1c70, 0e847a85-5828-4bc6-8038-5b9a2e836a03, fa70853d-387e-4e56-a36e-6b4413419660) is not present in table "sales".
+ERROR:  duplicate key value violates unique constraint "credit_obligations_sale_unique"
+DETAIL:  Key (shop_id, sale_id)=(62507107-baf4-4061-95c3-6058564e1c70, c71e65ef-c942-4a5a-af16-2bd8bebf610f) already exists.
+ERROR:  new row for relation "credit_obligations" violates check constraint "credit_obligations_check"
+DETAIL:  Failing row contains (3658bd81-5b71-44fa-aee2-d1f22bf2f181, 62507107-baf4-4061-95c3-6058564e1c70, 49aaf7d7-fc72-474a-a199-03fb3b01d7d8, 999999, sale, legacy_known_date, 1, 2026-10-22, 2027-01-20, null, 51994d15-f8c7-4739-ad43-c876d963487e, 2d886b8a-58b1-416a-ae8c-a27d336d7c71, 2026-10-22 14:45:46.228796+00, 0e847a85-5828-4bc6-8038-5b9a2e836a03, e034d53f-b95a-4ae7-b7fa-785015625512, 9223372036854775807, 0).
+ERROR:  sale obligation insert requires trusted sale.create
+CONTEXT:  PL/pgSQL function private.guard_credit_fact_insert() line 9 at RAISE
+ERROR:  v2 sale cannot have credit payment
+CONTEXT:  PL/pgSQL function private.assert_cash_operation(uuid,uuid) line 17 at RAISE
+SQL statement "SELECT private.assert_cash_operation(new.shop_id,new.operation_id)"
+PL/pgSQL function private.check_cash_operation_commit() line 4 at PERFORM
+ERROR:  insert or update on table "credit_obligations" violates foreign key constraint "credit_obligations_sale_provenance_fkey"
+DETAIL:  Key (shop_id, sale_id, operation_id)=(62507107-baf4-4061-95c3-6058564e1c70, 0e847a85-5828-4bc6-8038-5b9a2e836a03, 0b5b8f96-aa95-4768-a54e-1c1c1d6ad677) is not present in table "sales".
+ERROR:  sale credit payment and obligation mismatch
+CONTEXT:  PL/pgSQL function private.assert_cash_operation(uuid,uuid) line 39 at RAISE
+SQL statement "SELECT private.assert_cash_operation(new.shop_id,new.operation_id)"
+PL/pgSQL function private.check_cash_operation_commit() line 4 at PERFORM
+ERROR:  sale credit payment and obligation mismatch
+CONTEXT:  PL/pgSQL function private.assert_cash_operation(uuid,uuid) line 39 at RAISE
+SQL statement "SELECT private.assert_cash_operation(new.shop_id,new.operation_id)"
+PL/pgSQL function private.check_cash_operation_commit() line 4 at PERFORM
+ERROR:  sale credit payment and obligation mismatch
+CONTEXT:  PL/pgSQL function private.assert_cash_operation(uuid,uuid) line 39 at RAISE
+SQL statement "SELECT private.assert_cash_operation(new.shop_id,new.operation_id)"
+PL/pgSQL function private.check_cash_operation_commit() line 4 at PERFORM
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: {"body":{"code":"57014","details":null,"hint":null,"message":"canceling statement due to statement timeout"},"envelope":{"envelopeVersion":1,"operationId":"f4c3af46-e728-4de9-8619-ff1093ab7fc5","operationType":"sale.create","payloadVersion":2,"shopId":"62507107-baf4-4061-95c3-6058564e1c70","actorId":"783da5aa-abf4-4025-8a1a-cfea6a2c2917","deviceId":"f619e44a-a6c0-4782-98fb-45d5594291d3","localSequence":199,"shopSessionId":"33068ae5-23e8-4396-99fe-adb7f0a15113","clientCreatedAt":"2026-10-22T14:46:37.597Z","timezone":"Africa/Johannesburg","dependencyIds":[],"payload":{"saleId":"e9a6179c-7027-44c7-a6b7-2dbcd2793fbf","lines":[{"lineId":"66038270-dcc3-4a0d-bbf6-bdbe2b153c41","productId":"260a30d3-157a-41f7-a063-86cb01e65919","pricingMode":"entered_at_sale","quantityThousandths":"1000","unitPriceCents":"1"}],"payments":[{"paymentId":"8d930526-76de-4be0-bd94-6e0e179931d5","method":"cash","amountCents":"1"}]}}}
+
+500 !== 200
+
+    at createSale (file:///Users/siyazingcaqithi/Documents/remote-shop-control-system/scripts/sales-api.test.mjs:339:10)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async file:///Users/siyazingcaqithi/Documents/remote-shop-control-system/scripts/sales-api.test.mjs:2685:23 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 500,
+  expected: 200,
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.15.0
+BEGIN
+DROP TRIGGER
+DROP TRIGGER
+DROP TRIGGER
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DELETE 1
+DO
+COMMIT
+[ELIFECYCLE] Command failed with exit code 1.
+
+FAILED: supabase:test:sales-api (exit 1) after 140s
+
+=== integration suite 10/48: sale-correction-api
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs sale-correction-api
+Sale correction API passed: trusted command, Worker authority, exact replay, revision serialization, count-capacity serialization, and RACE 9 count-decision/refund-restoration wait proof.
+
+=== integration suite 11/48: refund-lifecycle-api
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs refund-lifecycle-api
+ERROR:  refund_terminal_phase_cardinality_mismatch
+CONTEXT:  PL/pgSQL function private.assert_sale_refund_integrity(uuid,uuid,text) line 20 at RAISE
+SQL statement "SELECT private.assert_sale_refund_integrity(shop,authid,'commit')"
+PL/pgSQL function private.check_sale_refund_commit() line 50 at PERFORM
+ERROR:  refund transition requires claimed canonical operation
+CONTEXT:  PL/pgSQL function private.guard_refund_transition_insert() line 16 at RAISE
+NOTICE:  drop cascades to constraint sale_refund_payouts_shop_id_authorization_id_amendment_id__fkey on table private.sale_refund_payouts
+ERROR:  refund plan is sealed or lacks canonical authorisation provenance
+CONTEXT:  PL/pgSQL function private.guard_refund_plan_child() line 14 at RAISE
+ERROR:  refund_tender_plan_conservation_failed
+CONTEXT:  PL/pgSQL function private.assert_sale_refund_integrity(uuid,uuid,text) line 41 at RAISE
+SQL statement "SELECT private.assert_sale_refund_integrity(shop,authid,'commit')"
+PL/pgSQL function private.check_sale_refund_commit() line 50 at PERFORM
+Security cases executed: SCH-12-zero-binding:PASS, SCH-12-missing-binding:PASS, SCH-13-discriminator:PASS, SCH-13-amendment-source:PASS, SCH-2:PASS, SCH-3-operation:PASS, SCH-3-sale:PASS, SCH-3-xid:PASS, SCH-4:PASS, SCH-5-CROSS-SHOP-COMPLETION:PASS, SCH-5-CROSS-SHOP-LEG:PASS, SCH-5:PASS, SCH-6:PASS, SCH-8:PASS, SCH-9:PASS, SCH-9-split:PASS, SCH-10:PASS, SCH-10-NOT_EXECUTED:PASS, SCH-14:PASS, SCH-15:PASS, SCH-11-attempt:PASS, SCH-11-report:PASS, SCH-11-transition:PASS, SCH-11-leg:PASS, SCH-11-payout:PASS, SCH-11-line:PASS, SCH-11-credit-binding:PASS, SCH-11-completion:PASS, SCH-11-phase:PASS, SCH-16-amount:PASS, SCH-16-authorizer:PASS, SCH-16-obligation:PASS, SCH-16:PASS, SCH-11-cancel-attempt:PASS, SCH-11-cancel-transition:PASS, SCH-11-cancel-completion:PASS, SCH-11-cancel-reimbursement:PASS, SCH-7:PASS, F1-direct-correction-amendment:PASS
+Immutability cases executed: IMM-2-ORDER-MUTATION:PASS, IMM-8:PASS, IMM-8-SKIP-SEAL-COMMIT-MUTATION:PASS, IMM-2:PASS, IMM-8-reimbursement:PASS, IMM-10:PASS, IMM-10-MUTATION:PASS, IMM-9:PASS, IMM-9-MUTATION:PASS, IMM-9-ALL-ILLEGAL-EDGES:PASS, IMM-5:PASS, IMM-6:PASS, IMM-7:PASS, IMM-11:PASS, IMM-6-MUTATION:PASS, IMM-7-MUTATION:PASS, IMM-3-attempt-update:PASS, IMM-3-report-update:PASS, IMM-3-transition-update:PASS, IMM-3-completion-update:PASS, IMM-3-phase-update:PASS, IMM-3-payout-update:PASS, IMM-3-payout:PASS, IMM-3-cash-movement:PASS, IMM-3:PASS, IMM-5-DROPPED-COMPLETION-UNIQUENESS-MUTATION:PASS, IMM-3-credit-reduction:PASS, IMM-4-leg:PASS, IMM-4-credit-binding:PASS, IMM-4-attempt:PASS, IMM-4-phase:PASS, IMM-4-payout:PASS, IMM-4-cancelled-attempt:PASS, IMM-4-cancelled-report:PASS, IMM-3-reimbursement:PASS, IMM-1-MIXED-SAVEPOINT-MATRIX:PASS, IMM-1-MIXED-FULL-TRANSACTION-ROLLBACK:PASS
+Refund lifecycle API passed (724 assertions): mixed card-first execution, partial/full refunds, Owner/Worker authority, real pg_blocking_pids waits for concurrent authorization, attempt start, finalization, cash closing and both deterministic revocation cases, card and cash repaid-credit reimbursement, uncertainty/cancel, payout conservation, replay, and debt-first rejection.
+
+=== integration suite 12/48: refund-security-matrix
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs refund-security-matrix
+SCH-1 PASS: 12 relations × 4 authenticated direct-DML operations denied; canonical fact counts unchanged.
+
+=== integration suite 13/48: sale-amendment-concurrency
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs sale-amendment-concurrency
+Sale correction API passed: trusted command, Worker authority, exact replay, revision serialization, count-capacity serialization, and RACE 9 count-decision/refund-restoration wait proof.
+
+=== integration suite 14/48: evidence-storage-api
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs evidence-storage-api
+evidence phase: intent, policy and alternate-protocol probes
+evidence phase: provenance mutation probes complete
+evidence alternate ingress: signed-upload response 400
+evidence alternate ingress: TUS response 403
+evidence phase: 8 MiB lost-response retry and finalization
+evidence phase: missing/replaced object integrity
+evidence phase: S3-disabled behavioral probes
+evidence Storage HTTP and Edge finalizer acceptance passed
+
+=== integration suite 15/48: evidence-concurrency
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs evidence-concurrency
+evidence deterministic lock-barrier concurrency acceptance passed
+
+=== integration suite 16/48: evidence-activation-inventory
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs evidence-activation-inventory
+hosted evidence ingress inventory mutation assertions passed
+
+=== integration suite 17/48: evidence-capability-rls-mutation
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs evidence-capability-rls-mutation
+Storage RLS, SELECT operation, critical constraint/FK, and helper ACL capability mutations rejected as expected.
+
+=== integration suite 18/48: inventory-api
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs inventory-api
+BEGIN
+CREATE FUNCTION
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/inventory-faults.setup.sql:18: NOTICE:  trigger "inventory_local_movement_fault" for relation "public.inventory_movements" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/inventory-faults.setup.sql:20: NOTICE:  trigger "inventory_local_unique_fault" for relation "public.purchase_lines" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/inventory-faults.setup.sql:22: NOTICE:  trigger "inventory_local_finish_fault" for relation "public.operations" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+CREATE FUNCTION
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/inventory-faults.setup.sql:32: NOTICE:  trigger "inventory_local_deferred_fault" for relation "public.inventory_movements" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE TABLE
+REVOKE
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+INSERT 0 3
+COMMIT
+ERROR:  inventory movements are immutable
+CONTEXT:  PL/pgSQL function private.guard_inventory_movement() line 4 at RAISE
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: {"name":"purchase_receive","args":{"p_envelope":{"envelopeVersion":1,"operationId":"3e388352-d693-4880-a9de-2ca1a879a62e","operationType":"purchase.receive","payloadVersion":1,"shopId":"1c00757f-2fa8-4f20-987b-79ec3a128fc1","actorId":"368e2706-f09c-4590-8be7-91611562ca99","deviceId":"b0aae2fa-3c85-4bf0-a026-58a76697ed75","localSequence":110,"shopSessionId":"9d92ad8d-dea6-42d4-bdb8-e3f00a5c49fb","clientCreatedAt":"2026-10-22T14:51:45.971Z","timezone":"Africa/Johannesburg","dependencyIds":[],"payload":{"receiptId":"430b1d06-1f9f-461d-ae8c-45210f5c2693","purchaseId":"8c8033d8-92c4-415e-a81e-11abab31bc7f","lines":[{"receiptLineId":"fe2b7cfe-e4a2-48de-a5dc-ab1084891cdd","purchaseLineId":"64d97f8e-37c4-463f-a22d-17511f10c192","quantityThousandths":"1000"}]},"actorMembershipId":"77d2cb54-e3e6-4fb9-b1aa-154ed609c04f"}},"body":{"code":"57014","details":null,"hint":null,"message":"canceling statement due to statement timeout"}}
+
+500 !== 200
+
+    at call (file:///Users/siyazingcaqithi/Documents/remote-shop-control-system/scripts/inventory-api.test.mjs:95:10)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async Promise.all (index 1)
+    at async file:///Users/siyazingcaqithi/Documents/remote-shop-control-system/scripts/inventory-api.test.mjs:1421:19 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 500,
+  expected: 200,
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.15.0
+BEGIN
+DROP TRIGGER
+DROP TRIGGER
+DROP TRIGGER
+DROP TRIGGER
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP TABLE
+DELETE 3
+DO
+COMMIT
+[ELIFECYCLE] Command failed with exit code 1.
+
+FAILED: supabase:test:inventory-api (exit 1) after 34s
+
+=== integration suite 19/48: cash-api
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs cash-api
+BEGIN
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/cash-faults.setup.sql:3: NOTICE:  index "cash_fault_opening_float_synthetic_unique" does not exist, skipping
+DROP INDEX
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/cash-faults.setup.sql:4: NOTICE:  index "cash_fault_policy_synthetic_unique" does not exist, skipping
+DROP INDEX
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/cash-faults.setup.sql:5: NOTICE:  function public.cash_set_policy_with_local_fault(uuid,uuid,pg_catalog.int8,pg_catalog.int2[]) does not exist, skipping
+DROP FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/cash-faults.setup.sql:54: NOTICE:  trigger "cash_local_fault_expense" for relation "public.expenses" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/cash-faults.setup.sql:56: NOTICE:  trigger "cash_local_fault_sale_payment" for relation "public.sale_payments" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/cash-faults.setup.sql:58: NOTICE:  trigger "cash_local_fault_inventory_movement" for relation "public.inventory_movements" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/cash-faults.setup.sql:60: NOTICE:  trigger "cash_local_fault_deposit" for relation "public.bank_deposits" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/cash-faults.setup.sql:62: NOTICE:  trigger "cash_local_fault_count" for relation "public.cash_counts" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/cash-faults.setup.sql:64: NOTICE:  trigger "cash_local_fault_movement" for relation "public.cash_movements" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/cash-faults.setup.sql:66: NOTICE:  trigger "cash_local_fault_finish" for relation "public.operations" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/cash-faults.setup.sql:68: NOTICE:  trigger "cash_local_fault_deferred" for relation "public.cash_movements" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/cash-faults.setup.sql:70: NOTICE:  trigger "cash_local_fault_deferred_count" for relation "public.cash_counts" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/cash-faults.setup.sql:72: NOTICE:  trigger "cash_local_fault_policy_unique" for relation "public.cash_policies" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/cash-faults.setup.sql:74: NOTICE:  trigger "cash_local_fault_float_unique" for relation "public.cash_opening_floats" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/cash-faults.setup.sql:76: NOTICE:  trigger "cash_local_transition_hold_expense" for relation "public.expenses" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/cash-faults.setup.sql:78: NOTICE:  trigger "cash_local_transition_hold_deposit" for relation "public.bank_deposits" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/cash-faults.setup.sql:80: NOTICE:  trigger "cash_local_transition_hold_count" for relation "public.cash_counts" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/cash-faults.setup.sql:82: NOTICE:  trigger "cash_local_transition_hold_sale" for relation "public.cash_movements" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/cash-faults.setup.sql:84: NOTICE:  trigger "cash_local_transition_hold_close" for relation "public.shop_session_closes" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/cash-faults.setup.sql:86: NOTICE:  trigger "cash_local_transition_hold_resume" for relation "public.shop_session_state_history" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+REVOKE
+GRANT
+INSERT 0 2
+NOTIFY
+COMMIT
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: {"code":"57014","details":null,"hint":null,"message":"canceling statement due to statement timeout"}
+
+500 !== 200
+
+    at rows (file:///Users/siyazingcaqithi/Documents/remote-shop-control-system/scripts/cash-api.test.mjs:78:10)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async file:///Users/siyazingcaqithi/Documents/remote-shop-control-system/scripts/cash-api.test.mjs:2081:27 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 500,
+  expected: 200,
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.15.0
+BEGIN
+DROP TRIGGER
+DROP TRIGGER
+DROP TRIGGER
+DROP TRIGGER
+DROP TRIGGER
+DROP TRIGGER
+DROP TRIGGER
+DROP TRIGGER
+DROP TRIGGER
+DROP TRIGGER
+DROP TRIGGER
+DROP TRIGGER
+DROP TRIGGER
+DROP TRIGGER
+DROP TRIGGER
+DROP TRIGGER
+DROP TRIGGER
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DELETE 2
+DO
+COMMIT
+[ELIFECYCLE] Command failed with exit code 1.
+
+FAILED: supabase:test:cash-api (exit 1) after 30s
+
+=== integration suite 20/48: cash-concurrency
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs cash-concurrency
+BEGIN
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/cash-faults.setup.sql:3: NOTICE:  index "cash_fault_opening_float_synthetic_unique" does not exist, skipping
+DROP INDEX
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/cash-faults.setup.sql:4: NOTICE:  index "cash_fault_policy_synthetic_unique" does not exist, skipping
+DROP INDEX
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/cash-faults.setup.sql:5: NOTICE:  function public.cash_set_policy_with_local_fault(uuid,uuid,pg_catalog.int8,pg_catalog.int2[]) does not exist, skipping
+DROP FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/cash-faults.setup.sql:54: NOTICE:  trigger "cash_local_fault_expense" for relation "public.expenses" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/cash-faults.setup.sql:56: NOTICE:  trigger "cash_local_fault_sale_payment" for relation "public.sale_payments" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/cash-faults.setup.sql:58: NOTICE:  trigger "cash_local_fault_inventory_movement" for relation "public.inventory_movements" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/cash-faults.setup.sql:60: NOTICE:  trigger "cash_local_fault_deposit" for relation "public.bank_deposits" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/cash-faults.setup.sql:62: NOTICE:  trigger "cash_local_fault_count" for relation "public.cash_counts" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/cash-faults.setup.sql:64: NOTICE:  trigger "cash_local_fault_movement" for relation "public.cash_movements" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/cash-faults.setup.sql:66: NOTICE:  trigger "cash_local_fault_finish" for relation "public.operations" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/cash-faults.setup.sql:68: NOTICE:  trigger "cash_local_fault_deferred" for relation "public.cash_movements" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/cash-faults.setup.sql:70: NOTICE:  trigger "cash_local_fault_deferred_count" for relation "public.cash_counts" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/cash-faults.setup.sql:72: NOTICE:  trigger "cash_local_fault_policy_unique" for relation "public.cash_policies" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/cash-faults.setup.sql:74: NOTICE:  trigger "cash_local_fault_float_unique" for relation "public.cash_opening_floats" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/cash-faults.setup.sql:76: NOTICE:  trigger "cash_local_transition_hold_expense" for relation "public.expenses" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/cash-faults.setup.sql:78: NOTICE:  trigger "cash_local_transition_hold_deposit" for relation "public.bank_deposits" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/cash-faults.setup.sql:80: NOTICE:  trigger "cash_local_transition_hold_count" for relation "public.cash_counts" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/cash-faults.setup.sql:82: NOTICE:  trigger "cash_local_transition_hold_sale" for relation "public.cash_movements" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/cash-faults.setup.sql:84: NOTICE:  trigger "cash_local_transition_hold_close" for relation "public.shop_session_closes" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/cash-faults.setup.sql:86: NOTICE:  trigger "cash_local_transition_hold_resume" for relation "public.shop_session_state_history" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+REVOKE
+GRANT
+INSERT 0 2
+NOTIFY
+COMMIT
+Cash writer serialization passed: 27 deterministic scenarios.
+activated count-first/resume-second: immutable count remains bound to aborted attempt
+activated resume-first/count-second: stale attempt refused and no count attaches to next attempt
+negative control non_till expense: FOR SHARE NOWAIT succeeds, contender completes while first remains held, 0 movements
+expense overflow expense-a: one accepted, one rejected, lock wait observed
+expense overflow expense-b: one accepted, one rejected, lock wait observed
+sale/expense near-boundary sale first: both accepted, final cash remains exact, lock wait observed
+sale/expense near-boundary expense first: both accepted, final cash remains exact, lock wait observed
+ordinary expense/expense: both accepted, lock wait observed
+ordinary deposit/expense: both accepted, lock wait observed
+no-basis sequential overflow: first accepted, second rejected, basis remains absent
+activated sale writer-first: future device timestamp is ignored, CLOSING waits, count Expected includes movement
+activated mixed_sale writer-first: future device timestamp is ignored, CLOSING waits, count Expected includes movement
+activated expense writer-first: future device timestamp is ignored, CLOSING waits, count Expected includes movement
+activated deposit writer-first: future device timestamp is ignored, CLOSING waits, count Expected includes movement
+activated sale CLOSING-first: backdated device timestamp is ignored, refused with zero cash movement
+activated mixed_sale CLOSING-first: backdated device timestamp is ignored, refused with zero cash movement
+activated expense CLOSING-first: backdated device timestamp is ignored, refused with zero cash movement
+activated deposit CLOSING-first: backdated device timestamp is ignored, refused with zero cash movement
+activated emergency writer-first: future device time commits before CLOSING and Expected includes cash outflow
+activated emergency CLOSING-first: backdated refusal leaves zero cash, stock, purchase or receipt facts
+activated cash repayment writer-first: future device time commits before CLOSING and Expected includes inflow
+activated cash repayment CLOSING-first: backdated request refuses with zero repayment/cash effect
+activated close-first/resume-second: exception close wins; one close row/event; resume refuses
+activated resume-first/close-second: resume wins; stale exception close leaves no close result/event
+activated different close IDs race: one canonical close result and one CLOSED event
+two independent Owner review transactions: one current disposition, one stale result, accounting unchanged
+CR-01b Owner revocation between snapshot and locked check is denied without side effects
+Cash transition concurrency passed: 50 forced orderings, 5 repetitions each; every held contender was observed waiting in pg_stat_activity; no deadlocks.
+expense → closing | expense first | true | accepted/expense_recorded | closing | 1 expense + 1 movement
+expense → closing | expense first | true | accepted/expense_recorded | closing | 1 expense + 1 movement
+expense → closing | expense first | true | accepted/expense_recorded | closing | 1 expense + 1 movement
+expense → closing | expense first | true | accepted/expense_recorded | closing | 1 expense + 1 movement
+expense → closing | expense first | true | accepted/expense_recorded | closing | 1 expense + 1 movement
+closing → expense | closing first | false | closing succeeded; accepted/expense_recorded | closing | 1 expense + 1 movement
+closing → expense | closing first | false | closing succeeded; accepted/expense_recorded | closing | 1 expense + 1 movement
+closing → expense | closing first | false | closing succeeded; accepted/expense_recorded | closing | 1 expense + 1 movement
+closing → expense | closing first | false | closing succeeded; accepted/expense_recorded | closing | 1 expense + 1 movement
+closing → expense | closing first | false | closing succeeded; accepted/expense_recorded | closing | 1 expense + 1 movement
+deposit → closing | deposit first | true | accepted/bank_deposit_recorded | closing | 1 deposit + 1 movement
+deposit → closing | deposit first | true | accepted/bank_deposit_recorded | closing | 1 deposit + 1 movement
+deposit → closing | deposit first | true | accepted/bank_deposit_recorded | closing | 1 deposit + 1 movement
+deposit → closing | deposit first | true | accepted/bank_deposit_recorded | closing | 1 deposit + 1 movement
+deposit → closing | deposit first | true | accepted/bank_deposit_recorded | closing | 1 deposit + 1 movement
+closing → deposit | closing first | false | closing succeeded; accepted/bank_deposit_recorded | closing | 1 deposit + 1 movement
+closing → deposit | closing first | false | closing succeeded; accepted/bank_deposit_recorded | closing | 1 deposit + 1 movement
+closing → deposit | closing first | false | closing succeeded; accepted/bank_deposit_recorded | closing | 1 deposit + 1 movement
+closing → deposit | closing first | false | closing succeeded; accepted/bank_deposit_recorded | closing | 1 deposit + 1 movement
+closing → deposit | closing first | false | closing succeeded; accepted/bank_deposit_recorded | closing | 1 deposit + 1 movement
+count → resume | count first | true | accepted/cash_counted; resume succeeded | active | 1 old-attempt count; 0 movement; new close blocked
+count → resume | count first | true | accepted/cash_counted; resume succeeded | active | 1 old-attempt count; 0 movement; new close blocked
+count → resume | count first | true | accepted/cash_counted; resume succeeded | active | 1 old-attempt count; 0 movement; new close blocked
+count → resume | count first | true | accepted/cash_counted; resume succeeded | active | 1 old-attempt count; 0 movement; new close blocked
+count → resume | count first | true | accepted/cash_counted; resume succeeded | active | 1 old-attempt count; 0 movement; new close blocked
+resume → count | resume first | false | resume succeeded; needs_attention/session_not_closing | active | 0 count + 0 movement; deterministic replay
+resume → count | resume first | false | resume succeeded; needs_attention/session_not_closing | active | 0 count + 0 movement; deterministic replay
+resume → count | resume first | false | resume succeeded; needs_attention/session_not_closing | active | 0 count + 0 movement; deterministic replay
+resume → count | resume first | false | resume succeeded; needs_attention/session_not_closing | active | 0 count + 0 movement; deterministic replay
+resume → count | resume first | false | resume succeeded; needs_attention/session_not_closing | active | 0 count + 0 movement; deterministic replay
+recount → resume | recount first | true | accepted/cash_counted; resume succeeded | active | root unchanged + exactly 1 successor; 0 movement
+recount → resume | recount first | true | accepted/cash_counted; resume succeeded | active | root unchanged + exactly 1 successor; 0 movement
+recount → resume | recount first | true | accepted/cash_counted; resume succeeded | active | root unchanged + exactly 1 successor; 0 movement
+recount → resume | recount first | true | accepted/cash_counted; resume succeeded | active | root unchanged + exactly 1 successor; 0 movement
+recount → resume | recount first | true | accepted/cash_counted; resume succeeded | active | root unchanged + exactly 1 successor; 0 movement
+resume → recount | resume first | false | resume succeeded; needs_attention/session_not_closing | active | root unchanged; no successor or movement
+resume → recount | resume first | false | resume succeeded; needs_attention/session_not_closing | active | root unchanged; no successor or movement
+resume → recount | resume first | false | resume succeeded; needs_attention/session_not_closing | active | root unchanged; no successor or movement
+resume → recount | resume first | false | resume succeeded; needs_attention/session_not_closing | active | root unchanged; no successor or movement
+resume → recount | resume first | false | resume succeeded; needs_attention/session_not_closing | active | root unchanged; no successor or movement
+count → close | count first | true | accepted/cash_counted; close succeeded | closed | 1 effective count; 0 movement
+count → close | count first | true | accepted/cash_counted; close succeeded | closed | 1 effective count; 0 movement
+count → close | count first | true | accepted/cash_counted; close succeeded | closed | 1 effective count; 0 movement
+count → close | count first | true | accepted/cash_counted; close succeeded | closed | 1 effective count; 0 movement
+count → close | count first | true | accepted/cash_counted; close succeeded | closed | 1 effective count; 0 movement
+close evaluation → count | close evaluated first | false | close_blocked; count accepted; later close succeeded | closed | 1 effective count; 0 movement
+close evaluation → count | close evaluated first | false | close_blocked; count accepted; later close succeeded | closed | 1 effective count; 0 movement
+close evaluation → count | close evaluated first | false | close_blocked; count accepted; later close succeeded | closed | 1 effective count; 0 movement
+close evaluation → count | close evaluated first | false | close_blocked; count accepted; later close succeeded | closed | 1 effective count; 0 movement
+close evaluation → count | close evaluated first | false | close_blocked; count accepted; later close succeeded | closed | 1 effective count; 0 movement
+BEGIN
+DROP TRIGGER
+DROP TRIGGER
+DROP TRIGGER
+DROP TRIGGER
+DROP TRIGGER
+DROP TRIGGER
+DROP TRIGGER
+DROP TRIGGER
+DROP TRIGGER
+DROP TRIGGER
+DROP TRIGGER
+DROP TRIGGER
+DROP TRIGGER
+DROP TRIGGER
+DROP TRIGGER
+DROP TRIGGER
+DROP TRIGGER
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DELETE 2
+DO
+COMMIT
+
+=== integration suite 21/48: customer-concurrency
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs customer-concurrency
+CREATE SCHEMA
+REVOKE
+NOTICE:  trigger "customer_race_profile_gate" for relation "public.customer_profile_versions" does not exist, skipping
+CREATE FUNCTION
+CREATE FUNCTION
+NOTICE:  trigger "customer_race_identity_gate" for relation "private.customer_identity_versions" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+DROP TRIGGER
+CREATE TRIGGER
+NOTICE:  drop cascades to 2 other objects
+DETAIL:  drop cascades to function customer_race_local.hold_profile()
+drop cascades to function customer_race_local.hold_identity()
+DROP TRIGGER
+DROP TRIGGER
+DROP SCHEMA
+Customer concurrency passed: 8 forced race scenarios; backend waits and blockers observed in pg_stat_activity/pg_blocking_pids; zero deadlocks.
+
+=== integration suite 22/48: customer-logs
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs customer-logs
+CUSTOMER_LOG_WINDOW_START=2026-10-22T14:53:40.570Z
+CUSTOMER_LOG_SENTINEL=9001015432080
+CREATE FUNCTION
+CREATE TRIGGER
+DROP TRIGGER
+DROP FUNCTION
+CREATE FUNCTION
+CREATE TRIGGER
+DROP TRIGGER
+DROP FUNCTION
+CREATE FUNCTION
+CREATE TRIGGER
+DROP TRIGGER
+DROP FUNCTION
+CUSTOMER_LOCAL_LOG_SETTINGS={"log_statement":"ddl","log_min_duration_statement":"-1","log_parameter_max_length_on_error":"0","pgaudit.log":"none","pgaudit.log_parameter":"off","log_destination":"stderr","logging_collector":"off","current_logfile":null}
+Customer API and PostgreSQL log-safety passed; inspected logs from 2026-10-22T14:53:40.570Z (38 lines), no synthetic ID found.
+NOTICE:  trigger "customer_log_local_fault" for relation "private.customer_identity_versions" does not exist, skipping
+NOTICE:  function private.customer_log_local_fault() does not exist, skipping
+DROP TRIGGER
+DROP FUNCTION
+NOTICE:  trigger "customer_reservation_local_fault" for relation "private.customer_identity_reservations" does not exist, skipping
+NOTICE:  function private.customer_reservation_local_fault() does not exist, skipping
+DROP TRIGGER
+DROP FUNCTION
+
+=== integration suite 23/48: credit-concurrency
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs credit-concurrency
+Sprint 9.2 credit concurrency/API scenarios passed; customer lock wait observed; legacy blocker(s): 1; first-Owner barrier blockers: 2; deadlocks: 0.
+
+=== integration suite 24/48: sale-credit-concurrency
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs sale-credit-concurrency
+Sprint 9.3 sale-credit concurrency passed: over-limit, exact boundary, limit change, legacy bootstrap, replay, opening-float lock order; customer and shop blockers observed; zero deadlocks.
+
+=== integration suite 25/48: credit-recovery-api
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs credit-recovery-api
+Credit recovery API passed for synthetic shop a408ac98-0a7f-4012-a970-2c4e1e2b9843; server-issued ID, quota, expiry, replay, and both lock orders verified.
+
+=== integration suite 26/48: sale-credit-lock-mutation
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs sale-credit-lock-mutation
+Mutation sensitivity passed: EXPECTED_CUSTOMER_LOCK_BLOCKER_MISSING: both sale requests completed while the customer gate PID 3081 had 0 blocker(s); outcomes: sale_recorded | credit_limit_exceeded
+Mutation cleanup verified: loaded production create_sale restored.
+
+=== integration suite 27/48: repayment-api
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs repayment-api
+Repayment and overdue-ban API passed: FIFO, repayment semantics, active/expired bans, cure, denial replay, mixed-sale atomicity, cash/card bypass, exact money for 0f4b32e3-e602-48a5-9ce2-dd2940f1d9e7.
+
+=== integration suite 28/48: credit-read-api
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs credit-read-api
+credit read API: PASS (position, authorization, anti-oracle, pagination, range exactness, BigInt parser/helper, writer parity)
+
+=== integration suite 29/48: credit-hardening-api
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs credit-hardening-api
+Owner/Worker RPC permission map passed: owner-only policy/limit/legacy; worker registration/sale/repayment/readers allowed.
+Credit hardening API passed: live service_role ACLs, invoker views, anti-oracle targets, identity privacy and raw table denial.
+
+=== integration suite 30/48: credit-faults
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs credit-faults
+BEGIN
+CREATE FUNCTION
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/credit-faults.setup.sql:26: NOTICE:  trigger "credit_local_fault_cash" for relation "public.cash_movements" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/credit-faults.setup.sql:29: NOTICE:  trigger "credit_local_fault_legacy" for relation "public.credit_obligations" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/credit-faults.setup.sql:32: NOTICE:  trigger "credit_local_fault_finish" for relation "public.operations" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMIT
+legacy obligation insert fault: PASS
+mixed sale cash fault / rollback retry / replay: PASS
+mixed sale finish fault: PASS
+cash repayment movement fault / rollback retry / replay: PASS
+cash repayment finish fault / card finish fault / no-card-cash: PASS
+sale and repayment unknown-outcome replay: PASS
+durable sale and repayment rejection after state change: PASS
+repayment ID collision matrix A-F: PASS
+BEGIN
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP TRIGGER
+DROP TRIGGER
+DROP TRIGGER
+DROP FUNCTION
+COMMIT
+Credit fault/idempotency suite passed; every injected failure rolled back all operation facts and state.
+
+=== integration suite 31/48: credit-hardening-concurrency
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs credit-hardening-concurrency
+Credit hardening concurrency suite run 1/2
+Repayment concurrency passed: overpay, exact, sale, limit, legacy, replay, same-ID, and FIFO races; observed customer advisory-lock blockers; 0 deadlocks.
+Sprint 9.3 sale-credit concurrency passed: over-limit, exact boundary, limit change, legacy bootstrap, replay, opening-float lock order; customer and shop blockers observed; zero deadlocks.
+CREATE SCHEMA
+REVOKE
+NOTICE:  trigger "customer_race_profile_gate" for relation "public.customer_profile_versions" does not exist, skipping
+CREATE FUNCTION
+CREATE FUNCTION
+NOTICE:  trigger "customer_race_identity_gate" for relation "private.customer_identity_versions" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+DROP TRIGGER
+CREATE TRIGGER
+NOTICE:  drop cascades to 2 other objects
+DETAIL:  drop cascades to function customer_race_local.hold_profile()
+drop cascades to function customer_race_local.hold_identity()
+DROP TRIGGER
+DROP TRIGGER
+DROP SCHEMA
+Customer concurrency passed: 8 forced race scenarios; backend waits and blockers observed in pg_stat_activity/pg_blocking_pids; zero deadlocks.
+sale-vs-identity PASS sale_pid=3490 revision_blocker=3490 locks=[{"locktype":"advisory","relation":null,"mode":"ExclusiveLock","granted":false}]
+policy-vs-sale PASS orderA_blocker=3499 lock=[{"locktype":"transactionid","relation":null,"mode":"ShareLock","granted":false}] orderB=policy-committed-first
+revoke-vs-sale-A PASS operation_pid=3499 revoke_blocker=3499 lock=[{"locktype":"transactionid","relation":null,"mode":"ShareLock","granted":false}]
+revoke-vs-sale-B PASS stale JWT denied with zero sale effects
+revoke-vs-repayment-A PASS operation_pid=3490 revoke_blocker=3490 lock=[{"locktype":"transactionid","relation":null,"mode":"ShareLock","granted":false}]
+revoke-vs-repayment-B PASS stale JWT denied with zero repayment effects
+different-customer PASS session_row_blocker=3490 customer_advisory_blockers=0
+different-shop PASS gateA=3555 gateB=3556 locksA=[{"locktype":"advisory","relation":null,"mode":"ExclusiveLock","granted":false}] locksB=[{"locktype":"advisory","relation":null,"mode":"ExclusiveLock","granted":false}] cross-shop-blockers=0 foreign-reader=unavailable
+cash-repayment-vs-deposit PASS blocker=3490 lock=[{"locktype":"transactionid","relation":null,"mode":"ShareLock","granted":false}] expected-deposit=103000 deadlock-delta=0
+New Sprint 9.7 hardening race scenarios passed.
+Credit hardening concurrency suite run 2/2
+Repayment concurrency passed: overpay, exact, sale, limit, legacy, replay, same-ID, and FIFO races; observed customer advisory-lock blockers; 0 deadlocks.
+Sprint 9.3 sale-credit concurrency passed: over-limit, exact boundary, limit change, legacy bootstrap, replay, opening-float lock order; customer and shop blockers observed; zero deadlocks.
+CREATE SCHEMA
+REVOKE
+NOTICE:  trigger "customer_race_profile_gate" for relation "public.customer_profile_versions" does not exist, skipping
+CREATE FUNCTION
+CREATE FUNCTION
+NOTICE:  trigger "customer_race_identity_gate" for relation "private.customer_identity_versions" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+DROP TRIGGER
+CREATE TRIGGER
+NOTICE:  drop cascades to 2 other objects
+DETAIL:  drop cascades to function customer_race_local.hold_profile()
+drop cascades to function customer_race_local.hold_identity()
+DROP TRIGGER
+DROP TRIGGER
+DROP SCHEMA
+Customer concurrency passed: 8 forced race scenarios; backend waits and blockers observed in pg_stat_activity/pg_blocking_pids; zero deadlocks.
+sale-vs-identity PASS sale_pid=3776 revision_blocker=3776 locks=[{"locktype":"advisory","relation":null,"mode":"ExclusiveLock","granted":false}]
+policy-vs-sale PASS orderA_blocker=3786 lock=[{"locktype":"transactionid","relation":null,"mode":"ShareLock","granted":false}] orderB=policy-committed-first
+revoke-vs-sale-A PASS operation_pid=3786 revoke_blocker=3786 lock=[{"locktype":"transactionid","relation":null,"mode":"ShareLock","granted":false}]
+revoke-vs-sale-B PASS stale JWT denied with zero sale effects
+revoke-vs-repayment-A PASS operation_pid=3776 revoke_blocker=3776 lock=[{"locktype":"transactionid","relation":null,"mode":"ShareLock","granted":false}]
+revoke-vs-repayment-B PASS stale JWT denied with zero repayment effects
+different-customer PASS session_row_blocker=3776 customer_advisory_blockers=0
+different-shop PASS gateA=3834 gateB=3835 locksA=[{"locktype":"advisory","relation":null,"mode":"ExclusiveLock","granted":false}] locksB=[{"locktype":"advisory","relation":null,"mode":"ExclusiveLock","granted":false}] cross-shop-blockers=0 foreign-reader=unavailable
+cash-repayment-vs-deposit PASS blocker=3776 lock=[{"locktype":"transactionid","relation":null,"mode":"ShareLock","granted":false}] expected-deposit=103000 deadlock-delta=0
+New Sprint 9.7 hardening race scenarios passed.
+Hardening concurrency runs passed twice; aggregate measured deadlock delta=0.
+
+=== integration suite 32/48: credit-hardening-races
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs credit-hardening-races
+sale-vs-identity PASS sale_pid=3786 revision_blocker=3786 locks=[{"locktype":"advisory","relation":null,"mode":"ExclusiveLock","granted":false}]
+policy-vs-sale PASS orderA_blocker=3776 lock=[{"locktype":"transactionid","relation":null,"mode":"ShareLock","granted":false}] orderB=policy-committed-first
+revoke-vs-sale-A PASS operation_pid=3776 revoke_blocker=3776 lock=[{"locktype":"transactionid","relation":null,"mode":"ShareLock","granted":false}]
+revoke-vs-sale-B PASS stale JWT denied with zero sale effects
+revoke-vs-repayment-A PASS operation_pid=3786 revoke_blocker=3786 lock=[{"locktype":"transactionid","relation":null,"mode":"ShareLock","granted":false}]
+revoke-vs-repayment-B PASS stale JWT denied with zero repayment effects
+different-customer PASS session_row_blocker=3786 customer_advisory_blockers=0
+different-shop PASS gateA=3923 gateB=3924 locksA=[{"locktype":"advisory","relation":null,"mode":"ExclusiveLock","granted":false}] locksB=[{"locktype":"advisory","relation":null,"mode":"ExclusiveLock","granted":false}] cross-shop-blockers=0 foreign-reader=unavailable
+cash-repayment-vs-deposit PASS blocker=3786 lock=[{"locktype":"transactionid","relation":null,"mode":"ShareLock","granted":false}] expected-deposit=103000 deadlock-delta=0
+New Sprint 9.7 hardening race scenarios passed.
+
+=== integration suite 33/48: credit-read-concurrency
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs credit-read-concurrency
+NOTICE:  schema "credit_read_race_local" does not exist, skipping
+read-vs-repayment: PASS (uncommitted overlap=PRE; post-commit read=complete POST; reader blockers=0)
+read-vs-credit-sale: PASS (uncommitted overlap=PRE; post-commit read=complete POST; reader blockers=0)
+read-vs-limit-change: PASS (uncommitted overlap=PRE; post-commit read=complete POST; reader blockers=0)
+read-vs-legacy-insert: PASS (uncommitted overlap=PRE; post-commit read=complete POST; reader blockers=0)
+NOTICE:  drop cascades to 5 other objects
+DETAIL:  drop cascades to table credit_read_race_local.gates
+drop cascades to function credit_read_race_local.hold_writer_at_gate()
+drop cascades to trigger credit_read_gate_obligations on table credit_obligations
+drop cascades to trigger credit_read_gate_allocations on table credit_repayment_allocations
+drop cascades to trigger credit_read_gate_limits on table customer_credit_limits
+Sprint 9.6 read concurrency: PASS (four deterministic gates; full PRE/POST objects; reader-created blockers=0; deadlocks before=0, after=0, delta=0)
+
+=== integration suite 34/48: credit-reduction-concurrency
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs credit-reduction-concurrency
+M13B PASS: removing the reduction guard lock removed the real pg_blocking_pids wait; detector rejected the mutant.
+M13C PASS: removing the direct-allocation guard lock removed its real pg_blocking_pids wait; detector rejected the mutant.
+M17B PASS: barrier still showed a real wait, and the post-lock timestamp chronology assertion rejected the mutant.
+M17A PASS: the rollback-only economic event probe rejected amendment-sourced reduction chronology.
+Canonical reduction, allocation, and sale lock races plus M13B, M13C, M17A, and M17B mutation discriminators passed with inspected waits and post-lock chronology. Fixture run c30750a5-72d6-4078-b369-cc0271b8cd9d left isolated local RCSS rows for repeatability; cleanup is the canonical local database reset, never row deletion or cleanup in another project.
+
+=== integration suite 35/48: repayment-concurrency
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs repayment-concurrency
+Repayment concurrency passed: overpay, exact, sale, limit, legacy, replay, same-ID, and FIFO races; observed customer advisory-lock blockers; 0 deadlocks.
+
+=== integration suite 36/48: repayment-lock-mutation
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs repayment-lock-mutation
+ERROR:  sprint13_2a_function_drift:public.record_credit_repayment(jsonb)
+CONTEXT:  PL/pgSQL function private.assert_sprint13_2a_capabilities() line 141 at RAISE
+Mutation proof: the 13.2A capability manifest rejects removal of the writer lock while the allocation guard retains its own lock.
+Mutation restoration verified: exact captured function definition matches.
+
+=== integration suite 37/48: repayment-fifo-mutation
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs repayment-fifo-mutation
+FIFO mutation installed: repayment obligations are traversed newest first.
+Expected FIFO behavior failure observed: newest obligation received repayment first.
+Exact production function definition restored.
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs repayment-api
+Repayment and overdue-ban API passed: FIFO, repayment semantics, active/expired bans, cure, denial replay, mixed-sale atomicity, cash/card bypass, exact money for 8145e974-4779-413e-9563-79556955accb.
+Post-restoration repayment API: PASS.
+
+=== integration suite 38/48: offline-ingestion-api
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs offline-ingestion-api
+Offline ingestion API checks passed: enrollment, active/late/revoked semantics, replay, conflict, never-member and cross-shop denials with zero domain effects.
+
+=== integration suite 39/48: offline-ingestion-concurrency
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs offline-ingestion-concurrency
+Offline ingestion concurrency passed: enrollment/revocation orderings, same-ID replay, same-actor and cross-actor shared-sequence preservation, and re-added actor retry; deadlocks before=0 after=0 delta=0.
+NOTICE:  drop cascades to 2 other objects
+DETAIL:  drop cascades to table offline_race_local_c644ccf83d404fada83de6f0857ac377.enrollment_gate
+drop cascades to function offline_race_local_c644ccf83d404fada83de6f0857ac377.hold_enrollment()
+
+=== integration suite 40/48: offline-sync-transport
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs offline-sync-transport
+offline sync transport integration passed: revoked accepted replay/lost response, terminal replay concurrency, cash/card sales, expense, late/revoked attention, conflict, actor binding
+
+=== integration suite 41/48: pull-rebase
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs pull-rebase
+
+ RUN  v4.0.15 /Users/siyazingcaqithi/Documents/remote-shop-control-system
+
+stdout | apps/web/src/offline/sync-pull-rebase.integration.test.ts > local Supabase worker pull/rebase integration > proves authoritative base, movement inclusion, and unresolved overlays
+pull/rebase integration: base loaded
+
+stdout | apps/web/src/offline/sync-pull-rebase.integration.test.ts > local Supabase worker pull/rebase integration > proves authoritative base, movement inclusion, and unresolved overlays
+pull/rebase integration: cash sale queued
+
+stdout | apps/web/src/offline/sync-pull-rebase.integration.test.ts > local Supabase worker pull/rebase integration > proves authoritative base, movement inclusion, and unresolved overlays
+pull/rebase integration: cash sale accepted
+
+stdout | apps/web/src/offline/sync-pull-rebase.integration.test.ts > local Supabase worker pull/rebase integration > proves authoritative base, movement inclusion, and unresolved overlays
+pull/rebase integration: accepted sale movement observed
+
+stdout | apps/web/src/offline/sync-pull-rebase.integration.test.ts > local Supabase worker pull/rebase integration > proves authoritative base, movement inclusion, and unresolved overlays
+pull/rebase integration: card and expense observed
+
+stdout | apps/web/src/offline/sync-pull-rebase.integration.test.ts > local Supabase worker pull/rebase integration > proves authoritative base, movement inclusion, and unresolved overlays
+pull/rebase integration: closed session Needs Attention
+
+stdout | apps/web/src/offline/sync-pull-rebase.integration.test.ts > local Supabase worker pull/rebase integration > proves authoritative base, movement inclusion, and unresolved overlays
+pull/rebase integration: revoked actor Needs Attention
+
+stdout | apps/web/src/offline/sync-pull-rebase.integration.test.ts > local Supabase worker pull/rebase integration > proves authoritative base, movement inclusion, and unresolved overlays
+pull/rebase integration passed: scoped base, queued effects, accepted movement proof, card, expense, revoked and closed-session Needs Attention, repeat rebase
+
+ ✓ |web| apps/web/src/offline/sync-pull-rebase.integration.test.ts (1 test) 1905ms
+     ✓ proves authoritative base, movement inclusion, and unresolved overlays  1904ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  16:56:26
+   Duration  3.26s (transform 464ms, setup 83ms, import 742ms, tests 1.91s, environment 416ms)
+
+
+=== integration suite 42/48: expense-policy-parity
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs expense-policy-parity
+
+ RUN  v4.0.15 /Users/siyazingcaqithi/Documents/remote-shop-control-system
+
+ ✓ |web| apps/web/src/offline/expense-policy-parity.integration.test.ts (1 test) 3066ms
+     ✓ agrees on every case of the seven-category matrix and on the note guard  3064ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  16:56:33
+   Duration  3.78s (transform 100ms, setup 77ms, import 189ms, tests 3.07s, environment 350ms)
+
+
+=== integration suite 43/48: worker-expense-api
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs worker-expense-api
+Worker expense API passed: Worker v1 denial, Worker v2 policy, dependencies and sessions, lane safety, Sale isolation, read privacy, rotation preservation, Owner attention with 235 rows paginated.
+
+=== integration suite 44/48: sprint-11-5-activation-race
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs sprint-11-5-activation-race
+PASS  M-A activation-first: old activation commits, M-A waits and classifies it
+PASS  M-A migration-first: stale old body is choked with no row
+PASS  M-A transactional rollback restores endpoint, schema and triggers
+PASS  canonical migration chain restored (111 migrations)
+Verified post-rebuild disposable identity: rcss-sprint133-replay-20261021|7699506996169285670
+Reapplied reviewed disposable platform baseline after sprint-11-5-activation-race.
+
+=== integration suite 45/48: sprint-13-inventory-migration
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs sprint-13-inventory-migration
+PASS  13.0A migration preserves legacy movement and count provenance
+Verified post-rebuild disposable identity: rcss-sprint133-replay-20261021|7699507779366723622
+Reapplied reviewed disposable platform baseline after sprint-13-inventory-migration.
+
+=== integration suite 46/48: cash-basis-migration-86
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs cash-basis-migration-86
+migration-85 fixture seeded; legacy=1000:carried_uncounted; activated=1000:carried_uncounted; zero-movement activated=1150:carried_uncounted; zero-movement legacy=1050:carried_uncounted
+migration 85 -> 111 compatibility passed: history preserved; capability and both basis paths passed, including the zero-movement count shop
+canonical 111-migration reset restored
+Verified post-rebuild disposable identity: rcss-sprint133-replay-20261021|7699508883559985191
+Reapplied reviewed disposable platform baseline after cash-basis-migration-86.
+
+=== integration suite 47/48: credit-zero-reduction-upgrade
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs credit-zero-reduction-upgrade
+Resetting local database to version: 20261102050000
+Recreating database...
+Initialising schema...
+Seeding globals from roles.sql...
+Applying migration 20261005000000_enable_pgtap.sql...
+Applying migration 20261005010000_identity_foundation.sql...
+Applying migration 20261005011000_identity_access_helpers.sql...
+Applying migration 20261005012000_identity_rls_policies.sql...
+Applying migration 20261006010000_business_session_foundation.sql...
+Applying migration 20261006011000_business_session_functions.sql...
+Applying migration 20261006012000_business_session_rls_policies.sql...
+Applying migration 20261007010000_catalogue_foundation.sql...
+Applying migration 20261007011000_catalogue_functions.sql...
+Applying migration 20261007012000_catalogue_rls_policies.sql...
+Applying migration 20261008010000_operation_foundation.sql...
+Applying migration 20261008011000_operation_functions.sql...
+Applying migration 20261008012000_operation_rls_policies.sql...
+Applying migration 20261009010000_sales_foundation.sql...
+Applying migration 20261009011000_sales_functions.sql...
+Applying migration 20261009012000_sales_rls_policies.sql...
+Applying migration 20261010000000_inventory_pricing_mode_enum.sql...
+Applying migration 20261010010000_inventory_foundation.sql...
+Applying migration 20261010011000_inventory_functions.sql...
+Applying migration 20261010012000_inventory_rls_policies.sql...
+Applying migration 20261011010000_cash_foundation.sql...
+Applying migration 20261011011000_cash_functions.sql...
+Applying migration 20261011012000_cash_rls_policies.sql...
+Applying migration 20261012010000_customer_foundation.sql...
+Applying migration 20261012011000_customer_functions.sql...
+Applying migration 20261012012000_customer_rls_policies.sql...
+Applying migration 20261012013000_customer_review_corrections.sql...
+Applying migration 20261013010000_credit_foundation.sql...
+Applying migration 20261013011000_credit_functions.sql...
+Applying migration 20261013012000_credit_rls_policies.sql...
+Applying migration 20261013013000_credit_legacy_date_and_policy_race.sql...
+Applying migration 20261013014000_credit_legacy_replay_and_iso_dates.sql...
+Applying migration 20261014010000_sale_create_v3_credit_obligations.sql...
+Applying migration 20261014011000_sprint_9_review_corrections.sql...
+Applying migration 20261015010000_credit_repayments_fifo.sql...
+Applying migration 20261016010000_overdue_ban_engine.sql...
+Applying migration 20261017010000_credit_state_core.sql...
+Applying migration 20261017011000_credit_read_rpcs.sql...
+Applying migration 20261017012000_credit_bigint_max_classification.sql...
+Applying migration 20261018010000_credit_privilege_and_clock_hardening.sql...
+Applying migration 20261018011000_create_sale_single_credit_clock.sql...
+Applying migration 20261018012000_repayment_terminal_boolean_hardening.sql...
+Applying migration 20261019010000_offline_eligibility_and_revoked_ingestion.sql...
+Applying migration 20261020010000_offline_revoked_waiting_conversion.sql...
+Applying migration 20261021010000_worker_sync_snapshot.sql...
+Applying migration 20261022010000_membership_scoped_device_enrollment.sql...
+Applying migration 20261023010000_authorize_revoked_local_recovery.sql...
+Applying migration 20261023020000_row_scoped_revoked_membership_provenance.sql...
+Applying migration 20261024010000_sprint_11_worker_authority_and_identity_privacy.sql...
+Applying migration 20261025010000_sprint_11_credit_recovery_remediation.sql...
+Applying migration 20261026010000_sprint_11_credit_operation_reservation.sql...
+Applying migration 20261027010000_sprint_11_3_worker_expense.sql...
+Applying migration 20261028010000_sprint_11_4_inventory_initialization_receipt_safety.sql...
+Applying migration 20261028011000_sprint_11_4_emergency_purchase_v2.sql...
+Applying migration 20261028012000_sprint_11_4_emergency_v1_cutover.sql...
+Applying migration 20261028013000_sprint_11_4_threshold_readers_snapshot_v2.sql...
+Applying migration 20261028014000_sprint_11_4_worker_raw_read_privacy.sql...
+Applying migration 20261028015000_sprint_11_4_emergency_version_gate_hardening.sql...
+Applying migration 20261028016000_sprint_11_4b_stock_count_foundation.sql...
+Applying migration 20261028017000_sprint_11_4b_session_order_and_visibility.sql...
+Applying migration 20261028018000_sprint_11_4b_worker_visibility_readers.sql...
+Applying migration 20261028019000_sprint_11_4b_count_submit.sql...
+Applying migration 20261028020000_sprint_11_4b_catalogue_scope_freeze.sql...
+Applying migration 20261028021000_sprint_11_4b_reconciliation_and_reveal.sql...
+Applying migration 20261028022000_sprint_11_4b_owner_reconciliation_reader.sql...
+Applying migration 20261028023000_sprint_11_4b_closed_visibility_and_result_context.sql...
+Applying migration 20261028024000_sprint_11_4b_decision_line_uniqueness.sql...
+Applying migration 20261028025000_sprint_11_4b_visibility_invalidation.sql...
+Applying migration 20261028026000_sprint_11_4b_adjustment_source_identity.sql...
+Applying migration 20261028027000_sprint_11_4b_shop_wide_blind_reconciliation_freeze.sql...
+Applying migration 20261028028000_sprint_11_4b_local_count_sync_provenance.sql...
+Applying migration 20261028029000_sprint_11_4b_decision_line_count_identity.sql...
+Applying migration 20261028030000_sprint_11_4b_review_corrections.sql...
+Applying migration 20261028031000_sprint_11_5a_activation_choke_and_classification.sql...
+Applying migration 20261028032000_sprint_11_5b_count_and_close_foundation.sql...
+Applying migration 20261028033000_sprint_11_5c_visibility_and_custody_hardening.sql...
+Applying migration 20261028034000_sprint_11_5d_close_activation_capabilities.sql...
+Applying migration 20261028035000_sprint_11_5d_count_close_and_exception_operations.sql...
+Applying migration 20261028036000_sprint_11_5_independent_review_corrections.sql...
+Applying migration 20261029010000_sprint_12_owner_control_foundation.sql...
+Applying migration 20261030010000_sprint_12_owner_read_models.sql...
+Applying migration 20261031010000_sprint_12_excess_report_identity.sql...
+Applying migration 20261101010000_sprint_12_3_controls_hardening.sql...
+Applying migration 20261102010000_sprint_13_0a_inventory_ledger_watermark.sql...
+Applying migration 20261102020000_sprint_13_0b_sale_amendment_foundation.sql...
+Applying migration 20261102030000_pre_13_cash_float_anchor_basis.sql...
+Applying migration 20261102040000_sprint_13_0c_sale_correction_command.sql...
+Applying migration 20261102050000_sprint_13_1_evidence_foundation.sql...
+Restarting containers...
+Finished supabase db reset on branch main.
+Connecting to local database...
+Applying migration 20261102060000_sprint_13_2a_credit_helper_refactor.sql...
+Applying migration 20261102070000_sprint_13_2b_refund_lifecycle.sql...
+Applying migration 20261102080000_sprint_13_2b_freeze_finalization_child_set.sql...
+Applying migration 20261102090000_sprint_13_2b_review_corrections.sql...
+Applying migration 20261102091000_sprint_13_2b_expiry_reservation_recovery.sql...
+Applying migration 20261102092000_sprint_13_2b_expiry_replacement_transition.sql...
+Applying migration 20261102093000_sprint_13_2b_zero_leg_overlap_rejection.sql...
+Applying migration 20261102094000_sprint_13_2b_amendment_guard_capability_repin.sql...
+Applying migration 20261102095000_sprint_13_2b_second_review_corrections.sql...
+Applying migration 20261102096000_sprint_13_2b_finalize_overlap_rejection.sql...
+Applying migration 20261102100000_sprint_13_3a_refund_effect_risk.sql...
+Applying migration 20261102110000_sprint_13_3b_resolution_schema.sql...
+Applying migration 20261102120000_sprint_13_3c_resolution_commands.sql...
+Applying migration 20261102130000_sprint_13_3d_local_recovery_claims.sql...
+Applying migration 20261102140000_sprint_13_3e_attention_and_observation.sql...
+Applying migration 20261102150000_sprint_13_3f_evidence_kind_versions.sql...
+Applying migration 20261102160000_sprint_13_3g_capabilities.sql...
+Applying migration 20261102170000_sprint_13_3h_activation_reconciliation.sql...
+Applying migration 20261102180000_sprint_13_3i_final_review_corrections.sql...
+Applying migration 20261102190000_sprint_13_3j_rc4_retry_signal.sql...
+Applying migration 20261102200000_sprint_13_3k_registry_timeout_gate.sql...
+Applying migration 20261102210000_sprint_13_3l_capability_replay_alignment.sql...
+Applying migration 20261102220000_sprint_13_3m_capability_body_parity.sql...
+Migration 88 → 111 preserved zero-reduction readers and rolled-back writer effects.
+Resetting local database...
+Recreating database...
+Initialising schema...
+Seeding globals from roles.sql...
+Applying migration 20261005000000_enable_pgtap.sql...
+Applying migration 20261005010000_identity_foundation.sql...
+Applying migration 20261005011000_identity_access_helpers.sql...
+Applying migration 20261005012000_identity_rls_policies.sql...
+Applying migration 20261006010000_business_session_foundation.sql...
+Applying migration 20261006011000_business_session_functions.sql...
+Applying migration 20261006012000_business_session_rls_policies.sql...
+Applying migration 20261007010000_catalogue_foundation.sql...
+Applying migration 20261007011000_catalogue_functions.sql...
+Applying migration 20261007012000_catalogue_rls_policies.sql...
+Applying migration 20261008010000_operation_foundation.sql...
+Applying migration 20261008011000_operation_functions.sql...
+Applying migration 20261008012000_operation_rls_policies.sql...
+Applying migration 20261009010000_sales_foundation.sql...
+Applying migration 20261009011000_sales_functions.sql...
+Applying migration 20261009012000_sales_rls_policies.sql...
+Applying migration 20261010000000_inventory_pricing_mode_enum.sql...
+Applying migration 20261010010000_inventory_foundation.sql...
+Applying migration 20261010011000_inventory_functions.sql...
+Applying migration 20261010012000_inventory_rls_policies.sql...
+Applying migration 20261011010000_cash_foundation.sql...
+Applying migration 20261011011000_cash_functions.sql...
+Applying migration 20261011012000_cash_rls_policies.sql...
+Applying migration 20261012010000_customer_foundation.sql...
+Applying migration 20261012011000_customer_functions.sql...
+Applying migration 20261012012000_customer_rls_policies.sql...
+Applying migration 20261012013000_customer_review_corrections.sql...
+Applying migration 20261013010000_credit_foundation.sql...
+Applying migration 20261013011000_credit_functions.sql...
+Applying migration 20261013012000_credit_rls_policies.sql...
+Applying migration 20261013013000_credit_legacy_date_and_policy_race.sql...
+Applying migration 20261013014000_credit_legacy_replay_and_iso_dates.sql...
+Applying migration 20261014010000_sale_create_v3_credit_obligations.sql...
+Applying migration 20261014011000_sprint_9_review_corrections.sql...
+Applying migration 20261015010000_credit_repayments_fifo.sql...
+Applying migration 20261016010000_overdue_ban_engine.sql...
+Applying migration 20261017010000_credit_state_core.sql...
+Applying migration 20261017011000_credit_read_rpcs.sql...
+Applying migration 20261017012000_credit_bigint_max_classification.sql...
+Applying migration 20261018010000_credit_privilege_and_clock_hardening.sql...
+Applying migration 20261018011000_create_sale_single_credit_clock.sql...
+Applying migration 20261018012000_repayment_terminal_boolean_hardening.sql...
+Applying migration 20261019010000_offline_eligibility_and_revoked_ingestion.sql...
+Applying migration 20261020010000_offline_revoked_waiting_conversion.sql...
+Applying migration 20261021010000_worker_sync_snapshot.sql...
+Applying migration 20261022010000_membership_scoped_device_enrollment.sql...
+Applying migration 20261023010000_authorize_revoked_local_recovery.sql...
+Applying migration 20261023020000_row_scoped_revoked_membership_provenance.sql...
+Applying migration 20261024010000_sprint_11_worker_authority_and_identity_privacy.sql...
+Applying migration 20261025010000_sprint_11_credit_recovery_remediation.sql...
+Applying migration 20261026010000_sprint_11_credit_operation_reservation.sql...
+Applying migration 20261027010000_sprint_11_3_worker_expense.sql...
+Applying migration 20261028010000_sprint_11_4_inventory_initialization_receipt_safety.sql...
+Applying migration 20261028011000_sprint_11_4_emergency_purchase_v2.sql...
+Applying migration 20261028012000_sprint_11_4_emergency_v1_cutover.sql...
+Applying migration 20261028013000_sprint_11_4_threshold_readers_snapshot_v2.sql...
+Applying migration 20261028014000_sprint_11_4_worker_raw_read_privacy.sql...
+Applying migration 20261028015000_sprint_11_4_emergency_version_gate_hardening.sql...
+Applying migration 20261028016000_sprint_11_4b_stock_count_foundation.sql...
+Applying migration 20261028017000_sprint_11_4b_session_order_and_visibility.sql...
+Applying migration 20261028018000_sprint_11_4b_worker_visibility_readers.sql...
+Applying migration 20261028019000_sprint_11_4b_count_submit.sql...
+Applying migration 20261028020000_sprint_11_4b_catalogue_scope_freeze.sql...
+Applying migration 20261028021000_sprint_11_4b_reconciliation_and_reveal.sql...
+Applying migration 20261028022000_sprint_11_4b_owner_reconciliation_reader.sql...
+Applying migration 20261028023000_sprint_11_4b_closed_visibility_and_result_context.sql...
+Applying migration 20261028024000_sprint_11_4b_decision_line_uniqueness.sql...
+Applying migration 20261028025000_sprint_11_4b_visibility_invalidation.sql...
+Applying migration 20261028026000_sprint_11_4b_adjustment_source_identity.sql...
+Applying migration 20261028027000_sprint_11_4b_shop_wide_blind_reconciliation_freeze.sql...
+Applying migration 20261028028000_sprint_11_4b_local_count_sync_provenance.sql...
+Applying migration 20261028029000_sprint_11_4b_decision_line_count_identity.sql...
+Applying migration 20261028030000_sprint_11_4b_review_corrections.sql...
+Applying migration 20261028031000_sprint_11_5a_activation_choke_and_classification.sql...
+Applying migration 20261028032000_sprint_11_5b_count_and_close_foundation.sql...
+Applying migration 20261028033000_sprint_11_5c_visibility_and_custody_hardening.sql...
+Applying migration 20261028034000_sprint_11_5d_close_activation_capabilities.sql...
+Applying migration 20261028035000_sprint_11_5d_count_close_and_exception_operations.sql...
+Applying migration 20261028036000_sprint_11_5_independent_review_corrections.sql...
+Applying migration 20261029010000_sprint_12_owner_control_foundation.sql...
+Applying migration 20261030010000_sprint_12_owner_read_models.sql...
+Applying migration 20261031010000_sprint_12_excess_report_identity.sql...
+Applying migration 20261101010000_sprint_12_3_controls_hardening.sql...
+Applying migration 20261102010000_sprint_13_0a_inventory_ledger_watermark.sql...
+Applying migration 20261102020000_sprint_13_0b_sale_amendment_foundation.sql...
+Applying migration 20261102030000_pre_13_cash_float_anchor_basis.sql...
+Applying migration 20261102040000_sprint_13_0c_sale_correction_command.sql...
+Applying migration 20261102050000_sprint_13_1_evidence_foundation.sql...
+Applying migration 20261102060000_sprint_13_2a_credit_helper_refactor.sql...
+Applying migration 20261102070000_sprint_13_2b_refund_lifecycle.sql...
+Applying migration 20261102080000_sprint_13_2b_freeze_finalization_child_set.sql...
+Applying migration 20261102090000_sprint_13_2b_review_corrections.sql...
+Applying migration 20261102091000_sprint_13_2b_expiry_reservation_recovery.sql...
+Applying migration 20261102092000_sprint_13_2b_expiry_replacement_transition.sql...
+Applying migration 20261102093000_sprint_13_2b_zero_leg_overlap_rejection.sql...
+Applying migration 20261102094000_sprint_13_2b_amendment_guard_capability_repin.sql...
+Applying migration 20261102095000_sprint_13_2b_second_review_corrections.sql...
+Applying migration 20261102096000_sprint_13_2b_finalize_overlap_rejection.sql...
+Applying migration 20261102100000_sprint_13_3a_refund_effect_risk.sql...
+Applying migration 20261102110000_sprint_13_3b_resolution_schema.sql...
+Applying migration 20261102120000_sprint_13_3c_resolution_commands.sql...
+Applying migration 20261102130000_sprint_13_3d_local_recovery_claims.sql...
+Applying migration 20261102140000_sprint_13_3e_attention_and_observation.sql...
+Applying migration 20261102150000_sprint_13_3f_evidence_kind_versions.sql...
+Applying migration 20261102160000_sprint_13_3g_capabilities.sql...
+Applying migration 20261102170000_sprint_13_3h_activation_reconciliation.sql...
+Applying migration 20261102180000_sprint_13_3i_final_review_corrections.sql...
+Applying migration 20261102190000_sprint_13_3j_rc4_retry_signal.sql...
+Applying migration 20261102200000_sprint_13_3k_registry_timeout_gate.sql...
+Applying migration 20261102210000_sprint_13_3l_capability_replay_alignment.sql...
+Applying migration 20261102220000_sprint_13_3m_capability_body_parity.sql...
+Seeding data from supabase/seed.sql...
+Restarting containers...
+Finished supabase db reset on branch main.
+Verified post-rebuild disposable identity: rcss-sprint133-replay-20261021|7699510315381592102
+Reapplied reviewed disposable platform baseline after credit-zero-reduction-upgrade.
+
+=== integration suite 48/48: migration-stop-paths
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs migration-stop-paths
+PASS  Migration A applies on a clean pre-state (positive control)
+PASS  Migration A stops on a physical movement with no canonical opening
+PASS  Migration A stops on an opening line whose movement does not match its quantity
+PASS  Migration A stops when a movement precedes its canonical opening
+PASS  Migration A stops on an opening line with invalid movement cardinality
+PASS  Migration B2 terminalizes a fact-free nonterminal v1 emergency (positive control)
+PASS  Migration B2 stops on a nonterminal v1 emergency that already has business facts
+PASS  Sprint 11.4b ordering migration backfills only proven history and leaves ambiguity unknown
+PASS  Sprint 11.5 STOP 0 preserves historical 11.4b activation behavior
+PASS  Sprint 11.5 STOP 1 after M-A: canonical activation endpoint refuses
+PASS  Sprint 11.5 STOP 2 after M-B: canonical activation endpoint refuses
+PASS  Sprint 11.5 STOP 3 after M-C: canonical activation endpoint refuses
+PASS  Sprint 11.5 STOP 4 after M-D with gate absent: canonical activation endpoint refuses
+PASS  Sprint 11.5 STOP 5 enables only after preflight, then activates Path A
+PASS  canonical chain restored (111 migrations)
+Verified post-rebuild disposable identity: rcss-sprint133-replay-20261021|7699515343360069668
+Reapplied reviewed disposable platform baseline after migration-stop-paths.
+
+Integration suite summary
+  ok identity-api (8s)
+  ok session-api (81s)
+  ok catalogue-api (12s)
+  ok operation-api (81s)
+  ok operation-resolution-api (29s)
+  ok operation-resolution-differential (23s)
+  ok local-recovery-claim-api (6s)
+  ok evidence-resolution-kinds (4s)
+  FAIL sales-api (140s)
+  ok sale-correction-api (25s)
+  ok refund-lifecycle-api (77s)
+  ok refund-security-matrix (20s)
+  ok sale-amendment-concurrency (35s)
+  ok evidence-storage-api (50s)
+  ok evidence-concurrency (19s)
+  ok evidence-activation-inventory (3s)
+  ok evidence-capability-rls-mutation (3s)
+  FAIL inventory-api (34s)
+  FAIL cash-api (30s)
+  ok cash-concurrency (50s)
+  ok customer-concurrency (7s)
+  ok customer-logs (5s)
+  ok credit-concurrency (6s)
+  ok sale-credit-concurrency (5s)
+  ok credit-recovery-api (8s)
+  ok sale-credit-lock-mutation (7s)
+  ok repayment-api (7s)
+  ok credit-read-api (8s)
+  ok credit-hardening-api (6s)
+  ok credit-faults (8s)
+  ok credit-hardening-concurrency (39s)
+  ok credit-hardening-races (9s)
+  ok credit-read-concurrency (7s)
+  ok credit-reduction-concurrency (6s)
+  ok repayment-concurrency (9s)
+  ok repayment-lock-mutation (4s)
+  ok repayment-fifo-mutation (14s)
+  ok offline-ingestion-api (9s)
+  ok offline-ingestion-concurrency (8s)
+  ok offline-sync-transport (5s)
+  ok pull-rebase (7s)
+  ok expense-policy-parity (7s)
+  ok worker-expense-api (9s)
+  ok sprint-11-5-activation-race (283s)
+  ok sprint-13-inventory-migration (192s)
+  ok cash-basis-migration-86 (299s)
+  ok credit-zero-reduction-upgrade (311s)
+  ok migration-stop-paths (1089s)
+Failed suites: sales-api, inventory-api, cash-api
+Completed 48/48 dedicated integration suites.
+finished=2026-10-22T15:33:23Z
+command_exit=1

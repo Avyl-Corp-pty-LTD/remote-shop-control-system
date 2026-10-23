@@ -1,0 +1,206 @@
+$ eslint .
+
+/Users/siyazingcaqithi/Documents/remote-shop-control-system/apps/web/src/features/resolution/use-attention-search.ts
+  53:5   error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+/Users/siyazingcaqithi/Documents/remote-shop-control-system/apps/web/src/features/resolution/use-attention-search.ts:53:5
+  51 |
+  52 |   useEffect(() => {
+> 53 |     setBudget(ATTENTION_SEARCH_PAGE_BUDGET);
+     |     ^^^^^^^^^ Avoid calling setState() directly within an effect
+  54 |     setStatus(target ? 'searching' : 'idle');
+  55 |   }, [target]);
+  56 |                                                                          react-hooks/set-state-in-effect
+  60:31  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+/Users/siyazingcaqithi/Documents/remote-shop-control-system/apps/web/src/features/resolution/use-attention-search.ts:60:31
+  58 |     if (!target || !ready || inFlight.current) return;
+  59 |     if (found) {
+> 60 |       if (status !== 'found') setStatus('found');
+     |                               ^^^^^^^^^ Avoid calling setState() directly within an effect
+  61 |       return;
+  62 |     }
+  63 |     if (status === 'found') {  react-hooks/set-state-in-effect
+
+/Users/siyazingcaqithi/Documents/remote-shop-control-system/apps/web/src/routes/owner/OwnerAttentionResolution.test.tsx
+  109:3  error  Error: Cannot reassign variables declared outside of the component/hook
+
+Variable `location` is declared outside of the component/hook. Reassigning this value during render is a form of side effect, which can cause unpredictable behavior depending on when the component happens to re-render. If this variable is used in rendering, use useState instead. Otherwise, consider updating it in an effect. (https://react.dev/reference/rules/components-and-hooks-must-be-pure#side-effects-must-run-outside-of-render).
+
+/Users/siyazingcaqithi/Documents/remote-shop-control-system/apps/web/src/routes/owner/OwnerAttentionResolution.test.tsx:109:3
+  107 | let location = '';
+  108 | function LocationProbe() {
+> 109 |   location = `${useLocation().pathname}${useLocation().search}`;
+      |   ^^^^^^^^ `location` cannot be reassigned
+  110 |   return null;
+  111 | }
+  112 | function tree(path: string, client: QueryClient): ReactNode {  react-hooks/globals
+
+/Users/siyazingcaqithi/Documents/remote-shop-control-system/apps/web/src/routes/owner/ResolutionPanel.tsx
+   83:17  error  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           react-refresh/only-export-components
+  467:37  error  Compilation Skipped: Existing memoization could not be preserved
+
+React Compiler has skipped optimizing this component because the existing manual memoization could not be preserved. The inferred dependencies did not match the manually specified dependencies, which could cause the value to change more or less frequently than expected. The inferred dependency was `account`, but the source dependencies were [account?.userId, journalSubjectKey, shopId]. Inferred less specific property than source.
+
+/Users/siyazingcaqithi/Documents/remote-shop-control-system/apps/web/src/routes/owner/ResolutionPanel.tsx:467:37
+  465 |   const [sendingHere, setSendingHere] = useState(false);
+  466 |   const journalSubjectKey = subjectRef ? subjectKeyOf(subjectRef) : null;
+> 467 |   const reloadJournal = useCallback(async () => {
+      |                                     ^^^^^^^^^^^^^
+> 468 |     if (!journalSubjectKey || !account?.userId || !shopId) return;
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 469 |     try {
+      …
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 492 |     }
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 493 |   }, [account?.userId, journalSubjectKey, shopId]);
+      | ^^^^ Could not preserve existing manual memoization
+  494 |   useEffect(() => {
+  495 |     void reloadJournal();
+  496 |   }, [reloadJournal]);    react-hooks/preserve-manual-memoization
+  467:37  error  Compilation Skipped: Existing memoization could not be preserved
+
+React Compiler has skipped optimizing this component because the existing manual memoization could not be preserved. The inferred dependencies did not match the manually specified dependencies, which could cause the value to change more or less frequently than expected. The inferred dependency was `setAttempts`, but the source dependencies were [account?.userId, journalSubjectKey, shopId]. Inferred different dependency than source.
+
+/Users/siyazingcaqithi/Documents/remote-shop-control-system/apps/web/src/routes/owner/ResolutionPanel.tsx:467:37
+  465 |   const [sendingHere, setSendingHere] = useState(false);
+  466 |   const journalSubjectKey = subjectRef ? subjectKeyOf(subjectRef) : null;
+> 467 |   const reloadJournal = useCallback(async () => {
+      |                                     ^^^^^^^^^^^^^
+> 468 |     if (!journalSubjectKey || !account?.userId || !shopId) return;
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 469 |     try {
+      …
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 492 |     }
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 493 |   }, [account?.userId, journalSubjectKey, shopId]);
+      | ^^^^ Could not preserve existing manual memoization
+  494 |   useEffect(() => {
+  495 |     void reloadJournal();
+  496 |   }, [reloadJournal]);  react-hooks/preserve-manual-memoization
+  467:37  error  Compilation Skipped: Existing memoization could not be preserved
+
+React Compiler has skipped optimizing this component because the existing manual memoization could not be preserved. The inferred dependencies did not match the manually specified dependencies, which could cause the value to change more or less frequently than expected. The inferred dependency was `setNow`, but the source dependencies were [account?.userId, journalSubjectKey, shopId]. Inferred different dependency than source.
+
+/Users/siyazingcaqithi/Documents/remote-shop-control-system/apps/web/src/routes/owner/ResolutionPanel.tsx:467:37
+  465 |   const [sendingHere, setSendingHere] = useState(false);
+  466 |   const journalSubjectKey = subjectRef ? subjectKeyOf(subjectRef) : null;
+> 467 |   const reloadJournal = useCallback(async () => {
+      |                                     ^^^^^^^^^^^^^
+> 468 |     if (!journalSubjectKey || !account?.userId || !shopId) return;
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 469 |     try {
+      …
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 492 |     }
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 493 |   }, [account?.userId, journalSubjectKey, shopId]);
+      | ^^^^ Could not preserve existing manual memoization
+  494 |   useEffect(() => {
+  495 |     void reloadJournal();
+  496 |   }, [reloadJournal]);       react-hooks/preserve-manual-memoization
+  495:10  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+/Users/siyazingcaqithi/Documents/remote-shop-control-system/apps/web/src/routes/owner/ResolutionPanel.tsx:495:10
+  493 |   }, [account?.userId, journalSubjectKey, shopId]);
+  494 |   useEffect(() => {
+> 495 |     void reloadJournal();
+      |          ^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  496 |   }, [reloadJournal]);
+  497 |   const openAttempt =
+  498 |     attempts.find((row) => row.state === 'SUBMITTED') ??                                                                                                                                                                                                                                                                                                            react-hooks/set-state-in-effect
+  513:63  error  Error: Cannot call impure function during render
+
+`Date.now` is an impure function. Calling an impure function can produce unstable results that update unpredictably when the component happens to re-render. (https://react.dev/reference/rules/components-and-hooks-must-be-pure#components-and-hooks-must-be-idempotent).
+
+/Users/siyazingcaqithi/Documents/remote-shop-control-system/apps/web/src/routes/owner/ResolutionPanel.tsx:513:63
+  511 |     // Re-read when another screen's send lease ends (design §11.3 "disabled until it expires").
+  512 |     if (!openAttempt?.inFlightUntil) return;
+> 513 |     const remaining = Date.parse(openAttempt.inFlightUntil) - Date.now();
+      |                                                               ^^^^^^^^^^ Cannot call impure function
+  514 |     if (remaining <= 0) return;
+  515 |     const timer = window.setTimeout(() => void reloadJournal(), remaining + 50);
+  516 |     return () => window.clearTimeout(timer);                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       react-hooks/purity
+  577:5   error  Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/Users/siyazingcaqithi/Documents/remote-shop-control-system/apps/web/src/routes/owner/ResolutionPanel.tsx:577:5
+  575 |   const lastTrigger = useRef<string | null>(null);
+  576 |   const trigger = (name: string) => (element: HTMLButtonElement | null) => {
+> 577 |     triggers.current.set(name, element);
+      |     ^^^^^^^^ Passing a ref to a function may read its value during render
+  578 |   };
+  579 |   const closeDialog = () => {
+  580 |     setDialog(null);                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  react-hooks/refs
+  577:5   error  Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/Users/siyazingcaqithi/Documents/remote-shop-control-system/apps/web/src/routes/owner/ResolutionPanel.tsx:577:5
+  575 |   const lastTrigger = useRef<string | null>(null);
+  576 |   const trigger = (name: string) => (element: HTMLButtonElement | null) => {
+> 577 |     triggers.current.set(name, element);
+      |     ^^^^^^^^ Passing a ref to a function may read its value during render
+  578 |   };
+  579 |   const closeDialog = () => {
+  580 |     setDialog(null);                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  react-hooks/refs
+  577:5   error  Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/Users/siyazingcaqithi/Documents/remote-shop-control-system/apps/web/src/routes/owner/ResolutionPanel.tsx:577:5
+  575 |   const lastTrigger = useRef<string | null>(null);
+  576 |   const trigger = (name: string) => (element: HTMLButtonElement | null) => {
+> 577 |     triggers.current.set(name, element);
+      |     ^^^^^^^^ Passing a ref to a function may read its value during render
+  578 |   };
+  579 |   const closeDialog = () => {
+  580 |     setDialog(null);                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  react-hooks/refs
+
+/Users/siyazingcaqithi/Documents/remote-shop-control-system/apps/web/src/routes/worker/saved-item-data.ts
+  143:7  error  The value assigned to 'tabletReference' is not used in subsequent statements  no-useless-assignment
+
+/Users/siyazingcaqithi/Documents/remote-shop-control-system/packages/sync-contracts/src/owner-dashboard.ts
+  1053:31  error  '_authorizedBy' is defined but never used  @typescript-eslint/no-unused-vars
+
+/Users/siyazingcaqithi/Documents/remote-shop-control-system/scripts/credit-read-concurrency.test.mjs
+  488:6  error  'pre' is defined but never used  @typescript-eslint/no-unused-vars
+
+/Users/siyazingcaqithi/Documents/remote-shop-control-system/scripts/local-recovery-claim-api.test.mjs
+   60:5   error  'ownerSeq' is assigned a value but never used                           @typescript-eslint/no-unused-vars
+  117:88  error  The value assigned to 'workerSeq' is not used in subsequent statements  no-useless-assignment
+
+/Users/siyazingcaqithi/Documents/remote-shop-control-system/scripts/operation-resolution-api.test.mjs
+  255:3   error  There is no `cause` attached to the symptom error being thrown         preserve-caught-error
+  397:73  error  The value assigned to 'ownerSeq' is not used in subsequent statements  no-useless-assignment
+
+/Users/siyazingcaqithi/Documents/remote-shop-control-system/scripts/reset-disposable-supabase.mjs
+  3:3  error  'APPROVED_DISPOSABLE' is defined but never used  @typescript-eslint/no-unused-vars
+
+/Users/siyazingcaqithi/Documents/remote-shop-control-system/scripts/with-disposable-supabase.mjs
+  2:10  error  'disposableConfigFromEnvironment' is defined but never used  @typescript-eslint/no-unused-vars
+
+✖ 21 problems (21 errors, 0 warnings)
+
+[ELIFECYCLE] Command failed with exit code 1.

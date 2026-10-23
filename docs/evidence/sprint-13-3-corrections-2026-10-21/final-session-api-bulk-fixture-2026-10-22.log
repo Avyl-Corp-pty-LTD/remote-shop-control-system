@@ -1,0 +1,23 @@
+started=2026-10-22T12:45:53Z
+Local Supabase session API checks passed, including ten-way parallel open and revoked access.
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Activity pages do not duplicate canonical event signatures
+
+12 !== 661
+
+    at file:///Users/siyazingcaqithi/Documents/remote-shop-control-system/scripts/owner-dashboard-api.test.mjs:1254:8
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 12,
+  expected: 661,
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.15.0
+finished=2026-10-22T12:47:47Z
+command_exit=1

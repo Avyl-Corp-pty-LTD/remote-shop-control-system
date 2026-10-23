@@ -1,0 +1,90 @@
+START 2026-10-22T19:23:52Z
+BEGIN
+CREATE FUNCTION
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/inventory-faults.setup.sql:18: NOTICE:  trigger "inventory_local_movement_fault" for relation "public.inventory_movements" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/inventory-faults.setup.sql:20: NOTICE:  trigger "inventory_local_unique_fault" for relation "public.purchase_lines" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/inventory-faults.setup.sql:22: NOTICE:  trigger "inventory_local_finish_fault" for relation "public.operations" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+CREATE FUNCTION
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/inventory-faults.setup.sql:32: NOTICE:  trigger "inventory_local_deferred_fault" for relation "public.inventory_movements" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE TABLE
+REVOKE
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+INSERT 0 3
+COMMIT
+ERROR:  inventory movements are immutable
+CONTEXT:  PL/pgSQL function private.guard_inventory_movement() line 4 at RAISE
+ERROR:  stock count evidence is immutable and trusted-writer controlled
+CONTEXT:  PL/pgSQL function private.guard_stock_count_evidence() line 4 at RAISE
+file:///Users/siyazingcaqithi/Documents/remote-shop-control-system/scripts/inventory-api.test.mjs:1490
+  throw new Error(
+        ^
+
+Error: Timed out waiting for decide_stock_reconciliation_while_holding_shop_local to acquire its locks and reach the barrier
+    at waitForLocalFunctionSleep (file:///Users/siyazingcaqithi/Documents/remote-shop-control-system/scripts/inventory-api.test.mjs:1490:9)
+    at async file:///Users/siyazingcaqithi/Documents/remote-shop-control-system/scripts/inventory-api.test.mjs:3472:3
+
+Node.js v24.15.0
+BEGIN
+DROP TRIGGER
+DROP TRIGGER
+DROP TRIGGER
+DROP TRIGGER
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP TABLE
+DELETE 3
+DO
+COMMIT
+END 2026-10-22T19:26:22Z
+EXIT=1

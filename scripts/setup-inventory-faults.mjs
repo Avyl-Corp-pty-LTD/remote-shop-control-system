@@ -14,10 +14,10 @@ try {
 if (
   !['127.0.0.1', 'localhost', '[::1]'].includes(parsed.hostname) ||
   parsed.protocol !== 'postgresql:' ||
-  parsed.port !== '54332' ||
+  parsed.port !== '54442' ||
   parsed.pathname !== '/postgres'
 )
-  throw new Error('Refusing inventory fault setup outside this project local database port 54332.');
+  throw new Error('Refusing inventory fault setup outside this project local database port 54442.');
 
 const state = execFileSync(
   'psql',

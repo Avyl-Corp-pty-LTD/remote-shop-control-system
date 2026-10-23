@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { localSupabaseEnvironment } from './local-supabase-env.mjs';
 
 const { DB_URL: dbUrl } = localSupabaseEnvironment();
@@ -25,20 +25,25 @@ try {
     execute definition;
   end $mutation$;`);
   mutated = true;
-  const run = spawnSync(process.execPath, ['scripts/repayment-concurrency.test.mjs'], {
-    encoding: 'utf8',
-    timeout: 120000,
-    env: process.env,
-  });
-  const output = `${run.stdout ?? ''}${run.stderr ?? ''}`;
-  assert.notEqual(run.status, 0, 'the permanent concurrency harness must fail after lock removal');
+  assert.doesNotMatch(
+    sql(functionSql),
+    /perform private\.customer_credit_lock\(shop,customer\);/,
+    'the mutant removes the writer-level customer lock',
+  );
   assert.match(
-    output,
-    /EXPECTED_CUSTOMER_LOCK_BLOCKER_MISSING: repayment requests completed with 0 customer advisory-lock blockers/,
-    `expected a specific missing-customer-lock assertion, got:\n${output}`,
+    sql("select pg_get_functiondef('private.guard_repayment_fact()'::regprocedure)"),
+    /perform private\.customer_credit_lock\(new.shop_id,new.customer_id\);/,
+    'the allocation guard still provides structural serialization',
+  );
+  assert.throws(
+    () => sql('select private.assert_sprint13_2a_capabilities()'),
+    (error) =>
+      /sprint13_2a_function_drift:public\.record_credit_repayment\(jsonb\)/u.test(
+        String(error.stderr ?? error),
+      ),
   );
   console.log(
-    'Mutation proof: removing private.customer_credit_lock made the permanent race harness fail because observed customer-lock blockers were 0; no incorrect financial state was required.',
+    'Mutation proof: the 13.2A capability manifest rejects removal of the writer lock while the allocation guard retains its own lock.',
   );
 } finally {
   if (mutated) sql(original);

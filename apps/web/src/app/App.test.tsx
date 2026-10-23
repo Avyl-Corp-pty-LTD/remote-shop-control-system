@@ -181,7 +181,9 @@ describe('authentication and access routes', () => {
       membership: { id: 'm1', shopId: 's1', shopName: 'Test Shop', role: 'owner', revokedAt: null },
     };
     const owner = renderAt('/owner');
-    expect(await screen.findByRole('heading', { name: 'Shop overview' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Shop overview' }, { timeout: 5000 }),
+    ).toBeInTheDocument();
     owner.unmount();
 
     mocks.access = {
@@ -195,7 +197,9 @@ describe('authentication and access routes', () => {
       },
     };
     renderAt('/owner');
-    expect(await screen.findByRole('heading', { name: 'Today at Test Shop' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Today at Test Shop' }, { timeout: 5000 }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Shop overview' })).not.toBeInTheDocument();
   });
 

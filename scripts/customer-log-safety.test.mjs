@@ -4,11 +4,17 @@ import { randomUUID } from 'node:crypto';
 import { localSupabaseEnvironment, requireLocalUrl } from './local-supabase-env.mjs';
 
 const env = localSupabaseEnvironment();
+// The live-verified disposable identity supplies the container project label.
+// Repository config.toml names the developer stack and is not a safe source
+// for choosing a database container during isolated integration tests.
+const projectId = env.PROJECT_ID;
+assert.ok(projectId, 'verified disposable Supabase project ID is available for the log container');
+const databaseContainer = `supabase_db_${projectId}`;
 const apiUrl = requireLocalUrl(env.API_URL);
 const dbUrl = new URL(env.DB_URL);
 const anonKey = env.ANON_KEY;
 const serviceKey = env.SERVICE_ROLE_KEY;
-assert.equal(dbUrl.port, '54332');
+assert.equal(dbUrl.port, '54442');
 assert.ok(anonKey && serviceKey);
 
 async function request(path, { token = anonKey, key = anonKey, method = 'GET', body } = {}) {
@@ -503,7 +509,7 @@ try {
       '--since',
       start.toISOString(),
       '--timestamps',
-      'supabase_db_remote-shop-control-system',
+      databaseContainer,
     ],
     { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 },
   );

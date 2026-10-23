@@ -1,12 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
-const status = execFileSync('supabase', ['status', '-o', 'env'], {
-  encoding: 'utf8',
-  stdio: ['ignore', 'pipe', 'ignore'],
-});
-const databaseUrl = status.match(/^DB_URL="?([^"\r\n]+)"?$/m)?.[1];
-if (!databaseUrl)
-  throw new Error('Cash fault setup requires the isolated local Supabase database URL.');
+import { localSupabaseEnvironment } from './local-supabase-env.mjs';
+
+// Validate the explicit disposable target and live database identity before DDL.
+const { DB_URL: databaseUrl } = localSupabaseEnvironment();
 let parsed;
 try {
   parsed = new URL(databaseUrl);
@@ -16,10 +13,10 @@ try {
 if (
   !['127.0.0.1', 'localhost', '[::1]'].includes(parsed.hostname) ||
   !['postgresql:', 'postgres:'].includes(parsed.protocol) ||
-  parsed.port !== '54332' ||
+  parsed.port !== '54442' ||
   parsed.pathname !== '/postgres'
 )
-  throw new Error('Refusing cash fault setup outside this project local database port 54332.');
+  throw new Error('Refusing cash fault setup outside this project local database port 54442.');
 const present = execFileSync(
   'psql',
   [

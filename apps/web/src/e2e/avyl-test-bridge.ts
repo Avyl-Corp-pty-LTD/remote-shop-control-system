@@ -764,6 +764,35 @@ export function createAvylTestBridge(callbacks: BridgeCallbacks) {
     async readOutbox() {
       return localDatabase.outbox.toArray();
     },
+    /** Sprint 13.4 E2E: puts an own enqueued row into LOCAL_RECOVERY as delivery would. */
+    async markOutboxLocalRecoveryForTest(operationId: string, messageCode: string | null = null) {
+      const current = requireAuthority();
+      await localDatabase.outbox.update(`${current.shopId}:${operationId}`, {
+        deliveryState: 'LOCAL_RECOVERY',
+        attemptCount: 1,
+        lastTransportMessageCode: messageCode,
+      });
+    },
+    /** Sprint 13.4 E2E: the current actor's resolution journal rows (state and send count only). */
+    async readResolutionAttemptsForTest() {
+      const current = requireAuthority();
+      const rows = await localDatabase.resolutionCommandAttempts.toArray();
+      return rows
+        .filter((row) => row.shopId === current.shopId && row.actorId === current.userId)
+        .map((row) => ({
+          subjectKey: row.subjectKey,
+          state: row.state,
+          sendCount: row.sendCount,
+          terminalOutcome: row.terminalOutcome,
+          lastSignal: row.lastSignal,
+          lastSignalToken: row.lastSignalToken,
+          leaseOwnerToken: row.leaseOwnerToken,
+          terminalToken: row.terminalToken,
+          sendEvidence: row.sends.map((entry) => entry.evidence),
+          possiblyCommittedSends: row.possiblyCommittedSends,
+          faultCount: row.journalIntegrityFaults.length + row.journalIntegrityFaultOverflow,
+        }));
+    },
     async readSnapshotCount() {
       return localDatabase.snapshots.count();
     },

@@ -1,0 +1,16 @@
+ERROR:  refund_terminal_phase_cardinality_mismatch
+CONTEXT:  PL/pgSQL function private.assert_sale_refund_integrity(uuid,uuid,text) line 20 at RAISE
+SQL statement "SELECT private.assert_sale_refund_integrity(shop,authid,'commit')"
+PL/pgSQL function private.check_sale_refund_commit() line 50 at PERFORM
+ERROR:  refund transition requires claimed canonical operation
+CONTEXT:  PL/pgSQL function private.guard_refund_transition_insert() line 16 at RAISE
+NOTICE:  drop cascades to constraint sale_refund_payouts_shop_id_authorization_id_amendment_id__fkey on table private.sale_refund_payouts
+ERROR:  refund plan is sealed or lacks canonical authorisation provenance
+CONTEXT:  PL/pgSQL function private.guard_refund_plan_child() line 14 at RAISE
+ERROR:  refund_tender_plan_conservation_failed
+CONTEXT:  PL/pgSQL function private.assert_sale_refund_integrity(uuid,uuid,text) line 41 at RAISE
+SQL statement "SELECT private.assert_sale_refund_integrity(shop,authid,'commit')"
+PL/pgSQL function private.check_sale_refund_commit() line 50 at PERFORM
+Security cases executed: SCH-12-zero-binding:PASS, SCH-12-missing-binding:PASS, SCH-13-discriminator:PASS, SCH-13-amendment-source:PASS, SCH-2:PASS, SCH-3-operation:PASS, SCH-3-sale:PASS, SCH-3-xid:PASS, SCH-4:PASS, SCH-5-CROSS-SHOP-COMPLETION:PASS, SCH-5-CROSS-SHOP-LEG:PASS, SCH-5:PASS, SCH-6:PASS, SCH-8:PASS, SCH-9:PASS, SCH-9-split:PASS, SCH-10:PASS, SCH-10-NOT_EXECUTED:PASS, SCH-14:PASS, SCH-15:PASS, SCH-11-attempt:PASS, SCH-11-report:PASS, SCH-11-transition:PASS, SCH-11-leg:PASS, SCH-11-payout:PASS, SCH-11-line:PASS, SCH-11-credit-binding:PASS, SCH-11-completion:PASS, SCH-11-phase:PASS, SCH-16-amount:PASS, SCH-16-authorizer:PASS, SCH-16-obligation:PASS, SCH-16:PASS, SCH-11-cancel-attempt:PASS, SCH-11-cancel-transition:PASS, SCH-11-cancel-completion:PASS, SCH-11-cancel-reimbursement:PASS, SCH-7:PASS, F1-direct-correction-amendment:PASS
+Immutability cases executed: IMM-2-ORDER-MUTATION:PASS, IMM-8:PASS, IMM-8-SKIP-SEAL-COMMIT-MUTATION:PASS, IMM-2:PASS, IMM-8-reimbursement:PASS, IMM-10:PASS, IMM-10-MUTATION:PASS, IMM-9:PASS, IMM-9-MUTATION:PASS, IMM-9-ALL-ILLEGAL-EDGES:PASS, IMM-5:PASS, IMM-6:PASS, IMM-7:PASS, IMM-11:PASS, IMM-6-MUTATION:PASS, IMM-7-MUTATION:PASS, IMM-3-attempt-update:PASS, IMM-3-report-update:PASS, IMM-3-transition-update:PASS, IMM-3-completion-update:PASS, IMM-3-phase-update:PASS, IMM-3-payout-update:PASS, IMM-3-payout:PASS, IMM-3-cash-movement:PASS, IMM-3:PASS, IMM-5-DROPPED-COMPLETION-UNIQUENESS-MUTATION:PASS, IMM-3-credit-reduction:PASS, IMM-4-leg:PASS, IMM-4-credit-binding:PASS, IMM-4-attempt:PASS, IMM-4-phase:PASS, IMM-4-payout:PASS, IMM-4-cancelled-attempt:PASS, IMM-4-cancelled-report:PASS, IMM-3-reimbursement:PASS, IMM-1-MIXED-SAVEPOINT-MATRIX:PASS, IMM-1-MIXED-FULL-TRANSACTION-ROLLBACK:PASS
+Refund lifecycle API passed (783 assertions): mixed card-first execution, partial/full refunds, Owner/Worker authority, real pg_blocking_pids waits for concurrent authorization, attempt start, finalization, cash closing and both deterministic revocation cases, card and cash repaid-credit reimbursement, uncertainty/cancel, payout conservation, replay, and debt-first rejection.

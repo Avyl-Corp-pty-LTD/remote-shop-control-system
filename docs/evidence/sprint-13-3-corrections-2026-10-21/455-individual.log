@@ -1,0 +1,207 @@
+BEGIN
+ no_plan 
+---------
+(0 rows)
+
+                                lives_ok                                
+------------------------------------------------------------------------
+ ok 1 - PRIV-1: the exact C-1 through C-7 capability graph starts valid
+(1 row)
+
+GRANT
+                                                 throws_ok                                                 
+-----------------------------------------------------------------------------------------------------------
+ ok 2 - M-01: an unexpected column-level SELECT ACL is rejected while table-level INSERT remains permitted
+(1 row)
+
+REVOKE
+CREATE TABLE
+INSERT 0 1
+CREATE FUNCTION
+                                            throws_ok                                             
+--------------------------------------------------------------------------------------------------
+ ok 3 - RV-04: activation cannot pass when the cumulative assertion no longer reaches Sprint 13.3
+(1 row)
+
+DO
+                                              ok                                               
+-----------------------------------------------------------------------------------------------
+ ok 4 - PRIV-2 and ZM-15: every resolution function has an explicit ACL and pinned search path
+(1 row)
+
+                                        ok                                        
+----------------------------------------------------------------------------------
+ ok 5 - PRIV-C1: the approved design does not depend on altered function defaults
+(1 row)
+
+CREATE FUNCTION
+                                                 lives_ok                                                  
+-----------------------------------------------------------------------------------------------------------
+ ok 6 - PRIV-C2 / ZM-8: a private default-PUBLIC function remains unreachable without private schema USAGE
+(1 row)
+
+DROP FUNCTION
+CREATE FUNCTION
+                                  ok                                  
+----------------------------------------------------------------------
+ ok 7 - PRIV-C3: a new default-PUBLIC function in public violates C-1
+(1 row)
+
+DROP FUNCTION
+CREATE FUNCTION
+                                         ok                                          
+-------------------------------------------------------------------------------------
+ ok 8 - PRIV-C4 / ZM-11: a default-PUBLIC function in the writer schema violates C-1
+(1 row)
+
+DROP FUNCTION
+                        is                        
+--------------------------------------------------
+ ok 9 - probe functions leave the baseline intact
+(1 row)
+
+GRANT
+SET
+CREATE FUNCTION
+RESET
+REVOKE
+                                                 ok                                                 
+----------------------------------------------------------------------------------------------------
+ ok 10 - ZM-15: a newly writer-owned function with null ACL and default PUBLIC EXECUTE fails closed
+(1 row)
+
+SET
+DROP FUNCTION
+RESET
+                             is                             
+------------------------------------------------------------
+ ok 11 - removing the null-ACL mutant restores the baseline
+(1 row)
+
+GRANT
+                                                 ok                                                 
+----------------------------------------------------------------------------------------------------
+ ok 12 - a private helper EXECUTE grant remains unreachable because C-3 denies private schema USAGE
+(1 row)
+
+                             throws_ok                             
+-------------------------------------------------------------------
+ ok 13 - ZM-1: W5 cannot reach the private refund financial writer
+(1 row)
+
+                        throws_ok                         
+----------------------------------------------------------
+ ok 14 - ZM-3: W5 cannot invoke the canonical sale writer
+(1 row)
+
+                            throws_ok                            
+-----------------------------------------------------------------
+ ok 15 - ZM-3: W5 cannot invoke the emergency procurement writer
+(1 row)
+
+                          throws_ok                           
+--------------------------------------------------------------
+ ok 16 - ZM-4: W5 cannot directly insert canonical cash facts
+(1 row)
+
+CREATE FUNCTION
+                                   throws_ok                                    
+--------------------------------------------------------------------------------
+ ok 17 - ZM-5: dynamic SQL still runs under W and cannot insert inventory facts
+(1 row)
+
+DROP FUNCTION
+REVOKE
+                                                  is                                                   
+-------------------------------------------------------------------------------------------------------
+ ok 18 - dynamic SQL denial fixture is removed before testing the independent C-7 fingerprint mutation
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+CREATE FUNCTION
+                                                     ok                                                     
+------------------------------------------------------------------------------------------------------------
+ ok 19 - ZM-6: a read-layer body changed to reach a volatile kernel writer fails the transitive fingerprint
+(1 row)
+
+DO
+                                          ok                                          
+--------------------------------------------------------------------------------------
+ ok 20 - restoring the original read-layer definition restores the exact pinned graph
+(1 row)
+
+GRANT
+SET
+ALTER FUNCTION
+RESET
+                                               ok                                               
+------------------------------------------------------------------------------------------------
+ ok 21 - ZM-2: changing the writer function to reach the granted financial helper fails C-6/C-7
+(1 row)
+
+SET
+ALTER FUNCTION
+RESET
+REVOKE
+GRANT
+                               ok                                
+-----------------------------------------------------------------
+ ok 22 - ZM-12: granting private schema access fails C-1 and C-3
+(1 row)
+
+REVOKE
+GRANT
+                             ok                              
+-------------------------------------------------------------
+ ok 23 - ZM-10: granting canonical operation reads fails C-2
+(1 row)
+
+REVOKE
+GRANT
+                               ok                                
+-----------------------------------------------------------------
+ ok 24 - ZM-14: leaving transient public schema CREATE fails C-3
+(1 row)
+
+REVOKE
+CREATE ROLE
+GRANT
+GRANT ROLE
+                                             ok                                              
+---------------------------------------------------------------------------------------------
+ ok 25 - ZM-13 / PRIV-C5c: inherited role authority fails C-4 and the effective callable set
+(1 row)
+
+REVOKE ROLE
+REVOKE
+DROP ROLE
+SET
+ALTER FUNCTION
+RESET
+                             ok                             
+------------------------------------------------------------
+ ok 26 - ZM-9: changing the public writer context fails C-6
+(1 row)
+
+SET
+ALTER FUNCTION
+RESET
+ALTER FUNCTION
+                                 ok                                 
+--------------------------------------------------------------------
+ ok 27 - ZM-7: an unpinned trusted kernel context fails C-6 and C-7
+(1 row)
+
+ALTER FUNCTION
+                                          ok                                           
+---------------------------------------------------------------------------------------
+ ok 28 - the rollback-only function and privilege mutations restore the exact boundary
+(1 row)
+
+ finish 
+--------
+ 1..28
+(1 row)
+
+ROLLBACK

@@ -1,0 +1,4 @@
+Run start: 2026-10-21T21:46:53Z
+Operation-resolution API passed (85 assertions; Owner commands, exact replay/conflict, Worker authority, rollback/revocation, readers, attention/activity, F/C differential).
+Run exit: 0
+Run end: 2026-10-21T21:46:56Z

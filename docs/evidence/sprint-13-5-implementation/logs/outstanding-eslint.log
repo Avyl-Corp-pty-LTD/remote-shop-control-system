@@ -1,0 +1,3 @@
+UTC start: 2026-10-23T13:51:23Z
+Command: pnpm exec eslint apps/web/src/data/remote/database.types.ts apps/web/src/data/remote/owner-dashboard.ts apps/web/src/routes/owner/OwnerPages.tsx packages/sync-contracts/src/owner-reports.ts packages/sync-contracts/src/owner-reports.test.ts scripts/sprint-13-5-sales-report-api.test.mjs
+Exit: 0

@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { randomUUID } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
 import { ownerHomeSummarySchema } from '../../packages/sync-contracts/src/owner-dashboard.ts';
+import { requireDisposableE2ETarget } from './support/disposable-target';
 import {
   bridgeCall,
   bootSignedIn,
@@ -2100,17 +2100,12 @@ test('real local Supabase Owner Home smoke uses real authentication, membership,
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium', 'Local Supabase smoke runs once');
-  const envOutput = execFileSync('pnpm', ['exec', 'supabase', 'status', '-o', 'env'], {
-    encoding: 'utf8',
-  });
-  const env = Object.fromEntries(
-    envOutput.split(/\r?\n/u).flatMap((line) => {
-      const match = line.match(/^([A-Z0-9_]+)=(.*)$/u);
-      return match ? [[match[1]!, match[2]!.replace(/^['"]|['"]$/gu, '')]] : [];
-    }),
-  );
-  const apiUrl = env.API_URL!;
-  const serviceKey = env.SERVICE_ROLE_KEY!;
+  // INC-13.4-1: this smoke writes an auth user, a shop and a membership. It previously read
+  // `supabase status` without the approved workdir, i.e. the preserved working RCSS stack. The
+  // target is now resolved and live-verified only through the disposable isolation guard.
+  const target = requireDisposableE2ETarget();
+  const apiUrl = target.apiUrl;
+  const serviceKey = target.serviceRoleKey;
   const email = `owner-ui-${randomUUID()}@example.test`;
   const password = `Owner-${randomUUID()}-Aa9!`;
   const adminRequest = (path: string, method: string, body: unknown) =>

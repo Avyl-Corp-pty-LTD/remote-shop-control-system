@@ -1,0 +1,49 @@
+
+ RUN  v4.0.15 /Users/siyazingcaqithi/Documents/remote-shop-control-system
+
+ ✓ |web| apps/web/src/test/e2e-disposable-target.test.ts (8 tests) 11ms
+ ✓ |web| apps/web/src/features/resolution/outcome.test.ts (57 tests) 15ms
+stderr | apps/web/src/offline/projection-settlement.test.ts > Phase 3 same-refresh settlement (CLS-T7) and fault preservation (FLT-T6) > CLS-T7 a regression detected in this refresh takes effect in this refresh
+resolution_observation_ignored {
+  operationId: '13000000-0000-4000-8000-000000000005',
+  subjectKey: 'operation:13000000-0000-4000-8000-000000000005',
+  code: 'resolution_regression_observed'
+}
+
+ ✓ |shared-packages| packages/sync/src/projection.test.ts (37 tests) 1166ms
+     ✓ does not let more than one server cap of settled history consume pull relevance  753ms
+     ✓ does not request dormant product or historical session references for settled history  365ms
+stderr | apps/web/src/offline/projection-settlement.test.ts > Phase 3 same-refresh settlement (CLS-T7) and fault preservation (FLT-T6) > CLS-T7 a regression detected in this refresh takes effect in this refresh
+resolution_observation_ignored {
+  operationId: '13000000-0000-4000-8000-000000000005',
+  subjectKey: 'operation:13000000-0000-4000-8000-000000000005',
+  code: 'resolution_observation_faulted'
+}
+
+stderr | apps/web/src/offline/projection-settlement.test.ts > Phase 3 same-refresh settlement (CLS-T7) and fault preservation (FLT-T6) > FLT-T6 pull and rebase preserve faults byte for byte
+resolution_observation_ignored {
+  operationId: '13000000-0000-4000-8000-000000000005',
+  subjectKey: 'operation:13000000-0000-4000-8000-000000000005',
+  code: 'resolution_observation_conflict'
+}
+
+stderr | apps/web/src/offline/projection-settlement.test.ts > Phase 3 same-refresh settlement (CLS-T7) and fault preservation (FLT-T6) > FLT-T6 pull and rebase preserve faults byte for byte
+resolution_observation_ignored {
+  operationId: '13000000-0000-4000-8000-000000000005',
+  subjectKey: 'operation:13000000-0000-4000-8000-000000000005',
+  code: 'resolution_observation_faulted'
+}
+
+ ✓ |web| apps/web/src/offline/projection-settlement.test.ts (4 tests) 279ms
+ ✓ |web| apps/web/src/data/local/resolution-journal.test.ts (73 tests) 5489ms
+     ✓ J-T54 random event sequences never produce a false terminal state or change an established one  370ms
+ ✓ |web| apps/web/src/offline/projection-coordinator.test.ts (24 tests) 32151ms
+     ✓ times out real Supabase auth before acquiring the pull lease or dispatching a request  5025ms
+     ✓ aborts the actual pull fetch at 20 seconds and releases the fenced lease without refreshing auth  20051ms
+     ✓ fails locally above the unresolved operation cap and preserves the prior snapshot  6452ms
+
+ Test Files  6 passed (6)
+      Tests  203 passed (203)
+   Start at  12:57:48
+   Duration  33.98s (transform 1.73s, setup 713ms, import 3.01s, tests 39.11s, environment 4.43s)
+

@@ -317,7 +317,7 @@ try {
     p_request_id: randomUUID(),
     p_limit_cents: '30000',
   });
-  const knownDate = sql('select private.johannesburg_date(clock_timestamp())::text');
+  const knownDate = sql('select current_date::text');
   assert.equal(
     (
       await rpc(owner.token, 'record_legacy_credit_balance', {

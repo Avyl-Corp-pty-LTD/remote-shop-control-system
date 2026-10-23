@@ -1,0 +1,2 @@
+configured_at=2026-10-22T12:24:56Z
+ERROR:  permission denied to set parameter "checkpoint_timeout"

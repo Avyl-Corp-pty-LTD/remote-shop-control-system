@@ -1,0 +1,11 @@
+NOTICE:  trigger "zz_sprint_13_3_test_reconciliation_barrier" for relation "public.stock_reconciliation_decisions" does not exist, skipping
+file:///Users/siyazingcaqithi/Documents/remote-shop-control-system/scripts/stock-reconciliation-lock-cases.run.mjs:42
+  throw new Error(`Concurrency barrier not reached: ${name}`);
+        ^
+
+Error: Concurrency barrier not reached: decision inserted uncommitted header while locks are held
+    at waitFor (file:///Users/siyazingcaqithi/Documents/remote-shop-control-system/scripts/stock-reconciliation-lock-cases.run.mjs:42:9)
+    at async heldDecision (file:///Users/siyazingcaqithi/Documents/remote-shop-control-system/scripts/stock-reconciliation-lock-cases.run.mjs:108:3)
+    at async file:///Users/siyazingcaqithi/Documents/remote-shop-control-system/scripts/stock-reconciliation-lock-cases.run.mjs:117:17
+
+Node.js v24.15.0

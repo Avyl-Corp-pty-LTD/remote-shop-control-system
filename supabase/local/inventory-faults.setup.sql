@@ -83,6 +83,7 @@ begin
  if p_lock not in ('share','update') or p_seconds<0 or p_seconds>10 or not exists(
   select 1 from public.shop_memberships m where m.shop_id=p_shop_id and m.user_id=(select auth.uid()) and m.revoked_at is null
  ) then raise exception 'invalid local inventory hold request' using errcode='42501'; end if;
+ perform set_config('application_name','rcss-inventory-hold:'||(p_envelope->>'operationId'),true);
  perform 1 from public.shop_sessions s where s.shop_id=p_shop_id and s.id=(p_envelope->>'shopSessionId')::uuid for share;
  for product in select distinct unnest(p_product_ids) order by 1 loop
   if p_lock='update' then perform 1 from public.products p where p.shop_id=p_shop_id and p.id=product for update;
@@ -186,5 +187,85 @@ begin
 end; $function$;
 revoke all on function public.resume_shop_trading_while_holding_session_local(uuid,integer,numeric) from public,anon;
 grant execute on function public.resume_shop_trading_while_holding_session_local(uuid,integer,numeric) to authenticated;
+
+-- Transaction barriers for count-watermark race proofs. Release is controlled
+-- by the test runner through a separate database connection, not a timeout.
+create table if not exists public.inventory_test_barriers_local(
+ barrier_id uuid primary key,
+ released boolean not null default false
+);
+revoke all on public.inventory_test_barriers_local from public,anon,authenticated,service_role;
+
+create or replace function public.submit_inventory_and_wait_barrier_local(
+ p_envelope jsonb,p_product_ids uuid[],p_barrier_id uuid
+)
+returns jsonb language plpgsql security definer set search_path=''
+as $function$
+declare product uuid; result jsonb; op_type text:=p_envelope->>'operationType';
+begin
+ if not exists(select 1 from public.inventory_test_barriers_local b where b.barrier_id=p_barrier_id and not b.released)
+   or not exists(select 1 from public.shop_memberships m where m.shop_id=(p_envelope->>'shopId')::uuid and m.user_id=(select auth.uid()) and m.revoked_at is null) then
+  raise exception 'invalid local inventory barrier request' using errcode='42501'; end if;
+ perform 1 from public.shop_sessions s where s.shop_id=(p_envelope->>'shopId')::uuid and s.id=(p_envelope->>'shopSessionId')::uuid for share;
+ for product in select distinct unnest(p_product_ids) order by 1 loop
+  perform 1 from public.products p where p.shop_id=(p_envelope->>'shopId')::uuid and p.id=product for share;
+ end loop;
+ case op_type
+  when 'sale.create' then result:=public.create_sale(p_envelope);
+  when 'purchase.receive' then result:=public.purchase_receive(p_envelope);
+  when 'purchase.record_emergency' then result:=public.purchase_record_emergency(p_envelope);
+  when 'inventory.convert' then result:=public.inventory_convert(p_envelope);
+  when 'inventory.write_off' then result:=public.inventory_write_off(p_envelope);
+  when 'inventory.opening_balance' then result:=public.inventory_opening_balance(p_envelope);
+  else raise exception 'unsupported local inventory barrier operation' using errcode='22023';
+ end case;
+ while not (select b.released from public.inventory_test_barriers_local b where b.barrier_id=p_barrier_id) loop
+  perform pg_sleep(0.01);
+ end loop;
+ return result;
+end; $function$;
+revoke all on function public.submit_inventory_and_wait_barrier_local(jsonb,uuid[],uuid) from public,anon;
+grant execute on function public.submit_inventory_and_wait_barrier_local(jsonb,uuid[],uuid) to authenticated;
+
+create or replace function public.submit_count_and_wait_barrier_local(p_envelope jsonb,p_barrier_id uuid)
+returns jsonb language plpgsql security definer set search_path=''
+as $function$
+declare result jsonb;
+begin
+ if not exists(select 1 from public.inventory_test_barriers_local b where b.barrier_id=p_barrier_id and not b.released)
+   or not exists(select 1 from public.shop_memberships m where m.shop_id=(p_envelope->>'shopId')::uuid and m.user_id=(select auth.uid()) and m.revoked_at is null) then
+  raise exception 'invalid local count barrier request' using errcode='42501'; end if;
+ result:=public.stock_count_submit(p_envelope);
+ while not (select b.released from public.inventory_test_barriers_local b where b.barrier_id=p_barrier_id) loop
+  perform pg_sleep(0.01);
+ end loop;
+ return result;
+end; $function$;
+revoke all on function public.submit_count_and_wait_barrier_local(jsonb,uuid) from public,anon;
+grant execute on function public.submit_count_and_wait_barrier_local(jsonb,uuid) to authenticated;
+
+create or replace function public.begin_closing_and_wait_barrier_local(p_session_id uuid,p_blind_contract integer,p_barrier_id uuid)
+returns public.shop_sessions language plpgsql security definer set search_path=''
+as $function$
+declare result public.shop_sessions;
+begin
+ if not exists(select 1 from public.inventory_test_barriers_local b where b.barrier_id=p_barrier_id and not b.released)
+   or not exists(select 1 from public.shop_sessions s join public.shop_memberships m on m.shop_id=s.shop_id
+      where s.id=p_session_id and m.user_id=(select auth.uid()) and m.role='owner' and m.revoked_at is null) then
+  raise exception 'invalid local closing barrier request' using errcode='42501'; end if;
+ result:=public.begin_shop_closing_v2(p_session_id,p_blind_contract);
+ while not (select b.released from public.inventory_test_barriers_local b where b.barrier_id=p_barrier_id) loop
+  perform pg_sleep(0.01);
+ end loop;
+ return result;
+end; $function$;
+revoke all on function public.begin_closing_and_wait_barrier_local(uuid,integer,uuid) from public,anon;
+grant execute on function public.begin_closing_and_wait_barrier_local(uuid,integer,uuid) to authenticated;
+
+insert into private.credit_consumer_test_registry(consumer_signature,classification) values
+  ('public.submit_inventory_with_local_fault(jsonb,text)','canonical_helper'),
+  ('public.submit_inventory_while_holding_products_local(jsonb,uuid[],text,numeric)','canonical_helper'),
+  ('public.submit_inventory_and_wait_barrier_local(jsonb,uuid[],uuid)','canonical_helper')
+on conflict (consumer_signature) do nothing;
 
 commit;

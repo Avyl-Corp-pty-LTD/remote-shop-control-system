@@ -1,0 +1,42 @@
+[1A[2K[2m[WebServer] [22m[2m$ tsc --noEmit -p tsconfig.json && vite build[22m
+
+[1A[2K[2m[WebServer] [22m[33m
+[2m[WebServer] [22m(!) Some chunks are larger than 500 kB after minification. Consider:
+[2m[WebServer] [22m- Using dynamic import() to code-split the application
+[2m[WebServer] [22m- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+[2m[WebServer] [22m- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+
+[1A[2K[2m[WebServer] [22m[2m$ vite preview --host 127.0.0.1 --port 4173[22m
+
+
+Running 1 test using 1 worker
+
+[1A[2K[1/1] [desktop-chromium] › tests/e2e/owner-refund-visibility.spec.ts:38:1 › E2E-T3 Owner sees refund status read-only on Attention, Home and Activity
+[1A[2K  1) [desktop-chromium] › tests/e2e/owner-refund-visibility.spec.ts:38:1 › E2E-T3 Owner sees refund status read-only on Attention, Home and Activity 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m([22m[2m)[22m failed
+
+    Locator: locator('.owner-attention-desktop-host').getByRole('region', { name: 'Refund status' }).getByText('Approval is not proof that a refund happened. Only a reported and finalised refund changes cash, card or credit records.')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+    [2m  - Expect "toBeVisible" with timeout 5000ms[22m
+    [2m  - waiting for locator('.owner-attention-desktop-host').getByRole('region', { name: 'Refund status' }).getByText('Approval is not proof that a refund happened. Only a reported and finalised refund changes cash, card or credit records.')[22m
+
+
+      117 |       'Approval is not proof that a refund happened. Only a reported and finalised refund changes cash, card or credit records.',
+      118 |     ),
+    > 119 |   ).toBeVisible();
+          |     ^
+      120 |   await expect(panel.getByRole('button')).toHaveCount(0);
+      121 |   await expect(page.locator('a[href="/owner/refund"]')).toHaveCount(0);
+      122 |   await expect(page.getByText(/\brefunded\b|paid out/iu)).toHaveCount(0);
+        at /Users/siyazingcaqithi/Documents/remote-shop-control-system/tests/e2e/owner-refund-visibility.spec.ts:119:5
+
+    Error Context: ../../../../tmp/avyl-playwright-results/owner-refund-visibility-E2-58191-Attention-Home-and-Activity-desktop-chromium/error-context.md
+
+
+[1A[2K  1 failed
+    [desktop-chromium] › tests/e2e/owner-refund-visibility.spec.ts:38:1 › E2E-T3 Owner sees refund status read-only on Attention, Home and Activity 

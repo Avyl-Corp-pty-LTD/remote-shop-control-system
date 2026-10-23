@@ -1,0 +1,18 @@
+started 2026-10-22T10:44:55Z
+PASS  Migration A applies on a clean pre-state (positive control)
+PASS  Migration A stops on a physical movement with no canonical opening
+PASS  Migration A stops on an opening line whose movement does not match its quantity
+PASS  Migration A stops when a movement precedes its canonical opening
+PASS  Migration A stops on an opening line with invalid movement cardinality
+PASS  Migration B2 terminalizes a fact-free nonterminal v1 emergency (positive control)
+PASS  Migration B2 stops on a nonterminal v1 emergency that already has business facts
+PASS  Sprint 11.4b ordering migration backfills only proven history and leaves ambiguity unknown
+PASS  Sprint 11.5 STOP 0 preserves historical 11.4b activation behavior
+PASS  Sprint 11.5 STOP 1 after M-A: canonical activation endpoint refuses
+PASS  Sprint 11.5 STOP 2 after M-B: canonical activation endpoint refuses
+PASS  Sprint 11.5 STOP 3 after M-C: canonical activation endpoint refuses
+PASS  Sprint 11.5 STOP 4 after M-D with gate absent: canonical activation endpoint refuses
+PASS  Sprint 11.5 STOP 5 enables only after preflight, then activates Path A
+PASS  canonical chain restored (111 migrations)
+finished 2026-10-22T11:01:59Z
+command_exit=0

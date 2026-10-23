@@ -1,0 +1,24 @@
+started=2026-10-22T12:43:10Z
+Local Supabase session API checks passed, including ten-way parallel open and revoked access.
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: register_customer: {"code":"57014","details":null,"hint":null,"message":"canceling statement due to statement timeout"}
+
+500 !== 200
+
+    at lifecycle (file:///Users/siyazingcaqithi/Documents/remote-shop-control-system/scripts/owner-dashboard-api.test.mjs:257:10)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async file:///Users/siyazingcaqithi/Documents/remote-shop-control-system/scripts/owner-dashboard-api.test.mjs:600:25 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 500,
+  expected: 200,
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.15.0
+finished=2026-10-22T12:44:50Z
+command_exit=1

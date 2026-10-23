@@ -1,0 +1,47 @@
+[
+  {
+    "suite": 450,
+    "file": "supabase/tests/450_sprint_13_3_schema.test.sql",
+    "assertions": 18
+  },
+  {
+    "suite": 451,
+    "file": "supabase/tests/451_sprint_13_3_exposure.test.sql",
+    "assertions": 11
+  },
+  {
+    "suite": 452,
+    "file": "supabase/tests/452_sprint_13_3_resolution_state_machine.test.sql",
+    "assertions": 78
+  },
+  {
+    "suite": 453,
+    "file": "supabase/tests/453_sprint_13_3_effective_privilege_boundary.test.sql",
+    "assertions": 19
+  },
+  {
+    "suite": 454,
+    "file": "supabase/tests/454_sprint_13_3_resolution_security_matrix.test.sql",
+    "assertions": 8
+  },
+  {
+    "suite": 455,
+    "file": "supabase/tests/455_sprint_13_3_boundary_mutations.test.sql",
+    "assertions": 28
+  },
+  {
+    "suite": 456,
+    "file": "supabase/tests/456_sprint_13_3_effect_risk.test.sql",
+    "assertions": 11
+  },
+  {
+    "suite": 457,
+    "file": "supabase/tests/457_sprint_13_3_conservation_manifest.test.sql",
+    "assertions": 12
+  },
+  {
+    "suite": 458,
+    "file": "supabase/tests/458_sprint_13_3_d8_count_proofs.test.sql",
+    "assertions": 17
+  }
+]

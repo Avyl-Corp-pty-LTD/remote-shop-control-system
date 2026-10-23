@@ -8,3 +8,4 @@ export * from './scheduler';
 export * from './state-machine';
 export * from './startup-state';
 export * from './projection';
+export * from './settlement';

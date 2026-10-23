@@ -1,0 +1,27 @@
+
+ RUN  v4.0.15 /Users/siyazingcaqithi/Documents/remote-shop-control-system
+
+stdout | apps/web/src/routes/owner/OwnerAttentionRefund.test.tsx
+Download the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+stdout | apps/web/src/routes/owner/OwnerAttentionResolution.test.tsx
+Download the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+stdout | apps/web/src/routes/owner/RefundPresentation.test.tsx
+Download the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+stdout | apps/web/src/app/App.test.tsx
+Download the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+ ✓ |web| apps/web/src/data/remote/owner-dashboard.test.ts (22 tests) 21ms
+ ✓ |web| apps/web/src/routes/owner/RefundPresentation.test.tsx (16 tests) 195ms
+ ✓ |web| apps/web/src/routes/owner/OwnerAttentionResolution.test.tsx (4 tests) 253ms
+ ✓ |web| apps/web/src/routes/owner/OwnerAttentionRefund.test.tsx (7 tests) 300ms
+ ✓ |web| apps/web/src/app/App.test.tsx (16 tests) 891ms
+     ✓ shows only the resolved Owner or Worker surface  424ms
+
+ Test Files  5 passed (5)
+      Tests  65 passed (65)
+   Start at  13:25:17
+   Duration  3.29s (transform 1.82s, setup 1.12s, import 3.44s, tests 1.66s, environment 6.10s)
+

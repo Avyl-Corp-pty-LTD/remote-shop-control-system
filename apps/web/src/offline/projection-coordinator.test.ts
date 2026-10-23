@@ -253,6 +253,54 @@ describe('projection refresh coordinator', () => {
     expect((await db.snapshots.get(`${shop}:worker_projection`))?.contractVersion).toBe(2);
   });
 
+  it('skips and alarms on an out-of-scope observation while merging valid batch observations', async () => {
+    const db = await createDb();
+    await enqueueOperation(db, {
+      operationId: operation,
+      operationType: 'sale.create',
+      payloadVersion: 2,
+      shopId: shop,
+      actorId: actor,
+      shopSessionId: session,
+      dependencyIds: [],
+      payload: {
+        saleId: actor,
+        lines: [{ lineId: actor, productId: product, pricingMode: 'fixed',
+          quantityThousandths: '1000', priceId: actor, expectedLineTotalCents: '500' }],
+        payments: [{ paymentId: actor, method: 'cash', amountCents: '500' }],
+      },
+      catalogueProductKinds: { [product]: 'physical' },
+    }, instant);
+    const outsideOperation = '4f2ecaa2-90f0-4b77-9f4a-857102ae93c8';
+    const validOutboxRow = await db.outbox.get(`${shop}:${operation}`);
+    expect(validOutboxRow).toBeDefined();
+    await db.outbox.put({ ...validOutboxRow!, id: `${shop}:${outsideOperation}`, operationId: outsideOperation,
+      deviceId: '4f2ecaa2-90f0-4b77-9f4a-857102ae93ca' });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const pullSource: WorkerPullSource = {
+      ...source(),
+      resolveAuthorization: async () => ({ actorId: actor, accessToken: 'test-access-token' }),
+      readResolutionObservations: async () => [
+        { operationId: outsideOperation, subjectKind: 'operation', subjectId: outsideOperation,
+          recordId: '4f2ecaa2-90f0-4b77-9f4a-857102ae93cb', tier: 'verified',
+          resolutionSeq: 1, classifierVersion: 'rcss.resolution.exposure.v1',
+          verifiedDomains: ['inventory'], verifiedProducts: [product] },
+        { operationId: operation, subjectKind: 'operation', subjectId: operation,
+          recordId: '4f2ecaa2-90f0-4b77-9f4a-857102ae93cc', tier: 'verified',
+          resolutionSeq: 1, classifierVersion: 'rcss.resolution.exposure.v1',
+          verifiedDomains: ['inventory'], verifiedProducts: [product] },
+      ],
+    };
+    await refreshAndRebase(db, pullSource, shop, instant);
+    expect((await db.outbox.get(`${shop}:${operation}`))?.resolutionObservations?.[`operation:${operation}`]?.recordId)
+      .toBe('4f2ecaa2-90f0-4b77-9f4a-857102ae93cc');
+    expect((await db.outbox.get(`${shop}:${outsideOperation}`))?.resolutionObservations).toBeUndefined();
+    expect(warn).toHaveBeenCalledWith('resolution_observation_ignored', {
+      operationId: outsideOperation, subjectKey: `operation:${outsideOperation}`, code: 'resolution_observation_out_of_scope',
+    });
+    warn.mockRestore();
+  });
+
   it('replaces one shop snapshot atomically and rebases current outbox each time', async () => {
     const db = await createDb();
     await enqueueOperation(

@@ -1,0 +1,16 @@
+started=2026-10-22T13:00:06Z
+
+ RUN  v4.0.15 /Users/siyazingcaqithi/Documents/remote-shop-control-system
+
+ ✓ |web| apps/web/src/offline/projection-coordinator.test.ts (24 tests) 49804ms
+     ✓ times out real Supabase auth before acquiring the pull lease or dispatching a request  5054ms
+     ✓ aborts the actual pull fetch at 20 seconds and releases the fenced lease without refreshing auth  20103ms
+     ✓ fails locally above the unresolved operation cap and preserves the prior snapshot  22566ms
+
+ Test Files  1 passed (1)
+      Tests  24 passed (24)
+   Start at  15:00:07
+   Duration  52.00s (transform 672ms, setup 181ms, import 946ms, tests 49.80s, environment 817ms)
+
+finished=2026-10-22T13:00:59Z
+command_exit=0

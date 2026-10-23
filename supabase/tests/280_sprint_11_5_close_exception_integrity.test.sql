@@ -17,6 +17,8 @@ create function pg_temp.act(actor uuid) returns void language sql as $$
  select set_config('request.jwt.claim.sub',actor::text,true);
  select set_config('request.jwt.claims',jsonb_build_object('sub',actor,'role','authenticated','aud','authenticated')::text,true);
 $$;
+revoke all on function pg_temp.act(uuid) from public;
+grant execute on function pg_temp.act(uuid) to authenticated;
 create function pg_temp.operation_env(op uuid,op_type text,payload_version integer,local_seq bigint,target_session uuid,payload jsonb) returns jsonb
 language sql stable as $$
  select jsonb_build_object('envelopeVersion',1,'operationId',op,'operationType',op_type,'payloadVersion',payload_version,
@@ -24,6 +26,8 @@ language sql stable as $$
   'deviceId','28300000-0000-4000-8000-000000000001','localSequence',local_seq,'shopSessionId',target_session,
   'clientCreatedAt','2026-10-13T10:00:00+02:00','timezone','Africa/Johannesburg','dependencyIds','[]'::jsonb,'payload',payload)
 $$;
+revoke all on function pg_temp.operation_env(uuid,text,integer,bigint,uuid,jsonb) from public;
+grant execute on function pg_temp.operation_env(uuid,text,integer,bigint,uuid,jsonb) to authenticated;
 
 set local role authenticated;
 select pg_temp.act('28000000-0000-4000-8000-000000000001');
@@ -116,6 +120,7 @@ begin
   end;
 end;
 $function$;
+revoke all on function pg_temp.deferred_shape_rejected(text,text) from public;
 select ok(pg_temp.deferred_shape_rejected($$update public.shop_session_closes set mode='normal' where close_id='28500000-0000-4000-8000-000000000002'$$,'shop_session_closes_ck14'),'normal close with missing status is rejected by the same-row contract');
 select ok(pg_temp.deferred_shape_rejected($$insert into public.shop_session_close_exception_items(shop_id,close_id,item_code) values('28100000-0000-4000-8000-000000000002','28500000-0000-4000-8000-000000000002','stock_count_missing')$$,'close_exception_items_mismatch'),'deferred integrity rejects an extra missing-prerequisite item');
 select ok(pg_temp.deferred_shape_rejected($$delete from public.shop_session_close_exception_items where shop_id='28100000-0000-4000-8000-000000000002' and close_id='28500000-0000-4000-8000-000000000002' and item_code='cash_count_missing'$$,'close_exception_items_mismatch'),'deferred integrity rejects omission of the actual missing item');

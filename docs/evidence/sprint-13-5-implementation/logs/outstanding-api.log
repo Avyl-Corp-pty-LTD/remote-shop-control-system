@@ -1,0 +1,4 @@
+UTC start: 2026-10-23T13:46:33Z
+Command: RCSS_TEST_DB_SYSTEM_IDENTIFIER=7699717563723075621 node scripts/with-disposable-supabase.mjs node scripts/sprint-13-5-sales-report-api.test.mjs
+Sprint 13.5 report/API checks passed: sales/correction and R1, credit historical balance and R4, stock native-unit movement and R3, purchase/receipt/in-transit separation, Attention quality totals, source-identified sales detail reproduction, Activity cursor/filter behavior, and selected Owner-only guards.
+Exit: 0

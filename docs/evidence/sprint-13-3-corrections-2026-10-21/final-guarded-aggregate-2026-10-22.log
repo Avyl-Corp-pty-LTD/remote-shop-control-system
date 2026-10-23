@@ -1,0 +1,37 @@
+started=2026-10-22T12:41:05Z
+
+=== integration suite 1/48: identity-api
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs identity-api
+Provisioned fictional local owner account owner@example.test.
+Provisioned fictional local worker account worker@example.test.
+Local Supabase identity API checks passed (signup, role-scoped reads, provisioning guard, and denied writes).
+
+=== integration suite 2/48: session-api
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs session-api
+Local Supabase session API checks passed, including ten-way parallel open and revoked access.
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: owner_attention_page: {"code":"57014","details":null,"hint":null,"message":"canceling statement due to statement timeout"}
+
+500 !== 200
+
+    at lifecycle (file:///Users/siyazingcaqithi/Documents/remote-shop-control-system/scripts/owner-dashboard-api.test.mjs:257:10)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async file:///Users/siyazingcaqithi/Documents/remote-shop-control-system/scripts/owner-dashboard-api.test.mjs:779:27 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 500,
+  expected: 200,
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.15.0
+[ELIFECYCLE] Command failed with exit code 1.
+
+FAILED: supabase:test:session-api (exit 1) after 28s
+Passed before failure: 1/48
+finished=2026-10-22T12:41:45Z
+command_exit=1

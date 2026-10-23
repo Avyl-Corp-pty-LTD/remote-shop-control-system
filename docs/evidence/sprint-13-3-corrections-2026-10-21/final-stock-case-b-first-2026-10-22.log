@@ -1,0 +1,5 @@
+started 2026-10-22T10:38:08Z
+NOTICE:  trigger "zz_sprint_13_3_test_reconciliation_barrier" for relation "public.stock_reconciliation_decisions" does not exist, skipping
+Case B sale-first ordering passed (11 assertions); accepted sale and earlier count remain distinct canonical facts.
+finished 2026-10-22T10:38:12Z
+command_exit=0

@@ -36,14 +36,19 @@ export async function checkLocalIntegrity(db: ShopLocalDatabase): Promise<void> 
       db.cashProjectionState,
       db.customerReferences,
       db.referenceSnapshots,
+      db.inventoryOperationAttempts,
+      db.resolutionCommandAttempts,
     ],
     async () => {
-      const [rawRows, laneRows, states, metadata] = await Promise.all([
-        db.outbox.toArray(),
-        db.deviceLaneMetadata.toArray(),
-        db.deviceStates.toArray(),
-        db.syncMetadata.toArray(),
-      ]);
+      const [rawRows, laneRows, states, metadata, inventoryAttempts, resolutionAttempts] =
+        await Promise.all([
+          db.outbox.toArray(),
+          db.deviceLaneMetadata.toArray(),
+          db.deviceStates.toArray(),
+          db.syncMetadata.toArray(),
+          db.inventoryOperationAttempts.toArray(),
+          db.resolutionCommandAttempts.toArray(),
+        ]);
       const rows: unknown[] = rawRows;
       const laneById = new Map(laneRows.map((row) => [row.id, row]));
       const stateById = new Map((states as DeviceStateRecord[]).map((row) => [row.id, row]));
@@ -111,7 +116,13 @@ export async function checkLocalIntegrity(db: ShopLocalDatabase): Promise<void> 
               row.shopId === state.shopId &&
               row.deviceId === state.deviceId,
           );
-          const sequences = deviceRows.map((row) => row.localSequence);
+          // One device-wide sequence space: the outbox and both online journals (design §11.2.1).
+          const sequences = [
+            ...deviceRows.map((row) => row.localSequence),
+            ...[...inventoryAttempts, ...resolutionAttempts]
+              .filter((row) => row.shopId === state.shopId && row.deviceId === state.deviceId)
+              .map((row) => row.localSequence),
+          ];
           if (
             new Set(sequences).size !== sequences.length ||
             sequences.some((sequence) => sequence >= state.nextLocalSequence)

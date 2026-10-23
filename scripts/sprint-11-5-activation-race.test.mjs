@@ -4,17 +4,21 @@ import { spawn, spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import assert from 'node:assert/strict';
-import { localSupabaseEnvironment } from './local-supabase-env.mjs';
+import { disposableConfigFromEnvironment, requireDisposableSupabase } from './disposable-supabase-identity.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const canonicalMigrationCount = readdirSync(resolve(root, 'supabase/migrations')).filter((name) =>
   /^\d{14}_.+\.sql$/u.test(name),
 ).length;
-assert.equal(canonicalMigrationCount, 83, 'the intentional canonical migration count is 83');
-const databaseUrl = process.env.AVYL_MIGRATION_TEST_DB_URL ?? localSupabaseEnvironment().DB_URL;
-const parsed = new URL(databaseUrl);
-if (!['127.0.0.1', 'localhost'].includes(parsed.hostname) || parsed.port !== '54332')
-  throw new Error('M-A race proof refuses any database other than the local Supabase stack.');
+assert.ok(canonicalMigrationCount >= 90, 'the canonical migration chain retains the 13.0A activation migrations');
+assert.ok(
+  readdirSync(resolve(root, 'supabase/migrations')).includes(
+    '20261102080000_sprint_13_2b_freeze_finalization_child_set.sql',
+  ),
+  'the current canonical migration chain includes the 13.2B finalization child guards',
+);
+const disposable = requireDisposableSupabase(disposableConfigFromEnvironment());
+const databaseUrl = disposable.dbUrl;
 
 const PRE_MA = '20261028030000';
 const MIGRATION_A = resolve(
@@ -47,7 +51,7 @@ const run = (command, args, options = {}) =>
   });
 
 function resetPreMA() {
-  const args = ['exec', 'supabase', 'db', 'reset', '--local', '--no-seed', '--version', PRE_MA];
+  const args = ['exec', 'supabase', '--workdir', disposable.workdir, 'db', 'reset', '--local', '--no-seed', '--version', PRE_MA];
   let result = null;
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     result = run('pnpm', args);
@@ -57,11 +61,15 @@ function resetPreMA() {
 }
 
 function restoreCanonical() {
-  const result = run('pnpm', ['exec', 'supabase', 'db', 'reset', '--local']);
+  const result = run('pnpm', ['exec', 'supabase', '--workdir', disposable.workdir, 'db', 'reset', '--local']);
   assert.equal(result.status, 0, result.stderr || result.stdout);
   const count = query('select count(*) from supabase_migrations.schema_migrations');
   assert.equal(count, String(canonicalMigrationCount), 'canonical migration chain matches disk');
-  assert.equal(count, '83', 'canonical migration chain has the intentional 83 migrations');
+  assert.equal(
+    query("select count(*) from supabase_migrations.schema_migrations where version='20261102080000'"),
+    '1',
+    'canonical migration chain includes 13.2B finalization guards',
+  );
 }
 
 function query(sql) {

@@ -3,6 +3,7 @@ import { authContextSchema, liveAuthIdentityMatches } from './auth-context';
 import { summarizeActorUnresolvedOperations } from './outbox-repository';
 import { countPreparedExpenseAttempts } from './expense-attempts';
 import { inspectInventoryAttemptsForActor } from './inventory-attempts';
+import { inspectResolutionAttemptsForActor } from './resolution-journal';
 
 export type SignOutWorkStatus =
   | 'CLEAR'
@@ -22,6 +23,10 @@ export interface SignOutWorkInspection {
   readonly stockResultPendingCount?: number | null;
   /** Stock entries prepared on this device but never sent; they can be discarded. */
   readonly stockDraftCount?: number | null;
+  /** Resolution requests or recovery claims whose result is still being confirmed. */
+  readonly resolutionRequestPendingCount?: number | null;
+  /** Resolution requests prepared on this device but never sent; they can be discarded. */
+  readonly resolutionDraftCount?: number | null;
 }
 
 const inspectionUnavailable: SignOutWorkInspection = {
@@ -50,15 +55,22 @@ export async function inspectCurrentActorSignOutWork(
     // Online stock actions: PREPARED was never sent and is discardable; SUBMITTED may have reached the server,
     // so its result is still being confirmed and sign-out must warn or block by default.
     const stock = await inspectInventoryAttemptsForActor(db, actorId);
-    const recoveryOrAttentionCount = summary.recoveryOrAttentionCount;
-    const unresolvedCount = summary.pendingSyncCount + recoveryOrAttentionCount + stock.unresolved;
+    // Resolution requests and recovery claims (design §11.3): SUBMITTED may have reached the server
+    // and is unresolved; a journal integrity fault needs attention; PREPARED is discardable.
+    const resolution = await inspectResolutionAttemptsForActor(db, actorId);
+    const recoveryOrAttentionCount = summary.recoveryOrAttentionCount + resolution.faulted;
+    const unresolvedCount =
+      summary.pendingSyncCount +
+      recoveryOrAttentionCount +
+      stock.unresolved +
+      resolution.unresolved;
     return {
       status:
-        recoveryOrAttentionCount > 0 || stock.unresolved > 0
+        recoveryOrAttentionCount > 0 || stock.unresolved > 0 || resolution.unresolved > 0
           ? 'LOCAL_RECOVERY_OR_ATTENTION'
           : summary.pendingSyncCount > 0
             ? 'PENDING_SYNC'
-            : unsavedDraftCount > 0 || stock.prepared > 0
+            : unsavedDraftCount > 0 || stock.prepared > 0 || resolution.prepared > 0
               ? 'UNSAVED_DRAFT'
               : 'CLEAR',
       inspectionAvailable: true,
@@ -68,6 +80,8 @@ export async function inspectCurrentActorSignOutWork(
       unsavedDraftCount,
       stockResultPendingCount: stock.unresolved,
       stockDraftCount: stock.prepared,
+      resolutionRequestPendingCount: resolution.unresolved,
+      resolutionDraftCount: resolution.prepared,
     };
   } catch {
     return inspectionUnavailable;

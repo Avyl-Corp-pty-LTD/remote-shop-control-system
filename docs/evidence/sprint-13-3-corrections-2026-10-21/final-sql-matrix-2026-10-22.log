@@ -1,0 +1,18 @@
+START 2026-10-22T20:49:15Z
+$ node scripts/with-disposable-supabase.mjs node scripts/setup-operation-probe.mjs && node scripts/with-disposable-supabase.mjs pnpm exec supabase --workdir /tmp/rcss-sprint133-replay-20261021-2 test db --local
+file:///Users/siyazingcaqithi/Documents/remote-shop-control-system/scripts/disposable-supabase-identity.mjs:83
+  if (actual !== wanted) throw new Error(`Refusing test target: live database identity mismatch (expected ${wanted}, received ${actual}).`);
+                               ^
+
+Error: Refusing test target: live database identity mismatch (expected postgres|7699522281859637286, received postgres|7699596822718152742).
+    at verifyDatabaseIdentity (file:///Users/siyazingcaqithi/Documents/remote-shop-control-system/scripts/disposable-supabase-identity.mjs:83:32)
+    at requireDisposableSupabase (file:///Users/siyazingcaqithi/Documents/remote-shop-control-system/scripts/disposable-supabase-identity.mjs:132:5)
+    at file:///Users/siyazingcaqithi/Documents/remote-shop-control-system/scripts/with-disposable-supabase.mjs:26:16
+    at ModuleJob.run (node:internal/modules/esm/module_job:437:25)
+    at async node:internal/modules/esm/loader:639:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
+
+Node.js v24.15.0
+[ELIFECYCLE] Command failed with exit code 1.
+END 2026-10-22T20:49:18Z
+EXIT=1

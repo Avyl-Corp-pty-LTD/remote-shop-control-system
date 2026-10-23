@@ -1,0 +1,85 @@
+BEGIN
+ no_plan 
+---------
+(0 rows)
+
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+              set_config              
+--------------------------------------
+ 45100000-0000-4000-8000-000000000001
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"45100000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                                                                                                                                 create_product                                                                                                                                 
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ (45130000-0000-4000-8000-000000000001,45110000-0000-4000-8000-000000000001,"Service product",digital_service,each,entered_at_sale,t,"2026-10-21 21:56:28.570101+00",45100000-0000-4000-8000-000000000001,"2026-10-21 21:56:28.570101+00",45100000-0000-4000-8000-000000000001)
+(1 row)
+
+                                              ok                                              
+----------------------------------------------------------------------------------------------
+ ok 1 - effect carrying sales and a physical refund attempt are never classified as no-effect
+(1 row)
+
+                                 ok                                 
+--------------------------------------------------------------------
+ ok 2 - only the versioned reviewed no-effect type list is accepted
+(1 row)
+
+SELECT 2
+                                           ok                                            
+-----------------------------------------------------------------------------------------
+ ok 3 - DER-R1: a service-only credit sale is classified as service plus credit exposure
+(1 row)
+
+                                    ok                                     
+---------------------------------------------------------------------------
+ ok 4 - DER-R1: the service-credit sale cannot enter the no-effect outcome
+(1 row)
+
+                                                ok                                                
+--------------------------------------------------------------------------------------------------
+ ok 5 - duplicate valid product lines produce one deterministic exposure row with summed quantity
+(1 row)
+
+                          ok                           
+-------------------------------------------------------
+ ok 6 - malformed sale payloads fail closed as unknown
+(1 row)
+
+                               ok                                
+-----------------------------------------------------------------
+ ok 7 - unsupported sale payload versions fail closed as unknown
+(1 row)
+
+                                  ok                                   
+-----------------------------------------------------------------------
+ ok 8 - sale v1 with no tender detail remains unknown and cannot close
+(1 row)
+
+                                                ok                                                 
+---------------------------------------------------------------------------------------------------
+ ok 9 - a product from another shop or an unresolved product is unknown, never inferred from an ID
+(1 row)
+
+                                             ok                                             
+--------------------------------------------------------------------------------------------
+ ok 10 - L-02: each frozen parser-unsupported operation version uses derivation_unsupported
+(1 row)
+
+                                            is                                            
+------------------------------------------------------------------------------------------
+ ok 11 - an unregistered operation type remains separately classified as type_unsupported
+(1 row)
+
+ finish 
+--------
+ 1..11
+(1 row)
+
+ROLLBACK

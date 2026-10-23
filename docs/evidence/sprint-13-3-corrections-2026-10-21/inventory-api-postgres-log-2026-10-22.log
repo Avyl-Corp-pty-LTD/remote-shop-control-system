@@ -1,0 +1,1235 @@
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+
+Success. You can now start the database server using:
+
+    /nix/var/nix/profiles/default/bin/pg_ctl -D /var/lib/postgresql/data -l logfile start
+
+waiting for server to start.... 2026-10-22 17:03:31.354 UTC [47] LOG:  pgaudit extension initialized
+ 2026-10-22 17:03:31.405 UTC [47] LOG:  pgsodium primary server secret key loaded
+ 2026-10-22 17:03:31.422 UTC [47] LOG:  vault primary server secret key loaded
+ 2026-10-22 17:03:31.656 UTC [47] LOG:  starting PostgreSQL 17.11 on aarch64-unknown-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit
+ 2026-10-22 17:03:31.665 UTC [47] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+ 2026-10-22 17:03:31.699 UTC [54] LOG:  database system was shut down at 2026-10-22 17:03:31 UTC
+ 2026-10-22 17:03:31.748 UTC [47] LOG:  database system is ready to accept connections
+ 2026-10-22 17:03:31.755 UTC [57] FATAL:  role "postgres" does not exist
+ 2026-10-22 17:03:31.780 UTC [47] LOG:  background worker "pg_net 0.20.4 worker" (PID 57) exited with exit code 1
+ 2026-10-22 17:03:31.811 UTC [58] LOG:  pg_cron scheduler started
+ done
+server started
+
+/usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/init-scripts
+
+/usr/local/bin/docker-entrypoint.sh: running /docker-entrypoint-initdb.d/migrate.sh
+DO
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/init-scripts/00-schema.sql
+[local] 2026-10-22 17:03:32.093 UTC [69] postgres@postgres LOG:  statement: CREATE USER pgbouncer;
+CREATE ROLE
+[local] 2026-10-22 17:03:32.095 UTC [69] postgres@postgres LOG:  statement: REVOKE ALL PRIVILEGES ON SCHEMA public FROM pgbouncer;
+REVOKE
+[local] 2026-10-22 17:03:32.097 UTC [69] postgres@postgres LOG:  statement: CREATE SCHEMA pgbouncer AUTHORIZATION pgbouncer;
+CREATE SCHEMA
+[local] 2026-10-22 17:03:32.101 UTC [69] postgres@postgres LOG:  statement: CREATE OR REPLACE FUNCTION pgbouncer.get_auth(p_usename TEXT)
+	RETURNS TABLE(username TEXT, password TEXT) AS
+	$$
+	BEGIN
+	    RAISE WARNING 'PgBouncer auth request: %', p_usename;
+	
+	    RETURN QUERY
+	    SELECT usename::TEXT, passwd::TEXT FROM pg_catalog.pg_shadow
+	    WHERE usename = p_usename;
+	END;
+	$$ LANGUAGE plpgsql 
+	SET search_path = ''
+	SECURITY DEFINER;
+CREATE FUNCTION
+[local] 2026-10-22 17:03:32.115 UTC [69] postgres@postgres LOG:  statement: REVOKE ALL ON FUNCTION pgbouncer.get_auth(p_usename TEXT) FROM PUBLIC;
+REVOKE
+[local] 2026-10-22 17:03:32.117 UTC [69] postgres@postgres LOG:  statement: GRANT EXECUTE ON FUNCTION pgbouncer.get_auth(p_usename TEXT) TO pgbouncer;
+GRANT
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/init-scripts/00000000000000-initial-schema.sql
+[local] 2026-10-22 17:03:32.140 UTC [71] postgres@postgres LOG:  statement: create publication supabase_realtime;
+CREATE PUBLICATION
+[local] 2026-10-22 17:03:32.143 UTC [71] postgres@postgres LOG:  statement: alter user  supabase_admin with superuser createdb createrole replication bypassrls;
+ALTER ROLE
+[local] 2026-10-22 17:03:32.147 UTC [71] postgres@postgres LOG:  statement: create user supabase_replication_admin with login replication;
+CREATE ROLE
+[local] 2026-10-22 17:03:32.148 UTC [71] postgres@postgres LOG:  statement: create user supabase_etl_admin with login replication bypassrls;
+CREATE ROLE
+[local] 2026-10-22 17:03:32.150 UTC [71] postgres@postgres LOG:  statement: grant pg_read_all_data to supabase_etl_admin;
+GRANT ROLE
+[local] 2026-10-22 17:03:32.154 UTC [71] postgres@postgres LOG:  statement: grant create on database postgres to supabase_etl_admin;
+GRANT
+[local] 2026-10-22 17:03:32.155 UTC [71] postgres@postgres LOG:  statement: create role supabase_read_only_user with login bypassrls;
+CREATE ROLE
+[local] 2026-10-22 17:03:32.156 UTC [71] postgres@postgres LOG:  statement: grant pg_read_all_data to supabase_read_only_user;
+GRANT ROLE
+[local] 2026-10-22 17:03:32.158 UTC [71] postgres@postgres LOG:  statement: create schema if not exists extensions;
+CREATE SCHEMA
+[local] 2026-10-22 17:03:32.159 UTC [71] postgres@postgres LOG:  statement: create extension if not exists "uuid-ossp"      with schema extensions;
+CREATE EXTENSION
+[local] 2026-10-22 17:03:32.472 UTC [71] postgres@postgres LOG:  statement: create extension if not exists pgcrypto         with schema extensions;
+CREATE EXTENSION
+[local] 2026-10-22 17:03:32.492 UTC [71] postgres@postgres LOG:  statement: create role anon                nologin noinherit;
+CREATE ROLE
+[local] 2026-10-22 17:03:32.494 UTC [71] postgres@postgres LOG:  statement: create role authenticated       nologin noinherit;
+CREATE ROLE
+[local] 2026-10-22 17:03:32.496 UTC [71] postgres@postgres LOG:  statement: create role service_role        nologin noinherit bypassrls;
+CREATE ROLE
+[local] 2026-10-22 17:03:32.498 UTC [71] postgres@postgres LOG:  statement: create user authenticator noinherit;
+CREATE ROLE
+[local] 2026-10-22 17:03:32.500 UTC [71] postgres@postgres LOG:  statement: grant anon              to authenticator;
+GRANT ROLE
+[local] 2026-10-22 17:03:32.502 UTC [71] postgres@postgres LOG:  statement: grant authenticated     to authenticator;
+GRANT ROLE
+[local] 2026-10-22 17:03:32.503 UTC [71] postgres@postgres LOG:  statement: grant service_role      to authenticator;
+GRANT ROLE
+[local] 2026-10-22 17:03:32.505 UTC [71] postgres@postgres LOG:  statement: grant supabase_admin    to authenticator;
+GRANT ROLE
+[local] 2026-10-22 17:03:32.507 UTC [71] postgres@postgres LOG:  statement: grant usage                     on schema public to postgres, anon, authenticated, service_role;
+GRANT
+[local] 2026-10-22 17:03:32.509 UTC [71] postgres@postgres LOG:  statement: alter default privileges in schema public grant all on tables to postgres, anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES
+[local] 2026-10-22 17:03:32.511 UTC [71] postgres@postgres LOG:  statement: alter default privileges in schema public grant all on functions to postgres, anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES
+[local] 2026-10-22 17:03:32.511 UTC [71] postgres@postgres LOG:  statement: alter default privileges in schema public grant all on sequences to postgres, anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES
+[local] 2026-10-22 17:03:32.512 UTC [71] postgres@postgres LOG:  statement: grant usage                     on schema extensions to postgres, anon, authenticated, service_role;
+GRANT
+[local] 2026-10-22 17:03:32.513 UTC [71] postgres@postgres LOG:  statement: alter user supabase_admin SET search_path TO public, extensions;
+ALTER ROLE
+[local] 2026-10-22 17:03:32.514 UTC [71] postgres@postgres LOG:  statement: alter default privileges for user supabase_admin in schema public grant all
+	    on sequences to postgres, anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES
+[local] 2026-10-22 17:03:32.515 UTC [71] postgres@postgres LOG:  statement: alter default privileges for user supabase_admin in schema public grant all
+	    on tables to postgres, anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES
+[local] 2026-10-22 17:03:32.515 UTC [71] postgres@postgres LOG:  statement: alter default privileges for user supabase_admin in schema public grant all
+	    on functions to postgres, anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES
+[local] 2026-10-22 17:03:32.516 UTC [71] postgres@postgres LOG:  statement: alter role anon set statement_timeout = '3s';
+ALTER ROLE
+[local] 2026-10-22 17:03:32.517 UTC [71] postgres@postgres LOG:  statement: alter role authenticated set statement_timeout = '8s';
+ALTER ROLE
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/init-scripts/00000000000001-auth-schema.sql
+[local] 2026-10-22 17:03:32.536 UTC [73] postgres@postgres LOG:  statement: CREATE SCHEMA IF NOT EXISTS auth AUTHORIZATION supabase_admin;
+CREATE SCHEMA
+[local] 2026-10-22 17:03:32.537 UTC [73] postgres@postgres LOG:  statement: CREATE TABLE auth.users (
+	    instance_id uuid NULL,
+	    id uuid NOT NULL UNIQUE,
+	    aud varchar(255) NULL,
+	    "role" varchar(255) NULL,
+	    email varchar(255) NULL UNIQUE,
+	    encrypted_password varchar(255) NULL,
+	    confirmed_at timestamptz NULL,
+	    invited_at timestamptz NULL,
+	    confirmation_token varchar(255) NULL,
+	    confirmation_sent_at timestamptz NULL,
+	    recovery_token varchar(255) NULL,
+	    recovery_sent_at timestamptz NULL,
+	    email_change_token varchar(255) NULL,
+	    email_change varchar(255) NULL,
+	    email_change_sent_at timestamptz NULL,
+	    last_sign_in_at timestamptz NULL,
+	    raw_app_meta_data jsonb NULL,
+	    raw_user_meta_data jsonb NULL,
+	    is_super_admin bool NULL,
+	    created_at timestamptz NULL,
+	    updated_at timestamptz NULL,
+	    CONSTRAINT users_pkey PRIMARY KEY (id)
+	);
+CREATE TABLE
+[local] 2026-10-22 17:03:32.553 UTC [73] postgres@postgres LOG:  statement: CREATE INDEX users_instance_id_email_idx ON auth.users USING btree (instance_id, email);
+CREATE INDEX
+[local] 2026-10-22 17:03:32.558 UTC [73] postgres@postgres LOG:  statement: CREATE INDEX users_instance_id_idx ON auth.users USING btree (instance_id);
+CREATE INDEX
+[local] 2026-10-22 17:03:32.559 UTC [73] postgres@postgres LOG:  statement: comment on table auth.users is 'Auth: Stores user login data within a secure schema.';
+COMMENT
+[local] 2026-10-22 17:03:32.560 UTC [73] postgres@postgres LOG:  statement: CREATE TABLE auth.refresh_tokens (
+	    instance_id uuid NULL,
+	    id bigserial NOT NULL,
+	    "token" varchar(255) NULL,
+	    user_id varchar(255) NULL,
+	    revoked bool NULL,
+	    created_at timestamptz NULL,
+	    updated_at timestamptz NULL,
+	    CONSTRAINT refresh_tokens_pkey PRIMARY KEY (id)
+	);
+CREATE TABLE
+[local] 2026-10-22 17:03:32.568 UTC [73] postgres@postgres LOG:  statement: CREATE INDEX refresh_tokens_instance_id_idx ON auth.refresh_tokens USING btree (instance_id);
+CREATE INDEX
+[local] 2026-10-22 17:03:32.569 UTC [73] postgres@postgres LOG:  statement: CREATE INDEX refresh_tokens_instance_id_user_id_idx ON auth.refresh_tokens USING btree (instance_id, user_id);
+CREATE INDEX
+[local] 2026-10-22 17:03:32.570 UTC [73] postgres@postgres LOG:  statement: CREATE INDEX refresh_tokens_token_idx ON auth.refresh_tokens USING btree (token);
+CREATE INDEX
+[local] 2026-10-22 17:03:32.571 UTC [73] postgres@postgres LOG:  statement: comment on table auth.refresh_tokens is 'Auth: Store of tokens used to refresh JWT tokens once they expire.';
+COMMENT
+[local] 2026-10-22 17:03:32.574 UTC [73] postgres@postgres LOG:  statement: CREATE TABLE auth.instances (
+	    id uuid NOT NULL,
+	    uuid uuid NULL,
+	    raw_base_config text NULL,
+	    created_at timestamptz NULL,
+	    updated_at timestamptz NULL,
+	    CONSTRAINT instances_pkey PRIMARY KEY (id)
+	);
+CREATE TABLE
+[local] 2026-10-22 17:03:32.578 UTC [73] postgres@postgres LOG:  statement: comment on table auth.instances is 'Auth: Manages users across multiple sites.';
+COMMENT
+[local] 2026-10-22 17:03:32.580 UTC [73] postgres@postgres LOG:  statement: CREATE TABLE auth.audit_log_entries (
+	    instance_id uuid NULL,
+	    id uuid NOT NULL,
+	    payload json NULL,
+	    created_at timestamptz NULL,
+	    CONSTRAINT audit_log_entries_pkey PRIMARY KEY (id)
+	);
+CREATE TABLE
+[local] 2026-10-22 17:03:32.588 UTC [73] postgres@postgres LOG:  statement: CREATE INDEX audit_logs_instance_id_idx ON auth.audit_log_entries USING btree (instance_id);
+CREATE INDEX
+[local] 2026-10-22 17:03:32.593 UTC [73] postgres@postgres LOG:  statement: comment on table auth.audit_log_entries is 'Auth: Audit trail for user actions.';
+COMMENT
+[local] 2026-10-22 17:03:32.594 UTC [73] postgres@postgres LOG:  statement: CREATE TABLE auth.schema_migrations (
+	    "version" varchar(255) NOT NULL,
+	    CONSTRAINT schema_migrations_pkey PRIMARY KEY ("version")
+	);
+CREATE TABLE
+[local] 2026-10-22 17:03:32.598 UTC [73] postgres@postgres LOG:  statement: comment on table auth.schema_migrations is 'Auth: Manages updates to the auth system.';
+COMMENT
+INSERT 0 7
+[local] 2026-10-22 17:03:32.608 UTC [73] postgres@postgres LOG:  statement: create or replace function auth.uid() returns uuid as $$
+	  select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid;
+	$$ language sql stable;
+CREATE FUNCTION
+[local] 2026-10-22 17:03:32.611 UTC [73] postgres@postgres LOG:  statement: create or replace function auth.role() returns text as $$
+	  select nullif(current_setting('request.jwt.claim.role', true), '')::text;
+	$$ language sql stable;
+CREATE FUNCTION
+[local] 2026-10-22 17:03:32.615 UTC [73] postgres@postgres LOG:  statement: create or replace function auth.email() returns text as $$
+	  select nullif(current_setting('request.jwt.claim.email', true), '')::text;
+	$$ language sql stable;
+CREATE FUNCTION
+[local] 2026-10-22 17:03:32.617 UTC [73] postgres@postgres LOG:  statement: GRANT USAGE ON SCHEMA auth TO anon, authenticated, service_role;
+GRANT
+[local] 2026-10-22 17:03:32.619 UTC [73] postgres@postgres LOG:  statement: CREATE USER supabase_auth_admin NOINHERIT CREATEROLE LOGIN NOREPLICATION;
+CREATE ROLE
+[local] 2026-10-22 17:03:32.625 UTC [73] postgres@postgres LOG:  statement: GRANT ALL PRIVILEGES ON SCHEMA auth TO supabase_auth_admin;
+GRANT
+[local] 2026-10-22 17:03:32.627 UTC [73] postgres@postgres LOG:  statement: GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA auth TO supabase_auth_admin;
+GRANT
+[local] 2026-10-22 17:03:32.629 UTC [73] postgres@postgres LOG:  statement: GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA auth TO supabase_auth_admin;
+GRANT
+[local] 2026-10-22 17:03:32.632 UTC [73] postgres@postgres LOG:  statement: ALTER USER supabase_auth_admin SET search_path = "auth";
+ALTER ROLE
+[local] 2026-10-22 17:03:32.638 UTC [73] postgres@postgres LOG:  statement: ALTER table "auth".users OWNER TO supabase_auth_admin;
+ALTER TABLE
+[local] 2026-10-22 17:03:32.641 UTC [73] postgres@postgres LOG:  statement: ALTER table "auth".refresh_tokens OWNER TO supabase_auth_admin;
+ALTER TABLE
+[local] 2026-10-22 17:03:32.642 UTC [73] postgres@postgres LOG:  statement: ALTER table "auth".audit_log_entries OWNER TO supabase_auth_admin;
+ALTER TABLE
+[local] 2026-10-22 17:03:32.644 UTC [73] postgres@postgres LOG:  statement: ALTER table "auth".instances OWNER TO supabase_auth_admin;
+ALTER TABLE
+[local] 2026-10-22 17:03:32.645 UTC [73] postgres@postgres LOG:  statement: ALTER table "auth".schema_migrations OWNER TO supabase_auth_admin;
+ALTER TABLE
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/init-scripts/00000000000002-storage-schema.sql
+[local] 2026-10-22 17:03:32.661 UTC [75] postgres@postgres LOG:  statement: CREATE SCHEMA IF NOT EXISTS storage AUTHORIZATION supabase_admin;
+CREATE SCHEMA
+[local] 2026-10-22 17:03:32.663 UTC [75] postgres@postgres LOG:  statement: CREATE USER supabase_storage_admin NOINHERIT CREATEROLE LOGIN NOREPLICATION;
+CREATE ROLE
+[local] 2026-10-22 17:03:32.664 UTC [75] postgres@postgres LOG:  statement: ALTER USER supabase_storage_admin SET search_path = "storage";
+ALTER ROLE
+[local] 2026-10-22 17:03:32.666 UTC [75] postgres@postgres LOG:  statement: GRANT CREATE ON DATABASE postgres TO supabase_storage_admin;
+GRANT
+DO
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/init-scripts/00000000000003-post-setup.sql
+[local] 2026-10-22 17:03:32.706 UTC [77] postgres@postgres LOG:  statement: ALTER ROLE supabase_admin SET search_path TO "\$user",public,auth,extensions;
+ALTER ROLE
+[local] 2026-10-22 17:03:32.709 UTC [77] postgres@postgres LOG:  statement: ALTER ROLE postgres SET search_path TO "\$user",public,extensions;
+ALTER ROLE
+[local] 2026-10-22 17:03:32.711 UTC [77] postgres@postgres LOG:  statement: CREATE OR REPLACE FUNCTION extensions.grant_pg_cron_access()
+	RETURNS event_trigger
+	LANGUAGE plpgsql
+	AS $$
+	DECLARE
+	  schema_is_cron bool;
+	BEGIN
+	  schema_is_cron = (
+	    SELECT n.nspname = 'cron'
+	    FROM pg_event_trigger_ddl_commands() AS ev
+	    LEFT JOIN pg_catalog.pg_namespace AS n
+	      ON ev.objid = n.oid
+	  );
+	
+	  IF schema_is_cron
+	  THEN
+	    grant usage on schema cron to postgres with grant option;
+	
+	    alter default privileges in schema cron grant all on tables to postgres with grant option;
+	    alter default privileges in schema cron grant all on functions to postgres with grant option;
+	    alter default privileges in schema cron grant all on sequences to postgres with grant option;
+	
+	    alter default privileges for user supabase_admin in schema cron grant all
+	        on sequences to postgres with grant option;
+	    alter default privileges for user supabase_admin in schema cron grant all
+	        on tables to postgres with grant option;
+	    alter default privileges for user supabase_admin in schema cron grant all
+	        on functions to postgres with grant option;
+	
+	    grant all privileges on all tables in schema cron to postgres with grant option;
+	
+	  END IF;
+	
+	END;
+	$$;
+CREATE FUNCTION
+[local] 2026-10-22 17:03:32.718 UTC [77] postgres@postgres LOG:  statement: CREATE EVENT TRIGGER issue_pg_cron_access ON ddl_command_end WHEN TAG in ('CREATE SCHEMA')
+	EXECUTE PROCEDURE extensions.grant_pg_cron_access();
+CREATE EVENT TRIGGER
+[local] 2026-10-22 17:03:32.722 UTC [77] postgres@postgres LOG:  statement: COMMENT ON FUNCTION extensions.grant_pg_cron_access IS 'Grants access to pg_cron';
+COMMENT
+[local] 2026-10-22 17:03:32.723 UTC [77] postgres@postgres LOG:  statement: CREATE OR REPLACE FUNCTION extensions.grant_pg_net_access()
+	RETURNS event_trigger
+	LANGUAGE plpgsql
+	AS $$
+	BEGIN
+	  IF EXISTS (
+	    SELECT 1
+	    FROM pg_event_trigger_ddl_commands() AS ev
+	    JOIN pg_extension AS ext
+	    ON ev.objid = ext.oid
+	    WHERE ext.extname = 'pg_net'
+	  )
+	  THEN
+	    IF NOT EXISTS (
+	      SELECT 1
+	      FROM pg_roles
+	      WHERE rolname = 'supabase_functions_admin'
+	    )
+	    THEN
+	      CREATE USER supabase_functions_admin NOINHERIT CREATEROLE LOGIN NOREPLICATION;
+	    END IF;
+	
+	    GRANT USAGE ON SCHEMA net TO supabase_functions_admin, postgres, anon, authenticated, service_role;
+	
+	    ALTER function net.http_get(url text, params jsonb, headers jsonb, timeout_milliseconds integer) SECURITY DEFINER;
+	    ALTER function net.http_post(url text, body jsonb, params jsonb, headers jsonb, timeout_milliseconds integer) SECURITY DEFINER;
+	
+	    ALTER function net.http_get(url text, params jsonb, headers jsonb, timeout_milliseconds integer) SET search_path = net;
+	    ALTER function net.http_post(url text, body jsonb, params jsonb, headers jsonb, timeout_milliseconds integer) SET search_path = net;
+	
+	    REVOKE ALL ON FUNCTION net.http_get(url text, params jsonb, headers jsonb, timeout_milliseconds integer) FROM PUBLIC;
+	    REVOKE ALL ON FUNCTION net.http_post(url text, body jsonb, params jsonb, headers jsonb, timeout_milliseconds integer) FROM PUBLIC;
+	
+	    GRANT EXECUTE ON FUNCTION net.http_get(url text, params jsonb, headers jsonb, timeout_milliseconds integer) TO supabase_functions_admin, postgres, anon, authenticated, service_role;
+	    GRANT EXECUTE ON FUNCTION net.http_post(url text, body jsonb, params jsonb, headers jsonb, timeout_milliseconds integer) TO supabase_functions_admin, postgres, anon, authenticated, service_role;
+	  END IF;
+	END;
+	$$;
+CREATE FUNCTION
+[local] 2026-10-22 17:03:32.726 UTC [77] postgres@postgres LOG:  statement: COMMENT ON FUNCTION extensions.grant_pg_net_access IS 'Grants access to pg_net';
+COMMENT
+DO
+[local] 2026-10-22 17:03:32.736 UTC [77] postgres@postgres LOG:  statement: CREATE ROLE dashboard_user NOSUPERUSER CREATEDB CREATEROLE REPLICATION;
+CREATE ROLE
+[local] 2026-10-22 17:03:32.743 UTC [77] postgres@postgres LOG:  statement: GRANT ALL ON DATABASE postgres TO dashboard_user;
+GRANT
+[local] 2026-10-22 17:03:32.744 UTC [77] postgres@postgres LOG:  statement: GRANT ALL ON SCHEMA auth TO dashboard_user;
+GRANT
+[local] 2026-10-22 17:03:32.748 UTC [77] postgres@postgres LOG:  statement: GRANT ALL ON SCHEMA extensions TO dashboard_user;
+GRANT
+[local] 2026-10-22 17:03:32.750 UTC [77] postgres@postgres LOG:  statement: GRANT ALL ON ALL TABLES IN SCHEMA auth TO dashboard_user;
+GRANT
+[local] 2026-10-22 17:03:32.752 UTC [77] postgres@postgres LOG:  statement: GRANT ALL ON ALL TABLES IN SCHEMA extensions TO dashboard_user;
+GRANT
+[local] 2026-10-22 17:03:32.752 UTC [77] postgres@postgres LOG:  statement: GRANT ALL ON ALL SEQUENCES IN SCHEMA auth TO dashboard_user;
+GRANT
+[local] 2026-10-22 17:03:32.754 UTC [77] postgres@postgres LOG:  statement: GRANT ALL ON ALL SEQUENCES IN SCHEMA extensions TO dashboard_user;
+GRANT
+[local] 2026-10-22 17:03:32.754 UTC [77] postgres@postgres LOG:  statement: GRANT ALL ON ALL ROUTINES IN SCHEMA auth TO dashboard_user;
+GRANT
+[local] 2026-10-22 17:03:32.759 UTC [77] postgres@postgres LOG:  statement: GRANT ALL ON ALL ROUTINES IN SCHEMA extensions TO dashboard_user;
+GRANT
+DO
+[local] 2026-10-22 17:03:32.786 UTC [79] postgres@postgres LOG:  statement: ALTER USER supabase_admin WITH PASSWORD 'postgres'
+ALTER ROLE
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/00-extension.sql
+[local] 2026-10-22 17:03:32.810 UTC [82] supabase_admin@postgres LOG:  statement: CREATE SCHEMA IF NOT exists extensions;
+CREATE SCHEMA
+[local] 2026-10-22 17:03:32.811 UTC [82] supabase_admin@postgres LOG:  statement: CREATE EXTENSION IF NOT EXISTS pg_stat_statements with schema extensions;
+CREATE EXTENSION
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/10000000000000_demote-postgres.sql
+[local] 2026-10-22 17:03:32.962 UTC [84] supabase_admin@postgres LOG:  statement: GRANT ALL ON DATABASE postgres TO postgres;
+GRANT
+[local] 2026-10-22 17:03:32.965 UTC [84] supabase_admin@postgres LOG:  statement: GRANT ALL ON SCHEMA auth TO postgres;
+GRANT
+[local] 2026-10-22 17:03:32.969 UTC [84] supabase_admin@postgres LOG:  statement: GRANT ALL ON SCHEMA extensions TO postgres;
+GRANT
+[local] 2026-10-22 17:03:32.976 UTC [84] supabase_admin@postgres LOG:  statement: GRANT ALL ON ALL TABLES IN SCHEMA auth TO postgres;
+GRANT
+[local] 2026-10-22 17:03:32.988 UTC [84] supabase_admin@postgres LOG:  statement: GRANT ALL ON ALL TABLES IN SCHEMA extensions TO postgres;
+GRANT
+[local] 2026-10-22 17:03:32.992 UTC [84] supabase_admin@postgres LOG:  statement: GRANT ALL ON ALL SEQUENCES IN SCHEMA auth TO postgres;
+GRANT
+[local] 2026-10-22 17:03:32.994 UTC [84] supabase_admin@postgres LOG:  statement: GRANT ALL ON ALL SEQUENCES IN SCHEMA extensions TO postgres;
+GRANT
+[local] 2026-10-22 17:03:32.997 UTC [84] supabase_admin@postgres LOG:  statement: GRANT ALL ON ALL ROUTINES IN SCHEMA auth TO postgres;
+GRANT
+[local] 2026-10-22 17:03:33.006 UTC [84] supabase_admin@postgres LOG:  statement: GRANT ALL ON ALL ROUTINES IN SCHEMA extensions TO postgres;
+GRANT
+DO
+[local] 2026-10-22 17:03:33.037 UTC [84] supabase_admin@postgres LOG:  statement: ALTER ROLE postgres NOSUPERUSER CREATEDB CREATEROLE LOGIN REPLICATION BYPASSRLS;
+ALTER ROLE
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20211115181400_update-auth-permissions.sql
+[local] 2026-10-22 17:03:33.073 UTC [86] supabase_admin@postgres LOG:  statement: GRANT ALL PRIVILEGES ON SCHEMA auth TO supabase_auth_admin;
+GRANT
+[local] 2026-10-22 17:03:33.078 UTC [86] supabase_admin@postgres LOG:  statement: GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA auth TO supabase_auth_admin;
+GRANT
+[local] 2026-10-22 17:03:33.081 UTC [86] supabase_admin@postgres LOG:  statement: GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA auth TO supabase_auth_admin;
+GRANT
+[local] 2026-10-22 17:03:33.083 UTC [86] supabase_admin@postgres LOG:  statement: ALTER table IF EXISTS "auth".users OWNER TO supabase_auth_admin;
+ALTER TABLE
+[local] 2026-10-22 17:03:33.093 UTC [86] supabase_admin@postgres LOG:  statement: ALTER table IF EXISTS "auth".refresh_tokens OWNER TO supabase_auth_admin;
+ALTER TABLE
+[local] 2026-10-22 17:03:33.096 UTC [86] supabase_admin@postgres LOG:  statement: ALTER table IF EXISTS "auth".audit_log_entries OWNER TO supabase_auth_admin;
+ALTER TABLE
+[local] 2026-10-22 17:03:33.101 UTC [86] supabase_admin@postgres LOG:  statement: ALTER table IF EXISTS "auth".instances OWNER TO supabase_auth_admin;
+ALTER TABLE
+[local] 2026-10-22 17:03:33.106 UTC [86] supabase_admin@postgres LOG:  statement: ALTER table IF EXISTS "auth".schema_migrations OWNER TO supabase_auth_admin;
+ALTER TABLE
+[local] 2026-10-22 17:03:33.111 UTC [86] supabase_admin@postgres LOG:  statement: GRANT USAGE ON SCHEMA auth TO postgres;
+GRANT
+[local] 2026-10-22 17:03:33.115 UTC [86] supabase_admin@postgres LOG:  statement: GRANT ALL ON ALL TABLES IN SCHEMA auth TO postgres, dashboard_user;
+GRANT
+[local] 2026-10-22 17:03:33.138 UTC [86] supabase_admin@postgres LOG:  statement: GRANT ALL ON ALL SEQUENCES IN SCHEMA auth TO postgres, dashboard_user;
+GRANT
+[local] 2026-10-22 17:03:33.143 UTC [86] supabase_admin@postgres LOG:  statement: GRANT ALL ON ALL ROUTINES IN SCHEMA auth TO postgres, dashboard_user;
+GRANT
+[local] 2026-10-22 17:03:33.149 UTC [86] supabase_admin@postgres LOG:  statement: ALTER DEFAULT PRIVILEGES FOR ROLE supabase_auth_admin IN SCHEMA auth GRANT ALL ON TABLES TO postgres, dashboard_user;
+ALTER DEFAULT PRIVILEGES
+[local] 2026-10-22 17:03:33.152 UTC [86] supabase_admin@postgres LOG:  statement: ALTER DEFAULT PRIVILEGES FOR ROLE supabase_auth_admin IN SCHEMA auth GRANT ALL ON SEQUENCES TO postgres, dashboard_user;
+ALTER DEFAULT PRIVILEGES
+[local] 2026-10-22 17:03:33.154 UTC [86] supabase_admin@postgres LOG:  statement: ALTER DEFAULT PRIVILEGES FOR ROLE supabase_auth_admin IN SCHEMA auth GRANT ALL ON ROUTINES TO postgres, dashboard_user;
+ALTER DEFAULT PRIVILEGES
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20211118015519_create-realtime-schema.sql
+[local] 2026-10-22 17:03:33.182 UTC [88] supabase_admin@postgres LOG:  statement: CREATE SCHEMA IF NOT EXISTS realtime;
+CREATE SCHEMA
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20211122051245_update-realtime-permissions.sql
+[local] 2026-10-22 17:03:33.249 UTC [90] supabase_admin@postgres LOG:  statement: GRANT USAGE ON SCHEMA realtime TO postgres;
+GRANT
+[local] 2026-10-22 17:03:33.256 UTC [90] supabase_admin@postgres LOG:  statement: GRANT ALL ON ALL TABLES IN SCHEMA realtime TO postgres, dashboard_user;
+GRANT
+[local] 2026-10-22 17:03:33.257 UTC [90] supabase_admin@postgres LOG:  statement: GRANT ALL ON ALL SEQUENCES IN SCHEMA realtime TO postgres, dashboard_user;
+GRANT
+[local] 2026-10-22 17:03:33.257 UTC [90] supabase_admin@postgres LOG:  statement: GRANT ALL ON ALL ROUTINES IN SCHEMA realtime TO postgres, dashboard_user;
+GRANT
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20211124212715_update-auth-owner.sql
+DO
+DO
+DO
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20211130151719_update-realtime-permissions.sql
+[local] 2026-10-22 17:03:33.290 UTC [94] supabase_admin@postgres LOG:  statement: ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA realtime GRANT ALL ON TABLES TO postgres, dashboard_user;
+ALTER DEFAULT PRIVILEGES
+[local] 2026-10-22 17:03:33.291 UTC [94] supabase_admin@postgres LOG:  statement: ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA realtime GRANT ALL ON SEQUENCES TO postgres, dashboard_user;
+ALTER DEFAULT PRIVILEGES
+[local] 2026-10-22 17:03:33.292 UTC [94] supabase_admin@postgres LOG:  statement: ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA realtime GRANT ALL ON ROUTINES TO postgres, dashboard_user;
+ALTER DEFAULT PRIVILEGES
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20220118070449_enable-safeupdate-postgrest.sql
+[local] 2026-10-22 17:03:33.312 UTC [96] supabase_admin@postgres LOG:  statement: ALTER ROLE authenticator SET session_preload_libraries = 'safeupdate';
+ALTER ROLE
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20220126121436_finer-postgrest-triggers.sql
+[local] 2026-10-22 17:03:33.320 UTC [98] supabase_admin@postgres LOG:  statement: drop event trigger if exists api_restart;
+DROP EVENT TRIGGER
+[local] 2026-10-22 17:03:33.320 UTC [98] supabase_admin@postgres LOG:  statement: drop function if exists extensions.notify_api_restart();
+DROP FUNCTION
+[local] 2026-10-22 17:03:33.321 UTC [98] supabase_admin@postgres LOG:  statement: CREATE OR REPLACE FUNCTION extensions.pgrst_ddl_watch() RETURNS event_trigger AS $$
+	DECLARE
+	  cmd record;
+	BEGIN
+	  FOR cmd IN SELECT * FROM pg_event_trigger_ddl_commands()
+	  LOOP
+	    IF cmd.command_tag IN (
+	      'CREATE SCHEMA', 'ALTER SCHEMA'
+	    , 'CREATE TABLE', 'CREATE TABLE AS', 'SELECT INTO', 'ALTER TABLE'
+	    , 'CREATE FOREIGN TABLE', 'ALTER FOREIGN TABLE'
+	    , 'CREATE VIEW', 'ALTER VIEW'
+	    , 'CREATE MATERIALIZED VIEW', 'ALTER MATERIALIZED VIEW'
+	    , 'CREATE FUNCTION', 'ALTER FUNCTION'
+	    , 'CREATE TRIGGER'
+	    , 'CREATE TYPE'
+	    , 'CREATE RULE'
+	    , 'COMMENT'
+	    )
+	    -- don't notify in case of CREATE TEMP table or other objects created on pg_temp
+	    AND cmd.schema_name is distinct from 'pg_temp'
+	    THEN
+	      NOTIFY pgrst, 'reload schema';
+	    END IF;
+	  END LOOP;
+	END; $$ LANGUAGE plpgsql;
+CREATE FUNCTION
+[local] 2026-10-22 17:03:33.323 UTC [98] supabase_admin@postgres LOG:  statement: CREATE OR REPLACE FUNCTION extensions.pgrst_drop_watch() RETURNS event_trigger AS $$
+	DECLARE
+	  obj record;
+	BEGIN
+	  FOR obj IN SELECT * FROM pg_event_trigger_dropped_objects()
+	  LOOP
+	    IF obj.object_type IN (
+	      'schema'
+	    , 'table'
+	    , 'foreign table'
+	    , 'view'
+	    , 'materialized view'
+	    , 'function'
+	    , 'trigger'
+	    , 'type'
+	    , 'rule'
+	    )
+	    AND obj.is_temporary IS false -- no pg_temp objects
+	    THEN
+	      NOTIFY pgrst, 'reload schema';
+	    END IF;
+	  END LOOP;
+	END; $$ LANGUAGE plpgsql;
+CREATE FUNCTION
+[local] 2026-10-22 17:03:33.324 UTC [98] supabase_admin@postgres LOG:  statement: DROP EVENT TRIGGER IF EXISTS pgrst_ddl_watch;
+DROP EVENT TRIGGER
+[local] 2026-10-22 17:03:33.324 UTC [98] supabase_admin@postgres LOG:  statement: CREATE EVENT TRIGGER pgrst_ddl_watch
+	  ON ddl_command_end
+	  EXECUTE PROCEDURE extensions.pgrst_ddl_watch();
+CREATE EVENT TRIGGER
+[local] 2026-10-22 17:03:33.325 UTC [98] supabase_admin@postgres LOG:  statement: DROP EVENT TRIGGER IF EXISTS pgrst_drop_watch;
+DROP EVENT TRIGGER
+[local] 2026-10-22 17:03:33.326 UTC [98] supabase_admin@postgres LOG:  statement: CREATE EVENT TRIGGER pgrst_drop_watch
+	  ON sql_drop
+	  EXECUTE PROCEDURE extensions.pgrst_drop_watch();
+CREATE EVENT TRIGGER
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20220224211803_fix-postgrest-supautils.sql
+DO
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20220317095840_pg_graphql.sql
+[local] 2026-10-22 17:03:33.685 UTC [102] supabase_admin@postgres LOG:  statement: create schema if not exists graphql_public;
+CREATE SCHEMA
+[local] 2026-10-22 17:03:33.698 UTC [102] supabase_admin@postgres LOG:  statement: drop function if exists graphql_public.graphql(text, text, jsonb);
+DROP FUNCTION
+[local] 2026-10-22 17:03:33.700 UTC [102] supabase_admin@postgres LOG:  statement: create or replace function graphql_public.graphql(
+	    "operationName" text default null,
+	    query text default null,
+	    variables jsonb default null,
+	    extensions jsonb default null
+	)
+	    returns jsonb
+	    language plpgsql
+	as $$
+	    DECLARE
+	        server_version float;
+	    BEGIN
+	        server_version = (SELECT (SPLIT_PART((select version()), ' ', 2))::float);
+	
+	        IF server_version >= 14 THEN
+	            RETURN jsonb_build_object(
+	                'data', null::jsonb,
+	                'errors', array['pg_graphql extension is not enabled.']
+	            );
+	        ELSE
+	            RETURN jsonb_build_object(
+	                'data', null::jsonb,
+	                'errors', array['pg_graphql is only available on projects running Postgres 14 onwards.']
+	            );
+	        END IF;
+	    END;
+	$$;
+CREATE FUNCTION
+[local] 2026-10-22 17:03:33.705 UTC [102] supabase_admin@postgres LOG:  statement: grant usage on schema graphql_public to postgres, anon, authenticated, service_role;
+GRANT
+[local] 2026-10-22 17:03:33.712 UTC [102] supabase_admin@postgres LOG:  statement: alter default privileges in schema graphql_public grant all on tables to postgres, anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES
+[local] 2026-10-22 17:03:33.714 UTC [102] supabase_admin@postgres LOG:  statement: alter default privileges in schema graphql_public grant all on functions to postgres, anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES
+[local] 2026-10-22 17:03:33.714 UTC [102] supabase_admin@postgres LOG:  statement: alter default privileges in schema graphql_public grant all on sequences to postgres, anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES
+[local] 2026-10-22 17:03:33.716 UTC [102] supabase_admin@postgres LOG:  statement: alter default privileges for user supabase_admin in schema graphql_public grant all
+	    on sequences to postgres, anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES
+[local] 2026-10-22 17:03:33.720 UTC [102] supabase_admin@postgres LOG:  statement: alter default privileges for user supabase_admin in schema graphql_public grant all
+	    on tables to postgres, anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES
+[local] 2026-10-22 17:03:33.723 UTC [102] supabase_admin@postgres LOG:  statement: alter default privileges for user supabase_admin in schema graphql_public grant all
+	    on functions to postgres, anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES
+[local] 2026-10-22 17:03:33.725 UTC [102] supabase_admin@postgres LOG:  statement: CREATE OR REPLACE FUNCTION extensions.grant_pg_graphql_access()
+	RETURNS event_trigger
+	LANGUAGE plpgsql
+	AS $func$
+	    DECLARE
+	    func_is_graphql_resolve bool;
+	    BEGIN
+	    func_is_graphql_resolve = (
+	        SELECT n.proname = 'resolve'
+	        FROM pg_event_trigger_ddl_commands() AS ev
+	        LEFT JOIN pg_catalog.pg_proc AS n
+	        ON ev.objid = n.oid
+	    );
+	
+	    IF func_is_graphql_resolve
+	    THEN
+	        grant usage on schema graphql to postgres, anon, authenticated, service_role;
+	        grant all on function graphql.resolve to postgres, anon, authenticated, service_role;
+	
+	        alter default privileges in schema graphql grant all on tables to postgres, anon, authenticated, service_role;
+	        alter default privileges in schema graphql grant all on functions to postgres, anon, authenticated, service_role;
+	        alter default privileges in schema graphql grant all on sequences to postgres, anon, authenticated, service_role;
+	
+	        DROP FUNCTION IF EXISTS graphql_public.graphql;
+	        create or replace function graphql_public.graphql(
+	            "operationName" text default null,
+	            query text default null,
+	            variables jsonb default null,
+	            extensions jsonb default null
+	        )
+	            returns jsonb
+	            language sql
+	        as $$
+	            SELECT graphql.resolve(query, coalesce(variables, '{}'));
+	        $$;
+	
+	        grant execute on function graphql.resolve to postgres, anon, authenticated, service_role;
+	    END IF;
+	
+	    END;
+	$func$;
+CREATE FUNCTION
+[local] 2026-10-22 17:03:33.748 UTC [102] supabase_admin@postgres LOG:  statement: DROP EVENT TRIGGER IF EXISTS issue_pg_graphql_access;
+DROP EVENT TRIGGER
+[local] 2026-10-22 17:03:33.749 UTC [102] supabase_admin@postgres LOG:  statement: CREATE EVENT TRIGGER issue_pg_graphql_access ON ddl_command_end WHEN TAG in ('CREATE FUNCTION')
+	EXECUTE PROCEDURE extensions.grant_pg_graphql_access();
+CREATE EVENT TRIGGER
+[local] 2026-10-22 17:03:33.758 UTC [102] supabase_admin@postgres LOG:  statement: COMMENT ON FUNCTION extensions.grant_pg_graphql_access IS 'Grants access to pg_graphql';
+COMMENT
+[local] 2026-10-22 17:03:33.766 UTC [102] supabase_admin@postgres LOG:  statement: CREATE OR REPLACE FUNCTION extensions.set_graphql_placeholder()
+	RETURNS event_trigger
+	LANGUAGE plpgsql
+	AS $func$
+	    DECLARE
+	    graphql_is_dropped bool;
+	    BEGIN
+	    graphql_is_dropped = (
+	        SELECT ev.schema_name = 'graphql_public'
+	        FROM pg_event_trigger_dropped_objects() AS ev
+	        WHERE ev.schema_name = 'graphql_public'
+	    );
+	
+	    IF graphql_is_dropped
+	    THEN
+	        create or replace function graphql_public.graphql(
+	            "operationName" text default null,
+	            query text default null,
+	            variables jsonb default null,
+	            extensions jsonb default null
+	        )
+	            returns jsonb
+	            language plpgsql
+	        as $$
+	            DECLARE
+	                server_version float;
+	            BEGIN
+	                server_version = (SELECT (SPLIT_PART((select version()), ' ', 2))::float);
+	
+	                IF server_version >= 14 THEN
+	                    RETURN jsonb_build_object(
+	                        'data', null::jsonb,
+	                        'errors', array['pg_graphql extension is not enabled.']
+	                    );
+	                ELSE
+	                    RETURN jsonb_build_object(
+	                        'data', null::jsonb,
+	                        'errors', array['pg_graphql is only available on projects running Postgres 14 onwards.']
+	                    );
+	                END IF;
+	            END;
+	        $$;
+	    END IF;
+	
+	    END;
+	$func$;
+CREATE FUNCTION
+[local] 2026-10-22 17:03:33.798 UTC [102] supabase_admin@postgres LOG:  statement: DROP EVENT TRIGGER IF EXISTS issue_graphql_placeholder;
+DROP EVENT TRIGGER
+[local] 2026-10-22 17:03:33.800 UTC [102] supabase_admin@postgres LOG:  statement: CREATE EVENT TRIGGER issue_graphql_placeholder ON sql_drop WHEN TAG in ('DROP EXTENSION')
+	EXECUTE PROCEDURE extensions.set_graphql_placeholder();
+CREATE EVENT TRIGGER
+[local] 2026-10-22 17:03:33.803 UTC [102] supabase_admin@postgres LOG:  statement: COMMENT ON FUNCTION extensions.set_graphql_placeholder IS 'Reintroduces placeholder function for graphql_public.graphql';
+COMMENT
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20220321174452_fix-postgrest-alter-type-event-trigger.sql
+[local] 2026-10-22 17:03:33.862 UTC [104] supabase_admin@postgres LOG:  statement: drop event trigger if exists api_restart;
+DROP EVENT TRIGGER
+[local] 2026-10-22 17:03:33.884 UTC [104] supabase_admin@postgres LOG:  statement: drop function if exists extensions.notify_api_restart();
+DROP FUNCTION
+[local] 2026-10-22 17:03:33.891 UTC [104] supabase_admin@postgres LOG:  statement: CREATE OR REPLACE FUNCTION extensions.pgrst_ddl_watch() RETURNS event_trigger AS $$
+	DECLARE
+	  cmd record;
+	BEGIN
+	  FOR cmd IN SELECT * FROM pg_event_trigger_ddl_commands()
+	  LOOP
+	    IF cmd.command_tag IN (
+	      'CREATE SCHEMA', 'ALTER SCHEMA'
+	    , 'CREATE TABLE', 'CREATE TABLE AS', 'SELECT INTO', 'ALTER TABLE'
+	    , 'CREATE FOREIGN TABLE', 'ALTER FOREIGN TABLE'
+	    , 'CREATE VIEW', 'ALTER VIEW'
+	    , 'CREATE MATERIALIZED VIEW', 'ALTER MATERIALIZED VIEW'
+	    , 'CREATE FUNCTION', 'ALTER FUNCTION'
+	    , 'CREATE TRIGGER'
+	    , 'CREATE TYPE', 'ALTER TYPE'
+	    , 'CREATE RULE'
+	    , 'COMMENT'
+	    )
+	    -- don't notify in case of CREATE TEMP table or other objects created on pg_temp
+	    AND cmd.schema_name is distinct from 'pg_temp'
+	    THEN
+	      NOTIFY pgrst, 'reload schema';
+	    END IF;
+	  END LOOP;
+	END; $$ LANGUAGE plpgsql;
+CREATE FUNCTION
+[local] 2026-10-22 17:03:33.925 UTC [104] supabase_admin@postgres LOG:  statement: CREATE OR REPLACE FUNCTION extensions.pgrst_drop_watch() RETURNS event_trigger AS $$
+	DECLARE
+	  obj record;
+	BEGIN
+	  FOR obj IN SELECT * FROM pg_event_trigger_dropped_objects()
+	  LOOP
+	    IF obj.object_type IN (
+	      'schema'
+	    , 'table'
+	    , 'foreign table'
+	    , 'view'
+	    , 'materialized view'
+	    , 'function'
+	    , 'trigger'
+	    , 'type'
+	    , 'rule'
+	    )
+	    AND obj.is_temporary IS false -- no pg_temp objects
+	    THEN
+	      NOTIFY pgrst, 'reload schema';
+	    END IF;
+	  END LOOP;
+	END; $$ LANGUAGE plpgsql;
+CREATE FUNCTION
+[local] 2026-10-22 17:03:33.933 UTC [104] supabase_admin@postgres LOG:  statement: DROP EVENT TRIGGER IF EXISTS pgrst_ddl_watch;
+DROP EVENT TRIGGER
+[local] 2026-10-22 17:03:33.942 UTC [104] supabase_admin@postgres LOG:  statement: CREATE EVENT TRIGGER pgrst_ddl_watch
+	  ON ddl_command_end
+	  EXECUTE PROCEDURE extensions.pgrst_ddl_watch();
+CREATE EVENT TRIGGER
+[local] 2026-10-22 17:03:33.950 UTC [104] supabase_admin@postgres LOG:  statement: DROP EVENT TRIGGER IF EXISTS pgrst_drop_watch;
+DROP EVENT TRIGGER
+[local] 2026-10-22 17:03:33.954 UTC [104] supabase_admin@postgres LOG:  statement: CREATE EVENT TRIGGER pgrst_drop_watch
+	  ON sql_drop
+	  EXECUTE PROCEDURE extensions.pgrst_drop_watch();
+CREATE EVENT TRIGGER
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20220322085208_gotrue-session-limit.sql
+[local] 2026-10-22 17:03:33.971 UTC [106] supabase_admin@postgres LOG:  statement: ALTER ROLE supabase_auth_admin SET idle_in_transaction_session_timeout TO 60000;
+ALTER ROLE
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20220404205710_pg_graphql-on-by-default.sql
+[local] 2026-10-22 17:03:33.993 UTC [108] supabase_admin@postgres LOG:  statement: create or replace function extensions.grant_pg_graphql_access()
+	    returns event_trigger
+	    language plpgsql
+	AS $func$
+	DECLARE
+	    func_is_graphql_resolve bool;
+	BEGIN
+	    func_is_graphql_resolve = (
+	        SELECT n.proname = 'resolve'
+	        FROM pg_event_trigger_ddl_commands() AS ev
+	        LEFT JOIN pg_catalog.pg_proc AS n
+	        ON ev.objid = n.oid
+	    );
+	
+	    IF func_is_graphql_resolve
+	    THEN
+	        grant usage on schema graphql to postgres, anon, authenticated, service_role;
+	        grant all on function graphql.resolve to postgres, anon, authenticated, service_role;
+	
+	        alter default privileges in schema graphql grant all on tables to postgres, anon, authenticated, service_role;
+	        alter default privileges in schema graphql grant all on functions to postgres, anon, authenticated, service_role;
+	        alter default privileges in schema graphql grant all on sequences to postgres, anon, authenticated, service_role;
+	
+	        -- Update public wrapper to pass all arguments through to the pg_graphql resolve func
+	        DROP FUNCTION IF EXISTS graphql_public.graphql;
+	        create or replace function graphql_public.graphql(
+	            "operationName" text default null,
+	            query text default null,
+	            variables jsonb default null,
+	            extensions jsonb default null
+	        )
+	            returns jsonb
+	            language sql
+	        as $$
+	            -- This changed
+	            select graphql.resolve(
+	                query := query,
+	                variables := coalesce(variables, '{}'),
+	                "operationName" := "operationName",
+	                extensions := extensions
+	            );
+	        $$;
+	
+	        grant execute on function graphql.resolve to postgres, anon, authenticated, service_role;
+	    END IF;
+	
+	END;
+	$func$;
+CREATE FUNCTION
+[local] 2026-10-22 17:03:34.009 UTC [108] supabase_admin@postgres LOG:  statement: CREATE OR REPLACE FUNCTION extensions.set_graphql_placeholder()
+	RETURNS event_trigger
+	LANGUAGE plpgsql
+	AS $func$
+	    DECLARE
+	    graphql_is_dropped bool;
+	    BEGIN
+	    graphql_is_dropped = (
+	        SELECT ev.schema_name = 'graphql_public'
+	        FROM pg_event_trigger_dropped_objects() AS ev
+	        WHERE ev.schema_name = 'graphql_public'
+	    );
+	
+	    IF graphql_is_dropped
+	    THEN
+	        create or replace function graphql_public.graphql(
+	            "operationName" text default null,
+	            query text default null,
+	            variables jsonb default null,
+	            extensions jsonb default null
+	        )
+	            returns jsonb
+	            language plpgsql
+	        as $$
+	            DECLARE
+	                server_version float;
+	            BEGIN
+	                server_version = (SELECT (SPLIT_PART((select version()), ' ', 2))::float);
+	
+	                IF server_version >= 14 THEN
+	                    RETURN jsonb_build_object(
+	                        'errors', jsonb_build_array(
+	                            jsonb_build_object(
+	                                'message', 'pg_graphql extension is not enabled.'
+	                            )
+	                        )
+	                    );
+	                ELSE
+	                    RETURN jsonb_build_object(
+	                        'errors', jsonb_build_array(
+	                            jsonb_build_object(
+	                                'message', 'pg_graphql is only available on projects running Postgres 14 onwards.'
+	                            )
+	                        )
+	                    );
+	                END IF;
+	            END;
+	        $$;
+	    END IF;
+	
+	    END;
+	$func$;
+CREATE FUNCTION
+[local] 2026-10-22 17:03:34.013 UTC [108] supabase_admin@postgres LOG:  statement: create or replace function graphql_public.graphql(
+	    "operationName" text default null,
+	    query text default null,
+	    variables jsonb default null,
+	    extensions jsonb default null
+	)
+	    returns jsonb
+	    language plpgsql
+	as $$
+	    DECLARE
+	        server_version float;
+	    BEGIN
+	        server_version = (SELECT (SPLIT_PART((select version()), ' ', 2))::float);
+	
+	        IF server_version >= 14 THEN
+	            RETURN jsonb_build_object(
+	                'errors', jsonb_build_array(
+	                    jsonb_build_object(
+	                        'message', 'pg_graphql extension is not enabled.'
+	                    )
+	                )
+	            );
+	        ELSE
+	            RETURN jsonb_build_object(
+	                'errors', jsonb_build_array(
+	                    jsonb_build_object(
+	                        'message', 'pg_graphql is only available on projects running Postgres 14 onwards.'
+	                    )
+	                )
+	            );
+	        END IF;
+	    END;
+	$$;
+CREATE FUNCTION
+[local] 2026-10-22 17:03:34.020 UTC [108] supabase_admin@postgres LOG:  statement: drop extension if exists pg_graphql;
+DROP EXTENSION
+DO
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20220609081115_grant-supabase-auth-admin-and-supabase-storage-admin-to-postgres.sql
+[local] 2026-10-22 17:03:34.068 UTC [110] supabase_admin@postgres LOG:  statement: grant supabase_auth_admin, supabase_storage_admin to postgres;
+GRANT ROLE
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20220613123923_pg_graphql-pg-dump-perms.sql
+[local] 2026-10-22 17:03:34.080 UTC [112] supabase_admin@postgres LOG:  statement: create or replace function extensions.grant_pg_graphql_access()
+	    returns event_trigger
+	    language plpgsql
+	AS $func$
+	DECLARE
+	    func_is_graphql_resolve bool;
+	BEGIN
+	    func_is_graphql_resolve = (
+	        SELECT n.proname = 'resolve'
+	        FROM pg_event_trigger_ddl_commands() AS ev
+	        LEFT JOIN pg_catalog.pg_proc AS n
+	        ON ev.objid = n.oid
+	    );
+	
+	    IF func_is_graphql_resolve
+	    THEN
+	        -- Update public wrapper to pass all arguments through to the pg_graphql resolve func
+	        DROP FUNCTION IF EXISTS graphql_public.graphql;
+	        create or replace function graphql_public.graphql(
+	            "operationName" text default null,
+	            query text default null,
+	            variables jsonb default null,
+	            extensions jsonb default null
+	        )
+	            returns jsonb
+	            language sql
+	        as $$
+	            select graphql.resolve(
+	                query := query,
+	                variables := coalesce(variables, '{}'),
+	                "operationName" := "operationName",
+	                extensions := extensions
+	            );
+	        $$;
+	
+	        -- This hook executes when `graphql.resolve` is created. That is not necessarily the last
+	        -- function in the extension so we need to grant permissions on existing entities AND
+	        -- update default permissions to any others that are created after `graphql.resolve`
+	        grant usage on schema graphql to postgres, anon, authenticated, service_role;
+	        grant select on all tables in schema graphql to postgres, anon, authenticated, service_role;
+	        grant execute on all functions in schema graphql to postgres, anon, authenticated, service_role;
+	        grant all on all sequences in schema graphql to postgres, anon, authenticated, service_role;
+	        alter default privileges in schema graphql grant all on tables to postgres, anon, authenticated, service_role;
+	        alter default privileges in schema graphql grant all on functions to postgres, anon, authenticated, service_role;
+	        alter default privileges in schema graphql grant all on sequences to postgres, anon, authenticated, service_role;
+	    END IF;
+	
+	END;
+	$func$;
+CREATE FUNCTION
+[local] 2026-10-22 17:03:34.086 UTC [112] supabase_admin@postgres LOG:  statement: drop extension if exists pg_graphql;
+DROP EXTENSION
+DO
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20220713082019_pg_cron-pg_net-temp-perms-fix.sql
+DO
+DO
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20221028101028_set_authenticator_timeout.sql
+[local] 2026-10-22 17:03:34.164 UTC [116] supabase_admin@postgres LOG:  statement: alter role authenticator set statement_timeout = '8s';
+ALTER ROLE
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20221103090837_revoke_admin.sql
+[local] 2026-10-22 17:03:34.176 UTC [118] supabase_admin@postgres LOG:  statement: revoke supabase_admin from authenticator;
+REVOKE ROLE
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20221207154255_create_pgsodium_and_vault.sql
+DO
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20230201083204_grant_auth_roles_to_postgres.sql
+[local] 2026-10-22 17:03:34.214 UTC [122] supabase_admin@postgres LOG:  statement: grant anon, authenticated, service_role to postgres;
+GRANT ROLE
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20230224042246_grant_extensions_perms_for_postgres.sql
+[local] 2026-10-22 17:03:34.229 UTC [124] supabase_admin@postgres LOG:  statement: grant all privileges on all tables in schema extensions to postgres with grant option;
+GRANT
+[local] 2026-10-22 17:03:34.232 UTC [124] supabase_admin@postgres LOG:  statement: grant all privileges on all routines in schema extensions to postgres with grant option;
+GRANT
+[local] 2026-10-22 17:03:34.235 UTC [124] supabase_admin@postgres LOG:  statement: grant all privileges on all sequences in schema extensions to postgres with grant option;
+GRANT
+[local] 2026-10-22 17:03:34.236 UTC [124] supabase_admin@postgres LOG:  statement: alter default privileges in schema extensions grant all on tables to postgres with grant option;
+ALTER DEFAULT PRIVILEGES
+[local] 2026-10-22 17:03:34.238 UTC [124] supabase_admin@postgres LOG:  statement: alter default privileges in schema extensions grant all on routines to postgres with grant option;
+ALTER DEFAULT PRIVILEGES
+[local] 2026-10-22 17:03:34.241 UTC [124] supabase_admin@postgres LOG:  statement: alter default privileges in schema extensions grant all on sequences to postgres with grant option;
+ALTER DEFAULT PRIVILEGES
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20230306081037_grant_pg_monitor_to_postgres.sql
+[local] 2026-10-22 17:03:34.250 UTC [126] supabase_admin@postgres LOG:  statement: grant pg_monitor to postgres;
+GRANT ROLE
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20230327032006_grant_auth_roles_to_supabase_storage_admin.sql
+[local] 2026-10-22 17:03:34.255 UTC [128] supabase_admin@postgres LOG:  statement: grant anon, authenticated, service_role to supabase_storage_admin;
+GRANT ROLE
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20230529180330_alter_api_roles_for_inherit.sql
+[local] 2026-10-22 17:03:34.261 UTC [130] supabase_admin@postgres LOG:  statement: ALTER ROLE authenticated inherit;
+ALTER ROLE
+[local] 2026-10-22 17:03:34.262 UTC [130] supabase_admin@postgres LOG:  statement: ALTER ROLE anon inherit;
+ALTER ROLE
+[local] 2026-10-22 17:03:34.262 UTC [130] supabase_admin@postgres LOG:  statement: ALTER ROLE service_role inherit;
+ALTER ROLE
+DO
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20231013070755_grant_authenticator_to_supabase_storage_admin.sql
+[local] 2026-10-22 17:03:34.273 UTC [132] supabase_admin@postgres LOG:  statement: grant authenticator to supabase_storage_admin;
+GRANT ROLE
+[local] 2026-10-22 17:03:34.274 UTC [132] supabase_admin@postgres LOG:  statement: revoke anon, authenticated, service_role from supabase_storage_admin;
+REVOKE ROLE
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20231017062225_grant_pg_graphql_permissions_for_custom_roles.sql
+[local] 2026-10-22 17:03:34.280 UTC [134] supabase_admin@postgres LOG:  statement: create or replace function extensions.grant_pg_graphql_access()
+	    returns event_trigger
+	    language plpgsql
+	AS $func$
+	DECLARE
+	    func_is_graphql_resolve bool;
+	BEGIN
+	    func_is_graphql_resolve = (
+	        SELECT n.proname = 'resolve'
+	        FROM pg_event_trigger_ddl_commands() AS ev
+	        LEFT JOIN pg_catalog.pg_proc AS n
+	        ON ev.objid = n.oid
+	    );
+	
+	    IF func_is_graphql_resolve
+	    THEN
+	        -- Update public wrapper to pass all arguments through to the pg_graphql resolve func
+	        DROP FUNCTION IF EXISTS graphql_public.graphql;
+	        create or replace function graphql_public.graphql(
+	            "operationName" text default null,
+	            query text default null,
+	            variables jsonb default null,
+	            extensions jsonb default null
+	        )
+	            returns jsonb
+	            language sql
+	        as $$
+	            select graphql.resolve(
+	                query := query,
+	                variables := coalesce(variables, '{}'),
+	                "operationName" := "operationName",
+	                extensions := extensions
+	            );
+	        $$;
+	
+	        -- This hook executes when `graphql.resolve` is created. That is not necessarily the last
+	        -- function in the extension so we need to grant permissions on existing entities AND
+	        -- update default permissions to any others that are created after `graphql.resolve`
+	        grant usage on schema graphql to postgres, anon, authenticated, service_role;
+	        grant select on all tables in schema graphql to postgres, anon, authenticated, service_role;
+	        grant execute on all functions in schema graphql to postgres, anon, authenticated, service_role;
+	        grant all on all sequences in schema graphql to postgres, anon, authenticated, service_role;
+	        alter default privileges in schema graphql grant all on tables to postgres, anon, authenticated, service_role;
+	        alter default privileges in schema graphql grant all on functions to postgres, anon, authenticated, service_role;
+	        alter default privileges in schema graphql grant all on sequences to postgres, anon, authenticated, service_role;
+	
+	        -- Allow postgres role to allow granting usage on graphql and graphql_public schemas to custom roles
+	        grant usage on schema graphql_public to postgres with grant option;
+	        grant usage on schema graphql to postgres with grant option;
+	    END IF;
+	
+	END;
+	$func$;
+CREATE FUNCTION
+[local] 2026-10-22 17:03:34.284 UTC [134] supabase_admin@postgres LOG:  statement: drop extension if exists pg_graphql;
+DROP EXTENSION
+DO
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20231020085357_revoke_writes_on_cron_job_from_postgres.sql
+DO
+[local] 2026-10-22 17:03:34.306 UTC [136] supabase_admin@postgres LOG:  statement: CREATE OR REPLACE FUNCTION extensions.grant_pg_cron_access() RETURNS event_trigger
+	    LANGUAGE plpgsql
+	    AS $$
+	BEGIN
+	  IF EXISTS (
+	    SELECT
+	    FROM pg_event_trigger_ddl_commands() AS ev
+	    JOIN pg_extension AS ext
+	    ON ev.objid = ext.oid
+	    WHERE ext.extname = 'pg_cron'
+	  )
+	  THEN
+	    grant usage on schema cron to postgres with grant option;
+	
+	    alter default privileges in schema cron grant all on tables to postgres with grant option;
+	    alter default privileges in schema cron grant all on functions to postgres with grant option;
+	    alter default privileges in schema cron grant all on sequences to postgres with grant option;
+	
+	    alter default privileges for user supabase_admin in schema cron grant all
+	        on sequences to postgres with grant option;
+	    alter default privileges for user supabase_admin in schema cron grant all
+	        on tables to postgres with grant option;
+	    alter default privileges for user supabase_admin in schema cron grant all
+	        on functions to postgres with grant option;
+	
+	    grant all privileges on all tables in schema cron to postgres with grant option;
+	    revoke all on table cron.job from postgres;
+	    grant select on table cron.job to postgres with grant option;
+	  END IF;
+	END;
+	$$;
+CREATE FUNCTION
+[local] 2026-10-22 17:03:34.311 UTC [136] supabase_admin@postgres LOG:  statement: drop event trigger if exists issue_pg_cron_access;
+DROP EVENT TRIGGER
+[local] 2026-10-22 17:03:34.312 UTC [136] supabase_admin@postgres LOG:  statement: alter function extensions.grant_pg_cron_access owner to supabase_admin;
+ALTER FUNCTION
+[local] 2026-10-22 17:03:34.313 UTC [136] supabase_admin@postgres LOG:  statement: CREATE EVENT TRIGGER issue_pg_cron_access ON ddl_command_end
+	         WHEN TAG IN ('CREATE EXTENSION')
+	   EXECUTE FUNCTION extensions.grant_pg_cron_access();
+CREATE EVENT TRIGGER
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20231130133139_set_lock_timeout_to_authenticator_role.sql
+[local] 2026-10-22 17:03:34.321 UTC [138] supabase_admin@postgres LOG:  statement: ALTER ROLE authenticator set lock_timeout to '8s';
+ALTER ROLE
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20240124080435_alter_lo_export_lo_import_owner.sql
+[local] 2026-10-22 17:03:34.327 UTC [140] supabase_admin@postgres LOG:  statement: alter function pg_catalog.lo_export owner to supabase_admin;
+ALTER FUNCTION
+[local] 2026-10-22 17:03:34.329 UTC [140] supabase_admin@postgres LOG:  statement: alter function pg_catalog.lo_import(text) owner to supabase_admin;
+ALTER FUNCTION
+[local] 2026-10-22 17:03:34.330 UTC [140] supabase_admin@postgres LOG:  statement: alter function pg_catalog.lo_import(text, oid) owner to supabase_admin;
+ALTER FUNCTION
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20240606060239_grant_predefined_roles_to_postgres.sql
+[local] 2026-10-22 17:03:34.335 UTC [142] supabase_admin@postgres LOG:  statement: grant pg_read_all_data, pg_signal_backend to postgres;
+GRANT ROLE
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20241031003909_create_orioledb.sql
+DO
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20241215003910_backfill_pgmq_metadata.sql
+DO
+DO
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20250205060043_disable_log_statement_on_internal_roles.sql
+[local] 2026-10-22 17:03:34.361 UTC [148] supabase_admin@postgres LOG:  statement: alter role supabase_admin set log_statement = none;
+ALTER ROLE
+[local] 2026-10-22 17:03:34.362 UTC [148] supabase_admin@postgres LOG:  statement: alter role supabase_auth_admin set log_statement = none;
+ALTER ROLE
+[local] 2026-10-22 17:03:34.363 UTC [148] supabase_admin@postgres LOG:  statement: alter role supabase_storage_admin set log_statement = none;
+ALTER ROLE
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20250205144616_move_orioledb_to_extensions_schema.sql
+DO
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20250218031949_pgsodium_mask_role.sql
+DO
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20250220051611_pg_net_perms_fix.sql
+CREATE FUNCTION
+DO
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20250312095419_pgbouncer_ownership.sql
+ALTER FUNCTION
+GRANT
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20250402065937_alter_internal_event_triggers_owner_to_supabase_admin.sql
+DROP EVENT TRIGGER
+ALTER FUNCTION
+CREATE EVENT TRIGGER
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20250402093753_grant_subscription_to_postgres_16_and_above.sql
+DO
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20250417190610_update_pgbouncer_get_auth.sql
+CREATE FUNCTION
+GRANT
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20250421084701_revoke_admin_roles_from_postgres.sql
+REVOKE ROLE
+DO
+DO
+REVOKE ROLE
+REVOKE
+DO
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20250605172253_grant_with_admin_to_postgres_16_and_above.sql
+DO
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20250623125453_tmp_grant_storage_tables_to_postgres_with_grant_option.sql
+DO
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20250709135250_grant_storage_schema_to_postgres_with_grant_option.sql
+DO
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20250710151649_supabase_read_only_user_default_transaction_read_only.sql
+ALTER ROLE
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20251001204436_predefined_role_grants.sql
+GRANT ROLE
+DO
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20251105172723_grant_pg_reload_conf_to_postgres.sql
+GRANT
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20251121132723_correct_search_path_pgbouncer.sql
+CREATE FUNCTION
+REVOKE
+REVOKE
+GRANT
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20260211120934_supabase_privileged_role.sql
+DO
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20260413000000_fix-authenticator-session-preload-libraries.sql
+ALTER ROLE
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20260421000000_pg_graphql-off-by-default.sql
+DROP EXTENSION
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20260421000001_rescope_pg_graphql_access_trigger.sql
+CREATE FUNCTION
+DROP EVENT TRIGGER
+CREATE EVENT TRIGGER
+/docker-entrypoint-initdb.d/migrate.sh: running /docker-entrypoint-initdb.d/migrations/20260730000000_revoke_trigger_on_cron_tables_from_postgres.sql
+DO
+CREATE FUNCTION
+/docker-entrypoint-initdb.d/migrate.sh: running /etc/postgresql.schema.sql
+ALTER DATABASE
+ALTER DATABASE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+CREATE SCHEMA
+ALTER SCHEMA
+BEGIN
+CREATE EXTENSION
+CREATE SCHEMA
+GRANT
+ALTER DEFAULT PRIVILEGES
+ALTER DEFAULT PRIVILEGES
+ALTER DEFAULT PRIVILEGES
+CREATE TABLE
+INSERT 0 1
+CREATE TABLE
+CREATE INDEX
+CREATE INDEX
+COMMENT
+CREATE FUNCTION
+DO
+GRANT
+GRANT
+GRANT
+ALTER ROLE
+ALTER TABLE
+ALTER TABLE
+ALTER FUNCTION
+GRANT ROLE
+DO
+DO
+CREATE FUNCTION
+COMMENT
+DO
+INSERT 0 1
+ALTER FUNCTION
+ALTER FUNCTION
+REVOKE
+GRANT
+COMMIT
+CREATE DATABASE
+You are now connected to database "_supabase" as user "supabase_admin".
+CREATE SCHEMA
+ALTER SCHEMA
+CREATE SCHEMA
+ALTER SCHEMA
+You are now connected to database "postgres" as user "supabase_admin".
+   pg_stat_statements_reset    
+-------------------------------
+ 2026-10-22 17:03:34.828407+00
+(1 row)
+
+ pg_stat_reset 
+---------------
+ 
+(1 row)
+
+
+/usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/migrations
+
+waiting for server to shut down.... 2026-10-22 17:03:34.835 UTC [47] LOG:  received fast shutdown request
+ 2026-10-22 17:03:34.837 UTC [47] LOG:  aborting any active transactions
+ 2026-10-22 17:03:34.841 UTC [58] LOG:  pg_cron scheduler shutting down
+ 2026-10-22 17:03:34.847 UTC [47] LOG:  background worker "pg_cron launcher" (PID 58) exited with exit code 1
+ 2026-10-22 17:03:34.847 UTC [47] LOG:  background worker "pg_net 0.20.4 worker" (PID 80) exited with exit code 1
+ 2026-10-22 17:03:34.847 UTC [47] LOG:  background worker "logical replication launcher" (PID 59) exited with exit code 1
+ 2026-10-22 17:03:34.852 UTC [52] LOG:  shutting down
+ 2026-10-22 17:03:34.853 UTC [52] LOG:  checkpoint starting: shutdown immediate
+ 2026-10-22 17:03:34.935 UTC [52] LOG:  checkpoint complete: wrote 1176 buffers (7.2%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.032 s, sync=0.047 s, total=0.083 s; sync files=456, longest=0.008 s, average=0.001 s; distance=6225 kB, estimate=6225 kB; lsn=0/1B018B0, redo lsn=0/1B018B0
+ 2026-10-22 17:03:34.944 UTC [47] LOG:  database system is shut down
+ done
+server stopped
+
+PostgreSQL init process complete; ready for start up.
+

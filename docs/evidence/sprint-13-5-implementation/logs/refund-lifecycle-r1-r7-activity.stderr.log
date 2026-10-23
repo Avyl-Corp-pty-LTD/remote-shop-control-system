@@ -1,0 +1,13 @@
+ERROR:  refund_terminal_phase_cardinality_mismatch
+CONTEXT:  PL/pgSQL function private.assert_sale_refund_integrity(uuid,uuid,text) line 20 at RAISE
+SQL statement "SELECT private.assert_sale_refund_integrity(shop,authid,'commit')"
+PL/pgSQL function private.check_sale_refund_commit() line 50 at PERFORM
+ERROR:  refund transition requires claimed canonical operation
+CONTEXT:  PL/pgSQL function private.guard_refund_transition_insert() line 16 at RAISE
+NOTICE:  drop cascades to constraint sale_refund_payouts_shop_id_authorization_id_amendment_id__fkey on table private.sale_refund_payouts
+ERROR:  refund plan is sealed or lacks canonical authorisation provenance
+CONTEXT:  PL/pgSQL function private.guard_refund_plan_child() line 14 at RAISE
+ERROR:  refund_tender_plan_conservation_failed
+CONTEXT:  PL/pgSQL function private.assert_sale_refund_integrity(uuid,uuid,text) line 41 at RAISE
+SQL statement "SELECT private.assert_sale_refund_integrity(shop,authid,'commit')"
+PL/pgSQL function private.check_sale_refund_commit() line 50 at PERFORM

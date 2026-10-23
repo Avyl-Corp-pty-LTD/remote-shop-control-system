@@ -93,6 +93,35 @@ describe('sanitized physical projection inputs', () => {
     ).toBe('500');
   });
 
+  it('unions verified domains across subject observations and fails closed on a subject regression fault', async () => {
+    const db = new ShopLocalDatabase(`projection-observation-union-${crypto.randomUUID()}`);
+    databases.push(db);
+    const operationId = crypto.randomUUID();
+    const claimId = crypto.randomUUID();
+    const rows: Record<string, unknown>[] = [{ id: `${shop}:${operationId}`, envelopeVersion: 1, operationId,
+      operationType: 'expense.record', payloadVersion: 2, shopId: shop, actorId: actorA,
+      actorMembershipId: membershipA, deviceId: 'a7000000-0000-4000-8000-000000000001',
+      localSequence: 1, shopSessionId: session, clientCreatedAt: '2026-10-20T10:00:00.000Z',
+      timezone: 'Africa/Johannesburg', dependencyIds: [], payload: { expenseId: crypto.randomUUID(),
+        categoryCode: 'supplies', description: 'Test', amountCents: '500', paymentSource: 'till_cash' },
+      authorityVerifiedAt: null, deliveryState: 'LOCAL_RECOVERY', businessOutcome: 'NONE',
+      leaseOwner: null, leaseExpiresAt: null, attemptCount: 0, nextRetryAt: null,
+      lastAttemptAt: null, lastTransportClass: null, lastTransportMessageCode: null,
+      createdAt: '2026-10-20T10:00:00.000Z', resolutionObservations: {
+      [`operation:${operationId}`]: { operationId, subjectKind: 'operation', subjectId: operationId,
+        recordId: crypto.randomUUID(), resolutionSeq: 3, tier: 'verified', classifierVersion: 'rcss.resolution.exposure.v1',
+        verifiedDomains: ['inventory'], verifiedProducts: [] },
+      [`local_claim:${claimId}`]: { operationId, subjectKind: 'local_claim', subjectId: claimId,
+        recordId: crypto.randomUUID(), resolutionSeq: 1, tier: 'verified', classifierVersion: 'rcss.resolution.exposure.v1',
+        verifiedDomains: ['cash'], verifiedProducts: [] },
+    } }];
+    expect(toSanitizedProjectionInputs(rows as unknown as Record<string, unknown>[], [])[0]?.safeInput?.resolutionObservation)
+      .toEqual({ verifiedDomains: ['cash', 'inventory'], verifiedProducts: [] });
+    rows[0]!.resolutionObservationFaults = { [`operation:${operationId}`]: 'resolution_regression_observed' };
+    expect(toSanitizedProjectionInputs(rows as unknown as Record<string, unknown>[], [])[0]?.safeInput?.resolutionObservation)
+      .toBeUndefined();
+  });
+
   it('preserves actor ownership and the shared device sequence while deriving same-shop effects', async () => {
     const db = new ShopLocalDatabase(`shared-projection-input-test-${crypto.randomUUID()}`);
     databases.push(db);

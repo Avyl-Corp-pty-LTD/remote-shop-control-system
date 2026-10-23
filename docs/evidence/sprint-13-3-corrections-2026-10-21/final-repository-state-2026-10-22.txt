@@ -1,0 +1,183 @@
+RECORDED 2026-10-22T21:04:39Z
+HEAD 0cc474bd5a717545cf06a97dae6e310bf0237bb8
+STAGED PATHS
+WORKING TREE
+ M apps/web/src/app/App.test.tsx
+ M apps/web/src/data/remote/database.types.ts
+ M apps/web/src/data/remote/sync-pull.ts
+ M apps/web/src/offline/projection-coordinator.test.ts
+ M apps/web/src/offline/projection-coordinator.ts
+ M apps/web/src/offline/projection-input-repository.ts
+ M apps/web/src/offline/sync-pull-rebase.integration.test.ts
+ M apps/web/src/routes/owner/OwnerPages.tsx
+ M apps/web/src/routes/worker/WorkerSalePage.test.tsx
+ M apps/web/src/test/support/enqueue.ts
+ M docs/decisions/SPRINT_12_1_OWNER_READ_MODEL_PERFORMANCE.md
+ M package.json
+ M packages/sync-contracts/package.json
+ M packages/sync-contracts/src/index.ts
+ M packages/sync-contracts/src/owner-dashboard.test.ts
+ M packages/sync-contracts/src/owner-dashboard.ts
+ M packages/sync/src/model.ts
+ M packages/sync/src/projection.test.ts
+ M packages/sync/src/projection.ts
+ M scripts/cash-api.test.mjs
+ M scripts/cash-concurrency.test.mjs
+ M scripts/credit-concurrency.test.mjs
+ M scripts/credit-faults.test.mjs
+ M scripts/credit-hardening-api.test.mjs
+ M scripts/credit-hardening-races.test.mjs
+ M scripts/credit-read-api.test.mjs
+ M scripts/credit-read-concurrency.test.mjs
+ M scripts/customer-concurrency.test.mjs
+ M scripts/customer-log-safety.test.mjs
+ M scripts/integration-suites-guard.mjs
+ M scripts/integration-suites-guard.test.mjs
+ M scripts/integration-suites.mjs
+ M scripts/inventory-api.test.mjs
+ M scripts/local-supabase-env.mjs
+ M scripts/local-supabase-env.test.mjs
+ M scripts/migration-stop-paths.test.mjs
+ M scripts/owner-dashboard-api.test.mjs
+ M scripts/repayment-api.test.mjs
+ M scripts/repayment-concurrency.test.mjs
+ M scripts/repayment-lock-mutation.test.mjs
+ M scripts/run-integration-suites.mjs
+ M scripts/sale-credit-lock-mutation.test.mjs
+ M scripts/sales-api.test.mjs
+ M scripts/setup-cash-faults.mjs
+ M scripts/setup-credit-faults.mjs
+ M scripts/setup-inventory-faults.mjs
+ M scripts/setup-operation-probe.mjs
+ M scripts/setup-sales-faults.mjs
+ M scripts/sprint-11-5-activation-race.test.mjs
+ M scripts/teardown-credit-faults.mjs
+ M supabase/config.toml
+ M supabase/local/cash-faults.setup.sql
+ M supabase/local/inventory-faults.setup.sql
+ M supabase/local/sales-faults.setup.sql
+ M supabase/migrations/20261005010000_identity_foundation.sql
+ M supabase/tests/100_sale_credit.test.sql
+ M supabase/tests/110_repayments.test.sql
+ M supabase/tests/130_credit_hardening.test.sql
+ M supabase/tests/270_sprint_11_5_attestation.test.sql
+ M supabase/tests/280_sprint_11_5_close_exception_integrity.test.sql
+ M supabase/tests/340_sprint_11_5_manifest_completeness.test.sql
+ M supabase/tests/370_sprint_12_owner_reads.test.sql
+ M supabase/tests/40_sales.test.sql
+ M supabase/tests/60_procurement.test.sql
+?? apps/web/src/data/local/resolution-observation.test.ts
+?? apps/web/src/data/local/resolution-observation.ts
+?? apps/web/src/data/remote/operation-resolution.test.ts
+?? apps/web/src/data/remote/operation-resolution.ts
+?? apps/web/src/routes/owner/RefundPresentation.helpers.ts
+?? apps/web/src/routes/owner/RefundPresentation.test.tsx
+?? apps/web/src/routes/owner/RefundPresentation.tsx
+?? docs/decisions/SPRINT_13_1_SIGNED_DOWNLOAD_REVIEW_NOTES.md
+?? docs/decisions/SPRINT_13_2B_REVISED_TECHNICAL_DESIGN.md
+?? docs/decisions/SPRINT_13_3_C4_POSTGRESQL_17_PROVISIONING_AMENDMENT.md
+?? docs/decisions/SPRINT_13_3_L04_CLAIM_MATCH_CONSERVATIVE_DISPOSITION.md
+?? docs/decisions/SPRINT_13_3_M06_PLATFORM_STORAGE_CONSERVATION_DISPOSITION.md
+?? docs/decisions/SPRINT_13_3_OPERATION_RESOLUTION_TECHNICAL_DESIGN.md
+?? docs/decisions/SPRINT_13_3_RC4_PRODUCT_LOCK_AMENDMENT_PROPOSAL.md
+?? docs/decisions/SPRINT_13_3_RC4_WAIT_SEMANTICS_AMENDMENT_PROPOSAL.md
+?? docs/decisions/SPRINT_13_3_RC4_WAIT_SEMANTICS_AMENDMENT_V1.md
+?? docs/decisions/SPRINT_13_4_PHASE_0_EARLY_PARALLEL_HANDOVER.md
+?? docs/decisions/SPRINT_13_4_WORKER_OWNER_UI_TECHNICAL_DESIGN.md
+?? docs/decisions/SPRINT_13_REFUNDS_CORRECTIONS_EVIDENCE_DECISIONS.md
+?? docs/evidence/
+?? packages/sync-contracts/src/owner-refund-compat.test.ts
+?? packages/sync-contracts/src/owner-refund-compat.ts
+?? scripts/cash-basis-migration-86.test.mjs
+?? scripts/cleanup-operation-probe.mjs
+?? scripts/credit-reduction-concurrency.test.mjs
+?? scripts/credit-zero-reduction-upgrade.test.mjs
+?? scripts/disposable-identity-evidence.mjs
+?? scripts/disposable-supabase-identity.mjs
+?? scripts/disposable-supabase-lifecycle.mjs
+?? scripts/evidence-activation-inventory.mjs
+?? scripts/evidence-activation-inventory.test.mjs
+?? scripts/evidence-capability-rls-mutation.test.mjs
+?? scripts/evidence-concurrency.test.mjs
+?? scripts/evidence-resolution-kinds.test.mjs
+?? scripts/evidence-storage-api.test.mjs
+?? scripts/evidence-test-fixtures.mjs
+?? scripts/fixtures/
+?? scripts/integration-suite-manifest.json
+?? scripts/local-recovery-claim-api.test.mjs
+?? scripts/operation-resolution-api.test.mjs
+?? scripts/operation-resolution-concurrency.run.mjs
+?? scripts/operation-resolution-count-race.run.mjs
+?? scripts/refund-contract-drift.test.mjs
+?? scripts/refund-lifecycle-api.test.mjs
+?? scripts/refund-security-matrix.test.mjs
+?? scripts/reset-disposable-supabase.mjs
+?? scripts/run-gated-vitest.mjs
+?? scripts/run-integration-suite.mjs
+?? scripts/run-local-credit-consumer-suite.mjs
+?? scripts/sale-amendment-concurrency.test.mjs
+?? scripts/sale-correction-api.test.mjs
+?? scripts/sprint-13-3-conservation-manifest.test.mjs
+?? scripts/sprint-13-inventory-migration.test.mjs
+?? scripts/stock-reconciliation-lock-cases.run.mjs
+?? scripts/with-disposable-supabase.mjs
+?? supabase/functions/finalize-evidence/
+?? supabase/local/SPRINT_13_3_REPLAY.md
+?? supabase/local/credit-reduction-concurrency.setup.sql
+?? supabase/local/operation-resolution-barriers.setup.sql
+?? supabase/local/operation-resolution-concurrency.setup.sql
+?? supabase/local/operation-resolution-count-race.setup.sql
+?? supabase/local/sprint-13-3-platform-baseline.sql
+?? supabase/migrations/20261102010000_sprint_13_0a_inventory_ledger_watermark.sql
+?? supabase/migrations/20261102020000_sprint_13_0b_sale_amendment_foundation.sql
+?? supabase/migrations/20261102030000_pre_13_cash_float_anchor_basis.sql
+?? supabase/migrations/20261102040000_sprint_13_0c_sale_correction_command.sql
+?? supabase/migrations/20261102050000_sprint_13_1_evidence_foundation.sql
+?? supabase/migrations/20261102060000_sprint_13_2a_credit_helper_refactor.sql
+?? supabase/migrations/20261102070000_sprint_13_2b_refund_lifecycle.sql
+?? supabase/migrations/20261102080000_sprint_13_2b_freeze_finalization_child_set.sql
+?? supabase/migrations/20261102090000_sprint_13_2b_review_corrections.sql
+?? supabase/migrations/20261102091000_sprint_13_2b_expiry_reservation_recovery.sql
+?? supabase/migrations/20261102092000_sprint_13_2b_expiry_replacement_transition.sql
+?? supabase/migrations/20261102093000_sprint_13_2b_zero_leg_overlap_rejection.sql
+?? supabase/migrations/20261102094000_sprint_13_2b_amendment_guard_capability_repin.sql
+?? supabase/migrations/20261102095000_sprint_13_2b_second_review_corrections.sql
+?? supabase/migrations/20261102096000_sprint_13_2b_finalize_overlap_rejection.sql
+?? supabase/migrations/20261102100000_sprint_13_3a_refund_effect_risk.sql
+?? supabase/migrations/20261102110000_sprint_13_3b_resolution_schema.sql
+?? supabase/migrations/20261102120000_sprint_13_3c_resolution_commands.sql
+?? supabase/migrations/20261102130000_sprint_13_3d_local_recovery_claims.sql
+?? supabase/migrations/20261102140000_sprint_13_3e_attention_and_observation.sql
+?? supabase/migrations/20261102150000_sprint_13_3f_evidence_kind_versions.sql
+?? supabase/migrations/20261102160000_sprint_13_3g_capabilities.sql
+?? supabase/migrations/20261102170000_sprint_13_3h_activation_reconciliation.sql
+?? supabase/migrations/20261102180000_sprint_13_3i_final_review_corrections.sql
+?? supabase/migrations/20261102190000_sprint_13_3j_rc4_retry_signal.sql
+?? supabase/migrations/20261102200000_sprint_13_3k_registry_timeout_gate.sql
+?? supabase/migrations/20261102210000_sprint_13_3l_capability_replay_alignment.sql
+?? supabase/migrations/20261102220000_sprint_13_3m_capability_body_parity.sql
+?? supabase/tests/390_sprint_13_0a_inventory_watermark.test.sql
+?? supabase/tests/400_sprint_13_0b_amendment_foundation.test.sql
+?? supabase/tests/410_pre_13_float_anchor_basis.test.sql
+?? supabase/tests/420_sprint_13_0c_sale_correction.test.sql
+?? supabase/tests/421_sprint_13_0c_capability_manifest.test.sql
+?? supabase/tests/422_sprint_13_0c_stock_overlap.test.sql
+?? supabase/tests/430_sprint_13_1_evidence_foundation.test.sql
+?? supabase/tests/440_sprint_13_2a_credit_foundation.test.sql
+?? supabase/tests/441_sprint_13_2a_invalid_ledger.test.sql
+?? supabase/tests/442_sprint_13_2a_reduction_fixture.test.sql
+?? supabase/tests/443_sprint_13_2a_delinquency_order.test.sql
+?? supabase/tests/444_sprint_13_2a_temporary_registry.test.sql
+?? supabase/tests/445_sprint_13_2b_refund_lifecycle.test.sql
+?? supabase/tests/446_sprint_13_2b_review_corrections.test.sql
+?? supabase/tests/450_sprint_13_3_schema.test.sql
+?? supabase/tests/451_sprint_13_3_exposure.test.sql
+?? supabase/tests/452_sprint_13_3_resolution_state_machine.test.sql
+?? supabase/tests/453_sprint_13_3_effective_privilege_boundary.test.sql
+?? supabase/tests/454_sprint_13_3_resolution_security_matrix.test.sql
+?? supabase/tests/455_sprint_13_3_boundary_mutations.test.sql
+?? supabase/tests/456_sprint_13_3_effect_risk.test.sql
+?? supabase/tests/457_sprint_13_3_conservation_manifest.test.sql
+?? supabase/tests/458_sprint_13_3_d8_count_proofs.test.sql
+?? supabase/tests/fixtures/sprint-13-3-conservation-manifest.inc
+?? tasks/

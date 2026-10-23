@@ -1,0 +1,8 @@
+Final-source isolated RCSS concurrency evidence
+Environment: local disposable Supabase project rcss-sprint133-replay-20261021-2; PostgreSQL 17.11; 108 migrations; port 54442.
+Command: RCSS_SPRINT133_TEST_DATABASE_URL='postgresql://postgres:postgres@127.0.0.1:54442/postgres' RCSS_LOCK_CASE=B_FIRST node scripts/stock-reconciliation-lock-cases.run.mjs
+
+Observed runner output:
+Case B sale-first ordering passed (11 assertions); accepted sale and earlier count remain distinct canonical facts.
+
+Captured from the executed run on 2026-10-22. The sale-first run used the same 108-migration source that passed the RC-4 final-source replay and case A/B blocked-sale validation.

@@ -1,0 +1,32 @@
+BEGIN
+set_config
+e175d93d-f1b4-4900-af31-5d2dd57a0789
+(1 row)
+?column?
+3|false|unresolved/no_later_count|unresolved/no_canonical_proof_available
+(1 row)
+ROLLBACK
+BEGIN
+set_config
+700144d7-fab0-4e7a-ad6c-e1e703f7fa46
+(1 row)
+?column?
+3|false|unresolved/no_later_count|unresolved/no_canonical_proof_available
+(1 row)
+ROLLBACK
+BEGIN
+set_config
+e0eee3f2-b3c3-48be-902d-fded3efbb3d7
+(1 row)
+?column?
+3|false|unresolved/no_later_count|unresolved/no_canonical_proof_available
+(1 row)
+ROLLBACK
+BEGIN
+set_config
+df58f015-ff6e-46b2-99ee-03812a41e0ac
+(1 row)
+?column?
+3|false|unresolved/no_later_count|unresolved/no_canonical_proof_available
+(1 row)
+ROLLBACK

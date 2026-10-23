@@ -1,0 +1,16 @@
+✔ the aggregate covers every dedicated integration suite in the repository (32.628375ms)
+✔ accepts a complete, correctly ordered aggregate (0.144292ms)
+✔ rejects a new package suite that the aggregate omits (0.1485ms)
+✔ rejects a test file or env-gated Vitest file that no script runs (0.115417ms)
+✔ rejects duplicates, stale entries and a database-rebuilding suite that is not last (0.129125ms)
+✔ the real aggregate ends with the database-rebuilding suite (0.058167ms)
+✔ rejects a registered suite whose manifest omits the live disposable-target contract (0.089ms)
+✔ the real aggregate and destructive runners require the same explicit disposable identity (31.537792ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 112.527208

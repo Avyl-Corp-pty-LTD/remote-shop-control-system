@@ -1,0 +1,81 @@
+{
+  "generatedDate": "2026-10-23",
+  "purpose": "Supplemental M-15 source comparison. The original ED-16 manifest and historical comparison records are immutable.",
+  "manifest": {
+    "path": "docs/evidence/sprint-13-5-design/ED16_PROTECTED_BASELINE_MANIFEST.json",
+    "sha256": "d0436aec94f1d32d4338e3261dec6978354fb67bfc353eabdc722c46df09772e",
+    "protectedPathCount": 605,
+    "missingPaths": 0,
+    "currentProtectedHashDifferences": 7,
+    "differenceCountMatchesPriorContinuationComparison": true
+  },
+  "authorizedProtectedAdditiveChanges": [
+    {
+      "path": "apps/web/src/data/remote/database.types.ts",
+      "manifestSha256": "61dc21a2d32788d702b2ef5528ae78746cb668ee06851e06c9c266c29a72b797",
+      "priorContinuationSha256": "5df1a29dd757493dc3519382fb21b378c2bf7b395f75d350e749c80f23944ea8",
+      "currentSha256": "48b71f558295a6c447d622e7ccc3b9e02d43251fdd82c1259b2652ad48a692eb",
+      "justification": "Additive RPC types for the M-15 refund settlement summary and source-linked sale detail v2; existing RPC types retained."
+    },
+    {
+      "path": "apps/web/src/data/remote/owner-dashboard.ts",
+      "manifestSha256": "1057a63aca9604139a37a100600472a5523f548e1d168b76456b5a2a24b10163",
+      "priorContinuationSha256": "c2a4fc042eb6de546c2ae079b1917ad04ad689b37bf73d7ec29bac08a5cb9a0b",
+      "currentSha256": "43fa8f4a9e2d884e8677e3566d79b28525fe189d78b8eff65f153be08116cc8f",
+      "justification": "Additive typed Owner wrappers for the two M-15 reporting readers."
+    },
+    {
+      "path": "apps/web/src/routes/owner/OwnerPages.tsx",
+      "manifestSha256": "638dd0f4412ace35314769e830d0f2e11e6acd5b94fadcea1e0a77d4f6bc5acc",
+      "priorContinuationSha256": "ccf328058e2aea9ec78339dcc609716a3f04b75d5856189c849e727d31f1d3d7",
+      "currentSha256": "76e51fa05b5adc4b75f0d9019b1aa78cd26c1c16f8f51c5f6f3605f1d13706c2",
+      "justification": "Owner Sales report and sale detail now present completed refund settlement method/credit distinctions and honest quality states."
+    },
+    {
+      "path": "scripts/refund-lifecycle-api.test.mjs",
+      "manifestSha256": "69372daebbf6dd2e531b815a81a727881f46baa9890be5150eb18a84fdbabf84",
+      "priorContinuationSha256": "1a8556ed090235a67cf467c2b08787574bb41218dd52169ee09bb2cc5e136be0",
+      "currentSha256": "c67e9038a7b9d10cf36225545eac1d5e4ae8d4a6f633322af84482a795509ba0",
+      "justification": "Targeted canonical source sums, multiple-payout anti-fanout, amendment mapping, incomplete state, R7 corruption, and no-double-deduction assertions."
+    }
+  ],
+  "otherM15Files": [
+    {
+      "path": "supabase/migrations/20261103380000_sprint_13_5_m15_refund_settlement_reporting.sql",
+      "startingState": "absent",
+      "currentSha256": "4c82a81195106517b57238bae4fb5b198672931ebab2cb3db141821e5046f081",
+      "justification": "Additive authenticated readers for completed payout split, credit reduction, R7 settlement quality, and per-amendment source detail."
+    },
+    {
+      "path": "supabase/migrations/20261103360000_sprint_13_5_report_assumptions_metadata.sql",
+      "startingState": "Existing dirty Sprint 13.5 work; M-15-start hash was not captured",
+      "currentSha256": "4bb2940eb9c1578fce17ebd42e34c9357bd8a912f05026e5f70d23a94c94b618",
+      "justification": "Narrow idempotence guard permits disposable migration replay when the exact report metadata already exists; no metric formula or writer change."
+    },
+    {
+      "path": "packages/sync-contracts/src/owner-reports.ts",
+      "startingState": "Existing dirty Sprint 13.5 work; M-15-start hash was not captured",
+      "currentSha256": "68e946f47d06effda63346f66eb6366532c60d93df3480acd5bfe87eabc4c120",
+      "justification": "Strict typed summary/detail v1/v2 settlement contract with cents units and incomplete/mismatch invariants."
+    },
+    {
+      "path": "packages/sync-contracts/src/owner-reports.test.ts",
+      "startingState": "Existing dirty Sprint 13.5 work; M-15-start hash was not captured",
+      "currentSha256": "1fa6bc6eeba6a96bb84b92cf1886f75c306ec8c4e3de0b211830d5dfc0c2b778",
+      "justification": "M-15 contract acceptance fixtures, strict parsing, and totals/status consistency checks."
+    },
+    {
+      "path": "scripts/sprint-13-5-sales-report-api.test.mjs",
+      "startingState": "Existing dirty Sprint 13.5 work; M-15-start hash was not captured",
+      "currentSha256": "40eb277a006bd8c0dcc22af1d6f0fc4f0cd2f13d1b213ff441b04f6c68c6c258",
+      "justification": "M-15 empty-period and full authority matrix coverage for the new readers."
+    },
+    {
+      "path": "tests/e2e/sprint-13-5-owner-reporting-activity.spec.ts",
+      "startingState": "Existing dirty Sprint 13.5 work; M-15-start hash was not captured",
+      "currentSha256": "d2e3163a80b29b4d2d6457cde0615adffcad275ae2c1b92e1fcd26246537b3c2",
+      "justification": "Browser presentation checks for settlement summary/detail and separate inventory state. Uses test doubles, not canonical integration evidence."
+    }
+  ],
+  "lineage": "No prior hash is invented for already-dirty files. Historical ED-16 manifest hashes and prior continuation comparison remain byte-for-byte unchanged."
+}

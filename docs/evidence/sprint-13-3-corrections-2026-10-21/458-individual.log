@@ -1,0 +1,187 @@
+BEGIN
+ no_plan 
+---------
+(0 rows)
+
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+SET
+INSERT 0 5
+CREATE FUNCTION
+CREATE FUNCTION
+RESET
+CREATE TABLE
+SET
+INSERT 0 11
+RESET
+SET
+              seed_count              
+--------------------------------------
+ 45860000-0000-0000-0000-000000000001
+(1 row)
+
+              seed_count              
+--------------------------------------
+ 45860000-0000-0000-0000-000000000002
+(1 row)
+
+              seed_count              
+--------------------------------------
+ 45860000-0000-0000-0000-000000000003
+(1 row)
+
+              seed_count              
+--------------------------------------
+ 45860000-0000-0000-0000-000000000004
+(1 row)
+
+              seed_count              
+--------------------------------------
+ 45860000-0000-0000-0000-000000000005
+(1 row)
+
+              seed_count              
+--------------------------------------
+ 45860000-0000-0000-0000-000000000006
+(1 row)
+
+              seed_count              
+--------------------------------------
+ 45860000-0000-0000-0000-000000000007
+(1 row)
+
+              seed_count              
+--------------------------------------
+ 45860000-0000-0000-0000-000000000008
+(1 row)
+
+              seed_count              
+--------------------------------------
+ 45860000-0000-0000-0000-000000000009
+(1 row)
+
+              seed_count              
+--------------------------------------
+ 45860000-0000-0000-0000-000000000010
+(1 row)
+
+              seed_count              
+--------------------------------------
+ 45860000-0000-0000-0000-000000000011
+(1 row)
+
+              seed_count              
+--------------------------------------
+ 45860000-0000-0000-0000-000000000012
+(1 row)
+
+              seed_count              
+--------------------------------------
+ 45860000-0000-0000-0000-000000000013
+(1 row)
+
+INSERT 0 1
+              seed_count              
+--------------------------------------
+ 45860000-0000-0000-0000-000000000014
+(1 row)
+
+              seed_count              
+--------------------------------------
+ 45860000-0000-0000-0000-000000000015
+(1 row)
+
+RESET
+SELECT 11
+                           is                           
+--------------------------------------------------------
+ ok 1 - no eligible later count produces no_later_count
+(1 row)
+
+                                 is                                  
+---------------------------------------------------------------------
+ ok 2 - zero-difference counts never infer that a late sale occurred
+(1 row)
+
+                                ok                                 
+-------------------------------------------------------------------
+ ok 3 - zero-difference evidence never manufactures physical proof
+(1 row)
+
+                              is                              
+--------------------------------------------------------------
+ ok 4 - an undecided approved-candidate count remains pending
+(1 row)
+
+                            is                             
+-----------------------------------------------------------
+ ok 5 - a rejected count decision is explicitly unresolved
+(1 row)
+
+                                        is                                        
+----------------------------------------------------------------------------------
+ ok 6 - an older candidate superseded by a later count is not treated as approved
+(1 row)
+
+                            is                             
+-----------------------------------------------------------
+ ok 7 - a count earlier than the sale is not a later count
+(1 row)
+
+                                      is                                      
+------------------------------------------------------------------------------
+ ok 8 - another shop count does not upgrade an incomplete local approved line
+(1 row)
+
+                                       is                                       
+--------------------------------------------------------------------------------
+ ok 9 - a complete approved count adjustment outranks a competing pending count
+(1 row)
+
+                                                  ok                                                  
+------------------------------------------------------------------------------------------------------
+ ok 10 - the selected outcome keeps proof refs from the complete candidate, not the pending candidate
+(1 row)
+
+                                         is                                         
+------------------------------------------------------------------------------------
+ ok 11 - D8 records the canonical decision operation ID, not the decision header ID
+(1 row)
+
+                              is                              
+--------------------------------------------------------------
+ ok 12 - multiple approved complete counts remain represented
+(1 row)
+
+                                    ok                                    
+--------------------------------------------------------------------------
+ ok 13 - equal-precedence candidates select the lowest shop_count_ordinal
+(1 row)
+
+                          is                          
+------------------------------------------------------
+ ok 14 - unknown operation session order fails closed
+(1 row)
+
+                        is                        
+--------------------------------------------------
+ ok 15 - unknown count session order fails closed
+(1 row)
+
+                        is                         
+---------------------------------------------------
+ ok 16 - a count from another shop cannot be proof
+(1 row)
+
+                         is                          
+-----------------------------------------------------
+ ok 17 - a count for another product cannot be proof
+(1 row)
+
+ finish 
+--------
+ 1..17
+(1 row)
+
+ROLLBACK

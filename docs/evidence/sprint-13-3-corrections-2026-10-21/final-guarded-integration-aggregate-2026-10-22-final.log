@@ -1,0 +1,161 @@
+started=2026-10-22T12:17:17Z
+
+=== integration suite 1/48: identity-api
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs identity-api
+Provisioned fictional local owner account owner@example.test.
+Provisioned fictional local worker account worker@example.test.
+Local Supabase identity API checks passed (signup, role-scoped reads, provisioning guard, and denied writes).
+
+=== integration suite 2/48: session-api
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs session-api
+Local Supabase session API checks passed, including ten-way parallel open and revoked access.
+Activity event type counts: {"operation.rejected":2,"session.active":2,"stock.threshold_changed":653,"session.open":2,"session.closed":1,"session.closing":1}
+Activity first-page EXPLAIN on 653 threshold events:
+Limit  (cost=0.28..43.25 rows=101 width=40) (actual time=0.129..0.261 rows=101 loops=1)
+  Buffers: shared hit=104
+  ->  Index Scan using thresholds_owner_activity_idx on product_stock_threshold_history t  (cost=0.28..278.07 rows=653 width=40) (actual time=0.127..0.252 rows=101 loops=1)
+        Index Cond: (shop_id = '826958f4-d92d-4425-a74a-8325358081eb'::uuid)
+        Buffers: shared hit=104
+Planning:
+  Buffers: shared hit=167
+Planning Time: 7.344 ms
+Execution Time: 0.481 ms
+Deep-cursor EXPLAIN:
+Limit  (cost=0.28..44.36 rows=101 width=40) (actual time=0.062..0.208 rows=101 loops=1)
+  Buffers: shared hit=105
+  ->  Index Scan using thresholds_owner_activity_idx on product_stock_threshold_history t  (cost=0.28..279.14 rows=639 width=40) (actual time=0.060..0.198 rows=101 loops=1)
+        Index Cond: ((shop_id = '826958f4-d92d-4425-a74a-8325358081eb'::uuid) AND (ROW(effective_at, ((('threshold:'::text || (product_id)::text) || ':'::text) || lpad((version)::text, 10, '0'::text))) < ROW('2026-10-22 12:17:51.984706+00'::timestamp with time zone, 'threshold:0e74faf1-fda0-413a-a6a2-68bb88badf32:0000000554'::text)))
+        Buffers: shared hit=105
+Planning:
+  Buffers: shared hit=162
+Planning Time: 1.017 ms
+Execution Time: 0.290 ms
+Equal-timestamp cursor EXPLAIN:
+Limit  (cost=0.28..8.32 rows=1 width=40) (actual time=0.026..0.027 rows=1 loops=1)
+  Buffers: shared hit=3
+  ->  Index Scan using thresholds_owner_activity_idx on product_stock_threshold_history t  (cost=0.28..8.32 rows=1 width=40) (actual time=0.025..0.026 rows=1 loops=1)
+        Index Cond: ((shop_id = '826958f4-d92d-4425-a74a-8325358081eb'::uuid) AND (ROW(effective_at, ((('threshold:'::text || (product_id)::text) || ':'::text) || lpad((version)::text, 10, '0'::text))) < ROW('2026-10-15 12:00:00+00'::timestamp with time zone, 'threshold:564c6e91-bca2-4715-a46a-000000000002:0000000001'::text)))
+        Buffers: shared hit=3
+Planning:
+  Buffers: shared hit=162
+Planning Time: 0.400 ms
+Execution Time: 0.071 ms
+Owner dashboard API authority: 9 RPCs passed Owner/Worker/revoked/wrong-shop/anon matrix.
+
+=== integration suite 3/48: catalogue-api
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs catalogue-api
+Local Supabase catalogue API checks passed, including concurrent price history serialization.
+
+=== integration suite 4/48: operation-api
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs operation-api
+BEGIN
+INSERT 0 0
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMIT
+Local Supabase operation API checks passed, including 10-way READ COMMITTED same-ID concurrency.
+
+=== integration suite 5/48: operation-resolution-api
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs operation-resolution-api
+Operation-resolution API passed (226 assertions; Owner commands, exact replay/conflict, Worker authority, rollback/revocation, readers, attention/activity, F/C/K/R differential).
+
+=== integration suite 6/48: operation-resolution-differential
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs operation-resolution-differential
+Operation-resolution API passed (226 assertions; Owner commands, exact replay/conflict, Worker authority, rollback/revocation, readers, attention/activity, F/C/K/R differential).
+
+=== integration suite 7/48: local-recovery-claim-api
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs local-recovery-claim-api
+LOCAL_RECOVERY claim API passed (31 assertions; submission, dedupe, conflict, owner visibility, authority, tenancy, and zero-effect).
+
+=== integration suite 8/48: evidence-resolution-kinds
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs evidence-resolution-kinds
+Evidence resolution kinds passed (9 assertions; v1 compatibility, v2 operation support, isolated LOCAL_RECOVERY evidence).
+
+=== integration suite 9/48: sales-api
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs sales-api
+BEGIN
+CREATE FUNCTION
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/sales-faults.setup.sql:22: NOTICE:  trigger "sales_local_line_fault" for relation "public.sale_lines" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/sales-faults.setup.sql:25: NOTICE:  trigger "sales_local_finish_fault" for relation "public.operations" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+CREATE FUNCTION
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/sales-faults.setup.sql:39: NOTICE:  trigger "sales_local_deferred_fault" for relation "public.sales" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+CREATE FUNCTION
+REVOKE
+GRANT
+INSERT 0 1
+COMMIT
+ERROR:  insert or update on table "credit_obligations" violates foreign key constraint "credit_obligations_sale_provenance_fkey"
+DETAIL:  Key (shop_id, sale_id, operation_id)=(c03c6b34-ca81-40aa-b420-d8555dea36dd, 08e639f9-8d9f-4f52-9729-9b3291b80105, ab2fc5a5-b070-4d17-b94c-c5e9179a8d9d) is not present in table "sales".
+ERROR:  insert or update on table "credit_obligations" violates foreign key constraint "credit_obligations_sale_provenance_fkey"
+DETAIL:  Key (shop_id, sale_id, operation_id)=(c03c6b34-ca81-40aa-b420-d8555dea36dd, 38ee6fb5-ba06-4885-bec6-8aede6690661, cdd5244c-d22c-4d6b-8f9b-6ab3c3648cc6) is not present in table "sales".
+ERROR:  insert or update on table "credit_obligations" violates foreign key constraint "credit_obligations_shop_id_customer_id_fkey"
+DETAIL:  Key (shop_id, customer_id)=(c03c6b34-ca81-40aa-b420-d8555dea36dd, 5cb48aad-cc63-4204-8d88-ce629fe8d7b8) is not present in table "customers".
+ERROR:  insert or update on table "credit_obligations" violates foreign key constraint "credit_obligations_customer_sale_fkey"
+DETAIL:  Key (shop_id, sale_id, customer_id)=(c03c6b34-ca81-40aa-b420-d8555dea36dd, 79ba72c4-bb5e-44f3-b779-d0304d4502ed, d601f0cd-f006-4754-92f1-24243c7310cf) is not present in table "sales".
+ERROR:  duplicate key value violates unique constraint "credit_obligations_sale_unique"
+DETAIL:  Key (shop_id, sale_id)=(c03c6b34-ca81-40aa-b420-d8555dea36dd, bc5760ef-97af-4c68-a03b-1eee5080b9ed) already exists.
+ERROR:  new row for relation "credit_obligations" violates check constraint "credit_obligations_check"
+DETAIL:  Failing row contains (42e2805a-840e-478f-a196-c034eaeb7978, c03c6b34-ca81-40aa-b420-d8555dea36dd, 690d4373-1f0a-466c-bbe2-d5c04fce9a35, 999999, sale, legacy_known_date, 1, 2026-10-22, 2027-01-20, null, d467f996-3fa7-4172-a667-b573c6062d6a, f233660a-2dcb-4139-84b7-47e363785feb, 2026-10-22 12:21:47.397956+00, 79ba72c4-bb5e-44f3-b779-d0304d4502ed, 092bdded-1fd0-400d-933f-e328bd49bbb6, 9223372036854775807, 0).
+ERROR:  sale obligation insert requires trusted sale.create
+CONTEXT:  PL/pgSQL function private.guard_credit_fact_insert() line 9 at RAISE
+ERROR:  v2 sale cannot have credit payment
+CONTEXT:  PL/pgSQL function private.assert_cash_operation(uuid,uuid) line 17 at RAISE
+SQL statement "SELECT private.assert_cash_operation(new.shop_id,new.operation_id)"
+PL/pgSQL function private.check_cash_operation_commit() line 4 at PERFORM
+ERROR:  insert or update on table "credit_obligations" violates foreign key constraint "credit_obligations_sale_provenance_fkey"
+DETAIL:  Key (shop_id, sale_id, operation_id)=(c03c6b34-ca81-40aa-b420-d8555dea36dd, 79ba72c4-bb5e-44f3-b779-d0304d4502ed, 4a6307b1-7ab6-48f4-b946-1cdc968bbe8a) is not present in table "sales".
+ERROR:  sale credit payment and obligation mismatch
+CONTEXT:  PL/pgSQL function private.assert_cash_operation(uuid,uuid) line 39 at RAISE
+SQL statement "SELECT private.assert_cash_operation(new.shop_id,new.operation_id)"
+PL/pgSQL function private.check_cash_operation_commit() line 4 at PERFORM
+ERROR:  sale credit payment and obligation mismatch
+CONTEXT:  PL/pgSQL function private.assert_cash_operation(uuid,uuid) line 39 at RAISE
+SQL statement "SELECT private.assert_cash_operation(new.shop_id,new.operation_id)"
+PL/pgSQL function private.check_cash_operation_commit() line 4 at PERFORM
+ERROR:  sale credit payment and obligation mismatch
+CONTEXT:  PL/pgSQL function private.assert_cash_operation(uuid,uuid) line 39 at RAISE
+SQL statement "SELECT private.assert_cash_operation(new.shop_id,new.operation_id)"
+PL/pgSQL function private.check_cash_operation_commit() line 4 at PERFORM
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: {"body":{"code":"57014","details":null,"hint":null,"message":"canceling statement due to statement timeout"},"envelope":{"envelopeVersion":1,"operationId":"31368907-3c87-4cdf-9b5e-a5985b6be8c8","operationType":"sale.create","payloadVersion":2,"shopId":"c03c6b34-ca81-40aa-b420-d8555dea36dd","actorId":"12cdd0ec-6cc1-4106-ac25-d6cde646cb62","deviceId":"8bf27e64-803c-47c1-af73-36d3b4820fb8","localSequence":374,"shopSessionId":"55e3597b-d136-4281-bf58-16577ff80146","clientCreatedAt":"2026-10-22T12:23:15.723Z","timezone":"Africa/Johannesburg","dependencyIds":[],"payload":{"saleId":"877cb05f-bee8-4b50-93a9-62031c828aea","lines":[{"lineId":"0cb8a83c-071d-46d9-9b0b-dd8e71e74a5c","productId":"4ebf26bb-2876-4cbb-b17a-4e2ca8bf2d39","pricingMode":"entered_at_sale","quantityThousandths":"1000","unitPriceCents":"1"}],"payments":[{"paymentId":"e628d3d5-8fd3-490a-a255-8efc2f3b7d3c","method":"cash","amountCents":"1"}]}}}
+
+500 !== 200
+
+    at createSale (file:///Users/siyazingcaqithi/Documents/remote-shop-control-system/scripts/sales-api.test.mjs:339:10)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async file:///Users/siyazingcaqithi/Documents/remote-shop-control-system/scripts/sales-api.test.mjs:2682:23 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 500,
+  expected: 200,
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.15.0
+BEGIN
+DROP TRIGGER
+DROP TRIGGER
+DROP TRIGGER
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DELETE 1
+DO
+COMMIT
+[ELIFECYCLE] Command failed with exit code 1.
+
+FAILED: supabase:test:sales-api (exit 1) after 120s
+Passed before failure: 8/48
+finished=2026-10-22T12:23:31Z
+command_exit=1

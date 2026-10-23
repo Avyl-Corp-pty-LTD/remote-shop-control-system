@@ -290,8 +290,11 @@ export type Database = {
           operation_id: string
           recorded_at: string
           repayment_id: string | null
+          sale_amendment_tender_id: string | null
           sale_payment_id: string | null
           sale_payment_method: string | null
+          sale_refund_payout_id: string | null
+          sale_refund_payout_method: string | null
           shop_id: string
           shop_session_id: string
         }
@@ -309,8 +312,11 @@ export type Database = {
           operation_id: string
           recorded_at?: string
           repayment_id?: string | null
+          sale_amendment_tender_id?: string | null
           sale_payment_id?: string | null
           sale_payment_method?: string | null
+          sale_refund_payout_id?: string | null
+          sale_refund_payout_method?: string | null
           shop_id: string
           shop_session_id: string
         }
@@ -328,12 +334,22 @@ export type Database = {
           operation_id?: string
           recorded_at?: string
           repayment_id?: string | null
+          sale_amendment_tender_id?: string | null
           sale_payment_id?: string | null
           sale_payment_method?: string | null
+          sale_refund_payout_id?: string | null
+          sale_refund_payout_method?: string | null
           shop_id?: string
           shop_session_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "cash_movements_amendment_tender_fkey"
+            columns: ["shop_id", "sale_amendment_tender_id"]
+            isOneToOne: false
+            referencedRelation: "sale_amendment_tenders"
+            referencedColumns: ["shop_id", "id"]
+          },
           {
             foreignKeyName: "cash_movements_repayment_fk"
             columns: ["shop_id", "repayment_id"]
@@ -1422,6 +1438,8 @@ export type Database = {
           actor_user_id: string
           conversion_line_id: string | null
           id: string
+          ledger_seq: number | null
+          ledger_seq_basis: string
           movement_type: string
           opening_line_id: string | null
           operation_id: string
@@ -1431,6 +1449,7 @@ export type Database = {
           receipt_line_id: string | null
           reconciliation_line_id: string | null
           recorded_at: string
+          sale_amendment_line_id: string | null
           sale_line_id: string | null
           shop_id: string
           shop_session_id: string
@@ -1441,6 +1460,8 @@ export type Database = {
           actor_user_id: string
           conversion_line_id?: string | null
           id?: string
+          ledger_seq?: number | null
+          ledger_seq_basis?: string
           movement_type: string
           opening_line_id?: string | null
           operation_id: string
@@ -1450,6 +1471,7 @@ export type Database = {
           receipt_line_id?: string | null
           reconciliation_line_id?: string | null
           recorded_at?: string
+          sale_amendment_line_id?: string | null
           sale_line_id?: string | null
           shop_id: string
           shop_session_id: string
@@ -1460,6 +1482,8 @@ export type Database = {
           actor_user_id?: string
           conversion_line_id?: string | null
           id?: string
+          ledger_seq?: number | null
+          ledger_seq_basis?: string
           movement_type?: string
           opening_line_id?: string | null
           operation_id?: string
@@ -1469,6 +1493,7 @@ export type Database = {
           receipt_line_id?: string | null
           reconciliation_line_id?: string | null
           recorded_at?: string
+          sale_amendment_line_id?: string | null
           sale_line_id?: string | null
           shop_id?: string
           shop_session_id?: string
@@ -1494,6 +1519,13 @@ export type Database = {
               "unit_code",
               "approved_delta",
             ]
+          },
+          {
+            foreignKeyName: "inventory_movements_amendment_source_fkey"
+            columns: ["shop_id", "sale_amendment_line_id"]
+            isOneToOne: false
+            referencedRelation: "sale_amendment_lines"
+            referencedColumns: ["shop_id", "id"]
           },
           {
             foreignKeyName: "inventory_movements_product_id_shop_id_product_kind_unit_c_fkey"
@@ -1539,13 +1571,6 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "receipt_lines"
             referencedColumns: ["shop_id", "id"]
-          },
-          {
-            foreignKeyName: "inventory_movements_shop_id_sale_line_id_fkey"
-            columns: ["shop_id", "sale_line_id"]
-            isOneToOne: false
-            referencedRelation: "sale_line_read_view"
-            referencedColumns: ["shop_id", "line_id"]
           },
           {
             foreignKeyName: "inventory_movements_shop_id_sale_line_id_fkey"
@@ -2707,6 +2732,383 @@ export type Database = {
           },
         ]
       }
+      sale_amendment_inventory_overlap_claims: {
+        Row: {
+          amendment_id: string
+          correction_line_id: string
+          count_id: string
+          creation_xid: unknown
+          decision_line_id: string
+          id: string
+          product_id: string
+          quantity: number
+          recorded_at: string
+          sale_id: string
+          shop_id: string
+        }
+        Insert: {
+          amendment_id: string
+          correction_line_id: string
+          count_id: string
+          creation_xid?: unknown
+          decision_line_id: string
+          id: string
+          product_id: string
+          quantity: number
+          recorded_at?: string
+          sale_id: string
+          shop_id: string
+        }
+        Update: {
+          amendment_id?: string
+          correction_line_id?: string
+          count_id?: string
+          creation_xid?: unknown
+          decision_line_id?: string
+          id?: string
+          product_id?: string
+          quantity?: number
+          recorded_at?: string
+          sale_id?: string
+          shop_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sale_amendment_inventory_claim_count_line_fkey"
+            columns: ["shop_id", "count_id", "product_id"]
+            isOneToOne: false
+            referencedRelation: "stock_count_lines"
+            referencedColumns: ["shop_id", "count_id", "product_id"]
+          },
+          {
+            foreignKeyName: "sale_amendment_inventory_claim_decision_fkey"
+            columns: ["shop_id", "decision_line_id"]
+            isOneToOne: false
+            referencedRelation: "stock_reconciliation_decision_lines"
+            referencedColumns: ["shop_id", "id"]
+          },
+          {
+            foreignKeyName: "sale_amendment_inventory_claim_event_fkey"
+            columns: ["shop_id", "amendment_id", "sale_id"]
+            isOneToOne: false
+            referencedRelation: "sale_amendments"
+            referencedColumns: ["shop_id", "id", "sale_id"]
+          },
+          {
+            foreignKeyName: "sale_amendment_inventory_claim_line_fkey"
+            columns: ["shop_id", "correction_line_id"]
+            isOneToOne: true
+            referencedRelation: "sale_amendment_lines"
+            referencedColumns: ["shop_id", "id"]
+          },
+        ]
+      }
+      sale_amendment_lines: {
+        Row: {
+          amendment_id: string
+          id: string
+          inventory_effect_state: string
+          line_number: number
+          line_role: string
+          line_total_cents: number
+          original_amendment_line_id: string | null
+          original_sale_line_id: string | null
+          overlap_count_id: string | null
+          pricing_mode: Database["public"]["Enums"]["pricing_mode"]
+          product_id: string
+          product_kind: Database["public"]["Enums"]["product_kind"]
+          product_name: string
+          product_price_id: string | null
+          quantity: number
+          return_disposition: string
+          sale_id: string
+          shop_id: string
+          unit_code: string
+          unit_price_cents: number
+        }
+        Insert: {
+          amendment_id: string
+          id: string
+          inventory_effect_state?: string
+          line_number: number
+          line_role: string
+          line_total_cents: number
+          original_amendment_line_id?: string | null
+          original_sale_line_id?: string | null
+          overlap_count_id?: string | null
+          pricing_mode: Database["public"]["Enums"]["pricing_mode"]
+          product_id: string
+          product_kind: Database["public"]["Enums"]["product_kind"]
+          product_name: string
+          product_price_id?: string | null
+          quantity: number
+          return_disposition?: string
+          sale_id: string
+          shop_id: string
+          unit_code: string
+          unit_price_cents: number
+        }
+        Update: {
+          amendment_id?: string
+          id?: string
+          inventory_effect_state?: string
+          line_number?: number
+          line_role?: string
+          line_total_cents?: number
+          original_amendment_line_id?: string | null
+          original_sale_line_id?: string | null
+          overlap_count_id?: string | null
+          pricing_mode?: Database["public"]["Enums"]["pricing_mode"]
+          product_id?: string
+          product_kind?: Database["public"]["Enums"]["product_kind"]
+          product_name?: string
+          product_price_id?: string | null
+          quantity?: number
+          return_disposition?: string
+          sale_id?: string
+          shop_id?: string
+          unit_code?: string
+          unit_price_cents?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sale_amendment_lines_event_fkey"
+            columns: ["shop_id", "amendment_id", "sale_id"]
+            isOneToOne: false
+            referencedRelation: "sale_amendments"
+            referencedColumns: ["shop_id", "id", "sale_id"]
+          },
+          {
+            foreignKeyName: "sale_amendment_lines_original_fkey"
+            columns: ["shop_id", "original_sale_line_id", "sale_id"]
+            isOneToOne: false
+            referencedRelation: "sale_lines"
+            referencedColumns: ["shop_id", "id", "sale_id"]
+          },
+          {
+            foreignKeyName: "sale_amendment_lines_overlap_count_fkey"
+            columns: ["shop_id", "overlap_count_id"]
+            isOneToOne: false
+            referencedRelation: "stock_counts"
+            referencedColumns: ["shop_id", "id"]
+          },
+          {
+            foreignKeyName: "sale_amendment_lines_price_provenance_fkey"
+            columns: [
+              "product_price_id",
+              "product_id",
+              "shop_id",
+              "unit_price_cents",
+            ]
+            isOneToOne: false
+            referencedRelation: "product_prices"
+            referencedColumns: ["id", "product_id", "shop_id", "price_cents"]
+          },
+          {
+            foreignKeyName: "sale_amendment_lines_prior_amendment_fkey"
+            columns: ["shop_id", "original_amendment_line_id", "sale_id"]
+            isOneToOne: false
+            referencedRelation: "sale_amendment_lines"
+            referencedColumns: ["shop_id", "id", "sale_id"]
+          },
+          {
+            foreignKeyName: "sale_amendment_lines_product_snapshot_fkey"
+            columns: [
+              "product_id",
+              "shop_id",
+              "product_kind",
+              "unit_code",
+              "pricing_mode",
+            ]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: [
+              "id",
+              "shop_id",
+              "kind",
+              "unit_code",
+              "pricing_mode",
+            ]
+          },
+          {
+            foreignKeyName: "sale_amendment_lines_unit_code_fkey"
+            columns: ["unit_code"]
+            isOneToOne: false
+            referencedRelation: "shop_catalogue_current"
+            referencedColumns: ["unit_code"]
+          },
+          {
+            foreignKeyName: "sale_amendment_lines_unit_code_fkey"
+            columns: ["unit_code"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      sale_amendment_tenders: {
+        Row: {
+          amendment_id: string
+          amount_cents: number
+          custody_state: string | null
+          direction: number
+          effect_type: string
+          id: string
+          sale_id: string
+          shop_id: string
+          tender_type: string
+        }
+        Insert: {
+          amendment_id: string
+          amount_cents: number
+          custody_state?: string | null
+          direction: number
+          effect_type: string
+          id: string
+          sale_id: string
+          shop_id: string
+          tender_type: string
+        }
+        Update: {
+          amendment_id?: string
+          amount_cents?: number
+          custody_state?: string | null
+          direction?: number
+          effect_type?: string
+          id?: string
+          sale_id?: string
+          shop_id?: string
+          tender_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sale_amendment_tenders_event_fkey"
+            columns: ["shop_id", "amendment_id", "sale_id"]
+            isOneToOne: false
+            referencedRelation: "sale_amendments"
+            referencedColumns: ["shop_id", "id", "sale_id"]
+          },
+        ]
+      }
+      sale_amendments: {
+        Row: {
+          actor_role: Database["public"]["Enums"]["shop_role"]
+          actor_user_id: string
+          amendment_kind: string
+          creation_xid: unknown
+          event_session_id: string
+          id: string
+          operation_id: string
+          original_sale_actor_user_id: string
+          original_sale_operation_id: string
+          original_sale_session_id: string
+          recorded_at: string
+          sale_id: string
+          seq: number
+          shop_id: string
+          stock_effect_ack: string
+        }
+        Insert: {
+          actor_role: Database["public"]["Enums"]["shop_role"]
+          actor_user_id: string
+          amendment_kind: string
+          creation_xid?: unknown
+          event_session_id: string
+          id: string
+          operation_id: string
+          original_sale_actor_user_id: string
+          original_sale_operation_id: string
+          original_sale_session_id: string
+          recorded_at?: string
+          sale_id: string
+          seq: number
+          shop_id: string
+          stock_effect_ack?: string
+        }
+        Update: {
+          actor_role?: Database["public"]["Enums"]["shop_role"]
+          actor_user_id?: string
+          amendment_kind?: string
+          creation_xid?: unknown
+          event_session_id?: string
+          id?: string
+          operation_id?: string
+          original_sale_actor_user_id?: string
+          original_sale_operation_id?: string
+          original_sale_session_id?: string
+          recorded_at?: string
+          sale_id?: string
+          seq?: number
+          shop_id?: string
+          stock_effect_ack?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sale_amendments_event_session_fkey"
+            columns: ["event_session_id", "shop_id"]
+            isOneToOne: false
+            referencedRelation: "shop_sessions"
+            referencedColumns: ["id", "shop_id"]
+          },
+          {
+            foreignKeyName: "sale_amendments_operation_fkey"
+            columns: [
+              "shop_id",
+              "operation_id",
+              "event_session_id",
+              "actor_user_id",
+              "actor_role",
+            ]
+            isOneToOne: false
+            referencedRelation: "operations"
+            referencedColumns: [
+              "shop_id",
+              "operation_id",
+              "shop_session_id",
+              "actor_user_id",
+              "actor_role",
+            ]
+          },
+          {
+            foreignKeyName: "sale_amendments_original_sale_fkey"
+            columns: [
+              "shop_id",
+              "sale_id",
+              "original_sale_operation_id",
+              "original_sale_session_id",
+              "original_sale_actor_user_id",
+            ]
+            isOneToOne: false
+            referencedRelation: "sale_read_view"
+            referencedColumns: [
+              "shop_id",
+              "sale_id",
+              "operation_id",
+              "shop_session_id",
+              "actor_user_id",
+            ]
+          },
+          {
+            foreignKeyName: "sale_amendments_original_sale_fkey"
+            columns: [
+              "shop_id",
+              "sale_id",
+              "original_sale_operation_id",
+              "original_sale_session_id",
+              "original_sale_actor_user_id",
+            ]
+            isOneToOne: false
+            referencedRelation: "sales"
+            referencedColumns: [
+              "shop_id",
+              "id",
+              "operation_id",
+              "shop_session_id",
+              "actor_user_id",
+            ]
+          },
+        ]
+      }
       sale_lines: {
         Row: {
           id: string
@@ -3724,6 +4126,8 @@ export type Database = {
           closing_to_state: Database["public"]["Enums"]["shop_session_state"]
           device_id: string
           id: string
+          inventory_ledger_watermark: number | null
+          inventory_watermark_basis: string
           local_unsynced_physical_count: number | null
           operation_id: string
           recorded_at: string
@@ -3742,6 +4146,8 @@ export type Database = {
           closing_to_state?: Database["public"]["Enums"]["shop_session_state"]
           device_id: string
           id: string
+          inventory_ledger_watermark?: number | null
+          inventory_watermark_basis?: string
           local_unsynced_physical_count?: number | null
           operation_id: string
           recorded_at?: string
@@ -3760,6 +4166,8 @@ export type Database = {
           closing_to_state?: Database["public"]["Enums"]["shop_session_state"]
           device_id?: string
           id?: string
+          inventory_ledger_watermark?: number | null
+          inventory_watermark_basis?: string
           local_unsynced_physical_count?: number | null
           operation_id?: string
           recorded_at?: string
@@ -4662,13 +5070,6 @@ export type Database = {
             foreignKeyName: "inventory_movements_shop_id_sale_line_id_fkey"
             columns: ["shop_id", "sale_line_id"]
             isOneToOne: false
-            referencedRelation: "sale_line_read_view"
-            referencedColumns: ["shop_id", "line_id"]
-          },
-          {
-            foreignKeyName: "inventory_movements_shop_id_sale_line_id_fkey"
-            columns: ["shop_id", "sale_line_id"]
-            isOneToOne: false
             referencedRelation: "sale_lines"
             referencedColumns: ["shop_id", "id"]
           },
@@ -4858,85 +5259,7 @@ export type Database = {
           unit_code: string | null
           unit_price_cents: string | null
         }
-        Insert: {
-          line_id?: string | null
-          line_number?: number | null
-          line_total_cents?: never
-          pricing_mode?: Database["public"]["Enums"]["pricing_mode"] | null
-          product_id?: string | null
-          product_kind?: Database["public"]["Enums"]["product_kind"] | null
-          product_name?: string | null
-          product_price_id?: string | null
-          quantity_thousandths?: never
-          sale_id?: string | null
-          shop_id?: string | null
-          unit_code?: string | null
-          unit_price_cents?: never
-        }
-        Update: {
-          line_id?: string | null
-          line_number?: number | null
-          line_total_cents?: never
-          pricing_mode?: Database["public"]["Enums"]["pricing_mode"] | null
-          product_id?: string | null
-          product_kind?: Database["public"]["Enums"]["product_kind"] | null
-          product_name?: string | null
-          product_price_id?: string | null
-          quantity_thousandths?: never
-          sale_id?: string | null
-          shop_id?: string | null
-          unit_code?: string | null
-          unit_price_cents?: never
-        }
-        Relationships: [
-          {
-            foreignKeyName: "sale_lines_product_snapshot_fkey"
-            columns: [
-              "product_id",
-              "shop_id",
-              "product_kind",
-              "unit_code",
-              "pricing_mode",
-            ]
-            isOneToOne: false
-            referencedRelation: "products"
-            referencedColumns: [
-              "id",
-              "shop_id",
-              "kind",
-              "unit_code",
-              "pricing_mode",
-            ]
-          },
-          {
-            foreignKeyName: "sale_lines_sale_fkey"
-            columns: ["shop_id", "sale_id"]
-            isOneToOne: false
-            referencedRelation: "sale_read_view"
-            referencedColumns: ["shop_id", "sale_id"]
-          },
-          {
-            foreignKeyName: "sale_lines_sale_fkey"
-            columns: ["shop_id", "sale_id"]
-            isOneToOne: false
-            referencedRelation: "sales"
-            referencedColumns: ["shop_id", "id"]
-          },
-          {
-            foreignKeyName: "sale_lines_unit_code_fkey"
-            columns: ["unit_code"]
-            isOneToOne: false
-            referencedRelation: "shop_catalogue_current"
-            referencedColumns: ["unit_code"]
-          },
-          {
-            foreignKeyName: "sale_lines_unit_code_fkey"
-            columns: ["unit_code"]
-            isOneToOne: false
-            referencedRelation: "units"
-            referencedColumns: ["code"]
-          },
-        ]
+        Relationships: []
       }
       sale_payment_view: {
         Row: {
@@ -5302,6 +5625,20 @@ export type Database = {
         }
         Returns: Json
       }
+      correct_sale: { Args: { p_envelope: Json }; Returns: Json }
+      create_evidence_upload_intent: {
+        Args: {
+          p_kind_code: string
+          p_request_id: string
+          p_subject_id: string
+        }
+        Returns: {
+          evidence_id: string
+          expires_at: string
+          object_path: string
+          state: string
+        }[]
+      }
       create_product: {
         Args: {
           p_kind: Database["public"]["Enums"]["product_kind"]
@@ -5357,7 +5694,55 @@ export type Database = {
         Args: { p_capability_version: string; p_enabled_by: string }
         Returns: Json
       }
+      evidence_cleanup_candidates: {
+        Args: { p_limit?: number }
+        Returns: {
+          bucket_id: string
+          object_path: string
+          reason_code: string
+        }[]
+      }
+      evidence_finalize_context: {
+        Args: { p_evidence_id: string; p_verified_user_id: string }
+        Returns: {
+          bucket_id: string
+          declared_content_type: string
+          object_etag: string
+          object_id: string
+          object_owner: string
+          object_owner_id: string
+          object_path: string
+          object_present: boolean
+          object_size: number
+          object_version: string
+          status: string
+        }[]
+      }
+      evidence_retrieval_handle: {
+        Args: { p_evidence_id: string }
+        Returns: {
+          bucket_id: string
+          object_path: string
+        }[]
+      }
       expense_record: { Args: { p_envelope: Json }; Returns: Json }
+      finalize_evidence: {
+        Args: {
+          p_declared_content_type: string
+          p_detected_content_type: string
+          p_evidence_id: string
+          p_finalizer_version: string
+          p_sha256: string
+          p_size: number
+          p_storage_etag: string
+          p_storage_object_id: string
+          p_storage_owner: string
+          p_storage_owner_id: string
+          p_storage_version: string
+          p_verified_user_id: string
+        }
+        Returns: Json
+      }
       get_cash_count_context: {
         Args: { p_session_id: string; p_shop_id: string }
         Returns: Json
@@ -5478,11 +5863,36 @@ export type Database = {
         Args: { p_cursor?: Json; p_limit?: number; p_shop_id: string }
         Returns: Json
       }
+      owner_activity_feed_v2: {
+        Args: {
+          p_cursor?: Json | null
+          p_event_class?: string | null
+          p_from?: string | null
+          p_limit?: number
+          p_session_id?: string | null
+          p_shop_id: string
+          p_to?: string | null
+        }
+        Returns: Json
+      }
+      owner_local_recovery_claims_page: {
+        Args: { p_cursor?: Json; p_limit?: number; p_shop_id: string }
+        Returns: Json
+      }
+      owner_resolution_subject: {
+        Args: { p_shop_id: string; p_subject_id: string; p_subject_kind: string }
+        Returns: Json
+      }
       owner_attention_page: {
         Args: { p_cursor?: Json; p_limit?: number; p_shop_id: string }
         Returns: Json
       }
+      owner_attention_quality_totals: { Args: { p_shop_id: string }; Returns: Json }
       owner_cash_summary: { Args: { p_shop_id: string }; Returns: Json }
+      owner_cash_summary_sprint12: {
+        Args: { p_shop_id: string }
+        Returns: Json
+      }
       owner_cash_variance_subject: {
         Args: { p_cash_count_id: string; p_shop_id: string }
         Returns: Json
@@ -5498,7 +5908,37 @@ export type Database = {
         Args: { p_shop_id: string; p_window?: string }
         Returns: Json
       }
+      owner_sales_summary_sprint12: {
+        Args: { p_shop_id: string; p_window?: string }
+        Returns: Json
+      }
       owner_session_windows: { Args: { p_shop_id: string }; Returns: Json }
+      owner_report_sales_v1: {
+        Args: { p_anchor_date?: string | null; p_period: string; p_shop_id: string }
+        Returns: Json
+      }
+      owner_report_refund_settlement_v1: {
+        Args: { p_anchor_date?: string | null; p_period: string; p_shop_id: string }
+        Returns: Json
+      }
+      owner_report_cash_v1: {
+        Args: { p_anchor_date?: string | null; p_period: string; p_shop_id: string }
+        Returns: Json
+      }
+      owner_report_procurement_v1: {
+        Args: { p_anchor_date?: string | null; p_period: string; p_shop_id: string }
+        Returns: Json
+      }
+      owner_report_credit_v1: {
+        Args: { p_anchor_date?: string | null; p_period: string; p_shop_id: string }
+        Returns: Json
+      }
+      owner_report_stock_v1: {
+        Args: { p_anchor_date?: string | null; p_period: string; p_shop_id: string }
+        Returns: Json
+      }
+      owner_sale_detail_v1: { Args: { p_sale_id: string; p_shop_id: string }; Returns: Json }
+      owner_sale_detail_v2: { Args: { p_sale_id: string; p_shop_id: string }; Returns: Json }
       owner_stock_summary: { Args: { p_shop_id: string }; Returns: Json }
       purchase_receive: { Args: { p_envelope: Json }; Returns: Json }
       purchase_record: { Args: { p_envelope: Json }; Returns: Json }
@@ -5524,6 +5964,8 @@ export type Database = {
         }
         Returns: Json
       }
+      recovery_claim_submit: { Args: { p_envelope: Json }; Returns: Json }
+      refund_execution_tasks: { Args: { p_shop_id: string }; Returns: Json }
       register_customer: {
         Args: {
           p_customer_id: string
@@ -5633,6 +6075,22 @@ export type Database = {
         }
         Returns: Json
       }
+      resolution_acknowledge: { Args: { p_envelope: Json }; Returns: Json }
+      resolution_verify: { Args: { p_envelope: Json }; Returns: Json }
+      resolution_withdraw: { Args: { p_envelope: Json }; Returns: Json }
+      review_evidence: {
+        Args: {
+          p_decision: string
+          p_evidence_id: string
+          p_reason_code: string
+        }
+        Returns: {
+          decision: string
+          evidence_id: string
+          recorded_at: string
+          review_seq: number
+        }[]
+      }
       revise_customer: {
         Args: {
           p_customer_id: string
@@ -5645,6 +6103,37 @@ export type Database = {
         }
         Returns: Json
       }
+      revoke_evidence: {
+        Args: { p_evidence_id: string; p_reason_code: string }
+        Returns: {
+          evidence_id: string
+          state: string
+          transition_seq: number
+        }[]
+      }
+      sale_effective_line_rows: {
+        Args: never
+        Returns: {
+          line_id: string
+          line_number: number
+          line_total_cents: string
+          pricing_mode: Database["public"]["Enums"]["pricing_mode"]
+          product_id: string
+          product_kind: Database["public"]["Enums"]["product_kind"]
+          product_name: string
+          product_price_id: string
+          quantity_thousandths: string
+          sale_id: string
+          shop_id: string
+          unit_code: string
+          unit_price_cents: string
+        }[]
+      }
+      sale_refund_attempt_report: { Args: { p_envelope: Json }; Returns: Json }
+      sale_refund_attempt_start: { Args: { p_envelope: Json }; Returns: Json }
+      sale_refund_authorize: { Args: { p_envelope: Json }; Returns: Json }
+      sale_refund_cancel: { Args: { p_envelope: Json }; Returns: Json }
+      sale_refund_finalize: { Args: { p_envelope: Json }; Returns: Json }
       search_worker_credit_customers: {
         Args: { p_search: string; p_shop_id: string }
         Returns: {
@@ -5787,6 +6276,10 @@ export type Database = {
           p_relevant_session_ids?: string[]
           p_shop_id: string
         }
+        Returns: Json
+      }
+      worker_resolution_observations: {
+        Args: { p_device_id: string; p_operation_ids: string[]; p_shop_id: string }
         Returns: Json
       }
     }

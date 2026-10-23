@@ -37,23 +37,31 @@ create function pg_temp.act(actor uuid) returns void language sql as $$
  select set_config('request.jwt.claim.sub',actor::text,true);
  select set_config('request.jwt.claims',jsonb_build_object('sub',actor,'role','authenticated','aud','authenticated')::text,true);
 $$;
+revoke all on function pg_temp.act(uuid) from public;
+grant execute on function pg_temp.act(uuid) to authenticated;
 create function pg_temp.cash_env(op uuid, seq bigint, payload jsonb) returns jsonb language sql stable as $$
  select jsonb_build_object('envelopeVersion',1,'operationId',op,'operationType','cash.count','payloadVersion',2,
   'shopId','27100000-0000-4000-8000-000000000001','actorId','27000000-0000-4000-8000-000000000002',
   'deviceId','27300000-0000-4000-8000-000000000001','localSequence',seq,'shopSessionId','27400000-0000-4000-8000-000000000001',
   'clientCreatedAt','2026-10-13T10:00:00+02:00','timezone','Africa/Johannesburg','dependencyIds','[]'::jsonb,'payload',payload)
 $$;
+revoke all on function pg_temp.cash_env(uuid,bigint,jsonb) from public;
+grant execute on function pg_temp.cash_env(uuid,bigint,jsonb) to authenticated;
 create function pg_temp.cash_env_at(op uuid, seq bigint, target_shop uuid, target_session uuid, actor uuid, target_device uuid, payload jsonb) returns jsonb language sql stable as $$
  select jsonb_build_object('envelopeVersion',1,'operationId',op,'operationType','cash.count','payloadVersion',2,
   'shopId',target_shop,'actorId',actor,'deviceId',target_device,'localSequence',seq,'shopSessionId',target_session,
   'clientCreatedAt','2026-10-13T10:00:00+02:00','timezone','Africa/Johannesburg','dependencyIds','[]'::jsonb,'payload',payload)
 $$;
+revoke all on function pg_temp.cash_env_at(uuid,bigint,uuid,uuid,uuid,uuid,jsonb) from public;
+grant execute on function pg_temp.cash_env_at(uuid,bigint,uuid,uuid,uuid,uuid,jsonb) to authenticated;
 create function pg_temp.sale_env(op uuid, seq bigint) returns jsonb language sql stable as $$
  select jsonb_build_object('envelopeVersion',1,'operationId',op,'operationType','sale.create','payloadVersion',2,
   'shopId','27100000-0000-4000-8000-000000000001','actorId','27000000-0000-4000-8000-000000000002',
   'deviceId','27300000-0000-4000-8000-000000000001','localSequence',seq,'shopSessionId','27400000-0000-4000-8000-000000000001',
   'clientCreatedAt','2026-10-13T10:00:00+02:00','timezone','Africa/Johannesburg','dependencyIds','[]'::jsonb,'payload','{}'::jsonb)
 $$;
+revoke all on function pg_temp.sale_env(uuid,bigint) from public;
+grant execute on function pg_temp.sale_env(uuid,bigint) to authenticated;
 
 set local role authenticated;
 select pg_temp.act('27000000-0000-4000-8000-000000000001');

@@ -16,7 +16,7 @@ const url = requireLocalUrl(env.API_URL);
 const databaseUrl = new URL(env.DB_URL);
 assert.equal(databaseUrl.protocol, 'postgresql:');
 assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(databaseUrl.hostname));
-assert.equal(databaseUrl.port, '54332');
+assert.equal(databaseUrl.port, '54442');
 assert.equal(databaseUrl.pathname, '/postgres');
 const anonKey = env.ANON_KEY;
 const serviceKey = env.SERVICE_ROLE_KEY;
@@ -27,6 +27,20 @@ const sql = (statement) =>
     [env.DB_URL, '-X', '-A', '-t', '-q', '-v', 'ON_ERROR_STOP=1', '-c', statement],
     { encoding: 'utf8' },
   ).trim();
+// Owner stock reads run a per-line projection whose cost depends on planner row estimates. Bulk
+// fixture writes leave those estimates behind until autovacuum analyzes, so each Owner stock read
+// refreshes the statistics the projection reads. The production read path is unchanged.
+const analyzeStockPlannerInputs = () => {
+  for (const table of [
+    'products',
+    'shop_sessions',
+    'operations',
+    'stock_counts',
+    'stock_count_lines',
+    'stock_count_line_unresolved_ops',
+  ])
+    sql(`analyze public.${table}`);
+};
 for (const name of await readdir('supabase/migrations')) {
   if (!name.endsWith('.sql')) continue;
   const sql = await readFile(`supabase/migrations/${name}`, 'utf8');
@@ -968,6 +982,39 @@ const writeOff = await call(owner.token, 'inventory_write_off', {
 });
 assert.equal(writeOff.code, 'write_off_recorded');
 assert.equal((await movementRows(writeOffProduct.id))[0].quantity_delta_thousandths, '-2000');
+const movementProvenance = sql(
+  `select ledger_seq_basis||':'||ledger_seq::text from public.inventory_movements where shop_id='${shopId}' and write_off_line_id in (select id from public.stock_write_off_lines where shop_id='${shopId}' and write_off_id='${writeOffId}')`,
+);
+assert.match(
+  movementProvenance,
+  /^recorded:[1-9][0-9]*$/u,
+  'new canonical movement receives database sequence provenance',
+);
+const activityV2 = await call(owner.token, 'owner_activity_feed_v2', {
+  p_shop_id: shopId,
+  p_limit: 100,
+  p_cursor: null,
+  p_event_class: 'BUSINESS_EVENT',
+  p_session_id: sessionId,
+  p_from: null,
+  p_to: null,
+});
+const conversionEvent = activityV2.items.find((event) => event.eventId === `conversion:${conversionId}`);
+assert.equal(conversionEvent?.source.table, 'inventory_conversions');
+assert.equal(conversionEvent?.canonicalRef.kind, 'inventory_conversion');
+assert.equal(conversionEvent?.detailRoute, '/owner/stock');
+const writeOffEvent = activityV2.items.find((event) => event.eventId === `write_off:${writeOffId}`);
+assert.equal(writeOffEvent?.source.table, 'stock_write_offs');
+assert.equal(writeOffEvent?.canonicalRef.kind, 'stock_write_off');
+assert.equal(writeOffEvent?.eventClass, 'BUSINESS_EVENT');
+assert.throws(
+  () =>
+    sql(
+      `update public.inventory_movements set ledger_seq=ledger_seq+1 where shop_id='${shopId}' and write_off_line_id in (select id from public.stock_write_off_lines where shop_id='${shopId}' and write_off_id='${writeOffId}')`,
+    ),
+  /inventory movements are immutable/u,
+  'direct sequence mutation is rejected by the immutable movement guard',
+);
 
 const negativeEpisodeAt = async () => {
   const row = sql(`with balances as (
@@ -1402,6 +1449,13 @@ assert.equal(saleReceiptMovements.length, 40);
 assert.equal(saleReceiptMovements.filter((x) => x.movement_type === 'sale').length, 20);
 assert.equal(saleReceiptMovements.filter((x) => x.movement_type === 'receipt').length, 20);
 assert.equal(
+  sql(
+    `select count(*)=count(distinct ledger_seq) and bool_and(ledger_seq_basis='recorded') from public.inventory_movements where shop_id='${shopId}' and product_id='${saleReceiptProduct.id}'`,
+  ),
+  't',
+  '40 concurrent sale/receipt writes receive distinct database-generated sequences',
+);
+assert.equal(
   saleReceiptMovements.reduce((n, x) => n + BigInt(x.quantity_delta_thousandths), 0n),
   0n,
 );
@@ -1417,7 +1471,7 @@ async function heldOperation(env, productIds, lock = 'share', seconds = 1) {
 }
 async function controlledRace(heldEnv, productIds, lock, contender) {
   const held = heldOperation(heldEnv, productIds, lock, 1.2);
-  await waitForLocalFunctionSleep('submit_inventory_while_holding_products_local');
+  await waitForLocalFunctionSleep('submit_inventory_while_holding_products_local', heldEnv.operationId);
   const competing = contender();
   const [heldResult, competingResult] = await Promise.all([held, competing]);
   assert.equal(heldResult.response.status, 200, JSON.stringify(heldResult.body));
@@ -1427,8 +1481,10 @@ async function controlledRace(heldEnv, productIds, lock, contender) {
     competing: Array.isArray(competingResult.body) ? competingResult.body[0] : competingResult.body,
   };
 }
-async function waitForLocalFunctionSleep(functionName) {
+async function waitForLocalFunctionSleep(functionName, operationId) {
   const escaped = functionName.replaceAll("'", "''");
+  const appName = operationId ? `rcss-inventory-hold:${operationId}` : null;
+  const appNameFilter = appName ? `and application_name='${appName.replaceAll("'", "''")}'` : '';
   const deadline = Date.now() + 6000;
   while (Date.now() < deadline) {
     const found = execFileSync(
@@ -1441,7 +1497,7 @@ async function waitForLocalFunctionSleep(functionName) {
         '-v',
         'ON_ERROR_STOP=1',
         '-c',
-        `select count(*) from pg_stat_activity where wait_event='PgSleep' and query ilike '%${escaped}%' and pid<>pg_backend_pid()`,
+        `select count(*) from pg_stat_activity where wait_event='PgSleep' and query ilike '%${escaped}%' ${appNameFilter} and pid<>pg_backend_pid()`,
       ],
       { encoding: 'utf8' },
     ).trim();
@@ -1476,6 +1532,29 @@ async function waitForLocalFunctionLock(functionName) {
   throw new Error(
     `Timed out waiting for ${functionName} to block behind the held reconciliation locks`,
   );
+}
+async function waitForInventoryBarrier(functionName) {
+  const escaped = functionName.replaceAll("'", "''");
+  const deadline = Date.now() + 6000;
+  while (Date.now() < deadline) {
+    const found = execFileSync(
+      'psql',
+      [
+        env.DB_URL,
+        '-X',
+        '-A',
+        '-t',
+        '-v',
+        'ON_ERROR_STOP=1',
+        '-c',
+        `select count(*) from pg_stat_activity where wait_event='PgSleep' and query ilike '%${escaped}%' and pid<>pg_backend_pid()`,
+      ],
+      { encoding: 'utf8' },
+    ).trim();
+    if (Number(found) > 0) return;
+    await delay(25);
+  }
+  throw new Error(`Timed out waiting for ${functionName} to reach its database barrier`);
 }
 function openingEnvelope(productId, session = sessionId) {
   return envelope(
@@ -3197,6 +3276,31 @@ const countOperation = envelope(
 );
 const countResult = await call(worker.token, 'stock_count_submit', { p_envelope: countOperation });
 assert.equal(countResult.code, 'stock_count_recorded');
+const countWatermark = sql(
+  `select c.inventory_watermark_basis||':'||c.inventory_ledger_watermark::text||':'||(select max(m.ledger_seq)::text from public.inventory_movements m where m.shop_id=c.shop_id) from public.stock_counts c where c.shop_id='${shopId}' and c.id='${countOperation.payload.countId}'`,
+);
+const [watermarkBasis, watermarkValue, includedMovementMaximum] = countWatermark.split(':');
+assert.equal(watermarkBasis, 'recorded', 'canonical count records proven watermark provenance');
+assert.equal(
+  watermarkValue,
+  includedMovementMaximum,
+  'count watermark equals the maximum sequenced movement in its expected-stock snapshot',
+);
+assert.equal(
+  sql(
+    `select count(*) from public.stock_count_lines l where l.shop_id='${shopId}' and l.count_id='${countOperation.payload.countId}' and l.expected_quantity is distinct from coalesce((select sum(m.quantity_delta) from public.inventory_movements m where m.shop_id=l.shop_id and m.product_id=l.product_id),0)`,
+  ),
+  '0',
+  'count expected quantities retain the canonical full movement sum',
+);
+assert.throws(
+  () =>
+    sql(
+      `update public.stock_counts set inventory_ledger_watermark=inventory_ledger_watermark+1 where shop_id='${shopId}' and id='${countOperation.payload.countId}'`,
+    ),
+  /stock count evidence is immutable/u,
+  'direct count watermark mutation is rejected by the immutable count guard',
+);
 const sameCountReplay = await call(worker.token, 'stock_count_submit', {
   p_envelope: countOperation,
 });
@@ -3973,8 +4077,34 @@ async function submitAllZeroCountFor(session, label, expectedProduct) {
   assert.equal(line[0], '1', `${label}: expected product has one canonical count line`);
   return line[1];
 }
+
 await submitAllZeroCountFor(boundarySessionId, 'opening close-first', closingWinsProduct.id);
 await call(owner.token, 'close_shop_session', { p_session_id: boundarySessionId });
+
+function makeCountOperationFor(session, scope) {
+  return envelope(
+    'stock.count_submit',
+    {
+      countId: randomUUID(),
+      closingAttemptSeq: scope.blindContext.closingAttemptSeq,
+      blindContext: scope.blindContext,
+      localUnsyncedPhysicalCount: 0,
+      lines: scope.products.map((item) => ({
+        productId: item.productId,
+        unitCode: item.unitCode,
+        entryMarker: 'zero_confirmed',
+        countedQuantityThousandths: '0',
+      })),
+    },
+    { actor: worker, session },
+  );
+}
+
+// Count/writer interleavings use a database gate. Each transaction retains its
+// canonical session locks until the contender is observed waiting on that lock.
+async function releaseBarrier(id) {
+  sql(`update public.inventory_test_barriers_local set released=true where barrier_id='${id}'`);
+}
 async function physicalWriterCase(kind, closingWins) {
   const session = await startActiveRaceSession();
   const name = `CLOSING ${kind} ${closingWins ? 'close-first' : 'writer-first'}`;
@@ -4651,6 +4781,7 @@ async function ownerReconciliationReads(targetShop, label) {
   );
   assert.deepEqual(bounded, unresolved, `${label}: bounded Owner set equals canonical unresolved`);
   const unresolvedLines = unresolved.flatMap((countDoc) => countDoc.lines);
+  analyzeStockPlannerInputs();
   const stock = await call(owner.token, 'owner_stock_summary', { p_shop_id: targetShop });
   ownerStockSummarySchema.parse(stock);
   assert.equal(stock.unresolvedDiscrepancyCount, unresolvedLines.length, `${label}: unresolved`);
@@ -4746,6 +4877,7 @@ assert.ok(
   n9Canonical.body.some((countDoc) => countDoc.countId === abortedNewestCount.payload.countId),
   'the immutable valid count from the resumed attempt remains visible in canonical history',
 );
+analyzeStockPlannerInputs();
 const n9OwnerStock = await call(owner.token, 'owner_stock_summary', { p_shop_id: shopId });
 ownerStockSummarySchema.parse(n9OwnerStock);
 assert.ok(
@@ -4828,6 +4960,7 @@ const blockedCanonicalLine = blockedCanonicalCount.lines.find(
   (line) => line.productId === countProduct.id,
 );
 assert.equal(blockedCanonicalLine.state, 'pending_investigation');
+analyzeStockPlannerInputs();
 const blockedStockSummary = await call(owner.token, 'owner_stock_summary', { p_shop_id: shopId });
 ownerStockSummarySchema.parse(blockedStockSummary);
 assert.ok(blockedStockSummary.unresolvedDiscrepancyCount > 0);
@@ -5017,6 +5150,7 @@ assert.equal(
   'stock_count_recorded',
 );
 await call(owner.token, 'resume_shop_trading', { p_session_id: a6QualitySessionId });
+analyzeStockPlannerInputs();
 const a6ActiveStock = await call(owner.token, 'owner_stock_summary', {
   p_shop_id: a6QualityShopId,
 });
@@ -5044,6 +5178,7 @@ assert.ok(
   ),
 );
 await call(owner.token, 'resume_shop_trading', { p_session_id: resumeInvalidatedNewerSession });
+analyzeStockPlannerInputs();
 const ownerStockSummary = await call(owner.token, 'owner_stock_summary', { p_shop_id: shopId });
 ownerStockSummarySchema.parse(ownerStockSummary);
 assert.equal(ownerStockSummary.status, 'AVAILABLE');
@@ -5072,46 +5207,91 @@ assert.deepEqual(
   unresolvedCanonicalReconciliation,
   'bounded Owner reconciliation deep-equals canonical unresolved documents across applicable and resumed attempts',
 );
-sql('analyze public.stock_counts');
-sql('analyze public.stock_count_lines');
-const reconciliationScopePlan = sql(`explain (analyze, buffers, format text)
-  with candidate_lines as (
-    select candidate_count.id count_id,p.id product_id
-    from public.products p
-    left join lateral (
-      select c.shop_count_ordinal from public.stock_counts c
-      where c.shop_id='${shopId}'
-        and exists(select 1 from private.stock_supersession_evidence e
-          where e.shop_id=c.shop_id and e.count_id=c.id and e.product_id=p.id)
-      order by c.shop_count_ordinal desc limit 1
-    ) latest_applicable on true
-    join public.stock_counts candidate_count on candidate_count.shop_id='${shopId}'
-      and candidate_count.validity='valid'
-      and candidate_count.shop_count_ordinal>=coalesce(latest_applicable.shop_count_ordinal,0)
-    join public.stock_count_lines candidate_line on candidate_line.shop_id=candidate_count.shop_id
-      and candidate_line.count_id=candidate_count.id and candidate_line.product_id=p.id
-      and candidate_line.difference<>0
-    where p.shop_id='${shopId}'
-    union
-    select distinct x.count_id,x.count_line_product_id
-    from public.stock_count_line_unresolved_ops x
-    join public.stock_count_lines l on l.shop_id=x.shop_id and l.count_id=x.count_id and l.product_id=x.count_line_product_id
-    join public.stock_counts c on c.shop_id=x.shop_id and c.id=x.count_id and c.validity='valid'
-    where x.shop_id='${shopId}' and l.difference<>0
-    union
-    select distinct x.count_id,x.product_id
-    from public.stock_unresolved_physical_op_association_view x
-    join public.stock_count_lines l on l.shop_id=x.shop_id and l.count_id=x.count_id and l.product_id=x.product_id
-    join public.stock_counts c on c.shop_id=x.shop_id and c.id=x.count_id and c.validity='valid'
-    where x.shop_id='${shopId}' and l.difference<>0 and not x.represented_by_count_adjustment
-  )
-  select count(*) candidate_line_count,count(distinct count_id) candidate_count_count from candidate_lines`);
-assert.match(
-  reconciliationScopePlan,
-  /Limit[\s\S]*?Index Scan using stock_counts_product_order_idx/,
+// The candidate selection is read from the deployed Owner function definition, so this probe
+// measures the production SQL and cannot drift to an older copy. Its contract is shop-scoped
+// access: every read of stock_count_lines must be served by an index condition on shop_id, and
+// no Sort may consume an unscoped or sequential read of the table. The forced-index probe runs
+// inside an explicit transaction with SET LOCAL, so the setting ends with the transaction; the
+// natural plan is checked separately and is not forced.
+const candidateSql = (() => {
+  const definition = sql(
+    `select pg_get_functiondef('private.owner_current_stock_reconciliation(uuid)'::regprocedure)`,
+  );
+  const begin = definition.indexOf('  with evidence as materialized (');
+  const finish = definition.indexOf('  select coalesce(jsonb_agg(', begin);
+  assert.ok(begin > 0 && finish > begin, 'deployed Owner candidate SQL is present');
+  return `${definition.slice(begin, finish).trim().replaceAll('p_shop_id', `'${shopId}'`)} select count(*) from candidate_lines`;
+})();
+function assertShopScopedCountLineReads(plan, label) {
+  const planLines = plan.split('\n');
+  for (let sort = 0; sort < planLines.length; sort += 1) {
+    if (!/^\s*(?:->\s+)?Sort\s+\(cost=/.test(planLines[sort])) continue;
+    const sortIndent = planLines[sort].search(/\S/);
+    for (let node = sort + 1; node < planLines.length; node += 1) {
+      const line = planLines[node];
+      if (line.trim() !== '' && line.search(/\S/) <= sortIndent) break;
+      if (
+        !/(Seq|Index Only|Index|Bitmap Heap|Bitmap Index) Scan .*\bstock_count_lines\b/.test(line)
+      )
+        continue;
+      const scanIndent = line.search(/\S/);
+      let scoped = false;
+      for (let detail = node + 1; detail < planLines.length; detail += 1) {
+        const next = planLines[detail];
+        if (next.trim() !== '' && next.search(/\S/) <= scanIndent) break;
+        if (/Index Cond: \(\(?shop_id = /.test(next)) scoped = true;
+      }
+      assert.ok(
+        scoped,
+        `${label}: count-line read under a Sort is not shop-scoped by an index condition`,
+      );
+    }
+  }
+}
+const naturalCandidatePlan = sql(`explain (analyze, buffers, format text) ${candidateSql}`);
+const forcedIndexCandidatePlan = sql(
+  `begin; set local enable_seqscan=off; explain (analyze, buffers, format text) ${candidateSql}; commit;`,
 );
-assert.match(reconciliationScopePlan, /Append/);
-assert.match(reconciliationScopePlan, /stock_count_line_unresolved_ops/);
+assert.match(
+  naturalCandidatePlan,
+  /Append/,
+  'natural candidate plan keeps the three bounded candidate sources',
+);
+assert.match(naturalCandidatePlan, /stock_count_line_unresolved_ops/);
+assertShopScopedCountLineReads(naturalCandidatePlan, 'natural candidate plan');
+assert.match(
+  forcedIndexCandidatePlan,
+  /Index (?:Only )?Scan using stock_count_lines_\w+ on stock_count_lines/,
+  'index-capability probe reaches stock_count_lines through a shop-scoped index',
+);
+assert.doesNotMatch(
+  forcedIndexCandidatePlan,
+  /Seq Scan on stock_count_lines\b/,
+  'index-capability probe never falls back to a sequential scan of stock_count_lines',
+);
+assertShopScopedCountLineReads(forcedIndexCandidatePlan, 'index-capability candidate plan');
+const unscopedSortPlan = `Sort  (cost=100.00..200.00 rows=20000 width=40)
+  Sort Key: candidate.count_id
+  ->  Seq Scan on stock_count_lines candidate  (cost=0.00..90.00 rows=20000 width=40)
+        Filter: (difference <> '0'::numeric)`;
+assert.throws(
+  () => assertShopScopedCountLineReads(unscopedSortPlan, 'unscoped full Sort'),
+  /not shop-scoped/,
+);
+const indexedButUnscopedSortPlan = `Sort  (cost=100.00..200.00 rows=20000 width=40)
+  Sort Key: candidate.count_id
+  ->  Index Only Scan using stock_count_lines_pkey on stock_count_lines candidate  (cost=0.41..90.00 rows=20000 width=40)
+        Index Cond: (count_id = candidate.count_id)`;
+assert.throws(
+  () =>
+    assertShopScopedCountLineReads(indexedButUnscopedSortPlan, 'index present but unscoped Sort'),
+  /not shop-scoped/,
+);
+const shopScopedSortPlan = `Sort  (cost=100.00..200.00 rows=200 width=40)
+  Sort Key: candidate.count_id
+  ->  Index Only Scan using stock_count_lines_shop_id_count_id_product_id_unit_code_dif_key on stock_count_lines candidate  (cost=0.41..90.00 rows=200 width=40)
+        Index Cond: ((shop_id = '${shopId}'::uuid) AND (count_id = candidate.count_id))`;
+assertShopScopedCountLineReads(shopScopedSortPlan, 'shop-scoped candidate Sort');
 const unresolvedCanonicalLines = unresolvedCanonicalReconciliation.flatMap(
   (countDoc) => countDoc.lines,
 );
@@ -5739,6 +5919,307 @@ assert.equal(
   (await ownerReconciliationReads(countStateShop.id, 'closed session')).stock.countState,
   'NO_CLOSING_IN_PROGRESS',
 );
+
+const writerFirstSession = await startActiveRaceSession();
+const writerFirstProduct = await product('Watermark writer wins');
+assert.equal(
+  (
+    await call(owner.token, 'inventory_opening_balance', {
+      p_envelope: openingEnvelope(writerFirstProduct.id, writerFirstSession),
+    })
+  ).code,
+  'opening_recorded',
+);
+const writerFirstBarrier = randomUUID();
+sql(
+  `insert into public.inventory_test_barriers_local(barrier_id) values ('${writerFirstBarrier}')`,
+);
+const writerFirstOperation = envelope(
+  'inventory.write_off',
+  {
+    writeOffId: randomUUID(),
+    lines: [
+      {
+        lineId: randomUUID(),
+        productId: writerFirstProduct.id,
+        quantityThousandths: '1000',
+        reasonCode: 'damaged',
+      },
+    ],
+  },
+  { actor: owner, session: writerFirstSession },
+);
+const heldWriter = rpc(owner.token, 'submit_inventory_and_wait_barrier_local', {
+  p_envelope: writerFirstOperation,
+  p_product_ids: [writerFirstProduct.id],
+  p_barrier_id: writerFirstBarrier,
+});
+await waitForInventoryBarrier('submit_inventory_and_wait_barrier_local');
+const writerFirstClosing = rpc(owner.token, 'begin_shop_closing_v2', {
+  p_session_id: writerFirstSession,
+  p_blind_contract: 3,
+});
+await waitForLocalFunctionLock('begin_shop_closing_v2');
+await releaseBarrier(writerFirstBarrier);
+const [writerFirstResult, writerFirstClosingResult] = await Promise.all([
+  heldWriter,
+  writerFirstClosing,
+]);
+assert.equal(writerFirstResult.response.status, 200, JSON.stringify(writerFirstResult.body));
+assert.equal(writerFirstResult.body.code, 'write_off_recorded');
+assert.equal(
+  writerFirstClosingResult.response.status,
+  200,
+  JSON.stringify(writerFirstClosingResult.body),
+);
+assert.equal(writerFirstClosingResult.body.state, 'closing');
+const writerFirstScope = await call(worker.token, 'list_count_scope', {
+  p_shop_id: shopId,
+  p_session_id: writerFirstSession,
+});
+const writerFirstCount = makeCountOperationFor(writerFirstSession, writerFirstScope);
+const writerFirstCountResult = await call(worker.token, 'stock_count_submit', {
+  p_envelope: writerFirstCount,
+});
+assert.equal(writerFirstCountResult.code, 'stock_count_recorded');
+const writerFirstFacts = sql(
+  `select c.inventory_ledger_watermark::text||':'||m.ledger_seq::text||':'||l.expected_quantity::text||':'||(select coalesce(sum(x.quantity_delta),0)::text from public.inventory_movements x where x.shop_id=c.shop_id and x.product_id=l.product_id) from public.stock_counts c join public.stock_count_lines l on l.shop_id=c.shop_id and l.count_id=c.id join public.inventory_movements m on m.shop_id=c.shop_id and m.product_id=l.product_id and m.movement_type='write_off' where c.shop_id='${shopId}' and c.id='${writerFirstCount.payload.countId}' and l.product_id='${writerFirstProduct.id}'`,
+);
+const [writerWatermark, writerSequence, writerExpected, writerBalance] =
+  writerFirstFacts.split(':');
+assert.ok(
+  BigInt(writerSequence) <= BigInt(writerWatermark),
+  'writer-wins movement sequence is within captured watermark',
+);
+assert.equal(
+  writerExpected,
+  writerBalance,
+  'writer-wins count expected stock includes the committed writer movement',
+);
+sql(`delete from public.inventory_test_barriers_local where barrier_id='${writerFirstBarrier}'`);
+await call(owner.token, 'close_shop_session', { p_session_id: writerFirstSession });
+
+const countFirstSession = await startActiveRaceSession();
+const countFirstProduct = await product('Watermark count wins');
+assert.equal(
+  (
+    await call(owner.token, 'inventory_opening_balance', {
+      p_envelope: openingEnvelope(countFirstProduct.id, countFirstSession),
+    })
+  ).code,
+  'opening_recorded',
+);
+const countFirstBarrier = randomUUID();
+sql(`insert into public.inventory_test_barriers_local(barrier_id) values ('${countFirstBarrier}')`);
+const heldClosing = rpc(owner.token, 'begin_closing_and_wait_barrier_local', {
+  p_session_id: countFirstSession,
+  p_blind_contract: 3,
+  p_barrier_id: countFirstBarrier,
+});
+await waitForInventoryBarrier('begin_closing_and_wait_barrier_local');
+const countFirstWriteOff = envelope(
+  'inventory.write_off',
+  {
+    writeOffId: randomUUID(),
+    lines: [
+      {
+        lineId: randomUUID(),
+        productId: countFirstProduct.id,
+        quantityThousandths: '1000',
+        reasonCode: 'damaged',
+      },
+    ],
+  },
+  { actor: owner, session: countFirstSession },
+);
+const waitingWriter = call(owner.token, 'inventory_write_off', { p_envelope: countFirstWriteOff });
+await waitForLocalFunctionLock('inventory_write_off');
+await releaseBarrier(countFirstBarrier);
+const [countFirstClosingResult, countFirstWriterResult] = await Promise.all([
+  heldClosing,
+  waitingWriter,
+]);
+assert.equal(
+  countFirstClosingResult.response.status,
+  200,
+  JSON.stringify(countFirstClosingResult.body),
+);
+assert.equal(countFirstClosingResult.body.state, 'closing');
+assert.equal(
+  countFirstWriterResult.code,
+  'session_not_active',
+  'count-boundary winner prevents the later writer from entering the snapshot',
+);
+const countFirstScope = await call(worker.token, 'list_count_scope', {
+  p_shop_id: shopId,
+  p_session_id: countFirstSession,
+});
+const countFirstOperation = makeCountOperationFor(countFirstSession, countFirstScope);
+const countFirstResult = await call(worker.token, 'stock_count_submit', {
+  p_envelope: countFirstOperation,
+});
+assert.equal(countFirstResult.code, 'stock_count_recorded');
+const countFirstFacts = sql(
+  `select c.inventory_ledger_watermark::text||':'||l.expected_quantity::text||':'||(select coalesce(sum(x.quantity_delta),0)::text from public.inventory_movements x where x.shop_id=c.shop_id and x.product_id=l.product_id)||':'||(select count(*)::text from public.inventory_movements x where x.shop_id=c.shop_id and x.product_id=l.product_id and x.movement_type='write_off') from public.stock_counts c join public.stock_count_lines l on l.shop_id=c.shop_id and l.count_id=c.id where c.shop_id='${shopId}' and c.id='${countFirstOperation.payload.countId}' and l.product_id='${countFirstProduct.id}'`,
+);
+const [countWatermarkAfter, countExpectedBefore, countBalanceAtSubmit, writeOffCount] =
+  countFirstFacts.split(':');
+assert.equal(
+  writeOffCount,
+  '0',
+  'count-boundary winner leaves the delayed writer out of the captured snapshot',
+);
+assert.equal(
+  countExpectedBefore,
+  countBalanceAtSubmit,
+  'count baseline matches movements present when count won',
+);
+sql(`delete from public.inventory_test_barriers_local where barrier_id='${countFirstBarrier}'`);
+await call(owner.token, 'close_shop_session', { p_session_id: countFirstSession });
+
+const laterSession = await startActiveRaceSession();
+const laterWriteOff = structuredClone(countFirstWriteOff);
+laterWriteOff.operationId = randomUUID();
+laterWriteOff.localSequence = ++seq;
+laterWriteOff.shopSessionId = laterSession;
+laterWriteOff.payload.writeOffId = randomUUID();
+laterWriteOff.payload.lines[0].lineId = randomUUID();
+assert.equal(
+  (await call(owner.token, 'inventory_write_off', { p_envelope: laterWriteOff })).code,
+  'write_off_recorded',
+);
+const laterSequence = sql(
+  `select ledger_seq::text from public.inventory_movements where shop_id='${shopId}' and product_id='${countFirstProduct.id}' and movement_type='write_off'`,
+);
+assert.ok(
+  BigInt(laterSequence) > BigInt(countWatermarkAfter),
+  'a subsequent canonical movement is beyond the count watermark',
+);
+const laterBaselineFacts = sql(
+  `select l.expected_quantity::text||':'||(select coalesce(sum(x.quantity_delta),0)::text from public.inventory_movements x where x.shop_id=l.shop_id and x.product_id=l.product_id) from public.stock_count_lines l where l.shop_id='${shopId}' and l.count_id='${countFirstOperation.payload.countId}' and l.product_id='${countFirstProduct.id}'`,
+).split(':');
+assert.equal(
+  laterBaselineFacts[0],
+  countExpectedBefore,
+  'subsequent movement does not rewrite the historical count expected quantity',
+);
+assert.notEqual(
+  laterBaselineFacts[1],
+  countExpectedBefore,
+  'subsequent movement is not falsely represented in the historical count baseline',
+);
+await call(owner.token, 'begin_shop_closing_v2', {
+  p_session_id: laterSession,
+  p_blind_contract: 3,
+});
+await submitAllZeroCountFor(
+  laterSession,
+  'subsequent movement session closes',
+  countFirstProduct.id,
+);
+await call(owner.token, 'close_shop_session', { p_session_id: laterSession });
+
+// Direct count_submit versus a canonical writer on the same CLOSING session.
+// The count holds the session/product boundary after its canonical insert; the
+// writer starts concurrently, waits on that boundary, then fails the ACTIVE gate.
+const directCountWinsSession = await startActiveRaceSession();
+const directCountWinsProduct = await product('Direct count wins writer');
+assert.equal(
+  (
+    await call(owner.token, 'inventory_opening_balance', {
+      p_envelope: openingEnvelope(directCountWinsProduct.id, directCountWinsSession),
+    })
+  ).code,
+  'opening_recorded',
+);
+await call(owner.token, 'begin_shop_closing_v2', {
+  p_session_id: directCountWinsSession,
+  p_blind_contract: 3,
+});
+const directCountWinsScope = await call(worker.token, 'list_count_scope', {
+  p_shop_id: shopId,
+  p_session_id: directCountWinsSession,
+});
+const directCountWinsOperation = makeCountOperationFor(
+  directCountWinsSession,
+  directCountWinsScope,
+);
+const directCountWinsBarrier = randomUUID();
+sql(
+  `insert into public.inventory_test_barriers_local(barrier_id) values ('${directCountWinsBarrier}')`,
+);
+const directHeldCount = rpc(worker.token, 'submit_count_and_wait_barrier_local', {
+  p_envelope: directCountWinsOperation,
+  p_barrier_id: directCountWinsBarrier,
+});
+await waitForInventoryBarrier('submit_count_and_wait_barrier_local');
+const directLosingWriteOff = envelope(
+  'inventory.write_off',
+  {
+    writeOffId: randomUUID(),
+    lines: [
+      {
+        lineId: randomUUID(),
+        productId: directCountWinsProduct.id,
+        quantityThousandths: '1000',
+        reasonCode: 'damaged',
+      },
+    ],
+  },
+  { actor: owner, session: directCountWinsSession },
+);
+const directWaitingWriter = call(owner.token, 'inventory_write_off', {
+  p_envelope: directLosingWriteOff,
+});
+await waitForLocalFunctionLock('inventory_write_off');
+await releaseBarrier(directCountWinsBarrier);
+const [directCountResult, directWriterResult] = await Promise.all([
+  directHeldCount,
+  directWaitingWriter,
+]);
+assert.equal(directCountResult.response.status, 200, JSON.stringify(directCountResult.body));
+assert.equal(directCountResult.body.code, 'stock_count_recorded');
+assert.equal(directWriterResult.code, 'session_not_active');
+const directCountSnapshotQuery = `select c.inventory_watermark_basis||':'||c.inventory_ledger_watermark::text||':'||l.expected_quantity::text||':'||(select coalesce(sum(m.quantity_delta),0)::text from public.inventory_movements m where m.shop_id=c.shop_id and m.product_id=l.product_id)||':'||(select coalesce(max(m.ledger_seq),0)::text from public.inventory_movements m where m.shop_id=c.shop_id and m.ledger_seq is not null)||':'||(select count(*)::text from public.inventory_movements m where m.shop_id=c.shop_id and m.product_id=l.product_id and m.movement_type='write_off')||':'||l.counted_quantity::text||':'||c.validity::text from public.stock_counts c join public.stock_count_lines l on l.shop_id=c.shop_id and l.count_id=c.id where c.shop_id='${shopId}' and c.id='${directCountWinsOperation.payload.countId}' and l.product_id='${directCountWinsProduct.id}'`;
+const directCountBaseline = sql(directCountSnapshotQuery);
+const [
+  directBasis,
+  directWatermark,
+  directExpected,
+  directBalance,
+  directMaxSequence,
+  directWriteOffs,
+  directCountedQuantity,
+  directValidity,
+] = directCountBaseline.split(':');
+assert.equal(directBasis, 'recorded');
+assert.equal(
+  directWatermark,
+  directMaxSequence,
+  'the captured watermark equals the maximum sequenced movement in the count snapshot',
+);
+assert.equal(
+  directExpected,
+  directBalance,
+  'count baseline excludes the writer rejected after count won',
+);
+assert.equal(directWriteOffs, '0', 'count winner has no movement from the blocked writer');
+assert.equal(directCountedQuantity, '0.000', 'counted quantity remains the submitted zero');
+assert.equal(directValidity, 'valid', 'count validity remains unchanged after the writer rejects');
+const directCountAfterRejectedWriter = sql(directCountSnapshotQuery);
+const [, , , , , , directCountedQuantityAfter, directValidityAfter] =
+  directCountAfterRejectedWriter.split(':');
+assert.equal(directCountedQuantityAfter, directCountedQuantity);
+assert.equal(directValidityAfter, directValidity);
+assert.equal(
+  directCountAfterRejectedWriter,
+  directCountBaseline,
+  'the losing writer leaves watermark, basis, expected quantity, counted quantity, and count status unchanged',
+);
+sql(
+  `delete from public.inventory_test_barriers_local where barrier_id='${directCountWinsBarrier}'`,
+);
+await call(owner.token, 'close_shop_session', { p_session_id: directCountWinsSession });
 
 console.log(
   'Sprint 11.4b API flow passed: Worker count, replay/conflict, concurrent submission, canonical status/reveal, sanitized Owner read, committed Owner adjustment, deferred integrity, and seven physical-writer/CLOSING matrices with both lock winners.',

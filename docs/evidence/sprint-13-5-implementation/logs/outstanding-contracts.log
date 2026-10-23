@@ -1,0 +1,13 @@
+UTC start: 2026-10-23T13:51:22Z
+Command: pnpm exec vitest run --project=shared-packages packages/sync-contracts/src/owner-reports.test.ts
+
+ RUN  v4.0.15 /Users/siyazingcaqithi/Documents/remote-shop-control-system
+
+ ✓ |shared-packages| packages/sync-contracts/src/owner-reports.test.ts (7 tests) 8ms
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  15:51:23
+   Duration  182ms (transform 43ms, setup 0ms, import 87ms, tests 8ms, environment 0ms)
+
+Exit: 0

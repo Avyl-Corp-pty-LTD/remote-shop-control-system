@@ -3,6 +3,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { canonicalizeUuid, PROJECTION_SCOPE_LIMITS } from '@avyl/sync';
 import type { Database } from './database.types';
 import { directRpcHeaders } from './direct-rpc-headers';
+import { workerResolutionObservationSchema } from './operation-resolution';
+import type { WorkerResolutionObservation } from './operation-resolution';
 
 const uuid = z
   .string()
@@ -263,6 +265,12 @@ export interface WorkerPullSource {
     authorization?: WorkerPullAuthorization,
     signal?: AbortSignal,
   ): Promise<unknown>;
+  readResolutionObservations?(
+    shopId: string,
+    deviceId: string,
+    operationIds: readonly string[],
+    authorization?: WorkerPullAuthorization,
+  ): Promise<readonly WorkerResolutionObservation[]>;
   catalogue?(shopId: string): Promise<unknown>;
   sessions?(shopId: string, relevantSessionIds: readonly string[]): Promise<unknown>;
   inventory?(shopId: string): Promise<{
@@ -452,6 +460,32 @@ export function createSupabaseWorkerPullSource(
         throw remoteFailure(body, response.status);
       }
       return data;
+    },
+    async readResolutionObservations(shopId, deviceId, operationIds, authorization) {
+      if (!authorization?.accessToken) throw new WorkerPullError('auth_unavailable');
+      const controller = new AbortController();
+      let timedOut = false;
+      const timeout = setTimeout(() => { timedOut = true; controller.abort(); }, WORKER_PULL_REQUEST_TIMEOUT_MS);
+      try {
+        const headers = directRpcHeaders({
+          supabaseKey: configuration.supabaseKey,
+          headers: configuration.headers,
+          ...(configuration.rest.schemaName ? { schemaName: configuration.rest.schemaName } : {}),
+        }, authorization.accessToken);
+        const response = await fetchRequest(
+          `${configuration.supabaseUrl.replace(/\/+$/u, '')}/rest/v1/rpc/worker_resolution_observations`,
+          { method: 'POST', headers, body: JSON.stringify({ p_shop_id: shopId, p_device_id: deviceId, p_operation_ids: [...operationIds] }), signal: controller.signal },
+        );
+        if (!response.ok) throw new WorkerPullError('remote_read_failed', { status: response.status });
+        const raw: unknown = await response.json();
+        return z.array(workerResolutionObservationSchema).parse(raw);
+      } catch (error) {
+        if (timedOut) throw new WorkerPullError('request_timeout');
+        if (error instanceof WorkerPullError) throw error;
+        throw new WorkerPullError('remote_read_failed');
+      } finally {
+        clearTimeout(timeout);
+      }
     },
   };
 }

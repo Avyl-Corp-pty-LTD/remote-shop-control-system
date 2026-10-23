@@ -1,0 +1,9 @@
+Stopped services: [supabase_imgproxy_rcss-sprint133-replay-20261021 supabase_pooler_rcss-sprint133-replay-20261021]
+file:///Users/siyazingcaqithi/Documents/remote-shop-control-system/scripts/operation-resolution-api.test.mjs:222
+  throw new Error(`${error instanceof Error ? error.message : String(error)} HTTP request state: ${pendingApiStatus}`);
+        ^
+
+Error: Timed out waiting for PostgREST backend blocked inside resolution_verify. HTTP request state: response 200: {"code": "resolution_unchanged", "kind": "result", "state": "rejected", "metadata": {}, "replayed": false, "receivedAt": "2026-10-22T08:59:18.092983+00:00", "operationId": "d47e6880-82c3-433e-9167-b5c2fc450d0c", "payloadHash": "230a50d415aee3d79dff8e594b6342f977b83989d6242e751832622b4011c64c", "processedAt": "2026-10-22T08:59:18.141075+00:00"}
+    at file:///Users/siyazingcaqithi/Documents/remote-shop-control-system/scripts/operation-resolution-api.test.mjs:222:9
+
+Node.js v24.15.0

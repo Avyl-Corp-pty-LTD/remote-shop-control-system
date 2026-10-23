@@ -158,7 +158,7 @@ for (const [shop, customer, owner, seed] of [
   );
 }
 
-const today = sql('select private.johannesburg_date(clock_timestamp())::text');
+const today = sql('select current_date::text');
 const proofCustomer = randomUUID();
 const workerRegistration = await rpc(activeWorker.token, 'register_customer', {
   p_shop_id: shopA,

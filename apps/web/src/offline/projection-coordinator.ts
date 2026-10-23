@@ -1,7 +1,6 @@
 import { canonicalJsonText } from '@avyl/sync-contracts';
 import {
-  buildCashProjection,
-  buildInventoryProjection,
+  buildDeviceProjection,
   canonicalizeUuid,
   deriveCashDelta,
   DuplicateProjectionOperationError,
@@ -13,6 +12,7 @@ import {
 } from '@avyl/sync';
 import type {
   CashProjection,
+  DeviceSettlement,
   InventoryProjection,
   ProductKindReference,
   ProjectionOperation,
@@ -35,6 +35,10 @@ import type {
 } from '../data/remote/sync-pull';
 import { toSanitizedProjectionInput } from './projection-input-repository';
 import { publishCoordinationEvent } from './browser-coordination';
+import {
+  mergeWorkerResolutionObservations,
+  readEffectiveObservations,
+} from '../data/local/resolution-observation';
 
 export class RefreshRebaseError extends Error {
   readonly code:
@@ -67,6 +71,8 @@ export interface RefreshRebaseResult {
   readonly snapshot: WorkerPullSnapshot;
   readonly inventory: InventoryProjection;
   readonly cash: CashProjection;
+  /** The settlement instances the builders consumed (design §8.3.1 C-9); Worker detail reads these. */
+  readonly settlements: ReadonlyMap<string, DeviceSettlement>;
 }
 type LocalOutbox = Record<string, unknown>;
 interface CapturedLocalSet {
@@ -81,7 +87,10 @@ export interface PullCoordinationOptions {
   readonly now?: () => number;
   readonly leaseMs?: number;
   readonly owner?: string;
+  /** Internal: the single re-pull after an observation changed the reference scope. */
+  readonly observationScopeRetried?: boolean;
 }
+const OBSERVATION_SCOPE_RETRY = Symbol('observation-scope-retry');
 export const WORKER_PULL_LEASE_MS = 35_000;
 
 /** Remaining delay before a currently held shop pull can be reclaimed. */
@@ -205,6 +214,7 @@ function consistencyToken(selected: readonly ProjectionOperation[]): string {
         safeInput: item.safeInput,
         businessOutcome: item.businessOutcome,
         observedPhysicalDomains: [...(item.observedPhysicalDomains ?? [])].sort(),
+        resolutionObservation: item.safeInput?.resolutionObservation ?? null,
       }))
       .sort((a, b) =>
         String(a.safeInput?.operationId ?? '') < String(b.safeInput?.operationId ?? '') ? -1 : 1,
@@ -278,18 +288,20 @@ function boundedScope(local: CapturedLocalSet, prior: WorkerPullSnapshot | null)
 function rebase(
   snapshot: WorkerPullSnapshot,
   operations: readonly ProjectionOperation[],
+  options: { readonly selectRelevant: boolean } = { selectRelevant: false },
 ): RefreshRebaseResult {
-  const productKinds = new Map(
-    snapshot.projectionProductReferences.map((item) => [item.productId, item.productKind]),
+  const projection = buildDeviceProjection(
+    { shopId: snapshot.shopId, ...snapshot.inventory },
+    { shopId: snapshot.shopId, ...snapshot.cash },
+    operations,
+    references(snapshot),
+    options,
   );
   return {
     snapshot,
-    inventory: buildInventoryProjection(
-      { shopId: snapshot.shopId, ...snapshot.inventory },
-      operations,
-      productKinds,
-    ),
-    cash: buildCashProjection({ shopId: snapshot.shopId, ...snapshot.cash }, operations),
+    inventory: projection.inventory,
+    cash: projection.cash,
+    settlements: projection.settlements,
   };
 }
 function applyObservedProofs(
@@ -427,6 +439,9 @@ export async function refreshAndRebase(
   const pullLease = await acquirePullLease(db, shopId, coordination, pullIdentity);
   if (!pullLease) throw new RefreshRebaseError('coordinated_elsewhere');
   let snapshot: WorkerPullSnapshot;
+  let resolutionObservations: Awaited<
+    ReturnType<NonNullable<WorkerPullSource['readResolutionObservations']>>
+  > = [];
   try {
     snapshot = await pullWorkerSnapshot(
       source,
@@ -437,6 +452,21 @@ export async function refreshAndRebase(
       scope.products,
       authorization,
     );
+    if (pullIdentity && authorization && source.readResolutionObservations) {
+      const binding = accountBindingSchema.safeParse(await db.accountBindings.get('current'));
+      if (binding.success && binding.data.role === 'worker' && binding.data.deviceId) {
+        for (let index = 0; index < scope.ids.length; index += 200) {
+          resolutionObservations = resolutionObservations.concat(
+            await source.readResolutionObservations(
+              shopId,
+              binding.data.deviceId,
+              scope.ids.slice(index, index + 200),
+              authorization,
+            ),
+          );
+        }
+      }
+    }
   } catch (error) {
     await releasePullLease(db, shopId, pullLease);
     if (error instanceof WorkerPullError)
@@ -535,13 +565,92 @@ export async function refreshAndRebase(
         const current = { operations: currentOperations };
         const currentScope = boundedScope(current, prior);
         if (currentScope.token !== scope.token) throw new RefreshRebaseError('local_state_changed');
+        const activeBinding = accountBindingSchema.safeParse(
+          await db.accountBindings.get('current'),
+        );
+        if (
+          pullIdentity &&
+          (!activeBinding.success ||
+            activeBinding.data.userId !== pullIdentity.userId ||
+            activeBinding.data.shopId !== shopId ||
+            activeBinding.data.status !== 'active')
+        )
+          throw new RefreshRebaseError('authorization_denied');
         const priorDomainsById = new Map(
           scope.selected.flatMap((operation) => {
             const input = operation.safeInput;
             return input ? [[input.operationId, input.observedPhysicalDomains] as const] : [];
           }),
         );
-        const withProof = applyObservedProofs(scope.selected, snapshot);
+        let withProof = applyObservedProofs(scope.selected, snapshot);
+        if (resolutionObservations.length > 0) {
+          if (
+            !pullIdentity ||
+            !activeBinding.success ||
+            activeBinding.data.role !== 'worker' ||
+            !activeBinding.data.deviceId
+          )
+            throw new RefreshRebaseError('authorization_denied');
+          let observationResults: readonly {
+            operationId: string;
+            subjectKey: string;
+            alarm: string | null;
+          }[];
+          try {
+            observationResults = await mergeWorkerResolutionObservations(
+              db,
+              shopId,
+              activeBinding.data.deviceId,
+              pullIdentity.generation,
+              resolutionObservations,
+            );
+          } catch {
+            throw new RefreshRebaseError('authorization_denied');
+          }
+          for (const item of observationResults) {
+            if (item.alarm)
+              console.warn('resolution_observation_ignored', {
+                operationId: item.operationId,
+                subjectKey: item.subjectKey,
+                code: item.alarm,
+              });
+          }
+          // Single merge, applied in this refresh (design §8.3.1 step 3, F-14): the post-merge
+          // effective observation replaces the captured one before the builders run.
+          const inScope = observationResults
+            .filter((item) => item.alarm !== 'resolution_observation_out_of_scope')
+            .map((item) => item.operationId);
+          const effectiveById = await readEffectiveObservations(db, shopId, inScope);
+          const mergedOperations: ProjectionOperation[] = [];
+          for (const operation of withProof) {
+            const input = operation.safeInput;
+            const effective = input ? effectiveById.get(input.operationId) : undefined;
+            if (!input || !effective) {
+              mergedOperations.push(operation);
+              continue;
+            }
+            const observation =
+              effective.source === 'none'
+                ? undefined
+                : {
+                    verifiedDomains: effective.verifiedDomains,
+                    verifiedProducts: effective.verifiedProducts,
+                  };
+            const { resolutionObservation: _priorInput, ...restInput } = input;
+            const { resolutionObservation: _prior, ...rest } = operation;
+            void _priorInput;
+            void _prior;
+            mergedOperations.push({
+              ...rest,
+              safeInput: {
+                ...restInput,
+                ...(observation ? { resolutionObservation: observation } : {}),
+              },
+              ...(observation ? { resolutionObservation: observation } : {}),
+            });
+          }
+          withProof = mergedOperations;
+        }
         for (const operation of withProof) {
           const domains = operation.observedPhysicalDomains ?? [];
           const input = operation.safeInput;
@@ -556,7 +665,18 @@ export async function refreshAndRebase(
             });
           }
         }
-        const result = rebase(snapshot, withProof);
+        let result: RefreshRebaseResult;
+        try {
+          result = rebase(snapshot, withProof);
+        } catch (error) {
+          // An observation merged in this refresh can un-verify a product whose kind reference was
+          // not in the pre-merge scope (C-3 requests references for unverified products only).
+          // Commit the merged observations and faults, keep the previous snapshot, and re-pull
+          // once with the post-merge scope so the fault takes effect without being rolled back.
+          if (error instanceof MissingProjectionReferenceError && resolutionObservations.length > 0)
+            return OBSERVATION_SCOPE_RETRY;
+          throw error;
+        }
         await putSnapshot(db, {
           shopId,
           resourceType: 'worker_projection',
@@ -645,6 +765,15 @@ export async function refreshAndRebase(
         return result;
       },
     );
+    if (committed === OBSERVATION_SCOPE_RETRY) {
+      await releasePullLease(db, shopId, pullLease);
+      if (coordination.observationScopeRetried)
+        throw new RefreshRebaseError('missing_projection_reference');
+      return refreshAndRebase(db, source, shopId, fetchedAt, startupIdentity, {
+        ...coordination,
+        observationScopeRetried: true,
+      });
+    }
     if (pullIdentity) {
       const current = authContextSchema.safeParse(await db.authContexts.get('current'));
       if (
@@ -755,5 +884,7 @@ export async function loadWorkerOperationalProjection(
   const snapshot = await loadWorkerSnapshot(db, shopId);
   if (!snapshot) return null;
   const local = await capture(db, shopId);
-  return rebase(snapshot, relevance(local.operations, snapshot));
+  // Every captured row is classified once; the builders consume the relevant instances and the
+  // Worker detail reads the same instances, settled rows included (CLS-T8).
+  return rebase(snapshot, local.operations, { selectRelevant: true });
 }

@@ -17,7 +17,7 @@ select is(private.johannesburg_date('2026-10-08 22:00:00+00'::timestamptz),'2026
 select is(private.johannesburg_date('2026-10-08 23:30:00+00'::timestamptz),'2026-10-09'::date,'late UTC instant maps to next Johannesburg calendar date');
 select is(private.johannesburg_date('2026-10-09 00:30:00+00'::timestamptz),'2026-10-09'::date,'early UTC instant maps to Johannesburg calendar date');
 select is(private.johannesburg_date('2026-10-08 22:00:00+00'::timestamptz)+90,'2027-01-07'::date,'fixed Johannesburg issue date remains due exactly 90 calendar days later');
-select ok(position('private.credit_delinquency_state(shop,customer_id,private.johannesburg_date(operation_instant))' in pg_get_functiondef('public.create_sale(jsonb)'::regprocedure))>0 and position('issue_date:=private.johannesburg_date(operation_instant)' in pg_get_functiondef('public.create_sale(jsonb)'::regprocedure))>0,'eligibility and sale issue date share the single authoritative instant through the private timezone helper');
+select ok(position('private.customer_credit_state(shop,customer_id,private.johannesburg_date(operation_instant))' in pg_get_functiondef('public.create_sale(jsonb)'::regprocedure))>0 and position('issue_date:=private.johannesburg_date(operation_instant)' in pg_get_functiondef('public.create_sale(jsonb)'::regprocedure))>0,'eligibility and sale issue date share the single authoritative instant through the private timezone helper');
 
 create function pg_temp.v3_credit_parser(payments jsonb) returns jsonb language sql immutable as $$
   select private.parse_sale_payload_v3(jsonb_build_object(

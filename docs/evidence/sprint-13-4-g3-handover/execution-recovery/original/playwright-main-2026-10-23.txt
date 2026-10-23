@@ -1,0 +1,23 @@
+[1A[2K[2m[WebServer] [22m[2m$ tsc --noEmit -p tsconfig.json && vite build[22m
+
+[1A[2K[2m[WebServer] [22m[33m
+[2m[WebServer] [22m(!) Some chunks are larger than 500 kB after minification. Consider:
+[2m[WebServer] [22m- Using dynamic import() to code-split the application
+[2m[WebServer] [22m- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+[2m[WebServer] [22m- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+
+[1A[2K[2m[WebServer] [22m[2m$ vite preview --host 127.0.0.1 --port 4173[22m
+
+
+Running 9 tests using 4 workers
+
+[1A[2K[1/9] [desktop-chromium] › tests/e2e/owner-resolution-two-tab.spec.ts:135:3 › E2E-T4/J-T52 overlapping identical sends from two tabs (newer first) give one result and no alarm
+[1A[2K[2/9] [desktop-chromium] › tests/e2e/owner-resolution.spec.ts:123:3 › Owner ResolutionPanel › A11Y-T1/A11Y-T2 keyboard-only acknowledgement with axe-clean states and dialog
+[1A[2K[3/9] [desktop-chromium] › tests/e2e/owner-refund-visibility.spec.ts:45:1 › E2E-T3 Owner sees refund status read-only on Attention, Home and Activity
+[1A[2K[4/9] [desktop-chromium] › tests/e2e/worker-saved-item.spec.ts:57:1 › Worker opens a kept sale, sees its status and tablet reference, and the send dialog is keyboard-accessible
+[1A[2K[5/9] [desktop-chromium] › tests/e2e/worker-saved-item.spec.ts:115:1 › SEC-T5 another id on the Worker detail route reveals nothing
+[1A[2K[6/9] [desktop-chromium] › tests/e2e/owner-resolution.spec.ts:185:3 › Owner ResolutionPanel › A11Y-T2 keyboard-only resend of an unconfirmed request sends the frozen envelope
+[1A[2K[7/9] [desktop-chromium] › tests/e2e/owner-resolution.spec.ts:238:3 › Owner ResolutionPanel › A11Y-T1/RESP-T1 deep-link search status and panel fit every width
+[1A[2K[8/9] [desktop-chromium] › tests/e2e/owner-resolution-two-tab.spec.ts:135:3 › E2E-T4/J-T52 overlapping identical sends from two tabs (older first) give one result and no alarm
+[1A[2K[9/9] [desktop-chromium] › tests/e2e/owner-resolution-two-tab.spec.ts:210:1 › E2E-T4/J-T56 after "not saved", a crash during the next send never shows "not saved" again
+[1A[2K  9 passed (45.0s)

@@ -1,0 +1,97 @@
+{
+  "recordedAtUtc": "2026-10-23T13:07:09Z",
+  "sourceCommit": "0cc474bd5a717545cf06a97dae6e310bf0237bb8",
+  "baselineBranch": "main",
+  "databaseTarget": {
+    "projectId": "rcss-sprint133-replay-20261021",
+    "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+    "api": "127.0.0.1:54441",
+    "postgres": "127.0.0.1:54442",
+    "database": "postgres",
+    "systemIdentifier": "7699717563723075621",
+    "serverVersion": "17.11",
+    "identityEvidence": "disposable-identity-final.json",
+    "databaseMutationPolicy": "Disposable-only; guard-verified before each command; no RCSS, AVYL, or hosted target."
+  },
+  "appliedMigrations": [
+    "20261103010000_sprint_13_5_reporting_sales_v1.sql",
+    "20261103020000_sprint_13_5_activity_v2.sql",
+    "20261103030000_sprint_13_5_reader_integrity_fixes.sql",
+    "20261103040000_sprint_13_5_sales_reconciliation_hardening.sql",
+    "20261103050000_sprint_13_5_cash_expense_reports_v1.sql",
+    "20261103060000_sprint_13_5_cash_reader_aggregation_fix.sql",
+    "20261103070000_sprint_13_5_cash_category_reconciliation_fix.sql",
+    "20261103080000_sprint_13_5_quality_and_reconciliation_contract_fix.sql",
+    "20261103090000_sprint_13_5_cash_quality_contract_fix.sql",
+    "20261103100000_sprint_13_5_net_tender_effect_correction.sql",
+    "20261103110000_sprint_13_5_purchase_receiving_report_v1.sql",
+    "20261103120000_sprint_13_5_procurement_empty_period_fix.sql",
+    "20261103130000_sprint_13_5_unknown_cash_reconciliation_fix.sql"
+  ],
+  "verification": [
+    {
+      "command": "RCSS_TEST_DB_SYSTEM_IDENTIFIER=7699717563723075621 node scripts/with-disposable-supabase.mjs node scripts/sprint-13-5-sales-report-api.test.mjs",
+      "target": "Disposable local Supabase API and PostgreSQL 17.11",
+      "result": "PASS",
+      "exitCode": 0,
+      "observed": "Sales report, cash unknown-basis handling with R2=UNKNOWN, empty procurement report, neutral correction, sale detail, Activity cursor/filter, and Owner/Worker/anonymous report cases passed. No non-empty purchase/receipt fixture was created."
+    },
+    {
+      "command": "pnpm --filter @avyl/web typecheck",
+      "target": "Owner and Worker TypeScript project",
+      "result": "PASS",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm exec vitest run --project=shared-packages packages/sync-contracts/src/owner-reports.test.ts",
+      "target": "Strict report and Activity contracts",
+      "result": "PASS",
+      "tests": 4,
+      "testFiles": 1,
+      "exitCode": 0
+    },
+    {
+      "command": "RCSS_TEST_DB_SYSTEM_IDENTIFIER=7699717563723075621 node scripts/with-disposable-supabase.mjs pnpm exec playwright test tests/e2e/sprint-13-5-owner-reporting-activity.spec.ts --project=desktop-chromium",
+      "target": "Chromium Owner UI with stubbed reader responses; disposable identity guard verified",
+      "result": "PASS",
+      "tests": 1,
+      "axeViolations": 0,
+      "exitCode": 0,
+      "observed": "Reports, Cash/Expenses, empty Purchases/Receiving, and Activity rendered; period and unknown cash basis states, filters and navigation checked. Build emitted existing >500 kB chunk warning."
+    }
+  ],
+  "failedOrCorrectedRuns": [
+    {
+      "command": "node scripts/with-disposable-supabase.mjs pnpm exec supabase --workdir /tmp/rcss-sprint133-replay-20261021-2 migration up --local",
+      "result": "REJECTED BEFORE DATABASE CONNECTION",
+      "exitCode": 1,
+      "reason": "Default guard profile expected system identifier 7699522281859637286, while the positively recorded live disposable was 7699717563723075621. Re-run succeeded with the explicit recorded identity."
+    },
+    {
+      "command": "pnpm --filter @avyl/sync-contracts exec vitest run src/owner-reports.test.ts",
+      "result": "FAILED TEST DISCOVERY; NO TEST EXECUTED",
+      "exitCode": 1,
+      "reason": "Workspace Vitest project filter did not find a test from the package working directory. Correct workspace-root command then passed 4 tests."
+    },
+    {
+      "target": "Owner Reports Playwright assertion",
+      "result": "INITIAL ASSERTION FAILED; FIXED AND RERUN PASSED",
+      "reason": "Period-in-progress text occurs once in both Sales and Cash sections; changed assertion to select the first visible match."
+    },
+    {
+      "target": "Cash report integration",
+      "result": "INITIAL SQL TEST FAILED; FIXED AND RERUN PASSED",
+      "reason": "Aggregate query selected ungrouped JSON values. Reader now aggregates session rows separately; migration applied and API test passed."
+    }
+  ],
+  "notRun": [
+    "Full 48-suite aggregate",
+    "Full SQL matrix",
+    "Non-neutral correction and completed refund reporting scenarios",
+    "Deliberately corrupted/contradictory R1/R2/R7 fixture mutations",
+    "R3-R6 reconciliation suites",
+    "Complete Attention/Activity authority and source-coverage matrices",
+    "Representative workload performance profile and 10-second threshold",
+    "Real-browser test against live authenticated canonical reports; current browser test uses strict stubs"
+  ]
+}

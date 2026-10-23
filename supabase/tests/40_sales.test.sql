@@ -45,7 +45,7 @@ select is(2000::numeric+3000::numeric+833::numeric+835::numeric,6668::numeric,'l
 
 select is((select count(*)::integer from information_schema.views where table_schema='public' and table_name in ('sale_read_view','sale_line_read_view')),2,'security invoker sale read views exist');
 select ok((select reloptions @> array['security_invoker=true'] from pg_class where oid='public.sale_read_view'::regclass),'sale view runs with caller privileges');
-select ok((select pg_get_viewdef('public.sale_line_read_view'::regclass,true) like '%quantity_thousandths%' and pg_get_viewdef('public.sale_line_read_view'::regclass,true) like '%::text%'),'line view exposes exact text transport');
+select ok((select pg_get_functiondef('public.sale_effective_line_rows()'::regprocedure) like '%quantity_thousandths%' and pg_get_functiondef('public.sale_effective_line_rows()'::regprocedure) like '%::text%'),'effective line reader exposes exact text transport');
 
 -- Prove the accepted-sale forward invariant fails before commit when no header exists.
 insert into auth.users (id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data) values
@@ -140,6 +140,10 @@ select lives_ok($$select public.create_sale(jsonb_build_object(
   'payload',jsonb_build_object('saleId','69000000-0000-4000-8000-000000000020','payments',jsonb_build_array(jsonb_build_object('paymentId','6b000000-0000-4000-8000-000000000020','method','cash','amountCents','1200')),'lines',jsonb_build_array(
     jsonb_build_object('lineId','6a000000-0000-4000-8000-000000000020','productId','66000000-0000-4000-8000-000000000001',
       'pricingMode','fixed','quantityThousandths','1000','priceId','67000000-0000-4000-8000-000000000001','expectedLineTotalCents','1200')))))$$,'Worker creates a sale for database RLS visibility tests');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','61000000-0000-4000-8000-000000000002',true);
+select set_config('request.jwt.claims','{"sub":"61000000-0000-4000-8000-000000000002","role":"authenticated","aud":"authenticated"}',true);
 select is((select count(*)::integer from public.sales where shop_id='60000000-0000-4000-8000-000000000001' and id='69000000-0000-4000-8000-000000000020'),1,'Worker reads own sale');
 select is((select count(*)::integer from public.sale_lines where shop_id='60000000-0000-4000-8000-000000000001' and sale_id='69000000-0000-4000-8000-000000000020'),1,'Worker reads own sale line');
 select set_config('request.jwt.claim.sub','61000000-0000-4000-8000-000000000003',true);
@@ -230,7 +234,7 @@ begin
 end;
 $function$;
 
-create function pg_temp.make_operation_only(target_operation uuid)
+create function pg_temp.make_operation_only(target_operation uuid,target_type text default 'sale.create')
 returns void language plpgsql set search_path = ''
 as $function$
 begin
@@ -238,7 +242,7 @@ begin
   perform set_config('avyl.operation_execute','60000000-0000-4000-8000-000000000001:'||target_operation::text,true);
   insert into public.operations(shop_id,operation_id,operation_type,payload_version,envelope_version,semantic_hash,hash_version,
     actor_user_id,actor_role,device_id,local_sequence,shop_session_id,client_created_at,timezone,state)
-  values('60000000-0000-4000-8000-000000000001',target_operation,'sale.create',1,1,sha256(convert_to(target_operation::text,'UTF8')),1,
+  values('60000000-0000-4000-8000-000000000001',target_operation,target_type,1,1,sha256(convert_to(target_operation::text,'UTF8')),1,
     '61000000-0000-4000-8000-000000000001','owner','63000000-0000-4000-8000-000000000001',1000+(select count(*) from public.operations),
     '62000000-0000-4000-8000-000000000001',now(),'Africa/Johannesburg','claimed');
   insert into public.operation_payloads(shop_id,operation_id,payload) values
@@ -281,6 +285,7 @@ select throws_ok($$do $x$ begin
   perform pg_temp.make_sale_invariant_fixture('68000000-0000-4000-8000-000000000032','69000000-0000-4000-8000-000000000032',1200,array[1],'awaiting_dependencies','sale.create');
   set constraints public.operation_sale_guard_from_sale immediate;
 end $x$ $$,'23514','sale requires matching accepted sale.create operation','sale linked to awaiting operation is rejected by deferred invariant');
+insert into public.operation_types(code,min_payload_version,max_payload_version) values('system.probe',1,1) on conflict (code) do nothing;
 select throws_ok($$do $x$ begin
   perform pg_temp.make_sale_invariant_fixture('68000000-0000-4000-8000-000000000033','69000000-0000-4000-8000-000000000033',1200,array[1],'accepted','system.probe');
   set constraints public.operation_sale_guard_from_sale immediate;
@@ -291,7 +296,13 @@ select throws_ok($$select pg_temp.make_sale_invariant_fixture('68000000-0000-400
 select throws_ok($$select pg_temp.make_sale_invariant_fixture('68000000-0000-4000-8000-000000000013','69000000-0000-4000-8000-000000000013',2400,array[1,3])$$,'23514','sale requires 1 to 100 contiguous lines','deferred line guard rejects a line-number gap');
 select lives_ok($$select pg_temp.make_sale_invariant_fixture('68000000-0000-4000-8000-000000000014','69000000-0000-4000-8000-000000000014',2400,array[1,2])$$,'deferred guard accepts contiguous 1..n lines with exact total');
 
--- Every test above reaches its row guard/constraint with all required trusted context set.
+-- Corrections now enter only through the registered canonical command.
+select ok(exists(select 1 from public.operation_types where code='sale.correct')
+  and not exists(select 1 from public.operation_types where code='sale.amendment.test'),
+  'sale.correct is the only correction command; legacy test operation is absent');
+select ok(not has_table_privilege('service_role','public.sale_amendments','insert')
+  and not has_table_privilege('authenticated','public.sale_amendments','insert'),
+  'sale corrections cannot be constructed by direct amendment-row writes');
 
 select * from finish();
 rollback;

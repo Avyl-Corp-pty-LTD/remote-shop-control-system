@@ -1,0 +1,8 @@
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/inventory-faults.setup.sql:18: NOTICE:  trigger "inventory_local_movement_fault" for relation "public.inventory_movements" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/inventory-faults.setup.sql:20: NOTICE:  trigger "inventory_local_unique_fault" for relation "public.purchase_lines" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/inventory-faults.setup.sql:22: NOTICE:  trigger "inventory_local_finish_fault" for relation "public.operations" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/inventory-faults.setup.sql:32: NOTICE:  trigger "inventory_local_deferred_fault" for relation "public.inventory_movements" does not exist, skipping
+ERROR:  inventory movements are immutable
+CONTEXT:  PL/pgSQL function private.guard_inventory_movement() line 4 at RAISE
+ERROR:  stock count evidence is immutable and trusted-writer controlled
+CONTEXT:  PL/pgSQL function private.guard_stock_count_evidence() line 4 at RAISE

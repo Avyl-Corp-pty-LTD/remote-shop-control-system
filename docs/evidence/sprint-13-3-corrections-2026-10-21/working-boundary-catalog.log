@@ -1,0 +1,95 @@
+  pg   | migration_count | first_version  |  last_version  
+-------+-----------------+----------------+----------------
+ 17.11 |             106 | 20261005000000 | 20261102170000
+(1 row)
+
+                           graph_sha256                           | graph_intact 
+------------------------------------------------------------------+--------------
+ f9ccc503c70401dd6dde7d7430d8ce7975720e28293fafa46c2b646d2503ba3a | t
+(1 row)
+
+ c4_membership_shape 
+---------------------
+ t
+(1 row)
+
+        rolname         | rolsuper | rolcreaterole | rolcreatedb | rolreplication | rolbypassrls | rolinherit 
+------------------------+----------+---------------+-------------+----------------+--------------+------------
+ postgres               | f        | t             | t           | t              | t            | t
+ rcss_resolution_writer | f        | f             | f           | f              | f            | f
+ supabase_admin         | t        | t             | t           | t              | t            | t
+(3 rows)
+
+  member  |          role          |    grantor     | admin_option | inherit_option | set_option 
+----------+------------------------+----------------+--------------+----------------+------------
+ postgres | rcss_resolution_writer | postgres       | f            | f              | t
+ postgres | rcss_resolution_writer | supabase_admin | t            | f              | f
+(2 rows)
+
+         function_name         |         owner          | prosecdef |      proconfig       |                                           acl                                            
+-------------------------------+------------------------+-----------+----------------------+------------------------------------------------------------------------------------------
+ resolution_verify(jsonb)      | rcss_resolution_writer | t         | {"search_path=\"\""} | {rcss_resolution_writer=X/rcss_resolution_writer,authenticated=X/rcss_resolution_writer}
+ resolution_acknowledge(jsonb) | rcss_resolution_writer | t         | {"search_path=\"\""} | {rcss_resolution_writer=X/rcss_resolution_writer,authenticated=X/rcss_resolution_writer}
+ resolution_withdraw(jsonb)    | rcss_resolution_writer | t         | {"search_path=\"\""} | {rcss_resolution_writer=X/rcss_resolution_writer,authenticated=X/rcss_resolution_writer}
+ recovery_claim_submit(jsonb)  | rcss_resolution_writer | t         | {"search_path=\"\""} | {rcss_resolution_writer=X/rcss_resolution_writer,authenticated=X/rcss_resolution_writer}
+(4 rows)
+
+ column_acls_on_resolution_tables 
+----------------------------------
+                                0
+(1 row)
+
+ extname | extversion | extension_schema 
+---------+------------+------------------
+ pg_net  | 0.20.4     | extensions
+(1 row)
+
+ public_execute_grants_on_resolution_functions 
+-----------------------------------------------
+                                             0
+(1 row)
+
+ assert_sprint13_3_capabilities 
+--------------------------------
+ 
+(1 row)
+
+ cumulative_activation_chained 
+-------------------------------
+ t
+(1 row)
+
+psql:docs/evidence/sprint-13-3-corrections-2026-10-21/working-boundary-catalog.sql:13: NOTICE:  schema "pg_temp" does not exist, skipping
+psql:docs/evidence/sprint-13-3-corrections-2026-10-21/working-boundary-catalog.sql:13: NOTICE:  table "f16_ref" does not exist, skipping
+psql:docs/evidence/sprint-13-3-corrections-2026-10-21/working-boundary-catalog.sql:13: NOTICE:  table "f16_ref" does not exist, skipping
+psql:docs/evidence/sprint-13-3-corrections-2026-10-21/working-boundary-catalog.sql:13: NOTICE:  table "f16_ref" does not exist, skipping
+psql:docs/evidence/sprint-13-3-corrections-2026-10-21/working-boundary-catalog.sql:13: NOTICE:  table "f16_ref" does not exist, skipping
+psql:docs/evidence/sprint-13-3-corrections-2026-10-21/working-boundary-catalog.sql:13: NOTICE:  table "f16_ref" does not exist, skipping
+psql:docs/evidence/sprint-13-3-corrections-2026-10-21/working-boundary-catalog.sql:13: NOTICE:  table "f16_ref" does not exist, skipping
+psql:docs/evidence/sprint-13-3-corrections-2026-10-21/working-boundary-catalog.sql:13: NOTICE:  table "f16_ref" does not exist, skipping
+psql:docs/evidence/sprint-13-3-corrections-2026-10-21/working-boundary-catalog.sql:13: NOTICE:  table "f16_ref" does not exist, skipping
+psql:docs/evidence/sprint-13-3-corrections-2026-10-21/working-boundary-catalog.sql:13: NOTICE:  table "f16_ref" does not exist, skipping
+psql:docs/evidence/sprint-13-3-corrections-2026-10-21/working-boundary-catalog.sql:13: NOTICE:  table "f16_ref" does not exist, skipping
+psql:docs/evidence/sprint-13-3-corrections-2026-10-21/working-boundary-catalog.sql:13: NOTICE:  table "f16_ref" does not exist, skipping
+psql:docs/evidence/sprint-13-3-corrections-2026-10-21/working-boundary-catalog.sql:13: NOTICE:  table "f16_ref" does not exist, skipping
+psql:docs/evidence/sprint-13-3-corrections-2026-10-21/working-boundary-catalog.sql:13: NOTICE:  table "f16_ref" does not exist, skipping
+psql:docs/evidence/sprint-13-3-corrections-2026-10-21/working-boundary-catalog.sql:13: NOTICE:  table "f16_ref" does not exist, skipping
+psql:docs/evidence/sprint-13-3-corrections-2026-10-21/working-boundary-catalog.sql:13: NOTICE:  table "f16_ref" does not exist, skipping
+psql:docs/evidence/sprint-13-3-corrections-2026-10-21/working-boundary-catalog.sql:13: NOTICE:  table "f16_ref" does not exist, skipping
+psql:docs/evidence/sprint-13-3-corrections-2026-10-21/working-boundary-catalog.sql:13: NOTICE:  table "f16_ref" does not exist, skipping
+psql:docs/evidence/sprint-13-3-corrections-2026-10-21/working-boundary-catalog.sql:13: NOTICE:  table "f16_ref" does not exist, skipping
+psql:docs/evidence/sprint-13-3-corrections-2026-10-21/working-boundary-catalog.sql:13: NOTICE:  table "f16_ref" does not exist, skipping
+psql:docs/evidence/sprint-13-3-corrections-2026-10-21/working-boundary-catalog.sql:13: NOTICE:  table "f16_ref" does not exist, skipping
+psql:docs/evidence/sprint-13-3-corrections-2026-10-21/working-boundary-catalog.sql:13: NOTICE:  table "f16_ref" does not exist, skipping
+psql:docs/evidence/sprint-13-3-corrections-2026-10-21/working-boundary-catalog.sql:13: NOTICE:  table "f16_ref" does not exist, skipping
+psql:docs/evidence/sprint-13-3-corrections-2026-10-21/working-boundary-catalog.sql:13: NOTICE:  table "f16_ref" does not exist, skipping
+psql:docs/evidence/sprint-13-3-corrections-2026-10-21/working-boundary-catalog.sql:13: NOTICE:  table "f16_ref" does not exist, skipping
+psql:docs/evidence/sprint-13-3-corrections-2026-10-21/working-boundary-catalog.sql:13: NOTICE:  table "f16_ref" does not exist, skipping
+psql:docs/evidence/sprint-13-3-corrections-2026-10-21/working-boundary-catalog.sql:13: NOTICE:  table "f16_ref" does not exist, skipping
+psql:docs/evidence/sprint-13-3-corrections-2026-10-21/working-boundary-catalog.sql:13: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:docs/evidence/sprint-13-3-corrections-2026-10-21/working-boundary-catalog.sql:13: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+ assert_closing_regime_capabilities 
+------------------------------------
+ 
+(1 row)
+

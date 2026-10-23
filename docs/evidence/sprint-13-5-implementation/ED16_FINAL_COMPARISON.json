@@ -1,0 +1,35 @@
+{
+  "manifestSha256": "d0436aec94f1d32d4338e3261dec6978354fb67bfc353eabdc722c46df09772e",
+  "protectedPathCount": 605,
+  "missingPaths": [],
+  "mismatches": [
+    {
+      "path": "apps/web/src/data/remote/database.types.ts",
+      "baselineSha256": "61dc21a2d32788d702b2ef5528ae78746cb668ee06851e06c9c266c29a72b797",
+      "currentSha256": "5df1a29dd757493dc3519382fb21b378c2bf7b395f75d350e749c80f23944ea8"
+    },
+    {
+      "path": "apps/web/src/data/remote/owner-dashboard.ts",
+      "baselineSha256": "1057a63aca9604139a37a100600472a5523f548e1d168b76456b5a2a24b10163",
+      "currentSha256": "c2a4fc042eb6de546c2ae079b1917ad04ad689b37bf73d7ec29bac08a5cb9a0b"
+    },
+    {
+      "path": "apps/web/src/routes/owner/OwnerPages.tsx",
+      "baselineSha256": "638dd0f4412ace35314769e830d0f2e11e6acd5b94fadcea1e0a77d4f6bc5acc",
+      "currentSha256": "b07e856df15e6bc72032fd56a05b55f346ec21e52fecd895bdde87b36df385f9"
+    },
+    {
+      "path": "packages/sync-contracts/src/index.ts",
+      "baselineSha256": "449501d02379214f99d644859d313803cc4a9f911d1e6148982db5787b6c7b7c",
+      "currentSha256": "28a925bf8bb5ccdb07b8c17f903fe5138d2454e2027fd41b656c036d85d2ba53"
+    }
+  ],
+  "historicalHashLineage": "Preserved. Original ED-16 manifest is unchanged; no historic accepted-contract or manifest hash was updated.",
+  "authorizedAdditiveChanges": {
+    "apps/web/src/data/remote/database.types.ts": "Additive typed RPC signatures for Sprint 13.5 reporting and Attention readers.",
+    "apps/web/src/data/remote/owner-dashboard.ts": "Additive wrappers for versioned Owner report readers.",
+    "apps/web/src/routes/owner/OwnerPages.tsx": "Additive Owner reports, Attention quality rendering and filter-scoped Activity state.",
+    "packages/sync-contracts/src/index.ts": "Public exports for additive report contracts."
+  },
+  "assessment": "Every changed protected file is individually identified above and corresponds to additive Sprint 13.5 report reader/UI integration. No accepted writer, frozen resolution contract or offline durability source was changed by this continuation."
+}

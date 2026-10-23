@@ -1,0 +1,34 @@
+Connecting to remote database...
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/tests/445_sprint_13_2b_refund_lifecycle.test.sql .. ok
+All tests successful.
+Files=1, Tests=33,  2 wallclock secs ( 0.04 usr  0.02 sys +  0.01 cusr  0.01 csys =  0.08 CPU)
+Result: PASS

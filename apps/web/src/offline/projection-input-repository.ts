@@ -1,10 +1,20 @@
 import { expenseRecordPayloadV2Schema, saleCreatePayloadV2Schema } from '@avyl/sync-contracts';
-import { canonicalizeUuid } from '@avyl/sync';
+import { canonicalizeUuid, selectEffectiveObservation } from '@avyl/sync';
 import type { ProjectionOperation, SanitizedProjectionInput } from '@avyl/sync';
 import type { LocalResultRecord } from '../data/local/database';
 import { isRecognizableTypedOutbox } from '../data/local/outbox-repository';
 
 type LocalOutboxValue = Record<string, unknown>;
+
+/** design §8.3.1 step 1 via the shared selector; only verified sets cross this boundary (C-7). */
+function effectiveObservation(row: LocalOutboxValue) {
+  const effective = selectEffectiveObservation(row);
+  if (effective.source === 'none') return undefined;
+  return {
+    verifiedDomains: effective.verifiedDomains,
+    verifiedProducts: effective.verifiedProducts,
+  };
+}
 
 function normalizedId(row: LocalOutboxValue, field: string): string {
   const value = row[field];
@@ -49,6 +59,7 @@ export function toSanitizedProjectionInput(
         : '0';
   }
   const domains = row.observedPhysicalDomains as ('inventory' | 'cash')[] | undefined;
+  const observation = effectiveObservation(row);
   const input: SanitizedProjectionInput = {
     operationId,
     shopId,
@@ -60,6 +71,7 @@ export function toSanitizedProjectionInput(
     cashDeltaCents,
     resultCode: result?.resultCode ?? null,
     observedPhysicalDomains: [...new Set(domains ?? [])].sort(),
+    ...(observation ? { resolutionObservation: observation } : {}),
   };
   return {
     envelope: {
@@ -73,6 +85,7 @@ export function toSanitizedProjectionInput(
     deliveryState: row.deliveryState as ProjectionOperation['deliveryState'],
     businessOutcome:
       result?.businessOutcome ?? (row.businessOutcome as ProjectionOperation['businessOutcome']),
+    ...(input.resolutionObservation ? { resolutionObservation: input.resolutionObservation } : {}),
     ...(input.observedPhysicalDomains.length
       ? { observedPhysicalDomains: input.observedPhysicalDomains }
       : {}),

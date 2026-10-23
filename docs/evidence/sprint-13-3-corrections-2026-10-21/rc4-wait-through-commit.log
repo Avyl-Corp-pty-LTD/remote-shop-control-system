@@ -1,0 +1,2 @@
+NOTICE:  trigger "zz_sprint_13_3_test_count_decision_barrier" for relation "public.stock_reconciliation_decisions" does not exist, skipping
+RC-4 count-decision/verify race passed (18 assertions).

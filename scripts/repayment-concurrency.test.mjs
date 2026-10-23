@@ -56,6 +56,7 @@ const scalar = (sql) =>
   }).trim();
 const qid = (id) => `'${id}'::uuid`;
 const suiteJohannesburgDate = scalar('select private.johannesburg_date(clock_timestamp())::text');
+const databaseToday = scalar('select current_date::text');
 async function waitFor(predicate, label) {
   const deadline = Date.now() + 12000;
   while (Date.now() < deadline) {
@@ -154,7 +155,7 @@ assert.equal(
 );
 let sequence = 0;
 const daysAgo = (days) => scalar(`select ('${suiteJohannesburgDate}'::date-${days})::text`);
-async function customer(label, amount, issuedOn = suiteJohannesburgDate) {
+async function customer(label, amount, issuedOn = databaseToday) {
   const customerId = randomUUID();
   assert.equal(
     (

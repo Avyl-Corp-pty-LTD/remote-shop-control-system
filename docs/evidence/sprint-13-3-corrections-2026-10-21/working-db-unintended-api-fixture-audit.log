@@ -1,0 +1,23 @@
+audit_utc=2026-10-22T08:51:16Z
+BEGIN
+ledger=107;pg=17.11
+shop=436d95ef-6988-41cc-b43c-99c68525cccb;name=Resolution API e5b45629-6422-49da-91d8-07458b0a6b5d;created_at=2026-10-22 08:42:46.320788+00
+operations=4
+resolution_records=3
+dispositions=6
+claims=0
+sales=0
+payments=0
+inventory_movements=0
+873be3f6-dfdf-4e15-8f88-7cf2ad1aea1c|sale.create|needs_attention|2026-10-22 08:42:46.960647+00
+f8e4f6ad-59e2-457a-a382-dfc75e4ce132|resolution.verify|accepted|2026-10-22 08:42:48.988186+00
+18fac701-1d7f-40c0-b625-3e54eb455288|resolution.acknowledge|accepted|2026-10-22 08:42:57.756241+00
+d44c4f9a-7a5a-408e-8c46-130eac7454e9|resolution.withdraw|accepted|2026-10-22 08:43:06.427624+00
+COMMIT
+
+resolution_chain_seq|kind|ack_active|ack_reason
+BEGIN
+1|verify|false|null
+2|acknowledge|true|awaiting_external_information
+3|withdraw|false|null
+COMMIT

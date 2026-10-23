@@ -1,0 +1,2 @@
+Stopped services: [supabase_imgproxy_rcss-sprint133-replay-20261021 supabase_pooler_rcss-sprint133-replay-20261021]
+Operation-resolution API passed (224 assertions; Owner commands, exact replay/conflict, Worker authority, rollback/revocation, readers, attention/activity, F/C/K/R differential).

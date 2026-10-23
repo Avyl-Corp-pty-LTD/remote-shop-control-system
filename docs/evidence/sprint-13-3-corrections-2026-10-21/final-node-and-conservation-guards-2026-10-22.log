@@ -1,0 +1,31 @@
+started=2026-10-22T13:13:49Z
+✔ extracts public functions from local setup fixtures, including CREATE FUNCTION forms (3.570166ms)
+✔ rejects every local fixture function found as a generated public type entry (4.317792ms)
+✔ allows canonical generated types when no local fixture function is present (0.360209ms)
+✔ keeps ordinary generated type drift detection intact (0.461167ms)
+✔ the aggregate covers every dedicated integration suite in the repository (161.679458ms)
+✔ accepts a complete, correctly ordered aggregate (0.560291ms)
+✔ rejects a new package suite that the aggregate omits (0.427833ms)
+✔ rejects a test file or env-gated Vitest file that no script runs (0.29725ms)
+✔ rejects duplicates, stale entries and a database-rebuilding suite that is not last (0.330042ms)
+✔ the real aggregate ends with the database-rebuilding suite (0.543583ms)
+✔ rejects a registered suite whose manifest omits the live disposable-target contract (0.489542ms)
+✔ the real aggregate and destructive runners require the same explicit disposable identity (100.879583ms)
+✔ accepts only the complete approved disposable project identity (without I/O in guard-only tests) (2.859834ms)
+✔ rejects missing explicit environment before any connection or mutation (0.985ms)
+✔ rejects preserved working RCSS project and ports (2.312333ms)
+✔ rejects AVYL and mismatched project, database, marker, or cluster identity (0.535333ms)
+✔ the real destructive and 13.3 API entrypoints fail closed when explicit identity is absent (1584.696458ms)
+✔ classifies every current Dexie table and frozen browser storage path (71.03325ms)
+✔ rejects an unclassified Dexie table, storage key and runtime cache (1.37425ms)
+ℹ tests 19
+ℹ suites 0
+ℹ pass 19
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1726.547667
+Sprint 13.3 conservation manifest passed (10 assertions; 107 tables, 4 sequences).
+finished=2026-10-22T13:13:55Z
+command_exit=0

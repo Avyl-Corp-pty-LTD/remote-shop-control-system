@@ -189,10 +189,19 @@ integration('local Supabase worker pull/rebase integration', () => {
     const pullSource = createSupabaseWorkerPullSource(workerClient as never);
     const ownerPullSource = createSupabaseWorkerPullSource(ownerClient as never);
     const deviceId = randomUUID();
+    await rpc(worker.token, 'register_device_actor', { p_shop_id: shopId, p_device_id: deviceId });
     // Sprint 11.6: a pull requires a durable authenticated identity plus an active account binding.
     // Each pull below first installs the identity of the principal that owns the pull source.
     const bindLocalIdentity = (user: { id: string }) =>
-      setTestAuthority(db, shopId, user.id, deviceId, membershipIds.get(user.id) ?? user.id);
+      setTestAuthority(
+        db,
+        shopId,
+        user.id,
+        deviceId,
+        membershipIds.get(user.id) ?? user.id,
+        'active',
+        user.id === owner.id ? 'owner' : 'worker',
+      );
     await bindLocalIdentity(worker);
     const initial = await refreshAndRebase(db, pullSource, shopId);
     console.log('pull/rebase integration: base loaded');

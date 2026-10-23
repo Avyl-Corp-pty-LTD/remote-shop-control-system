@@ -1,0 +1,158 @@
+{
+  "recordedAtUtc": "2026-10-23T13:51:47Z",
+  "databaseSystemIdentifier": "7699717563723075621",
+  "records": [
+    {
+      "name": "disposable-identity",
+      "command": "node scripts/with-disposable-supabase.mjs node scripts/disposable-identity-evidence.mjs",
+      "startUtc": "2026-10-23T13:15:39+00:00",
+      "target": "identity-verified disposable environment",
+      "exitCode": 0,
+      "log": "logs/disposable-identity.log",
+      "sourceSha256": {
+        "scripts/sprint-13-5-sales-report-api.test.mjs": "37875fd60f38d6dc97c94b935d068f2cd71163d4a69858af6a6abef8f0379e01",
+        "tests/e2e/sprint-13-5-owner-reporting-activity.spec.ts": "41afc95370f690195191c29df0bcb022c7e4058667d5ab0214392541de205fcc",
+        "packages/sync-contracts/src/owner-reports.ts": "9461ddd2bad320abdeddf27b5c21cb7209d9db0122c8030c696d18661b927394",
+        "apps/web/src/routes/owner/OwnerPages.tsx": "accc41cdf2e81654b6ca9891ecf5d6200408364917d70fe434da3ff86f582191"
+      }
+    },
+    {
+      "name": "sales-cash-procurement-activity-api",
+      "command": "node scripts/with-disposable-supabase.mjs node scripts/sprint-13-5-sales-report-api.test.mjs",
+      "startUtc": "2026-10-23T13:15:42+00:00",
+      "target": "disposable Supabase API/PostgreSQL 17.11",
+      "exitCode": 0,
+      "log": "logs/sales-cash-procurement-activity-api.log",
+      "sourceSha256": {
+        "scripts/sprint-13-5-sales-report-api.test.mjs": "37875fd60f38d6dc97c94b935d068f2cd71163d4a69858af6a6abef8f0379e01",
+        "tests/e2e/sprint-13-5-owner-reporting-activity.spec.ts": "41afc95370f690195191c29df0bcb022c7e4058667d5ab0214392541de205fcc",
+        "packages/sync-contracts/src/owner-reports.ts": "9461ddd2bad320abdeddf27b5c21cb7209d9db0122c8030c696d18661b927394",
+        "apps/web/src/routes/owner/OwnerPages.tsx": "accc41cdf2e81654b6ca9891ecf5d6200408364917d70fe434da3ff86f582191"
+      }
+    },
+    {
+      "name": "owner-typecheck",
+      "command": "pnpm --filter @avyl/web typecheck",
+      "startUtc": "2026-10-23T13:15:44+00:00",
+      "target": "Owner web TypeScript project",
+      "exitCode": 0,
+      "log": "logs/owner-typecheck.log",
+      "sourceSha256": {
+        "scripts/sprint-13-5-sales-report-api.test.mjs": "37875fd60f38d6dc97c94b935d068f2cd71163d4a69858af6a6abef8f0379e01",
+        "tests/e2e/sprint-13-5-owner-reporting-activity.spec.ts": "41afc95370f690195191c29df0bcb022c7e4058667d5ab0214392541de205fcc",
+        "packages/sync-contracts/src/owner-reports.ts": "9461ddd2bad320abdeddf27b5c21cb7209d9db0122c8030c696d18661b927394",
+        "apps/web/src/routes/owner/OwnerPages.tsx": "accc41cdf2e81654b6ca9891ecf5d6200408364917d70fe434da3ff86f582191"
+      }
+    },
+    {
+      "name": "report-contract-tests",
+      "command": "pnpm exec vitest run --project=shared-packages packages/sync-contracts/src/owner-reports.test.ts",
+      "startUtc": "2026-10-23T13:15:50+00:00",
+      "target": "report and Activity strict contracts",
+      "exitCode": 0,
+      "log": "logs/report-contract-tests.log",
+      "sourceSha256": {
+        "scripts/sprint-13-5-sales-report-api.test.mjs": "37875fd60f38d6dc97c94b935d068f2cd71163d4a69858af6a6abef8f0379e01",
+        "tests/e2e/sprint-13-5-owner-reporting-activity.spec.ts": "41afc95370f690195191c29df0bcb022c7e4058667d5ab0214392541de205fcc",
+        "packages/sync-contracts/src/owner-reports.ts": "9461ddd2bad320abdeddf27b5c21cb7209d9db0122c8030c696d18661b927394",
+        "apps/web/src/routes/owner/OwnerPages.tsx": "accc41cdf2e81654b6ca9891ecf5d6200408364917d70fe434da3ff86f582191"
+      }
+    },
+    {
+      "name": "owner-browser-e2e",
+      "command": "node scripts/with-disposable-supabase.mjs pnpm exec playwright test tests/e2e/sprint-13-5-owner-reporting-activity.spec.ts --project=desktop-chromium",
+      "startUtc": "2026-10-23T13:15:51+00:00",
+      "target": "Chromium Owner UI; strict stubbed readers; disposable guard validated",
+      "exitCode": 0,
+      "log": "logs/owner-browser-e2e.log",
+      "sourceSha256": {
+        "scripts/sprint-13-5-sales-report-api.test.mjs": "37875fd60f38d6dc97c94b935d068f2cd71163d4a69858af6a6abef8f0379e01",
+        "tests/e2e/sprint-13-5-owner-reporting-activity.spec.ts": "41afc95370f690195191c29df0bcb022c7e4058667d5ab0214392541de205fcc",
+        "packages/sync-contracts/src/owner-reports.ts": "9461ddd2bad320abdeddf27b5c21cb7209d9db0122c8030c696d18661b927394",
+        "apps/web/src/routes/owner/OwnerPages.tsx": "accc41cdf2e81654b6ca9891ecf5d6200408364917d70fe434da3ff86f582191"
+      }
+    },
+    {
+      "name": "outstanding-disposable-identity",
+      "command": "RCSS_TEST_DB_SYSTEM_IDENTIFIER=7699717563723075621 node scripts/with-disposable-supabase.mjs node scripts/disposable-identity-evidence.mjs",
+      "startUtc": "2026-10-23T13:48:04Z",
+      "target": "rcss-sprint133-replay-20261021 /tmp/rcss-sprint133-replay-20261021-2; API 127.0.0.1:54441; DB 127.0.0.1:54442; system id 7699717563723075621; PostgreSQL 17.11",
+      "exitCode": 0,
+      "log": "logs/outstanding-identity.log",
+      "sourceSha256": {
+        "scripts/disposable-identity-evidence.mjs": "042035dffb645b9a4a02408a960492a7f33d2fb3870a03f9ae0a383a661452bb",
+        "scripts/with-disposable-supabase.mjs": "f74dd52044c8f9962b10c6b8887fb49c0c164dfaac60619b7dcabe811d0ba630"
+      }
+    },
+    {
+      "name": "historical-credit-stock-attention-procurement-and-sales-api",
+      "command": "RCSS_TEST_DB_SYSTEM_IDENTIFIER=7699717563723075621 node scripts/with-disposable-supabase.mjs node scripts/sprint-13-5-sales-report-api.test.mjs",
+      "startUtc": "2026-10-23T13:46:33Z",
+      "target": "identity-verified disposable RCSS Supabase/PostgreSQL",
+      "exitCode": 0,
+      "log": "logs/outstanding-api.log",
+      "sourceSha256": {
+        "scripts/sprint-13-5-sales-report-api.test.mjs": "9843d91ddd0d59fde926fd148826d840e02f7ffe211b0c556452fc38b7cafc9f",
+        "packages/sync-contracts/src/owner-reports.ts": "eea6c636ccf567cd279bf4f575f7dfd5a5d6c2c3635c301ca283dc6831f3e824",
+        "packages/sync-contracts/src/owner-reports.test.ts": "8f443f932e4771d8fc0b939feb24481ee7e6c64f2f59e43af288d4199f503dd8",
+        "apps/web/src/routes/owner/OwnerPages.tsx": "b07e856df15e6bc72032fd56a05b55f346ec21e52fecd895bdde87b36df385f9",
+        "apps/web/src/data/remote/owner-dashboard.ts": "c2a4fc042eb6de546c2ae079b1917ad04ad689b37bf73d7ec29bac08a5cb9a0b",
+        "apps/web/src/data/remote/database.types.ts": "5df1a29dd757493dc3519382fb21b378c2bf7b395f75d350e749c80f23944ea8"
+      }
+    },
+    {
+      "name": "historical-report-contract-tests",
+      "command": "pnpm exec vitest run --project=shared-packages packages/sync-contracts/src/owner-reports.test.ts",
+      "startUtc": "2026-10-23T13:51:22Z",
+      "target": "shared-packages Vitest; 7 tests",
+      "exitCode": 0,
+      "log": "logs/outstanding-contracts.log",
+      "sourceSha256": {
+        "packages/sync-contracts/src/owner-reports.ts": "fa61a9f3facd59bd57f89c2cc27ba3b3aec803bee63bb0d4472dfb6b2ad28362",
+        "packages/sync-contracts/src/owner-reports.test.ts": "8f443f932e4771d8fc0b939feb24481ee7e6c64f2f59e43af288d4199f503dd8"
+      }
+    },
+    {
+      "name": "owner-web-typecheck",
+      "command": "pnpm --filter @avyl/web typecheck",
+      "startUtc": "2026-10-23T13:51:25Z",
+      "target": "@avyl/web TypeScript project",
+      "exitCode": 0,
+      "log": "logs/outstanding-typecheck.log",
+      "sourceSha256": {
+        "apps/web/src/routes/owner/OwnerPages.tsx": "b07e856df15e6bc72032fd56a05b55f346ec21e52fecd895bdde87b36df385f9",
+        "apps/web/src/data/remote/owner-dashboard.ts": "c2a4fc042eb6de546c2ae079b1917ad04ad689b37bf73d7ec29bac08a5cb9a0b",
+        "apps/web/src/data/remote/database.types.ts": "5df1a29dd757493dc3519382fb21b378c2bf7b395f75d350e749c80f23944ea8",
+        "packages/sync-contracts/src/owner-reports.ts": "fa61a9f3facd59bd57f89c2cc27ba3b3aec803bee63bb0d4472dfb6b2ad28362"
+      }
+    },
+    {
+      "name": "targeted-sprint135-eslint",
+      "command": "pnpm exec eslint apps/web/src/data/remote/database.types.ts apps/web/src/data/remote/owner-dashboard.ts apps/web/src/routes/owner/OwnerPages.tsx packages/sync-contracts/src/owner-reports.ts packages/sync-contracts/src/owner-reports.test.ts scripts/sprint-13-5-sales-report-api.test.mjs",
+      "startUtc": "2026-10-23T13:51:23Z",
+      "target": "six changed source/test files",
+      "exitCode": 0,
+      "log": "logs/outstanding-eslint.log",
+      "sourceSha256": {
+        "scripts/sprint-13-5-sales-report-api.test.mjs": "9843d91ddd0d59fde926fd148826d840e02f7ffe211b0c556452fc38b7cafc9f",
+        "apps/web/src/routes/owner/OwnerPages.tsx": "b07e856df15e6bc72032fd56a05b55f346ec21e52fecd895bdde87b36df385f9",
+        "packages/sync-contracts/src/owner-reports.ts": "fa61a9f3facd59bd57f89c2cc27ba3b3aec803bee63bb0d4472dfb6b2ad28362",
+        "packages/sync-contracts/src/owner-reports.test.ts": "8f443f932e4771d8fc0b939feb24481ee7e6c64f2f59e43af288d4199f503dd8"
+      }
+    },
+    {
+      "name": "sprint135-owner-browser-stubbed",
+      "command": "RCSS_TEST_DB_SYSTEM_IDENTIFIER=7699717563723075621 node scripts/with-disposable-supabase.mjs pnpm exec playwright test tests/e2e/sprint-13-5-owner-reporting-activity.spec.ts --project=desktop-chromium",
+      "startUtc": "2026-10-23T13:50:53Z",
+      "target": "Chromium desktop; stubbed canonical reader responses; presentation/Axe evidence only",
+      "exitCode": 0,
+      "log": "logs/outstanding-browser-stubbed.log",
+      "sourceSha256": {
+        "tests/e2e/sprint-13-5-owner-reporting-activity.spec.ts": "41afc95370f690195191c29df0bcb022c7e4058667d5ab0214392541de205fcc",
+        "apps/web/src/routes/owner/OwnerPages.tsx": "b07e856df15e6bc72032fd56a05b55f346ec21e52fecd895bdde87b36df385f9",
+        "packages/sync-contracts/src/owner-reports.ts": "fa61a9f3facd59bd57f89c2cc27ba3b3aec803bee63bb0d4472dfb6b2ad28362"
+      },
+      "result": "1 Chromium test passed; Axe assertions passed for the stubbed UI scenario. This is not live backend integration."
+    }
+  ]
+}

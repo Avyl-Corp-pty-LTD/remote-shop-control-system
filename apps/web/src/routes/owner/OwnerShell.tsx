@@ -43,6 +43,7 @@ const primary = [
   ['Home', '/owner'],
   ['Attention', '/owner/attention'],
   ['Sales', '/owner/sales'],
+  ['Reports', '/owner/reports'],
   ['Cash', '/owner/cash'],
   ['Stock', '/owner/stock'],
   ['Credit', '/owner/credit'],
@@ -81,12 +82,21 @@ export function OwnerShell() {
         // Query keys are also scoped to the captured shop and generation.
         if (!live) return;
         void Promise.all(
-          ['session', 'home', 'cash', 'attention', 'stock', 'sales', 'credit', 'activity'].map(
-            (module) =>
-              queryClient.invalidateQueries(
-                { queryKey: ['owner', shopId, generation, module] },
-                { cancelRefetch: false },
-              ),
+          [
+            'session',
+            'home',
+            'cash',
+            'attention',
+            'stock',
+            'sales',
+            'reports-sales-v1',
+            'credit',
+            'activity',
+          ].map((module) =>
+            queryClient.invalidateQueries(
+              { queryKey: ['owner', shopId, generation, module] },
+              { cancelRefetch: false },
+            ),
           ),
         );
       }, 300);
@@ -207,7 +217,9 @@ export function OwnerShell() {
         </div>
         <nav aria-label="More Owner pages">
           {primary
-            .filter(([label]) => ['Sales', 'Credit', 'Activity', 'Catalogue'].includes(label))
+            .filter(([label]) =>
+              ['Reports', 'Sales', 'Credit', 'Activity', 'Catalogue'].includes(label),
+            )
             .map(([label, to]) => (
               <NavLink key={to} to={to} onClick={closeMore}>
                 {label}

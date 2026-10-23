@@ -5,6 +5,8 @@ import { containsIdLikeDigitSequence } from './privacy';
 export { containsIdLikeDigitSequence } from './privacy';
 
 export * from './owner-dashboard';
+export * from './owner-reports';
+export * from './owner-refund-compat';
 
 export * from './expense-policy';
 

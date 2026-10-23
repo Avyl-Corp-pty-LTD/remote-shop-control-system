@@ -2153,7 +2153,7 @@ assert.deepEqual(
 
 // Sprint 12.0: a superseded count and a zero-variance count are never review subjects.
 // Both are refused by the canonical guard, and neither writes a review revision.
-const supersededAttempt = Number(
+const c3Attempt = Number(
   sql(
     `select closing_attempt_seq from public.cash_counts where shop_id=${q(shopId)} and id=${q(sharedCountId)}`,
   ),
@@ -2161,7 +2161,7 @@ const supersededAttempt = Number(
 const supersededReview = await call(owner.token, 'review_cash_variance', {
   p_shop_id: shopId,
   p_session_id: nextSessionId,
-  p_closing_attempt_seq: supersededAttempt,
+  p_closing_attempt_seq: c3Attempt,
   p_cash_count_id: sharedCountId,
   p_disposition: 'REVIEWED',
   p_note: null,
@@ -2747,6 +2747,28 @@ async function exactMoneyShop(label, openingCents, pettyTargetCents, cashControl
   });
   return { id, session, productId, makeOperation };
 }
+
+function assertBehavioralMutation(shop, targetSession, label, needle, replacement, mutatedCents) {
+  const functionOid = q('private.cash_session_basis(uuid,uuid)');
+  sql(`do $mutation$
+  declare original text; mutant text; actual bigint; actual_activated bigint; restored_hash text;
+  begin
+    select pg_catalog.pg_get_functiondef(${functionOid}::regprocedure) into original;
+    mutant:=replace(original,${q(needle)},${q(replacement)});
+    if mutant=original then raise exception 'mutation source not found: ${label}'; end if;
+    execute mutant;
+    select b.basis_cents into actual from private.cash_session_basis(${q(shop)}::uuid,${q(targetSession)}::uuid) b;
+    if actual is distinct from ${mutatedCents}::bigint then raise exception 'behavioral mutation ${label} survived: got %',actual; end if;
+    execute original;
+    select encode(extensions.digest(pg_catalog.pg_get_functiondef('private.cash_session_basis(uuid,uuid)'::regprocedure),'sha256'),'hex') into restored_hash;
+    if restored_hash is distinct from 'f7556ac8a905f0d1439d1d172a92b73e00129d02388b284b65837944efa45dd4' then raise exception 'canonical basis fingerprint not restored after ${label}: %',restored_hash; end if;
+  exception when others then
+    if original is not null then execute original; end if;
+    raise;
+  end
+  $mutation$`);
+}
+
 const exactShop = await exactMoneyShop(
   'Synthetic exact cash arithmetic',
   '9007199254740993',
@@ -4181,6 +4203,498 @@ const activated = await admin('/rest/v1/rpc/activate_stock_count_regime', 'POST'
 });
 assert.equal(activated.response.status, 200, JSON.stringify(activated.body));
 
+// The first closed count below must absorb these real pre-count cash facts.
+const privacyDeviceId = randomUUID();
+const privacyOwnerDeviceId = randomUUID();
+await call(worker.token, 'register_device_actor', {
+  p_shop_id: privacyShopId,
+  p_device_id: privacyDeviceId,
+});
+await call(owner.token, 'register_device_actor', {
+  p_shop_id: privacyShopId,
+  p_device_id: privacyOwnerDeviceId,
+});
+const privacyProductId = randomUUID();
+await call(owner.token, 'create_product', {
+  p_product_id: privacyProductId,
+  p_shop_id: privacyShopId,
+  p_name: 'Float boundary cash item',
+  p_kind: 'digital_service',
+  p_unit_code: 'each',
+  p_pricing_mode: 'entered_at_sale',
+  p_price_id: null,
+  p_price_cents: null,
+});
+assert.equal(
+  (
+    await call(worker.token, 'create_sale', {
+      p_envelope: {
+        envelopeVersion: 1,
+        operationId: randomUUID(),
+        operationType: 'sale.create',
+        payloadVersion: 2,
+        shopId: privacyShopId,
+        actorId: worker.id,
+        deviceId: privacyDeviceId,
+        localSequence: 1,
+        shopSessionId: privacySessionId,
+        clientCreatedAt: new Date().toISOString(),
+        timezone: 'Africa/Johannesburg',
+        dependencyIds: [],
+        payload: {
+          saleId: randomUUID(),
+          lines: [
+            {
+              lineId: randomUUID(),
+              productId: privacyProductId,
+              pricingMode: 'entered_at_sale',
+              quantityThousandths: '1000',
+              unitPriceCents: '100',
+            },
+          ],
+          payments: [{ paymentId: randomUUID(), method: 'cash', amountCents: '100' }],
+        },
+      },
+    })
+  ).code,
+  'sale_recorded',
+);
+assert.equal(
+  (
+    await call(owner.token, 'expense_record', {
+      p_envelope: {
+        envelopeVersion: 1,
+        operationId: randomUUID(),
+        operationType: 'expense.record',
+        payloadVersion: 1,
+        shopId: privacyShopId,
+        actorId: owner.id,
+        deviceId: privacyOwnerDeviceId,
+        localSequence: 1,
+        shopSessionId: privacySessionId,
+        clientCreatedAt: new Date().toISOString(),
+        timezone: 'Africa/Johannesburg',
+        dependencyIds: [],
+        payload: {
+          expenseId: randomUUID(),
+          categoryCode: 'supplies',
+          description: 'Pre-count cash expense',
+          amountCents: '20',
+          paymentSource: 'till_cash',
+        },
+      },
+    })
+  ).code,
+  'expense_recorded',
+);
+
+// Real-value boundary proof for the float anchor. Each fixture closes through
+// the existing exception path without creating a count, so the later session
+// must carry the float and all post-float cash movements from the anchor session.
+async function floatAnchorCase(
+  label,
+  saleCents,
+  expenseCents,
+  expectedCents,
+  laterSaleCents = 0,
+  laterExpenseCents = 0,
+) {
+  const fixture = await exactMoneyShop(`Float boundary ${label}`, '1000', '0');
+  const regime = await admin('/rest/v1/rpc/activate_stock_count_regime', 'POST', {
+    p_shop_id: fixture.id,
+    p_activated_by: owner.id,
+  });
+  assert.equal(regime.response.status, 200, JSON.stringify(regime.body));
+  if (saleCents > 0) {
+    const sale = fixture.makeOperation(
+      'sale.create',
+      {
+        saleId: randomUUID(),
+        lines: [
+          {
+            lineId: randomUUID(),
+            productId: fixture.productId,
+            pricingMode: 'entered_at_sale',
+            quantityThousandths: '1000',
+            unitPriceCents: String(saleCents),
+          },
+        ],
+        payments: [{ paymentId: randomUUID(), method: 'cash', amountCents: String(saleCents) }],
+      },
+      2,
+    );
+    assert.equal(
+      (await call(worker.token, 'create_sale', { p_envelope: sale })).code,
+      'sale_recorded',
+      `${label}: canonical sale accepted`,
+    );
+  }
+  if (expenseCents > 0) {
+    const expense = fixture.makeOperation('expense.record', {
+      expenseId: randomUUID(),
+      categoryCode: 'supplies',
+      description: label,
+      amountCents: String(expenseCents),
+      paymentSource: 'till_cash',
+    });
+    assert.equal(
+      (await call(owner.token, 'expense_record', { p_envelope: expense })).code,
+      'expense_recorded',
+      `${label}: canonical expense accepted`,
+    );
+  }
+  await call(owner.token, 'begin_shop_closing_v2', {
+    p_session_id: fixture.session,
+    p_blind_contract: 3,
+  });
+  const attempt = Number(
+    sql(
+      `select max(seq) from public.shop_session_state_history where session_id=${q(fixture.session)} and to_state='closing'`,
+    ),
+  );
+  const close = await call(owner.token, 'close_shop_session_with_exception', {
+    p_session_id: fixture.session,
+    p_closing_attempt_seq: attempt,
+    p_close_id: randomUUID(),
+    p_reason_code: 'worker_unavailable',
+    p_note: null,
+    p_acknowledged_items: ['cash_count_missing', 'stock_count_missing'],
+  });
+  assert.equal(close.state, 'closed', `${label}: no-count close preserves float-anchor path`);
+  const laterSession = randomUUID();
+  await call(owner.token, 'open_shop_session', {
+    p_session_id: laterSession,
+    p_shop_id: fixture.id,
+  });
+  await call(owner.token, 'activate_shop_session', { p_session_id: laterSession });
+  if (laterSaleCents > 0) {
+    const sale = {
+      ...envelope(
+        'sale.create',
+        {
+          saleId: randomUUID(),
+          lines: [
+            {
+              lineId: randomUUID(),
+              productId: fixture.productId,
+              pricingMode: 'entered_at_sale',
+              quantityThousandths: '1000',
+              unitPriceCents: String(laterSaleCents),
+            },
+          ],
+          payments: [
+            { paymentId: randomUUID(), method: 'cash', amountCents: String(laterSaleCents) },
+          ],
+        },
+        laterSession,
+      ),
+      shopId: fixture.id,
+      actorId: worker.id,
+      payloadVersion: 2,
+    };
+    assert.equal(
+      (await call(worker.token, 'create_sale', { p_envelope: sale })).code,
+      'sale_recorded',
+      `${label}: later-session canonical sale`,
+    );
+  }
+  if (laterExpenseCents > 0) {
+    const expense = {
+      ...envelope(
+        'expense.record',
+        {
+          expenseId: randomUUID(),
+          categoryCode: 'supplies',
+          description: `${label} later`,
+          amountCents: String(laterExpenseCents),
+          paymentSource: 'till_cash',
+        },
+        laterSession,
+      ),
+      shopId: fixture.id,
+      actorId: owner.id,
+    };
+    assert.equal(
+      (await call(owner.token, 'expense_record', { p_envelope: expense })).code,
+      'expense_recorded',
+      `${label}: later-session canonical expense`,
+    );
+  }
+  let basisSession = laterSession;
+  if (laterSaleCents || laterExpenseCents) {
+    await call(owner.token, 'begin_shop_closing_v2', {
+      p_session_id: laterSession,
+      p_blind_contract: 3,
+    });
+    const laterAttempt = Number(
+      sql(
+        `select max(seq) from public.shop_session_state_history where session_id=${q(laterSession)} and to_state='closing'`,
+      ),
+    );
+    const laterClose = await call(owner.token, 'close_shop_session_with_exception', {
+      p_session_id: laterSession,
+      p_closing_attempt_seq: laterAttempt,
+      p_close_id: randomUUID(),
+      p_reason_code: 'worker_unavailable',
+      p_note: null,
+      p_acknowledged_items: ['cash_count_missing', 'stock_count_missing'],
+    });
+    assert.equal(
+      laterClose.state,
+      'closed',
+      `${label}: later movement session closes without count`,
+    );
+    basisSession = randomUUID();
+    await call(owner.token, 'open_shop_session', {
+      p_session_id: basisSession,
+      p_shop_id: fixture.id,
+    });
+    await call(owner.token, 'activate_shop_session', { p_session_id: basisSession });
+  }
+  const position = await rows(
+    owner.token,
+    'cash_position_view',
+    `shop_id=eq.${fixture.id}&shop_session_id=eq.${basisSession}&select=basis_cents,basis_source,expected_cash_cents`,
+  );
+  assert.deepEqual(
+    position,
+    [
+      {
+        basis_cents: String(expectedCents),
+        basis_source: 'carried_uncounted',
+        expected_cash_cents: String(expectedCents),
+      },
+    ],
+    `${label}: exact canonical carried cash`,
+  );
+  const legacy = sql(
+    `select basis_cents::text from private.cash_session_basis_legacy(${q(fixture.id)}::uuid,${q(basisSession)}::uuid)`,
+  );
+  assert.equal(legacy, String(expectedCents), `${label}: legacy helper matches activated basis`);
+  if (label.includes('F2')) {
+    const originalBoundaryResult =
+      sql(`select (f.amount_cents::numeric+coalesce(sum(m.delta_cents::numeric) filter(where
+        (ms.opened_at,ms.id)>(fs.opened_at,fs.id) and
+        (ms.opened_at,ms.id)<(select opened_at,id from public.shop_sessions where id=${q(basisSession)}::uuid)),0))::text
+      from public.cash_opening_floats f join public.shop_sessions fs on fs.id=f.shop_session_id and fs.shop_id=f.shop_id
+      left join public.cash_movements m on m.shop_id=f.shop_id
+      left join public.shop_sessions ms on ms.shop_id=m.shop_id and ms.id=m.shop_session_id
+      where f.shop_id=${q(fixture.id)} group by f.amount_cents`);
+    assert.equal(
+      originalBoundaryResult,
+      '1000',
+      'M1 discriminator: the original strictly-after-session sum omits the same-session +100 sale',
+    );
+    assert.notEqual(
+      originalBoundaryResult,
+      String(expectedCents),
+      'same-session sale fixture distinguishes the known defect',
+    );
+    assertBehavioralMutation(
+      fixture.id,
+      basisSession,
+      'M1 old strict session boundary',
+      'and m.recorded_at>float_row.recorded_at;',
+      'and ms.session_ordinal>float_session.session_ordinal;',
+      1000,
+    );
+    assertBehavioralMutation(
+      fixture.id,
+      basisSession,
+      'M5 omit same-session sale',
+      'and m.recorded_at>float_row.recorded_at;',
+      "and m.recorded_at>float_row.recorded_at and m.movement_type<>'cash_sale';",
+      1000,
+    );
+  }
+  if (label.includes('F1'))
+    assertBehavioralMutation(
+      fixture.id,
+      basisSession,
+      'M2 double-count opening float',
+      'carried:=float_row.amount_cents::numeric+net;',
+      'carried:=float_row.amount_cents::numeric+net+float_row.amount_cents;',
+      2000,
+    );
+  if (label.includes('F3'))
+    assertBehavioralMutation(
+      fixture.id,
+      basisSession,
+      'M4 omit same-session expense',
+      'and m.recorded_at>float_row.recorded_at;',
+      "and m.recorded_at>float_row.recorded_at and m.movement_type<>'cash_expense';",
+      1000,
+    );
+  return fixture;
+}
+
+await floatAnchorCase('F1 float only', 0, 0, 1000);
+await floatAnchorCase('F2 same-session sale', 100, 0, 1100);
+await floatAnchorCase('F3 same-session expense', 0, 20, 980);
+await floatAnchorCase('F4 sale plus expense exactly once', 100, 20, 1080);
+await floatAnchorCase('F5 anchor and later-session sale', 100, 0, 1150, 50, 0);
+await floatAnchorCase('F6 multiple movements across sessions', 100, 20, 1110, 40, 10);
+
+// Directly prove both basis selectors exclude a superseded count. The root
+// and effective successor deliberately record different actual amounts so a
+// selector mutation is visible in the later carried basis.
+const supersededBasisFixture = await exactMoneyShop('Superseded count basis anchor', '1000', '0');
+await call(owner.token, 'begin_shop_closing', { p_session_id: supersededBasisFixture.session });
+const supersededRootId = randomUUID();
+const supersededRoot = await call(worker.token, 'cash_count', {
+  p_envelope: supersededBasisFixture.makeOperation('cash.count', {
+    countId: supersededRootId,
+    countedCents: '1111',
+  }),
+});
+assert.equal(supersededRoot.code, 'cash_counted');
+const effectiveCountId = randomUUID();
+const effectiveCount = await call(worker.token, 'cash_count', {
+  p_envelope: supersededBasisFixture.makeOperation('cash.count', {
+    countId: effectiveCountId,
+    countedCents: '2222',
+    supersedesCountId: supersededRootId,
+  }),
+});
+assert.equal(effectiveCount.code, 'cash_counted');
+const countSelection = await rows(
+  owner.token,
+  'cash_counts',
+  `shop_id=eq.${supersededBasisFixture.id}&select=id,counted_cents,supersedes_count_id&order=recorded_at.asc`,
+);
+assert.deepEqual(countSelection, [
+  { id: supersededRootId, counted_cents: '1111', supersedes_count_id: null },
+  { id: effectiveCountId, counted_cents: '2222', supersedes_count_id: supersededRootId },
+]);
+await call(owner.token, 'close_shop_session', { p_session_id: supersededBasisFixture.session });
+const supersededLaterSession = randomUUID();
+await call(owner.token, 'open_shop_session', {
+  p_session_id: supersededLaterSession,
+  p_shop_id: supersededBasisFixture.id,
+});
+await call(owner.token, 'activate_shop_session', { p_session_id: supersededLaterSession });
+const activatedSupersededBasis = sql(
+  `select basis_cents::text||':'||basis_source from private.cash_session_basis(${q(supersededBasisFixture.id)}::uuid,${q(supersededLaterSession)}::uuid)`,
+);
+const legacySupersededBasis = sql(
+  `select basis_cents::text||':'||basis_source from private.cash_session_basis_legacy(${q(supersededBasisFixture.id)}::uuid,${q(supersededLaterSession)}::uuid)`,
+);
+assert.equal(activatedSupersededBasis, '2222:prior_count');
+assert.equal(legacySupersededBasis, '2222:prior_count');
+assert.deepEqual(
+  await rows(
+    owner.token,
+    'cash_position_view',
+    `shop_id=eq.${supersededBasisFixture.id}&shop_session_id=eq.${supersededLaterSession}&select=basis_cents,basis_source,expected_cash_cents`,
+  ),
+  [{ basis_cents: '2222', basis_source: 'prior_count', expected_cash_cents: '2222' }],
+  'later cash position carries the canonical successor actual, not superseded actual 1111',
+);
+assert.equal(
+  sql(
+    `select id::text from public.cash_counts where shop_id=${q(supersededBasisFixture.id)} and id=${q(effectiveCountId)}::uuid`,
+  ),
+  effectiveCountId,
+  'basis amount and source match the canonical successor row identifier',
+);
+sql(`do $mutation$
+  declare original text; mutant text; actual bigint; actual_activated bigint; restored_hash text;
+  begin
+    select pg_catalog.pg_get_functiondef('private.cash_session_basis_legacy(uuid,uuid)'::regprocedure) into original;
+    mutant:=replace(original,
+      'and not exists(select 1 from public.cash_counts n where n.shop_id=c.shop_id and n.supersedes_count_id=c.id)',
+      'and c.id = '||quote_literal(${q(supersededRootId)})||'::uuid');
+    if mutant=original then raise exception 'C3 mutation source not found'; end if;
+    execute mutant;
+    select b.basis_cents into actual from private.cash_session_basis_legacy(${q(supersededBasisFixture.id)}::uuid,${q(supersededLaterSession)}::uuid) b;
+    if actual is distinct from 1111 then raise exception 'C3 broken selector mutation did not select superseded count: %',actual; end if;
+    select b.basis_cents into actual_activated from private.cash_session_basis(${q(supersededBasisFixture.id)}::uuid,${q(supersededLaterSession)}::uuid) b;
+    if actual_activated is distinct from 1111 then raise exception 'C3 main helper did not expose the broken legacy selector: %',actual_activated; end if;
+    execute original;
+    select encode(extensions.digest(pg_catalog.pg_get_functiondef('private.cash_session_basis_legacy(uuid,uuid)'::regprocedure),'sha256'),'hex') into restored_hash;
+    if restored_hash is distinct from '1d849a9495f9c9c5fe5bcbdbe020ca7abba2e8ddb8a16f0d3dd87b534b1df680' then raise exception 'canonical legacy basis fingerprint not restored after C3 mutation'; end if;
+  exception when others then
+    if original is not null then execute original; end if;
+    raise;
+  end
+$mutation$`);
+sql('select private.assert_closing_regime_capabilities()');
+
+// Timestamp ties are not ordered across the float and movement tables. Set an
+// otherwise canonical float row to the sale event timestamp in this isolated
+// local fixture, then prove both implementations fail closed.
+const tiedFixture = await exactMoneyShop('Float event timestamp tie', '1000', '0');
+const tiedRegime = await admin('/rest/v1/rpc/activate_stock_count_regime', 'POST', {
+  p_shop_id: tiedFixture.id,
+  p_activated_by: owner.id,
+});
+assert.equal(tiedRegime.response.status, 200, JSON.stringify(tiedRegime.body));
+const tiedSale = tiedFixture.makeOperation(
+  'sale.create',
+  {
+    saleId: randomUUID(),
+    lines: [
+      {
+        lineId: randomUUID(),
+        productId: tiedFixture.productId,
+        pricingMode: 'entered_at_sale',
+        quantityThousandths: '1000',
+        unitPriceCents: '100',
+      },
+    ],
+    payments: [{ paymentId: randomUUID(), method: 'cash', amountCents: '100' }],
+  },
+  2,
+);
+assert.equal(
+  (await call(worker.token, 'create_sale', { p_envelope: tiedSale })).code,
+  'sale_recorded',
+);
+sql(`begin; set local session_replication_role=replica;
+  update public.cash_opening_floats f set recorded_at=(select m.recorded_at from public.cash_movements m where m.shop_id=f.shop_id order by m.ledger_seq limit 1)
+  where f.shop_id=${q(tiedFixture.id)}; commit;`);
+await call(owner.token, 'begin_shop_closing_v2', {
+  p_session_id: tiedFixture.session,
+  p_blind_contract: 3,
+});
+const tiedAttempt = Number(
+  sql(
+    `select max(seq) from public.shop_session_state_history where session_id=${q(tiedFixture.session)} and to_state='closing'`,
+  ),
+);
+const tiedClose = await call(owner.token, 'close_shop_session_with_exception', {
+  p_session_id: tiedFixture.session,
+  p_closing_attempt_seq: tiedAttempt,
+  p_close_id: randomUUID(),
+  p_reason_code: 'worker_unavailable',
+  p_note: null,
+  p_acknowledged_items: ['cash_count_missing', 'stock_count_missing'],
+});
+assert.equal(tiedClose.state, 'closed');
+const tiedLaterSession = randomUUID();
+await call(owner.token, 'open_shop_session', {
+  p_session_id: tiedLaterSession,
+  p_shop_id: tiedFixture.id,
+});
+await call(owner.token, 'activate_shop_session', { p_session_id: tiedLaterSession });
+const tiedPosition = await rows(
+  owner.token,
+  'cash_position_view',
+  `shop_id=eq.${tiedFixture.id}&shop_session_id=eq.${tiedLaterSession}&select=basis_cents,basis_source,expected_cash_cents`,
+);
+assert.deepEqual(
+  tiedPosition,
+  [{ basis_cents: null, basis_source: 'none', expected_cash_cents: null }],
+  'ambiguous float/movement event timestamp fails closed',
+);
+assert.equal(
+  sql(
+    `select coalesce((select basis_cents::text from private.cash_session_basis_legacy(${q(tiedFixture.id)}::uuid,${q(tiedLaterSession)}::uuid)),'NULL')`,
+  ),
+  'NULL',
+  'legacy helper also fails closed on event-time tie',
+);
+
 // An activated V2 shop with no opening cash basis creates a canonical cash
 // count whose expected and variance values are both NULL.
 const noBasisShopId = randomUUID();
@@ -4393,10 +4907,23 @@ const activeCash = await rows(
   'cash_position_view',
   `shop_id=eq.${privacyShopId}&shop_session_id=eq.${privacySessionId}&select=basis_cents,expected_cash_cents`,
 );
+const cashMovementFacts = await serviceRows(
+  'cash_movements',
+  `shop_id=eq.${privacyShopId}&shop_session_id=eq.${privacySessionId}&select=movement_type,signed_delta_cents`,
+);
+const independentlyDerivedCash = (
+  73129n +
+  cashMovementFacts.reduce((total, movement) => total + BigInt(movement.signed_delta_cents), 0n)
+).toString();
+assert.equal(
+  independentlyDerivedCash,
+  '73209',
+  '73129 opening float plus canonical cash movement facts independently derives 73209',
+);
 assert.deepEqual(
   activeCash,
-  [{ basis_cents: '73129', expected_cash_cents: '73129' }],
-  'ACTIVE Worker reads the authorized opening-float basis',
+  [{ basis_cents: '73129', expected_cash_cents: '73209' }],
+  'ACTIVE Worker position includes real post-float sale and expense once',
 );
 await call(worker.token, 'begin_shop_closing_v2', {
   p_session_id: privacySessionId,
@@ -4488,11 +5015,6 @@ for (const [rpcName, snapshot] of workerSnapshots) {
     `${rpcName} does not reveal the distinctive 73129-cent cash basis`,
   );
 }
-const privacyDeviceId = randomUUID();
-await call(worker.token, 'register_device_actor', {
-  p_shop_id: privacyShopId,
-  p_device_id: privacyDeviceId,
-});
 const blindContext = await call(worker.token, 'get_cash_count_context', {
   p_shop_id: privacyShopId,
   p_session_id: privacySessionId,
@@ -4506,7 +5028,7 @@ const privacyCountEnvelope = {
   shopId: privacyShopId,
   actorId: worker.id,
   deviceId: privacyDeviceId,
-  localSequence: 1,
+  localSequence: 2,
   shopSessionId: privacySessionId,
   clientCreatedAt: new Date().toISOString(),
   timezone: 'Africa/Johannesburg',
@@ -4533,8 +5055,8 @@ const revealedCount = await call(worker.token, 'get_cash_count_result', {
 });
 assert.equal(
   revealedCount.expectedCents,
-  '73129',
-  'post-count Worker reveal uses server-derived Expected',
+  '73209',
+  'pre-count sale and expense are each reflected in server-derived Expected',
 );
 assert.equal(
   revealedCount.countedCents,
@@ -4543,15 +5065,28 @@ assert.equal(
 );
 assert.equal(
   revealedCount.varianceCents,
-  '-3129',
-  'post-count Worker variance equals actual minus Expected',
+  '-3209',
+  'post-count Worker variance equals actual minus Expected including both movements',
 );
 const revealedCashPosition = await rows(
   worker.token,
   'cash_position_view',
   `shop_id=eq.${privacyShopId}&shop_session_id=eq.${privacySessionId}&select=basis_cents,expected_cash_cents`,
 );
-assert.deepEqual(revealedCashPosition, [{ basis_cents: '73129', expected_cash_cents: '73129' }]);
+assert.deepEqual(revealedCashPosition, [{ basis_cents: '73129', expected_cash_cents: '73209' }]);
+const immutableCountSnapshot = sql(`select jsonb_build_object(
+  'basis',basis_cents,'basis_source',basis_source,'movement_watermark',movement_watermark,
+  'movement_net',movement_net_cents,'expected',expected_cents,'counted',counted_cents,'variance',variance_cents
+)::text from public.cash_counts where shop_id=${q(privacyShopId)} and id=${q(privacyCountId)}`);
+assert.deepEqual(JSON.parse(immutableCountSnapshot), {
+  basis: 73129,
+  basis_source: 'opening_float',
+  movement_watermark: Number(JSON.parse(immutableCountSnapshot).movement_watermark),
+  movement_net: 80,
+  expected: 73209,
+  counted: 70000,
+  variance: -3209,
+});
 const ownerException = await call(owner.token, 'close_shop_session_with_exception', {
   p_session_id: privacySessionId,
   p_closing_attempt_seq: 3,
@@ -4615,6 +5150,13 @@ assert.deepEqual(
   [{ basis_cents: '70000', expected_cash_cents: '70000' }],
   'future basis derives from prior Actual, not prior Expected',
 );
+assert.equal(
+  sql(
+    `select basis_cents::text from private.cash_session_basis_legacy(${q(privacyShopId)}::uuid,${q(nextPrivacySession)}::uuid)`,
+  ),
+  '70000',
+  'legacy helper also resets to actual cash count without re-adding absorbed movements',
+);
 const carriedExpense = await call(worker.token, 'expense_record', {
   p_envelope: {
     envelopeVersion: 1,
@@ -4624,7 +5166,7 @@ const carriedExpense = await call(worker.token, 'expense_record', {
     shopId: privacyShopId,
     actorId: worker.id,
     deviceId: privacyDeviceId,
-    localSequence: 2,
+    localSequence: 3,
     shopSessionId: nextPrivacySession,
     clientCreatedAt: new Date().toISOString(),
     timezone: 'Africa/Johannesburg',
@@ -4640,6 +5182,16 @@ const carriedExpense = await call(worker.token, 'expense_record', {
   },
 });
 assert.equal(carriedExpense.code, 'expense_recorded');
+const afterCountExpense = await rows(
+  owner.token,
+  'cash_position_view',
+  `shop_id=eq.${privacyShopId}&shop_session_id=eq.${nextPrivacySession}&select=expected_cash_cents`,
+);
+assert.deepEqual(
+  afterCountExpense,
+  [{ expected_cash_cents: '69871' }],
+  'post-count expense is subtracted exactly once from Actual 70000',
+);
 const carriedDeposit = await call(worker.token, 'bank_deposit_record', {
   p_envelope: {
     envelopeVersion: 1,
@@ -4649,7 +5201,7 @@ const carriedDeposit = await call(worker.token, 'bank_deposit_record', {
     shopId: privacyShopId,
     actorId: worker.id,
     deviceId: privacyDeviceId,
-    localSequence: 3,
+    localSequence: 4,
     shopSessionId: nextPrivacySession,
     clientCreatedAt: new Date().toISOString(),
     timezone: 'Africa/Johannesburg',
@@ -4663,6 +5215,24 @@ const carriedDeposit = await call(worker.token, 'bank_deposit_record', {
   },
 });
 assert.equal(carriedDeposit.code, 'bank_deposit_recorded');
+const afterCountDeposit = await rows(
+  owner.token,
+  'cash_position_view',
+  `shop_id=eq.${privacyShopId}&shop_session_id=eq.${nextPrivacySession}&select=basis_cents,expected_cash_cents`,
+);
+assert.deepEqual(
+  afterCountDeposit,
+  [{ basis_cents: '70000', expected_cash_cents: '69371' }],
+  'deposit removes custody once after the post-count expense',
+);
+assert.equal(
+  sql(`select jsonb_build_object(
+  'basis',basis_cents,'basis_source',basis_source,'movement_watermark',movement_watermark,
+  'movement_net',movement_net_cents,'expected',expected_cents,'counted',counted_cents,'variance',variance_cents
+)::text from public.cash_counts where shop_id=${q(privacyShopId)} and id=${q(privacyCountId)}`),
+  immutableCountSnapshot,
+  'later expense and deposit leave historical count values and watermark immutable',
+);
 await call(worker.token, 'begin_shop_closing_v2', {
   p_session_id: nextPrivacySession,
   p_blind_contract: 3,
@@ -4693,6 +5263,14 @@ assert.deepEqual(
   carriedBasis,
   [{ basis_cents: '69371', basis_source: 'carried_uncounted', expected_cash_cents: '69371' }],
   'exception-closed session carries prior Actual plus all intervening canonical movements',
+);
+assertBehavioralMutation(
+  privacyShopId,
+  sessionC,
+  'M3 re-add pre-count movements',
+  'ms.session_ordinal>anchor_session.session_ordinal',
+  'ms.session_ordinal>=anchor_session.session_ordinal',
+  69451,
 );
 await call(worker.token, 'begin_shop_closing_v2', { p_session_id: sessionC, p_blind_contract: 3 });
 for (const view of [
@@ -4761,7 +5339,7 @@ const sessionCCount = await call(worker.token, 'cash_count', {
     shopId: privacyShopId,
     actorId: worker.id,
     deviceId: privacyDeviceId,
-    localSequence: 4,
+    localSequence: 5,
     shopSessionId: sessionC,
     clientCreatedAt: new Date().toISOString(),
     timezone: 'Africa/Johannesburg',

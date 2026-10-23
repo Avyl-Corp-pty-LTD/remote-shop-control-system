@@ -1,0 +1,64 @@
+{
+  "slice": "Sprint 13.4 Phase 0 — slice 1: F-1 shared refund contract alignment",
+  "recordedAt": "2026-10-23",
+  "manifest": "docs/evidence/sprint-13-4-g3-handover/frozen-contract-manifest.json",
+  "manifestSha256": "38e414903c1cec1293e904fe9185ee2f818586fd07a31f3d20365f59075b733c",
+  "rule": "G4: before the next edit session, each file's current SHA-256 must equal its afterSha256 below; files not listed must still equal the manifest files[] value.",
+  "editedSharedFiles": [
+    {
+      "path": "packages/sync-contracts/src/owner-dashboard.ts",
+      "owner": "13.4 Phase 0",
+      "class": "B",
+      "g3Sha256": "f02a5a38dfae6ed23f4148ffc73d42aa1918de54592e4fb19df94025d814a949",
+      "afterSha256": "a1ec7a838514065798d8eece2cd0c9fcf32fad1f569b343caf59ea2044b309f4"
+    },
+    {
+      "path": "packages/sync-contracts/src/owner-dashboard.test.ts",
+      "owner": "13.4 Phase 0",
+      "class": "B",
+      "g3Sha256": "a03169a461682ad61f15c56c0733741a473f95854f91639c016e4f2227e12a77",
+      "afterSha256": "ffdfc9443ea0aa6b9528f0ab4e627450a63f6317ac50c7d2bf00372afea8c762"
+    },
+    {
+      "path": "packages/sync-contracts/src/owner-refund-compat.ts",
+      "owner": "13.4 Phase 0",
+      "class": "D",
+      "g3Sha256": "4c7879a5c065acaed8c98af881e7bb70500d65a7fd25b36305bf70d0b45d730a",
+      "afterSha256": "671d2595881e0a4370422e08171f1fb973248bca4e55242cb4005d3cb75b126b"
+    },
+    {
+      "path": "apps/web/src/routes/owner/OwnerPages.tsx",
+      "owner": "13.4 Phase 0",
+      "class": "B",
+      "g3Sha256": "0ef9c2e5914d31240cd1bf719832b0c2c3d00c5623302e58a402cde4ada2739c",
+      "afterSha256": "80cc0143839a4b37983a7b709d7553a34144380ad62d44ff413ac3bba10af8b0"
+    },
+    {
+      "path": "scripts/refund-contract-drift.test.mjs",
+      "owner": "13.4 Phase 0",
+      "class": "D",
+      "g3Sha256": "b91dfac0d5fc9c70f3e569565756e9723f90993d4825e58550a42fc08825734b",
+      "afterSha256": "fb6e30d9f331442e14e38113f45581ba6e296b2ed819c1af9f5e59f7942d8e16"
+    }
+  ],
+  "newFiles": [
+    {
+      "path": "apps/web/src/routes/owner/OwnerAttentionRefund.test.tsx",
+      "owner": "13.4 Phase 0",
+      "afterSha256": "ad75675245f67b9bc48851cc0df7c6c9e65c00ce9e05de35e754c904dc9734bb"
+    }
+  ],
+  "unchangedCoordinatedFiles": [
+    "apps/web/src/data/local/outbox-repository.ts",
+    "apps/web/src/data/remote/database.types.ts",
+    "package.json",
+    "scripts/run-gated-vitest.mjs",
+    "scripts/integration-suite-manifest.json",
+    "apps/web/src/app/App.test.tsx",
+    "apps/web/src/routes/worker/WorkerSalePage.test.tsx",
+    "apps/web/src/test/support/enqueue.ts",
+    "apps/web/src/offline/sync-pull-rebase.integration.test.ts",
+    "packages/sync-contracts/src/index.ts",
+    "packages/sync-contracts/package.json"
+  ]
+}

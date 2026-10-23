@@ -1,18 +1,30 @@
 import {
-  ownerActivityPageSchema,
-  ownerAttentionPageSchema,
   ownerCashSummarySchema,
   ownerCreditSummarySchema,
   ownerFreshnessSummarySchema,
-  ownerHomeSummarySchema,
+  ownerHomeSummaryEnvelopeSchema,
+  parseOwnerActivityItemsPage,
+  parseOwnerAttentionItemsPage,
+  refundExecutionTasksSchema,
   ownerSalesSummarySchema,
+  ownerSalesReportV1Schema,
+  ownerCashReportV1Schema,
+  ownerProcurementReportV1Schema,
+  ownerCreditReportV1Schema,
+  ownerStockReportV1Schema,
+  ownerRefundSettlementReportV1Schema,
+  ownerAttentionQualityTotalsV1Schema,
+  ownerSaleDetailV1Schema,
+  ownerSaleDetailV2Schema,
+  ownerActivityFeedV2Schema,
   ownerSessionWindowsSchema,
   ownerStockSummarySchema,
   ownerCashVarianceSubjectSchema,
   ownerCashVarianceReviewStateSchema,
   ownerCashVarianceReviewCommandResultSchema,
-  type OwnerActivityPage,
-  type OwnerAttentionPage,
+  type OwnerActivityItemsPage,
+  type OwnerAttentionItemsPage,
+  type OwnerActivityFeedV2,
 } from '@avyl/sync-contracts';
 import { z } from 'zod';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -28,6 +40,31 @@ export const ownerClosingContextSchema = z
     closingStartedAt: z.string().datetime({ offset: true }).nullable(),
   })
   .strict();
+/** Fallback logging carries codes and the attention id only (design §12.1). */
+function logUnrecognisedItems<T extends OwnerAttentionItemsPage | OwnerActivityItemsPage>(
+  module: 'attention' | 'activity',
+  page: T,
+): T {
+  for (const item of page.items as readonly (
+    | OwnerAttentionItemsPage['items'][number]
+    | OwnerActivityItemsPage['items'][number]
+  )[]) {
+    if (item.kind === 'envelope' || item.kind === 'event') continue;
+    console.warn('contract_item_unrecognised', {
+      code: 'contract_item_unrecognised',
+      module,
+      ...('attentionId' in item && item.attentionId ? { attentionId: item.attentionId } : {}),
+    });
+  }
+  return page;
+}
+const attentionItemsPage = {
+  parse: (value: unknown) => logUnrecognisedItems('attention', parseOwnerAttentionItemsPage(value)),
+};
+const activityItemsPage = {
+  parse: (value: unknown) => logUnrecognisedItems('activity', parseOwnerActivityItemsPage(value)),
+};
+
 async function parseRpc<T>(
   result: PromiseLike<{ data: unknown; error: { message: string } | null }>,
   schema: { parse(value: unknown): T },
@@ -39,7 +76,10 @@ async function parseRpc<T>(
 
 export const ownerDashboardReads = {
   home: (client: Client, shopId: string) =>
-    parseRpc(client.rpc('owner_home_summary', { p_shop_id: shopId }), ownerHomeSummarySchema),
+    parseRpc(
+      client.rpc('owner_home_summary', { p_shop_id: shopId }),
+      ownerHomeSummaryEnvelopeSchema,
+    ),
   session: (client: Client, shopId: string) =>
     parseRpc(client.rpc('owner_session_windows', { p_shop_id: shopId }), ownerSessionWindowsSchema),
   sales: (
@@ -51,6 +91,100 @@ export const ownerDashboardReads = {
       client.rpc('owner_sales_summary', { p_shop_id: shopId, p_window: window }),
       ownerSalesSummarySchema,
     ),
+  salesReportV1: (
+    client: Client,
+    shopId: string,
+    period: 'DAY' | 'WEEK' | 'MONTH',
+    anchorDate: string,
+  ) =>
+    parseRpc(
+      client.rpc('owner_report_sales_v1', {
+        p_shop_id: shopId,
+        p_period: period,
+        p_anchor_date: anchorDate,
+      }),
+      ownerSalesReportV1Schema,
+    ),
+  refundSettlementReportV1: (
+    client: Client,
+    shopId: string,
+    period: 'DAY' | 'WEEK' | 'MONTH',
+    anchorDate: string,
+  ) =>
+    parseRpc(
+      client.rpc('owner_report_refund_settlement_v1', {
+        p_shop_id: shopId,
+        p_period: period,
+        p_anchor_date: anchorDate,
+      }),
+      ownerRefundSettlementReportV1Schema,
+    ),
+  cashReportV1: (
+    client: Client,
+    shopId: string,
+    period: 'DAY' | 'WEEK' | 'MONTH',
+    anchorDate: string,
+  ) =>
+    parseRpc(
+      client.rpc('owner_report_cash_v1', {
+        p_shop_id: shopId,
+        p_period: period,
+        p_anchor_date: anchorDate,
+      }),
+      ownerCashReportV1Schema,
+    ),
+  procurementReportV1: (
+    client: Client,
+    shopId: string,
+    period: 'DAY' | 'WEEK' | 'MONTH',
+    anchorDate: string,
+  ) =>
+    parseRpc(
+      client.rpc('owner_report_procurement_v1', {
+        p_shop_id: shopId,
+        p_period: period,
+        p_anchor_date: anchorDate,
+      }),
+      ownerProcurementReportV1Schema,
+    ),
+  creditReportV1: (
+    client: Client,
+    shopId: string,
+    period: 'DAY' | 'WEEK' | 'MONTH',
+    anchorDate: string,
+  ) =>
+    parseRpc(
+      client.rpc('owner_report_credit_v1', {
+        p_shop_id: shopId,
+        p_period: period,
+        p_anchor_date: anchorDate,
+      }),
+      ownerCreditReportV1Schema,
+    ),
+  stockReportV1: (
+    client: Client,
+    shopId: string,
+    period: 'DAY' | 'WEEK' | 'MONTH',
+    anchorDate: string,
+  ) =>
+    parseRpc(
+      client.rpc('owner_report_stock_v1', {
+        p_shop_id: shopId,
+        p_period: period,
+        p_anchor_date: anchorDate,
+      }),
+      ownerStockReportV1Schema,
+    ),
+  saleDetailV1: (client: Client, shopId: string, saleId: string) =>
+    parseRpc(
+      client.rpc('owner_sale_detail_v1', { p_shop_id: shopId, p_sale_id: saleId }),
+      ownerSaleDetailV1Schema,
+    ),
+  saleDetailV2: (client: Client, shopId: string, saleId: string) =>
+    parseRpc(
+      client.rpc('owner_sale_detail_v2', { p_shop_id: shopId, p_sale_id: saleId }),
+      ownerSaleDetailV2Schema,
+    ),
   freshness: (client: Client, shopId: string) =>
     parseRpc(
       client.rpc('owner_freshness_summary', { p_shop_id: shopId }),
@@ -60,21 +194,53 @@ export const ownerDashboardReads = {
     client: Client,
     shopId: string,
     limit = 50,
-    cursor: OwnerAttentionPage['nextCursor'] = null,
+    cursor: OwnerAttentionItemsPage['nextCursor'] = null,
   ) =>
     parseRpc(
       client.rpc('owner_attention_page', { p_shop_id: shopId, p_limit: limit, p_cursor: cursor }),
-      ownerAttentionPageSchema,
+      attentionItemsPage,
+    ),
+  attentionQualityTotalsV1: (client: Client, shopId: string) =>
+    parseRpc(
+      client.rpc('owner_attention_quality_totals', { p_shop_id: shopId }),
+      ownerAttentionQualityTotalsV1Schema,
     ),
   activity: (
     client: Client,
     shopId: string,
     limit = 50,
-    cursor: OwnerActivityPage['nextCursor'] = null,
+    cursor: OwnerActivityItemsPage['nextCursor'] = null,
   ) =>
     parseRpc(
       client.rpc('owner_activity_page', { p_shop_id: shopId, p_limit: limit, p_cursor: cursor }),
-      ownerActivityPageSchema,
+      activityItemsPage,
+    ),
+  activityFeedV2: (
+    client: Client,
+    shopId: string,
+    limit = 50,
+    cursor: OwnerActivityFeedV2['nextCursor'] = null,
+    eventClass: string | null = null,
+    sessionId: string | null = null,
+    from: string | null = null,
+    to: string | null = null,
+  ) =>
+    parseRpc(
+      client.rpc('owner_activity_feed_v2', {
+        p_shop_id: shopId,
+        p_limit: limit,
+        p_cursor: cursor,
+        p_event_class: eventClass,
+        p_session_id: sessionId,
+        p_from: from,
+        p_to: to,
+      }),
+      ownerActivityFeedV2Schema,
+    ),
+  refundTasks: (client: Client, shopId: string) =>
+    parseRpc(
+      client.rpc('refund_execution_tasks', { p_shop_id: shopId }),
+      refundExecutionTasksSchema,
     ),
   cash: (client: Client, shopId: string) =>
     parseRpc(client.rpc('owner_cash_summary', { p_shop_id: shopId }), ownerCashSummarySchema),

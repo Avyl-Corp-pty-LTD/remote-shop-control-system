@@ -74,6 +74,7 @@ const sqlScalar = (sql) =>
     encoding: 'utf8',
   }).trim();
 const johannesburgToday = sqlScalar('select private.johannesburg_date(clock_timestamp())::text');
+const databaseToday = sqlScalar('select current_date::text');
 function syntheticSaId() {
   const prefix = `800101${String(Math.floor(Math.random() * 10000)).padStart(4, '0')}0${Math.floor(Math.random() * 10)}`;
   let sum = 0;
@@ -602,7 +603,7 @@ assert.equal(
   'registered',
 );
 for (const entry of [
-  { amount: '7000', known: johannesburgToday, cutover: null },
+  { amount: '7000', known: databaseToday, cutover: null },
   { amount: '8000', known: null, cutover: '2026-11-01' },
 ]) {
   const legacy = await mustRpc(owner.token, 'record_legacy_credit_balance', {
@@ -714,7 +715,7 @@ assert.deepEqual(
     row.allocated_cents,
   ]),
   [
-    ['legacy', 'legacy_known_date', johannesburgToday, '7000', '7000'],
+    ['legacy', 'legacy_known_date', databaseToday, '7000', '7000'],
     ['legacy', 'legacy_cutover_due_date', null, '8000', '8000'],
     ['sale', 'sale_issue', crossObligations.body[2].issued_on, '9000', '9000'],
   ],

@@ -304,6 +304,7 @@ export async function setTestAuthority(
   deviceId: string,
   membershipId = actorId,
   status: 'active' | 'revoked' = 'active',
+  role?: 'owner' | 'worker',
 ): Promise<void> {
   const now = new Date().toISOString();
   shopId = canonicalizeUuid(shopId, 'shopId');
@@ -330,7 +331,7 @@ export async function setTestAuthority(
         userId: actorId,
         shopId,
         membershipId,
-        role: prior?.role ?? 'worker',
+        role: role ?? prior?.role ?? 'worker',
         deviceId,
         enrollment: 'enrolled',
         verifiedAt: sameVerifiedIdentity ? (prior.verifiedAt ?? now) : now,

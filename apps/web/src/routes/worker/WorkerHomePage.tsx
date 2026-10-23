@@ -3,6 +3,7 @@ import {
   AlertCircle,
   Banknote,
   Check,
+  ChevronRight,
   HandCoins,
   CloudUpload,
   LoaderCircle,
@@ -21,6 +22,9 @@ import { mayRenderWorkerExpected } from '../../features/inventory/worker-stock-v
 import { useWorkerStockVisibility } from '../../features/inventory/useWorkerStockVisibility';
 import { WorkerShell, type WorkerConnectionState } from './WorkerShell';
 import { readWorkerHomeData, type WorkerHomeData } from './worker-home-data';
+import { additionalAttentionCount } from './saved-item-data';
+import { SavedItemChip } from './SavedItemChip';
+import { workerHeadlineCopy } from '../../features/resolution/worker-presentation';
 
 function connectionState(startupState: string): WorkerConnectionState {
   if (startupState === 'ONLINE_READY') return 'online';
@@ -118,7 +122,20 @@ function WorkerHomeContent({
   const expectedCash = cashAmount(homeData, session.session);
   const safeCash = expectedCash === null ? null : formatCents(expectedCash);
   const work = homeData?.work;
-  const attentionCount = work?.recoveryOrAttentionCount;
+  const statuses = homeData?.savedItemStatuses ?? [];
+  // design §6.4: the existing count plus persistent faults and claim conflicts it does not count.
+  const attentionCount =
+    work?.recoveryOrAttentionCount === null || work?.recoveryOrAttentionCount === undefined
+      ? work?.recoveryOrAttentionCount
+      : work.recoveryOrAttentionCount + additionalAttentionCount(statuses);
+  const firstAttentionItem = statuses.find(
+    (item) =>
+      item.countedAsAttention ||
+      item.fault !== null ||
+      item.claimConflict ||
+      item.journalFault ||
+      item.headline === 'claim_unconfirmed',
+  );
   const pendingCount = work?.pendingSyncCount;
   const saleAvailable =
     account?.role === 'worker' &&
@@ -356,22 +373,26 @@ function WorkerHomeContent({
           <h2 id="worker-saved-items-title">Your saved items</h2>
           {dataLoading ? (
             <p>Checking saved items…</p>
-          ) : homeData?.savedItems?.length ? (
+          ) : statuses.length ? (
             <ul>
-              {homeData.savedItems.map((item, index) => (
-                <li key={`${item.createdAt}:${item.type}:${index}`}>
-                  <div>
-                    <strong>{item.type}</strong>
-                    <span>{new Date(item.createdAt).toLocaleString()}</span>
-                  </div>
-                  <div>
-                    <strong>
-                      {item.totalCents === null
-                        ? 'Total unavailable'
-                        : formatCents(item.totalCents)}
-                    </strong>
-                    <span>{item.state}</span>
-                  </div>
+              {statuses.map((item) => (
+                <li key={item.operationId}>
+                  <Link
+                    aria-label={`${item.typeLabel}, ${workerHeadlineCopy[item.headline].label}`}
+                    className="worker-saved-link"
+                    to={`/worker/saved/${item.operationId}`}
+                  >
+                    <div>
+                      <strong>{item.typeLabel}</strong>
+                      <span>{new Date(item.createdAt).toLocaleString()}</span>
+                    </div>
+                    <div>
+                      {item.totalCents !== null && <strong>{formatCents(item.totalCents)}</strong>}
+                      <SavedItemChip headline={item.headline} />
+                      <span>{workerHeadlineCopy[item.headline].copy}</span>
+                    </div>
+                    <ChevronRight aria-hidden="true" size={18} />
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -485,6 +506,14 @@ function WorkerHomeContent({
                     : 'No items need review.'
                   : 'Saved work status is unavailable. Ask the Owner if you are unsure.'}
             </p>
+            {attentionCount && firstAttentionItem ? (
+              <Link
+                className="worker-text-button"
+                to={`/worker/saved/${firstAttentionItem.operationId}`}
+              >
+                View items
+              </Link>
+            ) : null}
           </div>
         </section>
 

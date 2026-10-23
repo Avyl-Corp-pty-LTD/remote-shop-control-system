@@ -6,7 +6,7 @@ import { localSupabaseEnvironment, requireLocalUrl } from './local-supabase-env.
 const env = localSupabaseEnvironment();
 const apiUrl = requireLocalUrl(env.API_URL);
 const dbUrl = new URL(env.DB_URL);
-assert.equal(dbUrl.port, '54332');
+assert.equal(dbUrl.port, '54442');
 assert.equal(dbUrl.pathname, '/postgres');
 const anonKey = env.ANON_KEY;
 const serviceKey = env.SERVICE_ROLE_KEY;

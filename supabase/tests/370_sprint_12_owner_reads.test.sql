@@ -71,10 +71,12 @@ select ok(position('private.stock_count_state(private.stock_reconciliation_count
   'Stock countState derives from the full one-count canonical projection, not the unresolved Owner set');
 select ok(position('private.stock_supersession_evidence' in pg_get_functiondef('private.stock_reconciliation_counts(uuid,uuid[])'::regprocedure))>0
   and position('private.stock_supersession_evidence' in pg_get_functiondef('private.owner_current_stock_reconciliation(uuid)'::regprocedure))>0
+  and position('evidence as materialized' in lower(pg_get_functiondef('private.owner_current_stock_reconciliation(uuid)'::regprocedure)))>0
+  and position('latest_applicable as materialized' in lower(pg_get_functiondef('private.owner_current_stock_reconciliation(uuid)'::regprocedure)))>0
   and position('stock_count_scope_exclusions' in pg_get_functiondef('private.owner_current_stock_reconciliation(uuid)'::regprocedure))=0
   and position('inactive_zero_expected' in pg_get_viewdef('private.stock_supersession_evidence'::regclass))>0
   and position('not_initialized' in pg_get_viewdef('private.stock_supersession_evidence'::regclass))=0,
-  'canonical and bounded reconciliation share one supersession predicate limited to inactive_zero_expected exclusions');
+  'canonical and bounded reconciliation share the set-based supersession predicate limited to inactive_zero_expected exclusions');
 select ok(not has_function_privilege('authenticated','private.stock_count_state(jsonb)','execute')
   and not has_table_privilege('authenticated','private.stock_supersession_evidence','select'),
   'count-state and supersession helpers are not directly readable');

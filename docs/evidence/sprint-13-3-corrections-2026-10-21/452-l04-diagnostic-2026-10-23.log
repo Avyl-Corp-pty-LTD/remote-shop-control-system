@@ -1,0 +1,764 @@
+BEGIN
+ no_plan 
+---------
+(0 rows)
+
+CREATE TABLE
+INSERT 0 107
+CREATE TABLE
+INSERT 0 8
+CREATE TABLE
+INSERT 0 4
+CREATE TABLE
+INSERT 0 10
+INSERT 0 2
+INSERT 0 1
+INSERT 0 2
+INSERT 0 2
+              set_config              
+--------------------------------------
+ 45200000-0000-4000-8000-000000000001
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"45200000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                                                                                                                             create_product                                                                                                                             
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ (45240000-0000-4000-8000-000000000001,45210000-0000-4000-8000-000000000001,"Resolution physical item",physical,each,fixed,t,"2026-10-23 04:15:48.576247+00",45200000-0000-4000-8000-000000000001,"2026-10-23 04:15:48.576247+00",45200000-0000-4000-8000-000000000001)
+(1 row)
+
+                       lives_ok                        
+-------------------------------------------------------
+ ok 1 - Owner opens session for the resolution fixture
+(1 row)
+
+                                            throws_ok                                            
+-------------------------------------------------------------------------------------------------
+ ok 2 - append-only recovery payload table rejects TRUNCATE before any deferred row events exist
+(1 row)
+
+CREATE FUNCTION
+REVOKE
+CREATE FUNCTION
+REVOKE
+CREATE FUNCTION
+REVOKE
+                                               is                                               
+------------------------------------------------------------------------------------------------
+ ok 3 - inactive-session sale is retained for Owner resolution without creating financial facts
+(1 row)
+
+                          lives_ok                           
+-------------------------------------------------------------
+ ok 4 - Owner activates the current session before resolving
+(1 row)
+
+                                                    is                                                     
+-----------------------------------------------------------------------------------------------------------
+ ok 5 - active-session canonical expense provides a real accepted operation for exact claim reconciliation
+(1 row)
+
+ set_config 
+------------
+ 1
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+                            set_config                            
+------------------------------------------------------------------
+ dcf6852ae2a250c630015169237bad5d67c2a09fbb55ff2b13f73281dbecad70
+(1 row)
+
+                                  is                                   
+-----------------------------------------------------------------------
+ ok 6 - Owner verify appends a first resolution through the public RPC
+(1 row)
+
+                                              is                                               
+-----------------------------------------------------------------------------------------------
+ ok 7 - verify preserves the server classification when no canonical acknowledgement is active
+(1 row)
+
+                             is                              
+-------------------------------------------------------------
+ ok 8 - first verify cannot assert acknowledgement authority
+(1 row)
+
+                                          is                                          
+--------------------------------------------------------------------------------------
+ ok 9 - Owner reader exposes the unacknowledged D8 row without tier/code substitution
+(1 row)
+
+              set_config              
+--------------------------------------
+ 7af95400-c3ac-4445-aded-bcb463a829d5
+(1 row)
+
+SET
+UPDATE 1
+UPDATE 1
+RESET
+                                                                ok                                                                 
+-----------------------------------------------------------------------------------------------------------------------------------
+ ok 10 - RV-01 append assertion rejects a verify row mapped to Owner acknowledgement without a canonical Owner acknowledgement row
+(1 row)
+
+SET
+UPDATE 1
+UPDATE 1
+RESET
+                                          ok                                          
+--------------------------------------------------------------------------------------
+ ok 11 - restoring the verified server-derived row restores append assertion validity
+(1 row)
+
+                                                  ok                                                  
+------------------------------------------------------------------------------------------------------
+ ok 12 - resolved-but-unclosed operation retains its frozen C1 parent and severity in Owner attention
+(1 row)
+
+                                                        is                                                        
+------------------------------------------------------------------------------------------------------------------
+ ok 13 - DIF-CM: accepted resolution leaves every F/C table and sequence byte-identical across the whole database
+(1 row)
+
+                            set_config                            
+------------------------------------------------------------------
+ dcf6852ae2a250c630015169237bad5d67c2a09fbb55ff2b13f73281dbecad70
+(1 row)
+
+                                           is                                           
+----------------------------------------------------------------------------------------
+ ok 14 - same operation ID and semantic payload replay the accepted result idempotently
+(1 row)
+
+                                             is                                              
+---------------------------------------------------------------------------------------------
+ ok 15 - DIF-CM replay: exact accepted replay preserves every fixture F/C table and sequence
+(1 row)
+
+                            set_config                            
+------------------------------------------------------------------
+ dcf6852ae2a250c630015169237bad5d67c2a09fbb55ff2b13f73281dbecad70
+(1 row)
+
+                                            is                                             
+-------------------------------------------------------------------------------------------
+ ok 16 - same command identity with a different semantic payload is rejected as a conflict
+(1 row)
+
+                                              is                                               
+-----------------------------------------------------------------------------------------------
+ ok 17 - DIF-CM conflict: idempotency conflict cannot mutate any fixture F/C table or sequence
+(1 row)
+
+                            set_config                            
+------------------------------------------------------------------
+ dcf6852ae2a250c630015169237bad5d67c2a09fbb55ff2b13f73281dbecad70
+(1 row)
+
+                                    throws_ok                                     
+----------------------------------------------------------------------------------
+ ok 18 - malformed public command raises before leaving a partial canonical write
+(1 row)
+
+                                            is                                             
+-------------------------------------------------------------------------------------------
+ ok 19 - DIF-CM exception: command rollback preserves every fixture F/C table and sequence
+(1 row)
+
+                              throws_ok                              
+---------------------------------------------------------------------
+ ok 20 - resolution rows reject UPDATE through the immutable trigger
+(1 row)
+
+                              throws_ok                              
+---------------------------------------------------------------------
+ ok 21 - resolution rows reject DELETE through the immutable trigger
+(1 row)
+
+                    is                     
+-------------------------------------------
+ ok 22 - Owner reader exposes sequence one
+(1 row)
+
+              set_config              
+--------------------------------------
+ 45200000-0000-4000-8000-000000000002
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"45200000-0000-4000-8000-000000000002","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                            set_config                            
+------------------------------------------------------------------
+ dcf6852ae2a250c630015169237bad5d67c2a09fbb55ff2b13f73281dbecad70
+(1 row)
+
+                            is                             
+-----------------------------------------------------------
+ ok 23 - Worker cannot execute an Owner resolution command
+(1 row)
+
+                                            is                                            
+------------------------------------------------------------------------------------------
+ ok 24 - DIF-CM rejected Worker command preserves every fixture F/C relation and sequence
+(1 row)
+
+              set_config              
+--------------------------------------
+ 45200000-0000-4000-8000-000000000001
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"45200000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                            set_config                            
+------------------------------------------------------------------
+ dcf6852ae2a250c630015169237bad5d67c2a09fbb55ff2b13f73281dbecad70
+(1 row)
+
+                               is                               
+----------------------------------------------------------------
+ ok 25 - Owner acknowledgement appends an administrative record
+(1 row)
+
+                                        is                                        
+----------------------------------------------------------------------------------
+ ok 26 - DIF-CM acknowledgement preserves every fixture F/C relation and sequence
+(1 row)
+
+                                ok                                
+------------------------------------------------------------------
+ ok 27 - acknowledgement state is visible and remains non-closing
+(1 row)
+
+                                                     ok                                                     
+------------------------------------------------------------------------------------------------------------
+ ok 28 - active Owner acknowledgement appears as a linked child while the parent severity remains unchanged
+(1 row)
+
+                            set_config                            
+------------------------------------------------------------------
+ dcf6852ae2a250c630015169237bad5d67c2a09fbb55ff2b13f73281dbecad70
+(1 row)
+
+                          is                          
+------------------------------------------------------
+ ok 29 - Owner may withdraw an active acknowledgement
+(1 row)
+
+                                     is                                      
+-----------------------------------------------------------------------------
+ ok 30 - DIF-CM withdrawal preserves every fixture F/C relation and sequence
+(1 row)
+
+                         ok                          
+-----------------------------------------------------
+ ok 31 - withdrawal clears the acknowledgement layer
+(1 row)
+
+                                         is                                         
+------------------------------------------------------------------------------------
+ ok 32 - unchanged re-verification is rejected without appending a redundant record
+(1 row)
+
+                                 is                                  
+---------------------------------------------------------------------
+ ok 33 - a distinct command with stale expected sequence is rejected
+(1 row)
+
+                                   is                                    
+-------------------------------------------------------------------------
+ ok 34 - stale sequence rejection leaves the append-only chain unchanged
+(1 row)
+
+                                           is                                            
+-----------------------------------------------------------------------------------------
+ ok 35 - Owner stores an unsupported local operation as an unparseable non-posting claim
+(1 row)
+
+                                           ok                                            
+-----------------------------------------------------------------------------------------
+ ok 36 - unparseable local claim appears as an independent critical Owner attention item
+(1 row)
+
+                                            ok                                             
+-------------------------------------------------------------------------------------------
+ ok 37 - operation attention links an open local device claim without treating it as proof
+(1 row)
+
+                  is                  
+--------------------------------------
+ ok 38 - one recovery claim is stored
+(1 row)
+
+                           is                           
+--------------------------------------------------------
+ ok 39 - unparseable claims store no executable payload
+(1 row)
+
+                                        is                                         
+-----------------------------------------------------------------------------------
+ ok 40 - Owner may classify a stored local claim through the public resolution RPC
+(1 row)
+
+                                          ok                                           
+---------------------------------------------------------------------------------------
+ ok 41 - unparseable claim acknowledgement cannot become verified or close the subject
+(1 row)
+
+                            set_config                            
+------------------------------------------------------------------
+ dcf6852ae2a250c630015169237bad5d67c2a09fbb55ff2b13f73281dbecad70
+(1 row)
+
+                    is                     
+-------------------------------------------
+ ok 42 - same device claim is deduplicated
+(1 row)
+
+                                                    is                                                    
+----------------------------------------------------------------------------------------------------------
+ ok 43 - DIF-CM rejected-after-claim: duplicate claim rejection preserves every F/C relation and sequence
+(1 row)
+
+                          is                          
+------------------------------------------------------
+ ok 44 - duplicate claim does not create a second row
+(1 row)
+
+                                               is                                               
+------------------------------------------------------------------------------------------------
+ ok 45 - a repeated device key with different canonical envelope hash is rejected as a conflict
+(1 row)
+
+                           is                           
+--------------------------------------------------------
+ ok 46 - conflicting claim does not create a second row
+(1 row)
+
+                            set_config                            
+------------------------------------------------------------------
+ dcf6852ae2a250c630015169237bad5d67c2a09fbb55ff2b13f73281dbecad70
+(1 row)
+
+                                           is                                           
+----------------------------------------------------------------------------------------
+ ok 47 - parsed LOCAL_RECOVERY claim registers without executing the original operation
+(1 row)
+
+                                                      is                                                      
+--------------------------------------------------------------------------------------------------------------
+ ok 48 - DIF-CM accepted claim submission: the full F/C relation and sequence manifest remains byte-identical
+(1 row)
+
+                                   is                                   
+------------------------------------------------------------------------
+ ok 49 - claim submission does not create or duplicate a canonical sale
+(1 row)
+
+                           is                           
+--------------------------------------------------------
+ ok 50 - claim submission does not post inventory facts
+(1 row)
+
+                                is                                 
+-------------------------------------------------------------------
+ ok 51 - claim submission does not duplicate the canonical expense
+(1 row)
+
+                            is                            
+----------------------------------------------------------
+ ok 52 - claim submission does not create a cash movement
+(1 row)
+
+                                          is                                           
+---------------------------------------------------------------------------------------
+ ok 53 - an exact accepted operation match remains unresolved until Owner verification
+(1 row)
+
+                            set_config                            
+------------------------------------------------------------------
+ dcf6852ae2a250c630015169237bad5d67c2a09fbb55ff2b13f73281dbecad70
+(1 row)
+
+                                                 is                                                  
+-----------------------------------------------------------------------------------------------------
+ ok 54 - Owner reconciliation appends a resolution record for the exact accepted canonical operation
+(1 row)
+
+                                               is                                               
+------------------------------------------------------------------------------------------------
+ ok 55 - DIF-CM accepted claim reconciliation preserves every fixture F/C relation and sequence
+(1 row)
+
+                                                      is                                                      
+--------------------------------------------------------------------------------------------------------------
+ ok 56 - canonical residue keeps an accepted-operation claim unresolved even when operation linkage is proven
+(1 row)
+
+                                                    ok                                                    
+----------------------------------------------------------------------------------------------------------
+ ok 57 - a residue-bearing exact-match claim remains in Owner attention after the unresolved Owner record
+(1 row)
+
+                                            ok                                             
+-------------------------------------------------------------------------------------------
+ ok 58 - Owner activity includes versioned resolution and recovery-claim provenance events
+(1 row)
+
+                                       is                                        
+---------------------------------------------------------------------------------
+ ok 59 - claim reconciliation and resolution remain zero-effect after submission
+(1 row)
+
+                                is                                
+------------------------------------------------------------------
+ ok 60 - claim resolution does not modify canonical expense facts
+(1 row)
+
+                                   is                                    
+-------------------------------------------------------------------------
+ ok 61 - M-04 fixture: canonical sale payload is valid for claim parsing
+(1 row)
+
+                                  lives_ok                                   
+-----------------------------------------------------------------------------
+ ok 62 - M-04 fixture: canonical envelope parses before claim classification
+(1 row)
+
+                                     lives_ok                                      
+-----------------------------------------------------------------------------------
+ ok 63 - M-04 fixture: parsed canonical envelope has a deterministic semantic hash
+(1 row)
+
+                                            is                                             
+-------------------------------------------------------------------------------------------
+ ok 64 - M-04 fixture: production claim classifier recognizes the exact operation envelope
+(1 row)
+
+                                      is                                      
+------------------------------------------------------------------------------
+ ok 65 - the tracked proof fixture contains a nonterminal canonical operation
+(1 row)
+
+                                        is                                         
+-----------------------------------------------------------------------------------
+ ok 66 - the operation-id collision proof fixture contains its canonical operation
+(1 row)
+
+                                                  ok                                                  
+------------------------------------------------------------------------------------------------------
+ ok 67 - M-04: held needs-attention claim records proof_operation_id to its exact canonical operation
+(1 row)
+
+                     is                      
+---------------------------------------------
+ ok 68 - M-04 diagnostic: tracked claim code
+(1 row)
+
+                        is                        
+--------------------------------------------------
+ ok 69 - M-04 diagnostic: tracked proof operation
+(1 row)
+
+                                                    ok                                                    
+----------------------------------------------------------------------------------------------------------
+ ok 70 - M-04: an operation-id collision records proof_operation_id for the occupying canonical operation
+(1 row)
+
+                                                      ok                                                      
+--------------------------------------------------------------------------------------------------------------
+ ok 71 - M-04: a device-sequence collision records proof_operation_id for the operation holding that sequence
+(1 row)
+
+                     is                      
+---------------------------------------------
+ ok 72 - M-04 diagnostic: sequence-held code
+(1 row)
+
+                            is                             
+-----------------------------------------------------------
+ ok 73 - M-04 diagnostic: sequence-held proof_operation_id
+(1 row)
+
+                                         is                                         
+------------------------------------------------------------------------------------
+ ok 74 - the nonterminal claim proof fixture is left in the canonical claimed state
+(1 row)
+
+                                               ok                                               
+------------------------------------------------------------------------------------------------
+ ok 75 - M-04: nonterminal claim records proof_operation_id for the canonical claimed operation
+(1 row)
+
+                                                              ok                                                              
+------------------------------------------------------------------------------------------------------------------------------
+ ok 76 - M-04/L-04: an accepted operation with canonical residue retains exact proof_operation_id but cannot verify its claim
+(1 row)
+
+                                                                                                                                                                                                                                         diag                                                                                                                                                                                                                                          
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ # L04 integrity snapshot=[{"code": "canonical_residue_present", "tier": "unresolved", "detail": null, "domain": "external_payment", "lineNo": 1, "productId": null, "proofCountId": null, "claimedQuantity": null, "proofMovementId": null, "derivationStatus": "derived", "proofOperationId": "45270000-0000-4000-8000-000000000020", "claimedAmountCents": null, "classificationCode": "canonical_residue_present", "proofDecisionLineId": null, "proofDecisionOperationId": null}]
+(1 row)
+
+                                               ok                                                
+-------------------------------------------------------------------------------------------------
+ not ok 77 - L-04: an accepted-operation claim with integrity residue remains unresolved        +
+ # Failed test 77: "L-04: an accepted-operation claim with integrity residue remains unresolved"
+(1 row)
+
+                                        ok                                         
+-----------------------------------------------------------------------------------
+ ok 78 - L-04: claim matching plus an integrity row cannot close the claim subject
+(1 row)
+
+                                              is                                              
+----------------------------------------------------------------------------------------------
+ ok 79 - L-04 fixture creates a canonical accepted operation before claim exposure corruption
+(1 row)
+
+                                          is                                          
+--------------------------------------------------------------------------------------
+ ok 80 - L-04 fixture registers a claim that matches the accepted canonical operation
+(1 row)
+
+              set_config              
+--------------------------------------
+ 4ea133c3-fc92-4e54-903f-72493e35380e
+(1 row)
+
+SET
+UPDATE 1
+RESET
+                                        is                                         
+-----------------------------------------------------------------------------------
+ ok 81 - Owner may record the unknown claim outcome without asserting verification
+(1 row)
+
+                                                                                                                                                                                                                                        diag                                                                                                                                                                                                                                        
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ # L04 unknown snapshot=[{"code": "canonical_residue_present", "tier": "unresolved", "detail": null, "domain": "unknown", "lineNo": 1, "productId": null, "proofCountId": null, "claimedQuantity": null, "proofMovementId": null, "derivationStatus": "payload_invalid", "proofOperationId": "45270000-0000-4000-8000-000000000040", "claimedAmountCents": null, "classificationCode": "canonical_residue_present", "proofDecisionLineId": null, "proofDecisionOperationId": null}]
+(1 row)
+
+                                                     ok                                                     
+------------------------------------------------------------------------------------------------------------
+ not ok 82 - L-04: claim match alone cannot verify an unknown exposure and retains proof provenance        +
+ # Failed test 82: "L-04: claim match alone cannot verify an unknown exposure and retains proof provenance"
+(1 row)
+
+                               ok                                
+-----------------------------------------------------------------
+ ok 83 - L-04: an unknown matched claim cannot close its subject
+(1 row)
+
+              set_config              
+--------------------------------------
+ 45200000-0000-4000-8000-000000000002
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"45200000-0000-4000-8000-000000000002","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                                     is                                     
+----------------------------------------------------------------------------
+ ok 84 - Worker enrollment binds the second device to its active membership
+(1 row)
+
+                                               is                                               
+------------------------------------------------------------------------------------------------
+ ok 85 - an enrolled Worker can register their own LOCAL_RECOVERY claim from the holding device
+(1 row)
+
+                                      is                                      
+------------------------------------------------------------------------------
+ ok 86 - Worker claim provenance is recorded distinctly from Owner submission
+(1 row)
+
+                                     is                                     
+----------------------------------------------------------------------------
+ ok 87 - the enrolled device actor provenance is retained for Worker claims
+(1 row)
+
+                                   is                                    
+-------------------------------------------------------------------------
+ ok 88 - a Worker cannot submit a claim envelope from a different device
+(1 row)
+
+                                is                                
+------------------------------------------------------------------
+ ok 89 - a Worker cannot submit a claim from another shop tenancy
+(1 row)
+
+              set_config              
+--------------------------------------
+ 45200000-0000-4000-8000-000000000001
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"45200000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                                       is                                        
+---------------------------------------------------------------------------------
+ ok 90 - Owner claims reader covers the shop and returns a complete bounded page
+(1 row)
+
+                                          ok                                           
+---------------------------------------------------------------------------------------
+ ok 91 - Owner whole-shop reader includes a claim submitted by another enrolled Worker
+(1 row)
+
+                                    is                                     
+---------------------------------------------------------------------------
+ ok 92 - Owner can append a whole-shop resolution for a Worker local claim
+(1 row)
+
+              set_config              
+--------------------------------------
+ 45200000-0000-4000-8000-000000000002
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"45200000-0000-4000-8000-000000000002","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                             throws_ok                             
+-------------------------------------------------------------------
+ ok 93 - Worker cannot enumerate the whole-shop Owner claim reader
+(1 row)
+
+                      throws_ok                      
+-----------------------------------------------------
+ ok 94 - Worker cannot read Owner resolution history
+(1 row)
+
+                                   is                                   
+------------------------------------------------------------------------
+ ok 95 - Worker cannot observe another actor operation on the same shop
+(1 row)
+
+                        throws_ok                        
+---------------------------------------------------------
+ ok 96 - Worker observations cannot cross a shop tenancy
+(1 row)
+
+              set_config              
+--------------------------------------
+ 45200000-0000-4000-8000-000000000002
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"45200000-0000-4000-8000-000000000002","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                                          is                                           
+---------------------------------------------------------------------------------------
+ ok 97 - Worker-created operation remains canonical and unresolved before Owner review
+(1 row)
+
+              set_config              
+--------------------------------------
+ 45200000-0000-4000-8000-000000000001
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"45200000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                                               is                                               
+------------------------------------------------------------------------------------------------
+ ok 98 - Owner can record an observation about the Worker operation without manufacturing proof
+(1 row)
+
+                                                is                                                
+--------------------------------------------------------------------------------------------------
+ ok 99 - Owner observations cover a Worker operation without being limited to the supplied device
+(1 row)
+
+              set_config              
+--------------------------------------
+ 45200000-0000-4000-8000-000000000002
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"45200000-0000-4000-8000-000000000002","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                                            is                                             
+-------------------------------------------------------------------------------------------
+ ok 100 - Worker receives their own canonical resolution observation for device projection
+(1 row)
+
+                                      is                                      
+------------------------------------------------------------------------------
+ ok 101 - unverified goods remain absent from the Worker clearing observation
+(1 row)
+
+                                           is                                           
+----------------------------------------------------------------------------------------
+ ok 102 - Worker receives their own LOCAL_RECOVERY claim resolution for device clearing
+(1 row)
+
+              set_config              
+--------------------------------------
+ 45200000-0000-4000-8000-000000000001
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"45200000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+UPDATE 1
+                            set_config                            
+------------------------------------------------------------------
+ 1b12a0eb1e44f0deaac37b30a130a5d2a4fe9f3477236e116c03d022eed72122
+(1 row)
+
+                             throws_ok                              
+--------------------------------------------------------------------
+ ok 103 - revoked Owner authority cannot enter a resolution command
+(1 row)
+
+                                                   is                                                   
+--------------------------------------------------------------------------------------------------------
+ ok 104 - DIF-CM revoked authority: the rejected command preserves every fixture F/C table and sequence
+(1 row)
+
+                 finish                 
+----------------------------------------
+ 1..104
+ # Looks like you failed 2 tests of 104
+(2 rows)
+
+ROLLBACK

@@ -1,0 +1,668 @@
+{
+  "scope": "Sprint 13.4 — full remaining design implementation (Phases 0–9) after the Phase 0 slice-1 edit log",
+  "recordedAt": "2026-10-23",
+  "design": {
+    "path": "docs/decisions/SPRINT_13_4_WORKER_OWNER_UI_TECHNICAL_DESIGN.md",
+    "sha256": "c5f719aa06c34db634fcdbc99c9e23ec1012e79e3a4212dddecc61a7998098bb"
+  },
+  "manifest": {
+    "path": "docs/evidence/sprint-13-4-g3-handover/frozen-contract-manifest.json",
+    "sha256": "38e414903c1cec1293e904fe9185ee2f818586fd07a31f3d20365f59075b733c",
+    "note": "unchanged; this log records windows used and re-issue records"
+  },
+  "previousEditLog": {
+    "path": "docs/evidence/sprint-13-4-g3-handover/phase-0-slice-1-edit-log.json",
+    "sha256": "4933a20a9529e4fe0ae41c4ec07488c132637bf11bd454a9e5a861ce2e4d0c71"
+  },
+  "projectionOracle": {
+    "path": "packages/sync/src/__fixtures__/projection-oracle-v1.ts",
+    "manifestSha256": "7fae64a4fbb1e384ddbac428af2cd9c809689298c7250d30359fc29ae7630bf3",
+    "currentSha256": "7fae64a4fbb1e384ddbac428af2cd9c809689298c7250d30359fc29ae7630bf3",
+    "unchanged": true
+  },
+  "manifestFiles": [
+    {
+      "path": "packages/sync-contracts/src/owner-dashboard.ts",
+      "class": "B",
+      "g3Sha256": "f02a5a38dfae6ed23f4148ffc73d42aa1918de54592e4fb19df94025d814a949",
+      "currentSha256": "385dcb7f8fe02b93b6188593b8607a0b9e76619852f69a959c5734cc06b94736",
+      "changed": true,
+      "windowUsed": "Phase 0 (F-1, fail-visible parsers, refund task schema); later non-behavioural lint correction of the authorizedBy strip"
+    },
+    {
+      "path": "packages/sync-contracts/src/owner-dashboard.test.ts",
+      "class": "B",
+      "g3Sha256": "a03169a461682ad61f15c56c0733741a473f95854f91639c016e4f2227e12a77",
+      "currentSha256": "bd2218353abd152c0ce69ee6d546dd248ba7d603458ba7ef9b68b5e93f019549",
+      "changed": true,
+      "windowUsed": "Phase 0 (DRIFT-T3 cases added; one not_executed expectation corrected per DRIFT-T2)"
+    },
+    {
+      "path": "apps/web/src/routes/owner/OwnerPages.tsx",
+      "class": "B",
+      "g3Sha256": "0ef9c2e5914d31240cd1bf719832b0c2c3d00c5623302e58a402cde4ada2739c",
+      "currentSha256": "638dd0f4412ace35314769e830d0f2e11e6acd5b94fadcea1e0a77d4f6bc5acc",
+      "changed": true,
+      "windowUsed": "Phase 0, then Phase 6 (ResolutionPanel host, resolutionSubjectOf), then Phase 7 (closing-command settlement) — serial"
+    },
+    {
+      "path": "apps/web/src/routes/owner/OwnerHomePage.tsx",
+      "class": "B",
+      "g3Sha256": "6fdcf95a4b01c7dc2b04b7cc48d5fad39c332cdb2accbef3eda557ddc802ecbd",
+      "currentSha256": "6fdcf95a4b01c7dc2b04b7cc48d5fad39c332cdb2accbef3eda557ddc802ecbd",
+      "changed": false,
+      "windowUsed": "unchanged"
+    },
+    {
+      "path": "apps/web/src/data/remote/owner-dashboard.ts",
+      "class": "B",
+      "g3Sha256": "1c6ef68f5f7ac9753b3bc57786e9508abf3bca43ae6e19151bba7465d0a9079a",
+      "currentSha256": "1057a63aca9604139a37a100600472a5523f548e1d168b76456b5a2a24b10163",
+      "changed": true,
+      "windowUsed": "Phase 0 (envelope/item parsers, refundTasks read)"
+    },
+    {
+      "path": "apps/web/src/data/local/database.ts",
+      "class": "B",
+      "g3Sha256": "f1e88b1e81e414ac193c1f97f3ea6a77c9a5e2448fecf82cb94b7186d5799c1e",
+      "currentSha256": "c78bf54c15d9203eb39e9f8c41ca5fd025695f7185fd045489bbec36e1fa4cf1",
+      "changed": true,
+      "windowUsed": "Phase 2 (Dexie v16 resolutionCommandAttempts)"
+    },
+    {
+      "path": "apps/web/src/data/remote/operation-resolution.ts",
+      "class": "B (contract parts A)",
+      "g3Sha256": "deb5ee3807bc1315a66f9637929ab9954e4fb7aead1d3f959e0991fef11d0639",
+      "currentSha256": "deb5ee3807bc1315a66f9637929ab9954e4fb7aead1d3f959e0991fef11d0639",
+      "changed": false,
+      "windowUsed": "unchanged"
+    },
+    {
+      "path": "apps/web/src/data/remote/operation-resolution.test.ts",
+      "class": "B",
+      "g3Sha256": "9756a3388809b9a4e52601eea1473b6a592cc771be1f793b27dbe96406f79166",
+      "currentSha256": "9756a3388809b9a4e52601eea1473b6a592cc771be1f793b27dbe96406f79166",
+      "changed": false,
+      "windowUsed": "unchanged"
+    },
+    {
+      "path": "apps/web/src/data/local/resolution-observation.ts",
+      "class": "B (contract parts A)",
+      "g3Sha256": "cf1ac9c8ed2105e87bc2fd16664b73a939f3cc84dbbf2bd5f199672da144eb2d",
+      "currentSha256": "e5dc57e3e4eef7d5543158d45185b991a15e487398ea2f9ba746a364abc0b7ac",
+      "changed": true,
+      "windowUsed": "Phases 3 and 5 (structured sticky faults, effective read, F-13 registration guard)"
+    },
+    {
+      "path": "apps/web/src/data/local/resolution-observation.test.ts",
+      "class": "B",
+      "g3Sha256": "c4e9c9899b1b4539d1e50dadacfedb9d84bbeb42a6cac9f1ca2ecc9dd8f16c72",
+      "currentSha256": "235c427718adee378be67030de42a8d98265821703b9b1a48938299bc2c96dc0",
+      "changed": true,
+      "windowUsed": "Phase 3 (one assertion adapted to structured fault codes)"
+    },
+    {
+      "path": "apps/web/src/offline/projection-coordinator.ts",
+      "class": "B",
+      "g3Sha256": "b834203f47861d2084abde9db978ba2585754f5ccdb23fa8a223e4bbec949201",
+      "currentSha256": "72fd7cb07af057caed61dcd54d5b2c3bfe2af55aa014edaa05ad56cdabccbf89",
+      "changed": true,
+      "windowUsed": "Phase 3 (single merge F-14, scope retry) and Phase 4 (buildDeviceProjection, settlements for CLS-T8)"
+    },
+    {
+      "path": "apps/web/src/offline/projection-coordinator.test.ts",
+      "class": "B",
+      "g3Sha256": "609b6641598146192b19311d083ee78b5b4ef158353d8671184b970093b1a9fc",
+      "currentSha256": "609b6641598146192b19311d083ee78b5b4ef158353d8671184b970093b1a9fc",
+      "changed": false,
+      "windowUsed": "unchanged"
+    },
+    {
+      "path": "apps/web/src/offline/projection-input-repository.ts",
+      "class": "B",
+      "g3Sha256": "428a511be263c18e34098fd94799d6804d1a860d9bf502d16cdcdd4042de6d5e",
+      "currentSha256": "ad2a18f721baa4143277554bffbe22d486b3d8960dd4885c9edab4dbaab4a4f1",
+      "changed": true,
+      "windowUsed": "Phase 3 (effective observation via selectEffectiveObservation)"
+    },
+    {
+      "path": "apps/web/src/offline/projection-input-repository.test.ts",
+      "class": "B",
+      "g3Sha256": "27cbb4f6ad7cc59d24038f8b9eca6d3e57f3ec6b6b048d6794741fcf40e15a06",
+      "currentSha256": "27cbb4f6ad7cc59d24038f8b9eca6d3e57f3ec6b6b048d6794741fcf40e15a06",
+      "changed": false,
+      "windowUsed": "unchanged"
+    },
+    {
+      "path": "packages/sync/src/model.ts",
+      "class": "B",
+      "g3Sha256": "38b54a324325bcfbebfabe515e6bccc101d8b0b32f57e2e793884cbf23d15371",
+      "currentSha256": "b82b482c9317543cc848f6908e695d46588db51b13af0cf5a116b971fb32ae4b",
+      "changed": true,
+      "windowUsed": "Phase 3 (structured fault type, claimConflictId)"
+    },
+    {
+      "path": "packages/sync/src/projection.ts",
+      "class": "B",
+      "g3Sha256": "476f93f7e3f9e28a7711d9f958aaa16ff6fd8e213cf45bcd3f6602e2ae5dca37",
+      "currentSha256": "095a3a3d0c1e60ea55725a4f241c2275dc2687a6123ee04aa25e31c4e7396c88",
+      "changed": true,
+      "windowUsed": "Phase 3 (classifier-driven builders) and Phase 4 (buildDeviceProjection)"
+    },
+    {
+      "path": "packages/sync/src/projection.test.ts",
+      "class": "B",
+      "g3Sha256": "96b13fb452a21102fa1350c23917595ee39ca9b58f36b40b8aa111f9f2b31721",
+      "currentSha256": "96b13fb452a21102fa1350c23917595ee39ca9b58f36b40b8aa111f9f2b31721",
+      "changed": false,
+      "windowUsed": "unchanged"
+    },
+    {
+      "path": "apps/web/src/data/remote/sync-pull.ts",
+      "class": "B",
+      "g3Sha256": "64c78c04538f0f16a366a4ae7dddec4075198e42b5fd8f078b76ffb5233daa60",
+      "currentSha256": "64c78c04538f0f16a366a4ae7dddec4075198e42b5fd8f078b76ffb5233daa60",
+      "changed": false,
+      "windowUsed": "unchanged"
+    },
+    {
+      "path": "apps/web/src/data/local/outbox-repository.ts",
+      "class": "C",
+      "g3Sha256": "c170c066d2bc0522c8d32c105633611c2928dc04157bccfe4ed3d33d2c9f6e74",
+      "currentSha256": "2d35940e7fba9f1e5996d2492e4d5797761ab76f9bb99aa5df4907fe059bab85",
+      "changed": true,
+      "windowUsed": "RE-ISSUE: see reissues[0]"
+    },
+    {
+      "path": "apps/web/src/data/remote/database.types.ts",
+      "class": "C",
+      "g3Sha256": "61dc21a2d32788d702b2ef5528ae78746cb668ee06851e06c9c266c29a72b797",
+      "currentSha256": "61dc21a2d32788d702b2ef5528ae78746cb668ee06851e06c9c266c29a72b797",
+      "changed": false,
+      "windowUsed": "unchanged"
+    },
+    {
+      "path": "package.json",
+      "class": "C",
+      "g3Sha256": "d0c1e15ce8f856d1934c4d5fc775e15e6f1352ff8b90f07d4fe30e4b12ac0f11",
+      "currentSha256": "e35c6c51a6966d8033d0f59ba7f4b2d0d9582863d2228490f00789e14c263aa9",
+      "changed": true,
+      "windowUsed": "RE-ISSUE: see reissues[1]"
+    },
+    {
+      "path": "scripts/run-gated-vitest.mjs",
+      "class": "C",
+      "g3Sha256": "0b8dfa4cc776bc806ef6f10b5fdbd0203495fd1ec4bcf576dd51fd5aa8db65df",
+      "currentSha256": "3c74c44d2e684d51d2b062e02b0de0d7451ea205337ec34a8cba066351a7861d",
+      "changed": true,
+      "windowUsed": "RE-ISSUE: see reissues[2]"
+    },
+    {
+      "path": "scripts/integration-suite-manifest.json",
+      "class": "C",
+      "g3Sha256": "bf58c2fa25543810add9713be1a8d776bee6dec79fc4f4e520ae00852bf8f534",
+      "currentSha256": "8615f8589bef6957caccbe904ad3db067a95f6d00c1e06c3e1bb61f781bebe37",
+      "changed": true,
+      "windowUsed": "RE-ISSUE: see reissues[3]"
+    },
+    {
+      "path": "apps/web/src/app/App.test.tsx",
+      "class": "C",
+      "g3Sha256": "50bb944b95ca5f93cbafb572b4b8a8e78334d8a5a17d967173353b645bdbc45d",
+      "currentSha256": "50bb944b95ca5f93cbafb572b4b8a8e78334d8a5a17d967173353b645bdbc45d",
+      "changed": false,
+      "windowUsed": "unchanged"
+    },
+    {
+      "path": "apps/web/src/routes/worker/WorkerSalePage.test.tsx",
+      "class": "C",
+      "g3Sha256": "6fa754fb3f4849ea74f7a8385f068644a7c4bf4946c8ccc58f4cc233abc9abcb",
+      "currentSha256": "6fa754fb3f4849ea74f7a8385f068644a7c4bf4946c8ccc58f4cc233abc9abcb",
+      "changed": false,
+      "windowUsed": "unchanged"
+    },
+    {
+      "path": "apps/web/src/test/support/enqueue.ts",
+      "class": "C",
+      "g3Sha256": "fc24a6f811f44a72d1c50824e035d94739d78a9c50b38cded7f71f29660e5a29",
+      "currentSha256": "fc24a6f811f44a72d1c50824e035d94739d78a9c50b38cded7f71f29660e5a29",
+      "changed": false,
+      "windowUsed": "unchanged"
+    },
+    {
+      "path": "apps/web/src/offline/sync-pull-rebase.integration.test.ts",
+      "class": "C",
+      "g3Sha256": "64664ac2426764a115725eed562f84efb1ecfe1e4d1637809f50aa98c240d24e",
+      "currentSha256": "64664ac2426764a115725eed562f84efb1ecfe1e4d1637809f50aa98c240d24e",
+      "changed": false,
+      "windowUsed": "unchanged"
+    },
+    {
+      "path": "packages/sync-contracts/src/index.ts",
+      "class": "C",
+      "g3Sha256": "449501d02379214f99d644859d313803cc4a9f911d1e6148982db5787b6c7b7c",
+      "currentSha256": "449501d02379214f99d644859d313803cc4a9f911d1e6148982db5787b6c7b7c",
+      "changed": false,
+      "windowUsed": "unchanged"
+    },
+    {
+      "path": "packages/sync-contracts/package.json",
+      "class": "C",
+      "g3Sha256": "c0c1f99afb39ef0c523d9a69897bf2503c2461828a29c1cac4a8b0bb66cdb1da",
+      "currentSha256": "c0c1f99afb39ef0c523d9a69897bf2503c2461828a29c1cac4a8b0bb66cdb1da",
+      "changed": false,
+      "windowUsed": "unchanged"
+    },
+    {
+      "path": "packages/sync-contracts/src/owner-refund-compat.ts",
+      "class": "D",
+      "g3Sha256": "4c7879a5c065acaed8c98af881e7bb70500d65a7fd25b36305bf70d0b45d730a",
+      "currentSha256": "2f126913787c6e9855f856aba3910f46899107f1404191b898afababc0556706",
+      "changed": true,
+      "windowUsed": "Phase 0 (DRIFT-T1 correction: only sale.refund.cancelled is Owner-only)"
+    },
+    {
+      "path": "packages/sync-contracts/src/owner-refund-compat.test.ts",
+      "class": "D",
+      "g3Sha256": "de3118a51b11c9a6dd34a072395beac00018992453321ca3cd39c7a2a619707d",
+      "currentSha256": "add8818f72f255dddf3ef989a2079777121337ab11d920b8d091ecdd0aa3fb34",
+      "changed": true,
+      "windowUsed": "Phase 0 (DRIFT-T1 assertion)"
+    },
+    {
+      "path": "apps/web/src/routes/owner/RefundPresentation.helpers.ts",
+      "class": "D",
+      "g3Sha256": "acbf19ad11fd7edbcf61606d6b4d6fad6ac45ce337380a43649a0ee69b5161e2",
+      "currentSha256": "acbf19ad11fd7edbcf61606d6b4d6fad6ac45ce337380a43649a0ee69b5161e2",
+      "changed": false,
+      "windowUsed": "unchanged"
+    },
+    {
+      "path": "apps/web/src/routes/owner/RefundPresentation.tsx",
+      "class": "D",
+      "g3Sha256": "27886fb2c4648726737e91c3458b6fe940c421373960cc80104a3750972db596",
+      "currentSha256": "27886fb2c4648726737e91c3458b6fe940c421373960cc80104a3750972db596",
+      "changed": false,
+      "windowUsed": "unchanged"
+    },
+    {
+      "path": "apps/web/src/routes/owner/RefundPresentation.test.tsx",
+      "class": "D",
+      "g3Sha256": "907a9f8b92fe9ae4368a9cba33f5a568d980b91eea67c78c7fe83f97be94fb86",
+      "currentSha256": "085104a64c0ff532177c3507244b6b427f5ee1182e5972e942377dc7f5148494",
+      "changed": true,
+      "windowUsed": "Phase 0 (DRIFT-T1 assertion)"
+    },
+    {
+      "path": "scripts/refund-contract-drift.test.mjs",
+      "class": "D",
+      "g3Sha256": "b91dfac0d5fc9c70f3e569565756e9723f90993d4825e58550a42fc08825734b",
+      "currentSha256": "f0a1b6b4fe0a5e2c68086fd79463ebc49c2f77f667033aa78c93b63a020d4c1c",
+      "changed": true,
+      "windowUsed": "Phase 0 (parent ∪ child attempt-outcome domain; Home object check)"
+    },
+    {
+      "path": "packages/sync/src/identifiers.ts",
+      "class": "capture source",
+      "g3Sha256": "7bf222fe26531d91c812cfd1ce9bbcd1a661d920afb4ee4083703586d218e708",
+      "currentSha256": "7bf222fe26531d91c812cfd1ce9bbcd1a661d920afb4ee4083703586d218e708",
+      "changed": false,
+      "windowUsed": "unchanged"
+    },
+    {
+      "path": "packages/sync/src/__fixtures__/projection-oracle-v1.ts",
+      "class": "oracle",
+      "g3Sha256": "7fae64a4fbb1e384ddbac428af2cd9c809689298c7250d30359fc29ae7630bf3",
+      "currentSha256": "7fae64a4fbb1e384ddbac428af2cd9c809689298c7250d30359fc29ae7630bf3",
+      "changed": false,
+      "windowUsed": "unchanged"
+    },
+    {
+      "path": "packages/sync/src/projection-oracle.test.ts",
+      "class": "oracle guard",
+      "g3Sha256": "118102de7f999b77f987120182fa3a045fea61bad7e6ce992ea76b03800e29c6",
+      "currentSha256": "118102de7f999b77f987120182fa3a045fea61bad7e6ce992ea76b03800e29c6",
+      "changed": false,
+      "windowUsed": "unchanged"
+    },
+    {
+      "path": "apps/web/src/offline/projection-oracle-subjects.test.ts",
+      "class": "oracle guard",
+      "g3Sha256": "a40ab37c3595a3e239c25913a364a6553aea2a5535aeefae84f82ea0ee880cfd",
+      "currentSha256": "c021a171fd5a389ec612017cce1b00d8a449a3034b095901e2293da944f5878e",
+      "changed": true,
+      "windowUsed": "Phase 3 (fault adapter compares structured .code — permitted adapter rebind)"
+    }
+  ],
+  "reissues": [
+    {
+      "path": "apps/web/src/data/local/outbox-repository.ts",
+      "g3Window": "none opened",
+      "opened": "Phase 5, F-13 (design §11.5)",
+      "edit": "one allowed-field addition 'claimConflictId' in the stored-row recognition allowlist; no other line changed",
+      "reason": "design §11.5 requires claimConflictId to be stored and validated on read; without the allowlist entry a conflicted row is treated as unrecognisable",
+      "regression": "apps/web/src/data/local Vitest; resolution-observation.faults.test.ts F-13"
+    },
+    {
+      "path": "package.json",
+      "g3Window": "Phase 0, scripts.test line only",
+      "opened": "Phases 0 and 9, two supabase:test:<suite> scripts",
+      "edit": "scripts.test gains scripts/refund-contract-drift.test.mjs; adds supabase:test:owner-refund-contract-drift and supabase:test:resolution-client-stack",
+      "reason": "scripts/integration-suites-guard.mjs requires a root script for every manifest suite; disposable-guarded scripts and the conservation step unchanged",
+      "regression": "node --test scripts/integration-suites-guard.test.mjs (8/8)"
+    },
+    {
+      "path": "scripts/run-gated-vitest.mjs",
+      "g3Window": "Phase 0, allowlist entry only",
+      "opened": "Phase 9, one further allowlist entry",
+      "edit": "allowlist adds apps/web/src/features/resolution/resolution-client-stack.integration.test.ts",
+      "reason": "Phase 9 disposable client-stack suite (RES/STALE/RC/CLM/OBS/SEC, J-T41, J-T52)",
+      "regression": "integration-suites guard 8/8; suite run on the approved disposable stack"
+    },
+    {
+      "path": "scripts/integration-suite-manifest.json",
+      "g3Window": "Phase 0, DRIFT-T1 entry only",
+      "opened": "Phase 9, one further entry",
+      "edit": "entries 'owner-refund-contract-drift' and 'resolution-client-stack' inserted before 'migration-stop-paths'; every pre-existing entry verified byte-identical by re-serialisation",
+      "reason": "register the two 13.4 gated suites",
+      "regression": "integration-suites guard 8/8"
+    }
+  ],
+  "otherModifiedPreExistingFiles": [
+    {
+      "path": "apps/web/src/data/local/inventory-attempts.ts",
+      "headSha256": "509b6306dd72542d6e52e29722f18b3fdaba45fc9ce655fb6fc0a2e5827586dd",
+      "currentSha256": "b52ffe66e130530e588c28fb8024617520930f8a543d06dfc1fffe2aa7fc0c70",
+      "note": "not in G3 files[]; 13.4 change only"
+    },
+    {
+      "path": "apps/web/src/data/local/local-integrity.ts",
+      "headSha256": "d29575b9bf5fbdc4e8423155bf4618e00de87157dcbed9574a6a67e587cd36c5",
+      "currentSha256": "fd24b1d26f1940116203e15c5e8684971a9e3a14d9d60fda4c9a6eddcfbaf3d5",
+      "note": "not in G3 files[]; 13.4 change only"
+    },
+    {
+      "path": "apps/web/src/data/local/sign-out-inspection.ts",
+      "headSha256": "db069c1c38cc9b4891d55a61957aafd40ed764fdf69abc97097908af654a355f",
+      "currentSha256": "d9be84e6bc38deeb521a1fe5b55446c4cdb3a4b29238fbbe5e480dedb3e2c7bc",
+      "note": "not in G3 files[]; 13.4 change only"
+    },
+    {
+      "path": "apps/web/src/data/local/database.test.ts",
+      "headSha256": "e8f7d3e0dc44d78cf254dafa4ee472b49d9ae45033189d70d83b0dfa3478eb2e",
+      "currentSha256": "531eb772a623d10dd3530cd336836894b751c5574dd05f775c5e8da121245d8f",
+      "note": "not in G3 files[]; 13.4 change only"
+    },
+    {
+      "path": "packages/sync/src/index.ts",
+      "headSha256": "4a6b39b3966a8988e09a39159d4bd2a8f882a15caedbebdbd66751f24e3fe7e2",
+      "currentSha256": "5eb01de9ee58dbe9455db3ec8126b1408c10aff4f2b2af4403daf1e0a4bcb7b4",
+      "note": "not in G3 files[]; 13.4 change only"
+    },
+    {
+      "path": "apps/web/src/app/App.tsx",
+      "headSha256": "8bb06d6f0c1b6b4fa104485f334efe2c0b9f00a0b95b2af6313149ae0b20744a",
+      "currentSha256": "870cf947fa0138bafb094f16a26a20158578a956e69001d3d126b8aef75de3c9",
+      "note": "not in G3 files[]; 13.4 change only"
+    },
+    {
+      "path": "apps/web/src/routes/worker/WorkerHomePage.tsx",
+      "headSha256": "670d59d81423933b297c1212b39dd7f1f95185424bd76ba546163b8372785785",
+      "currentSha256": "854fca0c9ce035246349a2ad06155c36adbc071ebc284cf335d2b53bb43e1c93",
+      "note": "not in G3 files[]; 13.4 change only"
+    },
+    {
+      "path": "apps/web/src/routes/worker/WorkerHomePage.test.tsx",
+      "headSha256": "68cedbbd21b46886c244d1f0aa2b6ddac2a41e66961f8b101d11ff018175fcc6",
+      "currentSha256": "bb46e55fe1b084595228354b6bab99eacde6fa2faf7ec26533bb0c31749a3c1b",
+      "note": "not in G3 files[]; 13.4 change only"
+    },
+    {
+      "path": "apps/web/src/routes/worker/worker-home-data.ts",
+      "headSha256": "3d126ab1db6759d87a0aa1423ad7b777dbe6bd86edfa775e75217a54b697e7ab",
+      "currentSha256": "0cf98fc482f4031f75870629b95e1ce3093580a0c16a0ddf8955209ea3a8dc2c",
+      "note": "not in G3 files[]; 13.4 change only"
+    },
+    {
+      "path": "apps/web/src/e2e/avyl-test-bridge.ts",
+      "headSha256": "2eb0167152789feddd773a5b706b3cd3fe57df7f49091f5a912203cffa500946",
+      "currentSha256": "0e61b06731416b797a259fc5d917ac91600289784fa4501c41ba802c5217b426",
+      "note": "not in G3 files[]; 13.4 change only"
+    },
+    {
+      "path": "apps/web/src/styles/global.css",
+      "headSha256": "6d0457a7d67ea6e0671963fda3cb1ce69aac4257ca67bce60cd000150248e59d",
+      "currentSha256": "8e87d94bb56c12e08d89e853dbb9a66a61adf5cbe6bca9ef75c207783800522a",
+      "note": "not in G3 files[]; 13.4 change only"
+    },
+    {
+      "path": "tests/e2e/owner-dashboard.spec.ts",
+      "headSha256": "9a3f2656523e3a39a797642cc36b644e7277b297a2e3732d078a502f24e8050e",
+      "currentSha256": "2f6171c829375d9c5bacc42cab03c6c5e69aebcec7ce3921e88c2e63b9b5d09d",
+      "note": "INC-13.4-1 containment: smoke target resolved only via requireDisposableE2ETarget(); supabase status call removed"
+    }
+  ],
+  "newFiles": [
+    {
+      "path": "apps/web/src/features/resolution/outcome.ts",
+      "sha256": "05ea6423aead11843571339d284ac92ea5070c547a8ea7669de1086dc1859dc8"
+    },
+    {
+      "path": "apps/web/src/features/resolution/outcome.test.ts",
+      "sha256": "c08a254d9a5c457a05b9e0749695cfe08d9258e9d88f5ac09c7b4a0b7d372e55"
+    },
+    {
+      "path": "apps/web/src/features/resolution/presentation.ts",
+      "sha256": "b9cfc76430119117a7ccd4f1c48977427bc7487540a7f020ee154da1f319c86f"
+    },
+    {
+      "path": "apps/web/src/features/resolution/presentation.test.ts",
+      "sha256": "572061aa8141892921fb023ba6f85fe3b60f58b8e810e7c91bce53089b5dcb19"
+    },
+    {
+      "path": "apps/web/src/features/resolution/tablet-reference.ts",
+      "sha256": "4ecce5c11bdb3f6b716962a154a1d1460a206026b34e8acdb210136fa6ab2816"
+    },
+    {
+      "path": "apps/web/src/features/resolution/use-attention-search.ts",
+      "sha256": "71347f88c3d206c108fd1d214289a47573f060369b73e3e9937db78ad8e02898"
+    },
+    {
+      "path": "apps/web/src/features/resolution/use-attention-search.test.ts",
+      "sha256": "67d4ae6787a111cc1aa53572b4d039b129f08dc4319efb186a1d3879c58915e7"
+    },
+    {
+      "path": "apps/web/src/features/resolution/worker-presentation.ts",
+      "sha256": "fddbf8118446e35140eea6f98b4a4a9897154d58ad84f501e6d3a291c5abb5aa"
+    },
+    {
+      "path": "apps/web/src/features/resolution/worker-presentation.test.ts",
+      "sha256": "0cf83fdda16f32748ef0ba7f6588975fca1291b14e7653165369b41334e5d481"
+    },
+    {
+      "path": "apps/web/src/features/resolution/worker-claim.ts",
+      "sha256": "fcd33a15fe2242448683b688eb44b09125932c1ad2e207446e8b6aa70547023e"
+    },
+    {
+      "path": "apps/web/src/features/resolution/worker-claim.test.ts",
+      "sha256": "440933d365a57f67676c7230319b22c0bef8fff211f58288f5001c724cf0e4b6"
+    },
+    {
+      "path": "apps/web/src/features/resolution/attempt-copy.ts",
+      "sha256": "31d08e63a499f5bfbef84806c3961229d44f27defc8c871916bffe581d9a1478"
+    },
+    {
+      "path": "apps/web/src/features/resolution/attempt-copy.test.ts",
+      "sha256": "f0b37db636fa413d86adee18c711edbe682190ad3e0d7e8921a6643d418146c0"
+    },
+    {
+      "path": "apps/web/src/features/resolution/owner-commands.ts",
+      "sha256": "644341cfe343e85a939c2a2472abf1db8a7b48849790010dccb9d534773da3fd"
+    },
+    {
+      "path": "apps/web/src/features/resolution/resolution-subject.ts",
+      "sha256": "7a31f736cabd32b60f936f85bb807cdeec6ae2280c8d178ea632c91890623518"
+    },
+    {
+      "path": "apps/web/src/features/resolution/security-static.test.ts",
+      "sha256": "c33fe9a366769d4530ab53770d5b7c2d867b74e9005af30cbde009f526d70710"
+    },
+    {
+      "path": "apps/web/src/features/resolution/resolution-client-stack.integration.test.ts",
+      "sha256": "ad92deba22ce30341843169a5a4e87379e2e7fff3b62d3351d19152421c401f0"
+    },
+    {
+      "path": "apps/web/src/data/local/sha256.ts",
+      "sha256": "a14d58923af9c170d6af11b714e5b8b287a7f6dc0ec005980fca32ad74254abb"
+    },
+    {
+      "path": "apps/web/src/data/local/device-sequence.ts",
+      "sha256": "900ac782432d1705cf64d3d735da404a76af44388cfb84adb5bec88dd4710f1d"
+    },
+    {
+      "path": "apps/web/src/data/local/resolution-journal.ts",
+      "sha256": "e9e0a0a1252ad8e8611b5dfcb845011ad60acc9b90a5472e4087dc8edf41adb6"
+    },
+    {
+      "path": "apps/web/src/data/local/resolution-journal.test.ts",
+      "sha256": "640f037f5c5372036d07cc8c757986694345367211437879475f6aad16aecc21"
+    },
+    {
+      "path": "apps/web/src/data/local/resolution-observation.faults.test.ts",
+      "sha256": "e7a71d42fa6e37c5d7b88856045ffce4d6bba2fd96852012dd534cee55ca4652"
+    },
+    {
+      "path": "apps/web/src/data/remote/resolution-transport.ts",
+      "sha256": "0ecde7ced349cd54368fd584f8f3164401691a361583b71a7ce3d147cbc4e2e4"
+    },
+    {
+      "path": "apps/web/src/data/remote/owner-dashboard-refund-contract.integration.test.ts",
+      "sha256": "503ef838978c356e90ae9f51caa857dde0a811db094e7200e40bc382e9c45e19"
+    },
+    {
+      "path": "apps/web/src/offline/projection-settlement.test.ts",
+      "sha256": "1a1f48f6315f5623d8ee99e036cc3fe85c0de3728e58b7d31cb12c6900a4563f"
+    },
+    {
+      "path": "apps/web/src/routes/owner/AttentionItemViews.tsx",
+      "sha256": "04053bfb5b6b305ba114fcb73cc70d3ea417aae9a9b8e65251b3239207a312a3"
+    },
+    {
+      "path": "apps/web/src/routes/owner/OwnerAttentionRefund.test.tsx",
+      "sha256": "24c437fc8697de8509117bf043edd29cf772b6bcf73cdc3bf8ea90ad4317c08f"
+    },
+    {
+      "path": "apps/web/src/routes/owner/ResolutionPanel.tsx",
+      "sha256": "7f029db6e9670dbe86d79a7d25b05db36877815dd8acb51fbc925b7ff379f1a4"
+    },
+    {
+      "path": "apps/web/src/routes/owner/ResolutionPanel.test.tsx",
+      "sha256": "3df472fcf0db0420444d93a926d8a09e310739acfd4947e91372e52ae9e8e408"
+    },
+    {
+      "path": "apps/web/src/routes/owner/OwnerAttentionResolution.test.tsx",
+      "sha256": "9bc95526a59dbff9d70d5e72613b5f2c6dc7f83b3c863f8625f6afa38fd9f4d4"
+    },
+    {
+      "path": "apps/web/src/routes/worker/WorkerSavedItemPage.tsx",
+      "sha256": "291b4fb67ec75589b8d5943d6d329d5cb794e512fa375d4a33bbf0ef59d2aae0"
+    },
+    {
+      "path": "apps/web/src/routes/worker/WorkerSavedItemPage.test.tsx",
+      "sha256": "c29d4d64d6ce30e70926d7a82e7db06f1842ae42f3ac3df121232491c9e04401"
+    },
+    {
+      "path": "apps/web/src/routes/worker/SavedItemChip.tsx",
+      "sha256": "7a8daea724dbf9fe1f249e36e25019d80a36b1742560118fdd7b8189413ab18e"
+    },
+    {
+      "path": "apps/web/src/routes/worker/saved-item-data.ts",
+      "sha256": "26cecc14f172ae40cbe2fa7c122ceec3579035fcc675be0e7bb7683908093789"
+    },
+    {
+      "path": "apps/web/src/test/support/resolution-journal-writer.ts",
+      "sha256": "508bb9989e4b43f4559ebf0cc8b69346c9e771f37c8fe088a8fc7b9cd097306c"
+    },
+    {
+      "path": "apps/web/src/test/support/saved-item-status.ts",
+      "sha256": "1cf0e1bcb888d58eee8d81b0c23880d7f7877e3740ea91fcb4a2e9897d386019"
+    },
+    {
+      "path": "packages/sync/src/settlement.ts",
+      "sha256": "576d12a97687a5068eb7a22abb807c24a4904d490de7f0480749634574801639"
+    },
+    {
+      "path": "packages/sync/src/settlement.test.ts",
+      "sha256": "092234541de0cbb5743d90842dfd6191efe6cf8eeb985ffdf670df329a330a82"
+    },
+    {
+      "path": "packages/sync/src/projection-primitives.ts",
+      "sha256": "b7dc039f59ef2d24d7da80f5c933115aba06dad94a59a5ab726a5809bd668778"
+    },
+    {
+      "path": "tests/e2e/support/owner-resolution-browser.ts",
+      "sha256": "186fe93b0858469b270b62c63d9d4ac6507d6ec68637989d60d52ecdaf725f24"
+    },
+    {
+      "path": "tests/e2e/owner-refund-visibility.spec.ts",
+      "sha256": "4631b0201c6b3bdee6467759a379df1e2e99af5e63270193c6d0394b5f6616ab"
+    },
+    {
+      "path": "tests/e2e/owner-resolution.spec.ts",
+      "sha256": "b5cf6b58764ab5320a1c471e2da64da82576b068f9d3a62ca671551d487b305b"
+    },
+    {
+      "path": "tests/e2e/owner-resolution-two-tab.spec.ts",
+      "sha256": "6a15ca5d800f5ebb64f5d4b7710325ea29f1a307a8cf599ffa88615f5af8b10b"
+    },
+    {
+      "path": "tests/e2e/worker-saved-item.spec.ts",
+      "sha256": "a4917dc909abaaff3b02aebe9070b6012914301dc3ec11ebf5bf245d1820a28a"
+    },
+    {
+      "path": "tests/e2e/support/disposable-target.ts",
+      "sha256": "37dc92c9cb0def368a1e973f7b8ee717093289000c80159f71dc1ac1ebbaf9f2"
+    },
+    {
+      "path": "apps/web/src/test/e2e-disposable-target.test.ts",
+      "sha256": "7ab651f578b6cb1723e912fc9e9f2bb8c74f6406cb81e6412cbaa2465177a5dc"
+    },
+    {
+      "path": "docs/evidence/sprint-13-4-g3-handover/INC-13.4-1-incident-evidence-and-cleanup-proposal.md",
+      "sha256": "27fef027faafde44cd22b360353434446ea005b848f08dfaa46fc4dc6e242bb6"
+    },
+    {
+      "path": "docs/decisions/SPRINT_13_4_THREE_CONTRADICTION_ACCEPTANCE_AMENDMENT.md",
+      "sha256": "dcaac8c840434b66aeeeda9ddcdf8d9387960f646bbb3da78696c23640c5568f"
+    },
+    {
+      "path": "docs/evidence/sprint-13-4-g3-handover/SPRINT_13_4_THREE_CONTRADICTION_AMENDMENT_AND_FINAL_CLOSURE_REPORT.md",
+      "sha256": "49ff265da50ee53eab2df1350a971ecd5424bea34330d9e538d199648b2d2123"
+    },
+    {
+      "path": "docs/decisions/SPRINT_13_4_AGENT_HANDOVER.md",
+      "sha256": "e7b43263aea884aa4369cf5bc855e774d6a899dfb01d498e73eb129a2a96480c"
+    }
+  ],
+  "incidents": [
+    {
+      "id": "INC-13.4-1",
+      "recordedAt": "2026-10-23",
+      "summary": "An existing E2E test (tests/e2e/owner-dashboard.spec.ts:2099, real local Supabase Owner Home smoke) was included in a targeted E2E regression run. It resolves its target with `pnpm exec supabase status` without --workdir, i.e. the default project = the preserved working RCSS stack (API 54331 / DB 54332), bypassing the disposable guard. It created one auth user (owner-ui-d33465f8-fb9d-47d0-b9b3-1e22f91632de@example.test), one shop \"Owner UI Smoke Shop\" and one owner membership in the working RCSS database. No migration, reset, deletion or other write was made. Not cleaned up (cleanup would be a further write); awaiting explicit instruction. The test has not been re-run.",
+      "followUp": "done: guard implemented and verified; remaining: authorised cleanup decision (Option A quarantine or Option B removal)",
+      "status": "contained; records preserved; cleanup not executed (separate authorisation required)",
+      "evidence": "docs/evidence/sprint-13-4-g3-handover/INC-13.4-1-incident-evidence-and-cleanup-proposal.md",
+      "containment": "tests/e2e/support/disposable-target.ts requireDisposableE2ETarget(); owner-dashboard.spec.ts smoke uses it; guard tests apps/web/src/test/e2e-disposable-target.test.ts",
+      "records": {
+        "auth.users": "0c78137a-cb0b-4e28-81ec-f32ce06de27e",
+        "auth.identities": "0521c2e7-2fe1-44fb-9286-13eac3e28676",
+        "auth.audit_log_entries": "3283f242-a32f-4a6e-aa28-23b92164a792",
+        "public.shops": "94e3a3d3-4c5c-4cac-b68a-e76ef19e57d2",
+        "public.shop_memberships": "916ba958-75f8-4995-abac-adaf2292e7fc",
+        "public.credit_policies": "shop 94e3a3d3… version 1 (trigger seed_shop_credit_policy)",
+        "public.shop_session_counters": "shop 94e3a3d3… (trigger shops_session_counter)"
+      }
+    }
+  ],
+  "refreshedAfter": "Three-contradiction amendment and final closure report; handover readiness note updated; INC-13.4-1 remains preserved with cleanup unauthorized (2026-10-23)"
+}

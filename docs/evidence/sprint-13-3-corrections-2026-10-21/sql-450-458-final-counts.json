@@ -1,0 +1,56 @@
+[
+  {
+    "suite": 450,
+    "file": "450_sprint_13_3_schema.test.sql.final.log",
+    "assertions": 18,
+    "passed": 18
+  },
+  {
+    "suite": 451,
+    "file": "451_sprint_13_3_exposure.test.sql.final.log",
+    "assertions": 11,
+    "passed": 11
+  },
+  {
+    "suite": 452,
+    "file": "452_sprint_13_3_resolution_state_machine.test.sql.final.log",
+    "assertions": 97,
+    "passed": 97
+  },
+  {
+    "suite": 453,
+    "file": "453_sprint_13_3_effective_privilege_boundary.test.sql.final.log",
+    "assertions": 19,
+    "passed": 19
+  },
+  {
+    "suite": 454,
+    "file": "454_sprint_13_3_resolution_security_matrix.test.sql.final.log",
+    "assertions": 8,
+    "passed": 8
+  },
+  {
+    "suite": 455,
+    "file": "455_sprint_13_3_boundary_mutations.test.sql.final.log",
+    "assertions": 40,
+    "passed": 40
+  },
+  {
+    "suite": 456,
+    "file": "456_sprint_13_3_effect_risk.test.sql.final.log",
+    "assertions": 11,
+    "passed": 11
+  },
+  {
+    "suite": 457,
+    "file": "457_sprint_13_3_conservation_manifest.test.sql.final.log",
+    "assertions": 12,
+    "passed": 12
+  },
+  {
+    "suite": 458,
+    "file": "458_sprint_13_3_d8_count_proofs.test.sql.final.log",
+    "assertions": 21,
+    "passed": 21
+  }
+]

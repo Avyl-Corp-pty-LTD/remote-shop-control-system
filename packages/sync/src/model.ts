@@ -1,4 +1,5 @@
 import type { OperationEnvelopeV1 } from '@avyl/sync-contracts';
+import type { StructuredFault } from './settlement';
 
 export const DELIVERY_STATES = [
   'QUEUED',
@@ -10,6 +11,23 @@ export const DELIVERY_STATES = [
 export type DeliveryState = (typeof DELIVERY_STATES)[number];
 export const BUSINESS_OUTCOMES = ['NONE', 'ACCEPTED', 'REJECTED', 'NEEDS_ATTENTION'] as const;
 export type BusinessOutcome = (typeof BUSINESS_OUTCOMES)[number];
+export type ResolutionSubjectKind = 'operation' | 'local_claim';
+export type ResolutionSubjectKey = `${ResolutionSubjectKind}:${string}`;
+export interface ResolutionObservation {
+  readonly operationId: string;
+  readonly subjectKind: ResolutionSubjectKind;
+  readonly subjectId: string;
+  readonly recordId: string;
+  readonly resolutionSeq: number;
+  readonly tier: 'verified' | 'acknowledged' | 'unresolved';
+  readonly verifiedDomains: readonly ('inventory' | 'cash')[];
+  readonly verifiedProducts: readonly string[];
+  readonly classifierVersion: 'rcss.resolution.exposure.v1';
+}
+export interface EffectiveResolutionObservation {
+  readonly verifiedDomains: readonly ('inventory' | 'cash')[];
+  readonly verifiedProducts: readonly string[];
+}
 
 export interface OutboxRecord extends OperationEnvelopeV1 {
   readonly id: string;
@@ -32,6 +50,22 @@ export interface OutboxRecord extends OperationEnvelopeV1 {
   readonly createdAt: string;
   /** Local projection inclusion proof; never part of the immutable server envelope/result. */
   observedPhysicalDomains?: readonly ('inventory' | 'cash')[];
+  /** Per-subject observations; the legacy singular value is migrated on first keyed delivery. */
+  resolutionObservations?: Readonly<Partial<Record<ResolutionSubjectKey, ResolutionObservation>>>;
+  /**
+   * Sticky per-subject faults (design §9.3). 13.4 writes structured faults; a 13.3 string code is
+   * read as the structured fault with null identities. No action, observation or timer clears one.
+   */
+  resolutionObservationFaults?: Readonly<Partial<Record<ResolutionSubjectKey,
+    StructuredFault | 'resolution_observation_conflict' | 'resolution_regression_observed'>>>;
+  /** Legacy v1 fields retained so old rows can be migrated conservatively. */
+  resolutionObservation?: Omit<ResolutionObservation, 'subjectKind' | 'subjectId' | 'tier'>;
+  /** Legacy row-level fault: read as a regression fault for every subject; never cleared (F-11). */
+  resolutionObservationFault?: 'resolution_regression_observed' | StructuredFault;
+  /** Claim registration is administrative metadata; it never clears projected effects. */
+  claimRegisteredId?: string;
+  /** A different canonical claim refused registration over `claimRegisteredId` (F-13). */
+  claimConflictId?: string;
 }
 
 export interface OperationResultRecord {

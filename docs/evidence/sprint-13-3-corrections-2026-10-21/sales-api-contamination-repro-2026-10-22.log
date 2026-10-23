@@ -1,0 +1,73 @@
+started=2026-10-22T15:38:27Z
+BEGIN
+CREATE FUNCTION
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/sales-faults.setup.sql:22: NOTICE:  trigger "sales_local_line_fault" for relation "public.sale_lines" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/sales-faults.setup.sql:25: NOTICE:  trigger "sales_local_finish_fault" for relation "public.operations" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+CREATE FUNCTION
+psql:/Users/siyazingcaqithi/Documents/remote-shop-control-system/supabase/local/sales-faults.setup.sql:39: NOTICE:  trigger "sales_local_deferred_fault" for relation "public.sales" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+CREATE FUNCTION
+REVOKE
+GRANT
+INSERT 0 1
+COMMIT
+ERROR:  insert or update on table "credit_obligations" violates foreign key constraint "credit_obligations_sale_provenance_fkey"
+DETAIL:  Key (shop_id, sale_id, operation_id)=(c161a419-65be-42e7-8968-810b97d330f1, 800cd7b1-50db-4677-9758-3aa61867da8f, 994a6d29-0edb-48df-83de-db01edc44cbb) is not present in table "sales".
+ERROR:  insert or update on table "credit_obligations" violates foreign key constraint "credit_obligations_sale_provenance_fkey"
+DETAIL:  Key (shop_id, sale_id, operation_id)=(c161a419-65be-42e7-8968-810b97d330f1, fce250b7-df15-41fc-ac2a-81e0975b7d2e, 7b68ddeb-6ec7-417a-9196-b70196abf73b) is not present in table "sales".
+ERROR:  insert or update on table "credit_obligations" violates foreign key constraint "credit_obligations_shop_id_customer_id_fkey"
+DETAIL:  Key (shop_id, customer_id)=(c161a419-65be-42e7-8968-810b97d330f1, cc981067-1f98-4546-8443-f38e03fda9e0) is not present in table "customers".
+ERROR:  insert or update on table "credit_obligations" violates foreign key constraint "credit_obligations_customer_sale_fkey"
+DETAIL:  Key (shop_id, sale_id, customer_id)=(c161a419-65be-42e7-8968-810b97d330f1, 5195e31f-ef7b-4667-a851-995c1a46e187, 5573f394-5c12-48d7-af87-470586f245a3) is not present in table "sales".
+ERROR:  duplicate key value violates unique constraint "credit_obligations_sale_unique"
+DETAIL:  Key (shop_id, sale_id)=(c161a419-65be-42e7-8968-810b97d330f1, e52a581b-a4e0-451c-8e12-347a6f5c1b69) already exists.
+ERROR:  new row for relation "credit_obligations" violates check constraint "credit_obligations_check"
+DETAIL:  Failing row contains (8bcdd034-2fc1-4435-86a0-6a38a3fe170a, c161a419-65be-42e7-8968-810b97d330f1, 6b413ac0-ddf9-4bae-ace3-0f8fc2452231, 999999, sale, legacy_known_date, 1, 2026-10-22, 2027-01-20, null, 1a39ce94-5fe6-4fed-8144-5929fc725024, 66ab644d-ff31-41d5-83be-68c559da8c9b, 2026-10-22 15:38:48.844895+00, 5195e31f-ef7b-4667-a851-995c1a46e187, 6a468ac1-9e5d-4d56-888b-193170c92a11, 9223372036854775807, 0).
+ERROR:  sale obligation insert requires trusted sale.create
+CONTEXT:  PL/pgSQL function private.guard_credit_fact_insert() line 9 at RAISE
+ERROR:  v2 sale cannot have credit payment
+CONTEXT:  PL/pgSQL function private.assert_cash_operation(uuid,uuid) line 17 at RAISE
+SQL statement "SELECT private.assert_cash_operation(new.shop_id,new.operation_id)"
+PL/pgSQL function private.check_cash_operation_commit() line 4 at PERFORM
+ERROR:  insert or update on table "credit_obligations" violates foreign key constraint "credit_obligations_sale_provenance_fkey"
+DETAIL:  Key (shop_id, sale_id, operation_id)=(c161a419-65be-42e7-8968-810b97d330f1, 5195e31f-ef7b-4667-a851-995c1a46e187, aa166dff-4f37-4812-862d-baf97cae1c2e) is not present in table "sales".
+ERROR:  sale credit payment and obligation mismatch
+CONTEXT:  PL/pgSQL function private.assert_cash_operation(uuid,uuid) line 39 at RAISE
+SQL statement "SELECT private.assert_cash_operation(new.shop_id,new.operation_id)"
+PL/pgSQL function private.check_cash_operation_commit() line 4 at PERFORM
+ERROR:  sale credit payment and obligation mismatch
+CONTEXT:  PL/pgSQL function private.assert_cash_operation(uuid,uuid) line 39 at RAISE
+SQL statement "SELECT private.assert_cash_operation(new.shop_id,new.operation_id)"
+PL/pgSQL function private.check_cash_operation_commit() line 4 at PERFORM
+ERROR:  sale credit payment and obligation mismatch
+CONTEXT:  PL/pgSQL function private.assert_cash_operation(uuid,uuid) line 39 at RAISE
+SQL statement "SELECT private.assert_cash_operation(new.shop_id,new.operation_id)"
+PL/pgSQL function private.check_cash_operation_commit() line 4 at PERFORM
+Owner attention current-operation source EXPLAIN on 105+ unresolved rows:
+Limit  (cost=0.27..277.82 rows=101 width=56) (actual time=0.029..0.097 rows=101 loops=1)
+  Buffers: shared hit=7
+  ->  Index Scan using operations_owner_attention_idx on operations o  (cost=0.27..533.38 rows=194 width=56) (actual time=0.028..0.084 rows=101 loops=1)
+        Index Cond: (shop_id = 'c161a419-65be-42e7-8968-810b97d330f1'::uuid)
+        Buffers: shared hit=7
+Planning:
+  Buffers: shared hit=296
+Planning Time: 0.837 ms
+Execution Time: 0.146 ms
+Sales API passed for synthetic shop c161a419-65be-42e7-8968-810b97d330f1; 145 accepted sales audited.
+BEGIN
+DROP TRIGGER
+DROP TRIGGER
+DROP TRIGGER
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DELETE 1
+DO
+COMMIT
+finished=2026-10-22T15:39:13Z
+command_exit=0

@@ -1,0 +1,4 @@
+started 2026-10-22T10:30:18Z
+Operation-resolution API passed (226 assertions; Owner commands, exact replay/conflict, Worker authority, rollback/revocation, readers, attention/activity, F/C/K/R differential).
+finished 2026-10-22T10:30:36Z
+command_exit=0

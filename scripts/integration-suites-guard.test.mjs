@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { APPROVED_DISPOSABLE } from './disposable-supabase-identity.mjs';
 import { INTEGRATION_SUITES } from './integration-suites.mjs';
 import {
   validateIntegrationSuites,
@@ -10,15 +13,35 @@ test('the aggregate covers every dedicated integration suite in the repository',
   assert.deepEqual(validateRepositoryIntegrationSuites(), []);
 });
 
+const syntheticEntry = (command, externalExecutable) => ({
+  command,
+  guardContract: 'live-disposable-identity',
+  mutates: true,
+  rebuildsDatabase: false,
+  connectionSource: 'scripts/local-supabase-env.mjs from the verified RCSS_TEST environment',
+  target: {
+    projectId: APPROVED_DISPOSABLE.projectId,
+    workdir: APPROVED_DISPOSABLE.workdir,
+    apiUrl: APPROVED_DISPOSABLE.apiUrl,
+    dbUrl: `postgresql://postgres:postgres@${APPROVED_DISPOSABLE.dbHost}:${APPROVED_DISPOSABLE.dbPort}/${APPROVED_DISPOSABLE.database}`,
+  },
+  transitiveScripts: [],
+  externalExecutables: [externalExecutable],
+});
+
 const base = {
   packageScripts: {
-    'supabase:test:a-api': 'node scripts/a-api.test.mjs',
-    'supabase:test:migration-stop-paths': 'node scripts/migration-stop-paths.test.mjs',
-    'supabase:test:gated':
-      'RUN_LOCAL_SUPABASE_INTEGRATION=1 pnpm exec vitest run apps/web/src/gated.integration.test.ts',
+    'supabase:test:a-api': 'node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs a-api',
+    'supabase:test:migration-stop-paths': 'node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs migration-stop-paths',
+    'supabase:test:gated': 'node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs gated',
   },
   suites: ['a-api', 'gated', 'migration-stop-paths'],
-  scriptFiles: ['scripts/a-api.test.mjs', 'scripts/migration-stop-paths.test.mjs'],
+  suiteManifest: {
+    'a-api': syntheticEntry('node scripts/a-api.test.mjs', 'node'),
+    'migration-stop-paths': syntheticEntry('node scripts/fake-migration.test.mjs', 'node'),
+    gated: syntheticEntry('pnpm exec vitest run apps/web/src/gated.integration.test.ts', 'pnpm'),
+  },
+  scriptFiles: ['scripts/a-api.test.mjs', 'scripts/fake-migration.test.mjs'],
   gatedVitestFiles: ['apps/web/src/gated.integration.test.ts'],
 };
 
@@ -60,4 +83,43 @@ test('rejects duplicates, stale entries and a database-rebuilding suite that is 
 
 test('the real aggregate ends with the database-rebuilding suite', () => {
   assert.equal(INTEGRATION_SUITES.at(-1), 'migration-stop-paths');
+});
+
+test('rejects a registered suite whose manifest omits the live disposable-target contract', () => {
+  const suiteManifest = {
+    ...base.suiteManifest,
+    'a-api': { ...base.suiteManifest['a-api'], guardContract: 'none' },
+  };
+  assert.match(
+    validateIntegrationSuites({ ...base, suiteManifest }).join('\n'),
+    /a-api lacks the required live disposable-target contract/u,
+  );
+});
+
+test('the real aggregate and destructive runners require the same explicit disposable identity', () => {
+  const root = resolve(import.meta.dirname, '..');
+  const aggregate = readFileSync(resolve(root, 'scripts/run-integration-suites.mjs'), 'utf8');
+  const childRunner = readFileSync(resolve(root, 'scripts/run-integration-suite.mjs'), 'utf8');
+  const stopPaths = readFileSync(resolve(root, 'scripts/migration-stop-paths.test.mjs'), 'utf8');
+  const resetScripts = [
+    'scripts/sprint-11-5-activation-race.test.mjs',
+    'scripts/sprint-13-inventory-migration.test.mjs',
+    'scripts/cash-basis-migration-86.test.mjs',
+    'scripts/credit-zero-reduction-upgrade.test.mjs',
+  ].map((file) => readFileSync(resolve(root, file), 'utf8'));
+  assert.match(aggregate, /requireDisposableSupabase\(disposableConfigFromEnvironment\(\)\)/u);
+  assert.match(childRunner, /requireDisposableSupabase\(disposableConfigFromEnvironment\(\)\)[\s\S]*?waitForDisposableServices\(\)[\s\S]*?requireDisposableSupabase\(disposableConfigFromEnvironment\(\)\)[\s\S]*?spawnSync/u,
+    'a direct child suite revalidates its target after waiting for the complete disposable stack to become healthy');
+  assert.match(aggregate, /for \(const suite of INTEGRATION_SUITES\) \{\s*resetDisposableForSuite\(suite\);/u,
+    'each mutating child starts from an independently rebuilt database');
+  assert.match(aggregate, /for \(let attempt = 1; attempt <= 2; attempt \+= 1\) \{\s*before = requireDisposableSupabase\(disposableConfigFromEnvironment\(env\)\)[\s\S]*?'db', 'reset', '--local'/u,
+    'the per-child destructive reset is pinned to the verified disposable workdir');
+  assert.match(aggregate, /waitForDisposableServices\(\)[\s\S]*?observeRebuiltDisposableIdentity\(before\.dbUrl\)[\s\S]*?sprint-13-3-platform-baseline\.sql/u,
+    'the reset is health-checked, identity-refreshed and followed by reviewed platform provisioning');
+  assert.match(aggregate, /observeRebuiltDisposableIdentity[\s\S]*?requireDisposableSupabase\(disposableConfigFromEnvironment\(env\)\)[\s\S]*?sprint-13-3-platform-baseline\.sql/u,
+    'every rebuilt disposable database is identity-checked before reviewed platform provisioning is restored');
+  assert.match(stopPaths, /requireDisposableSupabase\(disposableConfigFromEnvironment\(\)\)/u);
+  assert.match(stopPaths, /--workdir', disposable\.workdir/u);
+  assert.deepEqual(validateRepositoryIntegrationSuites(), [], 'reset and lifecycle scripts remain identity-guarded');
+  for (const script of resetScripts) assert.match(script, /requireDisposableSupabase\(disposableConfigFromEnvironment\(\)\)/u);
 });

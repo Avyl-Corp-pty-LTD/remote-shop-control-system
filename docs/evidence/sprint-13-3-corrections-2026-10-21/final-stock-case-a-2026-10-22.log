@@ -1,0 +1,5 @@
+started 2026-10-22T10:34:08Z
+NOTICE:  trigger "zz_sprint_13_3_test_reconciliation_barrier" for relation "public.stock_reconciliation_decisions" does not exist, skipping
+Case A overlapping reconciliation passed (13 assertions); one observed row-lock wait, one rollback, one accepted decision, and a same-envelope retry rejected without duplicate adjustment.
+finished 2026-10-22T10:34:11Z
+command_exit=0

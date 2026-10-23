@@ -19,6 +19,95 @@ const safeText = z
   .refine((value) => !containsControlOrFormatCharacter(value))
   .refine((value) => !containsIdLikeDigitSequence(value));
 
+// Sprint 13.2B refund values emitted by owner_attention_page, owner_activity_page and
+// owner_home_summary (F-1). These are the canonical client allow-lists; the static drift test
+// compares them with the 13.2B SQL source.
+
+/** Exact parent reasons emitted by the 13.2B owner_attention_page projection. */
+export const REFUND_ATTENTION_PARENT_REASON_CODES = [
+  'refund_attempt_unresolved',
+  'refund_financial_finalization_pending',
+  'refund_authorizer_revoked',
+] as const;
+
+/** Exact child reasons emitted by the filtered attempt child query. */
+export const REFUND_ATTENTION_CHILD_REASON_CODES = [
+  'refund_attempt_unresolved',
+  'refund_attempt_executed',
+] as const;
+
+/**
+ * Refund reasons accepted by the shared Attention contract: every parent reason plus
+ * `refund_attempt_<outcome>` for each value of the attempt-outcome CHECK domain (design §12.1, as
+ * discovered by DRIFT-T2). The strict refund item schema keeps the exactly emitted child set.
+ */
+export const REFUND_ATTENTION_REASON_CODES = [
+  'refund_attempt_unresolved',
+  'refund_financial_finalization_pending',
+  'refund_authorizer_revoked',
+  'refund_attempt_executed',
+  'refund_attempt_not_executed',
+] as const;
+
+export const REFUND_ATTENTION_EFFECT_RISKS = [
+  'POSSIBLE_COMBINED',
+  'POSSIBLE_CASH_CUSTODY',
+  'POSSIBLE_EXTERNAL_PAYMENT',
+] as const;
+
+export const REFUND_ATTENTION_ACTION_ROUTES = ['refund'] as const;
+export const REFUND_ATTENTION_CANONICAL_REF_KINDS = [
+  'refund_authorization',
+  'refund_attempt',
+] as const;
+
+export const REFUND_AUTHORIZATION_STATES = [
+  'authorized',
+  'executing',
+  'executed',
+  'completed',
+  'cancelled',
+] as const;
+export const REFUND_ATTEMPT_OUTCOMES = ['unresolved', 'executed', 'not_executed'] as const;
+export const REFUND_ATTEMPT_REPORT_OUTCOMES = ['executed', 'not_executed', 'uncertain'] as const;
+
+export const REFUND_ACTIVITY_CANONICAL_REF_KINDS = ['refund_authorization'] as const;
+export const REFUND_ACTIVITY_EVENT_TYPES = [
+  'sale.refund.authorized',
+  'sale.refund.executing',
+  'sale.refund.executed',
+  'sale.refund.completed',
+  'sale.refund.cancelled',
+  'sale.refund.attempt_started',
+  'sale.refund.attempt_reported',
+] as const;
+
+export const REFUND_ACTIVITY_SUMMARY_CODES = [
+  'refund_state_changed',
+  'refund_attempt_started',
+  'refund_attempt_executed',
+  'refund_attempt_not_executed',
+  'refund_attempt_uncertain',
+] as const;
+
+export const REFUND_LIFECYCLE_KEYS = [
+  'unresolvedAttempts',
+  'executedNotCompleted',
+  'revokedAuthorizerUntouched',
+  'nearExpiry',
+] as const;
+
+/** Home refund lifecycle counts; parsed in isolation by the Home tile (design §12.1). */
+export const refundLifecycleSchema = z
+  .object({
+    unresolvedAttempts: z.number().int().nonnegative(),
+    executedNotCompleted: z.number().int().nonnegative(),
+    revokedAuthorizerUntouched: z.number().int().nonnegative(),
+    nearExpiry: z.number().int().nonnegative(),
+  })
+  .strict();
+export type RefundLifecycle = z.infer<typeof refundLifecycleSchema>;
+
 export const attentionTypeSchema = z.enum([
   'C1',
   'A1',
@@ -67,6 +156,10 @@ export const attentionReasonCodeSchema = z.enum([
   'device_not_enrolled',
   'worker_checkin_unknown',
   'basis_unverified',
+  'owner_acknowledged',
+  'partially_verified',
+  'device_claim_registered',
+  ...REFUND_ATTENTION_REASON_CODES,
 ]);
 export const attentionCanonicalRefSchema = z
   .object({
@@ -82,10 +175,14 @@ export const attentionCanonicalRefSchema = z
       'device',
       'receipt_report',
       'inventory_movement',
+      'operation_resolution',
+      'local_recovery_claim',
+      ...REFUND_ATTENTION_CANONICAL_REF_KINDS,
     ]),
     id: z.string().uuid(),
     sessionId: z.string().uuid().optional(),
     attemptSeq: z.number().int().min(1).max(2_147_483_647).optional(),
+    saleId: z.string().uuid().optional(),
   })
   .strict();
 
@@ -132,7 +229,15 @@ export const attentionEnvelopeSchema = z
     titleCode: attentionTypeSchema,
     params: attentionParamsSchema,
     childReasons: z.array(attentionChildReasonSchema).max(10),
-    actionRoute: z.enum(['attention', 'cash', 'stock', 'credit', 'sales', 'system']),
+    actionRoute: z.enum([
+      'attention',
+      'cash',
+      'stock',
+      'credit',
+      'sales',
+      'system',
+      ...REFUND_ATTENTION_ACTION_ROUTES,
+    ]),
     quality: z.enum(['GOOD', 'INCOMPLETE', 'UNKNOWN', 'NEEDS_ATTENTION']),
     sourceLatestAt: z.string().datetime({ offset: true }).nullable(),
   })
@@ -341,6 +446,14 @@ export const ownerAttentionPageSchema = z
   .strict();
 export type OwnerAttentionPage = z.infer<typeof ownerAttentionPageSchema>;
 
+/**
+ * Strict Attention page metadata with items left for per-item parsing, so one unrecognised item
+ * cannot hide the rest of the page (fail-visible parsing, design §12.1).
+ */
+export const ownerAttentionPageEnvelopeSchema = ownerAttentionPageSchema
+  .extend({ items: z.array(z.unknown()).max(100) })
+  .strict();
+
 const exactMoneyText = z.string().regex(/^-?(0|[1-9][0-9]{0,37})$/);
 export const ownerCashVarianceSubjectSchema = z
   .object({
@@ -423,6 +536,9 @@ export const ownerActivityPageSchema = z
                   'stock_count',
                   'customer',
                   'product',
+                  'operation_resolution',
+                  'local_recovery_claim',
+                  ...REFUND_ACTIVITY_CANONICAL_REF_KINDS,
                 ]),
                 id: z.string().uuid(),
               })
@@ -499,9 +615,12 @@ export const ownerCashSummarySchema = z
         cashExpensesCents: exactCents,
         depositsCents: exactCents,
         repaymentsCents: exactCents,
+        cashCorrectionsNetCents: exactCents,
+        cashRefundsNetCents: exactCents.optional(),
       })
       .strict()
       .optional(),
+    openRefundLifecycleItems: z.number().int().min(0).optional(),
     awaitingCashOperations: z.number().int().min(0).optional(),
     sourceAsOf: instant.optional(),
   })
@@ -646,7 +765,7 @@ export const ownerCreditSummarySchema = z
   });
 export type OwnerCreditSummary = z.infer<typeof ownerCreditSummarySchema>;
 
-export const ownerHomeSummarySchema = z
+const ownerHomeSummaryObject = z
   .object({
     asOf: instant,
     quality: dataQuality,
@@ -743,6 +862,7 @@ export const ownerHomeSummarySchema = z
         hasMore: z.boolean().nullable(),
       })
       .strict(),
+    refundLifecycle: refundLifecycleSchema,
     freshness: z
       .object({
         status: z.enum(['AVAILABLE', 'UNAVAILABLE']),
@@ -755,28 +875,194 @@ export const ownerHomeSummarySchema = z
       })
       .strict(),
   })
+  .strict();
+type OwnerHomeRefinable = Pick<
+  z.infer<typeof ownerHomeSummaryObject>,
+  'attention' | 'cash' | 'sales'
+>;
+function refineOwnerHome(value: OwnerHomeRefinable, ctx: z.RefinementCtx) {
+  if (value.attention.status === 'UNAVAILABLE' && value.attention.actionableCount !== null)
+    ctx.addIssue({
+      code: 'custom',
+      path: ['attention', 'actionableCount'],
+      message: 'Unavailable attention cannot carry a count.',
+    });
+  if (value.cash.status === 'UNAVAILABLE' && value.cash.expectedCents !== null)
+    ctx.addIssue({
+      code: 'custom',
+      path: ['cash', 'expectedCents'],
+      message: 'Unavailable Cash cannot carry an expected value.',
+    });
+  if (
+    value.sales.status === 'UNAVAILABLE' &&
+    (value.sales.grossSalesCents !== null || value.sales.transactionCount !== null)
+  )
+    ctx.addIssue({
+      code: 'custom',
+      path: ['sales'],
+      message: 'Unavailable Sales cannot carry totals.',
+    });
+}
+export const ownerHomeSummarySchema = ownerHomeSummaryObject.superRefine(refineOwnerHome);
+export type OwnerHomeSummary = z.infer<typeof ownerHomeSummarySchema>;
+
+/**
+ * Live Home read: every section stays strict except `refundLifecycle`, which the Home tile parses
+ * in isolation so a drifted refund summary shows "Refund status unavailable." without hiding Home
+ * (design §12.1).
+ */
+export const ownerHomeSummaryEnvelopeSchema = ownerHomeSummaryObject
+  .extend({ refundLifecycle: z.unknown() })
+  .superRefine(refineOwnerHome);
+export type OwnerHomeSummaryEnvelope = z.infer<typeof ownerHomeSummaryEnvelopeSchema>;
+
+// ---------------------------------------------------------------------------------------------
+// Fail-visible item parsing (design §12.1, DD-13). Page metadata and server totals stay strict;
+// every item is parsed on its own. An item that fails the strict schema is kept: a minimally
+// parsed item (valid attentionId) stays selectable, anything else becomes a static placeholder.
+// Unknown values are never dropped and never crash a page.
+// ---------------------------------------------------------------------------------------------
+
+const attentionItemMinimalSchema = z
+  .object({
+    attentionId: z.string().regex(/^[a-z][a-z0-9:_-]{0,127}$/),
+    severity: attentionSeveritySchema,
+    openedAt: z.string().datetime({ offset: true }),
+  })
+  .strip();
+
+export type OwnerAttentionItem =
+  | {
+      readonly kind: 'envelope';
+      readonly attentionId: string;
+      readonly severity: AttentionEnvelope['severity'];
+      readonly value: AttentionEnvelope;
+    }
+  | {
+      readonly kind: 'unrecognised';
+      readonly attentionId: string;
+      readonly severity: z.infer<typeof attentionSeveritySchema>;
+      readonly openedAt: string;
+    }
+  | {
+      readonly kind: 'placeholder';
+      readonly attentionId: null;
+      readonly severity: 'UNKNOWN';
+      readonly openedAt: null;
+    };
+
+export function parseOwnerAttentionItem(value: unknown): OwnerAttentionItem {
+  const strict = attentionEnvelopeSchema.safeParse(value);
+  if (strict.success)
+    return {
+      kind: 'envelope',
+      attentionId: strict.data.attentionId,
+      severity: strict.data.severity,
+      value: strict.data,
+    };
+  const minimal = attentionItemMinimalSchema.safeParse(value);
+  if (minimal.success) return { kind: 'unrecognised', ...minimal.data };
+  return { kind: 'placeholder', attentionId: null, severity: 'UNKNOWN', openedAt: null };
+}
+
+export type OwnerAttentionItemsPage = Omit<OwnerAttentionPage, 'items'> & {
+  readonly items: readonly OwnerAttentionItem[];
+};
+
+/** Strict page envelope (throws on invalid metadata or totals) with fail-visible items. */
+export function parseOwnerAttentionItemsPage(value: unknown): OwnerAttentionItemsPage {
+  const envelope = ownerAttentionPageEnvelopeSchema.parse(value);
+  return { ...envelope, items: envelope.items.map(parseOwnerAttentionItem) };
+}
+
+export type OwnerActivityEvent = OwnerActivityPage['items'][number];
+export type OwnerActivityItem =
+  | { readonly kind: 'event'; readonly value: OwnerActivityEvent }
+  | {
+      readonly kind: 'unrecognised';
+      readonly actorRole: OwnerActivityEvent['actorRole'] | null;
+      readonly serverTime: string | null;
+    };
+
+const activityItemMinimalSchema = z
+  .object({
+    actorRole: z.enum(['owner', 'worker', 'system', 'unknown']).optional().catch(undefined),
+    serverTime: z.string().datetime({ offset: true }).optional().catch(undefined),
+  })
+  .strip();
+
+export function parseOwnerActivityItem(value: unknown): OwnerActivityItem {
+  const strict = ownerActivityPageSchema.shape.items.element.safeParse(value);
+  if (strict.success) return { kind: 'event', value: strict.data };
+  const minimal = activityItemMinimalSchema.safeParse(value);
+  return {
+    kind: 'unrecognised',
+    actorRole: minimal.success ? (minimal.data.actorRole ?? null) : null,
+    serverTime: minimal.success ? (minimal.data.serverTime ?? null) : null,
+  };
+}
+
+export const ownerActivityPageEnvelopeSchema = ownerActivityPageSchema
+  .extend({ items: z.array(z.unknown()).max(100) })
+  .strict();
+export type OwnerActivityItemsPage = Omit<OwnerActivityPage, 'items'> & {
+  readonly items: readonly OwnerActivityItem[];
+};
+
+export function parseOwnerActivityItemsPage(value: unknown): OwnerActivityItemsPage {
+  const envelope = ownerActivityPageEnvelopeSchema.parse(value);
+  return { ...envelope, items: envelope.items.map(parseOwnerActivityItem) };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Refund execution task reader (13.2B `refund_execution_tasks`, design §7.6). Read-only: it shows
+// what remains to be done. It never states that money moved. The authoriser's user id is checked
+// and then dropped, so no actor identity reaches query data or the UI.
+// ---------------------------------------------------------------------------------------------
+
+const refundTaskObject = z
+  .object({
+    authorizationId: z.string().uuid(),
+    saleId: z.string().uuid(),
+    state: z.enum(['authorized', 'executing', 'executed']),
+    authorizedAt: instant,
+    expiresAt: instant,
+    authorizedBy: z.string().uuid(),
+    authorizedRole: z.literal('owner'),
+    amountCents: z.string().regex(/^[1-9][0-9]{0,18}$/),
+    method: z.enum(['cash', 'card']),
+    amountToExecuteCents: z.string().regex(/^[1-9][0-9]{0,18}$/),
+    action: z.enum(['start', 'report']),
+    attemptId: z.string().uuid().nullable(),
+    attemptOutcome: z.enum(['unresolved', 'not_executed']).nullable(),
+    executionSessionId: z.string().uuid().nullable(),
+    cardLegExecuted: z.boolean(),
+  })
   .strict()
-  .superRefine((value, ctx) => {
-    if (value.attention.status === 'UNAVAILABLE' && value.attention.actionableCount !== null)
-      ctx.addIssue({
-        code: 'custom',
-        path: ['attention', 'actionableCount'],
-        message: 'Unavailable attention cannot carry a count.',
-      });
-    if (value.cash.status === 'UNAVAILABLE' && value.cash.expectedCents !== null)
-      ctx.addIssue({
-        code: 'custom',
-        path: ['cash', 'expectedCents'],
-        message: 'Unavailable Cash cannot carry an expected value.',
-      });
+  .superRefine((task, ctx) => {
     if (
-      value.sales.status === 'UNAVAILABLE' &&
-      (value.sales.grossSalesCents !== null || value.sales.transactionCount !== null)
+      (task.action === 'start') !== (task.attemptId === null) ||
+      (task.attemptId === null) !== (task.attemptOutcome === null)
     )
       ctx.addIssue({
         code: 'custom',
-        path: ['sales'],
-        message: 'Unavailable Sales cannot carry totals.',
+        path: ['action'],
+        message: 'Task action must match its attempt.',
       });
+  })
+  // `authorizedBy` is validated above but never handed to the UI (design §7.6: no actor identity).
+  .transform((task) => {
+    const visible: Omit<typeof task, 'authorizedBy'> & { authorizedBy?: string } = { ...task };
+    delete visible.authorizedBy;
+    return visible as Omit<typeof task, 'authorizedBy'>;
   });
-export type OwnerHomeSummary = z.infer<typeof ownerHomeSummarySchema>;
+
+export const refundExecutionTasksSchema = z
+  .object({
+    status: z.literal('AVAILABLE'),
+    asOf: instant,
+    tasks: z.array(refundTaskObject).max(500),
+  })
+  .strict();
+export type RefundExecutionTasks = z.infer<typeof refundExecutionTasksSchema>;
+export type RefundExecutionTask = RefundExecutionTasks['tasks'][number];

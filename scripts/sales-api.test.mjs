@@ -1017,6 +1017,62 @@ const zeroLimitCredit = await createSale(
   ),
 );
 assert.equal(zeroLimitCredit.code, canonicalPosition.eligibilityReason);
+const freshR0CustomerId = randomUUID();
+assert.equal(
+  (
+    await mustRpc(owner.token, 'register_customer', {
+      p_shop_id: shopId,
+      p_customer_id: freshR0CustomerId,
+      p_name: 'Fresh R0',
+      p_surname: 'Eligibility',
+      p_phone: '0821234567',
+      p_id_number: syntheticSaId(),
+      p_identity_inspected: true,
+    })
+  ).code,
+  'registered',
+);
+assert.equal(
+  (
+    await mustRpc(owner.token, 'set_customer_credit_limit', {
+      p_shop_id: shopId,
+      p_customer_id: freshR0CustomerId,
+      p_request_id: randomUUID(),
+      p_limit_cents: '0',
+    })
+  ).code,
+  'customer_credit_limit_set',
+);
+const freshR0Position = await mustRpc(worker.token, 'get_customer_credit_position', {
+  p_shop_id: shopId,
+  p_customer_id: freshR0CustomerId,
+});
+assert.equal(freshR0Position.outstandingCents, '0');
+assert.equal(freshR0Position.effectiveLimitCents, '0');
+assert.equal(freshR0Position.eligibilityReason, 'credit_limit_exceeded');
+const freshR0Envelope = envelope(
+  {
+    saleId: randomUUID(),
+    customerId: freshR0CustomerId,
+    lines: [fixedLine(paraffinId, paraffinPriceId, 1000, 2000)],
+    payments: [
+      { paymentId: randomUUID(), method: 'cash', amountCents: '1999' },
+      { paymentId: randomUUID(), method: 'credit', amountCents: '1' },
+    ],
+  },
+  { payloadVersion: 3 },
+);
+const freshR0Result = await createSale(worker.token, freshR0Envelope);
+assert.equal(freshR0Result.state, 'rejected');
+assert.equal(freshR0Result.code, freshR0Position.eligibilityReason);
+assert.deepEqual(factCounts(freshR0Result.operationId, shopId), {
+  sales: 0,
+  lines: 0,
+  payments: 0,
+  inventory: 0,
+  cash: 0,
+  obligations: 0,
+});
 const cashUnderZeroLimit = {
   saleId: randomUUID(),
   lines: [fixedLine(paraffinId, paraffinPriceId, 1000, 2000)],
@@ -2622,7 +2678,10 @@ await mustRpc(otherWorker.token, 'register_device_actor', {
   p_shop_id: shopId,
   p_device_id: paginatedAttentionDevice,
 });
-for (let index = 0; index < 300; index += 1) {
+// Keep this fixture above PostgREST's default 100-row page so the full-record
+// audit detects truncation, without generating hundreds of redundant writes.
+const acceptedHistorySaleCount = 120;
+for (let index = 0; index < acceptedHistorySaleCount; index += 1) {
   const historySale = await createSale(
     otherWorker.token,
     envelope(
@@ -2649,6 +2708,10 @@ sql(`begin;
 const acceptedOperations = await rows(
   'operations',
   `shop_id=eq.${shopId}&operation_type=eq.sale.create&state=eq.accepted&select=operation_id&limit=1000`,
+);
+assert.ok(
+  acceptedOperations.length > 100,
+  'accepted-operation audit exceeds the default page and proves complete pagination',
 );
 assert.ok(
   acceptedOperations.length < 1000,

@@ -1,0 +1,228 @@
+$ node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs resolution-client-stack
+
+ RUN  v4.0.15 /Users/siyazingcaqithi/Documents/remote-shop-control-system
+
+stderr | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > RES-T1/T3/T4/T6 and STALE-T1 through the Owner journal and frozen transport
+GoTrueClient@sb-127-auth-token:1 (2.86.0) 2026-10-23T10:57:01.806Z Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.
+
+stderr | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > RES-T1/T3/T4/T6 and STALE-T1 through the Owner journal and frozen transport
+GoTrueClient@sb-127-auth-token:2 (2.86.0) 2026-10-23T10:57:01.818Z Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.
+
+stderr | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > RES-T1/T3/T4/T6 and STALE-T1 through the Owner journal and frozen transport
+GoTrueClient@sb-127-auth-token:3 (2.86.0) 2026-10-23T10:57:01.877Z Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.
+
+stderr | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > RES-T1/T3/T4/T6 and STALE-T1 through the Owner journal and frozen transport
+GoTrueClient@sb-127-auth-token:4 (2.86.0) 2026-10-23T10:57:01.882Z Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.
+
+stderr | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > RES-T1/T3/T4/T6 and STALE-T1 through the Owner journal and frozen transport
+GoTrueClient@sb-127-auth-token:5 (2.86.0) 2026-10-23T10:57:01.938Z Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.
+
+stderr | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > RES-T1/T3/T4/T6 and STALE-T1 through the Owner journal and frozen transport
+GoTrueClient@sb-127-auth-token:6 (2.86.0) 2026-10-23T10:57:02.121Z Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.
+
+stderr | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > RES-T1/T3/T4/T6 and STALE-T1 through the Owner journal and frozen transport
+GoTrueClient@sb-127-auth-token:7 (2.86.0) 2026-10-23T10:57:02.175Z Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.
+
+stderr | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > RES-T1/T3/T4/T6 and STALE-T1 through the Owner journal and frozen transport
+GoTrueClient@sb-127-auth-token:8 (2.86.0) 2026-10-23T10:57:02.180Z Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.
+
+stderr | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > RES-T1/T3/T4/T6 and STALE-T1 through the Owner journal and frozen transport
+GoTrueClient@sb-127-auth-token:9 (2.86.0) 2026-10-23T10:57:02.201Z Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.
+
+stderr | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > RES-T1/T3/T4/T6 and STALE-T1 through the Owner journal and frozen transport
+GoTrueClient@sb-127-auth-token:10 (2.86.0) 2026-10-23T10:57:02.967Z Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.
+
+stderr | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > RC-T1 observable RC-4 rollback stays retryable; timed-out PostgREST work stays unknown and same-envelope resend is idempotent; RC-T2/T3; J-T41
+GoTrueClient@sb-127-auth-token:11 (2.86.0) 2026-10-23T10:57:03.721Z Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.
+
+stdout | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > RC-T1 observable RC-4 rollback stays retryable; timed-out PostgREST work stays unknown and same-envelope resend is idempotent; RC-T2/T3; J-T41
+RC-T1 observed {
+  evidence: 'E',
+  code: null,
+  httpStatus: null,
+  lastSignal: 'request_timeout'
+}
+
+stderr | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > RC-T1 observable RC-4 rollback stays retryable; timed-out PostgREST work stays unknown and same-envelope resend is idempotent; RC-T2/T3; J-T41
+GoTrueClient@sb-127-auth-token:12 (2.86.0) 2026-10-23T10:57:23.894Z Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.
+
+stderr | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > RC-T1 observable RC-4 rollback stays retryable; timed-out PostgREST work stays unknown and same-envelope resend is idempotent; RC-T2/T3; J-T41
+GoTrueClient@sb-127-auth-token:13 (2.86.0) 2026-10-23T10:57:24.097Z Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.
+
+stderr | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > RC-T1 observable RC-4 rollback stays retryable; timed-out PostgREST work stays unknown and same-envelope resend is idempotent; RC-T2/T3; J-T41
+GoTrueClient@sb-127-auth-token:14 (2.86.0) 2026-10-23T10:57:25.619Z Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.
+
+stderr | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > RC-T1 observable RC-4 rollback stays retryable; timed-out PostgREST work stays unknown and same-envelope resend is idempotent; RC-T2/T3; J-T41
+GoTrueClient@sb-127-auth-token:15 (2.86.0) 2026-10-23T10:57:25.802Z Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.
+
+stderr | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > RC-T1 observable RC-4 rollback stays retryable; timed-out PostgREST work stays unknown and same-envelope resend is idempotent; RC-T2/T3; J-T41
+GoTrueClient@sb-127-auth-token:16 (2.86.0) 2026-10-23T10:57:25.947Z Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.
+
+stderr | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > RC-T1 observable RC-4 rollback stays retryable; timed-out PostgREST work stays unknown and same-envelope resend is idempotent; RC-T2/T3; J-T41
+GoTrueClient@sb-127-auth-token:17 (2.86.0) 2026-10-23T10:57:26.091Z Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.
+
+stderr | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > RC-T1 transport evidence: PostgREST retry can outlive client abort; explicit resend preserves one canonical effect
+GoTrueClient@sb-127-auth-token:18 (2.86.0) 2026-10-23T10:57:27.073Z Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.
+
+stderr | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > RC-T1 transport evidence: PostgREST retry can outlive client abort; explicit resend preserves one canonical effect
+GoTrueClient@sb-127-auth-token:19 (2.86.0) 2026-10-23T10:57:35.265Z Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.
+
+stdout | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > RC-T1 transport evidence: PostgREST retry can outlive client abort; explicit resend preserves one canonical effect
+RC-T1 transport evidence {
+  committedWithoutResend: 1,
+  resendOutcome: 'ACCEPTED',
+  resendReplayed: true,
+  finalRecords: 1
+}
+
+stderr | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > J-T52 overlapping identical sends after a forced early lease expiry (second first) give one record and no fault
+GoTrueClient@sb-127-auth-token:20 (2.86.0) 2026-10-23T10:57:36.316Z Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.
+
+stderr | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > J-T52 overlapping identical sends after a forced early lease expiry (first first) give one record and no fault
+GoTrueClient@sb-127-auth-token:21 (2.86.0) 2026-10-23T10:57:37.286Z Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.
+
+stderr | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > CLM-API-T1/T2/T3, SEC-T2 and OBS-API-T2 through the Worker claim adapter and merge
+GoTrueClient@sb-127-auth-token:22 (2.86.0) 2026-10-23T10:57:38.242Z Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.
+
+stderr | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > CLM-API-T1/T2/T3, SEC-T2 and OBS-API-T2 through the Worker claim adapter and merge
+GoTrueClient@sb-127-auth-token:23 (2.86.0) 2026-10-23T10:57:38.327Z Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.
+
+stderr | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > CLM-API-T1/T2/T3, SEC-T2 and OBS-API-T2 through the Worker claim adapter and merge
+GoTrueClient@sb-127-auth-token:24 (2.86.0) 2026-10-23T10:57:38.517Z Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.
+
+stderr | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > CLM-API-T1/T2/T3, SEC-T2 and OBS-API-T2 through the Worker claim adapter and merge
+GoTrueClient@sb-127-auth-token:25 (2.86.0) 2026-10-23T10:57:38.639Z Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.
+
+stderr | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > CLM-API-T1/T2/T3, SEC-T2 and OBS-API-T2 through the Worker claim adapter and merge
+GoTrueClient@sb-127-auth-token:26 (2.86.0) 2026-10-23T10:57:38.700Z Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.
+
+stderr | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > CLM-API-T1/T2/T3, SEC-T2 and OBS-API-T2 through the Worker claim adapter and merge
+GoTrueClient@sb-127-auth-token:27 (2.86.0) 2026-10-23T10:57:38.722Z Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.
+
+stderr | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > CLM-API-T1/T2/T3, SEC-T2 and OBS-API-T2 through the Worker claim adapter and merge
+GoTrueClient@sb-127-auth-token:28 (2.86.0) 2026-10-23T10:57:38.802Z Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.
+
+stderr | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > CLM-API-T1/T2/T3, SEC-T2 and OBS-API-T2 through the Worker claim adapter and merge
+GoTrueClient@sb-127-auth-token:29 (2.86.0) 2026-10-23T10:57:38.898Z Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.
+
+stderr | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > CLM-API-T1/T2/T3, SEC-T2 and OBS-API-T2 through the Worker claim adapter and merge
+GoTrueClient@sb-127-auth-token:30 (2.86.0) 2026-10-23T10:57:38.947Z Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.
+
+stderr | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > CLM-API-T1/T2/T3, SEC-T2 and OBS-API-T2 through the Worker claim adapter and merge
+GoTrueClient@sb-127-auth-token:31 (2.86.0) 2026-10-23T10:57:39.047Z Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.
+
+stderr | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > CLM-API-T1/T2/T3, SEC-T2 and OBS-API-T2 through the Worker claim adapter and merge
+GoTrueClient@sb-127-auth-token:32 (2.86.0) 2026-10-23T10:57:39.107Z Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.
+
+stderr | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > CLM-API-T1/T2/T3, SEC-T2 and OBS-API-T2 through the Worker claim adapter and merge
+GoTrueClient@sb-127-auth-token:33 (2.86.0) 2026-10-23T10:57:39.167Z Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.
+
+stderr | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > CLM-API-T1/T2/T3, SEC-T2 and OBS-API-T2 through the Worker claim adapter and merge
+GoTrueClient@sb-127-auth-token:34 (2.86.0) 2026-10-23T10:57:39.179Z Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.
+
+stderr | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > CLM-API-T1/T2/T3, SEC-T2 and OBS-API-T2 through the Worker claim adapter and merge
+GoTrueClient@sb-127-auth-token:35 (2.86.0) 2026-10-23T10:57:39.183Z Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.
+
+stdout | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > RES-T2 corrected D8 criterion: goods verified by count; money/unknown unresolved; whole sale item stays open
+RES-T2 late sale outcome needs_attention payment_allocation_required
+
+stderr | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > RES-T2 corrected D8 criterion: goods verified by count; money/unknown unresolved; whole sale item stays open
+GoTrueClient@sb-127-auth-token:36 (2.86.0) 2026-10-23T10:57:40.057Z Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.
+
+stdout | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > RES-T2 corrected D8 criterion: goods verified by count; money/unknown unresolved; whole sale item stays open
+RES-T2 verify ACCEPTED resolution_recorded
+
+stderr | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > RES-T2 corrected D8 criterion: goods verified by count; money/unknown unresolved; whole sale item stays open
+GoTrueClient@sb-127-auth-token:37 (2.86.0) 2026-10-23T10:57:40.127Z Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.
+
+stdout | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > RES-T2 corrected D8 criterion: goods verified by count; money/unknown unresolved; whole sale item stays open
+RES-T2 dispositions [
+  {
+    lineNo: 1,
+    domain: 'goods',
+    productId: 'abc1b358-6edb-45db-9d58-71a328773cfe',
+    tier: 'verified',
+    code: 'represented_by_count_adjustment',
+    classificationCode: 'represented_by_count_adjustment',
+    detail: null,
+    proofCountId: '2dc65469-2666-4f93-8672-0d42e5ddc71c',
+    proofDecisionLineId: 'e3fa5c73-60da-4760-a16d-0a748e6ac09f'
+  },
+  {
+    lineNo: 2,
+    domain: 'unknown',
+    productId: null,
+    tier: 'unresolved',
+    code: 'no_canonical_proof_available',
+    classificationCode: 'no_canonical_proof_available',
+    detail: null,
+    proofCountId: null,
+    proofDecisionLineId: null
+  }
+] closesSubject false
+RES-T2 server facts { stock: '4.000', saleStock: '0', saleCash: '0' }
+
+stdout | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > RES-T5 Worker claim pathway: L-04 residue remains unresolved; clean verified match is inapplicable to current Worker authority
+RES-T5 Worker non-till expense rejected not_authorized
+
+stderr | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > RES-T5 Worker claim pathway: L-04 residue remains unresolved; clean verified match is inapplicable to current Worker authority
+GoTrueClient@sb-127-auth-token:38 (2.86.0) 2026-10-23T10:57:40.992Z Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.
+
+stderr | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > RES-T5 Worker claim pathway: L-04 residue remains unresolved; clean verified match is inapplicable to current Worker authority
+GoTrueClient@sb-127-auth-token:39 (2.86.0) 2026-10-23T10:57:41.033Z Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.
+
+stderr | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > RES-T5 Worker claim pathway: L-04 residue remains unresolved; clean verified match is inapplicable to current Worker authority
+GoTrueClient@sb-127-auth-token:40 (2.86.0) 2026-10-23T10:57:41.083Z Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.
+
+stdout | apps/web/src/features/resolution/resolution-client-stack.integration.test.ts > Resolution client stack on the disposable stack (Sprint 13.4 Phase 9) > RES-T5 Worker claim pathway: L-04 residue remains unresolved; clean verified match is inapplicable to current Worker authority
+RES-T5 residue match [
+  {
+    lineNo: 1,
+    domain: 'goods',
+    productId: '6755e3d9-9902-47e1-b54c-21750a7e1430',
+    tier: 'unresolved',
+    code: 'canonical_residue_present',
+    classificationCode: 'canonical_residue_present',
+    detail: null,
+    proofCountId: null,
+    proofDecisionLineId: null
+  },
+  {
+    lineNo: 2,
+    domain: 'cash',
+    productId: null,
+    tier: 'unresolved',
+    code: 'canonical_residue_present',
+    classificationCode: 'canonical_residue_present',
+    detail: null,
+    proofCountId: null,
+    proofDecisionLineId: null
+  },
+  {
+    lineNo: 3,
+    domain: 'integrity',
+    productId: null,
+    tier: 'unresolved',
+    code: 'canonical_residue_present',
+    classificationCode: 'canonical_residue_present',
+    detail: null,
+    proofCountId: null,
+    proofDecisionLineId: null
+  }
+] closesSubject false
+
+ ✓ |web| apps/web/src/features/resolution/resolution-client-stack.integration.test.ts (8 tests) 40555ms
+     ✓ RES-T1/T3/T4/T6 and STALE-T1 through the Owner journal and frozen transport  2438ms
+     ✓ RC-T1 observable RC-4 rollback stays retryable; timed-out PostgREST work stays unknown and same-envelope resend is idempotent; RC-T2/T3; J-T41  23175ms
+     ✓ RC-T1 transport evidence: PostgREST retry can outlive client abort; explicit resend preserves one canonical effect  9360ms
+     ✓ J-T52 overlapping identical sends after a forced early lease expiry (second first) give one record and no fault  1074ms
+     ✓ J-T52 overlapping identical sends after a forced early lease expiry (first first) give one record and no fault  921ms
+     ✓ CLM-API-T1/T2/T3, SEC-T2 and OBS-API-T2 through the Worker claim adapter and merge  1685ms
+     ✓ RES-T2 corrected D8 criterion: goods verified by count; money/unknown unresolved; whole sale item stays open  1048ms
+     ✓ RES-T5 Worker claim pathway: L-04 residue remains unresolved; clean verified match is inapplicable to current Worker authority  852ms
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  12:56:59
+   Duration  41.55s (transform 260ms, setup 79ms, import 397ms, tests 40.55s, environment 422ms)
+

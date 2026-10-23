@@ -35,6 +35,7 @@ const deadlocksBefore = Number(
 );
 const qid = (id) => `'${id}'::uuid`;
 const today = scalar('select private.johannesburg_date(clock_timestamp())::text');
+const legacyEligibilityToday = scalar('select current_date::text');
 const addDays = (date, days) => {
   const result = new Date(`${date}T00:00:00.000Z`);
   result.setUTCDate(result.getUTCDate() + days);
@@ -137,7 +138,7 @@ async function setLimit(customerId, amount = '20000') {
     p_limit_cents: amount,
   });
 }
-async function legacy(customerId, amount, issuedOn = today) {
+async function legacy(customerId, amount, issuedOn = legacyEligibilityToday) {
   return rpc(owner.token, 'record_legacy_credit_balance', {
     p_shop_id: shopId,
     p_legacy_balance_id: randomUUID(),
@@ -489,7 +490,7 @@ try {
       overdueOutstandingCents: '0',
       hasUnpaidOverdue: false,
       openObligationCount: 1,
-      oldestOpenDueOn: addDays(pre.asOfDate, 90),
+      oldestOpenDueOn: addDays(legacyEligibilityToday, 90),
       availableHeadroomCents: '16500',
       eligible: true,
       eligibilityReason: 'eligible',

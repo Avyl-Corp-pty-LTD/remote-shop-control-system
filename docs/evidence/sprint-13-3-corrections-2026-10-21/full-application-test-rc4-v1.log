@@ -1,0 +1,342 @@
+$ vitest run && node --test scripts/local-supabase-env.test.mjs scripts/database-types-guard.test.mjs scripts/sprint-11-6-data-matrix-guard.test.mjs scripts/sprint-13-3-conservation-manifest.test.mjs scripts/integration-suites-guard.test.mjs
+
+ RUN  v4.0.15 /Users/siyazingcaqithi/Documents/remote-shop-control-system
+
+ ✓ |shared-packages| packages/domain/src/credit.test.ts (5 tests) 13ms
+ ✓ |shared-packages| packages/domain/src/index.test.ts (16 tests) 70ms
+ ✓ |shared-packages| packages/sync-contracts/src/offline-eligibility.test.ts (26 tests) 22ms
+ ✓ |shared-packages| packages/sync-contracts/src/owner-dashboard.test.ts (14 tests) 76ms
+ ✓ |shared-packages| packages/sync-contracts/src/index.test.ts (33 tests) 36ms
+ ✓ |shared-packages| packages/sync-contracts/src/expense-policy.test.ts (51 tests) 156ms
+ ✓ |shared-packages| packages/sync/src/startup-state.test.ts (5 tests) 9ms
+ ✓ |shared-packages| packages/sync/src/scheduler.test.ts (5 tests) 4ms
+ ✓ |shared-packages| packages/sync/src/projection.test.ts (37 tests) 1522ms
+     ✓ does not let more than one server cap of settled history consume pull relevance  775ms
+     ✓ does not request dormant product or historical session references for settled history  704ms
+stdout | apps/web/src/routes/worker/WorkerExpensePage.test.tsx
+Download the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+stdout | apps/web/src/routes/worker/WorkerSalePage.test.tsx
+Download the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+stderr | apps/web/src/data/local/database.test.ts > local database foundation > closes an outdated connection, preserves rows, and fails operational writes closed
+Another connection wants to upgrade database 'avyl-test-i3th6aqiv4-of9i7isbkj'. Closing db now to resume the upgrade.
+
+stdout | apps/web/src/routes/worker/WorkerEmergencyPage.test.tsx
+Download the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+stderr | apps/web/src/data/local/database.test.ts > local database foundation > serializes device-head claims across two Dexie connections without a Web Lock
+Another connection wants to delete database 'avyl-test-i3th6aqiv4-drhvy8er5j'. Closing db now to resume the delete request.
+
+stderr | apps/web/src/data/local/database.test.ts > local database foundation > rejects attempt 4 after attempt 5 reclaims and stores the canonical result
+Another connection wants to delete database 'avyl-test-i3th6aqiv4-4tl5sffy9im'. Closing db now to resume the delete request.
+
+ ✓ |web| apps/web/src/routes/worker/WorkerEmergencyPage.test.tsx (9 tests) 6572ms
+     ✓ offers only initialized products  612ms
+     ✓ shows the controlled reasons and the payment choices as labelled controls  342ms
+     ✓ keeps an unknown line cost as blank, never zero, and submits it as unknown  1017ms
+     ✓ states the exact till decrease for till cash before the irreversible step  801ms
+     ✓ does not state a till reduction for a non-till payment  567ms
+     ✓ refuses known line costs that do not reconcile with the amount paid  654ms
+     ✓ refuses an ID-like supplier name before any attempt is prepared or sent  858ms
+     ✓ is online-only and disables the record step while offline  721ms
+     ✓ shows success, a plain deterministic rejection, and an unresolved state with a retry  996ms
+ ✓ |web| apps/web/src/startup/startup-coordinator.test.ts (37 tests) 8038ms
+     ✓ waits for a coordinated first snapshot and becomes ready from the shared durable commit  973ms
+     ✓ treats a stale first pull attempt without a snapshot as transient coordination  974ms
+     ✓ allows Tab A enqueue while Tab B refreshes the same persisted authority  373ms
+     ✓ does not let stale actor A startup reactivate A after auth changes to B  305ms
+     ✓ drains revoked Actor A after Actor B owned the binding on the same device  325ms
+     ✓ lets an online Owner classify foreign revoked heads without loading or submitting their payload  621ms
+ ✓ |web| apps/web/src/data/local/database.test.ts (52 tests) 8866ms
+     ✓ enforces offline eligibility and queue-time privacy including expense v1 and credit sale  683ms
+     ✓ guards offline enqueue against logout, expired lease, rollback, stale session, and membership mismatch  319ms
+     ✓ does not burn a nonzero sequence when enqueue fails before commit  311ms
+     ✓ allocates unique ordered sequences concurrently on one authenticated actor and shared device  382ms
+     ✓ preserves one gap-free shop/device sequence namespace across actors  755ms
+stdout | apps/web/src/routes/worker/WorkerHomePage.test.tsx
+Download the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+stdout | apps/web/src/auth/AccessProvider.test.tsx
+Download the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+ ✓ |web| apps/web/src/data/local/expense-attempts.test.ts (31 tests) 2136ms
+ ✓ |web| apps/web/src/routes/worker/WorkerHomePage.test.tsx (24 tests) 3089ms
+     ✓ renders a Worker shell with Home, unavailable New sale, and Account navigation  533ms
+ ✓ |web| apps/web/src/auth/AccessProvider.test.tsx (16 tests) 1828ms
+     ✓ routes lifecycle bursts to one runtime refresh without a full startup or debounce starvation  464ms
+stdout | apps/web/src/app/App.test.tsx
+Download the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+ ✓ |web| apps/web/src/routes/worker/WorkerExpensePage.test.tsx (28 tests) 13115ms
+     ✓ offers exactly the five Worker categories as large tiles and no forbidden category  378ms
+     ✓ moves through category, an exact keypad amount and review without any durable effect before review  653ms
+     ✓ uses exact decimal text: two decimals at most, correction by delete, no floating point  2133ms
+     ✓ does not allow a zero amount to continue  760ms
+       ✓ requires a normalized note, warns about personal details and rejects ID-like digits  823ms
+       ✓ does not ask for a note on the other categories  457ms
+       ✓ tells the Worker not to take cash before the save and names the primary action accordingly  954ms
+       ✓ online durable Confirm says the expense is saved and only then allows taking cash  915ms
+       ✓ offline durable save uses the Saved on this tablet copy  831ms
+       ✓ a failed Confirm says nothing was saved and not to take cash  514ms
+       ✓ a session that closed before Confirm cannot be retried against another session  406ms
+       ✓ Discard asks "Discard this draft?" with no suggestion that cash moved  593ms
+       ✓ lets the Worker change a prepared draft before Confirm by discarding it and editing  384ms
+       ✓ ignores a rapid double press as a UX convenience (correctness lives in the attempt identity)  759ms
+       ✓ warns on review and after saving but never blocks or clamps  465ms
+stdout | apps/web/src/routes/owner/OwnerHomePage.test.tsx
+Download the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+stdout | apps/web/src/routes/worker/WorkerReceivePage.test.tsx
+Download the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+stdout | apps/web/src/features/catalogue/CatalogueWorkspace.test.tsx
+Download the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+ ✓ |web| apps/web/src/app/App.test.tsx (16 tests) 3779ms
+     ✓ shows only the resolved Owner or Worker surface  990ms
+     ✓ warns about pending sync and allows the user to stay signed in  564ms
+     ✓ warns that Owner review may be required and still permits sign-out  419ms
+     ✓ warns and remains safe when sign-out inspection has no current actor  636ms
+ ✓ |web| apps/web/src/routes/owner/OwnerHomePage.test.tsx (17 tests) 4258ms
+     ✓ renders exact integer cents, including beyond 2^53 and negative values, never rounded  547ms
+     ✓ maps exception close closing_regime_not_active to approved copy  403ms
+     ✓ discards Resume confirmation when the canonical attempt changes before submit  477ms
+     ✓ requires a new deliberate Resume after an online confirmation goes offline  633ms
+     ✓ reports an ambiguous Resume as still closing without claiming success  327ms
+ ✓ |web| apps/web/src/features/catalogue/CatalogueWorkspace.test.tsx (8 tests) 4064ms
+     ✓ loads the owner catalogue, fixed and variable products, and price history  1377ms
+     ✓ creates fixed products with exact cents and rejects malformed price precision  447ms
+     ✓ supports variable digital product creation, rename, price change and activation controls  1352ms
+stderr | apps/web/src/routes/worker/WorkerReceivePage.test.tsx > Worker receiving page > after an accepted receipt whose refresh fails, shows the recorded fact and no invented balance
+The current testing environment is not configured to support act(...)
+The current testing environment is not configured to support act(...)
+The current testing environment is not configured to support act(...)
+The current testing environment is not configured to support act(...)
+
+ ✓ |web| apps/web/src/routes/worker/WorkerReceivePage.test.tsx (8 tests) 4825ms
+     ✓ shows the delivery identity with ordered, received and remaining quantities  549ms
+     ✓ never receives everything by default: every line needs an explicit decision before review  551ms
+     ✓ records the remaining quantity only after Received is chosen and the review is confirmed  798ms
+     ✓ takes a Short quantity in the unit precision and refuses more than remains  924ms
+     ✓ shows the authoritative refusal copy for over-receipt and for an uninitialized product  660ms
+     ✓ says a send is still being confirmed, and a retry resends the same identity and payload  616ms
+     ✓ after an accepted receipt whose refresh fails, shows the recorded fact and no invented balance  465ms
+stdout | apps/web/src/routes/owner/CashVarianceReview.test.tsx
+Download the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+stdout | apps/web/src/routes/worker/WorkerAccountAccess.test.tsx
+Download the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+stdout | apps/web/src/features/sessions/useShopSession.test.tsx
+Download the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+ ✓ |web| apps/web/src/routes/worker/WorkerAccountAccess.test.tsx (6 tests) 1020ms
+     ✓ signs out immediately when no work is waiting  399ms
+ ✓ |web| apps/web/src/routes/owner/CashVarianceReview.test.tsx (8 tests) 2240ms
+     ✓ renders the historical subject values and sends the verified attempt when reviewing  672ms
+     ✓ removes actionability while cached review state cannot be refreshed, then restores it on retry  1186ms
+ ✓ |web| apps/web/src/features/sales/credit-client.test.ts (69 tests) 3531ms
+     ✓ persists the losing reservation when status sees an empty claim then loses reacquisition  334ms
+     ✓ persists the losing reservation when Resolve sees an empty claim then loses reacquisition  334ms
+     ✓ persists cleanup ownership when prepare loses to an occupied claim and fencing stays unknown  318ms
+     ✓ persists cleanup ownership when status loses to an occupied claim and fencing stays unknown  313ms
+     ✓ persists cleanup ownership when Resolve loses to an occupied claim and fencing stays unknown  316ms
+     ✓ keeps five occupied-slot failures represented and cleans them later  1599ms
+ ✓ |web| apps/web/src/features/sessions/useShopSession.test.tsx (16 tests) 1973ms
+stdout | apps/web/src/routes/owner/OwnerStockReconciliation.test.tsx
+Download the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+stdout | apps/web/src/routes/owner/OwnerStockPage.test.tsx
+Download the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+ ✓ |web| apps/web/src/data/local/inventory-attempts.test.ts (16 tests) 1284ms
+ ✓ |web| apps/web/src/routes/worker/WorkerSalePage.test.tsx (35 tests) 26424ms
+     ✓ filters the cached catalogue to active physical products for this shop  478ms
+     ✓ increments repeated product taps, decreases quantity, and removes a line explicitly  347ms
+     ✓ hides the offline shortage warning while preserving the eligible Sale flow  905ms
+     ✓ blocks insufficient cash tender while preserving the exact amount path  517ms
+     ✓ does not create an AVYL sale for a declined or cancelled card payment  1043ms
+     ✓ requires explicit terminal approval before creating a card sale  477ms
+     ✓ shows local save first and upgrades only after canonical server acceptance is observed  338ms
+     ✓ warns against repeating an externally approved card payment when AVYL cannot save it  506ms
+     ✓ retries the same prepared sale with its full immutable identity and payload  372ms
+     ✓ blocks a cart from a different bound session before creating an operation  572ms
+     ✓ records an online full-credit sale only after current eligibility is checked  1081ms
+     ✓ shows Resolve immediately after a post-reservation send gate failure  922ms
+     ✓ keeps Resolve available when account authority changes after reservation  672ms
+     ✓ shows same-page recovery when another tab wins the credit claim race  541ms
+     ✓ supports an exact cash-plus-credit split and calculates change on the cash portion  837ms
+     ✓ ignores and clears hidden tender state after changing a split to full credit  978ms
+     ✓ shows malformed credit position data as unavailable before money is rendered  509ms
+     ✓ retries an uncertain credit result with the same operation and payload  519ms
+     ✓ creates exactly one credit operation after a rapid double confirmation  507ms
+     ✓ rechecks the available limit immediately before preparing a credit sale  528ms
+     ✓ keeps a banned customer unavailable for credit and never submits  634ms
+     ✓ hides Actor A credit context immediately and ignores a late eligibility response after account switch  538ms
+     ✓ keeps a 100-line cart renderable and refuses an additional line  10972ms
+ ✓ |web| apps/web/src/offline/expense-projection.test.ts (9 tests) 1249ms
+ ✓ |web| apps/web/src/routes/owner/OwnerStockPage.test.tsx (12 tests) 1238ms
+     ✓ sets a threshold as an exact value and clears it with an explicit null  359ms
+ ✓ |web| apps/web/src/routes/owner/OwnerStockReconciliation.test.tsx (4 tests) 1338ms
+     ✓ shows neutral variance wording and only offers decisions on pending nonzero lines  535ms
+     ✓ rejects an offline transition before creating an inventory attempt  572ms
+stderr | apps/web/src/offline/sync-coordinator.test.ts > offline sync coordinator > treats a late attempt result after reclaim as benign supersession
+Another connection wants to delete database 'sync-coordinator-igz6ocwslqo-t9x36xtvi9m'. Closing db now to resume the delete request.
+
+ ✓ |web| apps/web/src/data/local/sign-out-inspection.test.ts (6 tests) 2154ms
+     ✓ classifies only the current actor’s unresolved work and never returns private payloads  558ms
+     ✓ classifies the full durable sign-out matrix conservatively without mutating rows  578ms
+     ✓ does not report CLEAR when the device has no current actor  314ms
+ ✓ |web| apps/web/src/data/local/local-integrity.test.ts (8 tests) 1733ms
+     ✓ creates a stable device identity only on the explicit online bootstrap path  313ms
+     ✓ reads integrity tables in one transaction while another connection enqueues  412ms
+ ✓ |web| apps/web/src/data/local/offline-physical-sale-gate.test.ts (9 tests) 1813ms
+     ✓ denies a physical sale when no projection exists  393ms
+     ✓ denies a physical sale when the record marker and payload contract disagree  312ms
+stderr | apps/web/src/data/local/device-sequence-namespace.test.ts > device-wide sequence namespace across outbox and inventory attempts (Sprint 11.4 I60) > ORDER A, outbox first: an awaited outbox allocation is never reused by the inventory attempts that follow
+Another connection wants to delete database 'sequence-namespace-2ab8253f-a51f-4400-abf3-ef3fa4a51119'. Closing db now to resume the delete request.
+
+stdout | apps/web/src/app/UpdatePrompt.test.tsx
+Download the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+stderr | apps/web/src/data/local/device-sequence-namespace.test.ts > device-wide sequence namespace across outbox and inventory attempts (Sprint 11.4 I60) > ORDER B, inventory first: an awaited inventory allocation is never reused by the outbox confirm that follows
+Another connection wants to delete database 'sequence-namespace-87ba4734-79bd-4f16-b8d3-a1b6413832e9'. Closing db now to resume the delete request.
+
+stderr | apps/web/src/data/local/device-sequence-namespace.test.ts > device-wide sequence namespace across outbox and inventory attempts (Sprint 11.4 I60) > keeps a consumed sequence consumed: a cancelled inventory attempt is never reused by the next allocation
+Another connection wants to delete database 'sequence-namespace-a1e7722f-5bce-4f74-8d07-f7151f891fe6'. Closing db now to resume the delete request.
+
+stderr | apps/web/src/data/local/device-sequence-namespace.test.ts > device-wide sequence namespace across outbox and inventory attempts (Sprint 11.4 I60) > a retry of an existing inventory attempt allocates no new sequence and keeps its identity
+Another connection wants to delete database 'sequence-namespace-22eb7038-ff3c-4ca2-8fd1-7b22845097c6'. Closing db now to resume the delete request.
+
+stderr | apps/web/src/data/local/device-sequence-namespace.test.ts > device-wide sequence namespace across outbox and inventory attempts (Sprint 11.4 I60) > an outbox confirm retried from another tab reuses its sequence and allocates nothing new
+Another connection wants to delete database 'sequence-namespace-cdc533e6-d876-4ad3-a820-b6fade02a3e4'. Closing db now to resume the delete request.
+
+ ✓ |web| apps/web/src/data/local/device-sequence-namespace.test.ts (5 tests) 1331ms
+     ✓ ORDER A, outbox first: an awaited outbox allocation is never reused by the inventory attempts that follow  420ms
+     ✓ a retry of an existing inventory attempt allocates no new sequence and keeps its identity  464ms
+ ✓ |web| apps/web/src/offline/sync-coordinator.test.ts (36 tests) 32036ms
+     ✓ times out a stalled real-client auth resolution before claiming the lane  5176ms
+     ✓ aborts the actual direct PostgREST fetch at 20 seconds without auth refresh under lease  20359ms
+     ✓ re-evaluates an awaiting operation for a still-authenticated revoked actor and advances the lane  506ms
+     ✓ allows an independent device lane to proceed while another device is blocked  396ms
+     ✓ recovers a server commit after local result persistence fails and retries the same envelope  307ms
+     ✓ drains revoked actor A before B and preserves A physical effects without actor reassignment  442ms
+     ✓ keeps Expense v2 in LOCAL_RECOVERY, never submitted, when there is no verified historical proof (D-2)  324ms
+     ✓ never submits a Sale under a historical membership: the client Sale fence is unchanged (D-1)  316ms
+ ✓ |web| apps/web/src/app/UpdatePrompt.test.tsx (5 tests) 932ms
+     ✓ holds activation while another sync pass is in flight  662ms
+stdout | apps/web/src/routes/worker/WorkerStockPage.test.tsx
+Download the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+stdout | apps/web/src/routes/worker/WorkerStartupPage.test.tsx
+Download the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+stdout | apps/web/src/features/inventory/useWorkerStockVisibility.test.tsx
+Download the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+stdout | apps/web/src/features/expenses/OwnerExpenseAttention.test.tsx
+Download the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+ ✓ |web| apps/web/src/features/inventory/useWorkerStockVisibility.test.tsx (8 tests) 1064ms
+ ✓ |web| apps/web/src/routes/worker/WorkerStockPage.test.tsx (6 tests) 1502ms
+     ✓ shows the expected-stock caption and never the word actual stock  377ms
+     ✓ shows a loading state, an empty state and an error state  861ms
+ ✓ |web| apps/web/src/offline/worker-snapshot-persistence.test.ts (3 tests) 600ms
+ ✓ |web| apps/web/src/routes/worker/WorkerStartupPage.test.tsx (15 tests) 1595ms
+     ✓ presents loading in plain Worker language  836ms
+ ✓ |web| apps/web/src/data/local/auth-context.test.ts (7 tests) 1360ms
+     ✓ invalidates binding and current identity before Supabase signout completes  443ms
+ ✓ |web| apps/web/src/features/expenses/OwnerExpenseAttention.test.tsx (4 tests) 744ms
+     ✓ shows unconfirmed wording, exact amounts, the reason and no ledger or action controls  576ms
+ ✓ |web| apps/web/src/data/local/credit-recovery-claim.test.ts (6 tests) 624ms
+ ✓ |web| apps/web/src/offline/projection-input-repository.test.ts (2 tests) 376ms
+ ✓ |web| apps/web/src/features/cash/cash-count-client.test.ts (23 tests) 352ms
+ ✓ |web| apps/web/src/features/inventory/stock-count-client.test.ts (4 tests) 329ms
+ ✓ |web| apps/web/src/features/inventory/inventory-client.test.ts (4 tests) 493ms
+ ✓ |web| apps/web/src/routes/worker/worker-home-data.test.ts (5 tests) 677ms
+stdout | apps/web/src/routes/worker/WorkerCashCountPage.test.tsx
+Download the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+ ✓ |web| apps/web/src/features/sales/credit-client.claim-integration.test.ts (3 tests) 652ms
+ ✓ |web| apps/web/src/data/local/pending-credit-fence.test.ts (5 tests) 1022ms
+     ✓ serializes two Dexie connections enqueuing the same operation  321ms
+stdout | apps/web/src/routes/owner/OwnerShell.test.tsx
+Download the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+ ✓ |web| apps/web/src/features/sales/sale-client.test.ts (11 tests) 185ms
+ ✓ |web| apps/web/src/routes/worker/WorkerCashCountPage.test.tsx (3 tests) 342ms
+ ✓ |web| apps/web/src/data/local/resolution-observation.test.ts (4 tests) 1083ms
+     ✓ stores observations monotonically and retains same-sequence conflicts as alarms  434ms
+     ✓ isolates an out-of-scope observation row while merging valid rows in the same batch  316ms
+ ✓ |web| apps/web/src/routes/owner/OwnerShell.test.tsx (2 tests) 506ms
+     ✓ coalesces scoped signals, ignores payload data, and removes the channel on shop switch  385ms
+ ✓ |web| apps/web/src/data/remote/sync-pull.test.ts (5 tests) 279ms
+ ✓ |web| apps/web/src/offline/browser-coordination.test.ts (6 tests) 147ms
+ ✓ |web| apps/web/src/data/local/stock-count-drafts.test.ts (2 tests) 447ms
+ ✓ |web| apps/web/src/data/local/account-binding.test.ts (3 tests) 274ms
+ ✓ |web| apps/web/src/data/local/device-clock.test.ts (1 test) 134ms
+stdout | apps/web/src/routes/owner/OwnerCreditCustomerRows.test.tsx
+Download the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+ ✓ |web| apps/web/src/routes/owner/OwnerCreditCustomerRows.test.tsx (1 test) 61ms
+ ✓ |web| apps/web/src/features/inventory/inventory-domain.test.ts (18 tests) 46ms
+ ✓ |web| apps/web/src/data/remote/owner-dashboard.test.ts (22 tests) 136ms
+ ✓ |web| apps/web/src/routes/owner/owner-formatters.test.ts (3 tests) 148ms
+ ✓ |web| apps/web/src/data/remote/operation-transport.test.ts (11 tests) 47ms
+ ✓ |web| apps/web/src/features/sales/sale-domain.test.ts (9 tests) 38ms
+ ✓ |web| apps/web/src/data/remote/sync-pull-v2-rollout.test.ts (15 tests) 106ms
+ ✓ |web| apps/web/src/offline/expense-policy-matrix.test.ts (2 tests) 33ms
+ ✓ |web| apps/web/src/data/remote/operation-resolution.test.ts (7 tests) 30ms
+ ✓ |web| apps/web/src/data/remote/sync-pull-contract.test.ts (5 tests) 19ms
+ ✓ |web| apps/web/src/data/remote/inventory-rpc-port.test.ts (2 tests) 10ms
+ ✓ |web| apps/web/src/data/remote/owner-expense-attention.test.ts (10 tests) 28ms
+ ✓ |web| apps/web/src/features/expenses/expense-domain.test.ts (27 tests) 11ms
+ ✓ |web| apps/web/src/auth/error-classification.test.ts (6 tests) 3ms
+ ✓ |web| apps/web/src/auth/auth-session-adapter.test.ts (2 tests) 4ms
+ ✓ |web| apps/web/src/data/remote/inventory-transport.test.ts (6 tests) 6ms
+ ✓ |web| apps/web/src/data/local/runtime-authority.test.ts (2 tests) 4ms
+ ✓ |web| apps/web/src/features/sales/credit-domain.test.ts (6 tests) 5ms
+ ✓ |web| apps/web/src/offline/service-worker-policy.test.ts (1 test) 3ms
+ ✓ |web| apps/web/src/features/inventory/worker-stock-visibility.test.ts (4 tests) 6ms
+ ✓ |web| apps/web/src/data/remote/membership-access.test.ts (2 tests) 9ms
+ ✓ |web| apps/web/src/data/remote/revoked-local-recovery.test.ts (2 tests) 13ms
+ ✓ |web| apps/web/src/data/local/runtime-clock.test.ts (2 tests) 2ms
+ ↓ |web| apps/web/src/offline/expense-policy-parity.integration.test.ts (1 test | 1 skipped)
+ ↓ |web| apps/web/src/offline/sync-pull-rebase.integration.test.ts (1 test | 1 skipped)
+ ✓ |web| apps/web/src/offline/projection-coordinator.test.ts (24 tests) 55580ms
+     ✓ times out real Supabase auth before acquiring the pull lease or dispatching a request  5153ms
+     ✓ aborts the actual pull fetch at 20 seconds and releases the fenced lease without refreshing auth  20323ms
+     ✓ fails locally above the unresolved operation cap and preserves the prior snapshot  27782ms
+
+ Test Files  82 passed | 2 skipped (84)
+      Tests  1003 passed | 2 skipped (1005)
+   Start at  10:51:33
+   Duration  58.23s (transform 8.45s, setup 14.61s, import 47.56s, tests 213.91s, environment 83.72s)
+
+✔ extracts public functions from local setup fixtures, including CREATE FUNCTION forms (1.416167ms)
+✔ rejects every local fixture function found as a generated public type entry (2.566042ms)
+✔ allows canonical generated types when no local fixture function is present (0.170459ms)
+✔ keeps ordinary generated type drift detection intact (0.222166ms)
+✔ the aggregate covers every dedicated integration suite in the repository (6.195667ms)
+✔ accepts a complete, correctly ordered aggregate (0.70925ms)
+✔ rejects a new package suite that the aggregate omits (0.249667ms)
+✔ rejects a test file or env-gated Vitest file that no script runs (0.111375ms)
+✔ rejects duplicates, stale entries and a database-rebuilding suite that is not last (0.171459ms)
+✔ the real aggregate ends with the database-rebuilding suite (0.097541ms)
+✔ accepts this project local API URL (0.712625ms)
+✔ rejects another local Supabase port (0.335ms)
+✔ rejects remote, malformed, and fake-loopback targets (0.216584ms)
+✔ accepts an explicit isolated test stack override without consulting the default project (0.218041ms)
+✔ classifies every current Dexie table and frozen browser storage path (38.853ms)
+✔ rejects an unclassified Dexie table, storage key and runtime cache (0.280334ms)
+Sprint 13.3 conservation manifest passed (8 assertions; 107 tables, 4 sequences).
+✔ scripts/sprint-13-3-conservation-manifest.test.mjs (172.225292ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 185.476708

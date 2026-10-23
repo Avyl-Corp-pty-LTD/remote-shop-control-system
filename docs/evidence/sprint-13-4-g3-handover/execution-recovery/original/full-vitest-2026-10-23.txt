@@ -1,0 +1,387 @@
+
+[1m[46m RUN [49m[22m [36mv4.0.15 [39m[90m/Users/siyazingcaqithi/Documents/remote-shop-control-system[39m
+
+ [32m✓[39m [30m[43m shared-packages [49m[39m packages/domain/src/index.test.ts [2m([22m[2m16 tests[22m[2m)[22m[32m 103[2mms[22m[39m
+ [32m✓[39m [30m[43m shared-packages [49m[39m packages/sync-contracts/src/index.test.ts [2m([22m[2m33 tests[22m[2m)[22m[32m 57[2mms[22m[39m
+ [32m✓[39m [30m[43m shared-packages [49m[39m packages/sync-contracts/src/offline-eligibility.test.ts [2m([22m[2m26 tests[22m[2m)[22m[32m 46[2mms[22m[39m
+ [32m✓[39m [30m[43m shared-packages [49m[39m packages/sync-contracts/src/owner-dashboard.test.ts [2m([22m[2m23 tests[22m[2m)[22m[32m 94[2mms[22m[39m
+ [32m✓[39m [30m[43m shared-packages [49m[39m packages/sync-contracts/src/expense-policy.test.ts [2m([22m[2m51 tests[22m[2m)[22m[32m 133[2mms[22m[39m
+ [32m✓[39m [30m[43m shared-packages [49m[39m packages/domain/src/credit.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 12[2mms[22m[39m
+ [32m✓[39m [30m[43m shared-packages [49m[39m packages/sync/src/startup-state.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 16[2mms[22m[39m
+ [32m✓[39m [30m[43m shared-packages [49m[39m packages/sync-contracts/src/owner-refund-compat.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m [30m[43m shared-packages [49m[39m packages/sync/src/scheduler.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m [30m[43m shared-packages [49m[39m packages/sync/src/projection-oracle.test.ts [2m([22m[2m28 tests[22m[2m)[22m[32m 58[2mms[22m[39m
+ [32m✓[39m [30m[43m shared-packages [49m[39m packages/sync/src/settlement.test.ts [2m([22m[2m1209 tests[22m[2m)[22m[33m 981[2mms[22m[39m
+     [33m[2m✓[22m[39m matches on every generated operation set, including thrown errors and corrections [33m 760[2mms[22m[39m
+ [32m✓[39m [30m[43m shared-packages [49m[39m packages/sync/src/projection.test.ts [2m([22m[2m37 tests[22m[2m)[22m[33m 2240[2mms[22m[39m
+     [33m[2m✓[22m[39m does not let more than one server cap of settled history consume pull relevance [33m 1063[2mms[22m[39m
+     [33m[2m✓[22m[39m does not request dormant product or historical session references for settled history [33m 1085[2mms[22m[39m
+[90mstdout[2m | apps/web/src/routes/worker/WorkerExpensePage.test.tsx
+[22m[39mDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+[90mstdout[2m | apps/web/src/routes/worker/WorkerSalePage.test.tsx
+[22m[39mDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+ [2m[90m↓[39m[22m [30m[46m web [49m[39m apps/web/src/features/resolution/resolution-client-stack.integration.test.ts [2m([22m[2m8 tests[22m[2m | [22m[33m8 skipped[39m[2m)[22m
+[90mstderr[2m | apps/web/src/data/local/database.test.ts[2m > [22m[2mlocal database foundation[2m > [22m[2mcloses an outdated connection, preserves rows, and fails operational writes closed
+[22m[39mAnother connection wants to upgrade database 'avyl-test-34ajycnpu2i-3ng0dhxdl97'. Closing db now to resume the upgrade.
+
+[90mstderr[2m | apps/web/src/data/local/database.test.ts[2m > [22m[2mlocal database foundation[2m > [22m[2mserializes device-head claims across two Dexie connections without a Web Lock
+[22m[39mAnother connection wants to delete database 'avyl-test-34ajycnpu2i-cgaasszty1'. Closing db now to resume the delete request.
+
+[90mstderr[2m | apps/web/src/data/local/database.test.ts[2m > [22m[2mlocal database foundation[2m > [22m[2mrejects attempt 4 after attempt 5 reclaims and stores the canonical result
+[22m[39mAnother connection wants to delete database 'avyl-test-34ajycnpu2i-x66lb877t'. Closing db now to resume the delete request.
+
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/data/local/database.test.ts [2m([22m[2m52 tests[22m[2m)[22m[33m 6413[2mms[22m[39m
+     [33m[2m✓[22m[39m reserves the shared online-only sequence without creating an outbox operation [33m 353[2mms[22m[39m
+     [33m[2m✓[22m[39m canonicalizes operation, shop, actor, session, and device UUID boundaries before enqueue [33m 350[2mms[22m[39m
+     [33m[2m✓[22m[39m preserves one gap-free shop/device sequence namespace across actors [33m 1643[2mms[22m[39m
+     [33m[2m✓[22m[39m starts a new identity and sequence after local database data is deleted [33m 631[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/routes/worker/WorkerExpensePage.test.tsx [2m([22m[2m28 tests[22m[2m)[22m[33m 9502[2mms[22m[39m
+     [33m[2m✓[22m[39m offers exactly the five Worker categories as large tiles and no forbidden category [33m 480[2mms[22m[39m
+     [33m[2m✓[22m[39m moves through category, an exact keypad amount and review without any durable effect before review [33m 516[2mms[22m[39m
+     [33m[2m✓[22m[39m uses exact decimal text: two decimals at most, correction by delete, no floating point [33m 759[2mms[22m[39m
+     [33m[2m✓[22m[39m does not allow a zero amount to continue [33m 805[2mms[22m[39m
+       [33m[2m✓[22m[39m Discard asks "Discard this draft?" with no suggestion that cash moved [33m 310[2mms[22m[39m
+       [33m[2m✓[22m[39m lets the Worker change a prepared draft before Confirm by discarding it and editing [33m 497[2mms[22m[39m
+       [33m[2m✓[22m[39m ignores a rapid double press as a UX convenience (correctness lives in the attempt identity) [33m 622[2mms[22m[39m
+       [33m[2m✓[22m[39m warns on review and after saving but never blocks or clamps [33m 770[2mms[22m[39m
+       [33m[2m✓[22m[39m shows no warning while expected cash stays positive [33m 420[2mms[22m[39m
+       [33m[2m✓[22m[39m blocks Confirm on a review when the shop stops being open [33m 309[2mms[22m[39m
+       [33m[2m✓[22m[39m upgrades to Recorded by shop system after the server accepts [33m 359[2mms[22m[39m
+       [33m[2m✓[22m[39m shows Needs Owner review with a plain reason and an instruction not to record it again [33m 372[2mms[22m[39m
+       [33m[2m✓[22m[39m offers a new expense after a saved one without reusing the finished attempt [33m 726[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/startup/startup-coordinator.test.ts [2m([22m[2m37 tests[22m[2m)[22m[33m 7154[2mms[22m[39m
+     [33m[2m✓[22m[39m waits for a coordinated first snapshot and becomes ready from the shared durable commit [33m 851[2mms[22m[39m
+     [33m[2m✓[22m[39m treats a stale first pull attempt without a snapshot as transient coordination [33m 863[2mms[22m[39m
+     [33m[2m✓[22m[39m does not restore offline after retryable token refresh with cached user mismatch [33m 372[2mms[22m[39m
+     [33m[2m✓[22m[39m requires verification for an authenticated zero-membership user without prior binding [33m 312[2mms[22m[39m
+     [33m[2m✓[22m[39m fails closed on membership ambiguity and incomplete enrollment [33m 352[2mms[22m[39m
+ [2m[90m↓[39m[22m [30m[46m web [49m[39m apps/web/src/data/remote/owner-dashboard-refund-contract.integration.test.ts [2m([22m[2m2 tests[22m[2m | [22m[33m2 skipped[39m[2m)[22m
+[90mstdout[2m | apps/web/src/routes/owner/CashVarianceReview.test.tsx
+[22m[39mDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+[90mstdout[2m | apps/web/src/routes/owner/ResolutionPanel.test.tsx
+[22m[39mDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/routes/owner/CashVarianceReview.test.tsx [2m([22m[2m8 tests[22m[2m)[22m[33m 1833[2mms[22m[39m
+     [33m[2m✓[22m[39m removes actionability while cached review state cannot be refreshed, then restores it on retry [33m 1080[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/features/sales/credit-client.test.ts [2m([22m[2m69 tests[22m[2m)[22m[33m 3446[2mms[22m[39m
+     [33m[2m✓[22m[39m persists the losing reservation when status sees an empty claim then loses reacquisition [33m 314[2mms[22m[39m
+     [33m[2m✓[22m[39m persists the losing reservation when Resolve sees an empty claim then loses reacquisition [33m 306[2mms[22m[39m
+     [33m[2m✓[22m[39m persists cleanup ownership when prepare loses to an occupied claim and fencing stays unknown [33m 303[2mms[22m[39m
+     [33m[2m✓[22m[39m persists cleanup ownership when status loses to an occupied claim and fencing stays unknown [33m 309[2mms[22m[39m
+     [33m[2m✓[22m[39m persists cleanup ownership when Resolve loses to an occupied claim and fencing stays unknown [33m 307[2mms[22m[39m
+     [33m[2m✓[22m[39m keeps five occupied-slot failures represented and cleans them later [33m 1589[2mms[22m[39m
+[90mstdout[2m | apps/web/src/features/catalogue/CatalogueWorkspace.test.tsx
+[22m[39mDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+[90mstdout[2m | apps/web/src/routes/worker/WorkerHomePage.test.tsx
+[22m[39mDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/routes/owner/ResolutionPanel.test.tsx [2m([22m[2m33 tests[22m[2m)[22m[33m 2772[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/features/catalogue/CatalogueWorkspace.test.tsx [2m([22m[2m8 tests[22m[2m)[22m[33m 1644[2mms[22m[39m
+     [33m[2m✓[22m[39m loads the owner catalogue, fixed and variable products, and price history [33m 370[2mms[22m[39m
+     [33m[2m✓[22m[39m supports variable digital product creation, rename, price change and activation controls [33m 363[2mms[22m[39m
+[90mstdout[2m | apps/web/src/features/sessions/useShopSession.test.tsx
+[22m[39mDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/routes/worker/WorkerHomePage.test.tsx [2m([22m[2m25 tests[22m[2m)[22m[33m 2214[2mms[22m[39m
+     [33m[2m✓[22m[39m renders a Worker shell with Home, unavailable New sale, and Account navigation [33m 385[2mms[22m[39m
+[90mstdout[2m | apps/web/src/routes/worker/WorkerSavedItemPage.test.tsx
+[22m[39mDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+[90mstdout[2m | apps/web/src/routes/worker/WorkerEmergencyPage.test.tsx
+[22m[39mDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/routes/worker/WorkerSalePage.test.tsx [2m([22m[2m35 tests[22m[2m)[22m[33m 16559[2mms[22m[39m
+     [33m[2m✓[22m[39m increments repeated product taps, decreases quantity, and removes a line explicitly [33m 384[2mms[22m[39m
+     [33m[2m✓[22m[39m hides the offline shortage warning while preserving the eligible Sale flow [33m 506[2mms[22m[39m
+     [33m[2m✓[22m[39m does not create an AVYL sale for a declined or cancelled card payment [33m 894[2mms[22m[39m
+     [33m[2m✓[22m[39m requires explicit terminal approval before creating a card sale [33m 339[2mms[22m[39m
+     [33m[2m✓[22m[39m records an online full-credit sale only after current eligibility is checked [33m 455[2mms[22m[39m
+     [33m[2m✓[22m[39m shows Resolve immediately after a post-reservation send gate failure [33m 640[2mms[22m[39m
+     [33m[2m✓[22m[39m keeps Resolve available when account authority changes after reservation [33m 717[2mms[22m[39m
+     [33m[2m✓[22m[39m shows same-page recovery when another tab wins the credit claim race [33m 949[2mms[22m[39m
+     [33m[2m✓[22m[39m checks durable recovery before opening cash or card when tab notifications are absent [33m 352[2mms[22m[39m
+     [33m[2m✓[22m[39m supports an exact cash-plus-credit split and calculates change on the cash portion [33m 918[2mms[22m[39m
+     [33m[2m✓[22m[39m ignores and clears hidden tender state after changing a split to full credit [33m 1319[2mms[22m[39m
+     [33m[2m✓[22m[39m shows malformed credit position data as unavailable before money is rendered [33m 742[2mms[22m[39m
+     [33m[2m✓[22m[39m retries an uncertain credit result with the same operation and payload [33m 481[2mms[22m[39m
+     [33m[2m✓[22m[39m creates exactly one credit operation after a rapid double confirmation [33m 545[2mms[22m[39m
+     [33m[2m✓[22m[39m rechecks the available limit immediately before preparing a credit sale [33m 519[2mms[22m[39m
+     [33m[2m✓[22m[39m keeps a banned customer unavailable for credit and never submits [33m 386[2mms[22m[39m
+     [33m[2m✓[22m[39m hides Actor A credit context immediately and ignores a late eligibility response after account switch [33m 633[2mms[22m[39m
+     [33m[2m✓[22m[39m keeps a 100-line cart renderable and refuses an additional line [33m 4186[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/features/sessions/useShopSession.test.tsx [2m([22m[2m16 tests[22m[2m)[22m[33m 1741[2mms[22m[39m
+[90mstdout[2m | apps/web/src/auth/AccessProvider.test.tsx
+[22m[39mDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/routes/worker/WorkerSavedItemPage.test.tsx [2m([22m[2m22 tests[22m[2m)[22m[33m 1702[2mms[22m[39m
+     [33m[2m✓[22m[39m W-T15 offers no dismiss, hide or clear control in any state [33m 576[2mms[22m[39m
+[90mstdout[2m | apps/web/src/app/App.test.tsx
+[22m[39mDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+[90mstdout[2m | apps/web/src/routes/worker/WorkerReceivePage.test.tsx
+[22m[39mDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/routes/worker/WorkerEmergencyPage.test.tsx [2m([22m[2m9 tests[22m[2m)[22m[33m 3331[2mms[22m[39m
+     [33m[2m✓[22m[39m keeps an unknown line cost as blank, never zero, and submits it as unknown [33m 433[2mms[22m[39m
+     [33m[2m✓[22m[39m states the exact till decrease for till cash before the irreversible step [33m 310[2mms[22m[39m
+     [33m[2m✓[22m[39m refuses an ID-like supplier name before any attempt is prepared or sent [33m 341[2mms[22m[39m
+     [33m[2m✓[22m[39m is online-only and disables the record step while offline [33m 659[2mms[22m[39m
+     [33m[2m✓[22m[39m shows success, a plain deterministic rejection, and an unresolved state with a retry [33m 714[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/auth/AccessProvider.test.tsx [2m([22m[2m16 tests[22m[2m)[22m[33m 2989[2mms[22m[39m
+     [33m[2m✓[22m[39m routes lifecycle bursts to one runtime refresh without a full startup or debounce starvation [33m 325[2mms[22m[39m
+     [33m[2m✓[22m[39m refuses passive adoption of a different actor without erasing session storage [33m 365[2mms[22m[39m
+[90mstderr[2m | apps/web/src/routes/worker/WorkerReceivePage.test.tsx[2m > [22m[2mWorker receiving page[2m > [22m[2mafter an accepted receipt whose refresh fails, shows the recorded fact and no invented balance
+[22m[39mThe current testing environment is not configured to support act(...)
+The current testing environment is not configured to support act(...)
+The current testing environment is not configured to support act(...)
+The current testing environment is not configured to support act(...)
+
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/routes/worker/WorkerReceivePage.test.tsx [2m([22m[2m8 tests[22m[2m)[22m[33m 1861[2mms[22m[39m
+     [33m[2m✓[22m[39m shows the delivery identity with ordered, received and remaining quantities [33m 363[2mms[22m[39m
+     [33m[2m✓[22m[39m never receives everything by default: every line needs an explicit decision before review [33m 325[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/app/App.test.tsx [2m([22m[2m16 tests[22m[2m)[22m[33m 2833[2mms[22m[39m
+     [33m[2m✓[22m[39m shows the authentication restoration loading state [33m 569[2mms[22m[39m
+     [33m[2m✓[22m[39m redirects unauthenticated protected navigation to sign in [33m 304[2mms[22m[39m
+     [33m[2m✓[22m[39m shows only the resolved Owner or Worker surface [33m 1141[2mms[22m[39m
+[90mstdout[2m | apps/web/src/routes/owner/OwnerHomePage.test.tsx
+[22m[39mDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+[90mstderr[2m | apps/web/src/features/resolution/worker-claim.test.ts[2m > [22m[2mWorker recovery claim adapter (design §11.5, W-WF4)[2m > [22m[2mDUP-T1 a double tap prepares one attempt and makes one RPC
+[22m[39mrecovery_claim_send_refused { code: [32m'send_in_flight'[39m }
+
+[90mstderr[2m | apps/web/src/features/resolution/worker-claim.test.ts[2m > [22m[2mWorker recovery claim adapter (design §11.5, W-WF4)[2m > [22m[2ma failed local registration write shows unconfirmed and is re-applied without an RPC
+[22m[39mrecovery_claim_registration_unrecorded { code: [32m'recovery_claim_registered'[39m }
+
+[90mstdout[2m | apps/web/src/routes/owner/OwnerStockReconciliation.test.tsx
+[22m[39mDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/features/resolution/worker-claim.test.ts [2m([22m[2m12 tests[22m[2m)[22m[33m 1347[2mms[22m[39m
+     [33m[2m✓[22m[39m DUP-T1 a double tap prepares one attempt and makes one RPC [33m 314[2mms[22m[39m
+     [33m[2m✓[22m[39m a failed local registration write shows unconfirmed and is re-applied without an RPC [33m 349[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/data/local/resolution-observation.faults.test.ts [2m([22m[2m14 tests[22m[2m)[22m[33m 1265[2mms[22m[39m
+     [33m[2m✓[22m[39m F-13 claim registration requires an own LOCAL_RECOVERY row and never overwrites a different claim [33m 336[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/routes/owner/OwnerHomePage.test.tsx [2m([22m[2m17 tests[22m[2m)[22m[33m 1861[2mms[22m[39m
+     [33m[2m✓[22m[39m renders exact integer cents, including beyond 2^53 and negative values, never rounded [33m 328[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/data/local/resolution-journal.test.ts [2m([22m[2m73 tests[22m[2m)[22m[33m 23948[2mms[22m[39m
+     [33m[2m✓[22m[39m J-T13/J-T14/J-T25 conclusive outcomes are terminal and never resendable [33m 635[2mms[22m[39m
+     [33m[2m✓[22m[39m t1=A, t2=A: every interleaving matches the specification [33m 398[2mms[22m[39m
+     [33m[2m✓[22m[39m t1=A, t2=B2: every interleaving matches the specification [33m 705[2mms[22m[39m
+     [33m[2m✓[22m[39m t1=A, t2=C: every interleaving matches the specification [33m 1153[2mms[22m[39m
+     [33m[2m✓[22m[39m t1=A, t2=D: every interleaving matches the specification [33m 1015[2mms[22m[39m
+     [33m[2m✓[22m[39m t1=A, t2=E: every interleaving matches the specification [33m 622[2mms[22m[39m
+     [33m[2m✓[22m[39m t1=B1, t2=A: every interleaving matches the specification [33m 1329[2mms[22m[39m
+     [33m[2m✓[22m[39m t1=B1, t2=E: every interleaving matches the specification [33m 431[2mms[22m[39m
+     [33m[2m✓[22m[39m t1=B2, t2=A: every interleaving matches the specification [33m 334[2mms[22m[39m
+     [33m[2m✓[22m[39m t1=C, t2=A: every interleaving matches the specification [33m 656[2mms[22m[39m
+     [33m[2m✓[22m[39m t1=C, t2=B1: every interleaving matches the specification [33m 597[2mms[22m[39m
+     [33m[2m✓[22m[39m t1=C, t2=B2: every interleaving matches the specification [33m 379[2mms[22m[39m
+     [33m[2m✓[22m[39m t1=C, t2=C: every interleaving matches the specification [33m 324[2mms[22m[39m
+     [33m[2m✓[22m[39m t1=C, t2=D: every interleaving matches the specification [33m 466[2mms[22m[39m
+     [33m[2m✓[22m[39m t1=C, t2=E: every interleaving matches the specification [33m 443[2mms[22m[39m
+     [33m[2m✓[22m[39m t1=D, t2=A: every interleaving matches the specification [33m 839[2mms[22m[39m
+     [33m[2m✓[22m[39m t1=D, t2=B1: every interleaving matches the specification [33m 380[2mms[22m[39m
+     [33m[2m✓[22m[39m t1=D, t2=C: every interleaving matches the specification [33m 367[2mms[22m[39m
+     [33m[2m✓[22m[39m t1=D, t2=D: every interleaving matches the specification [33m 422[2mms[22m[39m
+     [33m[2m✓[22m[39m t1=D, t2=E: every interleaving matches the specification [33m 403[2mms[22m[39m
+     [33m[2m✓[22m[39m t1=E, t2=A: every interleaving matches the specification [33m 594[2mms[22m[39m
+     [33m[2m✓[22m[39m t1=E, t2=B1: every interleaving matches the specification [33m 555[2mms[22m[39m
+     [33m[2m✓[22m[39m t1=E, t2=B2: every interleaving matches the specification [33m 366[2mms[22m[39m
+     [33m[2m✓[22m[39m t1=E, t2=C: every interleaving matches the specification [33m 1040[2mms[22m[39m
+     [33m[2m✓[22m[39m t1=E, t2=D: every interleaving matches the specification [33m 790[2mms[22m[39m
+     [33m[2m✓[22m[39m t1=E, t2=E: every interleaving matches the specification [33m 647[2mms[22m[39m
+     [33m[2m✓[22m[39m J-T54 random event sequences never produce a false terminal state or change an established one [33m 2640[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/routes/owner/OwnerStockReconciliation.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 1124[2mms[22m[39m
+     [33m[2m✓[22m[39m shows neutral variance wording and only offers decisions on pending nonzero lines [33m 386[2mms[22m[39m
+     [33m[2m✓[22m[39m rejects an offline transition before creating an inventory attempt [33m 416[2mms[22m[39m
+[90mstdout[2m | apps/web/src/routes/worker/WorkerAccountAccess.test.tsx
+[22m[39mDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+[90mstdout[2m | apps/web/src/features/inventory/useWorkerStockVisibility.test.tsx
+[22m[39mDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/offline/expense-projection.test.ts [2m([22m[2m9 tests[22m[2m)[22m[33m 958[2mms[22m[39m
+[90mstdout[2m | apps/web/src/features/resolution/use-attention-search.test.ts
+[22m[39mDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/routes/worker/WorkerAccountAccess.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[33m 468[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/features/inventory/useWorkerStockVisibility.test.tsx [2m([22m[2m8 tests[22m[2m)[22m[33m 634[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/features/resolution/use-attention-search.test.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 675[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/data/local/expense-attempts.test.ts [2m([22m[2m31 tests[22m[2m)[22m[33m 1487[2mms[22m[39m
+[90mstderr[2m | apps/web/src/data/local/device-sequence-namespace.test.ts[2m > [22m[2mdevice-wide sequence namespace across outbox and inventory attempts (Sprint 11.4 I60)[2m > [22m[2mORDER A, outbox first: an awaited outbox allocation is never reused by the inventory attempts that follow
+[22m[39mAnother connection wants to delete database 'sequence-namespace-76eaeff6-89c6-4ae6-a2c9-5bc66bd0f1d4'. Closing db now to resume the delete request.
+
+[90mstderr[2m | apps/web/src/data/local/device-sequence-namespace.test.ts[2m > [22m[2mdevice-wide sequence namespace across outbox and inventory attempts (Sprint 11.4 I60)[2m > [22m[2mORDER B, inventory first: an awaited inventory allocation is never reused by the outbox confirm that follows
+[22m[39mAnother connection wants to delete database 'sequence-namespace-80fb0118-6970-40b1-afaa-66aeacb31937'. Closing db now to resume the delete request.
+
+[90mstderr[2m | apps/web/src/data/local/device-sequence-namespace.test.ts[2m > [22m[2mdevice-wide sequence namespace across outbox and inventory attempts (Sprint 11.4 I60)[2m > [22m[2mkeeps a consumed sequence consumed: a cancelled inventory attempt is never reused by the next allocation
+[22m[39mAnother connection wants to delete database 'sequence-namespace-77d3f4db-a82f-4ad1-b42a-3e422aec542d'. Closing db now to resume the delete request.
+
+[90mstdout[2m | apps/web/src/routes/owner/OwnerStockPage.test.tsx
+[22m[39mDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/data/local/sign-out-inspection.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 605[2mms[22m[39m
+[90mstderr[2m | apps/web/src/data/local/device-sequence-namespace.test.ts[2m > [22m[2mdevice-wide sequence namespace across outbox and inventory attempts (Sprint 11.4 I60)[2m > [22m[2ma retry of an existing inventory attempt allocates no new sequence and keeps its identity
+[22m[39mAnother connection wants to delete database 'sequence-namespace-28324b37-3cf2-4090-83de-c0694e8d3d5a'. Closing db now to resume the delete request.
+
+[90mstderr[2m | apps/web/src/data/local/device-sequence-namespace.test.ts[2m > [22m[2mdevice-wide sequence namespace across outbox and inventory attempts (Sprint 11.4 I60)[2m > [22m[2man outbox confirm retried from another tab reuses its sequence and allocates nothing new
+[22m[39mAnother connection wants to delete database 'sequence-namespace-29120f0f-17ec-45c9-a479-e33fbd9c295f'. Closing db now to resume the delete request.
+
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/data/local/device-sequence-namespace.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 522[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/data/local/inventory-attempts.test.ts [2m([22m[2m16 tests[22m[2m)[22m[33m 904[2mms[22m[39m
+[90mstdout[2m | apps/web/src/routes/worker/WorkerStockPage.test.tsx
+[22m[39mDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/routes/owner/OwnerStockPage.test.tsx [2m([22m[2m12 tests[22m[2m)[22m[33m 743[2mms[22m[39m
+     [33m[2m✓[22m[39m sets a threshold as an exact value and clears it with an explicit null [33m 359[2mms[22m[39m
+[90mstdout[2m | apps/web/src/routes/owner/OwnerAttentionRefund.test.tsx
+[22m[39mDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/routes/worker/WorkerStockPage.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[33m 360[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/offline/projection-oracle-subjects.test.ts [2m([22m[2m19 tests[22m[2m)[22m[33m 829[2mms[22m[39m
+[90mstdout[2m | apps/web/src/routes/owner/OwnerAttentionResolution.test.tsx
+[22m[39mDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/data/local/local-integrity.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 1303[2mms[22m[39m
+     [33m[2m✓[22m[39m refuses to mint a device ID when it finds outbox-only history [33m 315[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/routes/owner/OwnerAttentionRefund.test.tsx [2m([22m[2m7 tests[22m[2m)[22m[33m 698[2mms[22m[39m
+[90mstderr[2m | apps/web/src/offline/sync-coordinator.test.ts[2m > [22m[2moffline sync coordinator[2m > [22m[2mtreats a late attempt result after reclaim as benign supersession
+[22m[39mAnother connection wants to delete database 'sync-coordinator-rgdxo5saat-4gy5k0re7i5'. Closing db now to resume the delete request.
+
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/routes/owner/OwnerAttentionResolution.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 646[2mms[22m[39m
+[90mstderr[2m | apps/web/src/offline/projection-settlement.test.ts[2m > [22m[2mPhase 3 same-refresh settlement (CLS-T7) and fault preservation (FLT-T6)[2m > [22m[2mCLS-T7 a regression detected in this refresh takes effect in this refresh
+[22m[39mresolution_observation_ignored {
+  operationId: [32m'13000000-0000-4000-8000-000000000005'[39m,
+  subjectKey: [32m'operation:13000000-0000-4000-8000-000000000005'[39m,
+  code: [32m'resolution_regression_observed'[39m
+}
+
+[90mstderr[2m | apps/web/src/offline/projection-settlement.test.ts[2m > [22m[2mPhase 3 same-refresh settlement (CLS-T7) and fault preservation (FLT-T6)[2m > [22m[2mCLS-T7 a regression detected in this refresh takes effect in this refresh
+[22m[39mresolution_observation_ignored {
+  operationId: [32m'13000000-0000-4000-8000-000000000005'[39m,
+  subjectKey: [32m'operation:13000000-0000-4000-8000-000000000005'[39m,
+  code: [32m'resolution_observation_faulted'[39m
+}
+
+[90mstdout[2m | apps/web/src/app/UpdatePrompt.test.tsx
+[22m[39mDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+[90mstderr[2m | apps/web/src/offline/projection-settlement.test.ts[2m > [22m[2mPhase 3 same-refresh settlement (CLS-T7) and fault preservation (FLT-T6)[2m > [22m[2mFLT-T6 pull and rebase preserve faults byte for byte
+[22m[39mresolution_observation_ignored {
+  operationId: [32m'13000000-0000-4000-8000-000000000005'[39m,
+  subjectKey: [32m'operation:13000000-0000-4000-8000-000000000005'[39m,
+  code: [32m'resolution_observation_conflict'[39m
+}
+
+[90mstderr[2m | apps/web/src/offline/projection-settlement.test.ts[2m > [22m[2mPhase 3 same-refresh settlement (CLS-T7) and fault preservation (FLT-T6)[2m > [22m[2mFLT-T6 pull and rebase preserve faults byte for byte
+[22m[39mresolution_observation_ignored {
+  operationId: [32m'13000000-0000-4000-8000-000000000005'[39m,
+  subjectKey: [32m'operation:13000000-0000-4000-8000-000000000005'[39m,
+  code: [32m'resolution_observation_faulted'[39m
+}
+
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/offline/projection-settlement.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 1663[2mms[22m[39m
+     [33m[2m✓[22m[39m CLS-T7 a first verifying observation clears that product in the same refresh, idempotently [33m 373[2mms[22m[39m
+     [33m[2m✓[22m[39m CLS-T7 a regression detected in this refresh takes effect in this refresh [33m 667[2mms[22m[39m
+     [33m[2m✓[22m[39m FLT-T6 pull and rebase preserve faults byte for byte [33m 455[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/data/local/resolution-observation.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 1341[2mms[22m[39m
+     [33m[2m✓[22m[39m handles a higher sequence on one subject, duplicate delivery and out-of-order delivery independently [33m 313[2mms[22m[39m
+     [33m[2m✓[22m[39m rekeys a matching legacy operation observation and discards a nonmatching legacy value [33m 321[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/features/inventory/stock-count-client.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 540[2mms[22m[39m
+[90mstdout[2m | apps/web/src/routes/worker/WorkerStartupPage.test.tsx
+[22m[39mDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/app/UpdatePrompt.test.tsx [2m([22m[2m5 tests[22m[2m)[22m[33m 586[2mms[22m[39m
+     [33m[2m✓[22m[39m holds activation while another sync pass is in flight [33m 417[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/offline/sync-coordinator.test.ts [2m([22m[2m36 tests[22m[2m)[22m[33m 31745[2mms[22m[39m
+     [33m[2m✓[22m[39m leaves the head untouched for a wrong actor and allows its owner to progress later [33m 316[2mms[22m[39m
+     [33m[2m✓[22m[39m persists a revoked actor terminal replay before allowing the next actor on the lane [33m 586[2mms[22m[39m
+     [33m[2m✓[22m[39m times out a stalled real-client auth resolution before claiming the lane [33m 5086[2mms[22m[39m
+     [33m[2m✓[22m[39m aborts the actual direct PostgREST fetch at 20 seconds without auth refresh under lease [33m 20196[2mms[22m[39m
+     [33m[2m✓[22m[39m re-evaluates an awaiting operation for a still-authenticated revoked actor and advances the lane [33m 304[2mms[22m[39m
+     [33m[2m✓[22m[39m keeps an Owner-classified LOCAL_RECOVERY physical effect and lets Worker B sync N+1 [33m 433[2mms[22m[39m
+[90mstdout[2m | apps/web/src/routes/owner/RefundPresentation.test.tsx
+[22m[39mDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/routes/worker/WorkerStartupPage.test.tsx [2m([22m[2m15 tests[22m[2m)[22m[33m 562[2mms[22m[39m
+     [33m[2m✓[22m[39m presents loading in plain Worker language [33m 313[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/features/inventory/inventory-client.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 359[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/routes/owner/RefundPresentation.test.tsx [2m([22m[2m16 tests[22m[2m)[22m[33m 517[2mms[22m[39m
+     [33m[2m✓[22m[39m keeps malformed refundLifecycle isolated and renders zero and nonzero server summaries [33m 350[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/data/local/offline-physical-sale-gate.test.ts [2m([22m[2m9 tests[22m[2m)[22m[33m 1179[2mms[22m[39m
+     [33m[2m✓[22m[39m admits a physical sale once the product is initialized, even when its expected quantity is zero [33m 332[2mms[22m[39m
+[90mstdout[2m | apps/web/src/routes/worker/WorkerCashCountPage.test.tsx
+[22m[39mDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+[90mstdout[2m | apps/web/src/features/expenses/OwnerExpenseAttention.test.tsx
+[22m[39mDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/routes/worker/worker-home-data.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 450[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/data/local/auth-context.test.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 1050[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/routes/worker/WorkerCashCountPage.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[32m 139[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/features/expenses/OwnerExpenseAttention.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 303[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/data/local/credit-recovery-claim.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 520[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/features/resolution/worker-presentation.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 179[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/data/local/pending-credit-fence.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 546[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/features/cash/cash-count-client.test.ts [2m([22m[2m23 tests[22m[2m)[22m[33m 737[2mms[22m[39m
+     [33m[2m✓[22m[39m resolves a committed count by its saved operation identity without resubmitting [33m 346[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/features/sales/credit-client.claim-integration.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 383[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/offline/projection-input-repository.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 302[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/features/sales/sale-client.test.ts [2m([22m[2m11 tests[22m[2m)[22m[32m 176[2mms[22m[39m
+[90mstdout[2m | apps/web/src/routes/owner/OwnerCreditCustomerRows.test.tsx
+[22m[39mDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/data/local/stock-count-drafts.test.ts [2m([22m[2m2 tests[22m[2m)[22m[33m 316[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/data/remote/sync-pull.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 181[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/features/resolution/outcome.test.ts [2m([22m[2m57 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/routes/owner/OwnerCreditCustomerRows.test.tsx [2m([22m[2m1 test[22m[2m)[22m[32m 74[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/offline/worker-snapshot-persistence.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 389[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/data/local/account-binding.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 234[2mms[22m[39m
+[90mstdout[2m | apps/web/src/routes/owner/OwnerShell.test.tsx
+[22m[39mDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/offline/browser-coordination.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 72[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/routes/owner/OwnerShell.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[32m 192[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/features/inventory/inventory-domain.test.ts [2m([22m[2m18 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/data/local/device-clock.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 153[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/routes/owner/owner-formatters.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 63[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/data/remote/sync-pull-contract.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 18[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/data/remote/sync-pull-v2-rollout.test.ts [2m([22m[2m15 tests[22m[2m)[22m[32m 30[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/data/remote/owner-dashboard.test.ts [2m([22m[2m22 tests[22m[2m)[22m[32m 23[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/offline/expense-policy-matrix.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 16[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/features/resolution/presentation.test.ts [2m([22m[2m11 tests[22m[2m)[22m[32m 14[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/features/expenses/expense-domain.test.ts [2m([22m[2m27 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/data/remote/operation-transport.test.ts [2m([22m[2m11 tests[22m[2m)[22m[32m 53[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/data/remote/owner-expense-attention.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 25[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/data/remote/operation-resolution.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 34[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/data/remote/inventory-rpc-port.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 13[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/features/resolution/security-static.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 42[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/features/sales/sale-domain.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 21[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/data/remote/inventory-transport.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/data/remote/membership-access.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/features/sales/credit-domain.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 3[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/auth/error-classification.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/data/remote/revoked-local-recovery.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 34[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/auth/auth-session-adapter.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/features/inventory/worker-stock-visibility.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/offline/service-worker-policy.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 2[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/test/e2e-disposable-target.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/data/local/runtime-authority.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 2[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/features/resolution/attempt-copy.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 3[2mms[22m[39m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/data/local/runtime-clock.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 2[2mms[22m[39m
+ [2m[90m↓[39m[22m [30m[46m web [49m[39m apps/web/src/offline/expense-policy-parity.integration.test.ts [2m([22m[2m1 test[22m[2m | [22m[33m1 skipped[39m[2m)[22m
+ [2m[90m↓[39m[22m [30m[46m web [49m[39m apps/web/src/offline/sync-pull-rebase.integration.test.ts [2m([22m[2m1 test[22m[2m | [22m[33m1 skipped[39m[2m)[22m
+ [32m✓[39m [30m[46m web [49m[39m apps/web/src/offline/projection-coordinator.test.ts [2m([22m[2m24 tests[22m[2m)[22m[33m 48560[2mms[22m[39m
+     [33m[2m✓[22m[39m times out real Supabase auth before acquiring the pull lease or dispatching a request [33m 5114[2mms[22m[39m
+     [33m[2m✓[22m[39m aborts the actual pull fetch at 20 seconds and releases the fenced lease without refreshing auth [33m 20413[2mms[22m[39m
+     [33m[2m✓[22m[39m uses domain movement observation and preserves the prior snapshot and outbox on pull failure [33m 431[2mms[22m[39m
+     [33m[2m✓[22m[39m fails locally above the unresolved operation cap and preserves the prior snapshot [33m 20764[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m102 passed[39m[22m[2m | [22m[33m4 skipped[39m[90m (106)[39m
+[2m      Tests [22m [1m[32m2567 passed[39m[22m[2m | [22m[33m12 skipped[39m[90m (2579)[39m
+[2m   Start at [22m 11:58:50
+[2m   Duration [22m 52.53s[2m (transform 10.13s, setup 11.62s, import 41.80s, tests 204.03s, environment 64.75s)[22m
+

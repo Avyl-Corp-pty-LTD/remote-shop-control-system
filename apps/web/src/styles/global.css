@@ -149,6 +149,140 @@
   margin: 0.25rem 0;
   overflow-wrap: anywhere;
 }
+/* Sprint 13.4 O-2/O-3/O-4 ResolutionPanel (design §7.2–§7.5). */
+.owner-resolution-panel {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0.8rem 0;
+}
+.owner-resolution-status,
+.owner-resolution-pending,
+.owner-resolution-alarm,
+.owner-claim-facts {
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--avyl-border);
+  border-radius: 0.6rem;
+  background: #fff;
+}
+.owner-resolution-status p,
+.owner-resolution-pending p,
+.owner-resolution-alarm p {
+  margin: 0.3rem 0 0;
+  overflow-wrap: anywhere;
+}
+.owner-resolution-alarm {
+  border-color: #d9b48a;
+  background: #fbf3e8;
+  color: #6b3a10;
+}
+.owner-resolution-pending h3,
+.owner-resolution-alarm h3,
+.owner-claim-facts h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.owner-resolution-effects {
+  width: 100%;
+  border-collapse: collapse;
+}
+.owner-resolution-effects caption {
+  text-align: left;
+  font-weight: 700;
+}
+.owner-resolution-effects th,
+.owner-resolution-effects td {
+  padding: 0.45rem 0.5rem;
+  border-top: 1px solid var(--avyl-border);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.owner-resolution-note {
+  white-space: pre-wrap;
+}
+.owner-resolution-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.6rem;
+}
+.owner-resolution-actions button,
+.owner-resolution-dialog button {
+  min-height: 2.75rem;
+}
+.owner-resolution-panel :focus-visible,
+.owner-resolution-dialog :focus-visible {
+  outline: 3px solid #174e43;
+  outline-offset: 2px;
+}
+.owner-frozen-request,
+.owner-claim-facts dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.25rem 0.75rem;
+  margin: 0.5rem 0 0;
+}
+.owner-frozen-request dd,
+.owner-claim-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.owner-tablet-reference {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+.owner-resolution-dialog {
+  width: min(100% - 2rem, 34rem);
+  padding: 1.25rem;
+  border: 1px solid var(--avyl-border);
+  border-radius: 0.8rem;
+}
+.owner-resolution-dialog fieldset {
+  display: grid;
+  gap: 0.4rem;
+  border: 0;
+  padding: 0;
+}
+.owner-resolution-dialog textarea {
+  width: 100%;
+  min-height: 4.5rem;
+}
+.owner-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.6rem;
+}
+@media (max-width: 640px) {
+  /* Phone: one card per effect row (design §7.2). */
+  .owner-resolution-effects thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .owner-resolution-effects tr,
+  .owner-resolution-effects th,
+  .owner-resolution-effects td {
+    display: block;
+  }
+  .owner-resolution-effects tr {
+    padding: 0.5rem 0;
+    border-top: 1px solid var(--avyl-border);
+  }
+  .owner-resolution-effects th,
+  .owner-resolution-effects td {
+    border: 0;
+    padding: 0.15rem 0;
+  }
+  .owner-resolution-effects td::before {
+    content: attr(data-label) ': ';
+    font-weight: 700;
+  }
+}
 .owner-severity-label {
   display: inline-flex;
   align-items: center;
@@ -977,6 +1111,137 @@ a {
 .worker-saved-items span {
   color: var(--worker-muted);
   font-size: 0.85rem;
+}
+/* Sprint 13.4 W-1/W-2 saved-item status (design §6.1, §6.2). */
+.worker-saved-items li:has(> .worker-saved-link) {
+  display: block;
+}
+.worker-saved-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  min-height: 3rem;
+  color: inherit;
+  text-decoration: none;
+}
+.worker-saved-link > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.worker-saved-link > div:nth-child(2) {
+  align-items: flex-end;
+  margin-left: auto;
+  text-align: right;
+}
+.worker-saved-link:focus-visible {
+  outline: 3px solid #2f6f5e;
+  outline-offset: 3px;
+  border-radius: 0.4rem;
+}
+.worker-saved-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.88rem;
+}
+.worker-saved-chip-ok {
+  color: #2f6a4f;
+}
+.worker-saved-chip-pending {
+  color: #4b5d55;
+}
+.worker-saved-chip-attention {
+  color: #7a5a1f;
+}
+.worker-saved-chip-alarm {
+  color: #8a3b12;
+}
+.worker-saved-detail {
+  display: grid;
+  gap: 1rem;
+  max-width: 44rem;
+  margin: 0 auto;
+}
+.worker-saved-detail h1 {
+  margin: 0;
+  color: #173b35;
+  font-size: 1.3rem;
+  overflow-wrap: anywhere;
+}
+.worker-saved-status,
+.worker-saved-local,
+.worker-saved-totals,
+.worker-saved-reference,
+.worker-saved-action,
+.worker-saved-alert {
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--worker-line);
+  border-radius: 0.75rem;
+  background: var(--worker-paper);
+}
+.worker-saved-status p,
+.worker-saved-local p,
+.worker-saved-reference p,
+.worker-saved-action p,
+.worker-saved-alert p {
+  margin: 0.4rem 0 0;
+  line-height: 1.45;
+}
+.worker-saved-modifier {
+  display: inline-block;
+  margin-top: 0.5rem;
+  padding: 0.15rem 0.55rem;
+  border: 1px solid var(--worker-line);
+  border-radius: 999px;
+  font-size: 0.82rem;
+}
+.worker-saved-local {
+  border-style: dashed;
+}
+.worker-saved-local h2 {
+  margin: 0;
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.worker-saved-local ul,
+.worker-saved-totals ul {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.worker-saved-local li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+.worker-saved-totals h2,
+.worker-saved-reference h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+.worker-tablet-reference {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  overflow-wrap: anywhere;
+}
+.worker-saved-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  border-color: #d9b48a;
+  background: #fbf3e8;
+  color: #6b3a10;
+}
+.worker-saved-alert p {
+  margin: 0;
 }
 .worker-status-line {
   display: flex;

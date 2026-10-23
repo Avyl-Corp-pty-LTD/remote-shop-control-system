@@ -1,0 +1,36 @@
+START 2026-10-22T18:54:23Z
+Local Supabase session API checks passed, including ten-way parallel open and revoked access.
+Activity event type counts: {"operation.rejected":2,"session.active":2,"session.open":2,"session.closed":1,"session.closing":1,"stock.threshold_changed":653}
+Activity first-page EXPLAIN on 653 threshold events:
+Limit  (cost=0.28..18.68 rows=101 width=40) (actual time=0.031..0.081 rows=101 loops=1)
+  Buffers: shared hit=6
+  ->  Index Scan using thresholds_owner_activity_idx on product_stock_threshold_history t  (cost=0.28..119.26 rows=653 width=40) (actual time=0.030..0.072 rows=101 loops=1)
+        Index Cond: (shop_id = '288a01e1-7de6-4cd6-a2de-ff71f3c65091'::uuid)
+        Buffers: shared hit=6
+Planning:
+  Buffers: shared hit=150
+Planning Time: 0.342 ms
+Execution Time: 0.127 ms
+Deep-cursor EXPLAIN:
+Limit  (cost=0.28..19.79 rows=101 width=40) (actual time=0.025..0.099 rows=101 loops=1)
+  Buffers: shared hit=7
+  ->  Index Scan using thresholds_owner_activity_idx on product_stock_threshold_history t  (cost=0.28..108.65 rows=561 width=40) (actual time=0.024..0.070 rows=101 loops=1)
+        Index Cond: ((shop_id = '288a01e1-7de6-4cd6-a2de-ff71f3c65091'::uuid) AND (ROW(effective_at, ((('threshold:'::text || (product_id)::text) || ':'::text) || lpad((version)::text, 10, '0'::text))) < ROW('2026-10-16 12:09:19+00'::timestamp with time zone, 'threshold:f21bf292-3460-4012-9732-d41a4d8d59d5:0000000559'::text)))
+        Buffers: shared hit=7
+Planning:
+  Buffers: shared hit=149
+Planning Time: 0.677 ms
+Execution Time: 0.165 ms
+Equal-timestamp cursor EXPLAIN:
+Limit  (cost=0.28..8.31 rows=1 width=40) (actual time=0.037..0.038 rows=1 loops=1)
+  Buffers: shared hit=3
+  ->  Index Scan using thresholds_owner_activity_idx on product_stock_threshold_history t  (cost=0.28..8.31 rows=1 width=40) (actual time=0.036..0.037 rows=1 loops=1)
+        Index Cond: ((shop_id = '288a01e1-7de6-4cd6-a2de-ff71f3c65091'::uuid) AND (ROW(effective_at, ((('threshold:'::text || (product_id)::text) || ':'::text) || lpad((version)::text, 10, '0'::text))) < ROW('2026-10-15 12:00:00+00'::timestamp with time zone, 'threshold:d8e5994f-f2ae-445a-aeeb-000000000002:0000000001'::text)))
+        Buffers: shared hit=3
+Planning:
+  Buffers: shared hit=149
+Planning Time: 0.438 ms
+Execution Time: 0.105 ms
+Owner dashboard API authority: 9 RPCs passed Owner/Worker/revoked/wrong-shop/anon matrix.
+EXIT=0
+POSTGRES_LOG_LINES=     239

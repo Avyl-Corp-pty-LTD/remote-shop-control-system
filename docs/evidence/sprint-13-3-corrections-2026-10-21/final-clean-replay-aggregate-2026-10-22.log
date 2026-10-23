@@ -1,0 +1,1156 @@
+started=2026-10-22T13:14:51Z
+Resetting local database...
+Recreating database...
+Initialising schema...
+Seeding globals from roles.sql...
+Applying migration 20261005000000_enable_pgtap.sql...
+Applying migration 20261005010000_identity_foundation.sql...
+Applying migration 20261005011000_identity_access_helpers.sql...
+Applying migration 20261005012000_identity_rls_policies.sql...
+Applying migration 20261006010000_business_session_foundation.sql...
+Applying migration 20261006011000_business_session_functions.sql...
+Applying migration 20261006012000_business_session_rls_policies.sql...
+Applying migration 20261007010000_catalogue_foundation.sql...
+Applying migration 20261007011000_catalogue_functions.sql...
+Applying migration 20261007012000_catalogue_rls_policies.sql...
+Applying migration 20261008010000_operation_foundation.sql...
+Applying migration 20261008011000_operation_functions.sql...
+Applying migration 20261008012000_operation_rls_policies.sql...
+Applying migration 20261009010000_sales_foundation.sql...
+Applying migration 20261009011000_sales_functions.sql...
+Applying migration 20261009012000_sales_rls_policies.sql...
+Applying migration 20261010000000_inventory_pricing_mode_enum.sql...
+Applying migration 20261010010000_inventory_foundation.sql...
+Applying migration 20261010011000_inventory_functions.sql...
+Applying migration 20261010012000_inventory_rls_policies.sql...
+Applying migration 20261011010000_cash_foundation.sql...
+Applying migration 20261011011000_cash_functions.sql...
+Applying migration 20261011012000_cash_rls_policies.sql...
+Applying migration 20261012010000_customer_foundation.sql...
+Applying migration 20261012011000_customer_functions.sql...
+Applying migration 20261012012000_customer_rls_policies.sql...
+Applying migration 20261012013000_customer_review_corrections.sql...
+Applying migration 20261013010000_credit_foundation.sql...
+Applying migration 20261013011000_credit_functions.sql...
+Applying migration 20261013012000_credit_rls_policies.sql...
+Applying migration 20261013013000_credit_legacy_date_and_policy_race.sql...
+Applying migration 20261013014000_credit_legacy_replay_and_iso_dates.sql...
+Applying migration 20261014010000_sale_create_v3_credit_obligations.sql...
+Applying migration 20261014011000_sprint_9_review_corrections.sql...
+Applying migration 20261015010000_credit_repayments_fifo.sql...
+Applying migration 20261016010000_overdue_ban_engine.sql...
+Applying migration 20261017010000_credit_state_core.sql...
+Applying migration 20261017011000_credit_read_rpcs.sql...
+Applying migration 20261017012000_credit_bigint_max_classification.sql...
+Applying migration 20261018010000_credit_privilege_and_clock_hardening.sql...
+Applying migration 20261018011000_create_sale_single_credit_clock.sql...
+Applying migration 20261018012000_repayment_terminal_boolean_hardening.sql...
+Applying migration 20261019010000_offline_eligibility_and_revoked_ingestion.sql...
+Applying migration 20261020010000_offline_revoked_waiting_conversion.sql...
+Applying migration 20261021010000_worker_sync_snapshot.sql...
+Applying migration 20261022010000_membership_scoped_device_enrollment.sql...
+Applying migration 20261023010000_authorize_revoked_local_recovery.sql...
+Applying migration 20261023020000_row_scoped_revoked_membership_provenance.sql...
+Applying migration 20261024010000_sprint_11_worker_authority_and_identity_privacy.sql...
+Applying migration 20261025010000_sprint_11_credit_recovery_remediation.sql...
+Applying migration 20261026010000_sprint_11_credit_operation_reservation.sql...
+Applying migration 20261027010000_sprint_11_3_worker_expense.sql...
+Applying migration 20261028010000_sprint_11_4_inventory_initialization_receipt_safety.sql...
+Applying migration 20261028011000_sprint_11_4_emergency_purchase_v2.sql...
+Applying migration 20261028012000_sprint_11_4_emergency_v1_cutover.sql...
+Applying migration 20261028013000_sprint_11_4_threshold_readers_snapshot_v2.sql...
+Applying migration 20261028014000_sprint_11_4_worker_raw_read_privacy.sql...
+Applying migration 20261028015000_sprint_11_4_emergency_version_gate_hardening.sql...
+Applying migration 20261028016000_sprint_11_4b_stock_count_foundation.sql...
+Applying migration 20261028017000_sprint_11_4b_session_order_and_visibility.sql...
+Applying migration 20261028018000_sprint_11_4b_worker_visibility_readers.sql...
+Applying migration 20261028019000_sprint_11_4b_count_submit.sql...
+Applying migration 20261028020000_sprint_11_4b_catalogue_scope_freeze.sql...
+Applying migration 20261028021000_sprint_11_4b_reconciliation_and_reveal.sql...
+Applying migration 20261028022000_sprint_11_4b_owner_reconciliation_reader.sql...
+Applying migration 20261028023000_sprint_11_4b_closed_visibility_and_result_context.sql...
+Applying migration 20261028024000_sprint_11_4b_decision_line_uniqueness.sql...
+Applying migration 20261028025000_sprint_11_4b_visibility_invalidation.sql...
+Applying migration 20261028026000_sprint_11_4b_adjustment_source_identity.sql...
+Applying migration 20261028027000_sprint_11_4b_shop_wide_blind_reconciliation_freeze.sql...
+Applying migration 20261028028000_sprint_11_4b_local_count_sync_provenance.sql...
+Applying migration 20261028029000_sprint_11_4b_decision_line_count_identity.sql...
+Applying migration 20261028030000_sprint_11_4b_review_corrections.sql...
+Applying migration 20261028031000_sprint_11_5a_activation_choke_and_classification.sql...
+Applying migration 20261028032000_sprint_11_5b_count_and_close_foundation.sql...
+Applying migration 20261028033000_sprint_11_5c_visibility_and_custody_hardening.sql...
+Applying migration 20261028034000_sprint_11_5d_close_activation_capabilities.sql...
+Applying migration 20261028035000_sprint_11_5d_count_close_and_exception_operations.sql...
+Applying migration 20261028036000_sprint_11_5_independent_review_corrections.sql...
+Applying migration 20261029010000_sprint_12_owner_control_foundation.sql...
+Applying migration 20261030010000_sprint_12_owner_read_models.sql...
+Applying migration 20261031010000_sprint_12_excess_report_identity.sql...
+Applying migration 20261101010000_sprint_12_3_controls_hardening.sql...
+Applying migration 20261102010000_sprint_13_0a_inventory_ledger_watermark.sql...
+Applying migration 20261102020000_sprint_13_0b_sale_amendment_foundation.sql...
+Applying migration 20261102030000_pre_13_cash_float_anchor_basis.sql...
+Applying migration 20261102040000_sprint_13_0c_sale_correction_command.sql...
+Applying migration 20261102050000_sprint_13_1_evidence_foundation.sql...
+Applying migration 20261102060000_sprint_13_2a_credit_helper_refactor.sql...
+Applying migration 20261102070000_sprint_13_2b_refund_lifecycle.sql...
+Applying migration 20261102080000_sprint_13_2b_freeze_finalization_child_set.sql...
+Applying migration 20261102090000_sprint_13_2b_review_corrections.sql...
+Applying migration 20261102091000_sprint_13_2b_expiry_reservation_recovery.sql...
+Applying migration 20261102092000_sprint_13_2b_expiry_replacement_transition.sql...
+Applying migration 20261102093000_sprint_13_2b_zero_leg_overlap_rejection.sql...
+Applying migration 20261102094000_sprint_13_2b_amendment_guard_capability_repin.sql...
+Applying migration 20261102095000_sprint_13_2b_second_review_corrections.sql...
+Applying migration 20261102096000_sprint_13_2b_finalize_overlap_rejection.sql...
+Applying migration 20261102100000_sprint_13_3a_refund_effect_risk.sql...
+Applying migration 20261102110000_sprint_13_3b_resolution_schema.sql...
+Applying migration 20261102120000_sprint_13_3c_resolution_commands.sql...
+Applying migration 20261102130000_sprint_13_3d_local_recovery_claims.sql...
+Applying migration 20261102140000_sprint_13_3e_attention_and_observation.sql...
+Applying migration 20261102150000_sprint_13_3f_evidence_kind_versions.sql...
+Applying migration 20261102160000_sprint_13_3g_capabilities.sql...
+Applying migration 20261102170000_sprint_13_3h_activation_reconciliation.sql...
+Applying migration 20261102180000_sprint_13_3i_final_review_corrections.sql...
+Applying migration 20261102190000_sprint_13_3j_rc4_retry_signal.sql...
+Applying migration 20261102200000_sprint_13_3k_registry_timeout_gate.sql...
+Applying migration 20261102210000_sprint_13_3l_capability_replay_alignment.sql...
+Applying migration 20261102220000_sprint_13_3m_capability_body_parity.sql...
+Seeding data from supabase/seed.sql...
+Restarting containers...
+supabase_storage_rcss-sprint133-replay-20261021 container logs:
+{"level":30,"time":1792606789830,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792606790346,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792606792872,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792606792872,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.10:5000"}
+{"level":30,"time":1792606792873,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792607250710,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792607250771,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792607250809,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792607250822,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792607250878,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792607250881,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792607254349,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792607254455,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792607255578,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792607255579,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792607255579,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792608320428,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792608320446,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792608320492,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792608320504,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792608320603,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792608320612,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792608324626,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792608324772,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792608325750,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792608325751,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792608325751,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792608565304,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792608565331,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792608565381,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792608565390,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792608565416,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792608565428,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792608568886,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792608569019,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792608570324,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792608570325,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792608570325,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792608623112,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792608623126,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792608623164,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792608623174,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792608623195,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792608623198,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792608626860,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792608627101,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792608628046,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792608628046,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792608628046,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792609384543,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792609384555,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792609384578,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792609384585,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792609384605,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792609384607,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792609390246,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792609390502,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792609392465,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792609392465,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792609392466,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792609724323,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792609724384,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792609724444,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792609724481,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792609724532,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792609724546,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792609728799,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792609728945,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792609729978,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792609729978,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792609729978,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792609915028,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792609915077,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792609915142,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792609915151,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792609915222,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792609915233,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792609920470,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792609920591,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792609922063,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792609922063,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792609922063,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792610075771,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792610075818,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792610075853,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792610075868,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792610075896,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792610075902,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792610081031,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792610081183,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792610082263,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792610082263,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792610082263,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792610534855,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792610534897,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792610534927,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792610534932,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792610534961,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792610534964,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792610537563,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792610537690,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792610538371,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792610538371,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792610538371,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792610877747,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792610877824,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792610877927,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792610877951,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792610877992,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792610878031,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792610883431,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792610883625,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792610885078,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792610885078,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792610885079,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792611304355,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792611304417,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792611304505,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792611304522,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792611304579,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792611304593,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792611308516,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792611308655,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792611309648,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792611309648,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792611309649,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792611459286,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792611459312,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792611459364,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792611459384,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792611459454,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792611459472,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792611466000,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792611466195,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792611467235,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792611467235,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792611467235,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792611579379,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792611579429,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792611579475,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792611579481,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792611579508,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792611579524,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792611584673,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792611584882,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792611585732,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792611585732,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792611585732,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792611702081,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792611702113,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792611702232,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792611702271,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792611702310,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792611702332,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792611710380,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792611710544,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792611712411,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792611712411,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792611712412,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792611911883,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792611911939,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792611912082,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792611912111,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792611912198,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792611912202,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792611919099,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792611919298,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792611920701,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792611920701,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792611920701,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792611988110,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792611988237,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792611988357,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792611988421,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792611988466,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792611988480,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792611993205,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792611993353,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792611994182,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792611994182,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792611994182,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792612814062,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792612814137,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792612814194,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792612814236,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792612814286,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792612814299,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792612820143,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792612820284,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792612821691,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792612821691,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792612821692,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792612978040,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792612978114,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792612978251,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792612978280,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792612978328,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792612978342,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792612984342,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792612984508,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792612986150,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792612986151,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792612986151,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792613248764,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792613248929,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792613249042,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792613249048,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792613249097,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792613249178,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792613255134,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792613255370,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792613256440,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792613256440,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792613256440,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792613346417,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792613346475,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792613346535,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792613346539,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792613346598,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792613346603,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792613354392,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792613354546,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792613355703,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792613355703,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792613355703,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792613826291,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792613826437,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792613826554,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792613826563,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792613826634,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792613826639,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792613831806,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792613832004,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792613833401,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792613833401,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792613833401,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792614042998,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792614043042,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792614043164,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792614043175,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792614043234,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792614043241,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792614051096,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792614051470,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792614052777,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792614052777,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792614052778,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792614300060,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792614300100,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792614300127,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792614300137,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792614300157,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792614300160,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792614305252,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792614305412,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792614306392,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792614306392,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792614306392,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792614411592,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792614411730,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792614411763,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792614411770,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792614411798,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792614411805,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792614415414,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792614415669,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792614416954,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792614416954,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792614416954,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792614605573,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792614605611,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792614605650,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792614605676,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792614605718,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792614605722,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792614609732,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792614609915,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792614610896,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792614610896,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792614610896,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792614715800,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792614715922,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792614715998,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792614716031,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792614716126,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792614716134,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792614721765,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792614722098,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792614723421,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792614723422,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792614723422,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792617982272,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792617982342,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792617982425,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792617982433,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792617982474,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792617982486,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792617988843,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792617988981,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792617989968,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792617989968,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792617989968,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792618115125,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792618115240,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792618115370,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792618115395,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792618115477,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792618115481,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792618122960,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792618123107,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792618124134,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792618124134,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792618124134,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792618208958,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792618208990,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792618209020,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792618209026,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792618209041,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792618209045,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792618214813,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792618215040,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792618216779,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792618216780,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792618216780,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792618820979,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792618820990,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792618821005,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792618821011,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792618821028,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792618821031,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792618824111,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792618824483,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792618825720,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792618825720,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792618825720,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792619029894,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792619029908,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792619029935,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792619029941,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792619029961,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792619029969,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792619033515,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792619033682,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792619035124,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792619035124,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792619035125,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792619335789,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792619335814,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792619335848,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792619335863,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792619335887,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792619335892,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792619338961,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792619339374,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792619340490,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792619340490,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792619340491,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792619508797,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792619508816,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792619508853,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792619508861,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792619508884,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792619508886,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792619512714,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792619513088,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792619515178,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792619515178,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792619515178,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792619601290,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792619601337,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792619601381,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792619601395,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792619601427,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792619601432,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792619608828,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792619609086,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792619612026,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792619612027,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792619612028,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792619731355,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792619731373,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792619731395,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792619731402,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792619731437,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792619731442,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792619736478,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792619736705,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792619739450,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792619739451,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792619739451,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792657047266,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792657047391,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792657047538,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792657047565,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792657047847,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792657047886,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792657055251,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792657055430,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792657056690,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792657056691,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792657056691,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792657203620,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792657203885,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792657204237,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792657204354,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792657204545,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792657204603,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792657215711,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792657217692,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792657224933,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792657224934,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792657224935,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792657598868,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792657598920,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792657599033,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792657599049,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792657599089,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792657599094,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792657606634,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792657606874,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792657608409,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792657608409,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792657608410,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792657806992,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792657807061,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792657807270,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792657807293,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792657807389,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792657807391,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792657813169,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792657813342,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792657814279,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792657814279,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792657814279,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792658010220,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792658010301,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792658010409,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792658010423,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792658010502,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792658010505,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792658016800,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792658016956,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792658018875,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792658018875,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792658018877,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792658338648,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792658338766,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792658338861,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792658338895,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792658338957,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792658338966,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792658346110,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792658346586,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792658348223,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792658348223,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792658348224,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792658476517,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792658476618,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792658476676,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792658476692,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792658476723,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792658476726,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792658482580,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792658482742,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792658484122,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792658484122,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792658484124,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792658762745,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792658762843,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792658762922,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792658762938,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792658762988,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792658762998,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792658768607,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792658768734,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792658770597,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792658770597,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792658770598,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792658876067,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792658876095,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792658876137,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792658876151,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792658876178,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792658876195,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792658881971,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792658882242,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792658883525,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792658883525,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792658883525,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792659017205,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792659017293,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792659017809,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792659017889,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792659018031,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792659018150,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792659029814,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792659030224,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792659033483,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792659033484,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792659033484,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792662281815,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792662282061,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792662282216,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792662282242,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792662282274,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792662282283,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792662289758,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792662290157,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792662293512,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792662293513,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792662293514,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792662492771,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792662492869,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792662492945,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792662492961,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792662493112,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792662493124,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792662501621,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792662501959,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792662503304,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792662503304,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792662503305,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792662898235,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792662898332,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792662898442,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792662898458,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792662898548,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792662898573,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792662904788,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792662905033,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792662906140,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792662906140,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792662906140,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792663019413,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792663019456,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792663019512,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792663019535,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792663019560,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792663019572,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792663024515,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792663025160,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792663026717,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792663026717,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792663026717,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792663063076,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792663063130,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792663063183,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792663063190,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792663063221,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792663063234,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792663069530,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792663069920,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792663071117,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792663071118,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792663071118,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792663114733,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792663114791,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792663114828,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792663114837,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792663114884,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792663114895,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792663117772,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792663117936,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792663118850,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792663118851,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792663118851,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792663155687,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792663155711,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792663155747,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792663155755,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792663155773,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792663155780,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792663159722,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792663159829,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792663160785,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792663160785,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792663160785,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792663199518,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792663199552,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792663199585,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792663199594,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792663199643,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792663199664,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792663206299,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792663206495,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792663208279,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792663208279,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792663208280,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792663245012,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792663245084,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792663245110,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792663245132,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792663245158,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792663245162,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792663250668,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792663250839,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792663252280,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792663252280,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792663252281,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792663298210,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792663298277,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792663298314,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792663298333,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792663298371,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792663298381,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792663307616,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792663307828,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792663308779,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792663308779,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792663308779,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792663340256,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792663340280,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792663340308,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792663340311,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792663340328,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792663340332,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792663344574,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792663344708,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792663345564,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792663345564,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792663345565,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792663380883,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792663380912,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792663380962,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792663380977,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792663381007,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792663381025,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792663385924,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792663386055,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792663386799,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792663386799,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792663386799,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792663425414,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792663425465,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792663425498,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792663425508,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792663425541,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792663425544,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792663430203,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792663430450,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792663433103,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792663433104,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792663433105,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792663473432,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792663473460,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792663473494,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792663473510,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792663473539,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792663473544,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792663479149,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792663479390,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792663480319,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792663480319,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792663480319,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792663524527,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792663524567,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792663524605,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792663524616,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792663524646,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792663524656,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792663531560,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792663531839,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792663533431,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792663533431,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792663533431,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792663576143,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792663576208,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792663576255,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792663576267,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792663576319,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792663576328,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792663581983,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792663582468,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792663583961,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792663583961,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792663583961,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792663633191,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792663633275,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792663633358,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792663633372,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792663633432,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792663633443,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792663640122,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792663640429,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792663641490,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792663641490,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792663641491,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792663709675,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792663709815,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792663709905,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792663709953,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792663710074,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792663710086,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792663717071,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792663717224,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792663718223,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792663718223,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792663718224,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792663826007,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792663826137,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792663826259,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792663826269,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792663826325,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792663826351,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792663836212,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792663836495,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792663839699,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792663839699,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792663839701,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792663945962,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792663946039,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792663946098,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792663946151,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792663946181,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792663946192,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792663952461,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792663952621,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792663953588,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792663953589,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792663953589,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792664156081,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792664156128,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792664156198,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792664156209,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792664156257,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792664156259,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792664160239,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792664160401,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792664161271,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792664161271,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792664161272,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792664438783,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792664438851,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792664438941,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792664438950,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792664438976,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792664438986,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792664444361,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792664444517,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792664445544,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792664445544,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792664445544,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792664601947,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792664602057,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792664602150,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792664602173,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792664602233,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792664602237,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792664610110,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792664610310,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792664611873,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792664611873,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792664611874,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792664814935,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792664815029,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792664815143,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792664815165,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792664815281,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792664815285,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792664820697,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792664820894,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792664822194,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792664822194,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792664822195,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792664913544,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792664913587,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792664913680,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792664913688,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792664913738,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792664913741,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792664920019,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792664920176,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792664921193,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792664921193,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792664921193,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792665196552,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792665196656,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792665196826,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792665196833,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792665196871,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792665196879,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792665209111,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792665209539,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792665212365,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792665212366,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792665212367,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792665349427,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792665349556,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792665349724,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792665349736,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792665349784,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792665349793,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792665357074,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792665357297,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792665360072,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792665360073,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792665360074,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792665454825,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792665454899,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792665455084,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792665455107,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792665455167,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792665455189,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792665465014,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792665465243,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792665467284,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792665467284,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792665467284,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792665664215,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792665664392,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792665664471,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792665664504,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792665664563,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792665664567,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792665674913,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792665675216,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792665679108,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792665679109,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792665679110,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792665931286,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792665931317,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792665931346,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792665931400,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792665931423,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792665931432,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792665939582,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792665940184,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792665942198,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792665942198,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792665942198,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792665984812,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792665984857,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792665984913,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792665984925,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792665984948,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792665984960,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792665992374,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792665992546,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792665994167,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792665994167,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792665994168,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792666044134,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792666044207,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792666044271,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792666044278,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792666044343,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792666044350,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792666050827,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792666051181,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792666053014,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792666053014,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792666053015,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792666105626,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792666105731,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792666105826,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792666105852,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792666105916,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792666105920,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792666114518,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792666114739,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792666116566,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792666116566,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792666116566,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792666165084,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792666165118,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792666165152,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792666165168,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792666165189,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792666165193,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792666172630,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792666173011,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792666174650,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792666174650,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792666174651,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792666223988,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792666224028,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792666224056,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792666224079,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792666224114,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792666224122,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792666233029,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792666233253,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792666234837,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792666234837,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792666234838,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792666280029,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792666280070,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792666280117,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792666280131,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792666280181,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792666280206,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792666287395,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792666287614,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792666289973,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792666289974,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792666289975,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792666334669,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792666334724,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792666334790,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792666334800,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792666334823,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792666334839,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792666343246,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792666343848,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792666346749,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792666346749,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792666346749,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792666396455,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792666396563,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792666396654,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792666396738,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792666396806,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792666396820,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792666406072,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792666406331,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792666407573,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792666407573,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792666407573,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792666453223,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792666453263,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792666453293,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792666453316,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792666453348,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792666453353,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792666463231,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792666463564,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792666465647,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792666465647,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792666465648,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792666527428,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792666527474,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792666527582,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792666527601,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792666527646,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792666527673,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792666539163,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792666539816,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792666541606,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792666541607,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792666541607,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792666603908,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792666603946,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792666603990,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792666604050,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792666604140,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792666604159,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792666614555,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792666614950,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792666617469,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792666617469,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792666617470,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792666681045,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792666681091,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792666681131,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792666681153,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792666681217,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792666681228,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792666691544,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792666691753,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792666693483,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792666693485,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792666693486,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792666756830,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792666756979,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792666757135,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792666757170,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792666757270,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792666757297,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792666767121,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792666767440,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792666770114,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792666770115,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792666770115,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792666891222,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792666891474,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792666891789,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792666891870,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792666892194,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792666892272,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792666909821,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792666910077,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792666912772,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792666912772,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792666912773,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792669867219,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792669867254,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792669867305,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792669867321,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792669867408,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792669867415,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792669874520,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792669874825,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792669876946,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792669876947,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792669876947,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792670017440,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792670017498,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792670017548,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792670017574,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792670017651,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792670017655,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792670025525,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792670025688,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792670026948,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792670026948,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792670026948,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792672580925,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792672581057,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792672581200,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792672581218,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792672581250,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792672581293,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792672594586,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792672595316,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792672598972,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792672598973,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792672598975,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792673499086,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792673499271,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792673499413,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792673499419,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792673499468,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792673499480,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"level":30,"time":1792673513312,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+{"level":30,"time":1792673513555,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+{"level":30,"time":1792673517309,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+{"level":30,"time":1792673517309,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.20.0.6:5000"}
+{"level":30,"time":1792673517310,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+{"level":30,"time":1792675221902,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+{"level":30,"time":1792675222059,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+{"level":30,"time":1792675222519,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+{"level":30,"time":1792675222974,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+{"level":30,"time":1792675223498,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+{"level":30,"time":1792675223768,"pid":1,"hostname":"45b4f0764cf2","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+{"_tag":"Error","error":{"code":"LegacyHealthCheckTimeoutError","message":"supabase_storage_rcss-sprint133-replay-20261021: container is not ready: unhealthy"}}
+finished=2026-10-22T13:21:49Z
+command_exit=1

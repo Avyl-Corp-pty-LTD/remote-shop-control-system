@@ -4,6 +4,7 @@ import { loadWorkerOperationalProjection } from '../../offline/projection-coordi
 import { listPreparedExpenseAttempts } from '../../data/local/expense-attempts';
 import { authContextSchema, liveAuthIdentityMatches } from '../../data/local/auth-context';
 import { accountBindingSchema } from '../../data/local/account-binding';
+import { readOwnWorkerSavedItemStatuses, type WorkerSavedItemStatus } from './saved-item-data';
 import {
   saleCreatePayloadV1Schema,
   saleCreatePayloadV2Schema,
@@ -41,7 +42,7 @@ function savedItemState(
   return 'Saved. Checking with the server.';
 }
 
-function savedItemTotal(row: {
+export function savedItemTotal(row: {
   operationType: string;
   payloadVersion: number;
   payload: unknown;
@@ -147,6 +148,8 @@ export interface WorkerHomeData {
   };
   readonly work: SignOutWorkInspection;
   readonly savedItems: readonly WorkerSavedItem[];
+  /** Settlement-backed saved-item rows (design §6.1); empty without an actor. */
+  readonly savedItemStatuses: readonly WorkerSavedItemStatus[];
 }
 
 /** Reads only the active shop's canonical catalogue/projection and the current actor's safe work summary. */
@@ -156,14 +159,21 @@ export async function readWorkerHomeData(
   inspectSignOutWork: () => Promise<SignOutWorkInspection>,
   actorId?: string,
 ): Promise<WorkerHomeData> {
-  const [projectionResult, catalogueResult, workResult, draftsResult, savedItemsResult] =
-    await Promise.allSettled([
-      loadWorkerOperationalProjection(db, shopId),
-      db.catalogueProducts.where('shopId').equals(shopId).toArray(),
-      inspectSignOutWork(),
-      actorId ? listPreparedExpenseAttempts(db, shopId, actorId) : Promise.resolve([]),
-      actorId ? readOwnWorkerSavedItems(db, shopId, actorId) : Promise.resolve([]),
-    ]);
+  const [
+    projectionResult,
+    catalogueResult,
+    workResult,
+    draftsResult,
+    savedItemsResult,
+    statusesResult,
+  ] = await Promise.allSettled([
+    loadWorkerOperationalProjection(db, shopId),
+    db.catalogueProducts.where('shopId').equals(shopId).toArray(),
+    inspectSignOutWork(),
+    actorId ? listPreparedExpenseAttempts(db, shopId, actorId) : Promise.resolve([]),
+    actorId ? readOwnWorkerSavedItems(db, shopId, actorId) : Promise.resolve([]),
+    actorId ? readOwnWorkerSavedItemStatuses(db, shopId, actorId) : Promise.resolve([]),
+  ]);
   const projection = projectionResult.status === 'fulfilled' ? projectionResult.value : null;
   const catalogue = catalogueResult.status === 'fulfilled' ? catalogueResult.value : null;
   const work =
@@ -204,5 +214,6 @@ export async function readWorkerHomeData(
     },
     work,
     savedItems: savedItemsResult.status === 'fulfilled' ? savedItemsResult.value : [],
+    savedItemStatuses: statusesResult.status === 'fulfilled' ? statusesResult.value : [],
   };
 }
