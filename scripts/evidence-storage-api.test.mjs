@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash, createHmac } from 'node:crypto';
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { deflateSync } from 'node:zlib';
@@ -58,9 +58,10 @@ function crc32(bytes) {
 }
 
 function localS3Runtime() {
-  const config = readFileSync(join(root, 'supabase/config.toml'), 'utf8');
-  const projectId = config.match(/^project_id\s*=\s*"([^"]+)"/mu)?.[1];
-  assert.ok(projectId, 'local Supabase config identifies its project');
+  // The live-verified disposable identity names the Storage container. The repository
+  // config.toml names the developer stack and must not select a container to inspect.
+  const projectId = env.PROJECT_ID;
+  assert.ok(projectId, 'verified disposable Supabase project ID is available for Storage');
   const inspected = spawnSync(
     'docker',
     ['inspect', '--format', '{{json .Config.Env}}', `supabase_storage_${projectId}`],
