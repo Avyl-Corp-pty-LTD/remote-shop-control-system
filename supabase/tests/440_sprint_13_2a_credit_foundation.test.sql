@@ -150,7 +150,7 @@ select is((select count(*)::integer from private.credit_catalog_consumer_signatu
 insert into private.credit_consumer_registry values('public.get_credit_repayment_detail(uuid,uuid)','repayment_history');
 update private.credit_consumer_registry set classification='history_integrity'
  where consumer_signature='private.credit_obligation_ledger(uuid,uuid)';
-select is((select count(*)::integer from private.credit_consumer_registry),50,
+select is((select count(*)::integer from private.credit_consumer_registry),56,
  'registry mutation preserves the current catalog set size');
 select throws_ok($$select private.assert_sprint13_2a_capabilities()$$,'P0001',
  'sprint13_2a_capabilities_incomplete','capability assertion rejects a required consumer misclassification');

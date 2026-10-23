@@ -22,8 +22,10 @@ import {
 // container so the unchanged guard (labels, workdir, ports, project, marker,
 // live identity) validates every later command.
 const action = process.argv[2];
-if (!['provision', 'adopt-identity'].includes(action))
-  throw new Error('Usage: node scripts/ci-disposable-supabase.mjs <provision|adopt-identity>');
+if (!['provision', 'adopt-identity', 'platform-baseline'].includes(action))
+  throw new Error(
+    'Usage: node scripts/ci-disposable-supabase.mjs <provision|adopt-identity|platform-baseline>',
+  );
 if (process.env.GITHUB_ACTIONS !== 'true' || process.env.CI !== 'true')
   throw new Error('Refusing: this bridge only runs on an ephemeral GitHub Actions runner.');
 
@@ -74,6 +76,53 @@ if (action === 'provision') {
   config = setInSection(config, 'analytics', 'port', PORTS.analytics);
   writeFileSync(configPath, config.slice(1));
   console.log(`Provisioned ${APPROVED_DISPOSABLE.workdir} for ${APPROVED_DISPOSABLE.projectId}.`);
+} else if (action === 'platform-baseline') {
+  // The finite role timeouts and pg_net shape are platform configuration that the
+  // migrations deliberately do not own. Apply the reviewed baseline only after the
+  // guard has verified the pinned stack against the adopted live identity.
+  const identity = disposableIdentityFor(process.env.RCSS_TEST_DB_SYSTEM_IDENTIFIER);
+  const status = execFileSync(
+    'pnpm',
+    ['exec', 'supabase', '--workdir', APPROVED_DISPOSABLE.workdir, 'status', '-o', 'env'],
+    { encoding: 'utf8' },
+  );
+  const values = Object.fromEntries(
+    status.split(/\r?\n/u).flatMap((line) => {
+      const match = line.match(/^([A-Z0-9_]+)=(.*)$/u);
+      return match ? [[match[1], match[2].replace(/^['"]|['"]$/gu, '')]] : [];
+    }),
+  );
+  requireDisposableSupabase({
+    workdir: APPROVED_DISPOSABLE.workdir,
+    projectId: APPROVED_DISPOSABLE.projectId,
+    disposableMarker: identity.marker,
+    apiUrl: values.API_URL,
+    dbUrl: values.DB_URL,
+    expectedSystemIdentifier: identity.systemIdentifier,
+    expectedApiPort: PORTS.api,
+    expectedDbPort: PORTS.db,
+  });
+  execFileSync(
+    'docker',
+    [
+      'exec',
+      '-i',
+      APPROVED_DISPOSABLE.dbContainer,
+      'psql',
+      '-U',
+      'postgres',
+      '-d',
+      'postgres',
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-q',
+    ],
+    {
+      input: readFileSync('supabase/local/sprint-13-3-platform-baseline.sql'),
+      stdio: ['pipe', 'inherit', 'inherit'],
+    },
+  );
+  console.log('Applied the reviewed platform baseline to the verified pinned CI stack.');
 } else {
   // Read the identifier from the pinned container only, then let the normal guard
   // verify project/workdir labels, published ports and the live identifier.

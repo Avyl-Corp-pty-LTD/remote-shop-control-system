@@ -33,6 +33,7 @@ jobs:
       - run: node scripts/ci-disposable-supabase.mjs adopt-identity
       - run: pnpm supabase:reset
       - run: node scripts/ci-disposable-supabase.mjs adopt-identity
+      - run: node scripts/ci-disposable-supabase.mjs platform-baseline
       - run: pnpm test:conservation
       - run: pnpm supabase:test
       - name: Run every dedicated integration suite (single source of truth)
