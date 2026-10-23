@@ -68,7 +68,7 @@ if (action === 'provision') {
   config = setInSection(config, 'db', 'shadow_port', PORTS.shadow);
   config = setInSection(config, 'db.pooler', 'port', PORTS.pooler);
   config = setInSection(config, 'studio', 'port', PORTS.studio);
-  config = setInSection(config, 'inbucket', 'port', PORTS.inbucket);
+  config = setInSection(config, 'local_smtp', 'port', PORTS.inbucket);
   config = setInSection(config, 'edge_runtime', 'inspector_port', PORTS.inspector);
   config = setInSection(config, 'analytics', 'enabled', 'false');
   config = setInSection(config, 'analytics', 'port', PORTS.analytics);
