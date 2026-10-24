@@ -48,4 +48,4 @@ jobs:
       - name: Check generated app types without local test fixtures
         run: pnpm supabase:types:check
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm exec playwright test
+      - run: node scripts/with-disposable-supabase.mjs pnpm exec playwright test
