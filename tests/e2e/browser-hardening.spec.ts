@@ -812,10 +812,13 @@ test('production reload and durable lane recovery complete after a claimed opera
   await page.reload();
   await page.waitForFunction(() => Boolean((window as Window & { __avylE2E?: unknown }).__avylE2E));
   await bridgeCall(page, 'ready');
-  expect(await bridgeCall<unknown>(page, 'readAuthContext')).toMatchObject({
-    kind: 'valid',
-    context: { userId: null, status: 'signed_out', logoutIntent: 'none' },
-  });
+  // The reloaded app clears the revoked session asynchronously; wait for that to settle.
+  await expect
+    .poll(() => bridgeCall<unknown>(page, 'readAuthContext'))
+    .toMatchObject({
+      kind: 'valid',
+      context: { userId: null, status: 'signed_out', logoutIntent: 'none' },
+    });
   await bridgeCall(page, 'requestStartup');
   await expect
     .poll(() => bridgeCall<{ state: string }>(page, 'readStartupState'))
