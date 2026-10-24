@@ -493,10 +493,11 @@ test('real Owner sees and closes the exact changing exception set without fabric
   expect(stockResult.code).toBe('stock_count_recorded');
   await page.evaluate(() => window.dispatchEvent(new Event('avyl:projection-changed')));
   await navigateInApp(page, '/owner/stock');
+  // Let the Stock page actually render before returning: two back-to-back history pushes can be
+  // batched into one render, in which case Home never remounts and keeps its earlier prerequisite read.
+  await expect(page.getByRole('heading', { name: 'Stock', exact: true, level: 1 })).toBeVisible();
   await navigateInApp(page, '/owner');
-  // Owner freshness is Realtime-driven; use the supported manual Refresh so the check does not
-  // depend on signal delivery timing.
-  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Shop overview' })).toBeVisible();
   await expect(page.getByText('Missing: cash count', { exact: true })).toBeVisible();
   await expect(acknowledgement).not.toBeChecked();
   await expect(close).toBeDisabled();
