@@ -9,9 +9,23 @@ import {
 } from './database-types-guard.mjs';
 
 const target = resolve('apps/web/src/data/remote/database.types.ts');
+// Under the disposable guard the verified workdir selects the stack to introspect.
+const workdirArgs = process.env.RCSS_TEST_WORKDIR
+  ? ['--workdir', process.env.RCSS_TEST_WORKDIR]
+  : [];
 const generatedRaw = execFileSync(
   'pnpm',
-  ['exec', 'supabase', 'gen', 'types', 'typescript', '--local', '--schema', 'public'],
+  [
+    'exec',
+    'supabase',
+    ...workdirArgs,
+    'gen',
+    'types',
+    'typescript',
+    '--local',
+    '--schema',
+    'public',
+  ],
   { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] },
 );
 // Fail closed if local API test fixtures have added public RPCs to the schema.

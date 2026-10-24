@@ -65,7 +65,7 @@
     "supabase:test:owner-refund-contract-drift": "node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs owner-refund-contract-drift",
     "supabase:test:resolution-client-stack": "node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs resolution-client-stack",
     "supabase:types": "node scripts/database-types.mjs --write",
-    "supabase:types:check": "node scripts/database-types.mjs",
+    "supabase:types:check": "node scripts/with-disposable-supabase.mjs node scripts/database-types.mjs",
     "supabase:test:expense-policy-parity": "node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs expense-policy-parity",
     "supabase:test:worker-expense-api": "node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs worker-expense-api",
     "supabase:test:migration-stop-paths": "node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs migration-stop-paths",
