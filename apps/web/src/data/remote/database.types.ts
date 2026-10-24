@@ -5859,35 +5859,30 @@ export type Database = {
           isSetofReturn: false
         }
       }
-      owner_activity_page: {
-        Args: { p_cursor?: Json; p_limit?: number; p_shop_id: string }
-        Returns: Json
-      }
       owner_activity_feed_v2: {
         Args: {
-          p_cursor?: Json | null
-          p_event_class?: string | null
-          p_from?: string | null
+          p_cursor?: Json
+          p_event_class?: string
+          p_from?: string
           p_limit?: number
-          p_session_id?: string | null
+          p_session_id?: string
           p_shop_id: string
-          p_to?: string | null
+          p_to?: string
         }
         Returns: Json
       }
-      owner_local_recovery_claims_page: {
+      owner_activity_page: {
         Args: { p_cursor?: Json; p_limit?: number; p_shop_id: string }
-        Returns: Json
-      }
-      owner_resolution_subject: {
-        Args: { p_shop_id: string; p_subject_id: string; p_subject_kind: string }
         Returns: Json
       }
       owner_attention_page: {
         Args: { p_cursor?: Json; p_limit?: number; p_shop_id: string }
         Returns: Json
       }
-      owner_attention_quality_totals: { Args: { p_shop_id: string }; Returns: Json }
+      owner_attention_quality_totals: {
+        Args: { p_shop_id: string }
+        Returns: Json
+      }
       owner_cash_summary: { Args: { p_shop_id: string }; Returns: Json }
       owner_cash_summary_sprint12: {
         Args: { p_shop_id: string }
@@ -5904,6 +5899,50 @@ export type Database = {
       owner_credit_summary: { Args: { p_shop_id: string }; Returns: Json }
       owner_freshness_summary: { Args: { p_shop_id: string }; Returns: Json }
       owner_home_summary: { Args: { p_shop_id: string }; Returns: Json }
+      owner_local_recovery_claims_page: {
+        Args: { p_cursor?: Json; p_limit?: number; p_shop_id: string }
+        Returns: Json
+      }
+      owner_report_cash_v1: {
+        Args: { p_anchor_date?: string; p_period: string; p_shop_id: string }
+        Returns: Json
+      }
+      owner_report_credit_v1: {
+        Args: { p_anchor_date?: string; p_period: string; p_shop_id: string }
+        Returns: Json
+      }
+      owner_report_procurement_v1: {
+        Args: { p_anchor_date?: string; p_period: string; p_shop_id: string }
+        Returns: Json
+      }
+      owner_report_refund_settlement_v1: {
+        Args: { p_anchor_date?: string; p_period: string; p_shop_id: string }
+        Returns: Json
+      }
+      owner_report_sales_v1: {
+        Args: { p_anchor_date?: string; p_period: string; p_shop_id: string }
+        Returns: Json
+      }
+      owner_report_stock_v1: {
+        Args: { p_anchor_date?: string; p_period: string; p_shop_id: string }
+        Returns: Json
+      }
+      owner_resolution_subject: {
+        Args: {
+          p_shop_id: string
+          p_subject_id: string
+          p_subject_kind: string
+        }
+        Returns: Json
+      }
+      owner_sale_detail_v1: {
+        Args: { p_sale_id: string; p_shop_id: string }
+        Returns: Json
+      }
+      owner_sale_detail_v2: {
+        Args: { p_sale_id: string; p_shop_id: string }
+        Returns: Json
+      }
       owner_sales_summary: {
         Args: { p_shop_id: string; p_window?: string }
         Returns: Json
@@ -5913,32 +5952,6 @@ export type Database = {
         Returns: Json
       }
       owner_session_windows: { Args: { p_shop_id: string }; Returns: Json }
-      owner_report_sales_v1: {
-        Args: { p_anchor_date?: string | null; p_period: string; p_shop_id: string }
-        Returns: Json
-      }
-      owner_report_refund_settlement_v1: {
-        Args: { p_anchor_date?: string | null; p_period: string; p_shop_id: string }
-        Returns: Json
-      }
-      owner_report_cash_v1: {
-        Args: { p_anchor_date?: string | null; p_period: string; p_shop_id: string }
-        Returns: Json
-      }
-      owner_report_procurement_v1: {
-        Args: { p_anchor_date?: string | null; p_period: string; p_shop_id: string }
-        Returns: Json
-      }
-      owner_report_credit_v1: {
-        Args: { p_anchor_date?: string | null; p_period: string; p_shop_id: string }
-        Returns: Json
-      }
-      owner_report_stock_v1: {
-        Args: { p_anchor_date?: string | null; p_period: string; p_shop_id: string }
-        Returns: Json
-      }
-      owner_sale_detail_v1: { Args: { p_sale_id: string; p_shop_id: string }; Returns: Json }
-      owner_sale_detail_v2: { Args: { p_sale_id: string; p_shop_id: string }; Returns: Json }
       owner_stock_summary: { Args: { p_shop_id: string }; Returns: Json }
       purchase_receive: { Args: { p_envelope: Json }; Returns: Json }
       purchase_record: { Args: { p_envelope: Json }; Returns: Json }
@@ -6032,6 +6045,9 @@ export type Database = {
         }
         Returns: Json
       }
+      resolution_acknowledge: { Args: { p_envelope: Json }; Returns: Json }
+      resolution_verify: { Args: { p_envelope: Json }; Returns: Json }
+      resolution_withdraw: { Args: { p_envelope: Json }; Returns: Json }
       resolve_credit_sale: {
         Args: { p_operation_id: string; p_shop_id: string }
         Returns: Json
@@ -6075,9 +6091,6 @@ export type Database = {
         }
         Returns: Json
       }
-      resolution_acknowledge: { Args: { p_envelope: Json }; Returns: Json }
-      resolution_verify: { Args: { p_envelope: Json }; Returns: Json }
-      resolution_withdraw: { Args: { p_envelope: Json }; Returns: Json }
       review_evidence: {
         Args: {
           p_decision: string
@@ -6239,6 +6252,14 @@ export type Database = {
       }
       stock_count_submit: { Args: { p_envelope: Json }; Returns: Json }
       stock_reconciliation_decide: { Args: { p_envelope: Json }; Returns: Json }
+      worker_resolution_observations: {
+        Args: {
+          p_device_id: string
+          p_operation_ids: string[]
+          p_shop_id: string
+        }
+        Returns: Json
+      }
       worker_sync_check_in: {
         Args: {
           p_app_version: string
@@ -6276,10 +6297,6 @@ export type Database = {
           p_relevant_session_ids?: string[]
           p_shop_id: string
         }
-        Returns: Json
-      }
-      worker_resolution_observations: {
-        Args: { p_device_id: string; p_operation_ids: string[]; p_shop_id: string }
         Returns: Json
       }
     }
