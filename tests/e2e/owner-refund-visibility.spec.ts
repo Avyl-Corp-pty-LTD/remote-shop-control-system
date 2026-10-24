@@ -82,26 +82,62 @@ test('E2E-T3 Owner sees refund status read-only on Attention, Home and Activity'
       },
     ],
   });
-  handlers.owner_activity_page = () => ({
+  handlers.owner_activity_feed_v2 = () => ({
+    definitionVersion: 2,
     asOf,
     status: 'AVAILABLE',
+    quality: 'COMPLETE',
+    eventClassFilter: 'ALL',
+    sessionFilter: null,
+    from: null,
+    toExclusive: null,
     items: [
       {
+        definitionVersion: 2,
+        shopId: '10000000-0000-4000-8000-000000000001',
+        eventId: 'refund-event-1',
+        eventClass: 'BUSINESS_EVENT',
+        sourceClass: 'refund',
         eventType: 'sale.refund.authorized',
-        actorRole: 'owner',
-        serverTime: '2026-10-22T07:00:00.000Z',
-        canonicalRef: { kind: 'refund_authorization', id: authorizationId },
         summaryCode: 'refund_state_changed',
+        serverTime: '2026-10-22T07:00:00.000Z',
+        recordedAt: '2026-10-22T07:00:00.000Z',
+        eventSessionId: sessionId,
+        sessionId,
+        operationId: null,
+        clientCreatedAt: null,
+        actorRole: 'owner',
+        actorRef: null,
+        effectStatus: 'COMMAND_ACCEPTED_EFFECT_NOT_IMPLIED',
+        source: { table: 'refund_authorizations', id: authorizationId },
+        sourceId: authorizationId,
+        canonicalRef: { kind: 'refund_authorization', id: authorizationId },
+        detailRoute: '/owner/attention',
       },
       {
+        definitionVersion: 2,
+        shopId: '10000000-0000-4000-8000-000000000001',
+        eventId: 'refund-event-2',
+        eventClass: 'BUSINESS_EVENT',
+        sourceClass: 'refund',
         eventType: 'sale.refund.attempt_reported',
-        actorRole: 'worker',
-        serverTime: '2026-10-22T07:30:00.000Z',
-        canonicalRef: { kind: 'refund_authorization', id: authorizationId },
         summaryCode: 'refund_attempt_uncertain',
+        serverTime: '2026-10-22T07:30:00.000Z',
+        recordedAt: '2026-10-22T07:30:00.000Z',
+        eventSessionId: sessionId,
+        sessionId,
+        operationId: null,
+        clientCreatedAt: null,
+        actorRole: 'worker',
+        actorRef: null,
+        effectStatus: 'COMMAND_ACCEPTED_EFFECT_NOT_IMPLIED',
+        source: { table: 'refund_authorizations', id: authorizationId },
+        sourceId: authorizationId,
+        canonicalRef: { kind: 'refund_authorization', id: authorizationId },
+        detailRoute: '/owner/attention',
       },
     ],
-    limit: 50,
+    count: 2,
     hasMore: false,
     nextCursor: null,
   });
@@ -136,8 +172,8 @@ test('E2E-T3 Owner sees refund status read-only on Attention, Home and Activity'
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await navigateInApp(page, '/owner/activity');
-  await expect(page.getByText('Refund approved (not yet carried out)').first()).toBeVisible();
-  await expect(page.getByText('Refund step reported: unsure').first()).toBeVisible();
+  await expect(page.getByText('refund state changed').first()).toBeVisible();
+  await expect(page.getByText('refund attempt uncertain').first()).toBeVisible();
   const activityAxe = await new AxeBuilder({ page }).analyze();
   expect(activityAxe.violations, JSON.stringify(activityAxe.violations)).toEqual([]);
   // Read-only: no refund mutation RPC was issued by any screen.

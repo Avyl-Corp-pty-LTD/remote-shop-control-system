@@ -813,7 +813,9 @@ test('Sales non-available statuses never present zero-like payload fields as fac
   await page.getByRole('button', { name: 'Refresh' }).click();
   await navigateInApp(page, '/owner/sales');
   await expect(page.getByText('Gross sales').locator('..')).toContainText('R0.00');
-  await expect(page.getByText('Refunds and corrections are not supported.')).toBeVisible();
+  await expect(
+    page.getByText(/Open Reports for canonical corrections and completed-refund adjustments\./),
+  ).toBeVisible();
 });
 
 test('an older Home response completing after a newer one cannot replace the displayed facts', async ({
@@ -1428,7 +1430,11 @@ for (const [label, status] of [
     await bootSignedIn(page, 'owner');
     await stubOwnerRpc(page, handlers, calls, { review_cash_variance: status });
     await navigateInApp(page, '/owner/attention');
-    await expect(page.getByText('1 item needs action · 100 warnings')).toBeVisible();
+    await expect(
+      page.getByText(
+        '1 item needs action · 0 critical · 1 action required · 100 warnings · 0 informational',
+      ),
+    ).toBeVisible();
     await page.getByRole('button', { name: 'Show more' }).click();
     await expect(
       page.locator('.owner-attention-master-row:visible').filter({ hasText: 'Product 100' }),
@@ -1450,7 +1456,11 @@ for (const [label, status] of [
       page.locator('.owner-attention-master-row:visible').filter({ hasText: 'Product 100' }),
     ).toBeVisible();
     await expect(page.locator('.owner-attention-master-row:visible')).toHaveCount(100);
-    await expect(page.getByText('1 item needs action · 100 warnings')).toBeVisible();
+    await expect(
+      page.getByText(
+        '1 item needs action · 0 critical · 1 action required · 100 warnings · 0 informational',
+      ),
+    ).toBeVisible();
     await expect(historicalReview.getByRole('button', { name: 'Mark as reviewed' })).toBeVisible();
     await expect(page.locator('.sr-only[aria-live="polite"]')).not.toContainText(
       'Cash difference marked reviewed.',
@@ -1564,7 +1574,11 @@ for (const [label, canonicalKeepsA4] of [
     await bootSignedIn(page, 'owner');
     await stubOwnerRpc(page, handlers, calls);
     await navigateInApp(page, '/owner/attention');
-    await expect(page.getByText('1 item needs action · 99 warnings')).toBeVisible();
+    await expect(
+      page.getByText(
+        '1 item needs action · 0 critical · 1 action required · 99 warnings · 0 informational',
+      ),
+    ).toBeVisible();
     await page.getByRole('button', { name: 'Show more' }).click();
     const attentionRow = page.getByRole('button', { name: /Cash count short R50\.00/u });
     await expect(attentionRow).toBeVisible();
@@ -1584,7 +1598,11 @@ for (const [label, canonicalKeepsA4] of [
     await expect(attentionRow).toBeVisible();
     await expect(page.locator('p:visible', { hasText: 'Updating…' }).first()).toBeVisible();
     await expect(page.locator('.owner-attention-master-row:visible')).toHaveCount(100);
-    await expect(page.getByText('1 item needs action · 99 warnings')).toBeVisible();
+    await expect(
+      page.getByText(
+        '1 item needs action · 0 critical · 1 action required · 99 warnings · 0 informational',
+      ),
+    ).toBeVisible();
     await expect(page.locator('.sr-only[aria-live="polite"]')).not.toContainText(
       'Cash difference marked reviewed.',
     );
@@ -1597,11 +1615,19 @@ for (const [label, canonicalKeepsA4] of [
     if (canonicalKeepsA4) {
       await expect(attentionRow).toBeVisible();
       await expect(page.locator('.owner-attention-master-row:visible')).toHaveCount(100);
-      await expect(page.getByText('1 item needs action · 99 warnings')).toBeVisible();
+      await expect(
+        page.getByText(
+          '1 item needs action · 0 critical · 1 action required · 99 warnings · 0 informational',
+        ),
+      ).toBeVisible();
     } else {
       await expect(attentionRow).toHaveCount(0);
       await expect(page.locator('.owner-attention-master-row:visible')).toHaveCount(99);
-      await expect(page.getByText('0 items need action · 99 warnings')).toBeVisible();
+      await expect(
+        page.getByText(
+          '0 items need action · 0 critical · 0 action required · 99 warnings · 0 informational',
+        ),
+      ).toBeVisible();
     }
     await expect(page.getByText('Cash difference marked reviewed.')).toHaveCount(0);
     expect(

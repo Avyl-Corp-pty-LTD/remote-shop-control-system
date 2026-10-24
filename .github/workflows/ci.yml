@@ -45,6 +45,7 @@ jobs:
       - name: Reset to the canonical migration-only schema before checking app types
         run: pnpm supabase:reset
       - run: node scripts/ci-disposable-supabase.mjs adopt-identity
+      - run: node scripts/ci-disposable-supabase.mjs platform-baseline
       - name: Check generated app types without local test fixtures
         run: pnpm supabase:types:check
       - run: pnpm exec playwright install --with-deps chromium
