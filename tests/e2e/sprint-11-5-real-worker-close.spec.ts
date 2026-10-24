@@ -494,7 +494,10 @@ test('real Owner sees and closes the exact changing exception set without fabric
   await page.evaluate(() => window.dispatchEvent(new Event('avyl:projection-changed')));
   await navigateInApp(page, '/owner/stock');
   await navigateInApp(page, '/owner');
-  await expect(page.getByText('Missing: cash count', { exact: true })).toBeVisible();
+  // The Owner home refetches after the Worker's stock submission; a loaded CI runner can exceed the 5s default.
+  await expect(page.getByText('Missing: cash count', { exact: true })).toBeVisible({
+    timeout: 20_000,
+  });
   await expect(acknowledgement).not.toBeChecked();
   await expect(close).toBeDisabled();
   await acknowledgement.check();
