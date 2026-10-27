@@ -7,6 +7,7 @@ export const INVENTORY_RPC_NAMES = {
   'stock.count_submit': 'stock_count_submit',
   'cash.count': 'cash_count',
   'stock.reconciliation_decide': 'stock_reconciliation_decide',
+  'inventory.opening_balance': 'inventory_opening_balance',
 } as const;
 
 export interface InventoryRpcFailure {
@@ -88,7 +89,8 @@ export function createInventoryOperationTransport(port: InventoryRpcPort) {
       operationType !== 'purchase.record_emergency' &&
       operationType !== 'stock.count_submit' &&
       operationType !== 'cash.count' &&
-      operationType !== 'stock.reconciliation_decide'
+      operationType !== 'stock.reconciliation_decide' &&
+      operationType !== 'inventory.opening_balance'
     )
       return { kind: 'no_commit', code: 'unsupported_operation' };
     const { data, error, status } = await port.invoke(INVENTORY_RPC_NAMES[operationType], envelope);

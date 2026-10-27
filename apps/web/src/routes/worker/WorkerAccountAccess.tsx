@@ -45,6 +45,13 @@ function warningCopy(inspection: SignOutWorkInspection) {
   }
   const count = inspection.recoveryOrAttentionCount ?? 0;
   const pending = inspection.pendingSyncCount ?? 0;
+  const unrecordedApprovedCardCount = inspection.unrecordedApprovedCardSaleCount ?? 0;
+  if (unrecordedApprovedCardCount > 0) {
+    return {
+      title: 'An approved card sale is not confirmed as recorded',
+      message: `There ${unrecordedApprovedCardCount === 1 ? 'is' : 'are'} ${unrecordedApprovedCardCount} externally approved card sale${unrecordedApprovedCardCount === 1 ? '' : 's'} not confirmed as recorded or reversed. Do not enter them again. Check the terminal receipt and Saved work. The warning stays on this tablet and bound to this account.${pending > 0 ? ` ${pending} other item${pending === 1 ? ' is' : 's are'} waiting to sync.` : ''}`,
+    };
+  }
   return {
     title: 'Work needs review',
     message: `Some work needs Owner review (${count}). Do not enter it again.${pending > 0 ? ` ${pending} other item${pending === 1 ? ' is' : 's are'} waiting to sync.` : ''}`,

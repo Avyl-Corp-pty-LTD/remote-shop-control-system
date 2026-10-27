@@ -1,7 +1,7 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
-import { MemoryRouter } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import WorkerSalePage from './WorkerSalePage';
 import {
@@ -10,8 +10,9 @@ import {
   saleDraftKey,
   writePreparedSaleSubmission,
   writeSaleDraft,
+  saveWorkerSaleRecovery,
 } from '../../features/sales/sale-draft-store';
-import { createSaleSubmission } from '../../features/sales/sale-domain';
+import { createSaleSubmission, makeSaleCartLine } from '../../features/sales/sale-domain';
 import type { CreditSaleSubmission } from '../../features/sales/credit-domain';
 import {
   CreditRecoveryClaimConflictError,
@@ -38,6 +39,8 @@ const mocks = vi.hoisted(() => ({
   } as null | { id: string; shopId: string; state: string; businessDate: string },
   sessionStale: true,
   products: [] as Array<Record<string, unknown>>,
+  readCatalogue: vi.fn(),
+  loadProjection: vi.fn(),
   readWorkerSaleStatus: vi.fn(),
   recordWorkerSale: vi.fn(),
   searchWorkerCreditCustomers: vi.fn(),
@@ -48,6 +51,9 @@ const mocks = vi.hoisted(() => ({
   resolveWorkerCreditSale: vi.fn(),
   processPendingCreditFences: vi.fn(),
   readPendingCreditSale: vi.fn(),
+  cardRecovery: new Map<string, Record<string, unknown>>(),
+  outbox: new Map<string, Record<string, unknown>>(),
+  getActorOperation: vi.fn(),
 }));
 
 vi.mock('../../auth/useAccess', () => ({
@@ -68,23 +74,51 @@ vi.mock('../../features/inventory/useWorkerStockVisibility', () => ({
 vi.mock('../../data/local/database', () => ({
   localDatabase: {
     catalogueProducts: {
-      where: () => ({ equals: () => ({ toArray: async () => mocks.products }) }),
+      where: () => ({ equals: () => ({ toArray: () => mocks.readCatalogue() }) }),
+    },
+    syncMetadata: {
+      put: async (row: Record<string, unknown>) => mocks.cardRecovery.set(String(row.id), row),
+      get: async (id: string) => mocks.cardRecovery.get(id),
+      delete: async (id: string) => mocks.cardRecovery.delete(id),
+      toArray: async () => [...mocks.cardRecovery.values()],
     },
   },
 }));
 
+vi.mock('../../data/local/outbox-repository', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../data/local/outbox-repository')>();
+  return {
+    ...actual,
+    getActorOperation: (...args: unknown[]) => mocks.getActorOperation(...args),
+  };
+});
+
 vi.mock('../../offline/projection-coordinator', () => ({
-  loadWorkerOperationalProjection: async () => ({
-    inventory: { quantitiesThousandths: { '20000000-0000-4000-8000-000000000001': '1000' } },
-  }),
+  loadWorkerOperationalProjection: (...args: unknown[]) => mocks.loadProjection(...args),
+  refreshAndRebase: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock('../../features/sales/sale-client', () => ({
   readWorkerSaleStatus: (...args: unknown[]) => mocks.readWorkerSaleStatus(...args),
+  readWorkerSaleRecovery: async () => ({
+    kind: 'not_saved',
+    message: 'Card approved on the terminal. Sale not recorded.',
+    retrySameSale: true,
+  }),
   recordWorkerSale: (...args: unknown[]) => mocks.recordWorkerSale(...args),
 }));
 
 vi.mock('../../features/sales/credit-client', () => ({
+  CreditPreparationResolutionError: class extends Error {
+    constructor(readonly result: { kind: string }) {
+      super('The credit operation already has a canonical result.');
+    }
+  },
+  CreditPreparationConflictError: class extends Error {
+    constructor(readonly result: { kind: string }) {
+      super('This operation ID is not reserved to the current account.');
+    }
+  },
   CreditRecoveryClaimConflictError: class extends Error {
     constructor(readonly activePointer: CreditRecoveryPointer) {
       super('Another credit sale already owns recovery for this account.');
@@ -165,8 +199,36 @@ function renderSale() {
   );
 }
 
+function renderSaleWithNavigation() {
+  return render(
+    <MemoryRouter initialEntries={['/worker/sale']}>
+      <nav>
+        <Routes>
+          <Route
+            path="/worker"
+            element={
+              <>
+                <p>Worker Home</p>
+                <Link to="/worker/sale">Sales</Link>
+              </>
+            }
+          />
+          <Route path="/worker/sale" element={<WorkerSalePage />} />
+        </Routes>
+      </nav>
+    </MemoryRouter>,
+  );
+}
+
 describe('Worker cash/card sale flow', () => {
   beforeEach(() => {
+    mocks.cardRecovery.clear();
+    mocks.outbox.clear();
+    mocks.getActorOperation
+      .mockReset()
+      .mockImplementation(async (_db, _shopId, _actorId, operationId) => {
+        return mocks.outbox.get(String(operationId));
+      });
     clearSaleDraft(saleDraftKey(shopId, '20000000-0000-4000-8000-000000000001'));
     mocks.account = {
       userId: '20000000-0000-4000-8000-000000000001',
@@ -186,7 +248,12 @@ describe('Worker cash/card sale flow', () => {
       businessDate: '2026-10-11',
     };
     mocks.sessionStale = true;
+    mocks.cardRecovery.clear();
     mocks.products = [catalogueProduct()];
+    mocks.readCatalogue.mockReset().mockImplementation(async () => mocks.products);
+    mocks.loadProjection.mockReset().mockResolvedValue({
+      inventory: { quantitiesThousandths: { [productId]: '1000' } },
+    });
     mocks.readWorkerSaleStatus.mockReset().mockResolvedValue({ kind: 'saved_locally' });
     mocks.recordWorkerSale.mockReset().mockResolvedValue({ kind: 'accepted' });
     mocks.searchWorkerCreditCustomers.mockReset().mockResolvedValue([customer]);
@@ -247,7 +314,7 @@ describe('Worker cash/card sale flow', () => {
       }),
     ];
     renderSale();
-    expect(await screen.findByRole('button', { name: /Add Paraffin/ })).toBeEnabled();
+    await waitFor(() => expect(screen.getByRole('button', { name: /Add Paraffin/ })).toBeEnabled());
     expect(screen.queryByText('Inactive')).not.toBeInTheDocument();
     expect(screen.queryByText('Airtime')).not.toBeInTheDocument();
     expect(screen.queryByText('Other shop')).not.toBeInTheDocument();
@@ -269,6 +336,21 @@ describe('Worker cash/card sale flow', () => {
 
   it('hides the offline shortage warning while preserving the eligible Sale flow', async () => {
     const user = userEvent.setup();
+    mocks.recordWorkerSale.mockImplementationOnce(
+      async ({ sale: submitted }: { sale: { operationId: string; payload: unknown } }) => {
+        mocks.outbox.set(submitted.operationId, {
+          operationId: submitted.operationId,
+          shopId,
+          actorId: mocks.account.userId,
+          operationType: 'sale.create',
+          payloadVersion: 2,
+          payload: submitted.payload,
+          deliveryState: 'DELIVERED',
+          businessOutcome: 'ACCEPTED',
+        });
+        return { kind: 'accepted' };
+      },
+    );
     renderSale();
     expect(screen.getByRole('heading', { name: 'New sale' })).toHaveFocus();
     await user.click(await screen.findByRole('button', { name: /Add Paraffin/ }));
@@ -281,6 +363,8 @@ describe('Worker cash/card sale flow', () => {
     expect(screen.getAllByText('R73.00').length).toBeGreaterThan(0);
     await user.click(screen.getByRole('button', { name: 'Cash' }));
     expect(screen.getByText('Amount due')).toBeInTheDocument();
+    expect(screen.getByLabelText('Sale summary')).toHaveTextContent('Paraffin · 1.25 litre');
+    expect(screen.getByLabelText('Sale summary')).toHaveTextContent('TotalR73.00');
     expect(screen.getByRole('heading', { name: 'Cash' })).toHaveFocus();
     const tender = screen.getByRole('textbox', { name: 'Customer gives (optional)' });
     await user.type(tender, '100.00');
@@ -379,6 +463,350 @@ describe('Worker cash/card sale flow', () => {
     expect(await screen.findByRole('heading', { name: 'Sale recorded' })).toBeInTheDocument();
   });
 
+  it('starts a new sale after durable local save and leaves the original outbox operation intact after reload', async () => {
+    const user = userEvent.setup();
+    mocks.recordWorkerSale.mockImplementationOnce(
+      async ({ sale: submitted }: { sale: { operationId: string; payload: unknown } }) => {
+        mocks.outbox.set(submitted.operationId, {
+          operationId: submitted.operationId,
+          shopId,
+          actorId: mocks.account.userId,
+          operationType: 'sale.create',
+          payloadVersion: 2,
+          payload: submitted.payload,
+          deliveryState: 'QUEUED',
+          businessOutcome: 'NONE',
+        });
+        return { kind: 'saved_locally' };
+      },
+    );
+    const view = renderSale();
+    await user.click(await screen.findByRole('button', { name: /Add Paraffin/ }));
+    await user.click(screen.getByRole('button', { name: 'Cash' }));
+    await user.click(screen.getByRole('button', { name: 'Record cash sale' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Sale saved on this tablet' }),
+    ).toBeInTheDocument();
+    const operationId = mocks.recordWorkerSale.mock.calls[0]![0].sale.operationId;
+    await user.click(screen.getByRole('button', { name: 'New sale' }));
+    expect(await screen.findByText('Choose a product to start.')).toBeInTheDocument();
+    expect(mocks.outbox.get(operationId)).toMatchObject({ operationId, deliveryState: 'QUEUED' });
+    expect(mocks.cardRecovery.size).toBe(0);
+
+    view.unmount();
+    renderSale();
+    expect(await screen.findByRole('button', { name: /Add Paraffin/ })).toBeEnabled();
+    expect(screen.queryByRole('heading', { name: 'Sale saved on this tablet' })).toBeNull();
+    expect(mocks.outbox.get(operationId)).toMatchObject({ operationId, deliveryState: 'QUEUED' });
+    expect(mocks.recordWorkerSale).toHaveBeenCalledOnce();
+  });
+
+  it('reconciles a locally saved sale after genuine Home navigation and remounts with a fresh cart', async () => {
+    const user = userEvent.setup();
+    mocks.recordWorkerSale.mockImplementation(
+      async ({ sale }: { sale: { operationId: string; payload: unknown } }) => {
+        mocks.outbox.set(sale.operationId, {
+          operationId: sale.operationId,
+          shopId,
+          actorId: mocks.account.userId,
+          operationType: 'sale.create',
+          payloadVersion: 2,
+          payload: sale.payload,
+          deliveryState: 'QUEUED',
+          businessOutcome: 'NONE',
+        });
+        return { kind: 'saved_locally' };
+      },
+    );
+    mocks.recordWorkerSale.mockImplementationOnce(
+      async ({ sale: submitted }: { sale: { operationId: string; payload: unknown } }) => {
+        mocks.outbox.set(submitted.operationId, {
+          operationId: submitted.operationId,
+          shopId,
+          actorId: mocks.account.userId,
+          operationType: 'sale.create',
+          payloadVersion: 2,
+          payload: submitted.payload,
+          deliveryState: 'QUEUED',
+          businessOutcome: 'NONE',
+        });
+        return { kind: 'saved_locally' };
+      },
+    );
+    renderSaleWithNavigation();
+    await user.click(await screen.findByRole('button', { name: /Add Paraffin/ }));
+    await user.click(screen.getByRole('button', { name: 'Cash' }));
+    await user.click(screen.getByRole('button', { name: 'Record cash sale' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Sale saved on this tablet' }),
+    ).toBeInTheDocument();
+    const operationId = mocks.recordWorkerSale.mock.calls[0]![0].sale.operationId;
+
+    await user.click(screen.getAllByRole('link', { name: 'Home' })[0]!);
+    expect(await screen.findByText('Worker Home')).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'Sales' }));
+
+    expect(await screen.findByRole('button', { name: /Add Paraffin/ })).toBeEnabled();
+    expect(await screen.findByText('Choose a product to start.')).toBeInTheDocument();
+    expect(await screen.findByText(/preserved in Saved work/)).toBeInTheDocument();
+    expect(mocks.outbox.get(operationId)).toMatchObject({ operationId, deliveryState: 'QUEUED' });
+    expect(mocks.recordWorkerSale).toHaveBeenCalledOnce();
+    expect(readSaleDraft(saleDraftKey(shopId, mocks.account.userId)).submission).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: /Add Paraffin/ }));
+    await user.click(screen.getByRole('button', { name: 'Cash' }));
+    await user.click(screen.getByRole('button', { name: 'Record cash sale' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Sale saved on this tablet' }),
+    ).toBeInTheDocument();
+    expect(mocks.recordWorkerSale).toHaveBeenCalledTimes(2);
+    const nextOperationId = mocks.recordWorkerSale.mock.calls[1]![0].sale.operationId;
+    expect(nextOperationId).not.toBe(operationId);
+    expect(mocks.outbox.get(operationId)).toMatchObject({ operationId, deliveryState: 'QUEUED' });
+    expect(mocks.outbox.get(nextOperationId)).toMatchObject({
+      operationId: nextOperationId,
+      deliveryState: 'QUEUED',
+    });
+  });
+
+  it.each(['ONLINE_READY', 'OFFLINE_READY'] as const)(
+    'can record sale B after sale A when cached sale data refresh fails (%s)',
+    async (startupState) => {
+      const user = userEvent.setup();
+      mocks.startupState = startupState;
+      mocks.sessionStale = startupState === 'OFFLINE_READY';
+      mocks.recordWorkerSale.mockImplementation(
+        async ({ sale }: { sale: { operationId: string; payload: unknown } }) => {
+          const queued = mocks.startupState === 'OFFLINE_READY';
+          mocks.outbox.set(sale.operationId, {
+            operationId: sale.operationId,
+            shopId,
+            actorId: mocks.account.userId,
+            operationType: 'sale.create',
+            payloadVersion: 2,
+            payload: sale.payload,
+            deliveryState: queued ? 'QUEUED' : 'DELIVERED',
+            businessOutcome: queued ? 'NONE' : 'ACCEPTED',
+          });
+          window.dispatchEvent(new Event('avyl:operation-enqueued'));
+          return { kind: queued ? 'saved_locally' : 'accepted' };
+        },
+      );
+
+      renderSale();
+      await user.click(await screen.findByRole('button', { name: /Add Paraffin/ }));
+      await user.click(screen.getByRole('button', { name: 'Cash' }));
+      mocks.readCatalogue
+        .mockRejectedValueOnce(new Error('cached catalogue read temporarily failed'))
+        .mockRejectedValueOnce(new Error('cached catalogue read still unavailable'));
+      mocks.loadProjection
+        .mockRejectedValueOnce(new Error('cached projection read temporarily failed'))
+        .mockRejectedValueOnce(new Error('cached projection read still unavailable'));
+      await user.click(screen.getByRole('button', { name: 'Record cash sale' }));
+      expect(
+        await screen.findByRole('heading', {
+          name: startupState === 'OFFLINE_READY' ? 'Sale saved on this tablet' : 'Sale recorded',
+        }),
+      ).toBeInTheDocument();
+      const firstOperationId = mocks.recordWorkerSale.mock.calls[0]![0].sale.operationId;
+
+      await user.click(screen.getByRole('button', { name: 'New sale' }));
+      const secondAdd = await screen.findByRole('button', { name: /Add Paraffin/ });
+      expect(secondAdd).toBeEnabled();
+      expect(screen.queryByText('Getting products ready…')).not.toBeInTheDocument();
+      expect(
+        screen.queryByText('Saved products are not available right now.'),
+      ).not.toBeInTheDocument();
+      await user.click(secondAdd);
+      await user.click(screen.getByRole('button', { name: 'Cash' }));
+      await user.click(screen.getByRole('button', { name: 'Record cash sale' }));
+
+      await waitFor(() => expect(mocks.recordWorkerSale).toHaveBeenCalledTimes(2));
+      const secondOperationId = mocks.recordWorkerSale.mock.calls[1]![0].sale.operationId;
+      expect(secondOperationId).not.toBe(firstOperationId);
+      expect(mocks.outbox.get(firstOperationId)).toMatchObject({
+        operationId: firstOperationId,
+        deliveryState: startupState === 'OFFLINE_READY' ? 'QUEUED' : 'DELIVERED',
+      });
+      expect(mocks.outbox.get(secondOperationId)).toMatchObject({
+        operationId: secondOperationId,
+        deliveryState: startupState === 'OFFLINE_READY' ? 'QUEUED' : 'DELIVERED',
+      });
+    },
+  );
+
+  it.each([
+    ['needs_owner_review', 'QUEUED', 'NONE'],
+    ['needs_owner_review', 'LOCAL_RECOVERY', 'NONE'],
+    ['needs_owner_review', 'DELIVERED', 'REJECTED'],
+  ])(
+    'leaves %s outbox work available after offline navigation and remount (%s/%s)',
+    async (resultKind, deliveryState, businessOutcome) => {
+      const user = userEvent.setup();
+      const product = catalogueProduct();
+      const cart = [makeSaleCartLine(product as never)];
+      const submission = createSaleSubmission(cart, 'cash');
+      await saveWorkerSaleRecovery({
+        shopId,
+        actorId: mocks.account.userId,
+        cart,
+        sessionId: mocks.session!.id,
+        submission,
+      });
+      writeSaleDraft(saleDraftKey(shopId, mocks.account.userId), {
+        cart,
+        sessionId: mocks.session!.id,
+        step: resultKind === 'needs_owner_review' ? 'review' : 'result',
+        submission,
+        recordResult: { kind: resultKind } as never,
+        paymentMethod: 'cash',
+      });
+      mocks.outbox.set(submission.operationId, {
+        operationId: submission.operationId,
+        shopId,
+        actorId: mocks.account.userId,
+        operationType: 'sale.create',
+        payloadVersion: 2,
+        payload: submission.payload,
+        deliveryState,
+        businessOutcome,
+      });
+      renderSaleWithNavigation();
+      expect(await screen.findByRole('button', { name: /Add Paraffin/ })).toBeEnabled();
+      await user.click(screen.getByRole('link', { name: 'Home' }));
+      expect(await screen.findByText('Worker Home')).toBeInTheDocument();
+      await user.click(screen.getByRole('link', { name: 'Sales' }));
+      expect(await screen.findByRole('button', { name: /Add Paraffin/ })).toBeEnabled();
+      expect(mocks.outbox.get(submission.operationId)).toBeDefined();
+      expect(mocks.recordWorkerSale).not.toHaveBeenCalled();
+    },
+  );
+
+  it('keeps another actor’s sale draft and outbox isolated when the tablet account changes', async () => {
+    const originalActor = mocks.account.userId;
+    const cart = [makeSaleCartLine(catalogueProduct() as never)];
+    const submission = createSaleSubmission(cart, 'cash');
+    writeSaleDraft(saleDraftKey(shopId, originalActor), {
+      cart,
+      sessionId: mocks.session!.id,
+      step: 'review',
+      submission,
+      recordResult: { kind: 'needs_owner_review' },
+      paymentMethod: 'cash',
+    });
+    mocks.outbox.set(submission.operationId, {
+      operationId: submission.operationId,
+      shopId,
+      actorId: originalActor,
+      operationType: 'sale.create',
+      payloadVersion: 2,
+      payload: { ...submission.payload, totalCents: '1' },
+      deliveryState: 'LOCAL_RECOVERY',
+      businessOutcome: 'NONE',
+    });
+    const view = renderSale();
+    expect(await screen.findByRole('heading', { name: 'Needs Owner review' })).toBeInTheDocument();
+    mocks.account = {
+      ...mocks.account,
+      userId: '20000000-0000-4000-8000-000000000099',
+    };
+    view.rerender(
+      <MemoryRouter>
+        <WorkerSalePage />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => expect(screen.getByRole('button', { name: /Add Paraffin/ })).toBeEnabled());
+    expect(readSaleDraft(saleDraftKey(shopId, originalActor)).submission?.operationId).toBe(
+      submission.operationId,
+    );
+    expect(mocks.outbox.get(submission.operationId)).toMatchObject({
+      actorId: originalActor,
+      deliveryState: 'LOCAL_RECOVERY',
+    });
+  });
+
+  it('preserves recovery and blocks draft reconciliation when the stored payload mismatches', async () => {
+    const cart = [makeSaleCartLine(catalogueProduct() as never)];
+    const submission = createSaleSubmission(cart, 'cash');
+    await saveWorkerSaleRecovery({
+      shopId,
+      actorId: mocks.account.userId,
+      cart,
+      sessionId: mocks.session!.id,
+      submission,
+    });
+    writeSaleDraft(saleDraftKey(shopId, mocks.account.userId), {
+      cart,
+      sessionId: mocks.session!.id,
+      step: 'review',
+      submission,
+      recordResult: { kind: 'needs_owner_review' },
+      paymentMethod: 'cash',
+    });
+    mocks.outbox.set(submission.operationId, {
+      operationId: submission.operationId,
+      shopId,
+      actorId: mocks.account.userId,
+      operationType: 'sale.create',
+      payloadVersion: 2,
+      payload: { ...submission.payload, totalCents: '1' },
+      deliveryState: 'DELIVERED',
+      businessOutcome: 'ACCEPTED',
+    });
+
+    renderSale();
+
+    expect(
+      await screen.findByText(/Card approved on the terminal\. Sale not recorded/),
+    ).toBeInTheDocument();
+    expect(readSaleDraft(saleDraftKey(shopId, mocks.account.userId)).submission?.operationId).toBe(
+      submission.operationId,
+    );
+    expect(mocks.cardRecovery.size).toBe(1);
+    expect(mocks.outbox.get(submission.operationId)?.payload).not.toEqual(submission.payload);
+    expect(mocks.recordWorkerSale).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['LOCAL_RECOVERY', 'NONE'],
+    ['DELIVERED', 'REJECTED'],
+    ['DELIVERED', 'NEEDS_ATTENTION'],
+  ])(
+    'restores stored %s/%s sale to Saved work without locking the next sale',
+    async (deliveryState, businessOutcome) => {
+      const product = catalogueProduct();
+      const cart = [makeSaleCartLine(product as never)];
+      const submission = createSaleSubmission(cart, 'cash');
+      await saveWorkerSaleRecovery({
+        shopId,
+        actorId: mocks.account.userId,
+        cart,
+        sessionId: mocks.session!.id,
+        submission,
+      });
+      mocks.outbox.set(submission.operationId, {
+        operationId: submission.operationId,
+        shopId,
+        actorId: mocks.account.userId,
+        operationType: 'sale.create',
+        payloadVersion: 2,
+        payload: submission.payload,
+        deliveryState,
+        businessOutcome,
+      });
+      renderSale();
+      expect(await screen.findByText(/This sale is preserved in Saved work/)).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Open Saved work' })).toHaveAttribute(
+        'href',
+        '/worker',
+      );
+      expect(await screen.findByRole('button', { name: /Add Paraffin/ })).toBeEnabled();
+      expect(mocks.outbox.get(submission.operationId)).toBeDefined();
+      expect(mocks.recordWorkerSale).not.toHaveBeenCalled();
+    },
+  );
+
   it('warns against repeating an externally approved card payment when AVYL cannot save it', async () => {
     const user = userEvent.setup();
     mocks.recordWorkerSale.mockResolvedValueOnce({
@@ -394,10 +822,114 @@ describe('Worker cash/card sale flow', () => {
     await user.click(screen.getByRole('button', { name: 'Record card sale' }));
     expect(await screen.findByRole('heading', { name: 'Needs Owner review' })).toBeInTheDocument();
     expect(screen.getByText(/Do not process the card payment again/)).toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: 'Try saving this same sale' }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry this same sale' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'New sale' })).not.toBeInTheDocument();
+  });
+
+  it('allows a new sale only after explicit external-terminal cancellation and retains its audit record', async () => {
+    const user = userEvent.setup();
+    mocks.recordWorkerSale.mockResolvedValueOnce({
+      kind: 'not_saved',
+      reason: 'stock_not_initialized',
+      cardApproved: true,
+      retrySameSale: true,
+      message: 'Card approved on the terminal. Sale not recorded.',
+    });
+    renderSale();
+    await user.click(await screen.findByRole('button', { name: /Add Paraffin/ }));
+    await user.click(screen.getByRole('button', { name: 'Card' }));
+    await user.click(screen.getByRole('button', { name: 'Payment approved' }));
+    await user.click(screen.getByRole('checkbox', { name: /I saw Approved on the card machine/ }));
+    await user.click(screen.getByRole('button', { name: 'Record card sale' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Card approved, sale not recorded' }),
+    ).toBeInTheDocument();
+    await user.click(
+      screen.getByRole('button', { name: 'Card was cancelled or reversed at the terminal' }),
+    );
+    expect(
+      await screen.findByText(/RCSS cannot reverse or refund this card payment/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Confirm terminal cancellation or refund' }),
+    ).toBeDisabled();
+    await user.click(
+      screen.getByRole('checkbox', {
+        name: 'I confirmed the cancellation or refund on the external terminal.',
+      }),
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'Confirm terminal cancellation or refund' }),
+    );
+    expect(
+      await screen.findByText(/You confirmed that the terminal showed cancellation or reversal/),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('Choose a product to start.')).toBeInTheDocument();
+    expect(
+      [...mocks.cardRecovery.values()].some((row) => {
+        const value = row.value as { externalTerminalResolutionAt?: string };
+        return Boolean(value.externalTerminalResolutionAt);
+      }),
+    ).toBe(true);
+    expect(mocks.outbox.size).toBe(0);
+  });
+
+  it('denies external cancellation when a matching sale operation is already stored', async () => {
+    const user = userEvent.setup();
+    mocks.recordWorkerSale.mockResolvedValueOnce({
+      kind: 'not_saved',
+      cardApproved: true,
+      retrySameSale: true,
+      message: 'Card approved on the terminal. Sale not recorded.',
+    });
+    renderSale();
+    await user.click(await screen.findByRole('button', { name: /Add Paraffin/ }));
+    await user.click(screen.getByRole('button', { name: 'Card' }));
+    await user.click(screen.getByRole('button', { name: 'Payment approved' }));
+    await user.click(screen.getByRole('checkbox', { name: /I saw Approved on the card machine/ }));
+    await user.click(screen.getByRole('button', { name: 'Record card sale' }));
+    const recoveryRow = [...mocks.cardRecovery.values()][0]!;
+    const submission = (
+      recoveryRow.value as { submission: { operationId: string; payload: unknown } }
+    ).submission;
+    mocks.outbox.set(submission.operationId, {
+      operationId: submission.operationId,
+      shopId,
+      actorId: mocks.account.userId,
+      operationType: 'sale.create',
+      payloadVersion: 2,
+      payload: submission.payload,
+      deliveryState: 'QUEUED',
+      businessOutcome: 'NONE',
+    });
+    await user.click(
+      await screen.findByRole('button', { name: 'Card was cancelled or reversed at the terminal' }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(/already stored/);
+    expect(screen.queryByRole('checkbox', { name: /I confirmed the cancellation/ })).toBeNull();
+    expect(mocks.cardRecovery.size).toBe(1);
+  });
+
+  it('does not offer terminal cancellation when outbox status is ambiguous', async () => {
+    const user = userEvent.setup();
+    mocks.recordWorkerSale.mockResolvedValueOnce({
+      kind: 'not_saved',
+      cardApproved: true,
+      retrySameSale: true,
+      message: 'Card approved on the terminal. Sale not recorded.',
+    });
+    renderSale();
+    await user.click(await screen.findByRole('button', { name: /Add Paraffin/ }));
+    await user.click(screen.getByRole('button', { name: 'Card' }));
+    await user.click(screen.getByRole('button', { name: 'Payment approved' }));
+    await user.click(screen.getByRole('checkbox', { name: /I saw Approved on the card machine/ }));
+    await user.click(screen.getByRole('button', { name: 'Record card sale' }));
+    mocks.getActorOperation.mockRejectedValueOnce(new Error('local journal unavailable'));
+    await user.click(
+      await screen.findByRole('button', { name: 'Card was cancelled or reversed at the terminal' }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(/status could not be checked/);
+    expect(screen.queryByRole('checkbox', { name: /I confirmed the cancellation/ })).toBeNull();
   });
 
   it('retries the same prepared sale with its full immutable identity and payload', async () => {
@@ -413,7 +945,7 @@ describe('Worker cash/card sale flow', () => {
     await user.click(await screen.findByRole('button', { name: /Add Paraffin/ }));
     await user.click(screen.getByRole('button', { name: 'Cash' }));
     await user.click(screen.getByRole('button', { name: 'Record cash sale' }));
-    await user.click(await screen.findByRole('button', { name: 'Try saving this same sale' }));
+    await user.click(await screen.findByRole('button', { name: 'Retry this same sale' }));
     expect(mocks.recordWorkerSale).toHaveBeenCalledTimes(2);
     expect(mocks.recordWorkerSale.mock.calls[1]![0].sale.operationId).toBe(
       mocks.recordWorkerSale.mock.calls[0]![0].sale.operationId,
@@ -466,7 +998,7 @@ describe('Worker cash/card sale flow', () => {
     });
     const user = userEvent.setup();
     renderSale();
-    await user.click(await screen.findByRole('button', { name: 'Try saving this same sale' }));
+    await user.click(await screen.findByRole('button', { name: 'Retry this same sale' }));
     expect(await screen.findByRole('heading', { name: 'Needs Owner review' })).toBeInTheDocument();
     expect(screen.getByText(/Do not process the card payment again/)).toBeInTheDocument();
     expect(mocks.recordWorkerSale).not.toHaveBeenCalled();
@@ -1241,11 +1773,11 @@ describe('Worker cash/card sale flow', () => {
         <WorkerSalePage />
       </MemoryRouter>,
     );
-    expect(await screen.findByRole('heading', { name: 'Needs Owner review' })).toBeInTheDocument();
     expect(
-      screen.getByText(
-        /The card machine showed Approved, but AVYL could not safely save this sale/,
-      ),
+      await screen.findByRole('heading', { name: 'Card approved, sale not recorded' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/The card machine showed Approved, but the shop is not open for sales/),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Record card sale' })).not.toBeInTheDocument();
     expect(mocks.recordWorkerSale).not.toHaveBeenCalled();

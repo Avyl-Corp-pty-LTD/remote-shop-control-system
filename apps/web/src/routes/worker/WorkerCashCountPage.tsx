@@ -29,6 +29,18 @@ function money(cents?: string | null) {
   }
 }
 
+function cashContextFailure(error: unknown, state: string | undefined): string {
+  const detail = error instanceof Error ? error.message.toLowerCase() : '';
+  if (detail.includes('session_not_closing') && state === 'closing')
+    return "Closing isn't activated for this shop, or the server no longer sees this session as closing.";
+  if (detail.includes('session_not_closing')) return 'The shop session is not in closing mode.';
+  if (detail.includes('count_client_required') || detail.includes('blind_context_invalid'))
+    return 'The blind cash-count context is incomplete. Ask the Owner to check the closing setup.';
+  return 'The cash-count setup could not be loaded. Check the connection and try again.';
+}
+
+type CashCountMessage = { readonly text: string; readonly severity: 'alert' | 'status' };
+
 export default function WorkerCashCountPage() {
   const { account, startupState } = useAccess();
   const session = useShopSession({ includeClosed: true });
@@ -42,9 +54,11 @@ export default function WorkerCashCountPage() {
   const [attemptId, setAttemptId] = useState<string | null>(null);
   const [savedAttemptState, setSavedAttemptState] = useState<'PREPARED' | 'SUBMITTED' | null>(null);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<CashCountMessage | null>(null);
+  const [contextError, setContextError] = useState<string | null>(null);
   const [closeId] = useState(() => crypto.randomUUID());
-  const online = startupState === 'ONLINE_READY' && !session.stale;
+  const connected = startupState === 'ONLINE_READY';
+  const online = connected && !session.stale;
   const shopId = account?.shopId;
   const sessionId = session.session?.id;
 
@@ -61,7 +75,9 @@ export default function WorkerCashCountPage() {
     if (supabase.kind !== 'ready') return;
     let live = true;
     void Promise.all([
-      loadCashContext(supabase.client, shopId, sessionId).catch(() => null),
+      loadCashContext(supabase.client, shopId, sessionId)
+        .then((value) => ({ value, error: null as unknown }))
+        .catch((error: unknown) => ({ value: null, error })),
       countLocalPendingCashOperations(localDatabase, shopId, sessionId),
       loadCashResult(supabase.client, shopId, sessionId).catch(() => null),
       localDatabase.inventoryOperationAttempts
@@ -74,30 +90,43 @@ export default function WorkerCashCountPage() {
             (row.state === 'PREPARED' || row.state === 'SUBMITTED'),
         )
         .toArray(),
-    ]).then(([nextContext, pendingCount, savedResult, attempts]) => {
-      if (!live) return;
-      setContext(nextContext);
-      setPending(pendingCount);
-      setResult(savedResult?.visibility === 'revealed_post_count' ? savedResult : null);
-      const saved = attempts.sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-      if (saved) {
-        setAttemptId(saved.attemptId);
-        setSavedAttemptState(saved.state === 'PREPARED' ? 'PREPARED' : 'SUBMITTED');
-        const savedPayload = saved.envelope.payload as { countedCents?: string };
-        if (
-          saved.state === 'PREPARED' &&
-          savedPayload.countedCents &&
-          /^\d+$/u.test(savedPayload.countedCents)
-        ) {
-          const cents = BigInt(savedPayload.countedCents);
-          setAmount(`${cents / 100n}.${String(cents % 100n).padStart(2, '0')}`);
+    ])
+      .then(([contextState, pendingCount, savedResult, attempts]) => {
+        if (!live) return;
+        setContext(contextState.value);
+        setContextError(
+          contextState.error
+            ? cashContextFailure(contextState.error, session.session?.state)
+            : null,
+        );
+        setPending(pendingCount);
+        setResult(savedResult?.visibility === 'revealed_post_count' ? savedResult : null);
+        const saved = attempts.sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+        if (saved) {
+          setAttemptId(saved.attemptId);
+          setSavedAttemptState(saved.state === 'PREPARED' ? 'PREPARED' : 'SUBMITTED');
+          const savedPayload = saved.envelope.payload as { countedCents?: string };
+          if (
+            saved.state === 'PREPARED' &&
+            savedPayload.countedCents &&
+            /^\d+$/u.test(savedPayload.countedCents)
+          ) {
+            const cents = BigInt(savedPayload.countedCents);
+            setAmount(`${cents / 100n}.${String(cents % 100n).padStart(2, '0')}`);
+          }
         }
-      }
-    });
+      })
+      .catch(() => {
+        if (!live) return;
+        setContext(null);
+        setContextError(
+          'The cash-count setup could not be loaded. Check the connection and try again.',
+        );
+      });
     return () => {
       live = false;
     };
-  }, [account, shopId, sessionId, session.session?.state, online]);
+  }, [account?.role, account?.userId, shopId, sessionId, session.session?.state, online]);
 
   const attemptFor = () => {
     if (attemptId) return attemptId;
@@ -110,12 +139,12 @@ export default function WorkerCashCountPage() {
     if (!account || !shopId || !sessionId || !context || !online) return;
     const countedCents = cashTextToCents(amount);
     if (countedCents === null) {
-      setMessage('Enter a whole amount or up to two decimal places.');
+      setMessage({ text: 'Enter a whole amount or up to two decimal places.', severity: 'alert' });
       return;
     }
     const supabase = getSupabaseClient();
     if (supabase.kind !== 'ready') {
-      setMessage('Reconnect before counting cash.');
+      setMessage({ text: 'Reconnect before counting cash.', severity: 'alert' });
       return;
     }
     setBusy(true);
@@ -137,20 +166,37 @@ export default function WorkerCashCountPage() {
         setSavedAttemptState(null);
         visibility.refresh();
         const nextVisibility = await loadCashVisibility(supabase.client, shopId, sessionId);
-        if (nextVisibility.state === 'CASH_REVEALED_POST_COUNT') setResult(outcome.result);
-        else setMessage('Your count was saved. Reconnect and refresh to review it.');
+        if (nextVisibility.state === 'CASH_REVEALED_POST_COUNT') {
+          setResult(outcome.result);
+          setMessage({
+            text: 'Cash count recorded. You can now review the closing figures.',
+            severity: 'status',
+          });
+        } else
+          setMessage({
+            text: 'Your count was saved. Reconnect and refresh to review it.',
+            severity: 'status',
+          });
       } else if (outcome.state === 'unknown') {
         setAttemptId(outcome.attemptId);
         setSavedAttemptState('SUBMITTED');
-        setMessage('The answer is not confirmed. Check the saved result before trying again.');
+        setMessage({
+          text: 'The answer is not confirmed. Check the saved result before trying again.',
+          severity: 'alert',
+        });
       } else
-        setMessage(
-          outcome.code === 'cash_operations_pending'
-            ? 'Cash work is still syncing. Wait, then refresh.'
-            : 'The count was not saved. Refresh before trying again.',
-        );
+        setMessage({
+          text:
+            outcome.code === 'cash_operations_pending'
+              ? 'Cash work is still syncing. Wait, then refresh.'
+              : 'The count was not saved. Refresh before trying again.',
+          severity: 'alert',
+        });
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'The count could not be saved.');
+      setMessage({
+        text: error instanceof Error ? error.message : 'The count could not be saved.',
+        severity: 'alert',
+      });
     } finally {
       setBusy(false);
     }
@@ -176,13 +222,18 @@ export default function WorkerCashCountPage() {
         setResult(outcome.result);
         setSavedAttemptState(null);
       } else
-        setMessage(
-          outcome.state === 'rejected'
-            ? 'The saved count was not accepted.'
-            : 'The result is still being checked. Refresh again shortly.',
-        );
+        setMessage({
+          text:
+            outcome.state === 'rejected'
+              ? 'The saved count was not accepted.'
+              : 'The result is still being checked. Refresh again shortly.',
+          severity: 'alert',
+        });
     } catch {
-      setMessage('The saved result is not available yet. Refresh to check again.');
+      setMessage({
+        text: 'The saved result is not available yet. Refresh to check again.',
+        severity: 'alert',
+      });
     } finally {
       setBusy(false);
     }
@@ -211,9 +262,10 @@ export default function WorkerCashCountPage() {
       }
       window.dispatchEvent(new Event('avyl:projection-changed'));
     } catch {
-      setMessage(
-        'The shop did not close. Refresh to check the saved close result or ask the Owner for help.',
-      );
+      setMessage({
+        text: 'The shop did not close. Refresh to check the saved close result or ask the Owner for help.',
+        severity: 'alert',
+      });
     } finally {
       setBusy(false);
     }
@@ -242,9 +294,24 @@ export default function WorkerCashCountPage() {
       <section className="worker-home" aria-labelledby="cash-count-title">
         <p className="worker-eyebrow">CLOSING MODE</p>
         <h1 id="cash-count-title">Count cash</h1>
-        {!online && <p role="status">Connect to the internet before counting or closing.</p>}
+        {!connected && <p role="status">Connect to the internet before counting or closing.</p>}
+        {connected && session.stale && (
+          <p role="status">Shop status is out of date. Refresh before counting.</p>
+        )}
         {session.session?.state !== 'closing' && (
           <p role="status">There is no active closing count. Return to the shop home.</p>
+        )}
+        {session.session?.state === 'closing' && online && !context && !contextError && (
+          <p role="status">Checking the closing count setup…</p>
+        )}
+        {session.session?.state === 'closing' && contextError && (
+          <div role="alert">
+            <p>{contextError}</p>
+            <p>
+              Ask the Owner to check closing setup. Submit count stays unavailable until the server
+              confirms the blind count context.
+            </p>
+          </div>
         )}
         {session.session?.state === 'closing' &&
           !result &&
@@ -273,6 +340,8 @@ export default function WorkerCashCountPage() {
                 disabled={
                   busy ||
                   !online ||
+                  session.stale ||
+                  Boolean(contextError) ||
                   !context ||
                   blockingPendingCount === null ||
                   blockingPendingCount > 0
@@ -280,7 +349,11 @@ export default function WorkerCashCountPage() {
                 onClick={() => void countCash()}
                 type="button"
               >
-                {savedAttemptState === 'PREPARED' ? 'Submit saved count' : 'Submit count'}
+                {busy
+                  ? 'Submitting count…'
+                  : savedAttemptState === 'PREPARED'
+                    ? 'Submit saved count'
+                    : 'Submit count'}
               </button>
             </>
           )}
@@ -322,7 +395,7 @@ export default function WorkerCashCountPage() {
         {result && !canReveal && (
           <p role="status">Reconnect and refresh to confirm your cash review.</p>
         )}
-        {message && <p role="alert">{message}</p>}
+        {message && <p role={message.severity}>{message.text}</p>}
         <p>
           <Link to="/worker">Back to shop home</Link>
         </p>

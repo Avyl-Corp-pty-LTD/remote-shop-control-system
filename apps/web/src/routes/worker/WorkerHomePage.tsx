@@ -25,6 +25,7 @@ import { readWorkerHomeData, type WorkerHomeData } from './worker-home-data';
 import { additionalAttentionCount } from './saved-item-data';
 import { SavedItemChip } from './SavedItemChip';
 import { workerHeadlineCopy } from '../../features/resolution/worker-presentation';
+import { SessionStartActions } from '../../features/sessions/SessionStartActions';
 
 function connectionState(startupState: string): WorkerConnectionState {
   if (startupState === 'ONLINE_READY') return 'online';
@@ -169,6 +170,31 @@ function WorkerHomeContent({
             : dataUnavailable || !homeData?.projectionAvailable
               ? 'Saved products or shop information are not available.'
               : 'Choose products and record a cash or card sale.';
+  const sessionStartState =
+    session.loading || session.stale
+      ? 'unavailable'
+      : session.session?.state === 'open' ||
+          session.session?.state === 'active' ||
+          session.session?.state === 'closing'
+        ? session.session.state
+        : 'closed';
+
+  async function openShopSession() {
+    try {
+      await session.runAsync('open');
+    } catch {
+      // The session hook exposes the canonical action error for this panel.
+    }
+  }
+
+  async function startShopTrading() {
+    if (!session.session) return;
+    try {
+      await session.runAsync('activate', session.session.id);
+    } catch {
+      // The session hook exposes the canonical action error for this panel.
+    }
+  }
 
   return (
     <WorkerShell
@@ -234,6 +260,17 @@ function WorkerHomeContent({
             )}
           </div>
         </section>
+
+        {account?.role === 'worker' && (
+          <SessionStartActions
+            state={sessionStartState}
+            online={session.isOnline}
+            busy={session.busy || session.loading}
+            error={session.error}
+            onOpen={() => void openShopSession()}
+            onActivate={() => void startShopTrading()}
+          />
+        )}
 
         {session.session?.state === 'closing' &&
         !session.stale &&

@@ -1,16 +1,53 @@
 import 'fake-indexeddb/auto';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ShopLocalDatabase } from '../../data/local/database';
 import { seedTestEnqueueAuthority } from '../../test/support/enqueue';
 import type { InventoryRpcPort } from '../../data/remote/inventory-transport';
-import { submitReceive, type InventoryRecordContext } from './inventory-client';
+import {
+  loadStockProducts,
+  submitOpeningStock,
+  submitReceive,
+  type InventoryRecordContext,
+} from './inventory-client';
 
 const shopId = '50000000-0000-4000-8000-0000000000c1';
 const actorId = '60000000-0000-4000-8000-0000000000c1';
 const membershipId = '70000000-0000-4000-8000-0000000000c1';
 const sessionId = '80000000-0000-4000-8000-0000000000c1';
 const notUsed = {} as SupabaseClient;
+
+describe('Owner stock product reader', () => {
+  const row = {
+    productId: '90000000-0000-4000-8000-000000000001',
+    name: 'Bread',
+    unitCode: 'each',
+    unitMaxDecimals: 0,
+    isActive: true,
+    isSellable: true,
+    isInitialized: false,
+    expectedQuantityThousandths: '0',
+    lowStockThresholdThousandths: null,
+    thresholdVersion: null,
+    inTransitThousandths: '0',
+    lastReceiptAt: null,
+  };
+
+  it('returns an eligible uninitialized physical product from the canonical reader', async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: [row], error: null });
+    const client = { rpc } as unknown as SupabaseClient;
+
+    await expect(loadStockProducts(client, shopId)).resolves.toEqual([row]);
+    expect(rpc).toHaveBeenCalledWith('list_stock_products', { p_shop_id: shopId });
+  });
+
+  it('rejects missing or malformed reader data instead of treating it as an empty result', async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: null, error: null });
+    const client = { rpc } as unknown as SupabaseClient;
+
+    await expect(loadStockProducts(client, shopId)).rejects.toThrow();
+  });
+});
 
 function port(
   response: Awaited<ReturnType<InventoryRpcPort['invoke']>> | Error,
@@ -117,6 +154,24 @@ describe('receiving submit through the durable attempt (Sprint 11.4)', () => {
     expect(result.kind).toBe('not_sent');
     expect(rpc.calls).toBe(0);
     expect(await db.inventoryOperationAttempts.count()).toBe(0);
+  });
+
+  it('names the product in opening quantity precision errors instead of exposing its UUID', () => {
+    expect(() =>
+      submitOpeningStock(ctx(port({ data: null, error: null })), {
+        attemptId: 'c1000000-0000-4000-8000-000000000011',
+        openingId: 'd1000000-0000-4000-8000-000000000011',
+        lines: [
+          {
+            productId: 'e1000000-0000-4000-8000-000000000011',
+            productName: 'Soap',
+            unitCode: 'each',
+            unitMaxDecimals: 0,
+            quantityText: '1.2',
+          },
+        ],
+      }),
+    ).toThrow('Enter a valid quantity for Soap.');
   });
 
   it('keeps an interrupted send recoverable with the same identity instead of minting a new one', async () => {

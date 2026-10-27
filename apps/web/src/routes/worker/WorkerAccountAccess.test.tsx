@@ -120,6 +120,27 @@ describe('Worker sign-out with stock recovery', () => {
     expect(mocks.discard).not.toHaveBeenCalled();
   });
 
+  it('keeps the warning visible before sign-out for a terminal-approved unrecorded card sale', async () => {
+    mocks.inspect.mockResolvedValue({
+      ...clear,
+      status: 'LOCAL_RECOVERY_OR_ATTENTION',
+      unresolvedCount: 1,
+      recoveryOrAttentionCount: 1,
+      unrecordedApprovedCardSaleCount: 1,
+    });
+    render(<WorkerAccountAccess />);
+    fireEvent.click(
+      await openDialog().then(() => screen.getByRole('button', { name: 'Sign out' })),
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('An approved card sale is not confirmed as recorded');
+    expect(dialog).toHaveTextContent('Do not enter them again');
+    expect(dialog).toHaveTextContent('The warning stays on this tablet');
+    expect(mocks.signOut).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Stay signed in' }));
+    expect(mocks.signOut).not.toHaveBeenCalled();
+  });
+
   it('check again re-inspects and clears the warning once nothing is waiting', async () => {
     mocks.inspect.mockResolvedValueOnce(stockPending).mockResolvedValueOnce(clear);
     render(<WorkerAccountAccess />);

@@ -24,11 +24,15 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('../../data/local/database', () => ({ localDatabase: {} }));
-vi.mock('../../data/local/outbox-repository', () => ({
-  enqueueOperation: (...args: unknown[]) => mocks.enqueueOperation(...args),
-  getActorOperation: (...args: unknown[]) => mocks.getActorOperation(...args),
-  getActorResult: (...args: unknown[]) => mocks.getActorResult(...args),
-}));
+vi.mock('../../data/local/outbox-repository', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../data/local/outbox-repository')>();
+  return {
+    ...actual,
+    enqueueOperation: (...args: unknown[]) => mocks.enqueueOperation(...args),
+    getActorOperation: (...args: unknown[]) => mocks.getActorOperation(...args),
+    getActorResult: (...args: unknown[]) => mocks.getActorResult(...args),
+  };
+});
 vi.mock('../../data/local/auth-context', () => ({
   readAuthContext: (...args: unknown[]) => mocks.readAuthContext(...args),
 }));
@@ -42,7 +46,7 @@ vi.mock('../../offline/sync-coordinator', () => ({
   syncUntilBlocked: (...args: unknown[]) => mocks.syncUntilBlocked(...args),
 }));
 
-import { readWorkerSaleStatus, recordWorkerSale } from './sale-client';
+import { readWorkerSaleRecovery, readWorkerSaleStatus, recordWorkerSale } from './sale-client';
 import { createSaleSubmission, makeSaleCartLine } from './sale-domain';
 
 function sale(method: 'cash' | 'card' = 'cash') {
@@ -154,6 +158,29 @@ describe('typed Worker sale client contract', () => {
     });
     expect(mocks.enqueueOperation.mock.calls[0]![1].payload.payments[0].method).toBe('card');
     expect(mocks.syncUntilBlocked).not.toHaveBeenCalled();
+  });
+
+  it('explains uninitialized physical stock before durable enqueue for cash and approved card', async () => {
+    const { OfflineEnqueueDeniedError } = await import('../../data/local/outbox-repository');
+    mocks.enqueueOperation.mockRejectedValue(
+      new OfflineEnqueueDeniedError('stock_not_initialized_or_contract_unsupported'),
+    );
+    const cash = await recordWorkerSale(input({ sale: sale('cash') }));
+    expect(cash).toMatchObject({
+      kind: 'not_saved',
+      reason: 'stock_not_initialized',
+      discardable: true,
+      message: expect.stringContaining('Opening stock has not been set up'),
+    });
+
+    const card = await recordWorkerSale(input({ sale: sale('card') }));
+    expect(card).toMatchObject({
+      kind: 'not_saved',
+      reason: 'stock_not_initialized',
+      cardApproved: true,
+      message: expect.stringContaining('Card approved on the terminal. Sale not recorded'),
+    });
+    expect(mocks.getActorOperation).toHaveBeenCalledTimes(0);
   });
 
   it('returns a durable local-save result while ONLINE_READY sync is held unresolved', async () => {
@@ -279,12 +306,12 @@ describe('typed Worker sale client contract', () => {
       }),
     );
     expect(result).toMatchObject({
-      kind: 'needs_owner_review',
-      message: expect.stringContaining('This sale was not recorded.'),
+      kind: 'not_saved',
+      reason: 'session_not_active',
+      cardApproved: true,
+      message: expect.stringContaining('Sale not recorded'),
     });
-    expect((result as { message?: string }).message).toContain(
-      'Do not process the card payment again.',
-    );
+    expect((result as { message?: string }).message).toContain('Do not process the card again.');
     expect(mocks.enqueueOperation).not.toHaveBeenCalled();
   });
 
@@ -324,13 +351,60 @@ describe('typed Worker sale client contract', () => {
   });
 
   it('does not report an approved card sale as saved when durable enqueue fails', async () => {
+    mocks.operation = null;
     mocks.enqueueOperation.mockRejectedValueOnce(new Error('storage unavailable'));
     const result = await recordWorkerSale(input({ sale: sale('card') }));
     expect(result).toMatchObject({
-      kind: 'needs_owner_review',
-      message: expect.stringContaining('Do not process the card payment again.'),
+      kind: 'not_saved',
+      reason: 'enqueue_failed',
+      cardApproved: true,
+      message: expect.stringContaining('Do not process the card again.'),
     });
     expect(result).not.toMatchObject({ kind: 'saved_locally' });
     expect(mocks.syncUntilBlocked).not.toHaveBeenCalled();
+  });
+
+  it('does not treat an accepted colliding operation as this sale after an operation ID conflict', async () => {
+    const requested = sale('cash');
+    mocks.operation = {
+      operationId: requested.operationId,
+      deliveryState: 'ACCEPTED',
+      businessOutcome: 'ACCEPTED',
+      payload: { ...requested.payload, totalCents: '1' },
+    };
+    mocks.enqueueOperation.mockRejectedValueOnce(
+      new Error('Operation ID conflict: the stored semantic envelope differs.'),
+    );
+
+    const result = await recordWorkerSale(input({ sale: requested }));
+
+    expect(result).toMatchObject({ kind: 'needs_owner_review' });
+    expect(result).not.toMatchObject({ kind: 'accepted' });
+    expect(mocks.getActorOperation).not.toHaveBeenCalled();
+    expect(mocks.syncUntilBlocked).not.toHaveBeenCalled();
+  });
+
+  it('keeps recovery in review when a stored operation ID has a different canonical payload', async () => {
+    const submission = sale('cash');
+    mocks.operation = {
+      operationId: submission.operationId,
+      shopId: ids.shopId,
+      actorId: ids.actorId,
+      operationType: 'sale.create',
+      payloadVersion: 2,
+      deliveryState: 'DELIVERED',
+      businessOutcome: 'ACCEPTED',
+      payload: { ...submission.payload, totalCents: '1' },
+    };
+
+    const result = await readWorkerSaleRecovery(account(), submission);
+
+    expect(result).toMatchObject({
+      kind: 'needs_owner_review',
+      message: expect.stringContaining('does not match this sale draft'),
+    });
+    expect(result).not.toMatchObject({ kind: 'accepted' });
+    expect(mocks.getActorResult).not.toHaveBeenCalled();
+    expect(mocks.enqueueOperation).not.toHaveBeenCalled();
   });
 });

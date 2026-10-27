@@ -11,7 +11,7 @@
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",
     "format:check": "prettier --check .",
-    "test": "vitest run && node --test scripts/local-supabase-env.test.mjs scripts/database-types-guard.test.mjs scripts/sprint-11-6-data-matrix-guard.test.mjs scripts/integration-suites-guard.test.mjs scripts/refund-contract-drift.test.mjs scripts/attention-taxonomy-drift.test.mjs scripts/activity-taxonomy-drift.test.mjs",
+    "test": "vitest run && node --test scripts/local-supabase-env.test.mjs scripts/internal-disposable-target.test.mjs scripts/working-supabase-target.test.mjs scripts/database-types-guard.test.mjs scripts/sprint-11-6-data-matrix-guard.test.mjs scripts/integration-suites-guard.test.mjs scripts/refund-contract-drift.test.mjs scripts/attention-taxonomy-drift.test.mjs scripts/activity-taxonomy-drift.test.mjs",
     "test:conservation": "node scripts/with-disposable-supabase.mjs node scripts/sprint-13-3-conservation-manifest.test.mjs",
     "test:sprint-13-3-concurrency": "node scripts/operation-resolution-concurrency.run.mjs",
     "test:sprint-13-3-count-race": "node scripts/operation-resolution-count-race.run.mjs",

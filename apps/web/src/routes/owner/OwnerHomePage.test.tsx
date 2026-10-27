@@ -92,6 +92,43 @@ afterEach(() => {
 });
 
 describe('Owner close result money', () => {
+  it('offers explicit open and start-trading actions through the canonical session RPCs', async () => {
+    const user = userEvent.setup();
+    renderOwnerHome({
+      sessionId: '30000000-0000-4000-8000-000000000001',
+      state: 'CLOSED',
+      businessDate: '2026-10-12',
+      openedAt: '2026-10-12T08:00:00.000Z',
+      closedAt: '2026-10-12T20:00:00.000Z',
+      ordinal: 1,
+      orderBasis: 'allocated',
+      inProgress: false,
+      continuesPastMidnight: false,
+    });
+    const open = screen.getByRole('button', { name: 'Open shop session' });
+    expect(mocks.runAsync).not.toHaveBeenCalled();
+    await user.click(open);
+    expect(mocks.runAsync).toHaveBeenCalledWith('open');
+
+    cleanup();
+    renderOwnerHome({
+      sessionId: '30000000-0000-4000-8000-000000000002',
+      state: 'OPEN',
+      businessDate: '2026-10-13',
+      openedAt: '2026-10-13T08:00:00.000Z',
+      closedAt: null,
+      ordinal: 2,
+      orderBasis: 'allocated',
+      inProgress: true,
+      continuesPastMidnight: false,
+    });
+    await user.click(screen.getByRole('button', { name: 'Start trading' }));
+    expect(mocks.runAsync).toHaveBeenLastCalledWith(
+      'activate',
+      '30000000-0000-4000-8000-000000000002',
+    );
+  });
+
   it('renders exact integer cents, including beyond 2^53 and negative values, never rounded', async () => {
     mocks.rpc.mockResolvedValue({
       data: {

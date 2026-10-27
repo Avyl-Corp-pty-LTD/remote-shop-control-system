@@ -75,6 +75,11 @@ async function signOutAfterInspection(
       const details = [
         `${attentionCount} operation${attentionCount === 1 ? '' : 's'} need local recovery or attention`,
       ];
+      const approvedCardCount = inspection.unrecordedApprovedCardSaleCount ?? 0;
+      if (approvedCardCount > 0)
+        details.push(
+          `${approvedCardCount} externally approved card sale${approvedCardCount === 1 ? ' is' : 's are'} not confirmed as recorded or reversed`,
+        );
       if (pendingCount > 0)
         details.push(
           `${pendingCount} more operation${pendingCount === 1 ? '' : 's'} waiting to sync`,

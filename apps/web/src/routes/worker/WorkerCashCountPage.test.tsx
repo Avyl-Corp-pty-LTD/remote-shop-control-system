@@ -1,15 +1,23 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const SESSION_ID = '30000000-0000-4000-8000-000000000001';
 const COUNT_ID = '60000000-0000-4000-8000-000000000001';
 
-const mocks = vi.hoisted(() => ({ loadResult: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  loadResult: vi.fn(),
+  loadContext: vi.fn(),
+  loadVisibility: vi.fn(),
+  submitCount: vi.fn(),
+  pendingCount: vi.fn(),
+  startupState: 'ONLINE_READY',
+  sessionStale: false,
+}));
 
 vi.mock('../../auth/useAccess', () => ({
   useAccess: () => ({
-    startupState: 'ONLINE_READY',
+    startupState: mocks.startupState,
     account: {
       userId: '20000000-0000-4000-8000-000000000001',
       shopId: '10000000-0000-4000-8000-000000000001',
@@ -26,7 +34,7 @@ vi.mock('../../features/sessions/useShopSession', () => ({
   useShopSession: () => ({
     session: { id: SESSION_ID, state: 'closing' },
     loading: false,
-    stale: false,
+    stale: mocks.sessionStale,
   }),
 }));
 vi.mock('../../features/cash/useWorkerCashVisibility', () => ({
@@ -46,20 +54,10 @@ vi.mock('../../data/local/database', () => ({
 }));
 vi.mock('../../features/cash/cash-count-client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../features/cash/cash-count-client')>()),
-  loadCashContext: async () => ({
-    sessionId: SESSION_ID,
-    closingAttemptSeq: 2,
-    visibilityGeneration: 1,
-    contextId: '70000000-0000-4000-8000-000000000001',
-  }),
-  countLocalPendingCashOperations: async () => ({
-    queued: 0,
-    leased: 0,
-    awaitingDependencies: 0,
-    needsAttention: 0,
-    rejected: 0,
-    localRecovery: 0,
-  }),
+  loadCashContext: (...args: unknown[]) => mocks.loadContext(...args),
+  countLocalPendingCashOperations: (...args: unknown[]) => mocks.pendingCount(...args),
+  loadCashVisibility: (...args: unknown[]) => mocks.loadVisibility(...args),
+  submitCashCount: (...args: unknown[]) => mocks.submitCount(...args),
   loadCashResult: (...args: unknown[]) => mocks.loadResult(...args),
 }));
 
@@ -90,8 +88,34 @@ function renderPage() {
 
 const valueOf = (label: string) => screen.getByText(label).nextElementSibling?.textContent;
 
-describe('Worker cash count reveal money', () => {
-  beforeEach(() => mocks.loadResult.mockReset());
+describe('Worker cash count', () => {
+  beforeEach(() => {
+    mocks.loadResult.mockReset();
+    mocks.loadResult.mockResolvedValue(null);
+    mocks.loadContext.mockReset().mockResolvedValue({
+      sessionId: SESSION_ID,
+      closingAttemptSeq: 2,
+      visibilityGeneration: 1,
+      contextId: '70000000-0000-4000-8000-000000000001',
+    });
+    mocks.startupState = 'ONLINE_READY';
+    mocks.sessionStale = false;
+    mocks.pendingCount.mockReset().mockResolvedValue({
+      queued: 0,
+      leased: 0,
+      awaitingDependencies: 0,
+      needsAttention: 0,
+      rejected: 0,
+      localRecovery: 0,
+    });
+    mocks.submitCount.mockReset();
+    mocks.loadVisibility.mockReset().mockResolvedValue({
+      state: 'CASH_REVEALED_POST_COUNT',
+      closingAttemptSeq: 2,
+      visibilityGeneration: 1,
+      leaseSeconds: 30,
+    });
+  });
   afterEach(cleanup);
 
   it('renders exact cents above Number.MAX_SAFE_INTEGER and negative values without rounding', async () => {
@@ -133,5 +157,80 @@ describe('Worker cash count reveal money', () => {
     renderPage();
     await waitFor(() => expect(valueOf('Cash counted')).toBe('R0.00'));
     expect(valueOf('Expected cash')).toBe('R0.00');
+  });
+
+  it('explains an inactive closing regime and keeps Submit count disabled', async () => {
+    mocks.loadContext.mockRejectedValue(new Error('session_not_closing'));
+    renderPage();
+    expect(await screen.findByText(/Closing isn't activated for this shop/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Submit count' })).toHaveProperty('disabled', true);
+  });
+
+  it('surfaces a context request failure instead of silently disabling the count', async () => {
+    mocks.loadContext.mockRejectedValue(new Error('network unavailable'));
+    renderPage();
+    expect(await screen.findByText(/cash-count setup could not be loaded/)).toBeTruthy();
+    expect(screen.getByRole('alert')).toHaveTextContent(/cash-count setup could not be loaded/);
+    expect(screen.getByRole('button', { name: 'Submit count' })).toHaveProperty('disabled', true);
+  });
+
+  it('explains stale session data separately from being offline', () => {
+    mocks.sessionStale = true;
+    renderPage();
+    expect(screen.getByText(/Shop status is out of date/)).toBeTruthy();
+    expect(screen.queryByText(/Connect to the internet/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Submit count' })).toHaveProperty('disabled', true);
+  });
+
+  it('shows the number of pending operations and keeps Submit count disabled', async () => {
+    mocks.pendingCount.mockResolvedValue({
+      queued: 2,
+      leased: 1,
+      awaitingDependencies: 0,
+      needsAttention: 0,
+      rejected: 0,
+      localRecovery: 0,
+    });
+    renderPage();
+    expect(await screen.findByText(/3 cash operations are still syncing/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Submit count' })).toHaveProperty('disabled', true);
+  });
+
+  it('announces a thrown sync-pending submission failure as an alert', async () => {
+    mocks.submitCount.mockRejectedValueOnce(
+      new Error('Cash work is still syncing. Wait, then refresh.'),
+    );
+    renderPage();
+    await screen.findByRole('button', { name: 'Submit count' });
+    fireEvent.change(screen.getByLabelText('Total cash amount (R)'), {
+      target: { value: '1250.50' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit count' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Cash work is still syncing');
+  });
+
+  it('does not reveal expected cash while a saved count is unresolved', async () => {
+    mocks.loadResult.mockResolvedValue(null);
+    renderPage();
+    await screen.findByRole('button', { name: 'Submit count' });
+    expect(screen.queryByText('Expected cash')).toBeNull();
+  });
+
+  it('submits a valid amount in cents and confirms the durably recorded blind count', async () => {
+    mocks.submitCount.mockResolvedValueOnce({
+      state: 'accepted',
+      result: revealed({ expectedCents: '90000', countedCents: '125050', varianceCents: '35050' }),
+    });
+    renderPage();
+    await screen.findByRole('button', { name: 'Submit count' });
+    fireEvent.change(screen.getByLabelText('Total cash amount (R)'), {
+      target: { value: '1250.50' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit count' }));
+    await waitFor(() => expect(mocks.submitCount).toHaveBeenCalledTimes(1));
+    expect(mocks.submitCount.mock.calls[0]![0].countedCents).toBe('125050');
+    expect(await screen.findByText(/Cash count recorded/)).toBeTruthy();
+    expect(valueOf('Expected cash')).toBe('R900.00');
   });
 });

@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -9,6 +9,9 @@ const mocks = vi.hoisted(() => ({
   setThreshold: vi.fn(),
   listRecovery: vi.fn(),
   closeNeverSent: vi.fn(),
+  recordTerminal: vi.fn(),
+  submitOpening: vi.fn(),
+  listOpenAttempts: vi.fn(),
 }));
 
 const account = vi.hoisted(() => ({
@@ -22,7 +25,14 @@ const account = vi.hoisted(() => ({
   authGeneration: 3,
 }));
 const access = vi.hoisted(() => ({ canSync: true }));
+const sessionState = vi.hoisted(() => ({ value: 'active' }));
 vi.mock('../../auth/useAccess', () => ({ useAccess: () => ({ account, capabilities: access }) }));
+vi.mock('../../features/sessions/useShopSession', () => ({
+  useShopSession: () => ({
+    session: { id: '30000000-0000-4000-8000-000000000001', state: sessionState.value },
+    stale: false,
+  }),
+}));
 vi.mock('../../data/remote/client', () => ({
   getSupabaseClient: () => ({
     kind: 'ready',
@@ -41,6 +51,7 @@ vi.mock('../../data/local/database', () => ({ localDatabase: {} }));
 vi.mock('../../data/local/inventory-attempts', () => ({
   listOpenInventoryAttemptRecovery: (...args: unknown[]) => mocks.listRecovery(...args),
   closeNeverSentInventoryAttempt: (...args: unknown[]) => mocks.closeNeverSent(...args),
+  recordInventoryAttemptTerminal: (...args: unknown[]) => mocks.recordTerminal(...args),
 }));
 vi.mock('../../features/inventory/inventory-client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../features/inventory/inventory-client')>()),
@@ -48,6 +59,11 @@ vi.mock('../../features/inventory/inventory-client', async (importOriginal) => (
   loadExcessAttention: (...args: unknown[]) => mocks.loadExcess(...args),
   loadEmergencyCostAttention: (...args: unknown[]) => mocks.loadCosts(...args),
   setLowStockThreshold: (...args: unknown[]) => mocks.setThreshold(...args),
+  createRecordContext: (input: Record<string, unknown>) => ({
+    ...input,
+    sessionAvailable: async () => true,
+  }),
+  submitOpeningStock: (...args: unknown[]) => mocks.submitOpening(...args),
 }));
 
 import OwnerStockPage from './OwnerStockPage';
@@ -114,6 +130,7 @@ function renderPage() {
 
 describe('Owner stock page', () => {
   beforeEach(() => {
+    sessionState.value = 'active';
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
     mocks.loadStock.mockReset().mockResolvedValue([product]);
     mocks.loadExcess.mockReset().mockResolvedValue(page([report]));
@@ -121,6 +138,11 @@ describe('Owner stock page', () => {
     mocks.setThreshold.mockReset().mockResolvedValue({ code: 'threshold_set', version: 1 });
     mocks.listRecovery.mockReset().mockResolvedValue([]);
     mocks.closeNeverSent.mockReset().mockResolvedValue(undefined);
+    mocks.recordTerminal.mockReset().mockResolvedValue(undefined);
+    mocks.submitOpening
+      .mockReset()
+      .mockResolvedValue({ kind: 'recorded', code: 'opening_recorded' });
+    mocks.listRecovery.mockResolvedValue([]);
   });
   afterEach(() => cleanup());
 
@@ -134,6 +156,185 @@ describe('Owner stock page', () => {
     expect(screen.getByText('Expected stock (system record, not counted)')).toBeTruthy();
     expect(document.body.textContent ?? '').not.toMatch(/actual stock/i);
     expect(screen.getByText(/No opening stock yet/)).toBeTruthy();
+  });
+
+  it('puts the opening-stock action before the product report and allows a newly created product to be submitted', async () => {
+    mocks.loadStock.mockResolvedValue([
+      {
+        ...product,
+        productId: 'g2',
+        name: 'Bread',
+        unitCode: 'each',
+        unitMaxDecimals: 0,
+        isInitialized: false,
+      },
+    ]);
+
+    renderPage();
+
+    const openingSection = await screen.findByRole('region', { name: 'Set opening stock' });
+    const productsSection = screen.getByRole('region', { name: 'Products' });
+    expect(
+      openingSection.compareDocumentPosition(productsSection) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByLabelText(/Bread/));
+    fireEvent.change(screen.getByLabelText('Opening quantity'), { target: { value: '8' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
+
+    await waitFor(() => expect(mocks.submitOpening).toHaveBeenCalledOnce());
+    expect(mocks.submitOpening.mock.calls[0]![1].lines).toEqual([
+      expect.objectContaining({ productId: 'g2', quantityText: '8', unitMaxDecimals: 0 }),
+    ]);
+    expect(await screen.findByText(/Opening stock recorded/)).toBeInTheDocument();
+  });
+
+  it('shows opening stock for all five eligible physical products', async () => {
+    const products = ['Bread', 'Milk', 'Soap', 'Rice', 'Tea'].map((name, index) => ({
+      ...product,
+      productId: `g${index + 2}`,
+      name,
+      unitCode: 'each',
+      unitMaxDecimals: 0,
+      isInitialized: false,
+    }));
+    mocks.loadStock.mockResolvedValue(products);
+
+    renderPage();
+
+    for (const name of ['Bread', 'Milk', 'Soap', 'Rice', 'Tea']) {
+      expect(await screen.findByLabelText(new RegExp(name))).toBeInTheDocument();
+    }
+  });
+
+  it('shows the completed message only after a successful empty stock response', async () => {
+    mocks.loadStock.mockResolvedValue([]);
+    renderPage();
+
+    expect(
+      await screen.findByText('All active physical products have an opening stock record.'),
+    ).toBeInTheDocument();
+    expect(mocks.loadStock).toHaveBeenCalledOnce();
+  });
+
+  it('does not turn a stock-reader failure into an empty result and retries successfully', async () => {
+    const bread = {
+      ...product,
+      productId: 'g2',
+      name: 'Bread',
+      unitCode: 'each',
+      unitMaxDecimals: 0,
+      isInitialized: false,
+    };
+    mocks.loadStock
+      .mockRejectedValueOnce(new Error('stock RPC unavailable'))
+      .mockResolvedValueOnce([bread]);
+    renderPage();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Stock could not be loaded/);
+    expect(
+      screen.queryByText('All active physical products have an opening stock record.'),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry stock loading' }));
+
+    expect(await screen.findByLabelText(/Bread/)).toBeInTheDocument();
+    expect(mocks.loadStock).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps opening-stock actions available when unrelated attention readers fail', async () => {
+    const bread = {
+      ...product,
+      productId: 'g2',
+      name: 'Bread',
+      unitCode: 'each',
+      unitMaxDecimals: 0,
+      isInitialized: false,
+    };
+    mocks.loadStock.mockResolvedValue([bread]);
+    mocks.loadExcess.mockRejectedValue(new Error('excess reader unavailable'));
+    mocks.loadCosts.mockRejectedValue(new Error('cost reader unavailable'));
+
+    renderPage();
+
+    fireEvent.click(await screen.findByLabelText(/Bread/));
+    fireEvent.change(screen.getByLabelText('Opening quantity'), { target: { value: '8' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
+
+    await waitFor(() => expect(mocks.submitOpening).toHaveBeenCalledOnce());
+    expect(screen.getByText(/Delivery reports could not be loaded/)).toBeInTheDocument();
+    expect(screen.getByText(/Emergency cost attention could not be loaded/)).toBeInTheDocument();
+    expect(screen.queryByText('No reports.')).not.toBeInTheDocument();
+    expect(
+      within(
+        screen.getByRole('region', { name: 'Emergency purchases with unknown cost' }),
+      ).queryByText('None.'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('records selected opening quantities, including an explicit zero, through the online operation client', async () => {
+    mocks.loadStock.mockResolvedValue([
+      {
+        ...product,
+        productId: 'g2',
+        name: 'New item',
+        isInitialized: false,
+        unitMaxDecimals: 0,
+        unitCode: 'each',
+      },
+    ]);
+    renderPage();
+    fireEvent.click(await screen.findByLabelText(/New item/));
+    fireEvent.change(screen.getByLabelText('Opening quantity'), { target: { value: '0' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
+    await waitFor(() => expect(mocks.submitOpening).toHaveBeenCalledTimes(1));
+    expect(mocks.submitOpening.mock.calls[0]![0]).toMatchObject({
+      shopId: account.shopId,
+      actorId: account.userId,
+      shopSessionId: '30000000-0000-4000-8000-000000000001',
+    });
+    expect(mocks.submitOpening.mock.calls[0]![1].lines).toEqual([
+      expect.objectContaining({ productId: 'g2', unitMaxDecimals: 0, quantityText: '0' }),
+    ]);
+    expect(await screen.findByText(/Opening stock recorded/)).toBeTruthy();
+  });
+
+  it('explains a typed quantity on a product that was not selected', async () => {
+    mocks.loadStock.mockResolvedValue([
+      { ...product, productId: 'g2', name: 'Soap', isInitialized: false },
+    ]);
+    renderPage();
+    fireEvent.change(await screen.findByLabelText('Opening quantity'), {
+      target: { value: '4' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Select Soap or clear its opening quantity.',
+    );
+    expect(mocks.submitOpening).not.toHaveBeenCalled();
+  });
+
+  it('shows an unresolved opening-stock request again after page reload', async () => {
+    mocks.loadStock.mockResolvedValue([
+      { ...product, productId: 'g2', name: 'Soap', isInitialized: false },
+    ]);
+    mocks.listRecovery.mockResolvedValue([
+      { ...recoveryEntry('SUBMITTED'), operationType: 'inventory.opening_balance' },
+    ]);
+    renderPage();
+    expect(await screen.findByText(/opening request is still being checked/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Record opening stock' })).toBeDisabled();
+  });
+
+  it('permits the server-authorized open session state without broadening Owner access', async () => {
+    sessionState.value = 'open';
+    mocks.loadStock.mockResolvedValue([
+      { ...product, productId: 'g2', name: 'Soap', isInitialized: false },
+    ]);
+    renderPage();
+    fireEvent.click(await screen.findByLabelText(/Soap/));
+    fireEvent.change(screen.getByLabelText('Opening quantity'), { target: { value: '1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
+    await waitFor(() => expect(mocks.submitOpening).toHaveBeenCalledOnce());
   });
 
   it('sets a threshold as an exact value and clears it with an explicit null', async () => {
@@ -264,6 +465,10 @@ describe('Owner stock page', () => {
     mocks.loadStock.mockReturnValueOnce(new Promise(() => undefined));
     const loading = renderPage();
     expect(loading.container.textContent).not.toContain('Paraffin');
+    expect(screen.getByText('Loading stock products…')).toBeInTheDocument();
+    expect(
+      screen.queryByText('All active physical products have an opening stock record.'),
+    ).not.toBeInTheDocument();
     loading.unmount();
 
     let fail!: (error: unknown) => void;
@@ -275,6 +480,9 @@ describe('Owner stock page', () => {
     renderPage();
     await act(async () => fail(new Error('network')));
     expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(
+      screen.queryByText('All active physical products have an opening stock record.'),
+    ).not.toBeInTheDocument();
   });
 
   it('recovery: a PREPARED entry can be closed as never sent; a SUBMITTED entry cannot be closed or resent', async () => {
@@ -300,7 +508,7 @@ describe('Owner stock page', () => {
     mocks.listRecovery.mockResolvedValue([recoveryEntry('SUBMITTED')]);
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Check status' }));
-    expect(await screen.findByText('Recorded on the server: accepted')).toBeTruthy();
+    expect(await screen.findByText('Canonical result confirmed: accepted.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Close: never sent' })).toBeNull();
     expect(document.body.textContent ?? '').not.toMatch(
       /supplierName|quantityThousandths|payload/i,

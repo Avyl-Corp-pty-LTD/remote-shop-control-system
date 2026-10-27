@@ -1,16 +1,21 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { InventoryRecoveryPanel } from './InventoryRecoveryPanel';
 import { OwnerStockReconciliation } from './OwnerStockReconciliation';
 import { useAccess } from '../../auth/useAccess';
+import { localDatabase } from '../../data/local/database';
 import { getSupabaseClient } from '../../data/remote/client';
 import { invalidateOwnerModules } from '../../data/remote/owner-dashboard';
 import { useOwnerOnlineGuard } from '../../features/owner/assert-owner-online';
+import { useShopSession } from '../../features/sessions/useShopSession';
+import { listOpenInventoryAttemptRecovery } from '../../data/local/inventory-attempts';
 import {
   loadEmergencyCostAttention,
   loadExcessAttention,
   loadStockProducts,
   setLowStockThreshold,
+  createRecordContext,
+  submitOpeningStock,
   type ExcessAttentionPage,
   type StockProductRow,
 } from '../../features/inventory/inventory-client';
@@ -22,45 +27,195 @@ import {
 } from '../../features/inventory/inventory-domain';
 
 type CostAttention = Awaited<ReturnType<typeof loadEmergencyCostAttention>>;
+type ReaderLoadState = 'loading' | 'loaded' | 'failed';
+
+function openingNoticeRole(notice: string | null): 'alert' | 'status' {
+  if (!notice) return 'status';
+  return /^(Choose at least one|Select |Connect to set|Open a current|An opening-stock operation|Opening stock was not recorded|Opening stock may have been recorded)/u.test(
+    notice,
+  )
+    ? 'alert'
+    : 'status';
+}
 
 export default function OwnerStockPage({
   showTitle = true,
 }: { readonly showTitle?: boolean } = {}) {
   const { account, capabilities } = useAccess();
   const assertOnline = useOwnerOnlineGuard();
+  const shopSession = useShopSession();
   const queryClient = useQueryClient();
-  const [rows, setRows] = useState<StockProductRow[] | null>(null);
+  const [stockRows, setStockRows] = useState<StockProductRow[] | null>(null);
+  const [stockReaderState, setStockReaderState] = useState<ReaderLoadState>('loading');
+  const [stockStateShopId, setStockStateShopId] = useState<string | null>(null);
   const [excess, setExcess] = useState<ExcessAttentionPage | null>(null);
   const [excessItems, setExcessItems] = useState<ExcessAttentionPage['items']>([]);
+  const [excessReaderState, setExcessReaderState] = useState<ReaderLoadState>('loading');
+  const [excessStateShopId, setExcessStateShopId] = useState<string | null>(null);
   const [costs, setCosts] = useState<CostAttention | null>(null);
+  const [costsReaderState, setCostsReaderState] = useState<ReaderLoadState>('loading');
+  const [costsStateShopId, setCostsStateShopId] = useState<string | null>(null);
   const [thresholds, setThresholds] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [openingQuantities, setOpeningQuantities] = useState<Record<string, string>>({});
+  const [openingSelected, setOpeningSelected] = useState<Record<string, boolean>>({});
+  const [openingBusy, setOpeningBusy] = useState(false);
+  const [openingOutcomeUnknown, setOpeningOutcomeUnknown] = useState(false);
+  const openingSubmitLock = useRef(false);
+  const stockLoadState = stockStateShopId === account?.shopId ? stockReaderState : 'loading';
+  const rows =
+    stockStateShopId === account?.shopId && stockReaderState === 'loaded' ? stockRows : null;
+  const excessLoadState = excessStateShopId === account?.shopId ? excessReaderState : 'loading';
+  const currentExcess = excessStateShopId === account?.shopId ? excess : null;
+  const currentExcessItems = excessStateShopId === account?.shopId ? excessItems : [];
+  const costsLoadState = costsStateShopId === account?.shopId ? costsReaderState : 'loading';
+  const currentCosts = costsStateShopId === account?.shopId ? costs : null;
 
   async function reloadProducts() {
     const state = getSupabaseClient();
-    if (!account || state.kind !== 'ready') throw new Error('Stock is unavailable.');
-    setRows(await loadStockProducts(state.client, account.shopId));
+    setStockStateShopId(account?.shopId ?? null);
+    setStockReaderState('loading');
+    setStockRows(null);
+    if (!account || state.kind !== 'ready') {
+      setStockReaderState('failed');
+      throw new Error('Stock is unavailable.');
+    }
+    try {
+      const stock = await loadStockProducts(state.client, account.shopId);
+      setStockRows(stock);
+      setStockReaderState('loaded');
+    } catch (error) {
+      setStockRows(null);
+      setStockReaderState('failed');
+      throw error;
+    }
   }
 
   useEffect(() => {
+    let current = true;
     const state = getSupabaseClient();
     if (!account || state.kind !== 'ready') {
-      Promise.reject(new Error('Stock is unavailable.')).catch(() => setFailed(true));
-      return;
+      void Promise.resolve().then(() => {
+        if (!current) return;
+        setStockStateShopId(account?.shopId ?? null);
+        setStockRows(null);
+        setStockReaderState('failed');
+        setExcessStateShopId(account?.shopId ?? null);
+        setExcess(null);
+        setExcessItems([]);
+        setExcessReaderState('failed');
+        setCostsStateShopId(account?.shopId ?? null);
+        setCosts(null);
+        setCostsReaderState('failed');
+      });
+      return () => {
+        current = false;
+      };
     }
-    Promise.all([
-      loadStockProducts(state.client, account.shopId),
-      loadExcessAttention(state.client, account.shopId),
-      loadEmergencyCostAttention(state.client, account.shopId),
-    ])
-      .then(([stock, attention, cost]) => {
-        setRows(stock);
+
+    void loadStockProducts(state.client, account.shopId)
+      .then((stock) => {
+        if (!current) return;
+        setStockStateShopId(account.shopId);
+        setStockRows(stock);
+        setStockReaderState('loaded');
+      })
+      .catch(() => {
+        if (!current) return;
+        setStockStateShopId(account.shopId);
+        setStockRows(null);
+        setStockReaderState('failed');
+      });
+
+    void loadExcessAttention(state.client, account.shopId)
+      .then((attention) => {
+        if (!current) return;
+        setExcessStateShopId(account.shopId);
         setExcess(attention);
         setExcessItems(attention.items);
-        setCosts(cost);
+        setExcessReaderState('loaded');
       })
-      .catch(() => setFailed(true));
+      .catch(() => {
+        if (!current) return;
+        setExcessStateShopId(account.shopId);
+        setExcess(null);
+        setExcessItems([]);
+        setExcessReaderState('failed');
+      });
+
+    void loadEmergencyCostAttention(state.client, account.shopId)
+      .then((cost) => {
+        if (!current) return;
+        setCostsStateShopId(account.shopId);
+        setCosts(cost);
+        setCostsReaderState('loaded');
+      })
+      .catch(() => {
+        if (!current) return;
+        setCostsStateShopId(account.shopId);
+        setCosts(null);
+        setCostsReaderState('failed');
+      });
+
+    return () => {
+      current = false;
+    };
+  }, [account]);
+
+  async function reloadExcessAttention() {
+    const state = getSupabaseClient();
+    if (!account || state.kind !== 'ready') {
+      setExcessStateShopId(account?.shopId ?? null);
+      setExcessReaderState('failed');
+      return;
+    }
+    setExcessStateShopId(account.shopId);
+    setExcessReaderState('loading');
+    try {
+      const attention = await loadExcessAttention(state.client, account.shopId);
+      setExcess(attention);
+      setExcessItems(attention.items);
+      setExcessReaderState('loaded');
+    } catch {
+      setExcess(null);
+      setExcessItems([]);
+      setExcessReaderState('failed');
+    }
+  }
+
+  async function reloadEmergencyCostAttention() {
+    const state = getSupabaseClient();
+    if (!account || state.kind !== 'ready') {
+      setCostsStateShopId(account?.shopId ?? null);
+      setCostsReaderState('failed');
+      return;
+    }
+    setCostsStateShopId(account.shopId);
+    setCostsReaderState('loading');
+    try {
+      setCosts(await loadEmergencyCostAttention(state.client, account.shopId));
+      setCostsReaderState('loaded');
+    } catch {
+      setCosts(null);
+      setCostsReaderState('failed');
+    }
+  }
+
+  useEffect(() => {
+    const refreshOpeningRecovery = () => {
+      if (!account) return;
+      void listOpenInventoryAttemptRecovery(localDatabase, account.shopId)
+        .then((entries) => {
+          setOpeningOutcomeUnknown(
+            entries.some((entry) => entry.operationType === 'inventory.opening_balance'),
+          );
+        })
+        .catch(() => setOpeningOutcomeUnknown(true));
+    };
+    refreshOpeningRecovery();
+    window.addEventListener('avyl:inventory-attempt-resolved', refreshOpeningRecovery);
+    return () =>
+      window.removeEventListener('avyl:inventory-attempt-resolved', refreshOpeningRecovery);
   }, [account]);
 
   async function saveThreshold(row: StockProductRow, clear: boolean) {
@@ -97,23 +252,149 @@ export default function OwnerStockPage({
 
   async function loadMore() {
     const state = getSupabaseClient();
-    if (!account || state.kind !== 'ready' || !excess?.nextCursor) return;
-    const page = await loadExcessAttention(state.client, account.shopId, excess.nextCursor);
-    setExcess(page);
-    setExcessItems((items) => [...items, ...page.items]);
+    if (!account || state.kind !== 'ready' || !currentExcess?.nextCursor) return;
+    setExcessReaderState('loading');
+    try {
+      const page = await loadExcessAttention(
+        state.client,
+        account.shopId,
+        currentExcess.nextCursor,
+      );
+      setExcess(page);
+      setExcessItems([...currentExcessItems, ...page.items]);
+      setExcessReaderState('loaded');
+    } catch {
+      setExcessReaderState('failed');
+    }
+  }
+
+  async function saveOpeningStock() {
+    if (openingSubmitLock.current || openingOutcomeUnknown) return;
+    const state = getSupabaseClient();
+    const selected = (rows ?? []).filter(
+      (row) => !row.isInitialized && row.isActive && openingSelected[row.productId],
+    );
+    const typedButUnselected = (rows ?? []).find(
+      (row) =>
+        !row.isInitialized &&
+        row.isActive &&
+        !openingSelected[row.productId] &&
+        (openingQuantities[row.productId] ?? '').trim() !== '',
+    );
+    if (typedButUnselected) {
+      setNotice(`Select ${typedButUnselected.name} or clear its opening quantity.`);
+      return;
+    }
+    if (!account || account.role !== 'owner' || !selected.length) {
+      setNotice('Choose at least one active product with no opening stock.');
+      return;
+    }
+    if (state.kind !== 'ready' || !capabilities.canSync) {
+      setNotice('Connect to set opening stock. Nothing was recorded.');
+      return;
+    }
+    if (
+      !shopSession.session ||
+      !['open', 'active'].includes(shopSession.session.state) ||
+      shopSession.stale
+    ) {
+      setNotice('Open a current shop session before setting opening stock.');
+      return;
+    }
+    const attemptId = crypto.randomUUID();
+    openingSubmitLock.current = true;
+    setOpeningBusy(true);
+    setNotice(null);
+    try {
+      const unresolvedOpening = (
+        await listOpenInventoryAttemptRecovery(localDatabase, account.shopId)
+      ).some((entry) => entry.operationType === 'inventory.opening_balance');
+      if (unresolvedOpening) {
+        setOpeningOutcomeUnknown(true);
+        setNotice(
+          'An opening-stock operation is still unresolved. Check its status below before continuing.',
+        );
+        return;
+      }
+      assertOnline();
+      const outcome = await submitOpeningStock(
+        {
+          ...createRecordContext({
+            db: localDatabase,
+            client: state.client,
+            shopId: account.shopId,
+            actorId: account.userId,
+            deviceId: account.deviceId,
+            membershipId: account.membershipId,
+            shopSessionId: shopSession.session.id,
+          }),
+          sessionAvailable: async () => {
+            const { data } = await state.client.auth.getSession();
+            return data.session !== null;
+          },
+        },
+        {
+          attemptId,
+          openingId: crypto.randomUUID(),
+          lines: selected.map((row) => ({
+            productId: row.productId,
+            productName: row.name,
+            unitCode: row.unitCode,
+            unitMaxDecimals: row.unitMaxDecimals,
+            quantityText: openingQuantities[row.productId] ?? '',
+          })),
+        },
+      );
+      if (outcome.kind === 'recorded') {
+        setNotice('Opening stock recorded. Stock values are refreshing.');
+        setOpeningSelected({});
+        setOpeningQuantities({});
+        try {
+          await reloadProducts();
+        } catch {
+          setNotice(
+            'Opening stock was recorded, but the stock position could not refresh. Use Retry stock loading.',
+          );
+        }
+      } else if (outcome.kind === 'unresolved') {
+        setOpeningOutcomeUnknown(true);
+        setNotice(
+          'Opening stock may have been recorded. Do not submit it again; check its status below.',
+        );
+      } else if (outcome.kind === 'rejected' || outcome.kind === 'needs_attention') {
+        setNotice(
+          `Opening stock was not recorded (${outcome.code}). Refresh the list and review the session.`,
+        );
+      } else if (outcome.kind === 'not_sent') {
+        setNotice(outcome.message);
+      } else {
+        setNotice(`Opening stock was not recorded (${outcome.code}).`);
+      }
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Opening stock was not recorded.');
+    } finally {
+      openingSubmitLock.current = false;
+      setOpeningBusy(false);
+    }
   }
 
   return (
     <main className="inventory-page" aria-labelledby="owner-stock-title">
       {showTitle && <h1 id="owner-stock-title">Stock</h1>}
       <p className="inventory-caption">{EXPECTED_STOCK_CAPTION}</p>
-      {failed ? (
+      {stockLoadState === 'loading' && rows === null ? (
+        <p role="status">Loading stock products…</p>
+      ) : null}
+      {stockLoadState === 'failed' ? (
         <p role="alert" className="inventory-alert">
-          Stock could not be loaded. Check the connection and try again.
+          Stock could not be loaded. Check the connection and try again.{' '}
+          <button type="button" onClick={() => void reloadProducts().catch(() => undefined)}>
+            Retry stock loading
+          </button>
         </p>
       ) : null}
       {notice ? (
-        <p role="status">
+        <p role={openingNoticeRole(notice)}>
           {notice}
           {notice.includes("couldn't refresh") && (
             <button
@@ -130,68 +411,159 @@ export default function OwnerStockPage({
         </p>
       ) : null}
 
-      <section aria-labelledby="owner-products">
-        <h2 id="owner-products">Products</h2>
-        <ul className="inventory-list">
-          {(rows ?? []).map((row) => {
-            const state = stockStateFor(row);
-            return (
-              <li key={row.productId} className={`inventory-item inventory-item-${state}`}>
-                <strong>{row.name}</strong> · {STOCK_STATE_LABEL[state]} ·{' '}
-                {row.isInitialized
-                  ? `${formatThousandths(row.expectedQuantityThousandths, row.unitMaxDecimals)} ${row.unitCode}`
-                  : 'No opening stock yet'}
-                {row.lowStockThresholdThousandths !== null ? (
-                  <span>
-                    {' '}
-                    · threshold{' '}
-                    {formatThousandths(row.lowStockThresholdThousandths, row.unitMaxDecimals)}
-                  </span>
-                ) : (
-                  <span> · no threshold</span>
+      {stockLoadState === 'loaded' && rows !== null ? (
+        <>
+          <section aria-labelledby="owner-opening-stock">
+            <h2 id="owner-opening-stock">Set opening stock</h2>
+            <p>
+              Opening stock records what is already on hand when you begin using stock tracking.
+              Purchases received later are recorded separately as deliveries.
+            </p>
+            <p>
+              Opening balances are initial records and cannot be edited as ordinary stock values.
+            </p>
+            {rows.filter((row) => !row.isInitialized && row.isActive).length === 0 ? (
+              <p>All active physical products have an opening stock record.</p>
+            ) : (
+              <>
+                <ul className="inventory-list">
+                  {rows
+                    .filter((row) => !row.isInitialized && row.isActive)
+                    .map((row) => (
+                      <li
+                        className="inventory-item inventory-item-not_initialized"
+                        key={row.productId}
+                      >
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={openingSelected[row.productId] ?? false}
+                            onChange={(event) =>
+                              setOpeningSelected({
+                                ...openingSelected,
+                                [row.productId]: event.target.checked,
+                              })
+                            }
+                          />{' '}
+                          <strong>{row.name}</strong> · {row.unitCode} (up to {row.unitMaxDecimals}{' '}
+                          decimal places)
+                        </label>
+                        <label className="inventory-field">
+                          Opening quantity
+                          <input
+                            inputMode="decimal"
+                            value={openingQuantities[row.productId] ?? ''}
+                            onChange={(event) =>
+                              setOpeningQuantities({
+                                ...openingQuantities,
+                                [row.productId]: event.target.value,
+                              })
+                            }
+                            placeholder="Enter 0 if none is on hand"
+                          />
+                        </label>
+                      </li>
+                    ))}
+                </ul>
+                <button
+                  className="inventory-touch"
+                  type="button"
+                  disabled={
+                    openingBusy ||
+                    openingOutcomeUnknown ||
+                    !capabilities.canSync ||
+                    account?.role !== 'owner'
+                  }
+                  onClick={() => void saveOpeningStock()}
+                >
+                  {openingBusy ? 'Recording opening stock…' : 'Record opening stock'}
+                </button>
+                {openingOutcomeUnknown && (
+                  <p role="alert">
+                    This opening request is still being checked. Do not make another opening entry
+                    until its status is confirmed below.
+                  </p>
                 )}
-                <div className="inventory-threshold">
-                  <label className="inventory-field">
-                    Low-stock threshold
-                    <input
-                      inputMode="decimal"
-                      value={thresholds[row.productId] ?? ''}
-                      onChange={(event) =>
-                        setThresholds({ ...thresholds, [row.productId]: event.target.value })
-                      }
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    className="inventory-touch"
-                    disabled={!account || !capabilities.canSync}
-                    onClick={() => saveThreshold(row, false)}
-                  >
-                    Save threshold
-                  </button>
-                  <button
-                    type="button"
-                    className="inventory-touch"
-                    disabled={!account || !capabilities.canSync}
-                    onClick={() => saveThreshold(row, true)}
-                  >
-                    Clear threshold
-                  </button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+              </>
+            )}
+          </section>
+
+          <section aria-labelledby="owner-products">
+            <h2 id="owner-products">Products</h2>
+            {rows.length === 0 ? <p>No physical products were returned.</p> : null}
+            <ul className="inventory-list">
+              {rows.map((row) => {
+                const state = stockStateFor(row);
+                return (
+                  <li key={row.productId} className={`inventory-item inventory-item-${state}`}>
+                    <strong>{row.name}</strong> · {STOCK_STATE_LABEL[state]} ·{' '}
+                    {row.isInitialized
+                      ? `${formatThousandths(row.expectedQuantityThousandths, row.unitMaxDecimals)} ${row.unitCode}`
+                      : 'No opening stock yet'}
+                    {row.lowStockThresholdThousandths !== null ? (
+                      <span>
+                        {' '}
+                        · threshold{' '}
+                        {formatThousandths(row.lowStockThresholdThousandths, row.unitMaxDecimals)}
+                      </span>
+                    ) : (
+                      <span> · no threshold</span>
+                    )}
+                    <div className="inventory-threshold">
+                      <label className="inventory-field">
+                        Low-stock threshold
+                        <input
+                          inputMode="decimal"
+                          value={thresholds[row.productId] ?? ''}
+                          onChange={(event) =>
+                            setThresholds({ ...thresholds, [row.productId]: event.target.value })
+                          }
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        className="inventory-touch"
+                        disabled={!account || !capabilities.canSync}
+                        onClick={() => saveThreshold(row, false)}
+                      >
+                        Save threshold
+                      </button>
+                      <button
+                        type="button"
+                        className="inventory-touch"
+                        disabled={!account || !capabilities.canSync}
+                        onClick={() => saveThreshold(row, true)}
+                      >
+                        Clear threshold
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        </>
+      ) : null}
 
       <section aria-labelledby="owner-excess">
         <h2 id="owner-excess">Unconfirmed delivery reports</h2>
         <p className="inventory-caption">
           Delivery quantity exceeded the amount still expected. Not recorded as stock.
         </p>
-        {excessItems.length === 0 ? <p>No reports.</p> : null}
+        {excessLoadState === 'loading' ? <p role="status">Loading delivery reports…</p> : null}
+        {excessLoadState === 'failed' ? (
+          <p role="alert">
+            Delivery reports could not be loaded.{' '}
+            <button type="button" onClick={() => void reloadExcessAttention()}>
+              Retry delivery reports
+            </button>
+          </p>
+        ) : null}
+        {excessLoadState === 'loaded' && currentExcessItems.length === 0 ? (
+          <p>No reports.</p>
+        ) : null}
         <ul className="inventory-list">
-          {excessItems.map((item) => (
+          {currentExcessItems.map((item) => (
             <li
               key={item.operationId + item.purchaseLineId}
               className="inventory-item inventory-item-attention"
@@ -205,14 +577,14 @@ export default function OwnerStockPage({
             </li>
           ))}
         </ul>
-        {excess?.hasMore ? (
+        {currentExcess?.hasMore ? (
           <button type="button" className="inventory-touch" onClick={loadMore}>
             Load more reports
           </button>
         ) : null}
-        {excess ? (
+        {currentExcess ? (
           <p className="inventory-caption">
-            {excess.totalCount} report{excess.totalCount === '1' ? '' : 's'} in total.
+            {currentExcess.totalCount} report{currentExcess.totalCount === '1' ? '' : 's'} in total.
           </p>
         ) : null}
       </section>
@@ -223,9 +595,20 @@ export default function OwnerStockPage({
       <section aria-labelledby="owner-costs">
         <h2 id="owner-costs">Emergency purchases with unknown cost</h2>
         <p className="inventory-caption">Stock is recorded. The cost still needs review.</p>
-        {costs && costs.length === 0 ? <p>None.</p> : null}
+        {costsLoadState === 'loading' ? (
+          <p role="status">Loading emergency cost attention…</p>
+        ) : null}
+        {costsLoadState === 'failed' ? (
+          <p role="alert">
+            Emergency cost attention could not be loaded.{' '}
+            <button type="button" onClick={() => void reloadEmergencyCostAttention()}>
+              Retry emergency cost attention
+            </button>
+          </p>
+        ) : null}
+        {costsLoadState === 'loaded' && currentCosts?.length === 0 ? <p>None.</p> : null}
         <ul className="inventory-list">
-          {(costs ?? []).map((item) => (
+          {(currentCosts ?? []).map((item) => (
             <li key={item.purchaseLineId} className="inventory-item">
               {item.productName} · {item.supplierName} · {item.recordedAt.slice(0, 10)} · Cost
               unknown

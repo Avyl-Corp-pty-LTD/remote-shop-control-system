@@ -1,9 +1,11 @@
 import { physicalResolutionPolicy } from '@avyl/sync';
 import type { StartupCapabilities, StartupState } from '@avyl/sync';
+import { canonicalJsonText } from '@avyl/sync-contracts';
 import {
   enqueueOperation,
   getActorOperation,
   getActorResult,
+  OfflineEnqueueDeniedError,
 } from '../../data/local/outbox-repository';
 import { localDatabase } from '../../data/local/database';
 import { readAuthContext } from '../../data/local/auth-context';
@@ -17,7 +19,19 @@ export type SaleRecordResult =
   | { readonly kind: 'accepted' }
   | { readonly kind: 'saved_locally' }
   | { readonly kind: 'needs_owner_review'; readonly message?: string }
-  | { readonly kind: 'not_saved'; readonly message: string; readonly retrySameSale: boolean }
+  | {
+      readonly kind: 'not_saved';
+      readonly message: string;
+      readonly retrySameSale: boolean;
+      readonly reason?:
+        | 'stock_not_initialized'
+        | 'enqueue_failed'
+        | 'connection_unavailable'
+        | 'session_not_active'
+        | 'shop_status_stale';
+      readonly cardApproved?: boolean;
+      readonly discardable?: boolean;
+    }
   | { readonly kind: 'credit_not_recorded'; readonly message: string }
   | { readonly kind: 'credit_recovery_unavailable'; readonly message: string }
   | {
@@ -114,6 +128,55 @@ export async function readWorkerSaleStatus(
   return preserveCardPhysicalTruth(await readSaleStatus(account, operationId), paymentMethod);
 }
 
+/** Restores a submitted sale after reload without guessing from the in-memory page draft. */
+export async function readWorkerSaleRecovery(
+  account: SafeAccountContext,
+  submission: SaleSubmission,
+): Promise<SaleRecordResult> {
+  if (!(await isCurrentWorker(account))) return { kind: 'account_changed' };
+  const operation = await getActorOperation(
+    localDatabase,
+    account.shopId,
+    account.userId,
+    submission.operationId,
+  );
+  if (!operation && submission.paymentMethod === 'card')
+    return {
+      kind: 'not_saved',
+      reason: 'connection_unavailable',
+      cardApproved: true,
+      message:
+        'Card approved on the terminal. Sale not recorded yet. Do not process the card again. Continue this same sale when the shop is ready.',
+      retrySameSale: true,
+    };
+  if (!operation)
+    return {
+      kind: 'not_saved',
+      reason: 'enqueue_failed',
+      discardable: true,
+      message:
+        'This sale was not saved on the tablet. Retry it or discard it before starting again.',
+      retrySameSale: true,
+    };
+  if (
+    operation.operationId !== submission.operationId ||
+    operation.shopId !== account.shopId ||
+    operation.actorId !== account.userId ||
+    operation.operationType !== 'sale.create' ||
+    operation.payloadVersion !== 2 ||
+    canonicalJsonText(operation.payload) !== canonicalJsonText(submission.payload)
+  )
+    return preserveCardPhysicalTruth(
+      {
+        kind: 'needs_owner_review',
+        message:
+          'The saved operation does not match this sale draft. Do not enter it again; ask the Owner to resolve the saved operation.',
+      },
+      submission.paymentMethod,
+    );
+  return readWorkerSaleStatus(account, submission.operationId, submission.paymentMethod);
+}
+
 function startOnlineSaleSync(
   account: SafeAccountContext,
   stillCurrent: () => Promise<boolean>,
@@ -161,7 +224,14 @@ export async function recordWorkerSale(input: {
     !capabilities.canCreateOfflineOperation
   )
     return approvedCard
-      ? { kind: 'needs_owner_review', message: APPROVED_CARD_SAVE_FAILURE }
+      ? {
+          kind: 'not_saved',
+          reason: 'connection_unavailable',
+          cardApproved: true,
+          message:
+            'Card approved on the terminal. Sale not recorded because shop access or the connection is not ready. Do not process the card again. Keep this sale open and retry after access is restored.',
+          retrySameSale: true,
+        }
       : {
           kind: 'not_saved',
           message: 'AVYL cannot safely save this sale right now. Check shop access and try again.',
@@ -170,10 +240,12 @@ export async function recordWorkerSale(input: {
   if (session.state !== 'active')
     return approvedCard
       ? {
-          kind: 'needs_owner_review',
+          kind: 'not_saved',
+          reason: 'session_not_active',
+          cardApproved: true,
           message:
-            'The shop is no longer open for sales. This sale was not recorded. ' +
-            APPROVED_CARD_SAVE_FAILURE,
+            'Card approved on the terminal. Sale not recorded because the shop is no longer open for sales. Do not process the card again. Ask the Owner to reopen the shop before continuing this same sale.',
+          retrySameSale: true,
         }
       : {
           kind: 'not_saved',
@@ -183,10 +255,12 @@ export async function recordWorkerSale(input: {
   if (startupState === 'ONLINE_READY' && session.stale)
     return approvedCard
       ? {
-          kind: 'needs_owner_review',
+          kind: 'not_saved',
+          reason: 'shop_status_stale',
+          cardApproved: true,
           message:
-            'Shop status could not be confirmed. This card sale was not safely saved. ' +
-            APPROVED_CARD_SAVE_FAILURE,
+            'Card approved on the terminal. Sale not recorded because the current shop status could not be confirmed. Do not process the card again. Reconnect, confirm the shop is open, then continue this same sale.',
+          retrySameSale: true,
         }
       : {
           kind: 'not_saved',
@@ -219,17 +293,57 @@ export async function recordWorkerSale(input: {
   } catch (error) {
     const operationConflict =
       error instanceof Error && error.message.startsWith('Operation ID conflict:');
-    return operationConflict
-      ? approvedCard
+    if (operationConflict)
+      return approvedCard
         ? { kind: 'needs_owner_review', message: APPROVED_CARD_SAVE_FAILURE }
-        : { kind: 'needs_owner_review' }
-      : approvedCard
+        : { kind: 'needs_owner_review' };
+    if (
+      error instanceof OfflineEnqueueDeniedError &&
+      error.diagnostic === 'stock_not_initialized_or_contract_unsupported'
+    )
+      return {
+        kind: 'not_saved',
+        reason: 'stock_not_initialized',
+        ...(approvedCard ? { cardApproved: true } : {}),
+        discardable: !approvedCard,
+        message: approvedCard
+          ? 'Card approved on the terminal. Sale not recorded: opening stock has not been set up for this product. Do not process the card again. Ask the Owner to set opening stock; this sale is still here to continue safely.'
+          : 'Opening stock has not been set up for this product. Ask the Owner to set it up. This sale is still here to continue safely.',
+        retrySameSale: true,
+      };
+    try {
+      const durableOperation = await getActorOperation(
+        localDatabase,
+        account.shopId,
+        account.userId,
+        sale.operationId,
+      );
+      if (durableOperation)
+        return preserveCardPhysicalTruth(
+          await readSaleStatus(account, sale.operationId),
+          sale.paymentMethod,
+        );
+    } catch {
+      return approvedCard
         ? { kind: 'needs_owner_review', message: APPROVED_CARD_SAVE_FAILURE }
-        : {
-            kind: 'not_saved',
-            message: 'This sale was not saved on the tablet. Try saving this same sale again.',
-            retrySameSale: true,
-          };
+        : { kind: 'needs_owner_review' };
+    }
+    return approvedCard
+      ? {
+          kind: 'not_saved',
+          reason: 'enqueue_failed',
+          cardApproved: true,
+          message:
+            'Card approved on the terminal. Sale not recorded because it could not be saved on this tablet. Do not process the card again. Keep this sale here and retry the same sale when tablet storage is available.',
+          retrySameSale: true,
+        }
+      : {
+          kind: 'not_saved',
+          reason: 'enqueue_failed',
+          discardable: true,
+          message: 'This sale was not saved on the tablet. Retry this same sale or discard it.',
+          retrySameSale: true,
+        };
   }
 
   let initialStatus: SaleRecordResult;

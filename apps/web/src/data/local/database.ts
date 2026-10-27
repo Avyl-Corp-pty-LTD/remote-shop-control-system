@@ -138,6 +138,7 @@ export interface InventoryOperationAttemptRecord {
   readonly operationType:
     | 'purchase.receive'
     | 'purchase.record_emergency'
+    | 'inventory.opening_balance'
     | 'stock.count_submit'
     | 'cash.count'
     | 'stock.reconciliation_decide';
@@ -168,6 +169,7 @@ export interface InventoryAttemptRecoveryRecord {
   readonly operationType:
     | 'purchase.receive'
     | 'purchase.record_emergency'
+    | 'inventory.opening_balance'
     | 'stock.count_submit'
     | 'cash.count'
     | 'stock.reconciliation_decide';

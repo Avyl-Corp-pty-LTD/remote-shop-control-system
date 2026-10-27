@@ -4,6 +4,7 @@ import { summarizeActorUnresolvedOperations } from './outbox-repository';
 import { countPreparedExpenseAttempts } from './expense-attempts';
 import { inspectInventoryAttemptsForActor } from './inventory-attempts';
 import { inspectResolutionAttemptsForActor } from './resolution-journal';
+import { countUnresolvedApprovedCardRecoveries } from '../../features/sales/sale-draft-store';
 
 export type SignOutWorkStatus =
   | 'CLEAR'
@@ -27,6 +28,8 @@ export interface SignOutWorkInspection {
   readonly resolutionRequestPendingCount?: number | null;
   /** Resolution requests prepared on this device but never sent; they can be discarded. */
   readonly resolutionDraftCount?: number | null;
+  /** Approved external card payments whose canonical sale is not known to be recorded. */
+  readonly unrecordedApprovedCardSaleCount?: number | null;
 }
 
 const inspectionUnavailable: SignOutWorkInspection = {
@@ -36,6 +39,7 @@ const inspectionUnavailable: SignOutWorkInspection = {
   pendingSyncCount: null,
   recoveryOrAttentionCount: null,
   unsavedDraftCount: null,
+  unrecordedApprovedCardSaleCount: null,
 };
 
 /** Reads durable local auth and outbox state only; it never returns operation payloads. */
@@ -58,7 +62,12 @@ export async function inspectCurrentActorSignOutWork(
     // Resolution requests and recovery claims (design §11.3): SUBMITTED may have reached the server
     // and is unresolved; a journal integrity fault needs attention; PREPARED is discardable.
     const resolution = await inspectResolutionAttemptsForActor(db, actorId);
-    const recoveryOrAttentionCount = summary.recoveryOrAttentionCount + resolution.faulted;
+    const unrecordedApprovedCardSaleCount = await countUnresolvedApprovedCardRecoveries(
+      db,
+      actorId,
+    );
+    const recoveryOrAttentionCount =
+      summary.recoveryOrAttentionCount + resolution.faulted + unrecordedApprovedCardSaleCount;
     const unresolvedCount =
       summary.pendingSyncCount +
       recoveryOrAttentionCount +
@@ -82,6 +91,7 @@ export async function inspectCurrentActorSignOutWork(
       stockDraftCount: stock.prepared,
       resolutionRequestPendingCount: resolution.unresolved,
       resolutionDraftCount: resolution.prepared,
+      unrecordedApprovedCardSaleCount,
     };
   } catch {
     return inspectionUnavailable;

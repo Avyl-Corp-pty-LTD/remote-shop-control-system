@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WorkerHomeData } from './worker-home-data';
@@ -23,6 +24,7 @@ const mocks = vi.hoisted(() => ({
   retry: vi.fn(),
   syncing: false,
   stockVisibility: 'VISIBLE_CONFIRMED_ACTIVE' as string,
+  runAsync: vi.fn(),
 }));
 
 vi.mock('../../auth/useAccess', () => ({
@@ -55,6 +57,10 @@ vi.mock('../../features/sessions/useShopSession', () => ({
       session: mocks.session,
       loading: mocks.sessionLoading,
       stale: mocks.sessionStale,
+      isOnline: mocks.startupState === 'ONLINE_READY',
+      busy: false,
+      error: null,
+      runAsync: mocks.runAsync,
     };
   },
 }));
@@ -122,6 +128,7 @@ describe('Worker operational Home', () => {
     mocks.retry.mockReset();
     mocks.syncing = false;
     mocks.stockVisibility = 'VISIBLE_CONFIRMED_ACTIVE';
+    mocks.runAsync.mockReset().mockResolvedValue(undefined);
   });
   afterEach(cleanup);
 
@@ -276,6 +283,22 @@ describe('Worker operational Home', () => {
         .getAllByRole('button', { name: 'New sale' })
         .every((button) => button.hasAttribute('disabled')),
     ).toBe(true);
+  });
+
+  it('offers explicit session opening and activation through the canonical session actions', async () => {
+    const user = userEvent.setup();
+    mocks.session = { id: sessionId, state: 'closed', businessDate: '2026-10-10' };
+    renderWorkerHome();
+    const open = await screen.findByRole('button', { name: 'Open shop session' });
+    expect(mocks.runAsync).not.toHaveBeenCalled();
+    await user.click(open);
+    expect(mocks.runAsync).toHaveBeenCalledWith('open');
+
+    cleanup();
+    mocks.session = { id: sessionId, state: 'open', businessDate: '2026-10-10' };
+    renderWorkerHome();
+    await user.click(await screen.findByRole('button', { name: 'Start trading' }));
+    expect(mocks.runAsync).toHaveBeenLastCalledWith('activate', sessionId);
   });
 
   it('keeps pending sync separate from Owner review and never renders private details', async () => {

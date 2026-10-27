@@ -1,0 +1,208 @@
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+const required = [
+  'projectId',
+  'workdir',
+  'networkName',
+  'networkId',
+  'database',
+  'systemIdentifier',
+  'serverVersionNum',
+  'migrationCount',
+  'latestMigration',
+  'dbContainer',
+  'dbHostname',
+  'containers',
+];
+
+function fail(reason) {
+  throw new Error(`Refusing internal RCSS target: ${reason}.`);
+}
+
+function docker(args, run = execFileSync) {
+  return run('docker', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+}
+
+function inspectContainer(name, run) {
+  try {
+    return JSON.parse(docker(['inspect', name], run))[0];
+  } catch (cause) {
+    fail(`unable to inspect expected container ${name} (${cause.message})`);
+  }
+}
+
+function inspectNetwork(name, run) {
+  try {
+    return JSON.parse(docker(['network', 'inspect', name], run))[0];
+  } catch (cause) {
+    fail(`unable to inspect expected network ${name} (${cause.message})`);
+  }
+}
+
+function hasPublishedPorts(container) {
+  const bindings = container.HostConfig?.PortBindings ?? {};
+  if (Object.values(bindings).some((entries) => Array.isArray(entries) && entries.length > 0))
+    return true;
+  return Object.values(container.NetworkSettings?.Ports ?? {}).some(
+    (entries) => Array.isArray(entries) && entries.length > 0,
+  );
+}
+
+export function validateInternalProfile(profile, expectedWorkdir = profile?.workdir) {
+  const missing = required.filter((key) => profile?.[key] === undefined || profile[key] === '');
+  if (missing.length) fail(`explicit profile values missing: ${missing.join(', ')}`);
+  if (!/^rcss-s14-internal-[a-z0-9-]{8,}$/u.test(profile.projectId))
+    fail('project ID is not a uniquely named RCSS internal disposable project');
+  if (resolve(profile.workdir) !== resolve(expectedWorkdir))
+    fail('workdir differs from the operator-supplied expected workdir');
+  if (!/^\d{10,20}$/u.test(String(profile.systemIdentifier)))
+    fail('PostgreSQL system identifier is missing or malformed');
+  if (
+    !Number.isInteger(profile.serverVersionNum) ||
+    profile.serverVersionNum < 170000 ||
+    profile.serverVersionNum >= 180000
+  )
+    fail('expected database version must explicitly pin PostgreSQL 17');
+  if (!Number.isInteger(profile.migrationCount) || profile.migrationCount < 0)
+    fail('migration baseline count is invalid');
+  if (
+    profile.migrationCount === 0
+      ? profile.latestMigration !== 'none'
+      : !/^\d{14}$/u.test(profile.latestMigration)
+  )
+    fail('latest migration does not match the explicit migration baseline');
+  if (!Array.isArray(profile.containers) || profile.containers.length < 1)
+    fail('expected container identities are required');
+  const names = new Set();
+  const ids = new Set();
+  for (const container of profile.containers) {
+    if (
+      !container?.name ||
+      !/^[a-f0-9]{64}$/u.test(container.id ?? '') ||
+      !container.image ||
+      !/^sha256:[a-f0-9]{64}$/u.test(container.imageId ?? '')
+    )
+      fail('each expected container requires an exact name, full ID, image tag, and image digest');
+    if (names.has(container.name) || ids.has(container.id))
+      fail('container identities are not unique');
+    names.add(container.name);
+    ids.add(container.id);
+  }
+  if (!profile.containers.some((entry) => entry.name === profile.dbContainer))
+    fail('database container is not included in the explicit container inventory');
+  return profile;
+}
+
+export function verifyInternalTarget(profile, { run = execFileSync, expectedWorkdir } = {}) {
+  if (!expectedWorkdir)
+    fail('operator-supplied expected workdir is required for every verification');
+  validateInternalProfile(profile, expectedWorkdir);
+  const projectConfig = readFileSync(resolve(profile.workdir, 'supabase/config.toml'), 'utf8');
+  const projectMatch = projectConfig.match(/^project_id\s*=\s*"([^"]+)"/mu);
+  if (projectMatch?.[1] !== profile.projectId) fail('workdir Supabase project_id does not match');
+
+  const network = inspectNetwork(profile.networkName, run);
+  if (network.Id !== profile.networkId)
+    fail('Docker network ID does not match the explicit profile');
+  if (network.Driver !== 'bridge' || network.Internal !== true)
+    fail('Docker network is not the expected internal bridge network');
+  if (network.Labels?.['rcss.internal.project'] !== profile.projectId)
+    fail('Docker network project label does not match');
+  if (network.Labels?.['rcss.internal.workdir'] !== resolve(profile.workdir))
+    fail('Docker network workdir label does not match');
+
+  const expectedIds = new Set(profile.containers.map((entry) => entry.id));
+  const actualNetworkIds = new Set(Object.keys(network.Containers ?? {}));
+  if (
+    actualNetworkIds.size !== expectedIds.size ||
+    [...expectedIds].some((id) => !actualNetworkIds.has(id))
+  )
+    fail('internal network container membership differs from the explicit inventory');
+
+  const inspected = new Map();
+  for (const expected of profile.containers) {
+    const container = inspectContainer(expected.id, run);
+    if (container.Id !== expected.id || container.Name !== `/${expected.name}`)
+      fail(`container identity mismatch for ${expected.name}`);
+    if (container.Config?.Image !== expected.image)
+      fail(`container image mismatch for ${expected.name}`);
+    if (container.Image !== expected.imageId)
+      fail(`container image digest mismatch for ${expected.name}`);
+    const labels = container.Config?.Labels ?? {};
+    if (
+      labels['rcss.internal.project'] !== profile.projectId ||
+      labels['rcss.internal.workdir'] !== resolve(profile.workdir) ||
+      labels['com.supabase.cli.project'] !== profile.projectId ||
+      labels['com.supabase.cli.workdir'] !== resolve(profile.workdir)
+    )
+      fail(`Docker project/workdir labels mismatch for ${expected.name}`);
+    if (container.State?.Status !== 'running')
+      fail(`expected container ${expected.name} is not running`);
+    if (hasPublishedPorts(container)) fail(`container ${expected.name} publishes a host port`);
+    const connectedNetworks = Object.keys(container.NetworkSettings?.Networks ?? {});
+    if (connectedNetworks.length !== 1 || connectedNetworks[0] !== profile.networkName)
+      fail(`container ${expected.name} is attached to an unexpected Docker network`);
+    if (
+      expected.name === profile.dbContainer &&
+      !(container.NetworkSettings?.Networks?.[profile.networkName]?.Aliases ?? []).includes(
+        profile.dbHostname,
+      )
+    )
+      fail('database hostname is not an explicit alias on the isolated network');
+    inspected.set(expected.name, container);
+  }
+
+  const databaseContainer = inspected.get(profile.dbContainer);
+  const prefixQuery =
+    "select current_database() || '|' || (select system_identifier::text from pg_control_system()) || '|' || current_setting('server_version_num')";
+  const execPsql = (query) =>
+    docker(
+      [
+        'exec',
+        databaseContainer.Id,
+        'psql',
+        '-X',
+        '-U',
+        'postgres',
+        '-d',
+        profile.database,
+        '-At',
+        '-v',
+        'ON_ERROR_STOP=1',
+        '-c',
+        query,
+      ],
+      run,
+    );
+  const base = execPsql(prefixQuery);
+  let actual = base;
+  if (profile.migrationCount === 0) {
+    const migrationTableExists = execPsql(
+      "select to_regclass('supabase_migrations.schema_migrations') is not null",
+    );
+    if (migrationTableExists !== 'f')
+      fail('empty-database profile requires no migration ledger table');
+    actual += '|0|none';
+  } else {
+    actual += `|${execPsql("select count(*)::text || '|' || coalesce(max(version)::text, 'none') from supabase_migrations.schema_migrations")}`;
+  }
+  const wanted = `${profile.database}|${profile.systemIdentifier}|${profile.serverVersionNum}|${profile.migrationCount}|${profile.latestMigration}`;
+  if (actual !== wanted)
+    fail(`database identity/version/migration state mismatch (expected ${wanted}, got ${actual})`);
+  return {
+    projectId: profile.projectId,
+    networkId: network.Id,
+    databaseIdentity: wanted,
+    containers: [...inspected.values()].map((entry) => entry.Id),
+  };
+}
+
+export function loadInternalProfile(profilePath, expectedWorkdir) {
+  if (!profilePath || !expectedWorkdir)
+    fail('profile path and operator-supplied expected workdir are required');
+  const profile = JSON.parse(readFileSync(profilePath, 'utf8'));
+  validateInternalProfile(profile, expectedWorkdir);
+  return profile;
+}

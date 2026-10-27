@@ -10,6 +10,7 @@ import {
   type InventoryRpcPort,
 } from '../../data/remote/inventory-transport';
 import type { EmergencyReview } from './inventory-domain';
+import { parseQuantityThousandths } from './inventory-domain';
 
 const uuid = z.string().uuid();
 const thousandths = z.string().regex(/^-?\d+$/u);
@@ -124,7 +125,10 @@ async function submit(
   ctx: InventoryRecordContext,
   input: {
     readonly attemptId: string;
-    readonly operationType: 'purchase.receive' | 'purchase.record_emergency';
+    readonly operationType:
+      | 'purchase.receive'
+      | 'purchase.record_emergency'
+      | 'inventory.opening_balance';
     readonly payloadVersion: 1 | 2;
     readonly payload: Record<string, unknown>;
   },
@@ -159,6 +163,42 @@ async function submit(
     // Before SUBMITTED no network call was made. The PREPARED attempt stays discardable and recoverable.
     return { kind: 'not_sent', message: NOT_SENT_MESSAGE };
   }
+}
+
+/** Records initial quantities as one canonical Owner operation; an empty list and duplicate products fail closed. */
+export function submitOpeningStock(
+  ctx: InventoryRecordContext,
+  input: {
+    readonly attemptId: string;
+    readonly openingId: string;
+    readonly lines: readonly {
+      readonly productId: string;
+      readonly productName?: string;
+      readonly unitCode: string;
+      readonly unitMaxDecimals: number;
+      readonly quantityText: string;
+    }[];
+  },
+): Promise<InventorySubmitResult> {
+  if (input.lines.length === 0) throw new TypeError('Choose at least one product.');
+  if (new Set(input.lines.map((line) => line.productId)).size !== input.lines.length)
+    throw new TypeError('A product can only be included once.');
+  const lines = input.lines.map((line) => {
+    const quantityThousandths = parseQuantityThousandths(line.quantityText, line.unitMaxDecimals);
+    if (quantityThousandths === null)
+      throw new TypeError(`Enter a valid quantity for ${line.productName ?? 'this product'}.`);
+    return {
+      lineId: crypto.randomUUID(),
+      productId: line.productId,
+      quantityThousandths,
+    };
+  });
+  return submit(ctx, {
+    attemptId: input.attemptId,
+    operationType: 'inventory.opening_balance',
+    payloadVersion: 1,
+    payload: { openingId: input.openingId, lines },
+  });
 }
 
 /** Ordinary receiving. Ids are chosen by the caller and kept with the attempt so a retry resends the same payload. */

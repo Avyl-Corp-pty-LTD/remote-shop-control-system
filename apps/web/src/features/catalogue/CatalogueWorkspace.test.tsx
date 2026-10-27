@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { localDatabase } from '../../data/local/database';
 import { CatalogueWorkspace } from './CatalogueWorkspace';
@@ -120,7 +121,9 @@ const products = [
 function renderWorkspace(owner = true) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <CatalogueWorkspace owner={owner} />
+      <MemoryRouter>
+        <CatalogueWorkspace owner={owner} />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }
@@ -187,6 +190,10 @@ describe('catalogue surfaces', () => {
         }),
       ),
     );
+    expect(await screen.findByRole('link', { name: 'Set its opening stock' })).toHaveAttribute(
+      'href',
+      '/owner/stock',
+    );
   });
 
   it('supports variable digital product creation, rename, price change and activation controls', async () => {
@@ -207,6 +214,7 @@ describe('catalogue surfaces', () => {
         }),
       ),
     );
+    expect(screen.queryByRole('link', { name: 'Set its opening stock' })).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getAllByRole('button', { name: 'Rename' })[0]).toBeEnabled());
     fireEvent.change(screen.getByLabelText('Rename Paraffin'), { target: { value: 'Paraffin 2' } });
     fireEvent.click(screen.getAllByRole('button', { name: 'Rename' })[0]!);

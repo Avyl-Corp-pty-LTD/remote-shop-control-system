@@ -1,10 +1,11 @@
 import 'fake-indexeddb/auto';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { EnqueueInput } from './outbox-repository';
 import { enqueueOperation } from './outbox-repository';
 import { ShopLocalDatabase } from './database';
 import { noteLiveAuthIdentity, setCurrentAuthContext } from './auth-context';
 import { inspectCurrentActorSignOutWork } from './sign-out-inspection';
+import { countUnresolvedApprovedCardRecoveries } from '../../features/sales/sale-draft-store';
 import { enqueueAuthorizedTestOperation, setTestAuthIdentity } from '../../test/support/enqueue';
 
 const shopId = 'a2000000-0000-4000-8000-000000000001';
@@ -14,7 +15,11 @@ const sessionId = 'a3000000-0000-4000-8000-000000000001';
 const productId = 'a4000000-0000-4000-8000-000000000001';
 const now = '2026-10-10T08:00:00.000Z';
 
-function sale(actorId: string, operationId: string): Omit<EnqueueInput, 'authorization'> {
+function sale(
+  actorId: string,
+  operationId: string,
+  method: 'cash' | 'card' = 'cash',
+): Omit<EnqueueInput, 'authorization'> {
   return {
     operationId,
     operationType: 'sale.create',
@@ -36,7 +41,14 @@ function sale(actorId: string, operationId: string): Omit<EnqueueInput, 'authori
           expectedLineTotalCents: '250',
         },
       ],
-      payments: [{ paymentId: operationId, method: 'cash', amountCents: '250' }],
+      payments: [
+        {
+          paymentId: operationId,
+          method,
+          amountCents: '250',
+          ...(method === 'card' ? { terminalApproved: true } : {}),
+        },
+      ],
     },
   };
 }
@@ -117,6 +129,163 @@ describe('durable sign-out work inspection', () => {
     expect(JSON.stringify(resultB)).not.toContain(actorBOperation.operationId);
     expect(JSON.stringify(resultB)).not.toContain('saleId');
     expect(await db.outbox.get(actorAOperation.id)).toBeDefined();
+  });
+
+  it('keeps sign-out warning active for an externally approved card sale with no outbox row', async () => {
+    db = new ShopLocalDatabase(`sign-out-approved-card-${crypto.randomUUID()}`);
+    await db.open();
+    await db.syncMetadata.put({
+      id: `worker_sale_recovery:${shopId}:${actorA}:a5000000-0000-4000-8000-000000000041`,
+      shopId,
+      updatedAt: now,
+      value: {
+        shopId,
+        actorId: actorA,
+        sessionId,
+        cart: [],
+        submission: { paymentMethod: 'card' },
+      },
+    });
+    await setCurrentAuthContext(db, actorA, now);
+    noteLiveAuthIdentity(actorA);
+
+    const result = await inspectCurrentActorSignOutWork(db);
+
+    expect(result).toMatchObject({
+      status: 'LOCAL_RECOVERY_OR_ATTENTION',
+      unrecordedApprovedCardSaleCount: 1,
+      recoveryOrAttentionCount: 1,
+    });
+    expect(await db.outbox.count()).toBe(0);
+  });
+
+  it('does not keep sign-out blocked after external card reversal was explicitly recorded', async () => {
+    db = new ShopLocalDatabase(`sign-out-approved-card-reversed-${crypto.randomUUID()}`);
+    await db.open();
+    await db.syncMetadata.put({
+      id: `worker_sale_recovery:${shopId}:${actorA}:a5000000-0000-4000-8000-000000000042`,
+      shopId,
+      updatedAt: now,
+      value: {
+        shopId,
+        actorId: actorA,
+        sessionId,
+        cart: [],
+        submission: { paymentMethod: 'card' },
+        externalTerminalResolutionAt: now,
+      },
+    });
+    await setCurrentAuthContext(db, actorA, now);
+    noteLiveAuthIdentity(actorA);
+
+    const result = await inspectCurrentActorSignOutWork(db);
+
+    expect(result.unrecordedApprovedCardSaleCount).toBe(0);
+    expect(result.status).toBe('CLEAR');
+  });
+
+  it('does not misclassify a validated queued card sale as an unsaved approved payment', async () => {
+    db = new ShopLocalDatabase(`sign-out-queued-card-${crypto.randomUUID()}`);
+    await db.open();
+    const operationId = 'a5000000-0000-4000-8000-000000000043';
+    const queued = await enqueueAuthorizedTestOperation(
+      enqueueOperation,
+      db,
+      { ...sale(actorA, operationId, 'card'), bindingRole: 'worker' },
+      now,
+    );
+    const submission = {
+      operationId,
+      paymentMethod: 'card',
+      clientCreatedAt: now,
+      totalCents: '250',
+      payload: queued.payload,
+    };
+    await db.syncMetadata.put({
+      id: `worker_sale_recovery:${shopId}:${actorA}:${operationId}`,
+      shopId,
+      updatedAt: now,
+      value: { shopId, actorId: actorA, sessionId, cart: [], submission },
+    });
+    await setCurrentAuthContext(db, actorA, now);
+    noteLiveAuthIdentity(actorA);
+
+    const result = await inspectCurrentActorSignOutWork(db);
+
+    expect(result.unrecordedApprovedCardSaleCount).toBe(0);
+    expect(result.status).toBe('PENDING_SYNC');
+    expect(await db.outbox.get(queued.id)).toMatchObject({ deliveryState: 'QUEUED' });
+  });
+
+  it('keeps the approved-card sign-out warning when durable payload identity mismatches', async () => {
+    db = new ShopLocalDatabase(`sign-out-card-mismatch-${crypto.randomUUID()}`);
+    await db.open();
+    const operationId = 'a5000000-0000-4000-8000-000000000044';
+    const queued = await enqueueAuthorizedTestOperation(
+      enqueueOperation,
+      db,
+      { ...sale(actorA, operationId, 'card'), bindingRole: 'worker' },
+      now,
+    );
+    const mismatchedPayload = structuredClone(queued.payload) as {
+      payments: Array<{ amountCents: string }>;
+    };
+    mismatchedPayload.payments[0]!.amountCents = '251';
+    await db.syncMetadata.put({
+      id: `worker_sale_recovery:${shopId}:${actorA}:${operationId}`,
+      shopId,
+      updatedAt: now,
+      value: {
+        shopId,
+        actorId: actorA,
+        sessionId,
+        cart: [],
+        submission: {
+          operationId,
+          paymentMethod: 'card',
+          clientCreatedAt: now,
+          totalCents: '250',
+          payload: mismatchedPayload,
+        },
+      },
+    });
+    await setCurrentAuthContext(db, actorA, now);
+    noteLiveAuthIdentity(actorA);
+
+    const result = await inspectCurrentActorSignOutWork(db);
+
+    expect(result.unrecordedApprovedCardSaleCount).toBe(1);
+    expect(result.status).toBe('LOCAL_RECOVERY_OR_ATTENTION');
+  });
+
+  it('keeps the approved-card warning when the outbox lookup fails', async () => {
+    db = new ShopLocalDatabase(`sign-out-card-read-failure-${crypto.randomUUID()}`);
+    await db.open();
+    const operationId = 'a5000000-0000-4000-8000-000000000045';
+    const cardSale = sale(actorA, operationId, 'card');
+    await db.syncMetadata.put({
+      id: `worker_sale_recovery:${shopId}:${actorA}:${operationId}`,
+      shopId,
+      updatedAt: now,
+      value: {
+        shopId,
+        actorId: actorA,
+        sessionId,
+        cart: [],
+        submission: {
+          operationId,
+          paymentMethod: 'card',
+          clientCreatedAt: now,
+          totalCents: '250',
+          payload: cardSale.payload,
+        },
+      },
+    });
+    vi.spyOn(db.outbox, 'where').mockImplementation(() => {
+      throw new Error('outbox unavailable');
+    });
+
+    await expect(countUnresolvedApprovedCardRecoveries(db, actorA)).resolves.toBe(1);
   });
 
   it.each([

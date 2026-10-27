@@ -332,6 +332,24 @@ describe('useShopSession actions', () => {
   });
 
   it.each([
+    ['session_already_open', 'A session is already open. Refresh to see its state.'],
+    ['not_authorized', 'Shop access is no longer active.'],
+  ])('keeps an open-session %s rejection canonical without retrying', async (code, message) => {
+    mocks.rpc.mockResolvedValue({ data: null, error: { message: code } });
+    const { result } = renderHook(() => useShopSession(), { wrapper });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await act(async () => {
+      await expect(result.current.runAsync('open')).rejects.toBeTruthy();
+    });
+    await waitFor(() => expect(result.current.error).toBe(message));
+    expect(mocks.rpc).toHaveBeenCalledOnce();
+    expect(mocks.rpc).toHaveBeenCalledWith('open_shop_session', {
+      p_session_id: expect.any(String),
+      p_shop_id: shopId,
+    });
+  });
+
+  it.each([
     ['activate', 'activate_shop_session'],
     ['begin_closing', 'begin_shop_closing_v2'],
     ['resume', 'resume_shop_trading'],

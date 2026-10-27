@@ -1,0 +1,206 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import test from 'node:test';
+import { validateInternalProfile, verifyInternalTarget } from './internal-disposable-target.mjs';
+
+const projectId = 'rcss-s14-internal-rehearsal-20261026-a1b2c3d4';
+const networkName = `${projectId}-net`;
+const networkId = 'a'.repeat(64);
+const dbId = 'b'.repeat(64);
+const dbContainer = `${projectId}-db`;
+const image = 'public.ecr.aws/supabase/postgres:17.11.0.003';
+
+function fixture() {
+  const root = mkdtempSync(join(tmpdir(), 'rcss-internal-guard-'));
+  const projectDir = join(root, 'workdir');
+  mkdirSync(join(projectDir, 'supabase'), { recursive: true });
+  writeFileSync(join(projectDir, 'supabase', 'config.toml'), `project_id = "${projectId}"\n`);
+  const profile = {
+    projectId,
+    workdir: projectDir,
+    networkName,
+    networkId,
+    database: 'rcss_working_rehearsal',
+    systemIdentifier: '7699522281859637286',
+    serverVersionNum: 170011,
+    migrationCount: 111,
+    latestMigration: '20261102220000',
+    dbContainer,
+    dbHostname: 'db',
+    containers: [{ name: dbContainer, id: dbId, image }],
+  };
+  profile.containers[0].imageId = `sha256:${'d'.repeat(64)}`;
+  const container = {
+    Id: dbId,
+    Name: `/${dbContainer}`,
+    Config: {
+      Image: image,
+      Labels: {
+        'rcss.internal.project': projectId,
+        'rcss.internal.workdir': resolve(projectDir),
+        'com.supabase.cli.project': projectId,
+        'com.supabase.cli.workdir': resolve(projectDir),
+      },
+    },
+    HostConfig: { PortBindings: {} },
+    Image: profile.containers[0].imageId,
+    NetworkSettings: {
+      Ports: { '5432/tcp': null },
+      Networks: { [networkName]: { Aliases: ['db', dbContainer] } },
+    },
+    State: { Status: 'running' },
+  };
+  const network = {
+    Id: networkId,
+    Driver: 'bridge',
+    Internal: true,
+    Labels: {
+      'rcss.internal.project': projectId,
+      'rcss.internal.workdir': resolve(projectDir),
+    },
+    Containers: { [dbId]: { Name: dbContainer } },
+  };
+  const run = (_command, args) => {
+    if (args[0] === 'inspect' && args[1] === dbId) return JSON.stringify([container]);
+    if (args[0] === 'network' && args[1] === 'inspect' && args[2] === networkName)
+      return JSON.stringify([network]);
+    if (args[0] === 'exec' && args[1] === dbId) {
+      return args.at(-1).includes('current_database()')
+        ? 'rcss_working_rehearsal|7699522281859637286|170011'
+        : '111|20261102220000';
+    }
+    throw new Error(`unexpected docker invocation ${args.join(' ')}`);
+  };
+  return { root, projectDir, profile, container, network, run };
+}
+
+test('internal profile requires explicit, unique, complete operator facts', () => {
+  const { root, profile } = fixture();
+  try {
+    assert.equal(validateInternalProfile(profile, profile.workdir), profile);
+    assert.throws(
+      () => validateInternalProfile({ ...profile, networkId: undefined }),
+      /networkId/u,
+    );
+    assert.throws(() => validateInternalProfile(profile, '/some/other/workdir'), /workdir/u);
+    assert.throws(
+      () => validateInternalProfile({ ...profile, projectId: 'remote-shop-control-system' }),
+      /project ID/u,
+    );
+    assert.throws(
+      () =>
+        validateInternalProfile({
+          ...profile,
+          containers: [{ ...profile.containers[0], id: 'short' }],
+        }),
+      /full ID/u,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('internal target accepts only exact internal network, containers and DB identity', () => {
+  const { root, profile, run } = fixture();
+  try {
+    const evidence = verifyInternalTarget(profile, { run, expectedWorkdir: profile.workdir });
+    assert.equal(evidence.networkId, networkId);
+    assert.equal(
+      evidence.databaseIdentity,
+      'rcss_working_rehearsal|7699522281859637286|170011|111|20261102220000',
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('internal target verifies an explicit empty database before restore', () => {
+  const { root, profile, run } = fixture();
+  profile.migrationCount = 0;
+  profile.latestMigration = 'none';
+  const emptyRun = (_command, args) => {
+    if (args[0] === 'exec' && args.at(-1).includes('current_database()'))
+      return 'rcss_working_rehearsal|7699522281859637286|170011';
+    if (args[0] === 'exec' && args.at(-1).includes('to_regclass')) return 'f';
+    return run(_command, args);
+  };
+  try {
+    assert.match(
+      verifyInternalTarget(profile, { run: emptyRun, expectedWorkdir: profile.workdir })
+        .databaseIdentity,
+      /\|0\|none$/u,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('internal target fails closed on any published port', () => {
+  const { root, profile, container, run } = fixture();
+  container.HostConfig.PortBindings = { '5432/tcp': [{ HostIp: '0.0.0.0', HostPort: '54442' }] };
+  try {
+    assert.throws(
+      () => verifyInternalTarget(profile, { run, expectedWorkdir: profile.workdir }),
+      /publishes a host port/u,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('internal target fails closed on an external network or unexpected membership', () => {
+  const { root, profile, network, run } = fixture();
+  network.Internal = false;
+  try {
+    assert.throws(
+      () => verifyInternalTarget(profile, { run, expectedWorkdir: profile.workdir }),
+      /internal bridge/u,
+    );
+    network.Internal = true;
+    network.Containers['c'.repeat(64)] = { Name: 'unlisted' };
+    assert.throws(
+      () => verifyInternalTarget(profile, { run, expectedWorkdir: profile.workdir }),
+      /membership/u,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('internal target fails closed when an unlisted runner joins the network', () => {
+  const { root, profile, network, run } = fixture();
+  network.Containers['c'.repeat(64)] = { Name: 'unverified-runner' };
+  try {
+    assert.throws(
+      () => verifyInternalTarget(profile, { run, expectedWorkdir: profile.workdir }),
+      /membership/u,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('internal target fails closed on Docker labels and live database mismatch', () => {
+  const { root, profile, container, run } = fixture();
+  const original = container.Config.Labels['com.supabase.cli.workdir'];
+  container.Config.Labels['com.supabase.cli.workdir'] = '/tmp/wrong';
+  try {
+    assert.throws(
+      () => verifyInternalTarget(profile, { run, expectedWorkdir: profile.workdir }),
+      /labels mismatch/u,
+    );
+    container.Config.Labels['com.supabase.cli.workdir'] = original;
+    const wrongDbRun = (_command, args) =>
+      args[0] === 'exec' && args.at(-1).includes('current_database()')
+        ? 'postgres|1111111111111111111|170011'
+        : run(_command, args);
+    assert.throws(
+      () => verifyInternalTarget(profile, { run: wrongDbRun, expectedWorkdir: profile.workdir }),
+      /database identity/u,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

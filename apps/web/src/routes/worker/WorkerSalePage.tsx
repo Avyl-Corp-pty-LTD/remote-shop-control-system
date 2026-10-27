@@ -14,10 +14,12 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { formatCents, parseRandsToCents, SALE_MAX_LINES, UNITS } from '@avyl/domain';
+import { canonicalJsonText } from '@avyl/sync-contracts';
 import { Link } from 'react-router-dom';
 import { useAccess } from '../../auth/useAccess';
 import { localDatabase, type CatalogueProductProjection } from '../../data/local/database';
 import { getSupabaseClient } from '../../data/remote/client';
+import { getActorOperation } from '../../data/local/outbox-repository';
 import { createSupabaseWorkerPullSource } from '../../data/remote/sync-pull';
 import { useShopSession } from '../../features/sessions/useShopSession';
 import { mayRenderWorkerExpected } from '../../features/inventory/worker-stock-visibility';
@@ -43,6 +45,7 @@ import {
   type CashCardPaymentMethod,
   type SaleCartLine,
   type SalePaymentMethod,
+  type SaleSubmission,
 } from '../../features/sales/sale-domain';
 import {
   createCreditSaleSubmission,
@@ -66,6 +69,7 @@ import {
 } from '../../features/sales/credit-client';
 import {
   readWorkerSaleStatus,
+  readWorkerSaleRecovery,
   recordWorkerSale,
   type SaleRecordResult,
 } from '../../features/sales/sale-client';
@@ -76,6 +80,10 @@ import {
   saleDraftKey,
   writeSaleDraft,
   writePreparedSaleSubmission,
+  readWorkerSaleRecovery as readPersistedWorkerSaleRecovery,
+  saveWorkerSaleRecovery,
+  clearWorkerSaleRecovery,
+  markWorkerCardRecoveryExternallyResolved,
   type SalePageDraft,
 } from '../../features/sales/sale-draft-store';
 
@@ -111,6 +119,7 @@ function resultHeading(
   paymentMethod: SalePaymentMethod | null,
 ): string {
   if (!result) return 'Sale status';
+  if (result.kind === 'not_saved' && result.cardApproved) return 'Card approved, sale not recorded';
   switch (result.kind) {
     case 'accepted':
       return paymentMethod === 'credit' ? 'Credit sale recorded' : 'Sale recorded';
@@ -125,7 +134,7 @@ function resultHeading(
     case 'credit_recovery_unavailable':
       return 'Credit sale needs checking';
     case 'credit_status_unknown':
-      return 'Checking credit sale status';
+      return paymentMethod === 'card' ? 'Checking card sale status' : 'Checking credit sale status';
     case 'account_changed':
       return 'Account changed before this credit sale could be confirmed';
   }
@@ -148,9 +157,12 @@ function resultMessage(
     case 'not_saved':
       return result.message;
     case 'credit_not_recorded':
-    case 'credit_status_unknown':
     case 'credit_recovery_unavailable':
       return result.message;
+    case 'credit_status_unknown':
+      return paymentMethod === 'card'
+        ? 'AVYL could not confirm whether the card sale was recorded. Do not process the card payment again. Check the saved sale status before continuing.'
+        : result.message;
     case 'account_changed':
       return (
         result.message ?? 'Return to the original account to check this sale before continuing.'
@@ -189,17 +201,21 @@ function formatCanonicalDate(date: string): string {
 }
 
 function refreshAcceptedCreditSale(account: NonNullable<ReturnType<typeof useAccess>['account']>) {
-  const clientState = getSupabaseClient();
-  if (clientState.kind !== 'ready') return;
-  void refreshAndRebase(
-    localDatabase,
-    createSupabaseWorkerPullSource(clientState.client),
-    account.shopId,
-    new Date().toISOString(),
-    { userId: account.userId, generation: account.authGeneration },
-  ).catch((error: unknown) => {
+  try {
+    const clientState = getSupabaseClient();
+    if (clientState.kind !== 'ready') return;
+    void refreshAndRebase(
+      localDatabase,
+      createSupabaseWorkerPullSource(clientState.client),
+      account.shopId,
+      new Date().toISOString(),
+      { userId: account.userId, generation: account.authGeneration },
+    ).catch((error: unknown) => {
+      console.error('Could not refresh the saved shop projection after a credit sale.', error);
+    });
+  } catch (error) {
     console.error('Could not refresh the saved shop projection after a credit sale.', error);
-  });
+  }
 }
 
 function productAvailabilityReason(product: CatalogueProductProjection): string {
@@ -209,6 +225,27 @@ function productAvailabilityReason(product: CatalogueProductProjection): string 
   if (!hasFixedSalePrice(product)) return 'Price unavailable';
   if (!isPhysicalCatalogueProduct(product)) return 'Unit unavailable';
   return '';
+}
+
+async function hasMatchingDurableSale(
+  account: NonNullable<ReturnType<typeof useAccess>['account']>,
+  submission: SaleSubmission,
+): Promise<boolean> {
+  const operation = await getActorOperation(
+    localDatabase,
+    account.shopId,
+    account.userId,
+    submission.operationId,
+  );
+  return Boolean(
+    operation &&
+    operation.operationId === submission.operationId &&
+    operation.shopId === account.shopId &&
+    operation.actorId === account.userId &&
+    operation.operationType === 'sale.create' &&
+    operation.payloadVersion === 2 &&
+    canonicalJsonText(operation.payload) === canonicalJsonText(submission.payload),
+  );
 }
 
 interface WorkerCreditContextState {
@@ -250,16 +287,28 @@ function emptyWorkerCreditContext(scopeKey: string): WorkerCreditContextState {
 export default function WorkerSalePage() {
   const { account, startupState, capabilities } = useAccess();
   const sessionState = useShopSession({ includeClosed: true });
+  const workerShopId = account?.role === 'worker' ? account.shopId : null;
+  const workerDataScope =
+    account?.role === 'worker'
+      ? [account.shopId, account.userId, account.membershipId, account.authGeneration].join(':')
+      : null;
   const [catalogue, setCatalogue] = useState<CatalogueProductProjection[] | null>(null);
   const [projection, setProjection] = useState<RefreshRebaseResult | null>(null);
   const [catalogueLoading, setCatalogueLoading] = useState(true);
   const [catalogueError, setCatalogueError] = useState(false);
+  const [projectionRefreshError, setProjectionRefreshError] = useState(false);
+  const [loadedDataScope, setLoadedDataScope] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [quantityDrafts, setQuantityDrafts] = useState<Record<string, string>>({});
   const [quantityErrors, setQuantityErrors] = useState<Record<string, string>>({});
   const [tenderText, setTenderText] = useState('');
   const [tenderError, setTenderError] = useState<string | null>(null);
   const [cardApprovedAcknowledged, setCardApprovedAcknowledged] = useState(false);
+  const [cardCancellationConfirming, setCardCancellationConfirming] = useState(false);
+  const [cardCancellationAcknowledged, setCardCancellationAcknowledged] = useState(false);
+  const [recoveryNotice, setRecoveryNotice] = useState<string | null>(null);
+  const [recoveryError, setRecoveryError] = useState<string | null>(null);
+  const [durableDraftVerified, setDurableDraftVerified] = useState(false);
   const [cardCancelConfirm, setCardCancelConfirm] = useState(false);
   const [cardDeclined, setCardDeclined] = useState(false);
   const [cardCancelled, setCardCancelled] = useState(false);
@@ -269,12 +318,16 @@ export default function WorkerSalePage() {
   const creditPositionRequest = useRef(0);
   const mounted = useRef(false);
   const loadId = useRef(0);
+  const dataScope = useRef<string | null>(null);
+  const catalogueCache = useRef<CatalogueProductProjection[] | null>(null);
+  const projectionCache = useRef<RefreshRebaseResult | null>(null);
+  const catalogueSuccessLoadId = useRef(0);
+  const projectionSuccessLoadId = useRef(0);
   const pageTitle = useRef<HTMLHeadingElement | null>(null);
   const stepHeading = useRef<HTMLHeadingElement | null>(null);
 
   const actorId = account?.userId ?? 'unavailable';
   const shopId = account?.shopId ?? 'unavailable';
-  const workerShopId = account?.role === 'worker' ? account.shopId : null;
   const workerAccount = useMemo(
     () =>
       account?.role === 'worker'
@@ -513,24 +566,58 @@ export default function WorkerSalePage() {
   );
 
   const refreshSaleData = useCallback(async () => {
-    if (!workerShopId) return;
-    const thisLoad = ++loadId.current;
-    try {
-      const [products, nextProjection] = await Promise.all([
-        localDatabase.catalogueProducts.where('shopId').equals(workerShopId).toArray(),
-        loadWorkerOperationalProjection(localDatabase, workerShopId),
-      ]);
-      if (!mounted.current || thisLoad !== loadId.current) return;
-      setCatalogue(products.filter((product) => product.shopId === workerShopId));
-      setProjection(nextProjection);
+    if (!workerShopId || !workerDataScope) return;
+    if (dataScope.current !== workerDataScope) {
+      dataScope.current = workerDataScope;
+      setLoadedDataScope(workerDataScope);
+      catalogueCache.current = null;
+      projectionCache.current = null;
+      catalogueSuccessLoadId.current = 0;
+      projectionSuccessLoadId.current = 0;
+      setCatalogue(null);
+      setProjection(null);
       setCatalogueError(false);
-    } catch {
-      if (!mounted.current || thisLoad !== loadId.current) return;
-      setCatalogueError(true);
-    } finally {
-      if (mounted.current && thisLoad === loadId.current) setCatalogueLoading(false);
+      setProjectionRefreshError(false);
+      setCatalogueLoading(true);
     }
-  }, [workerShopId]);
+    const thisLoad = ++loadId.current;
+    if (catalogueCache.current === null) setCatalogueLoading(true);
+    const belongsToCurrentShop = () => mounted.current && dataScope.current === workerDataScope;
+    const catalogueRead = Promise.resolve()
+      .then(() => localDatabase.catalogueProducts.where('shopId').equals(workerShopId).toArray())
+      .then((products) => {
+        if (!belongsToCurrentShop() || thisLoad <= catalogueSuccessLoadId.current) return;
+        const nextCatalogue = products.filter((product) => product.shopId === workerShopId);
+        catalogueSuccessLoadId.current = thisLoad;
+        catalogueCache.current = nextCatalogue;
+        setCatalogue(nextCatalogue);
+        setCatalogueError(false);
+      })
+      .catch(() => {
+        if (!belongsToCurrentShop()) return;
+        if (catalogueCache.current === null && thisLoad === loadId.current) setCatalogueError(true);
+      })
+      .finally(() => {
+        if (belongsToCurrentShop()) setCatalogueLoading(false);
+      });
+    const projectionRead = Promise.resolve()
+      .then(() => loadWorkerOperationalProjection(localDatabase, workerShopId))
+      .then((nextProjection) => {
+        if (!belongsToCurrentShop()) return;
+        if (nextProjection !== null && thisLoad > projectionSuccessLoadId.current) {
+          projectionSuccessLoadId.current = thisLoad;
+          projectionCache.current = nextProjection;
+          setProjection(nextProjection);
+          setProjectionRefreshError(false);
+        } else if (nextProjection === null && thisLoad === loadId.current) {
+          setProjectionRefreshError(true);
+        }
+      })
+      .catch(() => {
+        if (belongsToCurrentShop() && thisLoad === loadId.current) setProjectionRefreshError(true);
+      });
+    await Promise.all([catalogueRead, projectionRead]);
+  }, [workerDataScope, workerShopId]);
 
   useEffect(() => {
     mounted.current = true;
@@ -765,6 +852,7 @@ export default function WorkerSalePage() {
     currentSession?.state === 'active' && !(startupState === 'ONLINE_READY' && sessionState.stale);
   const saleReady =
     workerAuthorityReady &&
+    loadedDataScope === workerDataScope &&
     sessionReady &&
     !catalogueLoading &&
     !catalogueError &&
@@ -873,6 +961,138 @@ export default function WorkerSalePage() {
     previousStep.current = draft.step;
     if (stepChanged || cardApprovalCannotContinue) stepHeading.current?.focus();
   }, [cardApprovalCannotContinue, draft.step]);
+
+  useEffect(() => {
+    if (!workerAccount) return;
+    let active = true;
+    void readPersistedWorkerSaleRecovery(workerAccount.shopId, workerAccount.userId)
+      .then(async (recovery) => {
+        if (!active || !recovery) return;
+        if (recovery.externalTerminalResolutionAt) return;
+        let durableMatch = false;
+        try {
+          durableMatch = await hasMatchingDurableSale(workerAccount, recovery.submission);
+        } catch {
+          // Keep the recovery visible when the local journal cannot be checked.
+        }
+        if (!active) return;
+        if (durableMatch) {
+          await clearWorkerSaleRecovery(
+            workerAccount.shopId,
+            workerAccount.userId,
+            recovery.submission.operationId,
+          );
+          setRecoveryNotice(
+            'This sale is preserved in Saved work. Check its status there; it will not be entered again automatically.',
+          );
+          return;
+        }
+        const result = await readWorkerSaleRecovery(workerAccount, recovery.submission);
+        if (!active) return;
+        if (result.kind === 'accepted')
+          await clearWorkerSaleRecovery(
+            workerAccount.shopId,
+            workerAccount.userId,
+            recovery.submission.operationId,
+          );
+        const step =
+          result.kind === 'not_saved'
+            ? 'not_saved'
+            : result.kind === 'needs_owner_review' || result.kind === 'account_changed'
+              ? 'review'
+              : 'result';
+        setDraftState({
+          key: draftKey,
+          value: {
+            cart: recovery.cart,
+            sessionId: recovery.sessionId,
+            step,
+            submission: recovery.submission,
+            recordResult: result,
+            paymentMethod: recovery.submission.paymentMethod,
+          },
+        });
+      })
+      .catch(() => {
+        if (!active) return;
+        setDraftState({
+          key: draftKey,
+          value: {
+            cart: [],
+            sessionId: null,
+            step: 'review',
+            submission: null,
+            recordResult: {
+              kind: 'needs_owner_review',
+              message:
+                'A saved sale recovery could not be read. Do not enter this sale again. Ask the Owner to check the sale status before continuing.',
+            },
+            paymentMethod: null,
+          },
+        });
+      });
+    return () => {
+      active = false;
+    };
+  }, [draftKey, workerAccount]);
+
+  useEffect(() => {
+    const submission = storedDraft.submission;
+    const resultKind = storedDraft.recordResult?.kind;
+    if (
+      !workerAccount ||
+      !submission ||
+      submission.paymentMethod === 'credit' ||
+      durableDraftVerified ||
+      submitLock.current ||
+      (storedDraft.step !== 'submitting' &&
+        !['accepted', 'saved_locally', 'needs_owner_review', 'account_changed'].includes(
+          resultKind ?? '',
+        ))
+    )
+      return;
+    let active = true;
+    void hasMatchingDurableSale(workerAccount, submission)
+      .then(async (matches) => {
+        if (!active || !matches) return;
+        await clearWorkerSaleRecovery(
+          workerAccount.shopId,
+          workerAccount.userId,
+          submission.operationId,
+        );
+        if (!active) return;
+        const latest = readSaleDraft(draftKey);
+        if (
+          latest.submission?.operationId !== submission.operationId ||
+          canonicalJsonText(latest.submission.payload) !== canonicalJsonText(submission.payload)
+        )
+          return;
+        clearSaleDraft(draftKey);
+        setDraftState({ key: draftKey, value: readSaleDraft(draftKey) });
+        setQuantityDrafts({});
+        setQuantityErrors({});
+        setTenderText('');
+        setTenderError(null);
+        setCardApprovedAcknowledged(false);
+        setDurableDraftVerified(false);
+        setRecoveryNotice(
+          'The previous sale is preserved in Saved work. Its original operation will not be entered again automatically.',
+        );
+      })
+      .catch(() => {
+        // A failed or uncertain journal read must leave the draft and recovery evidence intact.
+      });
+    return () => {
+      active = false;
+    };
+  }, [
+    draftKey,
+    durableDraftVerified,
+    storedDraft.recordResult?.kind,
+    storedDraft.step,
+    storedDraft.submission,
+    workerAccount,
+  ]);
 
   useEffect(() => {
     if (draft.cart.length === 0 || draft.step === 'result' || draft.step === 'review') return;
@@ -1670,6 +1890,35 @@ export default function WorkerSalePage() {
 
     submitLock.current = true;
     const preparedDraft = writePreparedSaleSubmission(draftKey, draft, submission);
+    try {
+      await saveWorkerSaleRecovery({
+        shopId: account.shopId,
+        actorId: account.userId,
+        cart: draft.cart,
+        sessionId: currentSession.id,
+        submission,
+      });
+    } catch {
+      setDraftState({
+        key: draftKey,
+        value: {
+          ...preparedDraft,
+          step: 'not_saved',
+          recordResult: {
+            kind: 'not_saved',
+            ...(method === 'card' ? { cardApproved: true } : { discardable: true }),
+            reason: 'connection_unavailable',
+            message:
+              method === 'card'
+                ? 'Card approved on the terminal. Sale not recorded because recovery could not be saved on this tablet. Do not process the card again. Keep the card receipt and try again when tablet storage is available.'
+                : 'Sale not recorded because recovery could not be saved on this tablet. Retry after storage is available, or discard this unsaved sale.',
+            retrySameSale: true,
+          },
+        },
+      });
+      submitLock.current = false;
+      return;
+    }
     setDraftState({ key: draftKey, value: preparedDraft });
     try {
       const result = await recordWorkerSale({
@@ -1680,10 +1929,27 @@ export default function WorkerSalePage() {
         sale: submission,
       });
       if (result.kind === 'accepted' || result.kind === 'saved_locally') {
+        try {
+          setDurableDraftVerified(await hasMatchingDurableSale(account, submission));
+        } catch {
+          setDurableDraftVerified(false);
+        }
         setDraft((current) => ({ ...current, step: 'result', recordResult: result }));
+        if (result.kind === 'accepted')
+          void clearWorkerSaleRecovery(
+            account.shopId,
+            account.userId,
+            submission.operationId,
+          ).catch(() => undefined);
       } else if (result.kind === 'needs_owner_review' || result.kind === 'account_changed') {
+        try {
+          setDurableDraftVerified(await hasMatchingDurableSale(account, submission));
+        } catch {
+          setDurableDraftVerified(false);
+        }
         setDraft((current) => ({ ...current, step: 'review', recordResult: result }));
       } else if (result.kind === 'not_saved') {
+        setDurableDraftVerified(false);
         setDraft((current) => ({
           ...current,
           step: result.retrySameSale ? 'not_saved' : 'review',
@@ -1720,6 +1986,79 @@ export default function WorkerSalePage() {
   async function startNewSale() {
     if (!account) return;
     if (!(await hasNoActiveCreditRecovery())) return;
+    const submission = draft.submission;
+    if (
+      submission &&
+      draft.paymentMethod !== 'credit' &&
+      (draft.recordResult?.kind === 'accepted' ||
+        draft.recordResult?.kind === 'saved_locally' ||
+        draft.recordResult?.kind === 'needs_owner_review' ||
+        draft.recordResult?.kind === 'account_changed')
+    ) {
+      try {
+        const durable = await hasMatchingDurableSale(account, submission as SaleSubmission);
+        if (!durable) {
+          setRecoveryError(
+            'The saved operation could not be confirmed in this tablet journal. Keep this screen open and ask the Owner to check Saved work.',
+          );
+          return;
+        }
+      } catch {
+        setRecoveryError(
+          'The saved operation could not be confirmed in this tablet journal. Keep this screen open and ask the Owner to check Saved work.',
+        );
+        return;
+      }
+      try {
+        await clearWorkerSaleRecovery(account.shopId, account.userId, submission.operationId);
+      } catch {
+        setRecoveryError(
+          'The sale is safely stored, but its draft notice could not be cleared. Open Saved work before continuing.',
+        );
+        return;
+      }
+      if (draft.recordResult?.kind !== 'accepted')
+        setRecoveryNotice(
+          'The previous sale remains in Saved work. Its original operation will keep syncing or awaiting review.',
+        );
+    } else if (draft.step === 'not_saved' && draft.recordResult?.kind === 'not_saved') {
+      if (
+        draft.recordResult.cardApproved ||
+        draft.recordResult.discardable !== true ||
+        !submission
+      ) {
+        setRecoveryError(
+          'This sale cannot be discarded safely. Continue the same sale or resolve it.',
+        );
+        return;
+      }
+      let existing;
+      try {
+        existing = await getActorOperation(
+          localDatabase,
+          account.shopId,
+          account.userId,
+          submission.operationId,
+        );
+      } catch {
+        setRecoveryError('This sale status could not be checked. Keep it open and ask the Owner.');
+        return;
+      }
+      if (existing) {
+        setRecoveryError(
+          'This sale is already stored. Open Saved work to check it; do not discard it.',
+        );
+        return;
+      }
+      try {
+        await clearWorkerSaleRecovery(account.shopId, account.userId, submission.operationId);
+      } catch {
+        setRecoveryError(
+          'The unsaved sale could not be cleared from this tablet. Keep this screen open.',
+        );
+        return;
+      }
+    }
     clearSaleDraft(draftKey);
     setDraftState({ key: draftKey, value: readSaleDraft(draftKey) });
     setQuantityDrafts({});
@@ -1736,13 +2075,89 @@ export default function WorkerSalePage() {
     setCreditPositionError(false);
     setCreditFlowMessage(null);
     setPendingCreditOperationId(null);
+    setDurableDraftVerified(false);
+    setCardCancellationConfirming(false);
+    setCardCancellationAcknowledged(false);
+    setRecoveryError(null);
+    void refreshSaleData();
+  }
+
+  async function beginCardTerminalCancellation() {
+    if (!account || !draft.submission || draft.submission.paymentMethod !== 'card') return;
+    setRecoveryError(null);
+    try {
+      const operation = await getActorOperation(
+        localDatabase,
+        account.shopId,
+        account.userId,
+        draft.submission.operationId,
+      );
+      if (operation) {
+        setRecoveryError(
+          'This sale is already stored. Do not cancel it from this screen; check Saved work or ask the Owner to resolve it.',
+        );
+        return;
+      }
+      setCardCancellationConfirming(true);
+    } catch {
+      setRecoveryError(
+        'The saved-operation status could not be checked. Cancellation is unavailable.',
+      );
+    }
+  }
+
+  async function confirmCardTerminalCancellation() {
+    if (
+      !account ||
+      !draft.submission ||
+      draft.submission.paymentMethod !== 'card' ||
+      !cardCancellationAcknowledged
+    )
+      return;
+    try {
+      const operation = await getActorOperation(
+        localDatabase,
+        account.shopId,
+        account.userId,
+        draft.submission.operationId,
+      );
+      if (operation) {
+        setRecoveryError(
+          'A sale operation is stored. This card recovery cannot be cancelled here.',
+        );
+        return;
+      }
+      await markWorkerCardRecoveryExternallyResolved(
+        account.shopId,
+        account.userId,
+        draft.submission.operationId,
+      );
+      setRecoveryNotice(
+        'You confirmed that the terminal showed cancellation or reversal. RCSS did not independently verify it and cannot reverse or refund the card payment.',
+      );
+      clearSaleDraft(draftKey);
+      setDraftState({ key: draftKey, value: readSaleDraft(draftKey) });
+      setCardCancellationConfirming(false);
+      setCardCancellationAcknowledged(false);
+      setDurableDraftVerified(false);
+    } catch {
+      setRecoveryError(
+        'The cancellation confirmation could not be saved. Keep this sale open and ask the Owner for help.',
+      );
+    }
   }
 
   const canStartNewSale =
-    (draft.step === 'result' && draft.recordResult?.kind !== 'credit_recovery_unavailable') ||
+    (draft.step === 'result' &&
+      draft.recordResult?.kind !== 'credit_recovery_unavailable' &&
+      (draft.recordResult?.kind !== 'saved_locally' || durableDraftVerified)) ||
     (draft.step === 'review' &&
-      draft.paymentMethod === 'credit' &&
-      draft.recordResult?.kind === 'needs_owner_review');
+      ((draft.paymentMethod === 'credit' && draft.recordResult?.kind === 'needs_owner_review') ||
+        (draft.paymentMethod !== 'credit' && durableDraftVerified))) ||
+    (draft.step === 'not_saved' &&
+      draft.recordResult?.kind === 'not_saved' &&
+      draft.recordResult.discardable === true &&
+      !draft.recordResult.cardApproved);
 
   const projectedQuantities = projection?.inventory.quantitiesThousandths;
   const stockVisibility = useWorkerStockVisibility();
@@ -1786,8 +2201,11 @@ export default function WorkerSalePage() {
   else if (currentSession?.state !== 'active')
     saleUnavailableReason = 'The shop must be open before a sale can be entered.';
   else if (catalogueLoading) saleUnavailableReason = 'Getting products ready…';
-  else if (catalogueError || catalogue === null || projection === null)
-    saleUnavailableReason = 'Saved products or stock information are unavailable. Try again.';
+  else if (catalogueError || catalogue === null)
+    saleUnavailableReason = 'The saved product list could not be read. Retry to load products.';
+  else if (projection === null)
+    saleUnavailableReason =
+      'Stock readiness could not be confirmed from this tablet. Retry the saved stock read before recording a sale.';
 
   const sessionBoundCart = draft.cart.length > 0 && draft.sessionId === currentSession?.id;
   const canShowPayment =
@@ -1841,6 +2259,13 @@ export default function WorkerSalePage() {
           )}
         </header>
 
+        {recoveryNotice && (
+          <p role="status">
+            {recoveryNotice} <Link to="/worker">Open Saved work</Link>.
+          </p>
+        )}
+        {recoveryError && <p role="alert">{recoveryError}</p>}
+
         {draft.step === 'result' ||
         draft.step === 'review' ||
         draft.step === 'not_saved' ||
@@ -1866,12 +2291,16 @@ export default function WorkerSalePage() {
             </div>
             <h2 id="worker-sale-result-title" ref={stepHeading} tabIndex={-1}>
               {cardApprovalCannotContinue
-                ? 'Needs Owner review'
+                ? 'Card approved, sale not recorded'
                 : resultHeading(draft.recordResult, draft.paymentMethod)}
             </h2>
             <p>
               {cardApprovalCannotContinue
-                ? 'The card machine showed Approved, but AVYL could not safely save this sale in the current shop state. This sale was not recorded. Do not process the card payment again. Ask the Owner to review it.'
+                ? currentSession?.state !== 'active'
+                  ? 'The card machine showed Approved, but the shop is not open for sales. This sale was not recorded. Do not process the card payment again. Keep this sale here and continue it after the Owner opens the shop.'
+                  : sessionState.stale
+                    ? 'The card machine showed Approved, but the current shop status could not be confirmed. This sale was not recorded. Do not process the card payment again. Reconnect and confirm the shop is open before continuing this same sale.'
+                    : 'The card machine showed Approved, but shop access is not ready. This sale was not recorded. Do not process the card payment again. Keep this sale here and ask the Owner to restore access.'
                 : resultMessage(draft.recordResult, draft.paymentMethod)}
             </p>
             {(draft.submission || cardApprovalCannotContinue) && (
@@ -1910,7 +2339,9 @@ export default function WorkerSalePage() {
                   onClick={startNewSale}
                   type="button"
                 >
-                  New sale
+                  {draft.step === 'not_saved'
+                    ? 'Discard unsaved sale and start another'
+                    : 'New sale'}
                 </button>
               )}
               {draft.step === 'not_saved' &&
@@ -1929,9 +2360,59 @@ export default function WorkerSalePage() {
                     }
                     type="button"
                   >
-                    Try saving this same sale
+                    {draft.recordResult.cardApproved
+                      ? 'Continue this same approved card sale'
+                      : 'Retry this same sale'}
                   </button>
                 )}
+              {draft.step === 'not_saved' &&
+                draft.recordResult?.kind === 'not_saved' &&
+                draft.recordResult.cardApproved &&
+                draft.submission?.paymentMethod === 'card' &&
+                !cardCancellationConfirming && (
+                  <button
+                    className="worker-button worker-button-secondary"
+                    onClick={() => void beginCardTerminalCancellation()}
+                    type="button"
+                  >
+                    Card was cancelled or reversed at the terminal
+                  </button>
+                )}
+              {cardCancellationConfirming && (
+                <section aria-label="Confirm external card cancellation">
+                  <p>
+                    RCSS cannot reverse or refund this card payment. Continue only after you confirm
+                    the terminal showed cancellation or reversal. RCSS does not verify the terminal
+                    outcome; keep the terminal receipt.
+                  </p>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={cardCancellationAcknowledged}
+                      onChange={(event) => setCardCancellationAcknowledged(event.target.checked)}
+                    />{' '}
+                    I confirmed the cancellation or refund on the external terminal.
+                  </label>
+                  <button
+                    className="worker-button worker-button-primary"
+                    disabled={!cardCancellationAcknowledged}
+                    onClick={() => void confirmCardTerminalCancellation()}
+                    type="button"
+                  >
+                    Confirm terminal cancellation or refund
+                  </button>
+                  <button
+                    className="worker-button worker-button-secondary"
+                    onClick={() => {
+                      setCardCancellationConfirming(false);
+                      setCardCancellationAcknowledged(false);
+                    }}
+                    type="button"
+                  >
+                    Keep this approved sale
+                  </button>
+                </section>
+              )}
               {draft.step === 'credit_checking' && (
                 <>
                   <button
@@ -2567,6 +3048,12 @@ export default function WorkerSalePage() {
           </section>
         ) : (
           <>
+            {projectionRefreshError && projection !== null && (
+              <p className="worker-muted" role="status">
+                Showing saved stock information. Current local sale checks still apply when a sale
+                is recorded.
+              </p>
+            )}
             {!saleReady && (
               <div
                 className="worker-sale-gate"

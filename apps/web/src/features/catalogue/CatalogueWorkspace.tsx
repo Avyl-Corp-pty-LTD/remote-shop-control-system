@@ -6,6 +6,7 @@ import { localDatabase, type CatalogueProductProjection } from '../../data/local
 import { useQueryClient } from '@tanstack/react-query';
 import { invalidateOwnerModules } from '../../data/remote/owner-dashboard';
 import { useOwnerOnlineGuard } from '../owner/assert-owner-online';
+import { Link } from 'react-router-dom';
 
 type Props = { owner: boolean; showTitle?: boolean };
 const emptyProduct = {
@@ -36,6 +37,7 @@ export function CatalogueWorkspace({ owner, showTitle = true }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [newPhysicalProductName, setNewPhysicalProductName] = useState<string | null>(null);
   const online = capabilities.canSync;
   const canWrite = owner && capabilities.canAccessOwnerOnlineRoutes;
   const [loading, setLoading] = useState(true);
@@ -164,8 +166,9 @@ export function CatalogueWorkspace({ owner, showTitle = true }: Props) {
         throw new Error('Catalogue service is unavailable.');
       const name = validateProductName(form.name);
       const cents = form.pricing_mode === 'fixed' ? parseRandsToCents(form.price) : null;
+      const productId = crypto.randomUUID();
       const { error: rpcError } = await clientState.client.rpc('create_product', {
-        p_product_id: crypto.randomUUID(),
+        p_product_id: productId,
         p_shop_id: shopId,
         p_name: name,
         p_kind: form.kind,
@@ -175,6 +178,7 @@ export function CatalogueWorkspace({ owner, showTitle = true }: Props) {
         p_price_cents: cents === null ? null : cents.toString(),
       } as never);
       if (rpcError) throw rpcError;
+      setNewPhysicalProductName(form.kind === 'physical' ? name : null);
       setForm(emptyProduct);
     }, ['stock', 'home']);
   }
@@ -253,6 +257,12 @@ export function CatalogueWorkspace({ owner, showTitle = true }: Props) {
               Refresh
             </button>
           )}
+        </p>
+      )}
+      {newPhysicalProductName && (
+        <p role="status">
+          {newPhysicalProductName} is ready for an opening balance.{' '}
+          <Link to="/owner/stock">Set its opening stock</Link>.
         </p>
       )}
       {owner && !capabilities.canAccessOwnerOnlineRoutes && (

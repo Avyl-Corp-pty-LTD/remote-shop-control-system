@@ -59,6 +59,17 @@ describe('inventory RPC outcome classification (Sprint 11.4)', () => {
     });
   });
 
+  it('routes opening stock through the canonical operation envelope', async () => {
+    const invoke = vi.fn(async () => ({
+      data: { state: 'accepted', code: 'opening_recorded' },
+      error: null,
+    }));
+    const envelope = { operationType: 'inventory.opening_balance', operationId: 'x' };
+    const outcome = await createInventoryOperationTransport({ invoke })(envelope);
+    expect(invoke).toHaveBeenCalledWith('inventory_opening_balance', envelope);
+    expect(outcome).toMatchObject({ kind: 'canonical', outcome: 'ACCEPTED' });
+  });
+
   it('never sends an unsupported operation type', async () => {
     const invoke = vi.fn();
     const outcome = await createInventoryOperationTransport({ invoke })({

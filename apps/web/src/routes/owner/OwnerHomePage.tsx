@@ -9,6 +9,7 @@ import { formatOwnerTime } from './owner-formatters';
 import { ownerClosingContextSchema, ownerDashboardReads } from '../../data/remote/owner-dashboard';
 import { useOwnerOnlineGuard } from '../../features/owner/assert-owner-online';
 import { invalidateOwnerModules } from '../../data/remote/owner-dashboard';
+import { SessionStartActions } from '../../features/sessions/SessionStartActions';
 
 type ClosePrerequisites = {
   state: string;
@@ -412,6 +413,35 @@ export default function OwnerHomePage({
     if (!result.error && result.data && typeof result.data === 'object' && 'closeId' in result.data)
       setCloseResult(result.data as Record<string, unknown>);
   }
+
+  async function openNextShopSession() {
+    try {
+      await session.runAsync('open');
+      await refreshOwnerModules(['session', 'home', 'cash']);
+    } catch {
+      // The session hook exposes the canonical action error for this panel.
+    }
+  }
+
+  async function activateShopSession() {
+    if (!canonicalSession || canonicalSession.state !== 'OPEN') return;
+    try {
+      await session.runAsync('activate', canonicalSession.sessionId);
+      await refreshOwnerModules(['session', 'home', 'cash']);
+    } catch {
+      // The session hook exposes the canonical action error for this panel.
+    }
+  }
+
+  const sessionStartState =
+    session.loading || !session.isOnline
+      ? 'unavailable'
+      : canonicalSession
+        ? (canonicalSession.state.toLowerCase() as 'open' | 'active' | 'closing' | 'closed')
+        : canonicalSessionStatus === 'NO_CURRENT_BUSINESS_SESSION'
+          ? 'closed'
+          : 'unavailable';
+
   return (
     <section className="placeholder">
       {showTitle && <h1>Owner home</h1>}
@@ -432,6 +462,16 @@ export default function OwnerHomePage({
             ? 'No current business session.'
             : 'Session status unavailable.'}
         </p>
+      )}
+      {account?.role === 'owner' && (
+        <SessionStartActions
+          state={sessionStartState}
+          online={session.isOnline}
+          busy={session.busy || session.loading}
+          error={session.error}
+          onOpen={() => void openNextShopSession()}
+          onActivate={() => void activateShopSession()}
+        />
       )}
       {canonicalClosing && account?.role === 'owner' && (
         <section aria-labelledby="owner-close-tools">

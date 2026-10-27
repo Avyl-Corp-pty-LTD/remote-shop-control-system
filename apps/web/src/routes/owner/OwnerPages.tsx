@@ -2508,8 +2508,8 @@ export function OwnerStockRoutePage() {
   return (
     <div className="owner-page">
       <h1>Stock</h1>
-      <OwnerStockSummary />
       <ExistingStock showTitle={false} />
+      <OwnerStockSummary />
     </div>
   );
 }

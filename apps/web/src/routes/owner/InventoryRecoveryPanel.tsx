@@ -4,6 +4,7 @@ import { localDatabase, type InventoryAttemptRecoveryRecord } from '../../data/l
 import {
   closeNeverSentInventoryAttempt,
   listOpenInventoryAttemptRecovery,
+  recordInventoryAttemptTerminal,
 } from '../../data/local/inventory-attempts';
 import { getSupabaseClient } from '../../data/remote/client';
 
@@ -13,6 +14,7 @@ const OPERATION_LABEL: Record<InventoryAttemptRecoveryRecord['operationType'], s
   'stock.count_submit': 'Stock count',
   'cash.count': 'Cash count',
   'stock.reconciliation_decide': 'Stock reconciliation',
+  'inventory.opening_balance': 'Opening stock',
 };
 
 /**
@@ -64,13 +66,47 @@ export function InventoryRecoveryPanel() {
       .eq('shop_id', entry.shopId)
       .eq('operation_id', entry.operationId)
       .maybeSingle();
+    if (error) {
+      setStatuses({
+        ...statuses,
+        [entry.attemptId]: 'Status could not be checked. Try again later.',
+      });
+      return;
+    }
+    if (!data) {
+      setStatuses({
+        ...statuses,
+        [entry.attemptId]:
+          'The server has no record yet. Do not enter it again; check again later.',
+      });
+      return;
+    }
+    if (
+      data.state === 'accepted' ||
+      data.state === 'rejected' ||
+      data.state === 'needs_attention'
+    ) {
+      await recordInventoryAttemptTerminal(
+        localDatabase,
+        { shopId: entry.shopId, actorId: entry.originActorId, attemptId: entry.attemptId },
+        data.state === 'accepted'
+          ? 'ACCEPTED'
+          : data.state === 'needs_attention'
+            ? 'NEEDS_ATTENTION'
+            : 'REJECTED',
+        data.result_code ?? 'unknown',
+      );
+      setStatuses({
+        ...statuses,
+        [entry.attemptId]: `Canonical result confirmed: ${data.state}.`,
+      });
+      window.dispatchEvent(new Event('avyl:inventory-attempt-resolved'));
+      await refresh();
+      return;
+    }
     setStatuses({
       ...statuses,
-      [entry.attemptId]: error
-        ? 'Status could not be checked. Try again later.'
-        : data
-          ? `Recorded on the server: ${data.state}`
-          : 'The server has no record yet. Do not enter it again; check again later.',
+      [entry.attemptId]: `Still unresolved on the server: ${data.state}.`,
     });
   }
 
