@@ -267,6 +267,17 @@ describe('Worker operational Home', () => {
       expect(screen.getAllByRole('link', { name: 'New sale' })).toHaveLength(2);
     });
     expect(await screen.findByText('R123.45')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Record Credit Repayment' })).toBeDisabled();
+  });
+
+  it('offers credit repayment only while online in an active session', async () => {
+    mocks.session = { id: sessionId, state: 'active', businessDate: '2026-10-10' };
+    renderWorkerHome();
+
+    expect(await screen.findByRole('link', { name: 'Record Credit Repayment' })).toHaveAttribute(
+      'href',
+      '/worker/repayment',
+    );
   });
 
   it('does not call an unavailable session closed or offer a sale', async () => {

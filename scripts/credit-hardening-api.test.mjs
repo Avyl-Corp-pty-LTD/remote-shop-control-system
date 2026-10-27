@@ -169,20 +169,36 @@ const workerRegistration = await rpc(activeWorker.token, 'register_customer', {
   p_id_number: syntheticSaId(6789),
   p_identity_inspected: true,
 });
-assert.equal(workerRegistration.body.code, 'registered', workerRegistration.raw);
+assert.equal(workerRegistration.body.code, 'not_authorized', workerRegistration.raw);
+const ownerProofRegistration = await rpc(userA.token, 'owner_register_customer', {
+  p_shop_id: shopA,
+  p_customer_id: proofCustomer,
+  p_name: 'Owner',
+  p_surname: 'Registered',
+  p_phone: '0821234568',
+  p_id_number: syntheticSaId(6789),
+  p_identity_inspected: true,
+});
+assert.equal(ownerProofRegistration.body.code, 'registered', ownerProofRegistration.raw);
+const proofCustomerInitialCredit = sql(
+  `select private.effective_credit_limit('${shopA}'::uuid,'${proofCustomer}'::uuid) is null;`,
+);
+assert.equal(proofCustomerInitialCredit, 't', 'registration does not inherit the shop default');
 const ownerPolicy = await rpc(userA.token, 'set_credit_policy', {
   p_shop_id: shopA,
   p_request_id: randomUUID(),
   p_default_limit_cents: '30000',
 });
 assert.equal(ownerPolicy.body.code, 'credit_policy_set');
-const ownerLimit = await rpc(userA.token, 'set_customer_credit_limit', {
+const ownerLimit = await rpc(userA.token, 'set_customer_credit_access', {
   p_shop_id: shopA,
   p_customer_id: proofCustomer,
   p_request_id: randomUUID(),
+  p_credit_enabled: true,
   p_limit_cents: '30000',
+  p_expected_version: 1,
 });
-assert.equal(ownerLimit.body.code, 'customer_credit_limit_set');
+assert.equal(ownerLimit.body.code, 'credit_access_recorded');
 const workerDenied = [
   [
     'set_credit_policy',

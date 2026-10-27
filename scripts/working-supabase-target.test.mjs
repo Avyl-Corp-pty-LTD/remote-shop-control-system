@@ -65,7 +65,7 @@ test('working-target guard accepts only an explicitly selected post-upgrade RCSS
     run,
     probeEndpoint: () => true,
   });
-  assert.equal(evidence.databaseIdentity, 'postgres|7699070262237757477|170011|152|20261103400000');
+  assert.equal(evidence.databaseIdentity, 'postgres|7699070262237757477|170011|154|20261103420000');
 });
 
 test('working-target guard rejects missing or wrong explicit selection before probing Docker', async () => {

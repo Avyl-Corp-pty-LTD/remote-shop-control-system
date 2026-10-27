@@ -186,14 +186,16 @@ async function customer(label, amount, issuedOn = databaseToday) {
   );
   assert.equal(
     (
-      await rpc(owner.token, 'set_customer_credit_limit', {
+      await rpc(owner.token, 'set_customer_credit_access', {
         p_shop_id: shopId,
         p_customer_id: customerId,
         p_request_id: randomUUID(),
+        p_credit_enabled: true,
         p_limit_cents: '20000',
+        p_expected_version: 1,
       })
     ).code,
-    'customer_credit_limit_set',
+    'credit_access_recorded',
   );
   return customerId;
 }
@@ -616,17 +618,19 @@ const limitRace = await raceOnCustomerGate(
         p_envelope: envelope(limitRaceCustomer, 10000),
       }),
     () =>
-      rpc(owner.token, 'set_customer_credit_limit', {
+      rpc(owner.token, 'set_customer_credit_access', {
         p_shop_id: shopId,
         p_customer_id: limitRaceCustomer,
         p_request_id: randomUUID(),
+        p_credit_enabled: true,
         p_limit_cents: '0',
+        p_expected_version: 2,
       }),
   ],
-  ['record_credit_repayment', 'set_customer_credit_limit'],
+  ['record_credit_repayment', 'set_customer_credit_access'],
 );
 assert.equal(limitRace.results[0].code, 'repayment_recorded');
-assert.equal(limitRace.results[1].code, 'customer_credit_limit_set');
+assert.equal(limitRace.results[1].code, 'credit_access_recorded');
 assert.equal(
   scalar(
     `select outstanding::text from private.credit_position_current(${qid(shopId)},${qid(limitRaceCustomer)})`,

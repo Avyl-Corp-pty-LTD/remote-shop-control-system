@@ -139,13 +139,15 @@ async function customer(label, limitCents) {
     p_identity_inspected: true,
   });
   assert.equal(registered.code, 'registered');
-  const limit = await rpc(owner.token, 'set_customer_credit_limit', {
+  const access = await rpc(owner.token, 'set_customer_credit_access', {
     p_shop_id: shopId,
     p_customer_id: customerId,
     p_request_id: randomUUID(),
+    p_credit_enabled: true,
     p_limit_cents: String(limitCents),
+    p_expected_version: 1,
   });
-  assert.equal(limit.code, 'customer_credit_limit_set');
+  assert.equal(access.code, 'credit_access_recorded', JSON.stringify(access));
   return customerId;
 }
 function saleEnvelope(customerId, amountCents, { operationId = randomUUID(), cashCents = 0 } = {}) {
@@ -240,7 +242,7 @@ function gateCustomerLock(customerId) {
 const waitCount = (gatePid, includeLegacy = false, includeLimit = false) =>
   Number(
     scalar(
-      `select count(*) from pg_stat_activity a where a.wait_event_type='Lock' and (a.query ilike '%create_sale%' ${includeLegacy ? "or a.query ilike '%record_legacy_credit_balance%'" : ''} ${includeLimit ? "or a.query ilike '%set_customer_credit_limit%'" : ''}) and ${gatePid}=any(pg_blocking_pids(a.pid));`,
+      `select count(*) from pg_stat_activity a where a.wait_event_type='Lock' and (a.query ilike '%create_sale%' ${includeLegacy ? "or a.query ilike '%record_legacy_credit_balance%'" : ''} ${includeLimit ? "or a.query ilike '%set_customer_credit_limit%' or a.query ilike '%set_customer_credit_access%'" : ''}) and ${gatePid}=any(pg_blocking_pids(a.pid));`,
     ),
   );
 async function blockedSales(customerId, envelopes, minimumWaiters = envelopes.length) {
@@ -343,11 +345,13 @@ let limitRace;
 let limitUpdate;
 try {
   const gatePid = await limitGate.ready();
-  limitUpdate = rpc(owner.token, 'set_customer_credit_limit', {
+  limitUpdate = rpc(owner.token, 'set_customer_credit_access', {
     p_shop_id: shopId,
     p_customer_id: limitCustomer,
     p_request_id: randomUUID(),
+    p_credit_enabled: true,
     p_limit_cents: '10000',
+    p_expected_version: 2,
   });
   const saleAttempt = createSale(sale);
   await waitFor(
@@ -364,7 +368,7 @@ try {
   limitGate.close();
 }
 const changedLimit = await limitUpdate;
-assert.equal(changedLimit.code, 'customer_credit_limit_set');
+assert.equal(changedLimit.code, 'credit_access_recorded');
 assert.ok(['sale_recorded', 'credit_limit_exceeded'].includes(limitRace.code));
 assert.ok(saleCount(limitCustomer) <= 1);
 if (limitRace.code === 'sale_recorded') {

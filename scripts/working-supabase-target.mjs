@@ -16,8 +16,8 @@ export const APPROVED_WORKING_TARGET = Object.freeze({
   host: '127.0.0.1',
   hostPort: 54332,
   containerPort: 5432,
-  migrationCount: 152,
-  latestMigration: '20261103400000',
+  migrationCount: 154,
+  latestMigration: '20261103420000',
   supabaseCliVersion: '2.113.0',
 });
 

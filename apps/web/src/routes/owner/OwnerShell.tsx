@@ -47,6 +47,7 @@ const primary = [
   ['Cash', '/owner/cash'],
   ['Stock', '/owner/stock'],
   ['Credit', '/owner/credit'],
+  ['Customers', '/owner/customers'],
   ['Activity', '/owner/activity'],
   ['Catalogue', '/owner/catalogue'],
 ] as const;

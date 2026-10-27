@@ -155,6 +155,14 @@ await mustRpc(owner.token, 'set_customer_credit_limit', {
   p_request_id: randomUUID(),
   p_limit_cents: '1000000',
 });
+await mustRpc(owner.token, 'set_customer_credit_access', {
+  p_shop_id: shopId,
+  p_customer_id: customerId,
+  p_request_id: randomUUID(),
+  p_credit_enabled: true,
+  p_limit_cents: '1000000',
+  p_expected_version: 1,
+});
 
 const deviceId = randomUUID();
 let sequence = 0;

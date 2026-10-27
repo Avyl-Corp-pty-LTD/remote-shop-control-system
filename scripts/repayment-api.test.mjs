@@ -94,20 +94,31 @@ const shopId = randomUUID();
 const customerId = randomUUID();
 const sessionId = randomUUID();
 const deviceId = randomUUID();
+async function setCustomerCreditAccess(customerId, limitCents, expectedVersion) {
+  const result = await mustRpc(owner.token, 'set_customer_credit_access', {
+    p_shop_id: shopId,
+    p_customer_id: customerId,
+    p_request_id: randomUUID(),
+    p_credit_enabled: true,
+    p_limit_cents: limitCents,
+    p_expected_version: expectedVersion,
+  });
+  assert.equal(result.code, 'credit_access_recorded', JSON.stringify(result));
+  return result;
+}
 assert.equal(
   (await admin('/rest/v1/shops', 'POST', { id: shopId, name: 'Synthetic repayment shop' })).response
     .status,
   201,
 );
-assert.equal(
-  (
-    await admin('/rest/v1/shop_memberships', 'POST', [
-      { shop_id: shopId, user_id: owner.id, role: 'owner' },
-      { shop_id: shopId, user_id: worker.id, role: 'worker' },
-    ])
-  ).response.status,
-  201,
-);
+const memberships = await admin('/rest/v1/shop_memberships', 'POST', [
+  { shop_id: shopId, user_id: owner.id, role: 'owner' },
+  { shop_id: shopId, user_id: worker.id, role: 'worker' },
+]);
+assert.equal(memberships.response.status, 201);
+const workerMembershipId = memberships.body.find(
+  (membership) => membership.user_id === worker.id,
+).id;
 await mustRpc(owner.token, 'open_shop_session', { p_session_id: sessionId, p_shop_id: shopId });
 await mustRpc(owner.token, 'record_opening_cash_float', {
   p_shop_id: shopId,
@@ -149,6 +160,14 @@ for (const [cents, date] of [
     'legacy_credit_recorded',
   );
 }
+const unapprovedPosition = await mustRpc(worker.token, 'get_customer_credit_position', {
+  p_shop_id: shopId,
+  p_customer_id: customerId,
+});
+assert.equal(unapprovedPosition.effectiveLimitCents, null);
+assert.equal(unapprovedPosition.availableHeadroomCents, null);
+assert.equal(unapprovedPosition.eligible, false);
+await setCustomerCreditAccess(customerId, '20000', 1);
 let obligationCursor = null;
 const obligationIds = [];
 for (let pageNumber = 0; pageNumber < 3; pageNumber += 1) {
@@ -286,15 +305,16 @@ const counts = async (id) => {
     { token: worker.token },
   );
   assert.equal(repayments.response.status, 200, JSON.stringify(repayments.body));
-  const cash = await request(
-    `/rest/v1/cash_movement_view?shop_id=eq.${shopId}&movement_type=eq.cash_repayment&select=id`,
-    { token: worker.token },
+  const cashCount = Number(
+    sqlScalar(`select count(*) from public.cash_movements m
+      join public.credit_repayments r on r.shop_id=m.shop_id and r.id=m.repayment_id
+      where m.shop_id='${shopId}'::uuid and r.customer_id='${id}'::uuid
+        and m.movement_type='cash_repayment'`),
   );
-  assert.equal(cash.response.status, 200, JSON.stringify(cash.body));
   return {
     repayments: repayments.body.length,
     allocations: repayments.body.reduce((n, row) => n + row.allocations.length, 0),
-    cash: cash.body.length,
+    cash: cashCount,
   };
 };
 const firstPayload = {
@@ -308,6 +328,7 @@ const accepted = await rpc(worker.token, 'record_credit_repayment', { p_envelope
 assert.equal(accepted.response.status, 200, JSON.stringify(accepted.body));
 assert.equal(accepted.body.state, 'accepted');
 assert.equal(accepted.body.code, 'repayment_recorded');
+const effectsAfterFirstRepayment = await counts(customerId);
 const firstRepaymentPage = await rpc(worker.token, 'list_customer_credit_repayments', {
   p_shop_id: shopId,
   p_customer_id: customerId,
@@ -343,6 +364,11 @@ assert.equal(repaymentIdReplay.code, 'repayment_replayed');
 const repaymentIdConflict = await record({ ...firstPayload, amountCents: '14999' });
 assert.equal(repaymentIdConflict.state, 'rejected');
 assert.equal(repaymentIdConflict.code, 'repayment_id_conflict');
+assert.deepEqual(
+  await counts(customerId),
+  effectsAfterFirstRepayment,
+  'operation replay and repayment-id replay create no duplicate repayment, allocation, or cash effect',
+);
 const afterFirst = await request(
   `/rest/v1/customer_credit_position_view?shop_id=eq.${shopId}&customer_id=eq.${customerId}&select=outstanding_cents,available_headroom_cents`,
   { token: worker.token },
@@ -414,6 +440,33 @@ const cashAfterDeposit = await request(
   { token: worker.token },
 );
 assert.equal(cashAfterDeposit.body[0].expected_cash_cents, '1');
+
+const suspendedPosition = await mustRpc(worker.token, 'get_customer_credit_position', {
+  p_shop_id: shopId,
+  p_customer_id: openingCustomer,
+});
+assert.equal(suspendedPosition.effectiveLimitCents, null);
+assert.equal(suspendedPosition.availableHeadroomCents, null);
+assert.equal(suspendedPosition.eligible, false);
+const suspendedRepayment = await record({
+  repaymentId: randomUUID(),
+  customerId: openingCustomer,
+  method: 'cash',
+  amountCents: '500',
+});
+assert.equal(suspendedRepayment.code, 'repayment_recorded');
+assert.equal(await position(openingCustomer), '2000');
+const cashAfterSuspendedRepayment = await request(
+  `/rest/v1/cash_position_view?shop_id=eq.${shopId}&shop_session_id=eq.${sessionId}&select=expected_cash_cents`,
+  { token: worker.token },
+);
+assert.equal(cashAfterSuspendedRepayment.body[0].expected_cash_cents, '501');
+const suspensionStillApplies = await mustRpc(worker.token, 'get_customer_credit_position', {
+  p_shop_id: shopId,
+  p_customer_id: openingCustomer,
+});
+assert.equal(suspensionStillApplies.effectiveLimitCents, null);
+assert.equal(suspensionStillApplies.eligible, false);
 
 for (const terminalApproved of [undefined, false, 'true', 1, null]) {
   const payload = {
@@ -499,7 +552,7 @@ const cashAfterCard = await request(
 );
 assert.equal(
   cashAfterCard.body[0].expected_cash_cents,
-  '1',
+  '501',
   'card repayment leaves expected physical custody unchanged',
 );
 const over = await record({
@@ -616,12 +669,7 @@ for (const entry of [
   });
   assert.equal(legacy.code, 'legacy_credit_recorded', JSON.stringify({ entry, legacy }));
 }
-await mustRpc(owner.token, 'set_customer_credit_limit', {
-  p_shop_id: shopId,
-  p_customer_id: crossSourceCustomer,
-  p_request_id: randomUUID(),
-  p_limit_cents: '30000',
-});
+await setCustomerCreditAccess(crossSourceCustomer, '30000', 1);
 const crossProduct = randomUUID();
 const crossPrice = randomUUID();
 await mustRpc(owner.token, 'create_product', {
@@ -743,7 +791,7 @@ const exactReplay = await rpc(worker.token, 'record_credit_repayment', {
 });
 assert.equal(exactReplay.body.replayed, true);
 assert.deepEqual(await counts(exactCustomer), exactCounts);
-assert.deepEqual(exactCounts, { repayments: 1, allocations: 2, cash: 2 });
+assert.deepEqual(exactCounts, { repayments: 1, allocations: 2, cash: 1 });
 assert.equal(await position(exactCustomer), '0');
 
 // Rejections preserve repayment, allocation, and cash facts atomically.
@@ -936,12 +984,7 @@ for (const table of ['credit_repayments', 'credit_repayment_allocations']) {
 }
 
 const daysAgo = (days) => sqlScalar(`select ('${johannesburgToday}'::date-${days})::text`);
-await mustRpc(owner.token, 'set_customer_credit_limit', {
-  p_shop_id: shopId,
-  p_customer_id: rangeCustomer,
-  p_request_id: randomUUID(),
-  p_limit_cents: '100000',
-});
+await setCustomerCreditAccess(rangeCustomer, '100000', 1);
 const operationFacts = (operationId) =>
   sqlScalar(`select
     (select count(*) from public.sales where shop_id='${shopId}' and operation_id='${operationId}')||','||
@@ -997,12 +1040,7 @@ const readPosition = (customerId) =>
 const activeBanCustomer = await creditCustomer('active-ban-api', [
   { amount: '10000', issuedOn: daysAgo(120) },
 ]);
-await mustRpc(owner.token, 'set_customer_credit_limit', {
-  p_shop_id: shopId,
-  p_customer_id: activeBanCustomer,
-  p_request_id: randomUUID(),
-  p_limit_cents: '20000',
-});
+await setCustomerCreditAccess(activeBanCustomer, '20000', 1);
 let activePosition = await readPosition(activeBanCustomer);
 assert.equal(activePosition.eligibilityReason, 'credit_ban_active');
 assert.equal(activePosition.availableHeadroomCents, '10000');
@@ -1075,12 +1113,7 @@ assert.equal(afterActiveCure.code, activePosition.eligibilityReason);
 const expiredBanCustomer = await creditCustomer('expired-ban-api', [
   { amount: '10000', issuedOn: daysAgo(220) },
 ]);
-await mustRpc(owner.token, 'set_customer_credit_limit', {
-  p_shop_id: shopId,
-  p_customer_id: expiredBanCustomer,
-  p_request_id: randomUUID(),
-  p_limit_cents: '20000',
-});
+await setCustomerCreditAccess(expiredBanCustomer, '20000', 1);
 const expiredState = sqlScalar(
   `select overdue_outstanding::text||','||has_unpaid_overdue||','||ban_active from private.credit_delinquency_state_now('${shopId}','${expiredBanCustomer}')`,
 );
@@ -1132,12 +1165,7 @@ assert.equal(
 const zeroLimitBanCustomer = await creditCustomer('ban-zero-limit', [
   { amount: '10000', issuedOn: daysAgo(120) },
 ]);
-await mustRpc(owner.token, 'set_customer_credit_limit', {
-  p_shop_id: shopId,
-  p_customer_id: zeroLimitBanCustomer,
-  p_request_id: randomUUID(),
-  p_limit_cents: '0',
-});
+await setCustomerCreditAccess(zeroLimitBanCustomer, '0', 1);
 assert.equal(
   (await createSale(saleEnvelopeFor(zeroLimitBanCustomer, [['credit', '9000']]))).code,
   'credit_ban_active',
@@ -1158,6 +1186,75 @@ assert.ok(
   overdueAttention.childReasons.some((reason) => reason.reasonCode === 'credit_ban_active'),
 );
 assert.doesNotMatch(JSON.stringify(creditAttention), /near_limit|riskScore|predictive/i);
+
+if (
+  sqlScalar('select exists(select 1 from public.closing_regime_activation_gate where id)') !== 't'
+) {
+  const enabled = await admin('/rest/v1/rpc/enable_closing_regime_activation', 'POST', {
+    p_capability_version: '11.5-worker-privacy-api',
+    p_enabled_by: owner.id,
+  });
+  assert.equal(enabled.response.status, 200, JSON.stringify(enabled.body));
+}
+const closingRegime = await admin('/rest/v1/rpc/activate_stock_count_regime', 'POST', {
+  p_shop_id: shopId,
+  p_activated_by: owner.id,
+});
+assert.equal(closingRegime.response.status, 200, JSON.stringify(closingRegime.body));
+const cashBeforeClose = await request(
+  `/rest/v1/cash_position_view?shop_id=eq.${shopId}&shop_session_id=eq.${sessionId}&select=expected_cash_cents`,
+  { token: worker.token },
+);
+assert.equal(cashBeforeClose.response.status, 200, JSON.stringify(cashBeforeClose.body));
+const closingCashExpected = cashBeforeClose.body[0].expected_cash_cents;
+await mustRpc(worker.token, 'begin_shop_closing_v2', {
+  p_session_id: sessionId,
+  p_blind_contract: 3,
+});
+const closingCashContext = await mustRpc(worker.token, 'get_cash_count_context', {
+  p_shop_id: shopId,
+  p_session_id: sessionId,
+});
+const closingCashCount = await mustRpc(worker.token, 'cash_count', {
+  p_envelope: {
+    envelopeVersion: 1,
+    operationId: randomUUID(),
+    operationType: 'cash.count',
+    payloadVersion: 2,
+    shopId,
+    actorId: worker.id,
+    actorMembershipId: workerMembershipId,
+    deviceId,
+    localSequence: 900001,
+    shopSessionId: sessionId,
+    clientCreatedAt: new Date().toISOString(),
+    timezone: 'Africa/Johannesburg',
+    dependencyIds: [],
+    payload: {
+      countId: randomUUID(),
+      countedCents: closingCashExpected,
+      blindContext: closingCashContext,
+      localPhysicalOperationAttestation: {
+        queued: 0,
+        leased: 0,
+        awaitingDependencies: 0,
+        needsAttention: 0,
+        rejected: 0,
+        localRecovery: 0,
+      },
+    },
+  },
+});
+assert.equal(closingCashCount.code, 'cash_counted');
+const closingCashResult = await mustRpc(worker.token, 'get_cash_count_result', {
+  p_shop_id: shopId,
+  p_session_id: sessionId,
+});
+assert.equal(
+  closingCashResult.expectedCents,
+  closingCashExpected,
+  'closing expected cash matches the session ledger, including recorded repayment inflows',
+);
 
 console.log(
   `Repayment and overdue-ban API passed: FIFO, repayment semantics, active/expired bans, cure, denial replay, mixed-sale atomicity, cash/card bypass, exact money for ${shopId}.`,

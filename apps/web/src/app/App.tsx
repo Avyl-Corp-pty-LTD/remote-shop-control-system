@@ -11,6 +11,7 @@ const SignInPage = lazy(() => import('../routes/auth/SignInPage'));
 const WorkerHomePage = lazy(() => import('../routes/worker/WorkerHomePage'));
 const WorkerSalePage = lazy(() => import('../routes/worker/WorkerSalePage'));
 const WorkerExpensePage = lazy(() => import('../routes/worker/WorkerExpensePage'));
+const WorkerCreditRepaymentPage = lazy(() => import('../routes/worker/WorkerCreditRepaymentPage'));
 const WorkerStockPage = lazy(() => import('../routes/worker/WorkerStockPage'));
 const WorkerStockCountPage = lazy(() => import('../routes/worker/WorkerStockCountPage'));
 const WorkerCashCountPage = lazy(() => import('../routes/worker/WorkerCashCountPage'));
@@ -41,6 +42,9 @@ const OwnerStockDashboardPage = lazy(() =>
 );
 const OwnerCreditPage = lazy(() =>
   import('../routes/owner/OwnerPages').then((module) => ({ default: module.OwnerCreditPage })),
+);
+const OwnerCustomersPage = lazy(() =>
+  import('../routes/owner/OwnerPages').then((module) => ({ default: module.OwnerCustomersPage })),
 );
 const OwnerActivityPage = lazy(() =>
   import('../routes/owner/OwnerPages').then((module) => ({ default: module.OwnerActivityV2Page })),
@@ -295,6 +299,15 @@ function WorkerExpenseRoute() {
   return <WorkerStartupPage />;
 }
 
+function WorkerCreditRepaymentRoute() {
+  const { access, capabilities, account } = useAccess();
+  if (capabilities.canViewOperationalProjection && account?.role === 'worker')
+    return <WorkerCreditRepaymentPage />;
+  if (capabilities.canAccessOwnerOnlineRoutes) return <Navigate to="/owner" replace />;
+  if (access.kind === 'unauthenticated') return <Navigate to="/sign-in" replace />;
+  return <WorkerStartupPage />;
+}
+
 function AppRoutes() {
   const { capabilities, account, signOut, inspectSignOutWork, signOutError } = useAccess();
   const location = useLocation();
@@ -341,12 +354,14 @@ function AppRoutes() {
                 <Route path="cash" element={<OwnerCashPage />} />
                 <Route path="stock" element={<OwnerStockDashboardPage />} />
                 <Route path="credit" element={<OwnerCreditPage />} />
+                <Route path="customers" element={<OwnerCustomersPage />} />
                 <Route path="activity" element={<OwnerActivityPage />} />
                 <Route path="catalogue" element={<OwnerCataloguePage />} />
               </Route>
             </Route>
             <Route path="/worker/sale" element={<WorkerSaleRoute />} />
             <Route path="/worker/expense" element={<WorkerExpenseRoute />} />
+            <Route path="/worker/repayment" element={<WorkerCreditRepaymentRoute />} />
             <Route
               path="/worker/stock"
               element={<WorkerOnlineInventoryRoute page={WorkerStockPage} />}

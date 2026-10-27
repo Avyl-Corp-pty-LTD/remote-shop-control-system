@@ -130,12 +130,14 @@ async function customer(label) {
   );
   return customerId;
 }
-async function setLimit(customerId, amount = '20000') {
-  return rpc(owner.token, 'set_customer_credit_limit', {
+async function setLimit(customerId, amount = '20000', expectedVersion = 1) {
+  return rpc(owner.token, 'set_customer_credit_access', {
     p_shop_id: shopId,
     p_customer_id: customerId,
     p_request_id: randomUUID(),
+    p_credit_enabled: true,
     p_limit_cents: amount,
+    p_expected_version: expectedVersion,
   });
 }
 async function legacy(customerId, amount, issuedOn = legacyEligibilityToday) {
@@ -230,7 +232,8 @@ begin
 end $body$;
 create trigger credit_read_gate_obligations after insert on public.credit_obligations for each row execute function ${localSchema}.hold_writer_at_gate();
 create trigger credit_read_gate_allocations after insert on public.credit_repayment_allocations for each row execute function ${localSchema}.hold_writer_at_gate();
-create trigger credit_read_gate_limits after insert on public.customer_credit_limits for each row execute function ${localSchema}.hold_writer_at_gate();`);
+create trigger credit_read_gate_limits after insert on public.customer_credit_limits for each row execute function ${localSchema}.hold_writer_at_gate();
+create trigger credit_read_gate_access_decisions after insert on private.customer_credit_access_decisions for each row execute function ${localSchema}.hold_writer_at_gate();`);
 
 function lockGate(keyA, keyB) {
   const child = spawn('psql', [dbUrl.href, '-X', '-A', '-t', '-q', '-v', 'ON_ERROR_STOP=1'], {
@@ -389,6 +392,7 @@ async function runScenario(label, customerId, table, write, expectedChanges) {
         'sale_recorded',
         'repayment_recorded',
         'customer_credit_limit_set',
+        'credit_access_recorded',
         'legacy_credit_recorded',
       ].includes(result.code),
       `${label}: writer failed: ${JSON.stringify(result)}`,
@@ -467,8 +471,8 @@ try {
   await runScenario(
     'read-vs-limit-change',
     limitCustomer,
-    'customer_credit_limits',
-    () => setLimit(limitCustomer, '24000'),
+    'customer_credit_access_decisions',
+    () => setLimit(limitCustomer, '24000', 2),
     () => ({
       effectiveLimitCents: '24000',
       outstandingCents: '0',

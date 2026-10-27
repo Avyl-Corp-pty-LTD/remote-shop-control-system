@@ -2697,6 +2697,106 @@ a {
 .worker-expense-secondary-action > div {
   flex: 1 1 14rem;
 }
+.worker-repayment-page > .worker-page-heading > p:last-child {
+  max-width: 42rem;
+  margin: 0.35rem 0 0;
+  color: #53645c;
+}
+.worker-repayment-search,
+.worker-repayment-amount {
+  display: grid;
+  gap: 0.55rem;
+  max-width: 34rem;
+  margin-top: 0.9rem;
+}
+.worker-repayment-search > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+.worker-repayment-search input,
+.worker-repayment-amount input {
+  min-width: 12rem;
+  flex: 1 1 14rem;
+  min-height: 2.9rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--worker-line);
+  border-radius: 0.55rem;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+.worker-repayment-customer-list {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 34rem;
+  margin: 0.85rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.worker-repayment-customer-choice {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  min-height: 3rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--worker-line);
+  border-radius: 0.55rem;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.worker-repayment-customer-choice > span:last-child {
+  color: #53645c;
+  font-weight: 650;
+}
+.worker-repayment-selected {
+  margin-top: 1rem;
+}
+.worker-repayment-review {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0.9rem 0;
+}
+.worker-repayment-review > div {
+  display: grid;
+  grid-template-columns: minmax(9rem, 0.7fr) minmax(10rem, 1fr);
+  gap: 0.75rem;
+}
+.worker-repayment-review dt {
+  color: #53645c;
+}
+.worker-repayment-review dd {
+  margin: 0;
+  font-weight: 650;
+}
+.worker-repayment-result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+.worker-repayment-safety {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 1rem 0 0;
+  color: #53645c;
+}
+.worker-repayment-safety svg {
+  flex: 0 0 auto;
+  margin-top: 0.15rem;
+}
+.worker-repayment-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.8rem;
+}
 @media (max-width: 560px) {
   .worker-expense-categories {
     grid-template-columns: repeat(2, minmax(0, 1fr));

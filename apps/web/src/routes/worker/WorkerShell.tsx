@@ -14,6 +14,8 @@ export function WorkerShell({
   saleUnavailableReason = 'Sale entry is not available right now.',
   expenseEnabled = false,
   expenseUnavailableReason = 'Expense entry is not available right now.',
+  repaymentEnabled = false,
+  repaymentUnavailableReason = 'Credit repayment is not available right now.',
   roleLabel = 'Worker',
 }: {
   readonly children: ReactNode;
@@ -24,11 +26,14 @@ export function WorkerShell({
   readonly saleUnavailableReason?: string;
   readonly expenseEnabled?: boolean;
   readonly expenseUnavailableReason?: string;
+  readonly repaymentEnabled?: boolean;
+  readonly repaymentUnavailableReason?: string;
   readonly roleLabel?: string;
 }) {
   const location = useLocation();
   const saleActive = location.pathname === '/worker/sale';
   const expenseActive = location.pathname === '/worker/expense';
+  const repaymentActive = location.pathname === '/worker/repayment';
   const ConnectionIcon = connection === 'offline' ? WifiOff : Wifi;
   const connectionLabel =
     connection === 'online' ? 'Online' : connection === 'offline' ? 'Offline ready' : 'Connecting';
@@ -121,6 +126,32 @@ export function WorkerShell({
           {!expenseEnabled && (
             <span className="sr-only" id="worker-expense-nav-help">
               {expenseUnavailableReason}
+            </span>
+          )}
+          {repaymentEnabled ? (
+            <Link
+              aria-current={repaymentActive ? 'page' : undefined}
+              className="worker-nav-link"
+              to="/worker/repayment"
+            >
+              <HandCoins aria-hidden="true" size={20} />
+              <span>Record credit repayment</span>
+            </Link>
+          ) : (
+            <button
+              aria-describedby="worker-repayment-nav-help"
+              className="worker-nav-link worker-nav-disabled"
+              disabled
+              title={repaymentUnavailableReason}
+              type="button"
+            >
+              <HandCoins aria-hidden="true" size={20} />
+              <span>Record credit repayment</span>
+            </button>
+          )}
+          {!repaymentEnabled && (
+            <span className="sr-only" id="worker-repayment-nav-help">
+              {repaymentUnavailableReason}
             </span>
           )}
           <WorkerAccountAccess label="Account" />

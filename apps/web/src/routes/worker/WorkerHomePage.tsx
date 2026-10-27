@@ -155,6 +155,21 @@ function WorkerHomeContent({
     sessionCheckFailed,
   });
   const expenseAvailable = expense.enabled && !dataLoading && !dataUnavailable;
+  const repaymentAvailable =
+    account?.role === 'worker' &&
+    capabilities.canCreateOfflineOperation &&
+    startupState === 'ONLINE_READY' &&
+    !session.loading &&
+    !session.stale &&
+    session.session?.state === 'active';
+  const repaymentHelp =
+    startupState !== 'ONLINE_READY'
+      ? 'Credit repayments need an internet connection. Nothing is saved offline.'
+      : sessionCheckFailed || session.stale
+        ? 'Check the shop status before recording a repayment.'
+        : session.session?.state !== 'active'
+          ? 'The shop must be actively trading before a repayment can be recorded.'
+          : 'Record cash received toward a customer’s outstanding credit debt.';
   const unfinishedDrafts = homeData?.unfinishedExpenseDrafts ?? 0;
   const historicalUnresolved = BigInt(homeData?.cash.historicalUnresolvedCashCents ?? '0');
   const currentUnresolved = BigInt(homeData?.cash.currentUnresolvedCashCents ?? '0');
@@ -202,6 +217,8 @@ function WorkerHomeContent({
       roleLabel={roleLabel}
       expenseEnabled={expenseAvailable}
       expenseUnavailableReason={expense.reason}
+      repaymentEnabled={repaymentAvailable}
+      repaymentUnavailableReason={repaymentHelp}
       saleEnabled={saleAvailable}
       saleUnavailableReason={saleHelp}
       sessionLabel={label}
@@ -355,6 +372,36 @@ function WorkerHomeContent({
             >
               <HandCoins aria-hidden="true" size={19} />
               Record expense
+            </button>
+          )}
+        </section>
+
+        <section
+          aria-labelledby="worker-repayment-title"
+          className="worker-expense-secondary-action"
+        >
+          <div>
+            <h2 id="worker-repayment-title">Record Credit Repayment</h2>
+            <p id="worker-repayment-help">{repaymentHelp}</p>
+          </div>
+          {repaymentAvailable ? (
+            <Link
+              aria-describedby="worker-repayment-help"
+              className="worker-button worker-button-secondary"
+              to="/worker/repayment"
+            >
+              <HandCoins aria-hidden="true" size={19} />
+              Record Credit Repayment
+            </Link>
+          ) : (
+            <button
+              aria-describedby="worker-repayment-help"
+              className="worker-button worker-button-secondary"
+              disabled
+              type="button"
+            >
+              <HandCoins aria-hidden="true" size={19} />
+              Record Credit Repayment
             </button>
           )}
         </section>

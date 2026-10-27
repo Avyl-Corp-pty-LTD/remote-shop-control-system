@@ -115,6 +115,28 @@ let registered = await rpc(owner.token, 'register_customer', {
 });
 assert.equal(registered.response.status, 200);
 assert.equal(unwrap(registered).code, 'registered');
+const registeredWithoutCredit = parseCustomerCreditPosition(
+  unwrap(
+    await rpc(owner.token, 'get_customer_credit_position', {
+      p_shop_id: shopId,
+      p_customer_id: customerId,
+    }),
+  ),
+);
+assert.equal(registeredWithoutCredit.effectiveLimitCents, null);
+assert.equal(registeredWithoutCredit.eligible, false);
+assert.equal(registeredWithoutCredit.eligibilityReason, 'credit_policy_unconfigured');
+const approved = unwrap(
+  await rpc(owner.token, 'set_customer_credit_access', {
+    p_shop_id: shopId,
+    p_customer_id: customerId,
+    p_request_id: randomUUID(),
+    p_credit_enabled: true,
+    p_limit_cents: '20000',
+    p_expected_version: 1,
+  }),
+);
+assert.equal(approved.code, 'credit_access_recorded');
 assert.equal(
   (await admin('/rest/v1/shops', 'POST', { id: foreignShopId, name: 'Foreign reader fixture' }))
     .response.status,
@@ -188,15 +210,17 @@ async function registerRangeCustomer(suffix) {
   return id;
 }
 async function setLimit(id, cents) {
-  const result = unwrap(
-    await rpc(owner.token, 'set_customer_credit_limit', {
+  const access = unwrap(
+    await rpc(owner.token, 'set_customer_credit_access', {
       p_shop_id: shopId,
       p_customer_id: id,
       p_request_id: randomUUID(),
+      p_credit_enabled: true,
       p_limit_cents: cents,
+      p_expected_version: 1,
     }),
   );
-  assert.equal(result.code, 'customer_credit_limit_set');
+  assert.equal(access.code, 'credit_access_recorded');
 }
 async function positionFor(id) {
   const result = unwrap(
@@ -856,7 +880,13 @@ const canonicalCustomerCredit = new Map(
     .filter(Boolean)
     .map((entry) => {
       const [customerRef, availableHeadroomCents, eligibilityReason] = entry.split(':');
-      return [customerRef, { availableHeadroomCents, eligibilityReason }];
+      return [
+        customerRef,
+        {
+          availableHeadroomCents: availableHeadroomCents === 'NULL' ? null : availableHeadroomCents,
+          eligibilityReason,
+        },
+      ];
     }),
 );
 for (const row of ownerCredit.customers) {

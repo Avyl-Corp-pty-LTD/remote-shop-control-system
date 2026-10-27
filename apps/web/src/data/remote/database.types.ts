@@ -5871,6 +5871,22 @@ export type Database = {
         }
         Returns: Json
       }
+      owner_customer_management: {
+        Args: { p_shop_id: string }
+        Returns: Json
+      }
+      owner_register_customer: {
+        Args: {
+          p_customer_id: string
+          p_id_number: string
+          p_identity_inspected: boolean
+          p_name: string
+          p_phone: string
+          p_shop_id: string
+          p_surname: string
+        }
+        Returns: Json
+      }
       owner_activity_page: {
         Args: { p_cursor?: Json; p_limit?: number; p_shop_id: string }
         Returns: Json
@@ -6177,6 +6193,17 @@ export type Database = {
         Args: {
           p_customer_id: string
           p_limit_cents: string
+          p_request_id: string
+          p_shop_id: string
+        }
+        Returns: Json
+      }
+      set_customer_credit_access: {
+        Args: {
+          p_credit_enabled: boolean
+          p_customer_id: string
+          p_expected_version: number
+          p_limit_cents: string | null
           p_request_id: string
           p_shop_id: string
         }

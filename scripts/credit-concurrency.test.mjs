@@ -196,6 +196,13 @@ async function customer(shopId, label, idNumber = syntheticSaId()) {
   assert.equal(result.body.code, 'registered', JSON.stringify(result.body));
   return customerId;
 }
+async function legacyCustomer(shopId) {
+  const customerId = randomUUID();
+  scalar(
+    `select set_config('avyl.customer_write','trusted:${shopId}:${customerId}',false); insert into public.customers(shop_id,id,created_by) values(${uuidSql(shopId)},${uuidSql(customerId)},${uuidSql(owner.id)});`,
+  );
+  return customerId;
+}
 async function call(token, name, args) {
   const result = await rpc(token, name, args);
   assert.equal(result.response.status, 200, `${name}: ${JSON.stringify(result.body)}`);
@@ -219,30 +226,88 @@ const position = async (token, shopId, customerId) => {
 const shop = await shopFixture('main');
 const serialCustomer = await customer(shop, 'serialized');
 
-// Two different customer-limit requests must allocate distinct, monotonic versions.
+// Two Owners acting on the same observed decision version must not silently
+// replace one another. The per-customer lock serializes the writes and the
+// expected version allows exactly one distinct intent to commit.
+const accessIntents = [
+  {
+    p_shop_id: shop,
+    p_customer_id: serialCustomer,
+    p_request_id: randomUUID(),
+    p_credit_enabled: true,
+    p_limit_cents: '60000',
+    p_expected_version: 1,
+  },
+  {
+    p_shop_id: shop,
+    p_customer_id: serialCustomer,
+    p_request_id: randomUUID(),
+    p_credit_enabled: true,
+    p_limit_cents: '70000',
+    p_expected_version: 1,
+  },
+];
+const accessRace = await Promise.all(
+  accessIntents.map((intent) => call(owner.token, 'set_customer_credit_access', intent)),
+);
+assert.deepEqual(accessRace.map((result) => result.code).sort(), [
+  'credit_access_conflict',
+  'credit_access_recorded',
+]);
+assert.equal(
+  Number(
+    scalar(
+      `select count(*) from private.customer_credit_access_decisions where shop_id=${uuidSql(shop)} and customer_id=${uuidSql(serialCustomer)};`,
+    ),
+  ),
+  2,
+  'concurrent credit decisions append one winner after the initial no-credit decision',
+);
+const winningIntent =
+  accessIntents[accessRace.findIndex((result) => result.code === 'credit_access_recorded')];
+assert.ok(winningIntent);
+const accessReplay = await call(owner.token, 'set_customer_credit_access', winningIntent);
+assert.equal(
+  accessReplay.replayed,
+  true,
+  'the exact winning request replays without another decision',
+);
+assert.equal(
+  Number(
+    scalar(
+      `select count(*) from private.customer_credit_access_decisions where shop_id=${uuidSql(shop)} and customer_id=${uuidSql(serialCustomer)};`,
+    ),
+  ),
+  2,
+  'request retry does not append a duplicate decision',
+);
+
+// A pre-existing customer with no explicit eligibility record keeps the
+// legacy limit RPC path; concurrent requests still allocate distinct versions.
+const legacyLimitCustomer = await legacyCustomer(shop);
 const limitRace = await Promise.all([
   call(owner.token, 'set_customer_credit_limit', {
     p_shop_id: shop,
-    p_customer_id: serialCustomer,
+    p_customer_id: legacyLimitCustomer,
     p_request_id: randomUUID(),
     p_limit_cents: '30000',
   }),
   call(owner.token, 'set_customer_credit_limit', {
     p_shop_id: shop,
-    p_customer_id: serialCustomer,
+    p_customer_id: legacyLimitCustomer,
     p_request_id: randomUUID(),
     p_limit_cents: '40000',
   }),
 ]);
 assert.ok(limitRace.every((r) => r.code === 'customer_credit_limit_set'));
 assert.equal(
-  countRows('customer_credit_limits', shop, serialCustomer),
+  countRows('customer_credit_limits', shop, legacyLimitCustomer),
   2,
   'concurrent limit changes each append one fact',
 );
 assert.equal(
   scalar(
-    `select string_agg(version_no::text,',' order by version_no) from public.customer_credit_limits where shop_id=${uuidSql(shop)} and customer_id=${uuidSql(serialCustomer)};`,
+    `select string_agg(version_no::text,',' order by version_no) from public.customer_credit_limits where shop_id=${uuidSql(shop)} and customer_id=${uuidSql(legacyLimitCustomer)};`,
   ),
   '1,2',
   'limit versions are contiguous and monotonic',
@@ -358,7 +423,7 @@ assert.equal(
 );
 
 // Limit update racing the state-dependent legacy sum cannot lose either fact.
-const mixedCustomer = await customer(shop, 'limit-vs-legacy');
+const mixedCustomer = await legacyCustomer(shop);
 const mixed = await Promise.all([
   call(owner.token, 'set_customer_credit_limit', {
     p_shop_id: shop,
@@ -382,7 +447,7 @@ assert.equal(mixedPosition.effective_limit_cents, '5000');
 assert.equal(mixedPosition.available_headroom_cents, '500');
 
 // Shop default and customer override updates can overlap without a lock cycle.
-const policyOverrideCustomer = await customer(shop, 'policy-vs-override');
+const policyOverrideCustomer = await legacyCustomer(shop);
 const policyOverrideRace = await Promise.all([
   call(owner.token, 'set_credit_policy', {
     p_shop_id: shop,
@@ -408,7 +473,7 @@ assert.equal(
 );
 
 // A read racing a limit update sees one committed configuration version.
-const readRaceCustomer = await customer(shop, 'read-vs-limit');
+const readRaceCustomer = await legacyCustomer(shop);
 const readRace = await Promise.all([
   position(owner.token, shop, readRaceCustomer),
   call(owner.token, 'set_customer_credit_limit', {
@@ -425,7 +490,7 @@ assert.ok(
 assert.equal(readRace[1].code, 'customer_credit_limit_set');
 
 // Observe PostgreSQL's actual blocker while an RPC waits on the customer advisory lock.
-const gateCustomerId = await customer(shop, 'lock-evidence');
+const gateCustomerId = await legacyCustomer(shop);
 const gate = gateCustomerLock(shop, gateCustomerId);
 try {
   await gate.ready();

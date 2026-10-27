@@ -157,8 +157,13 @@ with expected(oid) as (select unnest(array[
  'private.guard_legacy_after_repayment()'::regprocedure,
  'private.assert_repayment_operation(uuid,uuid)'::regprocedure,
  'private.check_repayment_operation_commit()'::regprocedure,
+ 'private.guard_customer_credit_access_decision()'::regprocedure,
+ 'private.seed_customer_credit_access_denied()'::regprocedure,
  'public.create_sale(jsonb)'::regprocedure,
  'public.get_credit_repayment_detail(uuid,uuid)'::regprocedure,
+ 'public.owner_customer_management(uuid)'::regprocedure,
+ 'public.owner_register_customer(uuid,uuid,text,text,text,text,boolean)'::regprocedure,
+ 'public.set_customer_credit_access(uuid,uuid,uuid,boolean,text,integer)'::regprocedure,
  'public.get_customer_credit_position(uuid,uuid)'::regprocedure,
  'public.list_customer_credit_obligations(uuid,uuid,text,integer,text)'::regprocedure,
  'public.list_customer_credit_repayments(uuid,uuid,integer,text)'::regprocedure,
@@ -583,6 +588,12 @@ with baseline(signature) as (values
  'public.owner_attention_quality_totals(uuid)'::regprocedure,
  'public.owner_activity_feed_v2(uuid,integer,jsonb,text,uuid,timestamp with time zone,timestamp with time zone)'::regprocedure,
  'private.owner_activity_event_class_v1(text,text,text,text)'::regprocedure
+]::oid[])), sprint14(oid) as (select unnest(array[
+ 'private.guard_customer_credit_access_decision()'::regprocedure,
+ 'private.seed_customer_credit_access_denied()'::regprocedure,
+ 'public.owner_customer_management(uuid)'::regprocedure,
+ 'public.owner_register_customer(uuid,uuid,text,text,text,text,boolean)'::regprocedure,
+ 'public.set_customer_credit_access(uuid,uuid,uuid,boolean,text,integer)'::regprocedure
 ]::oid[])), expected(signature) as (
  select signature from baseline
  union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
@@ -619,6 +630,8 @@ with baseline(signature) as (values
  from sprint13_3 s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
  union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
  from sprint13_5 s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
+ union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
+ from sprint14 s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
 ), actual(signature) as (
  select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
  from pg_proc p join pg_namespace n on n.oid=p.pronamespace
@@ -698,6 +711,11 @@ with expected(oid,authenticated_exec) as (select x.oid,
  'public.worker_sync_snapshot(uuid,uuid[],uuid[],uuid[])'::regprocedure
  ,'public.authorize_revoked_local_recovery(uuid,uuid,uuid,uuid)'::regprocedure
  ,'public.owner_session_windows(uuid)'::regprocedure
+ ,'private.guard_customer_credit_access_decision()'::regprocedure
+ ,'private.seed_customer_credit_access_denied()'::regprocedure
+ ,'public.owner_customer_management(uuid)'::regprocedure
+ ,'public.owner_register_customer(uuid,uuid,text,text,text,text,boolean)'::regprocedure
+ ,'public.set_customer_credit_access(uuid,uuid,uuid,boolean,text,integer)'::regprocedure
  ,'public.owner_sales_summary(uuid,text)'::regprocedure
  ,'public.owner_cash_summary(uuid)'::regprocedure
  ,'public.owner_stock_summary(uuid)'::regprocedure

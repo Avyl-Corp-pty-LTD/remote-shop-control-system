@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, CircleHelp, Info, ShieldAlert } from 'lucide-react';
@@ -38,6 +38,13 @@ import { ResolutionPanel } from './ResolutionPanel';
 import { resolutionSubjectOf } from '../../features/resolution/resolution-subject';
 import { formatRefundActivity, parseRefundActivity } from './RefundPresentation.helpers';
 import { RefundLifecycleTile } from './RefundPresentation';
+import { presentActivity } from './activity-presentation';
+import {
+  readOwnerCustomers,
+  registerOwnerCustomer,
+  setOwnerCustomerCreditAccess,
+  type ManagedCustomer,
+} from '../../features/owner/customer-management-client';
 
 function readClient() {
   const state = getSupabaseClient();
@@ -2604,6 +2611,370 @@ export function OwnerCreditCustomerRows({
     </ul>
   );
 }
+
+function centsFromRands(value: string): string | null {
+  const trimmed = value.trim();
+  if (!/^(0|[1-9][0-9]*)(?:\.[0-9]{1,2})?$/u.test(trimmed)) return null;
+  const [whole, fraction = ''] = trimmed.split('.');
+  try {
+    return (BigInt(whole!) * 100n + BigInt(fraction.padEnd(2, '0'))).toString();
+  } catch {
+    return null;
+  }
+}
+
+function customerCreditStatus(customer: ManagedCustomer) {
+  const base =
+    customer.creditEnabled === true
+      ? 'Credit enabled'
+      : customer.creditEnabled === false
+        ? 'Credit not enabled'
+        : customer.legacyDefault
+          ? 'Existing shop default applies'
+          : 'Credit status unavailable';
+  if (customer.creditEnabled === false) return base;
+  if (customer.eligible === true) return `${base} · currently eligible`;
+  if (customer.banActive)
+    return `${base} · temporarily blocked by a credit ban${customer.banUntilExclusive ? ` until ${customer.banUntilExclusive}` : ''}`;
+  if (customer.eligibilityReason) {
+    const reason: Record<string, string> = {
+      no_credit_limit: 'no credit limit is available',
+      limit_reached: 'the limit is fully used',
+      overdue_balance: 'an overdue balance blocks new credit',
+      customer_inactive: 'the customer is inactive',
+    };
+    return `${base} · not currently eligible: ${reason[customer.eligibilityReason] ?? 'check the credit account'}`;
+  }
+  return base;
+}
+
+export function OwnerCustomersPage() {
+  const { account } = useAccess();
+  const data = useOwnerRead('customer-management', null, (shop) =>
+    readOwnerCustomers(readClient(), shop),
+  );
+  const [search, setSearch] = useState('');
+  const [name, setName] = useState('');
+  const [surname, setSurname] = useState('');
+  const [phone, setPhone] = useState('');
+  const [idNumber, setIdNumber] = useState('');
+  const [identityInspected, setIdentityInspected] = useState(false);
+  const [duplicateReviewed, setDuplicateReviewed] = useState(false);
+  const [creditLimits, setCreditLimits] = useState<Record<string, string>>({});
+  const [editingCredit, setEditingCredit] = useState<string | null>(null);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const customers = data.data?.customers ?? [];
+  const normalizedPhone = phone.replace(/\D/gu, '').replace(/^27/u, '0');
+  const phoneMatches = customers.filter(
+    (customer) =>
+      customer.phone.replace(/\D/gu, '').replace(/^27/u, '0') === normalizedPhone &&
+      Boolean(normalizedPhone),
+  );
+  const shown = customers.filter((customer) =>
+    `${customer.name} ${customer.surname} ${customer.phone}`
+      .toLocaleLowerCase()
+      .includes(search.trim().toLocaleLowerCase()),
+  );
+  async function submitRegistration(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError('');
+    setMessage('');
+    if (!account?.shopId) return;
+    if (phoneMatches.length > 0 && !duplicateReviewed) {
+      setError(
+        'A customer has this phone number. Review the match below and confirm this is a different person before continuing.',
+      );
+      return;
+    }
+    setBusy(true);
+    try {
+      await registerOwnerCustomer(readClient(), {
+        shopId: account.shopId,
+        name,
+        surname,
+        phone,
+        idNumber,
+        identityInspected,
+      });
+      setName('');
+      setSurname('');
+      setPhone('');
+      setIdNumber('');
+      setIdentityInspected(false);
+      setDuplicateReviewed(false);
+      setMessage('Customer registered. Credit purchasing is not enabled.');
+      await data.refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Customer could not be registered.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function saveCredit(customer: ManagedCustomer, enabled: boolean) {
+    if (!account?.shopId) return;
+    const currentLimit = customer.creditEnabled === true ? customer.creditLimitCents : null;
+    const proposed = enabled ? centsFromRands(creditLimits[customer.customerId] ?? '') : null;
+    if (enabled && proposed === null) {
+      setError('Enter a non-negative limit in rands, with up to two decimal places.');
+      return;
+    }
+    const proposedDisplay = enabled ? (formatOwnerMoney(proposed) ?? 'R0.00') : 'No future credit';
+    const currentDisplay =
+      customer.creditEnabled === true
+        ? (formatOwnerMoney(currentLimit) ?? 'Amount unavailable')
+        : customer.legacyDefault
+          ? `${formatOwnerMoney(customer.creditLimitCents) ?? 'Shop default'} (existing default)`
+          : 'Credit not enabled';
+    const consequence = enabled
+      ? 'The customer can make future credit purchases up to the available amount. Existing debt stays unchanged.'
+      : 'Future credit purchases will be blocked. Any outstanding balance remains due.';
+    if (
+      !window.confirm(
+        `Current: ${currentDisplay}\nProposed: ${proposedDisplay}\n\n${consequence}\n\nContinue?`,
+      )
+    )
+      return;
+    setBusy(true);
+    setError('');
+    setMessage('');
+    try {
+      await setOwnerCustomerCreditAccess(readClient(), {
+        shopId: account.shopId,
+        customerId: customer.customerId,
+        enabled,
+        limitCents: proposed,
+        expectedVersion: customer.creditDecisionVersion,
+      });
+      setEditingCredit(null);
+      setMessage(
+        enabled
+          ? 'Credit approved and limit saved.'
+          : 'Credit suspended. Outstanding debt remains unchanged.',
+      );
+      await data.refresh();
+    } catch (cause) {
+      const problem =
+        cause instanceof Error ? cause.message : 'Credit access could not be changed.';
+      setError(problem);
+      if (problem.startsWith('Another credit decision was recorded')) await data.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="owner-page">
+      <h1>Customers</h1>
+      <p>
+        Registration and credit approval are separate. A new customer cannot buy on credit until you
+        approve a limit.
+      </p>
+      <ReadState loading={data.isLoading} failed={data.isError} />
+      {data.isError && (
+        <button type="button" onClick={() => void data.refresh()}>
+          Retry loading customers
+        </button>
+      )}
+      {message && <p role="status">{message}</p>}
+      {error && <p role="alert">{error}</p>}
+      <Section title="Register customer">
+        <form onSubmit={(event) => void submitRegistration(event)}>
+          <label>
+            First name
+            <input
+              required
+              maxLength={100}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </label>
+          <label>
+            Surname
+            <input
+              required
+              maxLength={100}
+              value={surname}
+              onChange={(event) => setSurname(event.target.value)}
+            />
+          </label>
+          <label>
+            Phone number
+            <input
+              required
+              inputMode="tel"
+              autoComplete="tel"
+              value={phone}
+              onChange={(event) => {
+                setPhone(event.target.value);
+                setDuplicateReviewed(false);
+              }}
+            />
+          </label>
+          <label>
+            South African ID number
+            <input
+              required
+              inputMode="numeric"
+              autoComplete="off"
+              value={idNumber}
+              onChange={(event) => setIdNumber(event.target.value)}
+            />
+          </label>
+          <p>
+            Enter the ID only to check for duplicates and verify registration. It is sent directly
+            to the secure registration service and is not kept in activity history.
+          </p>
+          <label>
+            <input
+              required
+              type="checkbox"
+              checked={identityInspected}
+              onChange={(event) => setIdentityInspected(event.target.checked)}
+            />{' '}
+            I physically inspected this ID
+          </label>
+          {phoneMatches.length > 0 && (
+            <div role="status">
+              <p>
+                Possible existing customer with this number:{' '}
+                {phoneMatches.map((match) => `${match.name} ${match.surname}`).join(', ')}.
+              </p>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={duplicateReviewed}
+                  onChange={(event) => setDuplicateReviewed(event.target.checked)}
+                />{' '}
+                I checked the match and this is a different person
+              </label>
+            </div>
+          )}
+          <button type="submit" disabled={busy}>
+            {busy ? 'Saving…' : 'Register customer'}
+          </button>
+        </form>
+      </Section>
+      <Section title="Customer list">
+        <label>
+          Find a customer
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Name or phone number"
+          />
+        </label>
+        {!data.isLoading && !data.isError && shown.length === 0 ? (
+          <p>No customers match this search.</p>
+        ) : null}
+        {shown.length > 0 && (
+          <ul>
+            {shown.map((customer) => (
+              <li key={customer.customerId}>
+                <h3>
+                  {customer.name} {customer.surname}
+                </h3>
+                <p>
+                  {customer.phone} · Registered {formatOwnerTime(customer.registeredAt)}
+                </p>
+                <p>
+                  {customerCreditStatus(customer)}
+                  {customer.creditLimitCents !== null
+                    ? ` · Credit limit ${formatOwnerMoney(customer.creditLimitCents)}`
+                    : ''}
+                </p>
+                <p>
+                  Outstanding balance <Money cents={customer.outstandingCents} /> · Available credit{' '}
+                  <Money cents={customer.availableCreditCents} />
+                </p>
+                {editingCredit === customer.customerId ? (
+                  <div>
+                    <label>
+                      Proposed credit limit (rands)
+                      <input
+                        inputMode="decimal"
+                        value={creditLimits[customer.customerId] ?? ''}
+                        onChange={(event) =>
+                          setCreditLimits((current) => ({
+                            ...current,
+                            [customer.customerId]: event.target.value,
+                          }))
+                        }
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void saveCredit(customer, true)}
+                    >
+                      {customer.creditEnabled === true ? 'Save credit limit' : 'Approve credit'}
+                    </button>
+                    <button type="button" disabled={busy} onClick={() => setEditingCredit(null)}>
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setError('');
+                      setCreditLimits((current) => ({
+                        ...current,
+                        [customer.customerId]:
+                          customer.creditEnabled === true && customer.creditLimitCents
+                            ? (Number(customer.creditLimitCents) / 100).toFixed(2)
+                            : '',
+                      }));
+                      setEditingCredit(customer.customerId);
+                    }}
+                  >
+                    {customer.creditEnabled === true
+                      ? 'Review or change credit limit'
+                      : customer.creditEnabled === null
+                        ? 'Set explicit credit permission'
+                        : 'Approve credit'}
+                  </button>
+                )}
+                {customer.creditEnabled === true && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void saveCredit(customer, false)}
+                  >
+                    Suspend credit
+                  </button>
+                )}
+                <details>
+                  <summary>Credit decision history ({customer.creditHistory.length})</summary>
+                  {customer.creditHistory.length === 0 ? (
+                    <p>No explicit Owner credit decisions recorded.</p>
+                  ) : (
+                    <ol>
+                      {customer.creditHistory.map((decision, index) => (
+                        <li key={`${decision.recordedAt}:${index}`}>
+                          {decision.enabled
+                            ? 'Credit approved'
+                            : decision.version === 1
+                              ? 'Credit not enabled at registration'
+                              : 'Credit suspended'}{' '}
+                          ·{' '}
+                          {decision.limitCents ? formatOwnerMoney(decision.limitCents) : 'No limit'}{' '}
+                          · {formatOwnerTime(decision.recordedAt)} · Owner
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </details>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+    </div>
+  );
+}
 const eligibilityCopy: Record<string, string> = {
   eligible: 'Eligible',
   banned: 'Credit is banned',
@@ -2733,6 +3104,9 @@ export function OwnerActivityV2Page() {
       parsedTo,
     );
   });
+  const sessions = useOwnerRead('session', null, (shop) =>
+    ownerDashboardReads.session(readClient(), shop),
+  );
   const displayedFirst = firstSnapshot?.scope === filterScope ? firstSnapshot.value : data.data;
   const scopedPages = pages?.scope === filterScope ? pages.values : [];
   const loaded = [displayedFirst, ...scopedPages].filter((page): page is OwnerActivityFeedV2 =>
@@ -2786,24 +3160,41 @@ export function OwnerActivityV2Page() {
           >
             <option value="ALL">All activity</option>
             {[
-              'BUSINESS_EVENT',
-              'OWNER_DECISION',
-              'LIFECYCLE_STEP',
-              'EXCEPTION_SIGNAL',
-              'INTEGRITY',
-            ].map((value) => (
+              ['BUSINESS_EVENT', 'Shop activity'],
+              ['OWNER_DECISION', 'Owner decisions'],
+              ['LIFECYCLE_STEP', 'Process updates'],
+              ['EXCEPTION_SIGNAL', 'Needs attention'],
+              ['INTEGRITY', 'Record integrity'],
+            ].map(([value, label]) => (
               <option key={value} value={value}>
-                {value}
+                {label}
               </option>
             ))}
           </select>
         </label>
         <label>
-          Shop session ID
-          <input
+          Shop session
+          <select
             value={sessionId}
-            onChange={(event) => updateFilter('session', event.target.value.trim())}
-          />
+            onChange={(event) => updateFilter('session', event.target.value)}
+          >
+            <option value="">All sessions</option>
+            {Array.from(
+              new Set([
+                ...(sessions.data?.windows.TODAY?.sessionIds ?? []),
+                ...(sessions.data?.windows['7_TRADING_SESSIONS']?.sessionIds ?? []),
+                ...(sessions.data?.windows['30_TRADING_SESSIONS']?.sessionIds ?? []),
+                ...(sessions.data?.currentSession ? [sessions.data.currentSession.sessionId] : []),
+              ]),
+            ).map((id) => (
+              <option key={id} value={id}>
+                {sessions.data?.currentSession?.sessionId === id
+                  ? 'Current session'
+                  : 'Shop session'}{' '}
+                · {id.slice(0, 8)}
+              </option>
+            ))}
+          </select>
         </label>
         <label>
           From (inclusive)
@@ -2833,6 +3224,21 @@ export function OwnerActivityV2Page() {
         </label>
       </div>
       <ReadState loading={data.isLoading} failed={data.isError} />
+      {data.isError && (
+        <button type="button" onClick={() => void data.refresh()}>
+          Retry loading Activity
+        </button>
+      )}
+      {sessions.isError && (
+        <p role="status">
+          Session choices are unavailable; clear the session filter or retry them.
+        </p>
+      )}
+      {sessions.isError && (
+        <button type="button" onClick={() => void sessions.refresh()}>
+          Retry session choices
+        </button>
+      )}
       {!filtersValid && (
         <p role="alert">Enter a valid session UUID and an increasing time range.</p>
       )}
@@ -2848,26 +3254,33 @@ export function OwnerActivityV2Page() {
             <ol className="owner-activity-feed-v2">
               {loaded
                 .flatMap((page) => page.items)
-                .map((event) => (
-                  <li key={event.eventId}>
-                    <article>
-                      <h2>
-                        <Link to={event.detailRoute}>{event.summaryCode.replaceAll('_', ' ')}</Link>
-                      </h2>
-                      <p>
-                        {event.eventClass} · {event.eventType} · {event.effectStatus}
-                      </p>
-                      <p>
-                        {actorLabel(event.actorRole)} ·{' '}
-                        {event.eventSessionId ? 'session linked' : 'no session recorded'}
-                      </p>
-                      <time dateTime={event.serverTime}>{formatOwnerTime(event.serverTime)}</time>
-                      {event.clientCreatedAt && (
-                        <p>Worker time: {formatOwnerTime(event.clientCreatedAt)}</p>
-                      )}
-                    </article>
-                  </li>
-                ))}
+                .map((event) => {
+                  const presentation = presentActivity(event);
+                  return (
+                    <li key={event.eventId}>
+                      <article>
+                        <h2>
+                          <Link to={event.detailRoute}>{presentation.title}</Link>
+                        </h2>
+                        {presentation.detail && <p>{presentation.detail}</p>}
+                        <p>{presentation.status}</p>
+                        <p>
+                          {actorLabel(event.actorRole)} ·{' '}
+                          {event.eventSessionId
+                            ? `session ${event.eventSessionId.slice(0, 8)}`
+                            : 'no session recorded'}
+                        </p>
+                        <p>
+                          {presentation.referenceLabel} · Record {event.sourceId.slice(-8)}
+                        </p>
+                        <time dateTime={event.serverTime}>{formatOwnerTime(event.serverTime)}</time>
+                        {event.clientCreatedAt && (
+                          <p>Worker time: {formatOwnerTime(event.clientCreatedAt)}</p>
+                        )}
+                      </article>
+                    </li>
+                  );
+                })}
             </ol>
           )}
           {last?.hasMore && (

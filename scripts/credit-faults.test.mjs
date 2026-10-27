@@ -317,6 +317,15 @@ try {
     p_request_id: randomUUID(),
     p_limit_cents: '30000',
   });
+  const creditAccess = await rpc(owner.token, 'set_customer_credit_access', {
+    p_shop_id: shopId,
+    p_customer_id: customerId,
+    p_request_id: randomUUID(),
+    p_credit_enabled: true,
+    p_limit_cents: '30000',
+    p_expected_version: 1,
+  });
+  assert.equal(creditAccess.code, 'credit_access_recorded');
   const knownDate = sql('select current_date::text');
   assert.equal(
     (
@@ -467,6 +476,19 @@ try {
     p_request_id: randomUUID(),
     p_limit_cents: '1',
   });
+  assert.equal(
+    (
+      await rpc(owner.token, 'set_customer_credit_access', {
+        p_shop_id: shopId,
+        p_customer_id: rejectionCustomer,
+        p_request_id: randomUUID(),
+        p_credit_enabled: true,
+        p_limit_cents: '1',
+        p_expected_version: 1,
+      })
+    ).code,
+    'credit_access_recorded',
+  );
   const rejectedSale = saleEnvelope({ customer: rejectionCustomer, cash: '0', credit: '1000' });
   const rejection = await rpc(worker.token, 'create_sale', { p_envelope: rejectedSale });
   assert.equal(rejection.code, 'credit_limit_exceeded');
@@ -476,6 +498,14 @@ try {
     p_customer_id: rejectionCustomer,
     p_request_id: randomUUID(),
     p_limit_cents: '20000',
+  });
+  await rpc(owner.token, 'set_customer_credit_access', {
+    p_shop_id: shopId,
+    p_customer_id: rejectionCustomer,
+    p_request_id: randomUUID(),
+    p_credit_enabled: true,
+    p_limit_cents: '20000',
+    p_expected_version: 2,
   });
   const rejectionReplay = await rpc(worker.token, 'create_sale', { p_envelope: rejectedSale });
   assert.equal(rejectionReplay.code, 'credit_limit_exceeded');
