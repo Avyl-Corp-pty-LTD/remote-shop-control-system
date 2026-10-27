@@ -1,10 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
+import { Bell, ChevronsLeft, ChevronsRight, Menu, RefreshCw, X } from 'lucide-react';
 import { useAccess } from '../../auth/useAccess';
 import { useOwnerRead } from './use-owner-read';
 import { ownerDashboardReads } from '../../data/remote/owner-dashboard';
 import { getSupabaseClient } from '../../data/remote/client';
+import { ownerDestinations } from './owner-navigation';
+import { OwnerSearch } from './OwnerSearch';
+import { OwnerAccountActions, OwnerAccountMenu } from './OwnerAccountMenu';
+import '../../styles/luna-owner.css';
+
+const lunaFullLogo = '/brand/luna/luna-full-logo.png';
+const lunaSymbol = '/brand/luna/luna-symbol.png';
+const sidebarPreferenceKey = 'luna.owner.sidebar';
 
 function readAttention(shopId: string) {
   const client = getSupabaseClient();
@@ -16,55 +25,58 @@ function actionCountCopy(count: number) {
   return `${count} attention ${count === 1 ? 'item' : 'items'}`;
 }
 
-function AttentionLabel({
+type AttentionBadgeRead = {
+  data?: { totals: { actionable: number } } | undefined;
+  isError: boolean;
+};
+
+/** Canonical actionable count; a failed read shows "?" and never a false zero. */
+function AttentionBadge({
   attention,
+  hideZero = false,
 }: {
-  attention: { data?: { totals: { actionable: number } } | undefined; isError: boolean };
+  attention: AttentionBadgeRead;
+  hideZero?: boolean;
 }) {
+  if (attention.isError)
+    return (
+      <span className="owner-nav-badge owner-nav-badge-unknown">
+        <span aria-hidden="true">?</span>
+        <span className="sr-only">Attention count unavailable</span>
+      </span>
+    );
+  if (!attention.data) return null;
+  const count = attention.data.totals.actionable;
   return (
-    <>
-      Attention
-      {attention.isError ? (
-        <span className="owner-nav-badge owner-nav-badge-unknown">
-          <span aria-hidden="true">?</span>
-          <span className="sr-only">Attention count unavailable</span>
-        </span>
-      ) : attention.data ? (
-        <span className="owner-nav-badge">
-          <span aria-hidden="true">{attention.data.totals.actionable}</span>
-          <span className="sr-only">{actionCountCopy(attention.data.totals.actionable)}</span>
-        </span>
-      ) : null}
-    </>
+    <span className={`owner-nav-badge${hideZero && count === 0 ? ' luna-badge-quiet' : ''}`}>
+      <span aria-hidden="true">{count}</span>
+      <span className="sr-only">{actionCountCopy(count)}</span>
+    </span>
   );
 }
 
-const primary = [
-  ['Home', '/owner'],
-  ['Attention', '/owner/attention'],
-  ['Sales', '/owner/sales'],
-  ['Reports', '/owner/reports'],
-  ['Cash', '/owner/cash'],
-  ['Stock', '/owner/stock'],
-  ['Credit', '/owner/credit'],
-  ['Customers', '/owner/customers'],
-  ['Activity', '/owner/activity'],
-  ['Catalogue', '/owner/catalogue'],
-] as const;
-const phonePrimary = [
-  ['Home', '/owner'],
-  ['Attention', '/owner/attention'],
-  ['Cash', '/owner/cash'],
-  ['Stock', '/owner/stock'],
-] as const;
+function readSidebarPreference(): boolean {
+  try {
+    return window.localStorage.getItem(sidebarPreferenceKey) === 'expanded';
+  } catch {
+    return false;
+  }
+}
+
+/** The supplied LUNA background artwork (docs/luna brand), fixed behind every panel. */
+function LunaBackdrop() {
+  return <div className="luna-backdrop" aria-hidden="true" />;
+}
 
 export function OwnerShell() {
   const { account, capabilities } = useAccess();
   const queryClient = useQueryClient();
+  const location = useLocation();
   const attention = useOwnerRead('attention', { limit: 5 }, readAttention);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const sheet = useRef<HTMLDialogElement>(null);
-  const [moreOpen, setMoreOpen] = useState(false);
+  const drawerTrigger = useRef<HTMLButtonElement>(null);
+  const drawer = useRef<HTMLDialogElement>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [expanded, setExpanded] = useState(readSidebarPreference);
 
   useEffect(() => {
     const shopId = account?.shopId;
@@ -131,105 +143,175 @@ export function OwnerShell() {
   }, [account?.authGeneration, account?.role, account?.shopId, capabilities.canSync, queryClient]);
 
   useEffect(() => {
-    if (moreOpen) sheet.current?.showModal();
-    else if (sheet.current?.open) sheet.current.close();
-  }, [moreOpen]);
-  function closeMore() {
-    setMoreOpen(false);
-    requestAnimationFrame(() => trigger.current?.focus());
+    try {
+      window.localStorage.setItem(sidebarPreferenceKey, expanded ? 'expanded' : 'collapsed');
+    } catch {
+      // The preference is a convenience; the sidebar still works without storage.
+    }
+  }, [expanded]);
+
+  useEffect(() => {
+    const dialog = drawer.current;
+    if (!dialog) return;
+    if (drawerOpen && !dialog.open) dialog.showModal?.();
+    else if (!drawerOpen && dialog.open) dialog.close();
+  }, [drawerOpen]);
+  useEffect(() => {
+    // The drawer is phone/tablet navigation; a modal left open on a wide screen would make
+    // the page inert behind it.
+    const wide = drawerOpen ? window.matchMedia?.('(min-width: 900px)') : undefined;
+    if (!wide) return;
+    const onChange = () => {
+      if (wide.matches) setDrawerOpen(false);
+    };
+    wide.addEventListener('change', onChange);
+    return () => wide.removeEventListener('change', onChange);
+  }, [drawerOpen]);
+  function closeDrawer() {
+    setDrawerOpen(false);
+    requestAnimationFrame(() => drawerTrigger.current?.focus());
   }
 
+  const refresh = () =>
+    void queryClient.invalidateQueries({
+      queryKey: ['owner', account?.shopId, account?.authGeneration],
+    });
+
   return (
-    <div className="owner-shell">
-      <header className="owner-header">
-        <div>
-          <p className="owner-kicker">OWNER</p>
-          <p className="owner-shop-title">{account?.shopName ?? 'Shop'}</p>
-        </div>
-        <button
-          className="owner-refresh"
-          type="button"
-          onClick={() =>
-            void queryClient.invalidateQueries({
-              queryKey: ['owner', account?.shopId, account?.authGeneration],
-            })
-          }
-        >
-          Refresh
-        </button>
-      </header>
-      <nav className="owner-rail" aria-label="Owner">
-        {primary.map(([label, to]) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={to === '/owner'}
-            onClick={() => {
-              if (moreOpen) closeMore();
-            }}
+    <div
+      className="owner-shell"
+      data-sidebar={expanded ? 'expanded' : 'collapsed'}
+      data-route={location.pathname === '/owner' ? 'home' : 'page'}
+    >
+      <LunaBackdrop />
+      <a className="luna-skip-link" href="#owner-main">
+        Skip to content
+      </a>
+      <div className="luna-side">
+        <Link to="/owner" className="luna-brand">
+          <img src={lunaFullLogo} alt="LUNA home" width={400} height={519} />
+        </Link>
+        <nav className="owner-rail luna-rail" aria-label="Owner">
+          <button
+            type="button"
+            className="luna-rail-toggle"
+            aria-expanded={expanded}
+            aria-controls="luna-owner-nav-list"
+            onClick={() => setExpanded((value) => !value)}
           >
-            {label === 'Attention' ? <AttentionLabel attention={attention} /> : label}
-          </NavLink>
-        ))}
-      </nav>
-      <div className="owner-content">
-        <Outlet />
+            {expanded ? <ChevronsLeft aria-hidden="true" /> : <ChevronsRight aria-hidden="true" />}
+            <span className="luna-nav-label">
+              {expanded ? 'Collapse navigation' : 'Expand navigation'}
+            </span>
+          </button>
+          <ul id="luna-owner-nav-list" className="luna-rail-list">
+            {ownerDestinations.map(({ label, path, icon: Icon }) => (
+              <li key={path}>
+                <NavLink to={path} end={path === '/owner'} className="luna-rail-link">
+                  <Icon className="luna-nav-icon" aria-hidden="true" />
+                  <span className="luna-nav-label">{label}</span>
+                  {label === 'Attention' && (
+                    <>
+                      {' '}
+                      <AttentionBadge attention={attention} />
+                    </>
+                  )}
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <OwnerAccountMenu variant="side" />
       </div>
-      <nav className="owner-bottom-nav" aria-label="Owner">
-        {phonePrimary.map(([label, to]) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={to === '/owner'}
-            onClick={() => {
-              if (moreOpen) closeMore();
-            }}
+      <div className="luna-main">
+        <header className="luna-header">
+          <button
+            ref={drawerTrigger}
+            type="button"
+            className="luna-icon-button luna-menu-button"
+            aria-label="Menu"
+            aria-haspopup="dialog"
+            aria-expanded={drawerOpen}
+            aria-controls="luna-owner-drawer"
+            onClick={() => setDrawerOpen(true)}
           >
-            {label === 'Attention' ? <AttentionLabel attention={attention} /> : label}
-          </NavLink>
-        ))}
-        <button
-          ref={trigger}
-          type="button"
-          aria-haspopup="dialog"
-          aria-expanded={moreOpen}
-          onClick={() => setMoreOpen(true)}
-        >
-          More
-        </button>
-      </nav>
+            <Menu aria-hidden="true" />
+          </button>
+          <Link to="/owner" className="luna-header-brand">
+            <img src={lunaSymbol} alt="LUNA home" width={274} height={384} />
+          </Link>
+          <OwnerSearch className="luna-header-search" />
+          <div className="luna-header-actions">
+            <button
+              type="button"
+              className="luna-icon-button luna-refresh"
+              aria-label="Refresh"
+              onClick={refresh}
+            >
+              <RefreshCw aria-hidden="true" />
+            </button>
+            <Link to="/owner/attention" className="luna-icon-button luna-bell">
+              <Bell aria-hidden="true" />
+              <span className="sr-only">Notifications</span>{' '}
+              <AttentionBadge attention={attention} hideZero />
+            </Link>
+            <OwnerAccountMenu variant="header" />
+          </div>
+        </header>
+        <div className="owner-content" id="owner-main" tabIndex={-1}>
+          <Outlet />
+        </div>
+      </div>
       <dialog
-        ref={sheet}
-        className="owner-more-sheet"
-        aria-labelledby="owner-more-title"
+        ref={drawer}
+        id="luna-owner-drawer"
+        className="luna-drawer"
+        aria-label="Owner navigation"
         onCancel={(event) => {
           event.preventDefault();
-          closeMore();
+          closeDrawer();
         }}
         onClose={() => {
-          if (moreOpen) closeMore();
+          if (drawerOpen) closeDrawer();
+        }}
+        onClick={(event) => {
+          // A click on the dialog box itself (outside the panel) is a backdrop click.
+          if (event.target === event.currentTarget) closeDrawer();
         }}
       >
-        <div className="owner-sheet-head">
-          <h2 id="owner-more-title">More Owner pages</h2>
-          <button type="button" onClick={closeMore}>
-            Close
-          </button>
+        <div className="luna-drawer-panel">
+          <div className="luna-drawer-head">
+            <img src={lunaFullLogo} alt="LUNA" width={400} height={519} />
+            <button
+              type="button"
+              className="luna-icon-button"
+              aria-label="Close menu"
+              onClick={closeDrawer}
+            >
+              <X aria-hidden="true" />
+            </button>
+          </div>
+          <nav aria-label="Owner">
+            <ul className="luna-drawer-list">
+              {ownerDestinations.map(({ label, path }) => (
+                <li key={path}>
+                  <NavLink to={path} end={path === '/owner'} onClick={closeDrawer}>
+                    <span>{label}</span>
+                    {label === 'Attention' && (
+                      <>
+                        {' '}
+                        <AttentionBadge attention={attention} />
+                      </>
+                    )}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <div className="luna-drawer-account" role="group" aria-label="Account">
+            <OwnerAccountActions onNavigate={closeDrawer} />
+          </div>
         </div>
-        <nav aria-label="More Owner pages">
-          {primary
-            .filter(([label]) =>
-              ['Reports', 'Sales', 'Credit', 'Activity', 'Catalogue'].includes(label),
-            )
-            .map(([label, to]) => (
-              <NavLink key={to} to={to} onClick={closeMore}>
-                {label}
-              </NavLink>
-            ))}
-        </nav>
-        <Link to="/owner#system" onClick={closeMore}>
-          System status
-        </Link>
       </dialog>
     </div>
   );

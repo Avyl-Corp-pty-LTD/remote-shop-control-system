@@ -1,7 +1,7 @@
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 
 const mocks = vi.hoisted(() => ({
   access: {
@@ -12,6 +12,18 @@ const mocks = vi.hoisted(() => ({
       shopName: 'Test Shop',
     },
     capabilities: { canSync: true },
+    signOut: vi.fn(async () => {}),
+    inspectSignOutWork: vi.fn(async () => ({
+      status: 'CLEAR',
+      inspectionAvailable: true,
+      unresolvedCount: 0,
+      pendingSyncCount: 0,
+      recoveryOrAttentionCount: 0,
+    })),
+  },
+  attentionRead: { data: { totals: { actionable: 0 } }, isError: false } as {
+    data?: { totals: { actionable: number } };
+    isError: boolean;
   },
   channels: [] as Array<{
     name: string;
@@ -24,7 +36,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../../auth/useAccess', () => ({ useAccess: () => mocks.access }));
 vi.mock('./use-owner-read', () => ({
-  useOwnerRead: () => ({ data: { totals: { actionable: 0 } }, isError: false }),
+  useOwnerRead: () => mocks.attentionRead,
 }));
 vi.mock('../../data/remote/client', () => ({
   getSupabaseClient: () => ({
@@ -75,6 +87,10 @@ function renderShell(queryClient = new QueryClient()) {
 
 afterEach(() => {
   cleanup();
+  window.localStorage.clear();
+  mocks.access.signOut.mockClear();
+  mocks.access.inspectSignOutWork.mockClear();
+  mocks.attentionRead = { data: { totals: { actionable: 0 } }, isError: false };
   vi.useRealTimers();
   mocks.channels = [];
   mocks.removeChannel.mockReset();
@@ -169,5 +185,210 @@ describe('Owner session Realtime invalidation', () => {
       await vi.advanceTimersByTimeAsync(300);
     });
     expect(invalidate).toHaveBeenCalledTimes(countAfterUnmount);
+  });
+});
+
+function LocationProbe() {
+  const location = useLocation();
+  return <p data-testid="location">{`${location.pathname}${location.search}${location.hash}`}</p>;
+}
+
+function renderShellAt(path = '/owner') {
+  return render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/owner/*" element={<OwnerShell />}>
+            <Route path="*" element={<LocationProbe />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+describe('LUNA Owner shell', () => {
+  it('shows the supplied LUNA logo and keeps every Owner destination in the sidebar', () => {
+    renderShellAt();
+    const logos = screen.getAllByRole('img', { name: 'LUNA home' });
+    expect(logos.map((logo) => logo.getAttribute('src'))).toContain(
+      '/brand/luna/luna-full-logo.png',
+    );
+    const rail = screen.getAllByRole('navigation', { name: 'Owner' })[0]!;
+    expect(
+      within(rail)
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual([
+      '/owner',
+      '/owner/attention',
+      '/owner/sales',
+      '/owner/activity',
+      '/owner/cash',
+      '/owner/stock',
+      '/owner/customers',
+      '/owner/credit',
+      '/owner/reports',
+      '/owner/catalogue',
+    ]);
+    expect(within(rail).getByRole('link', { name: 'Home' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
+
+  it('expands to text-led navigation, collapses again and remembers the preference', () => {
+    const { container, unmount } = renderShellAt();
+    const shell = container.querySelector('.owner-shell')!;
+    expect(shell).toHaveAttribute('data-sidebar', 'collapsed');
+    const expand = screen.getByRole('button', { name: 'Expand navigation' });
+    expect(expand).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(expand);
+    expect(shell).toHaveAttribute('data-sidebar', 'expanded');
+    expect(screen.getByRole('button', { name: 'Collapse navigation' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    expect(window.localStorage.getItem('luna.owner.sidebar')).toBe('expanded');
+    unmount();
+
+    const again = renderShellAt('/owner/cash');
+    expect(again.container.querySelector('.owner-shell')).toHaveAttribute(
+      'data-sidebar',
+      'expanded',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse navigation' }));
+    expect(again.container.querySelector('.owner-shell')).toHaveAttribute(
+      'data-sidebar',
+      'collapsed',
+    );
+    expect(window.localStorage.getItem('luna.owner.sidebar')).toBe('collapsed');
+  });
+
+  it('opens the Account control and signs out through the shared inspection path', async () => {
+    renderShellAt();
+    const account = screen.getByRole('button', { name: 'Account' });
+    expect(account).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(account);
+    expect(account).toHaveAttribute('aria-expanded', 'true');
+    const actions = screen.getByRole('group', { name: 'Account actions' });
+    expect(within(actions).getByText('Test Shop')).toBeInTheDocument();
+    fireEvent.click(within(actions).getByRole('button', { name: 'Sign out' }));
+    expect(mocks.access.inspectSignOutWork).toHaveBeenCalledOnce();
+    await waitFor(() => expect(mocks.access.signOut).toHaveBeenCalledOnce());
+  });
+
+  it('closes the Account menu with Escape and returns focus to its trigger', () => {
+    renderShellAt();
+    const profile = screen.getByRole('button', { name: 'Profile' });
+    fireEvent.click(profile);
+    expect(screen.getByRole('group', { name: 'Profile actions' })).toBeVisible();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(profile).toHaveAttribute('aria-expanded', 'false');
+    expect(profile).toHaveFocus();
+  });
+
+  it('searches Owner pages and Home sections and navigates to the chosen result', () => {
+    renderShellAt();
+    const search = screen.getByRole('combobox', {
+      name: 'Search shop pages and dashboard sections',
+    });
+    fireEvent.change(search, { target: { value: 'low stock' } });
+    const options = screen.getAllByRole('option');
+    expect(options.map((option) => option.textContent)).toEqual([
+      'StockPage',
+      'Stock summaryHome section',
+    ]);
+    fireEvent.keyDown(search, { key: 'ArrowDown' });
+    expect(search).toHaveAttribute('aria-activedescendant', options[1]!.id);
+    fireEvent.keyDown(search, { key: 'Enter' });
+    expect(screen.getByTestId('location')).toHaveTextContent('/owner#owner-stock');
+
+    fireEvent.change(search, { target: { value: 'customer phone number' } });
+    expect(screen.queryAllByRole('option')).toHaveLength(0);
+    expect(screen.getByText(/not individual records/u)).toBeInTheDocument();
+  });
+
+  it('shows the canonical Attention count on the notifications control, never a false zero', () => {
+    mocks.attentionRead = { data: { totals: { actionable: 2 } }, isError: false };
+    const view = renderShellAt();
+    const bell = screen.getByRole('link', { name: /Notifications/u });
+    expect(bell).toHaveAttribute('href', '/owner/attention');
+    expect(bell).toHaveAccessibleName('Notifications 2 attention items');
+    view.unmount();
+
+    mocks.attentionRead = { isError: true };
+    renderShellAt();
+    const failed = screen.getByRole('link', { name: /Notifications/u });
+    expect(failed).toHaveAccessibleName('Notifications Attention count unavailable');
+    expect(failed).not.toHaveTextContent('0');
+  });
+});
+
+describe('LUNA Account pill retraction', () => {
+  it('retracts while a panel occupies the pill strip and restores when it leaves', async () => {
+    const observers: Array<{
+      callback: IntersectionObserverCallback;
+      options: IntersectionObserverInit | undefined;
+      targets: Element[];
+    }> = [];
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        targets: Element[] = [];
+        constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+          observers.push({ callback, options, targets: this.targets });
+        }
+        observe(target: Element) {
+          this.targets.push(target);
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const rect = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        if (this.classList.contains('luna-side'))
+          return DOMRect.fromRect({ x: 0, y: 0, width: 160, height: 1080 });
+        if (this.classList.contains('luna-account-pill'))
+          return DOMRect.fromRect({ x: 14, y: 1000, width: 196, height: 56 });
+        return DOMRect.fromRect({ x: 0, y: 0, width: 0, height: 0 });
+      });
+    try {
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <MemoryRouter initialEntries={['/owner']}>
+            <Routes>
+              <Route path="/owner" element={<OwnerShell />}>
+                <Route index element={<section className="luna-panel">Cash</section>} />
+              </Route>
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+      await waitFor(() => expect(observers.at(-1)?.targets.length).toBeGreaterThan(0));
+      const observer = observers.at(-1)!;
+      // The root is the strip right of the 160px column up to the expanded pill edge.
+      expect(observer.options?.rootMargin).toMatch(/^-992px -?\d+px -?\d+px -160px$/u);
+      const pill = screen.getByRole('button', { name: 'Account' });
+      const side = pill.closest('.luna-account-side')!;
+      const panel = observer.targets[0]!;
+      const entry = (isIntersecting: boolean) =>
+        ({
+          target: panel,
+          isIntersecting,
+          intersectionRect: DOMRect.fromRect({ width: isIntersecting ? 40 : 0, height: 20 }),
+        }) as unknown as IntersectionObserverEntry;
+      act(() => observer.callback([entry(true)], {} as IntersectionObserver));
+      expect(side).toHaveAttribute('data-retracted', 'true');
+      expect(pill).toBeVisible();
+      expect(pill).toHaveAccessibleName('Account');
+      act(() => observer.callback([entry(false)], {} as IntersectionObserver));
+      expect(side).not.toHaveAttribute('data-retracted');
+    } finally {
+      rect.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 });

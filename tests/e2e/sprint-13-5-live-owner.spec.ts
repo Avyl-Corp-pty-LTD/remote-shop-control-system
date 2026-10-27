@@ -319,7 +319,7 @@ test('Owner reporting, Activity detail and Attention use live disposable canonic
   await page.getByLabel('Email').fill(owner.email);
   await page.getByLabel('Password').fill(owner.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { name: 'Shop overview' })).toBeVisible({
+  await expect(page.getByRole('heading', { name: 'Shop Overview Dashboard' })).toBeVisible({
     timeout: 60_000,
   });
   const reportResponses = Promise.all([

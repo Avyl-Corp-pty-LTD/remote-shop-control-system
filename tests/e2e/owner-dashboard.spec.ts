@@ -319,7 +319,7 @@ test('Owner dashboard uses responsive navigation and keeps direct Sales windows 
   await bootSignedIn(page, 'owner');
   await stubRpc(page, handlers, calls);
   await navigateInApp(page, '/owner');
-  await expect(page.getByRole('heading', { name: 'Shop overview' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Shop Overview Dashboard' })).toBeVisible();
   await expect(page.getByText('No current business session').first()).toBeVisible();
   const homeHeadings = await page.locator('.owner-page h2').allTextContents();
   for (const heading of [
@@ -351,29 +351,29 @@ test('Owner dashboard uses responsive navigation and keeps direct Sales windows 
   if (!testInfo.project.name.startsWith('tablet-') && width !== 1280)
     await page.setViewportSize({ width, height: 850 });
   if (width < 900) {
-    const more = page
-      .getByRole('navigation', { name: 'Owner' })
-      .last()
-      .getByRole('button', { name: 'More' });
-    await expect(more).toBeVisible();
-    await more.click();
-    await expect(page.getByRole('dialog', { name: 'More Owner pages' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Catalogue' }).last()).toBeVisible();
+    const menu = page.getByRole('button', { name: 'Menu' });
+    await expect(menu).toBeVisible();
+    await expect(page.locator('.owner-rail')).toBeHidden();
+    await menu.click();
+    const drawer = page.getByRole('dialog', { name: 'Owner navigation' });
+    await expect(drawer).toBeVisible();
+    await expect(drawer.getByRole('link', { name: 'Catalogue' })).toBeVisible();
+    await expect(drawer.getByRole('button', { name: 'Sign out' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).not.toBeVisible();
-    await expect(more).toBeFocused();
+    await expect(menu).toBeFocused();
     await navigateInApp(page, '/owner/sales');
-    await more.click();
-    const moreTrigger = page.locator('.owner-bottom-nav button');
-    expect(await moreTrigger.getAttribute('aria-current')).toBeNull();
-    await expect(page.getByRole('dialog').getByRole('link', { name: 'Sales' })).toHaveAttribute(
+    await menu.click();
+    await expect(drawer.getByRole('link', { name: 'Sales' })).toHaveAttribute(
       'aria-current',
       'page',
     );
-    await page.keyboard.press('Escape');
+    await drawer.getByRole('link', { name: 'Credit' }).click();
+    await expect(page.getByRole('dialog')).not.toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Credit', exact: true })).toBeVisible();
   } else {
     await expect(page.locator('.owner-rail')).toBeVisible();
-    await expect(page.locator('.owner-bottom-nav')).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Menu' })).toBeHidden();
     await expect(
       page
         .getByRole('navigation', { name: 'Owner' })
@@ -411,7 +411,7 @@ test('Owner dashboard uses responsive navigation and keeps direct Sales windows 
   }
   if (width === 320) {
     for (const [path, heading] of [
-      ['/owner', 'Shop overview'],
+      ['/owner', 'Shop Overview Dashboard'],
       ['/owner/attention', 'Attention'],
       ['/owner/cash', 'Cash'],
       ['/owner/stock', 'Stock'],
@@ -631,7 +631,7 @@ test('Attention nav badge reports unavailable instead of zero when its canonical
   await stubOwnerRpc(page, ownerReads(), [], { owner_attention_page: 500 });
   await navigateInApp(page, '/owner');
   const nav = page.locator(
-    `${testInfo.project.name === 'android-chrome' ? '.owner-bottom-nav' : '.owner-rail'} a[href="/owner/attention"]`,
+    `${testInfo.project.name === 'android-chrome' ? '.luna-header' : '.owner-rail'} a[href="/owner/attention"]`,
   );
   const badge = nav.locator('.owner-nav-badge');
   await expect(badge.locator('[aria-hidden="true"]')).toHaveText('?');
@@ -679,7 +679,7 @@ test('Attention badge becomes unavailable after a failed refetch while cached pr
     });
   });
   await navigateInApp(page, '/owner');
-  const selector = testInfo.project.name === 'android-chrome' ? '.owner-bottom-nav' : '.owner-rail';
+  const selector = testInfo.project.name === 'android-chrome' ? '.luna-header' : '.owner-rail';
   const nav = page.locator(`${selector} a[href="/owner/attention"]`);
   await expect(nav.locator('.owner-nav-badge [aria-hidden="true"]')).toHaveText('3');
   await expect(page.getByText('Stock is low').first()).toBeVisible();
@@ -707,9 +707,9 @@ test('phone Attention badge shows the canonical count with an accessible singula
   await bootSignedIn(page, 'owner');
   await stubOwnerRpc(page, handlers, []);
   await navigateInApp(page, '/owner');
-  const nav = page.locator('.owner-bottom-nav a[href="/owner/attention"]');
+  const nav = page.locator('.luna-header a[href="/owner/attention"]');
   await expect(nav.locator('.owner-nav-badge [aria-hidden="true"]')).toHaveText('1');
-  await expect(nav).toHaveAccessibleName(/Attention 1 attention item/);
+  await expect(nav).toHaveAccessibleName(/Notifications 1 attention item$/);
   const viewport = page.viewportSize();
   expect(viewport).not.toBeNull();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
@@ -751,8 +751,9 @@ test('Home labels Today Sales separately from Last 7 trading sessions', async ({
   await bootSignedIn(page, 'owner');
   await stubOwnerRpc(page, handlers, []);
   await navigateInApp(page, '/owner');
-  const salesHeading = page.getByRole('heading', { name: 'Sales — Today' });
+  const salesHeading = page.getByRole('heading', { name: 'Sales Data', exact: true });
   const sales = page.locator('.owner-card').filter({ has: salesHeading });
+  await expect(sales.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
   await expect(sales).toContainText('Gross sales: R12.34');
   await expect(sales).toContainText('Transactions: 2');
   await expect(sales).toContainText('Recent trading context — Last 7 trading sessions');
@@ -1731,7 +1732,8 @@ test('Credit displays only bounded allowed summary fields and rejects hidden ide
   await expect(page.getByText('Eligible')).toBeVisible();
   const creditAxe = await new AxeBuilder({ page }).analyze();
   expect(creditAxe.violations, JSON.stringify(creditAxe.violations)).toEqual([]);
-  await expect(page.getByRole('link', { name: /customer/i })).toHaveCount(0);
+  // The Owner navigation's Customers page link is not a Credit customer link.
+  await expect(page.locator('.owner-page').getByRole('link', { name: /customer/i })).toHaveCount(0);
   for (const forbidden of [
     '+27820000000',
     '9001015800088',
@@ -1834,7 +1836,7 @@ test('Credit strict contract rejection does not expose forbidden identity fields
   await expect(page.locator('.owner-page')).not.toContainText('PREDICTIVE_SCORE_SENTINEL');
 });
 
-test('768px tablet keeps bottom navigation and inline Attention disclosure without overflow', async ({
+test('768px tablet uses the drawer navigation and inline Attention disclosure without overflow', async ({
   page,
 }, testInfo) => {
   test.skip(
@@ -1857,9 +1859,9 @@ test('768px tablet keeps bottom navigation and inline Attention disclosure witho
   await bootSignedIn(page, 'owner');
   await stubRpc(page, handlers, []);
   await navigateInApp(page, '/owner');
-  await expect(page.locator('.owner-bottom-nav')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Menu' })).toBeVisible();
   await expect(page.locator('.owner-rail')).toBeHidden();
-  await expect(page.getByRole('heading', { name: 'Shop overview' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Shop Overview Dashboard' })).toBeVisible();
   await navigateInApp(page, '/owner/attention');
   await expect(page.locator('.owner-attention-inline')).toBeVisible();
   await expect(page.locator('.owner-attention-workspace')).toBeHidden();
@@ -1897,14 +1899,14 @@ test('Owner pages reflow at effective 200% zoom width without clipping primary c
   await stubRpc(page, handlers, []);
   await page.setViewportSize({ width: 640, height: 900 }); // Effective-width / 200% reflow simulation.
   for (const [path, title] of [
-    ['/owner', 'Shop overview'],
+    ['/owner', 'Shop Overview Dashboard'],
     ['/owner/attention', 'Attention'],
     ['/owner/cash', 'Cash'],
     ['/owner/credit', 'Credit'],
   ] as const) {
     await navigateInApp(page, path);
     await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'More' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Menu' })).toBeVisible();
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
@@ -2173,7 +2175,7 @@ test('real local Supabase Owner Home smoke uses real authentication, membership,
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { name: 'Shop overview' })).toBeVisible({
+  await expect(page.getByRole('heading', { name: 'Shop Overview Dashboard' })).toBeVisible({
     timeout: 60_000,
   });
   const response = await homeResponse;

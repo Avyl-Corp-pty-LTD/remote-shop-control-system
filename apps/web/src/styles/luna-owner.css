@@ -1,0 +1,1134 @@
+/* LUNA Owner shell and Owner Home (reference: docs/design/luna/Luna owner dashboard UI.jpg). */
+
+.owner-shell {
+  --luna-ink: #121212;
+  --luna-muted: #55555c;
+  --luna-surface: #e5e5e7;
+  --luna-panel: rgb(229 229 231 / 82%);
+  --luna-title: #66666b;
+  --luna-purple: #7b3f98;
+  --luna-bell: #c9561a;
+  --luna-focus: #3451c7;
+  --luna-display:
+    Futura, 'Futura PT', 'Century Gothic', 'Avenir Next', Avenir, 'Trebuchet MS', ui-sans-serif,
+    system-ui, sans-serif;
+  --luna-ribbon-bar: linear-gradient(
+    180deg,
+    #23c3c0,
+    #2f5bd3 30%,
+    #f07c2b 55%,
+    #d72f7f 80%,
+    #f4c21b
+  );
+  --luna-side-col: 6.75rem;
+  --luna-rail-w: 5.25rem;
+  --luna-rail-open: 13rem;
+  --luna-item-h: clamp(2.3rem, 5.4vh, 3.6rem);
+  --luna-toggle-h: clamp(2rem, 3.8vh, 2.6rem);
+  --luna-gutter: clamp(0.85rem, 1.6vw, 1.75rem);
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: #fff;
+  color: var(--luna-ink);
+}
+.app-shell:has(.owner-shell) {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+body:has(.owner-shell) {
+  background: #fff;
+}
+.owner-shell :is(a, button, input, summary, select, textarea):focus-visible {
+  outline: 3px solid var(--luna-focus);
+  outline-offset: 2px;
+}
+.owner-shell [tabindex='-1']:focus {
+  outline: none;
+}
+
+/* Supplied LUNA background artwork (1364×768), covering the viewport behind every panel. */
+.luna-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: #f0efed url('/brand/luna/luna-background.webp') center / cover no-repeat;
+  pointer-events: none;
+}
+/* Other Owner pages keep their own white-card design; a lighter wash keeps their text readable. */
+.owner-shell[data-route='page'] .luna-backdrop {
+  opacity: 0.5;
+}
+
+.luna-skip-link {
+  position: absolute;
+  top: -5rem;
+  left: 1rem;
+  z-index: 50;
+  padding: 0.65rem 1rem;
+  border-radius: 0.6rem;
+  background: var(--luna-ink);
+  color: #fff;
+  font-weight: 650;
+}
+.luna-skip-link:focus {
+  top: 1rem;
+}
+
+/* Fixed left column: logo, rail and Account. Hidden below 900px (drawer instead). */
+.luna-side {
+  display: none;
+}
+.luna-main {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+.luna-brand {
+  display: block;
+  flex: none;
+  align-self: center;
+  border-radius: 0.75rem;
+  line-height: 0;
+}
+.luna-brand img {
+  display: block;
+  width: auto;
+  /* Width-led sizing keeps the official 400:519 artwork undistorted at every size. */
+  width: min(calc(var(--luna-side-col) - 1rem), 12.75vh, 8.5rem);
+  height: auto;
+}
+.luna-rail {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  width: var(--luna-rail-w);
+  padding: 0.5rem 0;
+  border-radius: 0 1.75rem 1.75rem 0;
+  background: var(--luna-surface);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 8%);
+  transition:
+    width 220ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    box-shadow 220ms ease;
+}
+.luna-rail-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.luna-rail-link,
+.luna-rail-toggle {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: var(--luna-item-h);
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--luna-ink);
+  text-decoration: none;
+  cursor: pointer;
+}
+.luna-rail-link::before,
+.luna-rail-toggle::before {
+  position: absolute;
+  inset: 8% 14%;
+  border-radius: 1rem;
+  content: '';
+  transition: background-color 150ms ease;
+}
+.luna-rail-link:hover::before,
+.luna-rail-toggle:hover::before {
+  background: rgb(0 0 0 / 6%);
+}
+.luna-rail-link[aria-current='page']::before {
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 12%);
+}
+.luna-rail-link[aria-current='page']::after {
+  position: absolute;
+  top: 22%;
+  bottom: 22%;
+  left: 0;
+  width: 0.3rem;
+  border-radius: 0 0.3rem 0.3rem 0;
+  background: var(--luna-ribbon-bar);
+  content: '';
+}
+.luna-rail-link > *,
+.luna-rail-toggle > * {
+  position: relative;
+}
+.luna-nav-icon,
+.luna-rail-toggle svg {
+  flex: none;
+  width: clamp(1.4rem, 3.5vh, 2.3rem);
+  height: clamp(1.4rem, 3.5vh, 2.3rem);
+  stroke-width: 1.75;
+}
+.luna-rail-toggle {
+  flex: none;
+  height: var(--luna-toggle-h);
+  color: var(--luna-muted);
+}
+.luna-rail-toggle svg {
+  width: clamp(1.15rem, 2.6vh, 1.6rem);
+  height: clamp(1.15rem, 2.6vh, 1.6rem);
+}
+
+/* Collapsed: icons only; the label becomes a tooltip on hover and keyboard focus. */
+.owner-shell[data-sidebar='collapsed'] .luna-rail .luna-nav-label {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 0.5rem);
+  z-index: 5;
+  padding: 0.4rem 0.65rem;
+  border-radius: 0.5rem;
+  background: var(--luna-ink);
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 650;
+  white-space: nowrap;
+  opacity: 0;
+  clip-path: inset(50%);
+  pointer-events: none;
+  translate: 0 -50%;
+  transition: opacity 120ms ease;
+}
+.owner-shell[data-sidebar='collapsed']
+  .luna-rail
+  :is(a, button):is(:hover, :focus-visible)
+  .luna-nav-label {
+  opacity: 1;
+  clip-path: none;
+}
+.owner-shell[data-sidebar='collapsed'] .luna-rail .owner-nav-badge {
+  position: absolute;
+  top: 10%;
+  right: 14%;
+  margin: 0;
+}
+
+/* Expanded: text-led navigation; route icons are removed. */
+.owner-shell[data-sidebar='expanded'] .luna-rail {
+  width: var(--luna-rail-open);
+  box-shadow: 0 12px 32px -16px rgb(0 0 0 / 28%);
+}
+.owner-shell[data-sidebar='expanded'] .luna-nav-icon {
+  display: none;
+}
+.owner-shell[data-sidebar='expanded'] .luna-rail-link,
+.owner-shell[data-sidebar='expanded'] .luna-rail-toggle {
+  justify-content: flex-start;
+  gap: 0.5rem;
+  overflow: hidden;
+  padding-inline: 1.6rem 1rem;
+  white-space: nowrap;
+}
+.owner-shell[data-sidebar='expanded'] .luna-rail-link {
+  font-family: var(--luna-display);
+  font-size: clamp(1rem, 2.2vh, 1.2rem);
+  letter-spacing: 0.02em;
+}
+.owner-shell[data-sidebar='expanded'] .luna-rail-link::before,
+.owner-shell[data-sidebar='expanded'] .luna-rail-toggle::before {
+  inset: 8% 0.6rem;
+}
+.owner-shell[data-sidebar='expanded'] .luna-rail-link[aria-current='page'] {
+  font-weight: 700;
+}
+.owner-shell[data-sidebar='expanded'] .luna-rail-toggle {
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.owner-shell .owner-nav-badge {
+  border-color: transparent;
+  background: var(--luna-ink);
+  color: #fff;
+}
+.owner-shell .owner-nav-badge-unknown {
+  border-color: #9a6a00;
+  background: #fff4d6;
+  color: #5c3d00;
+}
+.luna-badge-quiet {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Account: a pill on tall screens; label retracts to an icon when space is short. */
+.luna-account {
+  position: relative;
+  flex: none;
+}
+.luna-account-side {
+  margin-top: auto;
+  padding-left: 0.85rem;
+}
+.luna-account-pill {
+  --luna-account-w: 12.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  width: var(--luna-account-w);
+  min-height: 3.5rem;
+  overflow: hidden;
+  padding: 0.3rem 1.4rem 0.3rem 0.3rem;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 10%);
+  transition:
+    width 200ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    padding 200ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  border: 0;
+  border-radius: 999px;
+  background: var(--luna-surface);
+  color: var(--luna-ink);
+  font-family: var(--luna-display);
+  font-size: 1.3rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.luna-account-pill:hover {
+  background: #dcdcdf;
+}
+/* Content would sit under the wide pill: keep the icon, retract the label. */
+.luna-account-side[data-retracted='true'] .luna-account-pill {
+  width: 3.5rem;
+  padding: 0.3rem;
+}
+.luna-account-side[data-retracted='true'] .luna-account-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.luna-account-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.9rem;
+  height: 2.9rem;
+  border-radius: 50%;
+  background: #d8e8fb;
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 3.5px #6aa4ea;
+  color: #2f74c9;
+}
+.luna-account-avatar svg {
+  width: 2.1rem;
+  height: 2.1rem;
+  stroke-width: 1.6;
+}
+.luna-account-menu {
+  position: absolute;
+  z-index: 10;
+  display: grid;
+  gap: 0.15rem;
+  width: 15.5rem;
+  padding: 0.45rem;
+  border: 1px solid #e2e2e2;
+  border-radius: 1rem;
+  background: #fff;
+  box-shadow: 0 18px 40px -18px rgb(0 0 0 / 35%);
+}
+.luna-account-menu[hidden] {
+  display: none;
+}
+.luna-account-side .luna-account-menu {
+  bottom: calc(100% + 0.6rem);
+  left: 0.85rem;
+}
+.luna-account-header .luna-account-menu {
+  top: calc(100% + 0.6rem);
+  right: 0;
+}
+.luna-account-identity {
+  display: grid;
+  gap: 0.1rem;
+  margin: 0 0 0.3rem;
+  padding: 0.5rem 0.75rem 0.65rem;
+  border-bottom: 1px solid #ececec;
+  overflow-wrap: anywhere;
+}
+.luna-account-identity span {
+  color: var(--luna-muted);
+  font-size: 0.85rem;
+}
+.luna-account-action {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 0;
+  border-radius: 0.65rem;
+  background: transparent;
+  color: var(--luna-ink);
+  font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.luna-account-action:hover {
+  background: #f1f1f3;
+}
+.luna-account-action:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+.luna-account-action svg {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+@media (min-width: 900px) {
+  .owner-shell[data-sidebar='expanded'] {
+    --luna-side-col: 14rem;
+  }
+  .luna-side {
+    position: fixed;
+    inset-block: 0;
+    left: 0;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: clamp(0.5rem, 1.6vh, 1.1rem);
+    width: var(--luna-side-col);
+    padding-block: clamp(0.75rem, 3vh, 2.25rem) clamp(0.75rem, 2.5vh, 1.5rem);
+    container: luna-side / size;
+  }
+  .luna-main {
+    margin-left: var(--luna-side-col);
+  }
+}
+@media (min-width: 1280px) {
+  .owner-shell {
+    --luna-side-col: 10rem;
+    --luna-rail-w: 7.5rem;
+  }
+  .owner-shell[data-sidebar='expanded'] {
+    --luna-side-col: 14rem;
+  }
+}
+@container luna-side (max-height: 46rem) {
+  .luna-brand img {
+    width: min(calc(var(--luna-side-col) - 1rem), 11.05vh, 8.5rem);
+  }
+}
+/* Short windows: the compact icon sits centred under the rail. */
+@container luna-side (max-height: 42rem) {
+  .luna-account-side {
+    padding-left: max(0.4rem, calc((var(--luna-rail-w) - 3.5rem) / 2));
+  }
+  .luna-account-pill {
+    width: 3.5rem;
+    padding: 0.3rem;
+  }
+  .luna-account-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+/* Very short windows: the route list scrolls inside the rail instead of colliding with Account. */
+@container luna-side (max-height: 39.5rem) {
+  .luna-rail-list {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+/* Header: search centred, notifications and profile on the right. */
+.luna-header {
+  position: relative;
+  z-index: 4;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(14rem, 19rem) minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem;
+  padding: clamp(0.6rem, 2vh, 1.3rem) var(--luna-gutter) 0.15rem;
+}
+.luna-header .luna-menu-button,
+.luna-header .luna-header-brand {
+  display: none;
+}
+.luna-header-search {
+  grid-column: 2;
+}
+.luna-header-actions {
+  display: flex;
+  grid-column: 3;
+  align-items: center;
+  justify-self: end;
+  gap: 0.75rem;
+}
+.luna-icon-button {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 3.1rem;
+  height: 3.1rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.95rem;
+  background: var(--luna-surface);
+  color: var(--luna-ink);
+  text-decoration: none;
+  cursor: pointer;
+}
+.luna-icon-button:hover {
+  background: #e3e3e3;
+}
+.luna-icon-button svg {
+  width: 1.6rem;
+  height: 1.6rem;
+}
+.luna-refresh svg {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+.luna-bell {
+  color: var(--luna-bell);
+}
+.luna-profile svg {
+  fill: currentColor;
+}
+.luna-bell .owner-nav-badge {
+  position: absolute;
+  top: 0.3rem;
+  right: 0.3rem;
+  margin: 0;
+}
+
+.luna-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.luna-search-icon {
+  position: absolute;
+  left: 0.9rem;
+  width: 1.4rem;
+  height: 1.4rem;
+  color: var(--luna-ink);
+  pointer-events: none;
+}
+.luna-search input {
+  width: 100%;
+  min-height: 2.8rem;
+  padding: 0.45rem 1rem 0.45rem 2.85rem;
+  border: 1.5px solid var(--luna-ink);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--luna-ink);
+  font-family: var(--luna-display);
+  font-size: 1rem;
+  letter-spacing: 0.07em;
+  appearance: none;
+}
+.luna-search input::placeholder {
+  color: #66666b;
+}
+.luna-search-popover {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  left: 0;
+  z-index: 20;
+  min-width: 16rem;
+  padding: 0.4rem;
+  border: 1px solid #e2e2e2;
+  border-radius: 1rem;
+  background: #fff;
+  box-shadow: 0 18px 40px -18px rgb(0 0 0 / 35%);
+}
+.luna-search-popover[hidden] {
+  display: none;
+}
+.luna-search-popover ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.luna-search-popover li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 0.65rem;
+  cursor: pointer;
+}
+.luna-search-popover li[aria-selected='true'] {
+  background: #efeff3;
+  box-shadow: inset 3px 0 0 var(--luna-purple);
+}
+.luna-search-popover small {
+  flex: none;
+  color: var(--luna-muted);
+  font-size: 0.78rem;
+}
+.luna-search-count {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.luna-search-empty {
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  color: var(--luna-muted);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.owner-shell .owner-content {
+  width: 100%;
+  max-width: 96rem;
+  margin: 0;
+  padding: 0 var(--luna-gutter) clamp(1.25rem, 3.5vh, 2.5rem);
+}
+.owner-shell[data-route='home'] .owner-content {
+  max-width: none;
+}
+.owner-shell .owner-page > h1 {
+  color: var(--luna-ink);
+  font-family: var(--luna-display);
+}
+
+/* Owner Home: asymmetric first viewport, then supporting sections. */
+.owner-shell .luna-home {
+  container: luna-home / inline-size;
+  gap: clamp(0.75rem, 1.8vh, 1.2rem);
+}
+.owner-shell .luna-home-title {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  line-height: 1;
+}
+.luna-home-kicker {
+  font-size: clamp(1.15rem, 1.95vw, 2.15rem);
+  font-weight: 400;
+  letter-spacing: 0.01em;
+}
+.luna-home-heading {
+  margin-top: 0.08em;
+  font-size: clamp(1.75rem, 3.24vw, 3.42rem);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.owner-shell .luna-home-grid,
+.luna-home-more {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(0.7rem, 1.25vw, 1.4rem);
+}
+.luna-home-column {
+  display: grid;
+  align-content: start;
+  gap: clamp(0.7rem, 1.1vw, 1.05rem);
+  min-width: 0;
+}
+.luna-home-pair {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(0.7rem, 1.1vw, 1.05rem);
+}
+@container luna-home (min-width: 34rem) {
+  .luna-home-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container luna-home (min-width: 54rem) {
+  .owner-shell .luna-home-grid {
+    grid-template-columns: minmax(0, 1.36fr) minmax(0, 1fr);
+  }
+  .luna-home-more {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .luna-decisions,
+  .luna-home-more > #owner-activity {
+    grid-column: 1 / -1;
+  }
+}
+
+.owner-shell .luna-panel {
+  position: relative;
+  padding: clamp(0.85rem, 1.3vw, 1.45rem);
+  border: 0;
+  border-radius: clamp(1.15rem, 1.8vw, 2rem);
+  background: var(--luna-panel);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 4%),
+    0 14px 34px -22px rgb(0 0 0 / 22%);
+  scroll-margin-top: 1rem;
+}
+.owner-shell .luna-panel h2 {
+  margin: 0;
+  color: var(--luna-title);
+  font-family: var(--luna-display);
+  font-size: clamp(1.02rem, 1.3vw, 1.42rem);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+.owner-shell .luna-panel h2 a {
+  color: var(--luna-purple);
+  text-decoration-thickness: 0.08em;
+  text-underline-offset: 0.14em;
+}
+.owner-shell .luna-panel .owner-card-heading {
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin-bottom: 0.4rem;
+}
+.owner-shell .luna-panel .owner-card-heading > a {
+  color: var(--luna-purple);
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+.owner-shell .luna-panel h3 {
+  margin: 0.75rem 0 0.25rem;
+  color: var(--luna-muted);
+  font-size: 0.74rem;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.owner-shell .luna-panel {
+  font-size: 0.9rem;
+}
+/* break-word (not anywhere) wraps by words and only splits a single unbreakable token. */
+.owner-shell .luna-panel p {
+  margin: 0.25rem 0;
+  line-height: 1.4;
+  overflow-wrap: break-word;
+}
+.owner-shell .luna-panel .owner-chip {
+  border-color: #9a9aa0;
+  background: rgb(255 255 255 / 55%);
+}
+.owner-shell .luna-panel .owner-skeleton {
+  background: rgb(255 255 255 / 60%);
+}
+
+.luna-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+}
+.owner-shell .luna-shop-name {
+  margin: 0;
+  padding: 0.25rem 0.8rem;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 72%);
+  font-family: var(--luna-display);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.luna-overview {
+  container: luna-overview / inline-size;
+}
+.luna-overview-body {
+  display: grid;
+  gap: 0.85rem;
+  margin-top: 0.6rem;
+}
+.luna-session {
+  min-width: 0;
+}
+.owner-shell .luna-session-label {
+  margin: 0;
+  color: var(--luna-muted);
+  font-size: 0.74rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.owner-shell .luna-session-state {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin: 0.2rem 0 0.25rem;
+  font-family: var(--luna-display);
+  font-size: clamp(1.2rem, 1.8vw, 1.8rem);
+  font-weight: 700;
+  line-height: 1.1;
+}
+.luna-nowrap {
+  white-space: nowrap;
+}
+.luna-status-dot {
+  flex: none;
+  width: 0.55em;
+  height: 0.55em;
+  border: 0.12em solid #8a8a90;
+  border-radius: 50%;
+  background: transparent;
+}
+.luna-session[data-state='active'] .luna-status-dot {
+  border-color: #17803d;
+  background: #1f9d55;
+}
+.luna-session[data-state='open'] .luna-status-dot {
+  border-color: #2456b3;
+  background: #2f6fd6;
+}
+.luna-session[data-state='closing'] .luna-status-dot {
+  border-color: #a85a0f;
+  background: #e08a2b;
+}
+.luna-session[data-state='closed'] .luna-status-dot,
+.luna-session[data-state='none'] .luna-status-dot {
+  border-color: #5f5f66;
+  background: #8a8a90;
+}
+.luna-facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.55rem;
+  margin: 0;
+}
+.luna-facts > div {
+  padding: 0.55rem 0.8rem;
+  border-radius: 0.95rem;
+  background: rgb(255 255 255 / 62%);
+}
+.luna-facts dt {
+  color: var(--luna-muted);
+  font-size: 0.7rem;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.luna-facts dd {
+  margin: 0.15rem 0 0;
+  font-size: 0.92rem;
+  font-weight: 650;
+  overflow-wrap: break-word;
+}
+/* Shop pulse: facts beside the session on wide panels, a tidy grid otherwise. */
+@container luna-overview (min-width: 18rem) {
+  .luna-overview .luna-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container luna-overview (min-width: 34rem) and (max-width: 47.99rem) {
+  .luna-overview .luna-facts {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@container luna-home (min-width: 84rem) {
+  .luna-home-more {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .luna-home-more > #owner-activity {
+    grid-column: auto;
+  }
+}
+@container luna-overview (min-width: 48rem) {
+  .luna-overview-body {
+    grid-template-columns: max-content minmax(16rem, 1fr);
+    align-items: center;
+    gap: 1.25rem;
+  }
+}
+.luna-stat-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 1.25rem;
+}
+.owner-shell .luna-metric {
+  font-size: clamp(1.05rem, 1.35vw, 1.3rem);
+  font-weight: 700;
+}
+.luna-trend {
+  margin: 0.4rem 0 0.35rem;
+}
+.luna-trend-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  height: clamp(3rem, 7vh, 4.5rem);
+  padding: 0.35rem 0.25rem 0;
+  border-bottom: 2px solid rgb(0 0 0 / 14%);
+}
+.luna-trend-bar {
+  flex: 1 1 0;
+  min-width: 0.5rem;
+  max-width: 3rem;
+  height: 4%;
+  border-radius: 0.5rem 0.5rem 0.15rem 0.15rem;
+  background: linear-gradient(180deg, #2f5bd3, #23c3c0);
+}
+.luna-trend-live {
+  background: rgb(255 255 255 / 60%);
+  box-shadow: inset 0 0 0 2px #2f5bd3;
+}
+.luna-trend-unknown {
+  height: 100%;
+  background: repeating-linear-gradient(135deg, #c9c9ce 0 4px, transparent 4px 9px);
+}
+.luna-trend figcaption {
+  margin-top: 0.3rem;
+  color: var(--luna-muted);
+  font-size: 0.76rem;
+  line-height: 1.35;
+}
+
+/* Below 900px: compact header, left drawer, stacked panels. */
+.luna-drawer {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.luna-drawer::backdrop {
+  background: rgb(18 18 18 / 45%);
+}
+.luna-drawer-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  width: min(20rem, 86vw);
+  height: 100%;
+  overflow-y: auto;
+  padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom));
+  border-radius: 0 1.5rem 1.5rem 0;
+  background: #fff;
+  box-shadow: 12px 0 40px -20px rgb(0 0 0 / 45%);
+  animation: luna-drawer-in 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+@keyframes luna-drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+.luna-drawer-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.luna-drawer-head img {
+  width: auto;
+  height: 4.5rem;
+}
+.luna-drawer-list {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0;
+  padding: 0.5rem;
+  border-radius: 1.25rem;
+  background: var(--luna-surface);
+  list-style: none;
+}
+.luna-drawer-list a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 3rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: 0.85rem;
+  color: var(--luna-ink);
+  font-family: var(--luna-display);
+  font-size: 1.1rem;
+  text-decoration: none;
+}
+.luna-drawer-list a[aria-current='page'] {
+  background: #fff;
+  font-weight: 700;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 12%);
+}
+.luna-drawer-list a[aria-current='page']::before {
+  position: absolute;
+  top: 22%;
+  bottom: 22%;
+  left: 0;
+  width: 0.3rem;
+  border-radius: 0 0.3rem 0.3rem 0;
+  background: var(--luna-ribbon-bar);
+  content: '';
+}
+.luna-drawer-account {
+  display: grid;
+  gap: 0.2rem;
+  margin-top: auto;
+}
+
+@media (max-width: 899.98px) {
+  .luna-header {
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'menu brand . actions'
+      'search search search search';
+    gap: 0.65rem 0.5rem;
+    padding: 0.75rem 1rem 0.5rem;
+  }
+  .luna-header .luna-menu-button {
+    display: inline-grid;
+    grid-area: menu;
+  }
+  .luna-header .luna-header-brand {
+    display: block;
+    grid-area: brand;
+    border-radius: 0.5rem;
+    line-height: 0;
+  }
+  .luna-header-brand img {
+    width: auto;
+    height: 2.6rem;
+  }
+  .luna-header-search {
+    grid-area: search;
+  }
+  .luna-header-actions {
+    grid-area: actions;
+    gap: 0.4rem;
+  }
+  .luna-icon-button {
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 0.85rem;
+  }
+  .luna-icon-button svg,
+  .luna-refresh svg {
+    width: 1.35rem;
+    height: 1.35rem;
+  }
+  .luna-bell .owner-nav-badge {
+    top: -0.2rem;
+    right: -0.2rem;
+  }
+  .luna-search input {
+    min-height: 2.75rem;
+    font-size: 1rem;
+    letter-spacing: 0.04em;
+  }
+  .owner-shell .owner-content {
+    padding-inline: 1rem;
+  }
+  .luna-backdrop {
+    background-position: 30% center;
+  }
+}
+@media (min-width: 600px) and (max-width: 899.98px) {
+  .luna-header {
+    grid-template-areas: 'menu brand search actions';
+  }
+}
+
+/*
+ * Attention rows and refund tiles. The global .owner-attention grid splits each row into three
+ * columns from a 600px *viewport* breakpoint; inside a narrow LUNA panel that crushed the text
+ * column. Here each row is one column: severity and action on top, then title and details.
+ * White surfaces keep the severity colours at AA contrast.
+ */
+.owner-shell .luna-panel .owner-attention-list {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+.owner-shell .luna-panel .owner-attention {
+  margin-top: 0.5rem;
+  padding: 0.55rem 0.75rem;
+  border: 0;
+  border-radius: 0.85rem;
+  background: #fff;
+}
+.owner-shell .luna-panel li.owner-attention {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'severity action'
+    'body body';
+  align-items: baseline;
+  gap: 0.15rem 0.75rem;
+  margin-top: 0;
+}
+.owner-shell .luna-panel li.owner-attention > .owner-severity-label {
+  grid-area: severity;
+  font-size: 0.82rem;
+}
+.owner-shell .luna-panel li.owner-attention > div {
+  grid-area: body;
+  min-width: 0;
+}
+.owner-shell .luna-panel li.owner-attention > a {
+  grid-area: action;
+  justify-self: end;
+  font-size: 0.88rem;
+  white-space: nowrap;
+}
+.owner-shell .luna-panel .owner-attention h3 {
+  margin: 0 0 0.1rem;
+  color: var(--luna-ink);
+  font-size: 0.92rem;
+  letter-spacing: normal;
+  text-transform: none;
+}
+/* Supporting facts flow as one wrapped line of separated phrases. */
+.owner-shell .luna-panel li.owner-attention > div > p {
+  display: inline;
+  margin: 0;
+  color: #3d3d44;
+  font-size: 0.88rem;
+}
+.owner-shell .luna-panel li.owner-attention > div > p + p::before {
+  content: ' · ' / '';
+}
+.owner-shell .luna-panel li.owner-attention time {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--luna-muted);
+  font-size: 0.8rem;
+}
+.owner-shell .luna-panel li.owner-attention details {
+  margin-top: 0.25rem;
+  font-size: 0.88rem;
+}
+.owner-shell .luna-panel section.owner-attention {
+  display: block;
+}
+.owner-shell .luna-panel .owner-attention h2 {
+  margin: 0 0 0.15rem;
+  font-size: 0.95rem;
+  letter-spacing: normal;
+  color: var(--luna-ink);
+}
+.owner-shell .luna-panel .owner-attention-headline {
+  margin: 0.1rem 0 0;
+}

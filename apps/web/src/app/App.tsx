@@ -2,10 +2,10 @@ import { Suspense, lazy, type ComponentType } from 'react';
 import { Link, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { AccessProvider } from '../auth/AccessProvider';
 import { useAccess } from '../auth/useAccess';
-import type { SignOutWorkInspection } from '../data/local/sign-out-inspection';
 import { WorkerAccountAccess } from '../routes/worker/WorkerAccountAccess';
 import { WorkerStartupPage } from '../routes/worker/WorkerStartupPage';
 import { UpdatePrompt } from './UpdatePrompt';
+import { signOutAfterInspection } from './sign-out';
 
 const SignInPage = lazy(() => import('../routes/auth/SignInPage'));
 const WorkerHomePage = lazy(() => import('../routes/worker/WorkerHomePage'));
@@ -55,44 +55,6 @@ const OwnerCataloguePage = lazy(() =>
 
 function LoadingPage() {
   return <p role="status">Checking your sign-in and shop access…</p>;
-}
-
-async function signOutAfterInspection(
-  inspectSignOutWork: () => Promise<SignOutWorkInspection>,
-  signOut: () => Promise<void>,
-) {
-  const inspection = await inspectSignOutWork();
-  if (!inspection.inspectionAvailable || inspection.status !== 'CLEAR') {
-    let warning: string;
-    if (!inspection.inspectionAvailable) {
-      warning =
-        'AVYL could not check saved work for this account. Signing out keeps saved work on this device and bound to this account. Owner review may be required. Sign out anyway?';
-    } else if (inspection.status === 'UNSAVED_DRAFT') {
-      warning =
-        'An expense is not saved yet. Do not take cash for it. Signing out keeps the draft on this device. Sign out?';
-    } else if (inspection.status === 'PENDING_SYNC') {
-      const count = inspection.pendingSyncCount ?? inspection.unresolvedCount ?? 0;
-      warning = `There ${count === 1 ? 'is' : 'are'} ${count} saved operation${count === 1 ? '' : 's'} waiting to sync. They will remain on this device and bound to this account. Sign out?`;
-    } else {
-      const attentionCount = inspection.recoveryOrAttentionCount ?? 0;
-      const pendingCount = inspection.pendingSyncCount ?? 0;
-      const details = [
-        `${attentionCount} operation${attentionCount === 1 ? '' : 's'} need local recovery or attention`,
-      ];
-      const approvedCardCount = inspection.unrecordedApprovedCardSaleCount ?? 0;
-      if (approvedCardCount > 0)
-        details.push(
-          `${approvedCardCount} externally approved card sale${approvedCardCount === 1 ? ' is' : 's are'} not confirmed as recorded or reversed`,
-        );
-      if (pendingCount > 0)
-        details.push(
-          `${pendingCount} more operation${pendingCount === 1 ? '' : 's'} waiting to sync`,
-        );
-      warning = `Saved work needs attention: ${details.join('; ')}. Owner review may be required. These operations will remain on this device and bound to this account. Sign out?`;
-    }
-    if (!window.confirm(warning)) return;
-  }
-  await signOut();
 }
 
 function AccessMessage() {
@@ -315,25 +277,30 @@ function AppRoutes() {
   const workerExperience =
     workerRoute || account?.role === 'worker' || capabilities.canUseCachedWorkerShell;
   const protectedAccess = capabilities.canViewOperationalProjection;
+  // The LUNA Owner shell carries its own brand, account menu and sign-out.
+  const ownerShellExperience =
+    location.pathname.startsWith('/owner') && capabilities.canAccessOwnerOnlineRoutes;
   return (
     <>
       <main className={workerExperience ? 'app-shell app-shell-worker' : 'app-shell'}>
         {!workerExperience && (
           <>
-            <header className="site-header">
-              <Link to="/" className="brand">
-                AVYL Digital Labs
-              </Link>
-              <span>Remote Shop Control</span>
-              {protectedAccess && (
-                <button
-                  className="quiet-button"
-                  onClick={() => void signOutAfterInspection(inspectSignOutWork, signOut)}
-                >
-                  Sign out
-                </button>
-              )}
-            </header>
+            {!ownerShellExperience && (
+              <header className="site-header">
+                <Link to="/" className="brand">
+                  AVYL Digital Labs
+                </Link>
+                <span>Remote Shop Control</span>
+                {protectedAccess && (
+                  <button
+                    className="quiet-button"
+                    onClick={() => void signOutAfterInspection(inspectSignOutWork, signOut)}
+                  >
+                    Sign out
+                  </button>
+                )}
+              </header>
+            )}
             {signOutError && <p role="alert">{signOutError}</p>}
           </>
         )}

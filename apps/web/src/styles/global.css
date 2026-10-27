@@ -20,51 +20,6 @@
   text-rendering: optimizeLegibility;
 }
 
-.app-shell:has(.owner-shell) {
-  width: 100%;
-  max-width: none;
-  margin: 0;
-  padding: 0 0 5rem;
-}
-.owner-shell {
-  min-height: 100vh;
-  color: var(--avyl-ink);
-}
-.owner-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  max-width: 80rem;
-  margin: 0 auto;
-  padding: 1.25rem clamp(1rem, 3vw, 2.5rem);
-}
-.owner-shop-title {
-  margin: 0;
-  color: var(--avyl-green);
-  font-size: 1.35rem;
-  letter-spacing: -0.015em;
-}
-.owner-kicker {
-  margin: 0 0 0.2rem;
-  color: var(--avyl-muted);
-  font-size: 0.72rem;
-  font-weight: 750;
-  letter-spacing: 0.11em;
-}
-.owner-refresh {
-  min-width: 5.5rem;
-  min-height: 2.75rem;
-  border: 1px solid #a8b5ae;
-  border-radius: 0.55rem;
-  background: white;
-  color: var(--avyl-green);
-  font-weight: 700;
-  cursor: pointer;
-}
-.owner-rail {
-  display: none;
-}
 .owner-content {
   width: min(100%, 80rem);
   margin: 0 auto;
@@ -351,80 +306,6 @@
 .owner-page select {
   min-height: 2.75rem;
 }
-.owner-more-sheet {
-  position: fixed;
-  inset: auto 0 0;
-  width: 100%;
-  max-width: none;
-  max-height: min(80vh, 38rem);
-  margin: 0;
-  padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom));
-  border: 1px solid var(--avyl-border);
-  border-radius: 1rem 1rem 0 0;
-  background: #fff;
-  color: var(--avyl-ink);
-}
-.owner-more-sheet::backdrop {
-  background: #10221db3;
-}
-.owner-sheet-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.75rem;
-}
-.owner-sheet-head h2 {
-  margin: 0;
-  color: var(--avyl-green);
-  font-size: 1.15rem;
-}
-.owner-more-sheet nav {
-  display: grid;
-  margin: 0.75rem 0;
-}
-.owner-more-sheet a,
-.owner-more-sheet button {
-  display: flex;
-  align-items: center;
-  min-height: 3rem;
-  padding: 0.55rem 0.7rem;
-  border: 1px solid var(--avyl-border);
-  border-radius: 0.5rem;
-  background: #fff;
-  color: var(--avyl-green);
-  font-weight: 700;
-  text-decoration: none;
-}
-.owner-bottom-nav {
-  position: fixed;
-  z-index: 5;
-  inset: auto 0 0;
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  padding: 0.4rem 0.25rem calc(0.4rem + env(safe-area-inset-bottom));
-  border-top: 1px solid var(--avyl-border);
-  background: #fff;
-}
-.owner-bottom-nav a,
-.owner-bottom-nav button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  min-height: 2.75rem;
-  padding: 0.25rem;
-  border: 0;
-  border-radius: 0.4rem;
-  background: transparent;
-  color: #354b43;
-  font-size: 0.82rem;
-  font-weight: 650;
-  text-decoration: none;
-}
-.owner-bottom-nav [aria-current='page'] {
-  background: #e9efeb;
-  color: var(--avyl-green);
-}
 .owner-nav-badge {
   display: inline-flex;
   align-items: center;
@@ -464,53 +345,6 @@
   }
 }
 @media (min-width: 900px) {
-  .app-shell:has(.owner-shell) {
-    padding-bottom: 0;
-  }
-  .owner-shell {
-    display: grid;
-    grid-template-columns: 13rem minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
-  }
-  .owner-header {
-    grid-column: 2;
-    width: 100%;
-  }
-  .owner-rail {
-    position: sticky;
-    top: 0;
-    grid-column: 1;
-    grid-row: 1 / span 2;
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    min-height: 100vh;
-    padding: 1.25rem 0.75rem;
-    border-right: 1px solid var(--avyl-border);
-    background: #fff;
-  }
-  .owner-rail a {
-    display: flex;
-    align-items: center;
-    min-height: 2.75rem;
-    padding: 0.5rem 0.7rem;
-    border-radius: 0.5rem;
-    color: #354b43;
-    font-weight: 650;
-    text-decoration: none;
-  }
-  .owner-rail [aria-current='page'] {
-    background: #e9efeb;
-    color: var(--avyl-green);
-  }
-  .owner-content {
-    grid-column: 2;
-    grid-row: 2;
-    width: 100%;
-  }
-  .owner-bottom-nav {
-    display: none;
-  }
   .owner-module-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
@@ -585,9 +419,6 @@
   }
 }
 @media (min-width: 1200px) {
-  .owner-shell {
-    grid-template-columns: 14rem minmax(0, 1fr);
-  }
   .owner-page {
     gap: 1.1rem;
   }
