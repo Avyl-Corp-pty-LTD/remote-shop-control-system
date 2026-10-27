@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StockProductRow } from '../../features/inventory/inventory-client';
@@ -126,8 +126,7 @@ describe('Worker stock page', () => {
     mocks.loadStock.mockResolvedValue([row({ lastReceiptAt: '2026-10-12T09:00:00.000Z' })]);
     renderPage();
     await screen.findByText('Paraffin');
-    const text = (document.body.textContent ?? '').toLowerCase();
-    for (const forbidden of [
+    const forbidden = [
       'cost',
       'cents',
       'supplier',
@@ -135,9 +134,17 @@ describe('Worker stock page', () => {
       'operation',
       'userid',
       '20000000-0000',
-    ]) {
-      expect(text).not.toContain(forbidden);
-    }
+    ];
+    // The Stock page's own content: the loaded product rows and their stock facts.
+    const stockPage = screen.getByRole('main', { name: 'Stock' });
+    expect(within(stockPage).getByText('Paraffin')).toBeTruthy();
+    const pageText = (stockPage.textContent ?? '').toLowerCase();
+    for (const term of forbidden) expect(pageText).not.toContain(term);
+    // The shared Worker navigation legitimately offers "Repayment"; every other restricted
+    // term must stay absent from the whole screen as well.
+    const screenText = (document.body.textContent ?? '').toLowerCase();
+    for (const term of forbidden.filter((value) => value !== 'payment'))
+      expect(screenText).not.toContain(term);
   });
 
   it('shows a loading state, an empty state and an error state', async () => {

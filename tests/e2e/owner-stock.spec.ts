@@ -162,8 +162,13 @@ async function openOwnerStock(page: Page) {
   await expect(page.getByRole('heading', { name: 'Stock', exact: true })).toBeVisible();
 }
 
+/** A product's row in the Products list (not its entry in the Set opening stock section). */
 function rowFor(page: Page, name: string) {
-  return page.getByRole('listitem').filter({ hasText: name }).first();
+  return page
+    .getByRole('region', { name: 'Products' })
+    .getByRole('listitem')
+    .filter({ hasText: name })
+    .first();
 }
 
 test('Owner stock renders expected-stock terminology, initialization and threshold state', async ({
@@ -183,6 +188,12 @@ test('Owner stock renders expected-stock terminology, initialization and thresho
   await expect(rowFor(page, 'Candle')).toContainText('Not initialized');
   await expect(rowFor(page, 'Candle')).toContainText('No opening stock yet');
   await expect(rowFor(page, 'Soap')).toContainText('Negative expected');
+  // Batch 1: only active, uninitialised products are offered an opening quantity.
+  const opening = page.getByRole('region', { name: 'Set opening stock' });
+  await expect(opening.getByRole('listitem')).toHaveCount(1);
+  await expect(opening.getByRole('listitem')).toContainText('Candle');
+  await expect(opening.getByRole('textbox', { name: 'Opening quantity' })).toBeVisible();
+  await expect(opening.getByRole('button', { name: 'Record opening stock' })).toBeVisible();
   expect(calls.map((call) => call.name)).toEqual(
     expect.arrayContaining([
       'list_stock_products',
@@ -288,7 +299,10 @@ test('Owner sets a threshold exactly, the list reflects it, and clearing sends a
   const row = rowFor(page, 'Paraffin');
   await row.getByLabel('Low-stock threshold').fill('3.5');
   await row.getByRole('button', { name: 'Save threshold' }).click();
-  await expect(page.getByRole('status')).toHaveText('Paraffin: threshold saved.');
+  // Saving reloads the list, which briefly announces its own loading status alongside this one.
+  await expect(
+    page.getByRole('status').filter({ hasText: /^Paraffin: threshold saved\.$/u }),
+  ).toBeVisible();
   await expect(rowFor(page, 'Paraffin')).toContainText('threshold 3.500');
   const saved = calls.find((call) => call.name === 'set_product_low_stock_threshold');
   expect(saved?.body).toMatchObject({ p_product_id: PARAFFIN, p_threshold: '3.5' });
