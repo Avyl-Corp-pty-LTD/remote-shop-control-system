@@ -125,7 +125,9 @@ export async function setOwnerCustomerCreditAccess(
     p_customer_id: input.customerId,
     p_request_id: requestId,
     p_credit_enabled: input.enabled,
-    p_limit_cents: input.limitCents,
+    // PostgREST types mark required text arguments non-null, while the RPC intentionally accepts
+    // NULL when credit is disabled; preserve that database contract at runtime.
+    p_limit_cents: input.limitCents as unknown as string,
     p_expected_version: input.expectedVersion,
   });
   if (error)

@@ -8,10 +8,11 @@ try {
 } catch {
   throw new Error('Refusing operation-probe cleanup without a valid local database URL.');
 }
+const guardedInternalProfile = Boolean(process.env.RCSS_INTERNAL_TEST_PROFILE);
 if (
   !['127.0.0.1', 'localhost', '[::1]'].includes(parsed.hostname) ||
   !['postgresql:', 'postgres:'].includes(parsed.protocol) ||
-  parsed.port !== '54442' ||
+  (!guardedInternalProfile && parsed.port !== '54442') ||
   parsed.pathname !== '/postgres'
 ) {
   throw new Error(

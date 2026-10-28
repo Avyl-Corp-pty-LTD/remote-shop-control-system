@@ -1,3 +1,5 @@
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
 type E2EBridge = Record<string, (...args: unknown[]) => unknown>;
@@ -271,12 +273,244 @@ async function restoreOnlineWorkerAfterReload(
   await expect(page.getByRole('heading', { name: 'New sale' })).toBeVisible();
 }
 
+test('Worker can start a new digital sale after confirmed cash and card records', async ({
+  page,
+  context,
+}) => {
+  const { authority } = await bootOnlineCreditWorker(page, context);
+  const digitalProductId = 'a0000000-0000-4000-8000-000000000001';
+  await page.evaluate(
+    async ({ shopId, productId }) => {
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('avyl-remote-shop-control');
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      await new Promise<void>((resolve, reject) => {
+        const transaction = database.transaction('catalogueProducts', 'readwrite');
+        transaction.objectStore('catalogueProducts').put({
+          id: productId,
+          shopId,
+          name: 'Synthetic Airtime',
+          kind: 'digital_service',
+          unitCode: 'each',
+          unitMaxDecimals: 0,
+          pricingMode: 'entered_at_sale',
+          isActive: true,
+          priceId: null,
+          priceCents: null,
+          priceEffectiveFrom: null,
+          updatedAt: new Date().toISOString(),
+          fetchedAt: new Date().toISOString(),
+        });
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = () => reject(transaction.error);
+        transaction.onabort = () => reject(transaction.error);
+      });
+      database.close();
+    },
+    { shopId: authority.shopId, productId: digitalProductId },
+  );
+  await page.getByRole('link', { name: 'Home' }).last().click();
+  await page.locator('.worker-next-action').getByRole('link', { name: 'New sale' }).click();
+
+  const recorded = new Map<
+    string,
+    {
+      saleId: string;
+      operationId: string;
+      payload: {
+        lines: Array<{ productId: string; unitPriceCents: string }>;
+        payments: Array<{ method: string; amountCents: string }>;
+      };
+      recordedAt: string;
+    }
+  >();
+  await context.route('**/rest/v1/rpc/digital_sale_policy', async (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ ok: true, enabled: true, ceilingCents: '10000', version: 1 }),
+    }),
+  );
+  await context.route('**/rest/v1/rpc/record_digital_sale', async (route) => {
+    const { p_envelope: envelope } = route.request().postDataJSON();
+    const operationId = envelope.operationId as string;
+    const existing = recorded.get(operationId);
+    const payload = envelope.payload as (typeof recorded extends Map<string, infer R>
+      ? R
+      : never)['payload'];
+    const sale = existing ?? {
+      saleId: crypto.randomUUID(),
+      operationId,
+      payload,
+      recordedAt: new Date().toISOString(),
+    };
+    recorded.set(operationId, sale);
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        kind: 'result',
+        operationId,
+        state: 'accepted',
+        code: 'sale_recorded',
+        metadata: {},
+        payloadHash: 'a'.repeat(64),
+        receivedAt: sale.recordedAt,
+        processedAt: sale.recordedAt,
+        replayed: Boolean(existing),
+      }),
+    });
+  });
+  const requestedSaleIds = (url: URL) => {
+    const filter = url.searchParams.get('sale_id');
+    if (!filter) return [...recorded.values()];
+    if (filter.startsWith('eq.')) {
+      const id = filter.slice(3);
+      return [...recorded.values()].filter((sale) => sale.saleId === id);
+    }
+    if (filter.startsWith('in.(')) {
+      const ids = new Set(filter.slice(4, -1).split(','));
+      return [...recorded.values()].filter((sale) => ids.has(sale.saleId));
+    }
+    return [];
+  };
+  await context.route('**/rest/v1/sale_read_view**', async (route) => {
+    const url = new URL(route.request().url());
+    const operationFilter = url.searchParams.get('operation_id');
+    const sales = operationFilter?.startsWith('eq.')
+      ? [...recorded.values()].filter((sale) => sale.operationId === operationFilter.slice(3))
+      : [...recorded.values()];
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(
+        sales.map((sale) => ({
+          sale_id: sale.saleId,
+          shop_id: authority.shopId,
+          operation_id: sale.operationId,
+          actor_user_id: authority.userId,
+          recorded_at: sale.recordedAt,
+          total_cents: sale.payload.lines[0]?.unitPriceCents,
+        })),
+      ),
+    });
+  });
+  await context.route('**/rest/v1/sale_line_read_view**', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(
+        requestedSaleIds(new URL(route.request().url())).flatMap((sale) =>
+          sale.payload.lines.map((line) => ({
+            sale_id: sale.saleId,
+            product_id: line.productId,
+            product_name: 'Synthetic Airtime',
+            product_kind: 'digital_service',
+            line_total_cents: line.unitPriceCents,
+          })),
+        ),
+      ),
+    });
+  });
+  await context.route('**/rest/v1/sale_payment_view**', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(
+        requestedSaleIds(new URL(route.request().url())).map((sale) => ({
+          sale_id: sale.saleId,
+          method: sale.payload.payments[0]?.method,
+          amount_cents: sale.payload.payments[0]?.amountCents,
+          terminal_approved: sale.payload.payments[0]?.method === 'card',
+        })),
+      ),
+    });
+  });
+
+  const navigationEntry = await page.evaluate(
+    () => performance.getEntriesByType('navigation')[0]?.type,
+  );
+  await page.getByRole('button', { name: 'Digital services' }).click();
+  await page.getByLabel('Digital service').selectOption(digitalProductId);
+  await page.getByLabel('Transaction value (R)').fill('20.00');
+  const screenshotDir =
+    process.env.RCSS_DIGITAL_SALE_SCREENSHOT_DIR ?? '/private/tmp/rcss-b3-digital-sale-redesign';
+  mkdirSync(screenshotDir, { recursive: true, mode: 0o700 });
+  const viewports = [
+    { width: 1024, height: 768, label: '1024x768' },
+    { width: 820, height: 1180, label: '820x1180' },
+    { width: 768, height: 1024, label: '768x1024' },
+    { width: 1440, height: 900, label: '1440x900' },
+    { width: 390, height: 844, label: '390x844' },
+  ];
+  for (const viewport of viewports) {
+    await page.setViewportSize(viewport);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+    await page.screenshot({
+      path: join(screenshotDir, `digital-cash-${viewport.label}.png`),
+      fullPage: true,
+    });
+  }
+  await page.getByRole('radio', { name: 'Card' }).check();
+  await page.getByRole('checkbox', { name: /external card terminal approved/u }).check();
+  for (const viewport of viewports) {
+    await page.setViewportSize(viewport);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+    await page.screenshot({
+      path: join(screenshotDir, `digital-card-${viewport.label}.png`),
+      fullPage: true,
+    });
+  }
+  await page.getByRole('radio', { name: 'Cash' }).check();
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.getByLabel('Transaction value (R)').fill('10.00');
+  await page.getByRole('button', { name: 'Record cash sale' }).click();
+  await expect(page.getByRole('heading', { name: 'Sale recorded' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New sale' })).toBeVisible();
+  const firstOperationId = [...recorded.keys()][0];
+  expect(firstOperationId).toBeTruthy();
+  await page.getByRole('button', { name: 'New sale' }).click();
+  await expect(page.getByLabel('Digital service')).toHaveValue('');
+  await expect(page.getByLabel('Transaction value (R)')).toHaveValue('');
+
+  await page.getByLabel('Digital service').selectOption(digitalProductId);
+  await page.getByLabel('Transaction value (R)').fill('15.00');
+  await page.getByRole('radio', { name: 'Card' }).check();
+  await page.getByRole('checkbox', { name: /external card terminal approved/u }).check();
+  await page.getByRole('button', { name: 'Record card sale' }).click();
+  await expect(page.getByRole('heading', { name: 'Sale recorded' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New sale' })).toBeVisible();
+  expect(recorded.size).toBe(2);
+  const secondOperationId = [...recorded.keys()][1];
+  expect(secondOperationId).toBeTruthy();
+  expect(secondOperationId).not.toBe(firstOperationId);
+  expect([...recorded.values()].map((sale) => sale.payload.payments[0]?.method)).toEqual([
+    'cash',
+    'card',
+  ]);
+  expect(await page.evaluate(() => performance.getEntriesByType('navigation')[0]?.type)).toBe(
+    navigationEntry,
+  );
+
+  await page.getByRole('link', { name: 'Home' }).last().click();
+  await expect(page.getByRole('heading', { name: 'Recorded digital sales' })).toBeVisible();
+  await expect(page.getByText('Synthetic Airtime').first()).toBeVisible();
+  await expect(page.getByText('Recorded · Sale', { exact: false })).toHaveCount(2);
+  expect(recorded.has(firstOperationId!)).toBe(true);
+});
+
 test('Worker records an eligible offline cash sale and starts a clean next sale', async ({
   page,
 }) => {
   const authority = await bootOfflineWorker(page);
   await page.getByRole('button', { name: /Add E2E test item/ }).click();
-  await expect(page.getByRole('button', { name: 'Credit' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Credit', exact: true })).toBeDisabled();
   await expect(
     page.getByText('Credit needs an internet connection. Cash and card are still available.'),
   ).toBeVisible();
@@ -319,7 +553,7 @@ test('Worker verifies the customer and records one online full-credit sale', asy
 }) => {
   const { authority, customerId, readSale } = await bootOnlineCreditWorker(page, context);
   await page.getByRole('button', { name: /Add E2E test item/ }).click();
-  await page.getByRole('button', { name: 'Credit' }).click();
+  await page.getByRole('button', { name: 'Credit', exact: true }).click();
   await page.getByRole('searchbox', { name: 'Search customers by name or phone' }).fill('Amina');
   await page.getByRole('button', { name: /Select Amina Dube/ }).click();
   await expect(page.getByText('Available credit')).toBeVisible();
@@ -348,7 +582,7 @@ test('Worker records mixed cash and credit using exact cents and cash-only chang
 }) => {
   const { readSale } = await bootOnlineCreditWorker(page, context, '50');
   await page.getByRole('button', { name: /Add E2E test item/ }).click();
-  await page.getByRole('button', { name: 'Credit' }).click();
+  await page.getByRole('button', { name: 'Credit', exact: true }).click();
   await page.getByRole('searchbox', { name: 'Search customers by name or phone' }).fill('Amina');
   await page.getByRole('button', { name: /Select Amina Dube/ }).click();
   const creditAmount = page.getByRole('textbox', { name: 'Use credit' });
@@ -393,7 +627,7 @@ test('credit customer, position, split, and confirmation remain usable in portra
   await page.setViewportSize({ width: 390, height: 844 });
   await bootOnlineCreditWorker(page, context);
   await page.getByRole('button', { name: /Add E2E test item/ }).click();
-  await page.getByRole('button', { name: 'Credit' }).click();
+  await page.getByRole('button', { name: 'Credit', exact: true }).click();
   const search = page.getByRole('searchbox', { name: 'Search customers by name or phone' });
   await expect(search).toBeVisible();
   await search.fill('Amina');
@@ -416,7 +650,7 @@ test('credit customer, position, split, and confirmation remain usable in portra
 
   await page.getByRole('button', { name: 'Back to cart' }).click();
   await page.setViewportSize({ width: 844, height: 390 });
-  await page.getByRole('button', { name: 'Credit' }).click();
+  await page.getByRole('button', { name: 'Credit', exact: true }).click();
   const landscapeSearch = page.getByRole('searchbox', {
     name: 'Search customers by name or phone',
   });
@@ -437,7 +671,7 @@ test('credit ineligibility remains readable in landscape', async ({ page, contex
   await page.setViewportSize({ width: 844, height: 390 });
   await bootOnlineCreditWorker(page, context, '20000', false);
   await page.getByRole('button', { name: /Add E2E test item/ }).click();
-  await page.getByRole('button', { name: 'Credit' }).click();
+  await page.getByRole('button', { name: 'Credit', exact: true }).click();
   await page.getByRole('searchbox', { name: 'Search customers by name or phone' }).fill('Amina');
   await page.getByRole('button', { name: /Select Amina Dube/ }).click();
   const eligibility = page.locator('.worker-credit-ineligible');
@@ -478,7 +712,7 @@ test('a terminal credit review releases the active pointer for a new sale', asyn
     });
   });
   await page.getByRole('button', { name: /Add E2E test item/ }).click();
-  await page.getByRole('button', { name: 'Credit' }).click();
+  await page.getByRole('button', { name: 'Credit', exact: true }).click();
   await page.getByRole('searchbox', { name: 'Search customers by name or phone' }).fill('Amina');
   await page.getByRole('button', { name: /Select Amina Dube/ }).click();
   await page.getByRole('button', { name: 'Review credit sale' }).click();
@@ -494,7 +728,7 @@ test('a terminal credit review releases the active pointer for a new sale', asyn
   await page.getByRole('button', { name: /Add E2E test item/ }).click();
   await expect(page.getByRole('button', { name: 'Cash' })).toBeEnabled();
   await expect(page.getByRole('button', { name: 'Card' })).toBeEnabled();
-  await expect(page.getByRole('button', { name: 'Credit' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Credit', exact: true })).toBeEnabled();
 });
 
 test('Resolve preserves a reloaded unknown operation that remains the primary claim', async ({

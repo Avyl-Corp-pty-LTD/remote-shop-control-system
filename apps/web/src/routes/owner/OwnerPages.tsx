@@ -45,6 +45,11 @@ import {
   setOwnerCustomerCreditAccess,
   type ManagedCustomer,
 } from '../../features/owner/customer-management-client';
+import {
+  readOwnerDigitalSalePolicy,
+  saveOwnerDigitalSalePolicy,
+  type OwnerDigitalSalePolicy,
+} from '../../features/owner/digital-sale-policy-client';
 
 function readClient() {
   const state = getSupabaseClient();
@@ -1557,6 +1562,147 @@ export function OwnerAttentionPage() {
   );
 }
 
+function centsToRandsText(value: string) {
+  const cents = BigInt(value);
+  return `${cents / 100n}.${(cents % 100n).toString().padStart(2, '0')}`;
+}
+
+export function OwnerDigitalSalePolicyControls() {
+  const { account } = useAccess();
+  const shopId = account?.role === 'owner' ? account.shopId : null;
+  const [policy, setPolicy] = useState<OwnerDigitalSalePolicy | null>(null);
+  const [ceiling, setCeiling] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+  async function refresh() {
+    if (!shopId) return;
+    setLoading(true);
+    try {
+      const value = await readOwnerDigitalSalePolicy(readClient(), shopId);
+      setPolicy(value);
+      if (value.ceilingCents !== null) setCeiling(centsToRandsText(value.ceilingCents));
+      setError('');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Digital sale policy could not be loaded.');
+    } finally {
+      setLoading(false);
+    }
+  }
+  useEffect(() => {
+    if (!shopId) return;
+    let live = true;
+    void readOwnerDigitalSalePolicy(readClient(), shopId)
+      .then((value) => {
+        if (!live) return;
+        setPolicy(value);
+        if (value.ceilingCents !== null) setCeiling(centsToRandsText(value.ceilingCents));
+        setError('');
+      })
+      .catch((cause: unknown) => {
+        if (live)
+          setError(
+            cause instanceof Error ? cause.message : 'Digital sale policy could not be loaded.',
+          );
+      })
+      .finally(() => {
+        if (live) setLoading(false);
+      });
+    return () => {
+      live = false;
+    };
+  }, [shopId]);
+  async function save(enabled: boolean) {
+    if (!shopId || !policy) return;
+    const prior =
+      policy.ceilingCents === null
+        ? 'Not configured'
+        : (formatOwnerMoney(policy.ceilingCents) ?? 'Unavailable');
+    const proposed = ceiling.trim();
+    const consequence = enabled
+      ? policy.enabled
+        ? `New digital-only cash sales will immediately use a maximum of R${proposed} per sale. Existing sales are unchanged.`
+        : `Digital-only cash sale recording will be enabled with a maximum of R${proposed} per sale. LUNA will not fulfil airtime or electricity through an external provider.`
+      : 'New digital sale submissions will be rejected after this change. Recorded sales and cash entries remain unchanged.';
+    if (
+      !window.confirm(
+        `Current policy: ${policy.enabled ? `Enabled up to ${prior}` : `Disabled (${prior})`}\n\n${consequence}\n\nContinue?`,
+      )
+    )
+      return;
+    setBusy(true);
+    setError('');
+    setMessage('');
+    try {
+      await saveOwnerDigitalSalePolicy(readClient(), {
+        shopId,
+        enabled,
+        ceilingRands:
+          proposed || (policy.ceilingCents === null ? '' : centsToRandsText(policy.ceilingCents)),
+        expectedVersion: policy.version,
+      });
+      setMessage(
+        enabled ? 'Digital sale policy saved and active.' : 'Digital sale recording disabled.',
+      );
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Digital sale policy could not be saved.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Section title="Digital sale policy">
+      {loading ? <p role="status">Loading policy…</p> : null}
+      {error && <p role="alert">{error}</p>}
+      {message && <p role="status">{message}</p>}
+      {policy && (
+        <>
+          <p>
+            Status: <strong>{policy.enabled ? 'Active' : 'Disabled'}</strong>
+          </p>
+          <p>
+            Current maximum:{' '}
+            <strong>
+              {policy.ceilingCents === null
+                ? 'Not configured'
+                : (formatOwnerMoney(policy.ceilingCents) ?? 'Unavailable')}
+            </strong>
+          </p>
+          <p>
+            Maximum applies to each digital-only sale total. Disabling blocks new digital sale
+            submissions. LUNA records the sale and payment only; it does not issue airtime or
+            electricity value.
+          </p>
+          <label>
+            Maximum value per sale (R)
+            <input
+              inputMode="decimal"
+              value={ceiling}
+              onChange={(event) => setCeiling(event.currentTarget.value)}
+              placeholder="Enter a maximum"
+            />
+          </label>
+          <div className="owner-actions">
+            <button type="button" disabled={busy || loading} onClick={() => void save(true)}>
+              {busy ? 'Saving…' : policy.enabled ? 'Save ceiling' : 'Set ceiling and enable'}
+            </button>
+            {policy.enabled && (
+              <button type="button" disabled={busy || loading} onClick={() => void save(false)}>
+                Disable digital sales
+              </button>
+            )}
+            <button type="button" disabled={busy || loading} onClick={() => void refresh()}>
+              Refresh policy
+            </button>
+          </div>
+        </>
+      )}
+    </Section>
+  );
+}
+
 export function OwnerSalesPage() {
   const [params, setParams] = useSearchParams();
   const windowParam = params.get('window') ?? 'TODAY';
@@ -1567,11 +1713,12 @@ export function OwnerSalesPage() {
         ? '7_TRADING_SESSIONS'
         : 'TODAY';
   const data = useOwnerRead('sales', windowName, (shop) =>
-    ownerDashboardReads.sales(readClient(), shop, windowName),
+    ownerDashboardReads.salesWithDetails(readClient(), shop, windowName),
   );
   return (
     <div className="owner-page">
       <h1>Sales</h1>
+      <OwnerDigitalSalePolicyControls />
       <label>
         Trading window{' '}
         <select value={windowParam} onChange={(e) => setParams({ window: e.target.value })}>
@@ -1646,32 +1793,108 @@ export function OwnerSalesPage() {
             </ol>
           </Section>
           <Section title="Top products by quantity">
-            <ol>
-              {data.data.topProductsByQuantity.map((p) => (
-                <li key={p.productId}>
-                  {p.productName} · {formatOwnerQuantity(p.quantityThousandths, p.unitCode)}
-                </li>
-              ))}
-            </ol>
+            <div className="owner-sales-table">
+              <table aria-label="Top products by quantity">
+                <thead>
+                  <tr>
+                    <th scope="col">Product</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Quantity</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.data.topProductsByQuantity.map((p) => (
+                    <tr key={p.productId}>
+                      <td>{p.productName}</td>
+                      <td>
+                        {data.data?.topProductKinds[p.productId] === 'digital_service'
+                          ? 'Digital'
+                          : data.data?.topProductKinds[p.productId] === 'physical'
+                            ? 'Physical'
+                            : 'Type unavailable'}
+                      </td>
+                      <td>{formatOwnerQuantity(p.quantityThousandths, p.unitCode)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </Section>
           <Section title="Top products by revenue">
-            <ol>
-              {data.data.topProductsByRevenue.map((p) => (
-                <li key={p.productId}>
-                  {p.productName} · <Money cents={p.grossSalesCents} />
-                </li>
-              ))}
-            </ol>
+            <div className="owner-sales-table">
+              <table aria-label="Top products by revenue">
+                <thead>
+                  <tr>
+                    <th scope="col">Product</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Revenue</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.data.topProductsByRevenue.map((p) => (
+                    <tr key={p.productId}>
+                      <td>{p.productName}</td>
+                      <td>
+                        {data.data?.topProductKinds[p.productId] === 'digital_service'
+                          ? 'Digital'
+                          : data.data?.topProductKinds[p.productId] === 'physical'
+                            ? 'Physical'
+                            : 'Type unavailable'}
+                      </td>
+                      <td>
+                        <Money cents={p.grossSalesCents} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </Section>
           <Section title="Latest Sales">
-            <ol>
-              {data.data.recentSales.map((s) => (
-                <li key={s.saleId}>
-                  <Money cents={s.grossCents} /> · {actorLabel(s.actorRole)} ·{' '}
-                  {formatOwnerTime(s.recordedAt)}
-                </li>
-              ))}
-            </ol>
+            <div className="owner-sales-latest">
+              {data.data.recentSales.map((s) => {
+                const details = data.data?.recentSaleDetails.find(
+                  (item) => item.saleId === s.saleId,
+                );
+                const names = details?.lines.map((line) => line.name) ?? [];
+                const kinds = new Set(
+                  details?.lines.map((line) => line.kind).filter(Boolean) ?? [],
+                );
+                const typeLabel =
+                  kinds.size > 1
+                    ? 'Mixed'
+                    : kinds.has('digital_service')
+                      ? 'Digital'
+                      : kinds.has('physical')
+                        ? 'Physical'
+                        : 'Type unavailable';
+                const productSummary =
+                  names.length > 1
+                    ? `${names[0]} + ${names.length - 1} more`
+                    : (names[0] ?? 'Product details unavailable');
+                return (
+                  <article className="owner-sales-latest-row" key={s.saleId}>
+                    <div className="owner-sales-latest-main">
+                      <strong>{productSummary}</strong>
+                      <span>
+                        {typeLabel} · {actorLabel(s.actorRole)} · {formatOwnerTime(s.recordedAt)}
+                      </span>
+                    </div>
+                    <div className="owner-sales-latest-value">
+                      <strong>
+                        <Money cents={s.grossCents} />
+                      </strong>
+                      <span>
+                        {details?.paymentMethods.length
+                          ? details.paymentMethods.join(' + ')
+                          : 'Payment unavailable'}
+                      </span>
+                    </div>
+                    <Link to={`/owner/reports/sale/${s.saleId}`}>Sale details</Link>
+                  </article>
+                );
+              })}
+            </div>
           </Section>
         </>
       )}
@@ -3017,6 +3240,9 @@ export function OwnerCustomersPage() {
             placeholder="Name or phone number"
           />
         </label>
+        <button type="button" disabled={data.isFetching} onClick={() => void data.refresh()}>
+          {data.isFetching ? 'Refreshing customers…' : 'Refresh customer list'}
+        </button>
         {!data.isLoading && !data.isError && shown.length === 0 ? (
           <p>No customers match this search.</p>
         ) : null}

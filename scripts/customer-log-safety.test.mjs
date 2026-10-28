@@ -159,6 +159,9 @@ const invalidDate = makeSaId(5434, { date: '901332' });
 const invalidCitizenship = makeSaId(5435, { citizenship: '2' });
 const customerA = randomUUID();
 const customerB = randomUUID();
+// Synthetic identity fixture shared with supabase/tests/80_customers.test.sql.
+const workerRegistrationId = '8001015009087';
+const workerRegistrationCustomer = randomUUID();
 const actorThrottleIds = [];
 const actorThrottleCustomers = [];
 const invalidLegacyDate = '2026-02-30';
@@ -248,6 +251,106 @@ try {
 
   const secondCustomer = await register(otherValid, customerB);
   assert.equal(json(secondCustomer).code, 'registered');
+
+  const workerRegistration = await rpc(worker.token, 'worker_register_customer', {
+    ...customerArgs(shopId, workerRegistrationCustomer, workerRegistrationId, {
+      name: 'Worker Registered',
+      phone: '0820000000',
+    }),
+  });
+  assert.equal(workerRegistration.response.status, 200, 'Worker registration RPC is reachable');
+  assert.equal(json(workerRegistration).code, 'registered', 'valid Worker registration succeeds');
+  assert.equal(
+    json(workerRegistration).customerId,
+    workerRegistrationCustomer,
+    'RPC returns the authoritative customer identity',
+  );
+  assertNoEcho(workerRegistration, workerRegistrationId, 'Worker registration response');
+
+  const workerReplay = await rpc(worker.token, 'worker_register_customer', {
+    ...customerArgs(shopId, workerRegistrationCustomer, workerRegistrationId, {
+      name: 'Worker Registered',
+      phone: '0820000000',
+    }),
+  });
+  assert.equal(json(workerReplay).replayed, true, 'same Worker identity safely replays');
+  assertNoEcho(workerReplay, workerRegistrationId, 'Worker registration replay');
+
+  const workerDuplicate = await rpc(worker.token, 'worker_register_customer', {
+    ...customerArgs(shopId, randomUUID(), workerRegistrationId, {
+      name: 'Duplicate',
+      phone: '0820000001',
+    }),
+  });
+  assert.equal(
+    json(workerDuplicate).code,
+    'customer_already_registered',
+    'duplicate Worker registration remains rejected',
+  );
+  assertNoEcho(workerDuplicate, workerRegistrationId, 'Worker duplicate response');
+
+  const workerInvalidIdentity = await rpc(worker.token, 'worker_register_customer', {
+    ...customerArgs(shopId, randomUUID(), '8001015009088', {
+      name: 'Invalid Identity',
+      phone: '0820000002',
+    }),
+  });
+  assert.equal(
+    json(workerInvalidIdentity).code,
+    'invalid_identity',
+    'canonical Worker RPC rejects a bad synthetic check digit',
+  );
+  assertNoEcho(workerInvalidIdentity, '8001015009088', 'invalid Worker identity response');
+
+  const workerRegistrationDirectory = await rpc(worker.token, 'search_worker_credit_customers', {
+    p_shop_id: shopId,
+    p_search: 'Worker Registered',
+  });
+  assert.equal(
+    workerRegistrationDirectory.response.status,
+    200,
+    'Worker can search the created customer',
+  );
+  assert.ok(
+    json(workerRegistrationDirectory).some((row) => row.customer_id === workerRegistrationCustomer),
+    'Worker registration is discoverable in the permitted shop-scoped search',
+  );
+  assert.ok(
+    !workerRegistrationDirectory.raw.includes(workerRegistrationId),
+    'Worker search never returns the full synthetic ID',
+  );
+
+  const ownerCustomers = await rpc(owner.token, 'owner_customer_management', {
+    p_shop_id: shopId,
+  });
+  assert.equal(ownerCustomers.response.status, 200, 'Owner customer-management reader succeeds');
+  const visibleWorkerCustomer = json(ownerCustomers).customers.find(
+    (customer) => customer.customerId === workerRegistrationCustomer,
+  );
+  assert.ok(visibleWorkerCustomer, 'Owner customer-management reader includes Worker registration');
+  assert.equal(visibleWorkerCustomer.creditEnabled, false, 'Owner reader shows credit disabled');
+  assert.equal(visibleWorkerCustomer.availableCreditCents, '0', 'Owner reader shows R0 available');
+  assert.equal(
+    visibleWorkerCustomer.identityVerified,
+    true,
+    'Owner reader confirms ID verification',
+  );
+  assert.ok(
+    !ownerCustomers.raw.includes(workerRegistrationId),
+    'Owner customer-management reader does not expose the full synthetic ID',
+  );
+
+  const unauthorizedWorkerRegistration = await rpc(owner.token, 'worker_register_customer', {
+    ...customerArgs(foreignShopId, randomUUID(), makeSaId(5540), {
+      name: 'Wrong Shop',
+      phone: '0820000003',
+    }),
+  });
+  assert.equal(
+    json(unauthorizedWorkerRegistration).code,
+    'not_authorized',
+    'Worker registration entry point rejects a non-Worker actor',
+  );
 
   const invalidLegacy = await rpc(owner.token, 'record_legacy_credit_balance', {
     p_shop_id: shopId,
@@ -419,7 +522,12 @@ try {
   );
   removeReservationInvariantFault();
 
-  const trackedCustomers = [customerA, customerB, ...actorThrottleCustomers]
+  const trackedCustomers = [
+    customerA,
+    customerB,
+    workerRegistrationCustomer,
+    ...actorThrottleCustomers,
+  ]
     .map((id) => `'${id}'`)
     .join(',');
   const dbRows = scalar(`select concat_ws('|',
@@ -431,7 +539,7 @@ try {
     (select coalesce(json_agg(to_jsonb(x))::text,'') from public.operation_payloads x where shop_id='${shopId}'),
     (select coalesce(json_agg(to_jsonb(x))::text,'') from public.operations x where shop_id='${shopId}')
   )`);
-  for (const id of [sentinel, otherValid, ...actorThrottleIds])
+  for (const id of [sentinel, otherValid, workerRegistrationId, ...actorThrottleIds])
     assert.ok(
       !dbRows.includes(id),
       'synthetic ID is absent from persisted customer, identity, reservation, audit, and operation facts',
@@ -441,7 +549,7 @@ try {
     { token: owner.token },
   );
   assert.equal(audit.response.status, 200, audit.raw);
-  for (const id of [sentinel, otherValid, ...actorThrottleIds])
+  for (const id of [sentinel, otherValid, workerRegistrationId, ...actorThrottleIds])
     assert.ok(!audit.raw.includes(id), 'Owner audit projection excludes all full ID values');
   const workerDirectory = await rpc(worker.token, 'search_worker_credit_customers', {
     p_shop_id: shopId,
@@ -458,7 +566,7 @@ try {
     ['customer_id', 'name', 'phone_e164', 'surname'],
     'Worker search returns only the minimum customer display fields',
   );
-  for (const id of [sentinel, otherValid, ...actorThrottleIds])
+  for (const id of [sentinel, otherValid, workerRegistrationId, ...actorThrottleIds])
     assert.ok(!workerDirectory.raw.includes(id), 'Worker search excludes all full ID values');
   const directDirectory = await request('/rest/v1/customer_directory?select=*', {
     token: worker.token,
@@ -521,6 +629,7 @@ try {
     invalidDate,
     invalidLegacyDate,
     invalidCitizenship,
+    workerRegistrationId,
     internal,
     ...actorThrottleIds,
   ])

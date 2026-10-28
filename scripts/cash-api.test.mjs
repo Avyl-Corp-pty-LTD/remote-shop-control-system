@@ -8,6 +8,7 @@ import {
   ownerCashSummarySchema,
 } from '../packages/sync-contracts/src/owner-dashboard.ts';
 import { isResumeRpc, withCurrentClosingAttempt } from './resume-shop-trading.mjs';
+import { withCommittedFixture } from './with-committed-fixture.mjs';
 
 const env = localSupabaseEnvironment();
 const url = requireLocalUrl(env.API_URL);
@@ -38,9 +39,15 @@ async function request(path, { token = anonKey, key = anonKey, method = 'GET', b
 }
 const admin = (path, method, body) =>
   request(path, { method, body, key: serviceKey, token: serviceKey });
+const digitalProducts = new Set();
 const rpc = async (token, name, args) => {
   if (isResumeRpc(name)) args = withCurrentClosingAttempt(args, sql);
-  return request(`/rest/v1/rpc/${name}`, { token, method: 'POST', body: args });
+  const targetName =
+    name === 'create_sale' &&
+    args.p_envelope?.payload?.lines?.some((line) => digitalProducts.has(line.productId))
+      ? 'record_digital_sale'
+      : name;
+  return request(`/rest/v1/rpc/${targetName}`, { token, method: 'POST', body: args });
 };
 async function user(label) {
   const email = `cash-${label}-${randomUUID()}@example.test`;
@@ -243,6 +250,7 @@ const ownerEnvelope = (type, payload, envelopeSession = sessionId) => ({
   actorId: owner.id,
 });
 const cardProduct = randomUUID();
+digitalProducts.add(cardProduct);
 await call(owner.token, 'create_product', {
   p_product_id: cardProduct,
   p_shop_id: shopId,
@@ -253,6 +261,13 @@ await call(owner.token, 'create_product', {
   p_price_id: null,
   p_price_cents: null,
 });
+const digitalPolicy = await call(owner.token, 'set_digital_sale_policy', {
+  p_shop_id: shopId,
+  p_enabled: true,
+  p_ceiling_cents: '9223372036854775807',
+  p_expected_version: 0,
+});
+assert.equal(digitalPolicy.code, 'policy_recorded');
 const rollbackPhysicalProduct = randomUUID();
 const rollbackPhysicalPrice = randomUUID();
 await call(owner.token, 'create_product', {
@@ -2737,6 +2752,14 @@ async function exactMoneyShop(label, openingCents, pettyTargetCents, cashControl
     p_price_id: null,
     p_price_cents: null,
   });
+  digitalProducts.add(productId);
+  const policy = await call(owner.token, 'set_digital_sale_policy', {
+    p_shop_id: id,
+    p_enabled: true,
+    p_ceiling_cents: '9223372036854775807',
+    p_expected_version: 0,
+  });
+  assert.equal(policy.code, 'policy_recorded');
   let localSequence = 0;
   const makeOperation = (type, payload, payloadVersion = 1) => ({
     ...envelope(type, payload, session),
@@ -3478,6 +3501,7 @@ await call(foreign.token, 'create_product', {
   p_price_cents: 100,
 });
 const foreignSaleProductId = randomUUID();
+digitalProducts.add(foreignSaleProductId);
 await call(foreign.token, 'create_product', {
   p_product_id: foreignSaleProductId,
   p_shop_id: foreignShopId,
@@ -3488,6 +3512,13 @@ await call(foreign.token, 'create_product', {
   p_price_id: null,
   p_price_cents: null,
 });
+const foreignDigitalPolicy = await call(foreign.token, 'set_digital_sale_policy', {
+  p_shop_id: foreignShopId,
+  p_enabled: true,
+  p_ceiling_cents: '9223372036854775807',
+  p_expected_version: 0,
+});
+assert.equal(foreignDigitalPolicy.code, 'policy_recorded');
 const submitPurchase = async ({ token, actor, operationShop, session, supplier, product }) => {
   const purchaseId = randomUUID();
   const operation = {
@@ -4118,29 +4149,61 @@ assert.equal(
 );
 const poisonOperationId = randomUUID();
 const poisonPaymentId = randomUUID();
-const poisonSql = `BEGIN;
+await withCommittedFixture({
+  create: async () => {
+    const poisonSql = `BEGIN;
 SET LOCAL session_replication_role = replica;
 INSERT INTO public.cash_movements(shop_id,operation_id,shop_session_id,actor_user_id,movement_type,amount_cents,direction,sale_payment_id)
 VALUES ('${foreignShopId}','${poisonOperationId}','${foreignSessionId}','${foreign.id}','cash_sale',9223372036854775807,'in','${poisonPaymentId}');
 COMMIT;`;
-execFileSync('psql', [env.DB_URL, '-X', '-v', 'ON_ERROR_STOP=1', '-c', poisonSql], {
-  stdio: 'pipe',
+    execFileSync('psql', [env.DB_URL, '-X', '-v', 'ON_ERROR_STOP=1', '-c', poisonSql], {
+      stdio: 'pipe',
+    });
+  },
+  exercise: async () => {
+    for (const view of ['cash_position_view', 'cash_session_reconciliation_view']) {
+      const scoped = await rows(
+        owner.token,
+        view,
+        `shop_id=eq.${shopId}&select=shop_id,shop_session_id,basis_source`,
+      );
+      assert.ok(
+        scoped.length > 0,
+        `healthy shop read succeeds despite poisoned unrelated ${view} history`,
+      );
+      assert.ok(
+        scoped.every((row) => row.shop_id === shopId),
+        `${view} returns only requested shop rows`,
+      );
+    }
+  },
+  cleanup: async () => {
+    const cleanupSql = `BEGIN;
+SET LOCAL session_replication_role = replica;
+DELETE FROM public.cash_movements
+WHERE shop_id = '${foreignShopId}'
+  AND operation_id = '${poisonOperationId}'
+  AND sale_payment_id = '${poisonPaymentId}';
+COMMIT;`;
+    execFileSync('psql', [env.DB_URL, '-X', '-v', 'ON_ERROR_STOP=1', '-c', cleanupSql], {
+      stdio: 'pipe',
+    });
+  },
+  assertClean: async () => {
+    assert.equal(
+      sql(
+        `select count(*) from public.cash_movements where shop_id='${foreignShopId}' and operation_id='${poisonOperationId}' and sale_payment_id='${poisonPaymentId}'`,
+      ),
+      '0',
+      'poison fixture is absent after its API assertions',
+    );
+    assert.equal(
+      sql("select current_setting('session_replication_role')"),
+      'origin',
+      'replication role returns to origin after fixture cleanup',
+    );
+  },
 });
-for (const view of ['cash_position_view', 'cash_session_reconciliation_view']) {
-  const scoped = await rows(
-    owner.token,
-    view,
-    `shop_id=eq.${shopId}&select=shop_id,shop_session_id,basis_source`,
-  );
-  assert.ok(
-    scoped.length > 0,
-    `healthy shop read succeeds despite poisoned unrelated ${view} history`,
-  );
-  assert.ok(
-    scoped.every((row) => row.shop_id === shopId),
-    `${view} returns only requested shop rows`,
-  );
-}
 const denied = directResults;
 const anonRead = await request(`/rest/v1/cash_movement_view?shop_id=eq.${shopId}&select=id`);
 assert.notEqual(anonRead.response.status, 200);
@@ -4215,6 +4278,7 @@ await call(owner.token, 'register_device_actor', {
   p_device_id: privacyOwnerDeviceId,
 });
 const privacyProductId = randomUUID();
+digitalProducts.add(privacyProductId);
 await call(owner.token, 'create_product', {
   p_product_id: privacyProductId,
   p_shop_id: privacyShopId,
@@ -4225,6 +4289,13 @@ await call(owner.token, 'create_product', {
   p_price_id: null,
   p_price_cents: null,
 });
+const privacyDigitalPolicy = await call(owner.token, 'set_digital_sale_policy', {
+  p_shop_id: privacyShopId,
+  p_enabled: true,
+  p_ceiling_cents: '9223372036854775807',
+  p_expected_version: 0,
+});
+assert.equal(privacyDigitalPolicy.code, 'policy_recorded');
 assert.equal(
   (
     await call(worker.token, 'create_sale', {

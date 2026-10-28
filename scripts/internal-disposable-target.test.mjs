@@ -143,7 +143,7 @@ test('internal target fails closed on any published port', () => {
   try {
     assert.throws(
       () => verifyInternalTarget(profile, { run, expectedWorkdir: profile.workdir }),
-      /publishes a host port/u,
+      /published port bindings differ/u,
     );
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -156,7 +156,7 @@ test('internal target fails closed on an external network or unexpected membersh
   try {
     assert.throws(
       () => verifyInternalTarget(profile, { run, expectedWorkdir: profile.workdir }),
-      /internal bridge/u,
+      /driver\/isolation mode/u,
     );
     network.Internal = true;
     network.Containers['c'.repeat(64)] = { Name: 'unlisted' };
@@ -176,6 +176,131 @@ test('internal target fails closed when an unlisted runner joins the network', (
     assert.throws(
       () => verifyInternalTarget(profile, { run, expectedWorkdir: profile.workdir }),
       /membership/u,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('Supabase target verifies a distinct bridge and only explicitly profiled loopback services', () => {
+  const { root, profile, container, network, run } = fixture();
+  const apiId = 'c'.repeat(64);
+  const apiName = `${projectId}-api`;
+  const api = {
+    Id: apiId,
+    Name: `/${apiName}`,
+    Config: {
+      Image: 'public.ecr.aws/supabase/kong:2.8.1',
+      Labels: {
+        'com.supabase.cli.project': projectId,
+        'com.supabase.cli.workdir': resolve(profile.workdir),
+      },
+    },
+    HostConfig: { PortBindings: { '8000/tcp': [{ HostIp: '', HostPort: '55441' }] } },
+    Image: `sha256:${'e'.repeat(64)}`,
+    NetworkSettings: { Networks: { [networkName]: { Aliases: [apiName] } } },
+    State: { Status: 'running' },
+  };
+  profile.networkInternal = false;
+  profile.platformLabelMode = 'supabase';
+  profile.apiContainer = apiName;
+  profile.containers[0].publishedPorts = [
+    { containerPort: '5432/tcp', hostIp: '', hostPort: '55442' },
+  ];
+  profile.containers.push({
+    name: apiName,
+    id: apiId,
+    image: api.Config.Image,
+    imageId: api.Image,
+    publishedPorts: [{ containerPort: '8000/tcp', hostIp: '', hostPort: '55441' }],
+  });
+  container.Config.Labels = {
+    'com.supabase.cli.project': projectId,
+    'com.supabase.cli.workdir': resolve(profile.workdir),
+  };
+  container.HostConfig.PortBindings = {
+    '5432/tcp': [{ HostIp: '', HostPort: '55442' }],
+  };
+  network.Internal = false;
+  network.Containers = {
+    [dbId]: { Name: dbContainer },
+    [apiId]: { Name: apiName },
+  };
+  const supabaseRun = (_command, args) => {
+    if (args[0] === 'inspect' && args[1] === apiId) return JSON.stringify([api]);
+    return run(_command, args);
+  };
+  try {
+    const evidence = verifyInternalTarget(profile, {
+      run: supabaseRun,
+      expectedWorkdir: profile.workdir,
+    });
+    assert.equal(evidence.networkId, networkId);
+    assert.equal(evidence.containers.length, 2);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('Supabase target rejects any port beyond its exact database and API profile', () => {
+  const { root, profile, container, network, run } = fixture();
+  const apiId = 'c'.repeat(64);
+  const apiName = `${projectId}-api`;
+  const api = {
+    Id: apiId,
+    Name: `/${apiName}`,
+    Config: {
+      Image: 'public.ecr.aws/supabase/kong:2.8.1',
+      Labels: {
+        'com.supabase.cli.project': projectId,
+        'com.supabase.cli.workdir': resolve(profile.workdir),
+      },
+    },
+    HostConfig: { PortBindings: { '8000/tcp': [{ HostIp: '', HostPort: '55441' }] } },
+    Image: `sha256:${'e'.repeat(64)}`,
+    NetworkSettings: { Networks: { [networkName]: { Aliases: [apiName] } } },
+    State: { Status: 'running' },
+  };
+  profile.networkInternal = false;
+  profile.platformLabelMode = 'supabase';
+  profile.apiContainer = apiName;
+  profile.containers[0].publishedPorts = [
+    { containerPort: '5432/tcp', hostIp: '', hostPort: '55442' },
+  ];
+  profile.containers.push({
+    name: apiName,
+    id: apiId,
+    image: api.Config.Image,
+    imageId: api.Image,
+    publishedPorts: [{ containerPort: '8000/tcp', hostIp: '', hostPort: '55441' }],
+  });
+  container.Config.Labels = {
+    'com.supabase.cli.project': projectId,
+    'com.supabase.cli.workdir': resolve(profile.workdir),
+  };
+  container.HostConfig.PortBindings = {
+    '5432/tcp': [
+      { HostIp: '', HostPort: '55442' },
+      { HostIp: '', HostPort: '55443' },
+    ],
+  };
+  network.Internal = false;
+  network.Containers = {
+    [dbId]: { Name: dbContainer },
+    [apiId]: { Name: apiName },
+  };
+  const supabaseRun = (_command, args) => {
+    if (args[0] === 'inspect' && args[1] === apiId) return JSON.stringify([api]);
+    return run(_command, args);
+  };
+  try {
+    assert.throws(
+      () =>
+        verifyInternalTarget(profile, {
+          run: supabaseRun,
+          expectedWorkdir: profile.workdir,
+        }),
+      /published port bindings differ/u,
     );
   } finally {
     rmSync(root, { recursive: true, force: true });

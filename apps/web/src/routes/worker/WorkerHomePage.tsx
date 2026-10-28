@@ -26,6 +26,11 @@ import { additionalAttentionCount } from './saved-item-data';
 import { SavedItemChip } from './SavedItemChip';
 import { workerHeadlineCopy } from '../../features/resolution/worker-presentation';
 import { SessionStartActions } from '../../features/sessions/SessionStartActions';
+import { getSupabaseClient } from '../../data/remote/client';
+import {
+  readWorkerRecordedDigitalSales,
+  type WorkerRecordedDigitalSale,
+} from './worker-recorded-sales';
 
 function connectionState(startupState: string): WorkerConnectionState {
   if (startupState === 'ONLINE_READY') return 'online';
@@ -75,8 +80,24 @@ function WorkerHomeContent({
   const [dataLoading, setDataLoading] = useState(true);
   const [dataUnavailable, setDataUnavailable] = useState(false);
   const [syncing, setSyncing] = useState(isSyncPassInFlight());
+  const [recordedDigitalSales, setRecordedDigitalSales] = useState<
+    readonly WorkerRecordedDigitalSale[]
+  >([]);
+  const [recordedSalesUnavailable, setRecordedSalesUnavailable] = useState(false);
   const connection = connectionState(startupState);
   const actorId = account?.userId;
+
+  const refreshRecordedSales = useCallback(async () => {
+    if (!actorId || startupState !== 'ONLINE_READY') return;
+    const state = getSupabaseClient();
+    if (state.kind !== 'ready') return;
+    try {
+      setRecordedDigitalSales(await readWorkerRecordedDigitalSales(state.client, shopId, actorId));
+      setRecordedSalesUnavailable(false);
+    } catch {
+      setRecordedSalesUnavailable(true);
+    }
+  }, [actorId, shopId, startupState]);
 
   const refreshHomeData = useCallback(async () => {
     try {
@@ -93,21 +114,28 @@ function WorkerHomeContent({
 
   useEffect(() => {
     const initialLoad = window.setTimeout(() => void refreshHomeData(), 0);
+    const initialSalesLoad = window.setTimeout(() => void refreshRecordedSales(), 0);
     const onProjectionChanged = () => void refreshHomeData();
     const onSyncActivityChanged = () => {
       setSyncing(isSyncPassInFlight());
       void refreshHomeData();
     };
+    const onReturnOnline = () => void refreshRecordedSales();
+    window.addEventListener('online', onReturnOnline);
+    window.addEventListener('focus', onReturnOnline);
     window.addEventListener('avyl:projection-changed', onProjectionChanged);
     window.addEventListener('avyl:operation-enqueued', onProjectionChanged);
     window.addEventListener('avyl:sync-activity-changed', onSyncActivityChanged);
     return () => {
       window.clearTimeout(initialLoad);
+      window.clearTimeout(initialSalesLoad);
+      window.removeEventListener('online', onReturnOnline);
+      window.removeEventListener('focus', onReturnOnline);
       window.removeEventListener('avyl:projection-changed', onProjectionChanged);
       window.removeEventListener('avyl:operation-enqueued', onProjectionChanged);
       window.removeEventListener('avyl:sync-activity-changed', onSyncActivityChanged);
     };
-  }, [refreshHomeData]);
+  }, [refreshHomeData, refreshRecordedSales]);
 
   const sessionCheckFailed = session.stale && !session.session && !session.loading;
   const label =
@@ -124,6 +152,8 @@ function WorkerHomeContent({
   const safeCash = expectedCash === null ? null : formatCents(expectedCash);
   const work = homeData?.work;
   const statuses = homeData?.savedItemStatuses ?? [];
+  const recordedOperationIds = new Set(recordedDigitalSales.map((sale) => sale.operationId));
+  const localStatuses = statuses.filter((item) => !recordedOperationIds.has(item.operationId));
   // design §6.4: the existing count plus persistent faults and claim conflicts it does not count.
   const attentionCount =
     work?.recoveryOrAttentionCount === null || work?.recoveryOrAttentionCount === undefined
@@ -457,9 +487,9 @@ function WorkerHomeContent({
           <h2 id="worker-saved-items-title">Your saved items</h2>
           {dataLoading ? (
             <p>Checking saved items…</p>
-          ) : statuses.length ? (
+          ) : localStatuses.length ? (
             <ul>
-              {statuses.map((item) => (
+              {localStatuses.map((item) => (
                 <li key={item.operationId}>
                   <Link
                     aria-label={`${item.typeLabel}, ${workerHeadlineCopy[item.headline].label}`}
@@ -482,6 +512,30 @@ function WorkerHomeContent({
             </ul>
           ) : (
             <p>No saved items yet.</p>
+          )}
+          <h3>Recorded digital sales</h3>
+          {recordedSalesUnavailable ? (
+            <p role="status">
+              Recorded sales could not be refreshed. Saved work status is shown separately.
+            </p>
+          ) : recordedDigitalSales.length ? (
+            <ul>
+              {recordedDigitalSales.map((sale) => (
+                <li key={sale.operationId}>
+                  <div>
+                    <strong>{sale.productNames.join(', ')}</strong>
+                    <span>{new Date(sale.recordedAt).toLocaleString()}</span>
+                  </div>
+                  <div>
+                    <strong>{formatCents(sale.totalCents)}</strong>
+                    <span>{sale.paymentMethod}</span>
+                    <span>Recorded · Sale {sale.saleId.slice(0, 8)}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>No recorded digital sales found for this Worker.</p>
           )}
         </section>
 

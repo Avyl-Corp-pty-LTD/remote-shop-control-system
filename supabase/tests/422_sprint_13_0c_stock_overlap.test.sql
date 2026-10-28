@@ -27,12 +27,20 @@ returns jsonb language sql stable as $$
 $$;
 create function pg_temp.sale(target_actor uuid,target_device uuid,target_seq bigint,target_operation uuid,target_sale uuid,
   target_line uuid,target_payment uuid,target_product uuid,target_price uuid)
-returns jsonb language sql as $$
- select public.create_sale(pg_temp.env('42240000-0000-4000-8000-000000000001',target_actor,target_device,target_seq,
+returns jsonb language plpgsql as $$
+declare envelope jsonb;
+begin
+ envelope:=pg_temp.env('42240000-0000-4000-8000-000000000001',target_actor,target_device,target_seq,
   target_operation,'sale.create',jsonb_build_object('saleId',target_sale,
    'payments',jsonb_build_array(jsonb_build_object('paymentId',target_payment,'method','card','amountCents','1200','terminalApproved',true)),
    'lines',jsonb_build_array(jsonb_build_object('lineId',target_line,'productId',target_product,'pricingMode','fixed',
-     'quantityThousandths','1000','priceId',target_price,'expectedLineTotalCents','1200'))),2))
+     'quantityThousandths','1000','priceId',target_price,'expectedLineTotalCents','1200'))),2);
+ if exists(select 1 from public.products p where p.shop_id='42210000-0000-4000-8000-000000000001'
+      and p.id=target_product and p.kind='digital_service') then
+   return public.record_digital_sale(envelope);
+ end if;
+ return public.create_sale(envelope);
+end
 $$;
 create function pg_temp.result_under_mutations(target_name text,needles text[],replacements text[],query text)
 returns text language plpgsql security definer set search_path='' as $function$
@@ -147,6 +155,8 @@ grant execute on all functions in schema pg_temp to authenticated;
 
 set local role authenticated;
 select pg_temp.act('42200000-0000-4000-8000-000000000001');
+select is(public.set_digital_sale_policy('42210000-0000-4000-8000-000000000001',true,'1000000',0)->>'code',
+  'policy_recorded','Owner explicitly enables the online digital-sale test policy');
 select lives_ok($$select public.open_shop_session('42240000-0000-4000-8000-000000000001','42210000-0000-4000-8000-000000000001')$$,
  'Owner opens source event session S1');
 select lives_ok($$select public.activate_shop_session('42240000-0000-4000-8000-000000000001')$$,'S1 activates');
@@ -554,7 +564,7 @@ select is(public.create_sale(pg_temp.env('42240000-0000-4000-8000-000000000003',
     'lines',jsonb_build_array(jsonb_build_object('lineId','422b0000-0000-4000-8000-000000000021','productId','42250000-0000-4000-8000-000000000003',
       'pricingMode','fixed','quantityThousandths','1000','priceId','42260000-0000-4000-8000-000000000003','expectedLineTotalCents','1200'))),2))->>'code',
   'sale_recorded','S3 sells the last unit whose inactive-zero exclusion is later corrected');
-select is(public.create_sale(pg_temp.env('42240000-0000-4000-8000-000000000003','42200000-0000-4000-8000-000000000001',
+select is(public.record_digital_sale(pg_temp.env('42240000-0000-4000-8000-000000000003','42200000-0000-4000-8000-000000000001',
   '42230000-0000-4000-8000-000000000001',23,'42270000-0000-4000-8000-000000000023','sale.create',jsonb_build_object(
     'saleId','422a0000-0000-4000-8000-000000000022',
     'payments',jsonb_build_array(jsonb_build_object('paymentId','422c0000-0000-4000-8000-000000000022','method','card','amountCents','1201','terminalApproved',true)),

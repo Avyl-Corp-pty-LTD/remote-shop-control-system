@@ -65,12 +65,23 @@ returns jsonb language sql stable as $$
 $$;
 create function pg_temp.sale(target_actor uuid,target_device uuid,target_seq bigint,target_operation uuid,target_sale uuid,
   target_line uuid,target_payment uuid,target_method text,target_product uuid,target_price uuid)
-returns jsonb language sql as $$
-  select public.create_sale(jsonb_set(pg_temp.env(target_actor,target_device,target_seq,target_operation,'sale.create',jsonb_build_object(
+returns jsonb language plpgsql as $$
+declare product_kind text; envelope jsonb;
+begin
+  select p.kind into product_kind from public.products p
+    where p.shop_id='42100000-0000-4000-8000-000000000001' and p.id=target_product;
+  envelope:=jsonb_set(pg_temp.env(target_actor,target_device,target_seq,target_operation,'sale.create',jsonb_build_object(
     'saleId',target_sale,'payments',jsonb_build_array(jsonb_build_object('paymentId',target_payment,'method',target_method,'amountCents','1200')
       || case when target_method='card' then jsonb_build_object('terminalApproved',true) else '{}'::jsonb end),
-    'lines',jsonb_build_array(jsonb_build_object('lineId',target_line,'productId',target_product,'pricingMode','fixed',
-      'quantityThousandths','1000','priceId',target_price,'expectedLineTotalCents','1200')))),'{payloadVersion}','2'::jsonb))
+    'lines',jsonb_build_array(case when product_kind='digital_service' then
+      jsonb_build_object('lineId',target_line,'productId',target_product,'pricingMode','entered_at_sale',
+        'quantityThousandths','1000','unitPriceCents','1200')
+      else jsonb_build_object('lineId',target_line,'productId',target_product,'pricingMode','fixed',
+        'quantityThousandths','1000','priceId',target_price,'expectedLineTotalCents','1200') end))),
+    '{payloadVersion}','2'::jsonb);
+  if product_kind='digital_service' then return public.record_digital_sale(envelope); end if;
+  return public.create_sale(envelope);
+end
 $$;
 create function pg_temp.sale_partial(target_actor uuid,target_device uuid,target_seq bigint,target_operation uuid,target_sale uuid,
   target_line uuid,target_payment uuid,target_product uuid,target_price uuid)
@@ -174,9 +185,11 @@ select is(public.activate_stock_count_regime('42100000-0000-4000-8000-0000000000
 reset role;
 set local role authenticated;
 select pg_temp.act('42000000-0000-4000-8000-000000000001');
-select lives_ok($$select public.create_product('42500000-0000-4000-8000-000000000001','42100000-0000-4000-8000-000000000001','Original digital item','digital_service','each','fixed','42600000-0000-4000-8000-000000000001',1200)$$,
+select is(public.set_digital_sale_policy('42100000-0000-4000-8000-000000000001',true,'1000000',0)->>'code','policy_recorded',
+  'Owner enables online digital sales for the correction fixtures');
+select lives_ok($$select public.create_product('42500000-0000-4000-8000-000000000001','42100000-0000-4000-8000-000000000001','Original digital item','digital_service','each','entered_at_sale',null,null)$$,
   'original immutable product snapshot is available');
-select lives_ok($$select public.create_product('42500000-0000-4000-8000-000000000002','42100000-0000-4000-8000-000000000001','Replacement digital item','digital_service','each','fixed','42600000-0000-4000-8000-000000000002',1200)$$,
+select lives_ok($$select public.create_product('42500000-0000-4000-8000-000000000002','42100000-0000-4000-8000-000000000001','Replacement digital item','digital_service','each','entered_at_sale',null,null)$$,
   'equal-value replacement product is available');
 select lives_ok($$select public.create_product('42500000-0000-4000-8000-000000000003','42100000-0000-4000-8000-000000000001','Original physical item','physical','each','fixed','42600000-0000-4000-8000-000000000003',1200)$$,
   'original physical product is available');
@@ -343,7 +356,7 @@ insert into worker_line_correction select pg_temp.correction('42000000-0000-4000
   '42700000-0000-4000-8000-000000000011','42a00000-0000-4000-8000-000000000010',0,
   jsonb_build_array(jsonb_build_object('sourceType','sale_line','sourceLineId','42b00000-0000-4000-8000-000000000010',
     'reverseQuantityThousandths','1000','replacement',jsonb_build_object('productId','42500000-0000-4000-8000-000000000002',
-      'quantityThousandths','1000','pricingMode','fixed','priceId','42600000-0000-4000-8000-000000000002'))),
+      'quantityThousandths','1000','pricingMode','entered_at_sale','unitPriceCents','1200'))),
   '1200','0','0');
 select is((select result->>'code' from worker_line_correction),'sale_corrected','Worker equal-total own-sale line correction commits');
 select is((select count(*)::int from public.sale_amendments where operation_id='42700000-0000-4000-8000-000000000011'),
@@ -744,11 +757,11 @@ select is((select count(*)::int from public.cash_movements where operation_id='4
 -- belongs in S3 custody as carried but uncounted cash.
 set local role authenticated;
 select pg_temp.act('42000000-0000-4000-8000-000000000001');
-select is(public.create_sale(pg_temp.env_at('42100000-0000-4000-8000-000000000001','42400000-0000-4000-8000-000000000002',
+select is(public.record_digital_sale(pg_temp.env_at('42100000-0000-4000-8000-000000000001','42400000-0000-4000-8000-000000000002',
   '42000000-0000-4000-8000-000000000001','42300000-0000-4000-8000-000000000001',19,
   '42700000-0000-4000-8000-000000000053','sale.create',2,jsonb_build_object('saleId','42a00000-0000-4000-8000-000000000051',
     'lines',jsonb_build_array(jsonb_build_object('lineId','42b00000-0000-4000-8000-000000000051','productId','42500000-0000-4000-8000-000000000001',
-      'pricingMode','fixed','quantityThousandths','1000','priceId','42600000-0000-4000-8000-000000000001','expectedLineTotalCents','1200')),
+      'pricingMode','entered_at_sale','quantityThousandths','1000','unitPriceCents','1200')),
     'payments',jsonb_build_array(jsonb_build_object('paymentId','42c00000-0000-4000-8000-000000000051','method','cash','amountCents','1200')))))->>'code',
   'sale_recorded','current S2 sale records a real 1200-cent cash movement after S1 count');
 select lives_ok($$select public.begin_shop_closing_v2('42400000-0000-4000-8000-000000000002',3)$$,
@@ -839,8 +852,10 @@ insert into public.devices(shop_id,id,first_seen_by) values
 set local role authenticated;
 select pg_temp.act('42000000-0000-4000-8000-000000000001');
 select lives_ok($$select public.create_product('42500000-0000-4000-8000-000000000010','42100000-0000-4000-8000-000000000002',
-  'Ambiguous cash chronology item','digital_service','each','fixed','42600000-0000-4000-8000-000000000010',1200)$$,
+  'Ambiguous cash chronology item','digital_service','each','entered_at_sale',null,null)$$,
   'second shop has an immutable digital item for chronology history');
+select is(public.set_digital_sale_policy('42100000-0000-4000-8000-000000000002',true,'1000000',0)->>'code',
+  'policy_recorded','Owner enables online digital sales in the second shop');
 select lives_ok($$select public.open_shop_session('42400000-0000-4000-8000-000000000010','42100000-0000-4000-8000-000000000002')$$,
   'second shop opens its original sale session');
 select lives_ok($$select public.activate_shop_session('42400000-0000-4000-8000-000000000010')$$,
@@ -854,11 +869,11 @@ select is(public.activate_stock_count_regime('42100000-0000-4000-8000-0000000000
 reset role;
 set local role authenticated;
 select pg_temp.act('42000000-0000-4000-8000-000000000001');
-select is(public.create_sale(pg_temp.env_at('42100000-0000-4000-8000-000000000002','42400000-0000-4000-8000-000000000010',
+select is(public.record_digital_sale(pg_temp.env_at('42100000-0000-4000-8000-000000000002','42400000-0000-4000-8000-000000000010',
   '42000000-0000-4000-8000-000000000001','42300000-0000-4000-8000-000000000003',1,
   '42700000-0000-4000-8000-000000000060','sale.create',2,jsonb_build_object('saleId','42a00000-0000-4000-8000-000000000060',
     'lines',jsonb_build_array(jsonb_build_object('lineId','42b00000-0000-4000-8000-000000000060','productId','42500000-0000-4000-8000-000000000010',
-      'pricingMode','fixed','quantityThousandths','1000','priceId','42600000-0000-4000-8000-000000000010','expectedLineTotalCents','1200')),
+      'pricingMode','entered_at_sale','quantityThousandths','1000','unitPriceCents','1200')),
     'payments',jsonb_build_array(jsonb_build_object('paymentId','42c00000-0000-4000-8000-000000000060','method','cash','amountCents','1200')))))->>'code',
   'sale_recorded','ambiguous-history sale produces a real 1200-cent cash fact');
 reset role;

@@ -20,6 +20,7 @@ select public.open_shop_session('44250000-0000-4000-8000-000000000001','44210000
 select public.record_opening_cash_float('44210000-0000-4000-8000-000000000001','442e0000-0000-4000-8000-000000000001','44250000-0000-4000-8000-000000000001','10000');
 select public.activate_shop_session('44250000-0000-4000-8000-000000000001');
 select public.set_credit_policy('44210000-0000-4000-8000-000000000001','442f0000-0000-4000-8000-000000000001','20000');
+select public.set_digital_sale_policy('44210000-0000-4000-8000-000000000001',true,'1000000',0);
 select public.create_product('44260000-0000-4000-8000-000000000001','44210000-0000-4000-8000-000000000001','Original digital','digital_service','each','fixed','44270000-0000-4000-8000-000000000001',5000);
 select public.create_product('44260000-0000-4000-8000-000000000002','44210000-0000-4000-8000-000000000001','Replacement digital','digital_service','each','fixed','44270000-0000-4000-8000-000000000002',5000);
 select public.create_product('44260000-0000-4000-8000-000000000003','44210000-0000-4000-8000-000000000001','Second original digital','digital_service','each','fixed','44270000-0000-4000-8000-000000000003',5000);
@@ -35,7 +36,7 @@ returns jsonb language sql as $$
 $$;
 select set_config('request.jwt.claim.sub','44200000-0000-4000-8000-000000000002',true);
 create temporary table reserve_op as select public.reserve_credit_sale_operation('44210000-0000-4000-8000-000000000001','44280000-0000-4000-8000-000000000001','sale.create',3) result;
-select is(public.create_sale(pg_temp.env((select (result->>'operationId')::uuid from reserve_op),'sale.create',1,
+select is(public.record_digital_sale(pg_temp.env((select (result->>'operationId')::uuid from reserve_op),'sale.create',1,
  jsonb_build_object('saleId','44290000-0000-4000-8000-000000000001','customerId','44240000-0000-4000-8000-000000000001',
  'payments',jsonb_build_array(jsonb_build_object('paymentId','442a0000-0000-4000-8000-000000000001','method','credit','amountCents','10000')),
  'lines',jsonb_build_array(jsonb_build_object('lineId','442b0000-0000-4000-8000-000000000001','productId','44260000-0000-4000-8000-000000000001',
@@ -137,7 +138,7 @@ select public.create_product('44260000-0000-4000-8000-000000000005','44210000-00
 select set_config('request.jwt.claim.sub','44200000-0000-4000-8000-000000000002',true);
 create temporary table reserve_b as select public.reserve_credit_sale_operation('44210000-0000-4000-8000-000000000001',
  '44280000-0000-4000-8000-000000000004','sale.create',3) result;
-select is(public.create_sale(pg_temp.env((select (result->>'operationId')::uuid from reserve_b),'sale.create',2,
+select is(public.record_digital_sale(pg_temp.env((select (result->>'operationId')::uuid from reserve_b),'sale.create',2,
  jsonb_build_object('saleId','44290000-0000-4000-8000-000000000002','customerId','44240000-0000-4000-8000-000000000001',
  'payments',jsonb_build_array(jsonb_build_object('paymentId','442a0000-0000-4000-8000-000000000002','method','credit','amountCents','6000')),
  'lines',jsonb_build_array(jsonb_build_object('lineId','442b0000-0000-4000-8000-000000000003','productId','44260000-0000-4000-8000-000000000005',
@@ -227,7 +228,7 @@ select set_config('request.jwt.claim.sub','44200000-0000-4000-8000-000000000002'
 create temporary table m16_sale_reservation as
  select public.reserve_credit_sale_operation('44210000-0000-4000-8000-000000000001',
   '44280000-0000-4000-8000-000000000008','sale.create',3) result;
-select is(public.create_sale(pg_temp.env((select (result->>'operationId')::uuid from m16_sale_reservation),
+select is(public.record_digital_sale(pg_temp.env((select (result->>'operationId')::uuid from m16_sale_reservation),
  'sale.create',3,jsonb_build_object('saleId','44290000-0000-4000-8000-000000000003','customerId','44240000-0000-4000-8000-000000000001',
  'payments',jsonb_build_array(jsonb_build_object('paymentId','442a0000-0000-4000-8000-000000000003','method','credit','amountCents','5000')),
  'lines',jsonb_build_array(jsonb_build_object('lineId','442b0000-0000-4000-8000-000000000004','productId','44260000-0000-4000-8000-000000000001',
@@ -341,7 +342,7 @@ select throws_ok($$select public.owner_credit_summary('44210000-0000-4000-8000-0
 select throws_ok($$select public.owner_attention_page('44210000-0000-4000-8000-000000000001')$$,
  'P0001','credit_obligation_ledger_invalid','Owner attention reader inherits canonical validation');
 select set_config('request.jwt.claim.sub','44200000-0000-4000-8000-000000000002',true);
-select throws_ok($$select public.create_sale(pg_temp.env((select (result->>'operationId')::uuid from m16_sale_rejection_reservation),
+select throws_ok($$select public.record_digital_sale(pg_temp.env((select (result->>'operationId')::uuid from m16_sale_rejection_reservation),
  'sale.create',4,jsonb_build_object('saleId','44290000-0000-4000-8000-000000000004','customerId','44240000-0000-4000-8000-000000000001',
  'payments',jsonb_build_array(jsonb_build_object('paymentId','442a0000-0000-4000-8000-000000000004','method','credit','amountCents','5000')),
  'lines',jsonb_build_array(jsonb_build_object('lineId','442b0000-0000-4000-8000-000000000005','productId','44260000-0000-4000-8000-000000000001',

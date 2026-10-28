@@ -4,8 +4,11 @@ import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 
 const [projectId, requestedWorkdir, repoRoot = process.cwd()] = process.argv.slice(2);
-const templateName = 'supabase_db_rcss-sprint133-replay-20261021';
-const templateProject = 'rcss-sprint133-replay-20261021';
+const templateName = 'supabase_db_rcss-s14-internal-final-b3-drill-2026102';
+const templateProject = 'rcss-s14-internal-final-b3-drill-2026102';
+const templateWorkdir = '/private/tmp/rcss-s14-internal/final-b3-drill-20261028';
+const templateSystemIdentifier = '7701645791062482982';
+const templateLatestMigration = '20261103420002';
 if (!projectId || !requestedWorkdir)
   throw new Error(
     'Usage: node scripts/provision-internal-disposable.mjs <unique-project-id> <new-workdir> [repo-root]',
@@ -36,18 +39,33 @@ function randomSecret(bytes) {
 
 const template = inspect(templateName);
 const labels = template.Config?.Labels ?? {};
+const sourceProfile = JSON.parse(
+  readFileSync(resolve(templateWorkdir, 'internal-target.json'), 'utf8'),
+);
+const templateProfileContainer = sourceProfile.containers.find(
+  (entry) => entry.name === templateName,
+);
 if (
   labels['com.supabase.cli.project'] !== templateProject ||
-  !String(labels['com.supabase.cli.workdir'] ?? '').startsWith(
-    '/tmp/rcss-sprint133-replay-20261021',
-  ) ||
-  !String(template.Config?.Image ?? '').includes('supabase/postgres:17.11')
+  resolve(labels['com.supabase.cli.workdir'] ?? '') !== resolve(templateWorkdir) ||
+  template.Config?.Image !== 'public.ecr.aws/supabase/postgres:17.11.0.003' ||
+  sourceProfile.projectId !== templateProject ||
+  resolve(sourceProfile.workdir) !== resolve(templateWorkdir) ||
+  sourceProfile.systemIdentifier !== templateSystemIdentifier ||
+  sourceProfile.serverVersionNum !== 170011 ||
+  sourceProfile.migrationCount !== 156 ||
+  sourceProfile.latestMigration !== templateLatestMigration ||
+  sourceProfile.dbContainer !== templateName ||
+  templateProfileContainer?.id !== template.Id ||
+  templateProfileContainer?.imageId !== template.Image ||
+  JSON.stringify(templateProfileContainer?.publishedPorts ?? []) !==
+    JSON.stringify([{ containerPort: '5432/tcp', hostIp: '', hostPort: '55732' }])
 )
   throw new Error(
-    'Refusing provisioning: read-only Postgres template is not the explicitly approved RCSS replay project.',
+    'Refusing provisioning: PostgreSQL template does not match the verified RCSS PG17.11 disposable identity.',
   );
 if (template.State?.Status !== 'running')
-  throw new Error('Refusing provisioning: approved Postgres template is not running.');
+  throw new Error('Refusing provisioning: verified PG17.11 Postgres template is not running.');
 if (workdir === resolve(labels['com.supabase.cli.workdir']))
   throw new Error('Refusing provisioning: new workdir resolves to the template project.');
 
@@ -67,6 +85,15 @@ writeFileSync(
 const networkName = `${projectId}-net`;
 const volumeName = `${projectId}-data`;
 const dbContainer = `${projectId}-db`;
+const existingContainers = docker(['ps', '-a', '--format', '{{.Names}}']).split(/\r?\n/u);
+const existingNetworks = docker(['network', 'ls', '--format', '{{.Name}}']).split(/\r?\n/u);
+const existingVolumes = docker(['volume', 'ls', '--format', '{{.Name}}']).split(/\r?\n/u);
+if (
+  existingContainers.includes(dbContainer) ||
+  existingNetworks.includes(networkName) ||
+  existingVolumes.includes(volumeName)
+)
+  throw new Error('Refusing provisioning: target container, network, or volume already exists.');
 const networkId = docker([
   'network',
   'create',
@@ -79,6 +106,8 @@ const networkId = docker([
   `rcss.internal.workdir=${workdir}`,
   networkName,
 ]);
+if (networkId === sourceProfile.networkId)
+  throw new Error('Refusing provisioning: new target reused the verified source network.');
 docker(['volume', 'create', '--label', `rcss.internal.project=${projectId}`, volumeName]);
 
 const password = randomSecret(36);
@@ -168,6 +197,14 @@ const match = identity.match(/^(\d{10,20})\|(\d+)$/u);
 if (!match || Number(match[2]) < 170000 || Number(match[2]) >= 180000)
   throw new Error(
     'New target identity did not report PostgreSQL 17 and a valid system identifier. Target resources were preserved for investigation.',
+  );
+if (match[1] === templateSystemIdentifier)
+  throw new Error(
+    'New internal target unexpectedly shares the template PostgreSQL system identifier. Target resources were preserved for investigation.',
+  );
+if (Object.keys(liveContainer.HostConfig?.PortBindings ?? {}).length !== 0)
+  throw new Error(
+    'New internal target unexpectedly has published ports. Target resources were preserved for investigation.',
   );
 
 const profile = {

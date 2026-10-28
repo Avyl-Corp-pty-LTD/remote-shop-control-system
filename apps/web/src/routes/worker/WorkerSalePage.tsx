@@ -16,6 +16,7 @@ import {
 import { formatCents, parseRandsToCents, SALE_MAX_LINES, UNITS } from '@avyl/domain';
 import { canonicalJsonText } from '@avyl/sync-contracts';
 import { Link } from 'react-router-dom';
+import { WorkerDigitalSalePanel } from './WorkerDigitalSalePanel';
 import { useAccess } from '../../auth/useAccess';
 import { localDatabase, type CatalogueProductProjection } from '../../data/local/database';
 import { getSupabaseClient } from '../../data/remote/client';
@@ -299,6 +300,7 @@ export default function WorkerSalePage() {
   const [projectionRefreshError, setProjectionRefreshError] = useState(false);
   const [loadedDataScope, setLoadedDataScope] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  const [saleMode, setSaleMode] = useState<'physical' | 'digital'>('physical');
   const [quantityDrafts, setQuantityDrafts] = useState<Record<string, string>>({});
   const [quantityErrors, setQuantityErrors] = useState<Record<string, string>>({});
   const [tenderText, setTenderText] = useState('');
@@ -2259,1110 +2261,1165 @@ export default function WorkerSalePage() {
           )}
         </header>
 
-        {recoveryNotice && (
-          <p role="status">
-            {recoveryNotice} <Link to="/worker">Open Saved work</Link>.
-          </p>
-        )}
-        {recoveryError && <p role="alert">{recoveryError}</p>}
-
-        {draft.step === 'result' ||
-        draft.step === 'review' ||
-        draft.step === 'not_saved' ||
-        draft.step === 'credit_checking' ||
-        cardApprovalCannotContinue ? (
-          <section
-            aria-labelledby="worker-sale-result-title"
-            className={`worker-sale-result ${draft.step === 'review' || cardApprovalCannotContinue ? 'worker-sale-result-review' : ''}`}
-            role={
-              draft.step === 'review' ||
-              draft.step === 'credit_checking' ||
-              cardApprovalCannotContinue
-                ? 'alert'
-                : 'status'
-            }
+        <div className="worker-sale-mode-row" aria-label="Sale type">
+          <button
+            className={`worker-button ${saleMode === 'physical' ? '' : 'worker-button-secondary'}`}
+            aria-current={saleMode === 'physical' ? 'page' : undefined}
+            onClick={() => setSaleMode('physical')}
+            type="button"
           >
-            <div aria-hidden="true" className="worker-sale-result-icon">
-              {draft.step === 'result' && !cardApprovalCannotContinue ? (
-                <CheckCircle2 size={27} />
-              ) : (
-                <AlertTriangle size={27} />
-              )}
-            </div>
-            <h2 id="worker-sale-result-title" ref={stepHeading} tabIndex={-1}>
-              {cardApprovalCannotContinue
-                ? 'Card approved, sale not recorded'
-                : resultHeading(draft.recordResult, draft.paymentMethod)}
-            </h2>
-            <p>
-              {cardApprovalCannotContinue
-                ? currentSession?.state !== 'active'
-                  ? 'The card machine showed Approved, but the shop is not open for sales. This sale was not recorded. Do not process the card payment again. Keep this sale here and continue it after the Owner opens the shop.'
-                  : sessionState.stale
-                    ? 'The card machine showed Approved, but the current shop status could not be confirmed. This sale was not recorded. Do not process the card payment again. Reconnect and confirm the shop is open before continuing this same sale.'
-                    : 'The card machine showed Approved, but shop access is not ready. This sale was not recorded. Do not process the card payment again. Keep this sale here and ask the Owner to restore access.'
-                : resultMessage(draft.recordResult, draft.paymentMethod)}
-            </p>
-            {(draft.submission || cardApprovalCannotContinue) && (
-              <dl className="worker-sale-result-summary">
-                <div>
-                  <dt>Total</dt>
-                  <dd>
-                    {draft.submission
-                      ? formatCents(draft.submission.totalCents)
-                      : formatCartTotal(cartTotal)}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Payment</dt>
-                  <dd>
-                    {draft.submission?.paymentMethod === 'credit'
-                      ? draft.submission.payload.payments.some(
-                          (payment) => payment.method === 'cash',
-                        )
-                        ? 'Cash + credit'
-                        : 'Credit'
-                      : draft.submission?.paymentMethod === 'cash'
-                        ? 'Cash'
-                        : 'Card'}
-                  </dd>
-                </div>
-              </dl>
+            Physical products
+          </button>
+          <button
+            className={`worker-button ${saleMode === 'digital' ? '' : 'worker-button-secondary'}`}
+            aria-current={saleMode === 'digital' ? 'page' : undefined}
+            onClick={() => setSaleMode('digital')}
+            type="button"
+          >
+            Digital services
+          </button>
+        </div>
+
+        {saleMode === 'digital' ? (
+          <WorkerDigitalSalePanel
+            key={`${account?.userId ?? 'none'}:${account?.shopId ?? 'none'}`}
+            products={catalogue ?? []}
+            session={currentSession ? { id: currentSession.id, state: currentSession.state } : null}
+            sessionStale={sessionState.stale}
+          />
+        ) : (
+          <>
+            {recoveryNotice && (
+              <p role="status">
+                {recoveryNotice} <Link to="/worker">Open Saved work</Link>.
+              </p>
             )}
-            {draft.recordResult?.kind === 'saved_locally' && (
-              <p className="worker-sale-result-sync">Waiting to sync</p>
-            )}
-            <div className="worker-sale-result-actions">
-              {canStartNewSale && (
-                <button
-                  className="worker-button worker-button-primary"
-                  onClick={startNewSale}
-                  type="button"
-                >
-                  {draft.step === 'not_saved'
-                    ? 'Discard unsaved sale and start another'
-                    : 'New sale'}
-                </button>
-              )}
-              {draft.step === 'not_saved' &&
-                draft.recordResult?.kind === 'not_saved' &&
-                draft.recordResult.retrySameSale && (
-                  <button
-                    className="worker-button worker-button-primary"
-                    disabled={!account || !currentSession || !saleReady}
-                    onClick={() =>
-                      draft.submission?.paymentMethod === 'credit'
-                        ? void recordCreditSale(true)
-                        : void recordSale(
-                            draft.submission?.paymentMethod === 'card' ? 'card' : 'cash',
-                            true,
-                          )
-                    }
-                    type="button"
-                  >
-                    {draft.recordResult.cardApproved
-                      ? 'Continue this same approved card sale'
-                      : 'Retry this same sale'}
-                  </button>
+            {recoveryError && <p role="alert">{recoveryError}</p>}
+
+            {draft.step === 'result' ||
+            draft.step === 'review' ||
+            draft.step === 'not_saved' ||
+            draft.step === 'credit_checking' ||
+            cardApprovalCannotContinue ? (
+              <section
+                aria-labelledby="worker-sale-result-title"
+                className={`worker-sale-result ${draft.step === 'review' || cardApprovalCannotContinue ? 'worker-sale-result-review' : ''}`}
+                role={
+                  draft.step === 'review' ||
+                  draft.step === 'credit_checking' ||
+                  cardApprovalCannotContinue
+                    ? 'alert'
+                    : 'status'
+                }
+              >
+                <div aria-hidden="true" className="worker-sale-result-icon">
+                  {draft.step === 'result' && !cardApprovalCannotContinue ? (
+                    <CheckCircle2 size={27} />
+                  ) : (
+                    <AlertTriangle size={27} />
+                  )}
+                </div>
+                <h2 id="worker-sale-result-title" ref={stepHeading} tabIndex={-1}>
+                  {cardApprovalCannotContinue
+                    ? 'Card approved, sale not recorded'
+                    : resultHeading(draft.recordResult, draft.paymentMethod)}
+                </h2>
+                <p>
+                  {cardApprovalCannotContinue
+                    ? currentSession?.state !== 'active'
+                      ? 'The card machine showed Approved, but the shop is not open for sales. This sale was not recorded. Do not process the card payment again. Keep this sale here and continue it after the Owner opens the shop.'
+                      : sessionState.stale
+                        ? 'The card machine showed Approved, but the current shop status could not be confirmed. This sale was not recorded. Do not process the card payment again. Reconnect and confirm the shop is open before continuing this same sale.'
+                        : 'The card machine showed Approved, but shop access is not ready. This sale was not recorded. Do not process the card payment again. Keep this sale here and ask the Owner to restore access.'
+                    : resultMessage(draft.recordResult, draft.paymentMethod)}
+                </p>
+                {(draft.submission || cardApprovalCannotContinue) && (
+                  <dl className="worker-sale-result-summary">
+                    <div>
+                      <dt>Total</dt>
+                      <dd>
+                        {draft.submission
+                          ? formatCents(draft.submission.totalCents)
+                          : formatCartTotal(cartTotal)}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Payment</dt>
+                      <dd>
+                        {draft.submission?.paymentMethod === 'credit'
+                          ? draft.submission.payload.payments.some(
+                              (payment) => payment.method === 'cash',
+                            )
+                            ? 'Cash + credit'
+                            : 'Credit'
+                          : draft.submission?.paymentMethod === 'cash'
+                            ? 'Cash'
+                            : 'Card'}
+                      </dd>
+                    </div>
+                  </dl>
                 )}
-              {draft.step === 'not_saved' &&
-                draft.recordResult?.kind === 'not_saved' &&
-                draft.recordResult.cardApproved &&
-                draft.submission?.paymentMethod === 'card' &&
-                !cardCancellationConfirming && (
-                  <button
-                    className="worker-button worker-button-secondary"
-                    onClick={() => void beginCardTerminalCancellation()}
-                    type="button"
-                  >
-                    Card was cancelled or reversed at the terminal
-                  </button>
+                {draft.recordResult?.kind === 'saved_locally' && (
+                  <p className="worker-sale-result-sync">Waiting to sync</p>
                 )}
-              {cardCancellationConfirming && (
-                <section aria-label="Confirm external card cancellation">
-                  <p>
-                    RCSS cannot reverse or refund this card payment. Continue only after you confirm
-                    the terminal showed cancellation or reversal. RCSS does not verify the terminal
-                    outcome; keep the terminal receipt.
-                  </p>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={cardCancellationAcknowledged}
-                      onChange={(event) => setCardCancellationAcknowledged(event.target.checked)}
-                    />{' '}
-                    I confirmed the cancellation or refund on the external terminal.
-                  </label>
-                  <button
-                    className="worker-button worker-button-primary"
-                    disabled={!cardCancellationAcknowledged}
-                    onClick={() => void confirmCardTerminalCancellation()}
-                    type="button"
-                  >
-                    Confirm terminal cancellation or refund
-                  </button>
-                  <button
-                    className="worker-button worker-button-secondary"
-                    onClick={() => {
-                      setCardCancellationConfirming(false);
-                      setCardCancellationAcknowledged(false);
-                    }}
-                    type="button"
-                  >
-                    Keep this approved sale
-                  </button>
-                </section>
-              )}
-              {draft.step === 'credit_checking' && (
-                <>
-                  <button
-                    className="worker-button worker-button-secondary"
-                    onClick={() => void checkCreditSaleStatus()}
-                    type="button"
-                  >
-                    Check sale status
-                  </button>
-                  {unresolvedCreditOperationId && (
+                <div className="worker-sale-result-actions">
+                  {canStartNewSale && (
                     <button
                       className="worker-button worker-button-primary"
-                      disabled={creditRecoveryLoading}
-                      onClick={() => void resolveCreditSale()}
+                      onClick={startNewSale}
                       type="button"
                     >
-                      {creditRecoveryLoading ? 'Checking sale…' : 'Resolve sale'}
+                      {draft.step === 'not_saved'
+                        ? 'Discard unsaved sale and start another'
+                        : 'New sale'}
                     </button>
                   )}
-                  {draft.recordResult?.kind === 'credit_status_unknown' &&
-                    draft.recordResult.retrySameSale &&
-                    draft.submission?.paymentMethod === 'credit' &&
-                    'envelope' in draft.submission && (
+                  {draft.step === 'not_saved' &&
+                    draft.recordResult?.kind === 'not_saved' &&
+                    draft.recordResult.retrySameSale && (
                       <button
                         className="worker-button worker-button-primary"
-                        disabled={!creditAuthorityReady}
-                        onClick={() => void recordCreditSale(true)}
+                        disabled={!account || !currentSession || !saleReady}
+                        onClick={() =>
+                          draft.submission?.paymentMethod === 'credit'
+                            ? void recordCreditSale(true)
+                            : void recordSale(
+                                draft.submission?.paymentMethod === 'card' ? 'card' : 'cash',
+                                true,
+                              )
+                        }
                         type="button"
                       >
-                        Retry this same credit sale
+                        {draft.recordResult.cardApproved
+                          ? 'Continue this same approved card sale'
+                          : 'Retry this same sale'}
                       </button>
                     )}
-                </>
-              )}
-              <Link className="worker-button worker-button-secondary" to="/worker">
-                Home
-              </Link>
-            </div>
-          </section>
-        ) : draft.step === 'submitting' ? (
-          <section aria-live="polite" className="worker-sale-result" role="status">
-            <div className="worker-sale-result-icon worker-sale-loading-mark" />
-            <h2 ref={stepHeading} tabIndex={-1}>
-              {draft.submission?.paymentMethod === 'credit'
-                ? 'Recording credit sale'
-                : 'Saving sale'}
-            </h2>
-            <p>
-              {draft.submission?.paymentMethod === 'credit'
-                ? 'Checking this sale with the shop before recording the credit.'
-                : 'Keep AVYL open while this sale is saved on the tablet.'}
-            </p>
-          </section>
-        ) : draft.step === 'card_approval' ? (
-          <section aria-labelledby="worker-card-confirm-title" className="worker-payment-panel">
-            <Link className="worker-sale-back" to="/worker">
-              <ArrowLeft aria-hidden="true" size={19} />
-              <span>Home</span>
-            </Link>
-            <p className="worker-eyebrow">CARD PAYMENT</p>
-            <h2 id="worker-card-confirm-title" ref={stepHeading} tabIndex={-1}>
-              Confirm the card machine showed Approved
-            </h2>
-            <p>
-              Continue only if the separate card machine clearly showed an approved payment for{' '}
-              <strong>{formatCartTotal(cartTotal)}</strong>.
-            </p>
-            <label className="worker-card-approval-check">
-              <input
-                checked={cardApprovedAcknowledged}
-                onChange={(event) => setCardApprovedAcknowledged(event.currentTarget.checked)}
-                type="checkbox"
-              />
-              <span>I saw Approved on the card machine for this amount.</span>
-            </label>
-            <button
-              className="worker-button worker-button-primary worker-payment-primary"
-              disabled={!cardApprovedAcknowledged || !canShowPayment}
-              onClick={() => void recordSale('card')}
-              type="button"
-            >
-              Record card sale
-            </button>
-          </section>
-        ) : draft.step === 'credit' || draft.step === 'credit_review' ? (
-          <section
-            aria-labelledby="worker-credit-title"
-            className="worker-payment-panel worker-credit-panel"
-          >
-            <button className="worker-sale-back" onClick={backToCart} type="button">
-              <ArrowLeft aria-hidden="true" size={19} />
-              <span>Back to cart</span>
-            </button>
-            <p className="worker-eyebrow">CREDIT PAYMENT</p>
-            <h2 id="worker-credit-title" ref={stepHeading} tabIndex={-1}>
-              {draft.step === 'credit_review' ? 'Review credit sale' : 'Choose a customer'}
-            </h2>
-            <div className="worker-payment-total">
-              <span>Sale total</span>
-              <strong>{formatCartTotal(cartTotal)}</strong>
-            </div>
-            {lowStockLines.length > 0 && (
-              <p className="worker-sale-warning" role="status">
-                <AlertTriangle aria-hidden="true" size={18} />
-                <span>Expected stock is low. You can still continue.</span>
-              </p>
-            )}
-            {startupState !== 'ONLINE_READY' ? (
-              <p className="worker-sale-warning" role="status">
-                <WifiOff aria-hidden="true" size={18} />
-                <span>Credit needs an internet connection. Your cart is still here.</span>
-              </p>
-            ) : currentSession?.state !== 'active' || sessionState.stale || boundSessionChanged ? (
-              <p className="worker-sale-warning" role="alert">
-                <AlertTriangle aria-hidden="true" size={18} />
-                <span>
-                  Credit needs a confirmed open shop session. This sale has not been recorded.
-                </span>
-              </p>
-            ) : null}
-            {creditFlowMessage && (
-              <p className="worker-field-error" role="alert">
-                {creditFlowMessage}
-              </p>
-            )}
-            {draft.step === 'credit' ? (
-              <>
-                {!selectedCreditCustomer ? (
-                  <div className="worker-credit-customer-picker">
-                    <label className="worker-sale-search" htmlFor="worker-credit-search">
-                      <Search aria-hidden="true" size={18} />
-                      <span className="sr-only">Search customers by name or phone</span>
-                      <input
-                        autoComplete="off"
-                        disabled={!creditOnlineReady}
-                        id="worker-credit-search"
-                        onChange={(event) => setCreditSearch(event.currentTarget.value)}
-                        placeholder="Search name or phone"
-                        type="search"
-                        value={creditSearch}
-                      />
-                    </label>
-                    <p className="worker-muted">
-                      Choose an existing customer. Credit is checked online.
-                    </p>
-                    {creditSearchLoading && (
-                      <p className="worker-sale-loading" role="status">
-                        Finding customers…
-                      </p>
-                    )}
-                    {creditSearchError && (
-                      <p className="worker-field-error" role="alert">
-                        Customers could not be found. Check the connection and try again.
-                      </p>
-                    )}
-                    {!creditSearchLoading &&
-                      !creditSearchError &&
-                      creditSearch.trim().length >= 2 &&
-                      creditCustomers.length === 0 && (
-                        <p className="worker-sale-loading" role="status">
-                          No matching customer. Ask the Owner to add this customer.
-                        </p>
-                      )}
-                    {creditCustomers.length > 0 && (
-                      <ul
-                        className="worker-credit-customer-list"
-                        aria-label="Customer search results"
-                      >
-                        {creditCustomers.map((customer) => (
-                          <li key={customer.customerId}>
-                            <button
-                              aria-label={`Select ${customer.name} ${customer.surname}${customer.phone ? `, ${customer.phone}` : ''}`}
-                              className="worker-credit-customer-choice"
-                              disabled={!creditOnlineReady}
-                              onClick={() => void chooseCreditCustomer(customer)}
-                              type="button"
-                            >
-                              <span className="worker-credit-customer-avatar" aria-hidden="true">
-                                {customer.name.slice(0, 1).toLocaleUpperCase()}
-                                {customer.surname.slice(0, 1).toLocaleUpperCase()}
-                              </span>
-                              <span className="worker-credit-customer-name">
-                                <strong>
-                                  {customer.name} {customer.surname}
-                                </strong>
-                                {customer.phone && <small>{customer.phone}</small>}
-                              </span>
-                              <span className="worker-credit-customer-action">Select</span>
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    {creditSearch.trim().length < 2 && (
-                      <p className="worker-credit-empty-hint">
-                        Enter at least two letters or phone digits to search.
-                      </p>
-                    )}
-                  </div>
-                ) : (
-                  <div className="worker-credit-selected">
-                    <div className="worker-credit-selected-heading">
-                      <div>
-                        <p className="worker-eyebrow">CUSTOMER</p>
-                        <strong>
-                          {selectedCreditCustomer.name} {selectedCreditCustomer.surname}
-                        </strong>
-                        {selectedCreditCustomer.phone && (
-                          <span>{selectedCreditCustomer.phone}</span>
-                        )}
-                      </div>
+                  {draft.step === 'not_saved' &&
+                    draft.recordResult?.kind === 'not_saved' &&
+                    draft.recordResult.cardApproved &&
+                    draft.submission?.paymentMethod === 'card' &&
+                    !cardCancellationConfirming && (
                       <button
                         className="worker-button worker-button-secondary"
-                        disabled={!creditOnlineReady || creditPositionLoading}
+                        onClick={() => void beginCardTerminalCancellation()}
+                        type="button"
+                      >
+                        Card was cancelled or reversed at the terminal
+                      </button>
+                    )}
+                  {cardCancellationConfirming && (
+                    <section aria-label="Confirm external card cancellation">
+                      <p>
+                        RCSS cannot reverse or refund this card payment. Continue only after you
+                        confirm the terminal showed cancellation or reversal. RCSS does not verify
+                        the terminal outcome; keep the terminal receipt.
+                      </p>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={cardCancellationAcknowledged}
+                          onChange={(event) =>
+                            setCardCancellationAcknowledged(event.target.checked)
+                          }
+                        />{' '}
+                        I confirmed the cancellation or refund on the external terminal.
+                      </label>
+                      <button
+                        className="worker-button worker-button-primary"
+                        disabled={!cardCancellationAcknowledged}
+                        onClick={() => void confirmCardTerminalCancellation()}
+                        type="button"
+                      >
+                        Confirm terminal cancellation or refund
+                      </button>
+                      <button
+                        className="worker-button worker-button-secondary"
                         onClick={() => {
-                          creditPositionRequest.current += 1;
-                          setSelectedCreditCustomer(null);
-                          setCreditPosition(null);
-                          setCreditAmountText('');
-                          setCreditCashTenderText('');
-                          setCreditFlowMessage(null);
+                          setCardCancellationConfirming(false);
+                          setCardCancellationAcknowledged(false);
                         }}
                         type="button"
                       >
-                        Change customer
+                        Keep this approved sale
                       </button>
-                    </div>
-                    {creditPositionLoading ? (
-                      <p className="worker-sale-loading" role="status">
-                        Checking credit…
-                      </p>
-                    ) : creditPositionError || !creditPosition ? (
-                      <div className="worker-credit-check-error" role="alert">
-                        <p>Credit could not be checked.</p>
-                        <p className="worker-muted">Try again when the connection is stable.</p>
+                    </section>
+                  )}
+                  {draft.step === 'credit_checking' && (
+                    <>
+                      <button
+                        className="worker-button worker-button-secondary"
+                        onClick={() => void checkCreditSaleStatus()}
+                        type="button"
+                      >
+                        Check sale status
+                      </button>
+                      {unresolvedCreditOperationId && (
                         <button
-                          className="worker-button worker-button-secondary"
-                          disabled={!creditOnlineReady}
-                          onClick={() => void chooseCreditCustomer(selectedCreditCustomer)}
+                          className="worker-button worker-button-primary"
+                          disabled={creditRecoveryLoading}
+                          onClick={() => void resolveCreditSale()}
                           type="button"
                         >
-                          Check again
+                          {creditRecoveryLoading ? 'Checking sale…' : 'Resolve sale'}
                         </button>
+                      )}
+                      {draft.recordResult?.kind === 'credit_status_unknown' &&
+                        draft.recordResult.retrySameSale &&
+                        draft.submission?.paymentMethod === 'credit' &&
+                        'envelope' in draft.submission && (
+                          <button
+                            className="worker-button worker-button-primary"
+                            disabled={!creditAuthorityReady}
+                            onClick={() => void recordCreditSale(true)}
+                            type="button"
+                          >
+                            Retry this same credit sale
+                          </button>
+                        )}
+                    </>
+                  )}
+                  <Link className="worker-button worker-button-secondary" to="/worker">
+                    Home
+                  </Link>
+                </div>
+              </section>
+            ) : draft.step === 'submitting' ? (
+              <section aria-live="polite" className="worker-sale-result" role="status">
+                <div className="worker-sale-result-icon worker-sale-loading-mark" />
+                <h2 ref={stepHeading} tabIndex={-1}>
+                  {draft.submission?.paymentMethod === 'credit'
+                    ? 'Recording credit sale'
+                    : 'Saving sale'}
+                </h2>
+                <p>
+                  {draft.submission?.paymentMethod === 'credit'
+                    ? 'Checking this sale with the shop before recording the credit.'
+                    : 'Keep AVYL open while this sale is saved on the tablet.'}
+                </p>
+              </section>
+            ) : draft.step === 'card_approval' ? (
+              <section aria-labelledby="worker-card-confirm-title" className="worker-payment-panel">
+                <Link className="worker-sale-back" to="/worker">
+                  <ArrowLeft aria-hidden="true" size={19} />
+                  <span>Home</span>
+                </Link>
+                <p className="worker-eyebrow">CARD PAYMENT</p>
+                <h2 id="worker-card-confirm-title" ref={stepHeading} tabIndex={-1}>
+                  Confirm the card machine showed Approved
+                </h2>
+                <p>
+                  Continue only if the separate card machine clearly showed an approved payment for{' '}
+                  <strong>{formatCartTotal(cartTotal)}</strong>.
+                </p>
+                <label className="worker-card-approval-check">
+                  <input
+                    checked={cardApprovedAcknowledged}
+                    onChange={(event) => setCardApprovedAcknowledged(event.currentTarget.checked)}
+                    type="checkbox"
+                  />
+                  <span>I saw Approved on the card machine for this amount.</span>
+                </label>
+                <button
+                  className="worker-button worker-button-primary worker-payment-primary"
+                  disabled={!cardApprovedAcknowledged || !canShowPayment}
+                  onClick={() => void recordSale('card')}
+                  type="button"
+                >
+                  Record card sale
+                </button>
+              </section>
+            ) : draft.step === 'credit' || draft.step === 'credit_review' ? (
+              <section
+                aria-labelledby="worker-credit-title"
+                className="worker-payment-panel worker-credit-panel"
+              >
+                <button className="worker-sale-back" onClick={backToCart} type="button">
+                  <ArrowLeft aria-hidden="true" size={19} />
+                  <span>Back to cart</span>
+                </button>
+                <p className="worker-eyebrow">CREDIT PAYMENT</p>
+                <h2 id="worker-credit-title" ref={stepHeading} tabIndex={-1}>
+                  {draft.step === 'credit_review' ? 'Review credit sale' : 'Choose a customer'}
+                </h2>
+                <div className="worker-payment-total">
+                  <span>Sale total</span>
+                  <strong>{formatCartTotal(cartTotal)}</strong>
+                </div>
+                {lowStockLines.length > 0 && (
+                  <p className="worker-sale-warning" role="status">
+                    <AlertTriangle aria-hidden="true" size={18} />
+                    <span>Expected stock is low. You can still continue.</span>
+                  </p>
+                )}
+                {startupState !== 'ONLINE_READY' ? (
+                  <p className="worker-sale-warning" role="status">
+                    <WifiOff aria-hidden="true" size={18} />
+                    <span>Credit needs an internet connection. Your cart is still here.</span>
+                  </p>
+                ) : currentSession?.state !== 'active' ||
+                  sessionState.stale ||
+                  boundSessionChanged ? (
+                  <p className="worker-sale-warning" role="alert">
+                    <AlertTriangle aria-hidden="true" size={18} />
+                    <span>
+                      Credit needs a confirmed open shop session. This sale has not been recorded.
+                    </span>
+                  </p>
+                ) : null}
+                {creditFlowMessage && (
+                  <p className="worker-field-error" role="alert">
+                    {creditFlowMessage}
+                  </p>
+                )}
+                {draft.step === 'credit' ? (
+                  <>
+                    {!selectedCreditCustomer ? (
+                      <div className="worker-credit-customer-picker">
+                        <label className="worker-sale-search" htmlFor="worker-credit-search">
+                          <Search aria-hidden="true" size={18} />
+                          <span className="sr-only">Search customers by name or phone</span>
+                          <input
+                            autoComplete="off"
+                            disabled={!creditOnlineReady}
+                            id="worker-credit-search"
+                            onChange={(event) => setCreditSearch(event.currentTarget.value)}
+                            placeholder="Search name or phone"
+                            type="search"
+                            value={creditSearch}
+                          />
+                        </label>
+                        <p className="worker-muted">
+                          Choose an existing customer. Credit is checked online.
+                        </p>
+                        {creditSearchLoading && (
+                          <p className="worker-sale-loading" role="status">
+                            Finding customers…
+                          </p>
+                        )}
+                        {creditSearchError && (
+                          <p className="worker-field-error" role="alert">
+                            Customers could not be found. Check the connection and try again.
+                          </p>
+                        )}
+                        {!creditSearchLoading &&
+                          !creditSearchError &&
+                          creditSearch.trim().length >= 2 &&
+                          creditCustomers.length === 0 && (
+                            <p className="worker-sale-loading" role="status">
+                              No matching customer. Ask the Owner to add this customer.
+                            </p>
+                          )}
+                        {creditCustomers.length > 0 && (
+                          <ul
+                            className="worker-credit-customer-list"
+                            aria-label="Customer search results"
+                          >
+                            {creditCustomers.map((customer) => (
+                              <li key={customer.customerId}>
+                                <button
+                                  aria-label={`Select ${customer.name} ${customer.surname}${customer.phone ? `, ${customer.phone}` : ''}`}
+                                  className="worker-credit-customer-choice"
+                                  disabled={!creditOnlineReady}
+                                  onClick={() => void chooseCreditCustomer(customer)}
+                                  type="button"
+                                >
+                                  <span
+                                    className="worker-credit-customer-avatar"
+                                    aria-hidden="true"
+                                  >
+                                    {customer.name.slice(0, 1).toLocaleUpperCase()}
+                                    {customer.surname.slice(0, 1).toLocaleUpperCase()}
+                                  </span>
+                                  <span className="worker-credit-customer-name">
+                                    <strong>
+                                      {customer.name} {customer.surname}
+                                    </strong>
+                                    {customer.phone && <small>{customer.phone}</small>}
+                                  </span>
+                                  <span className="worker-credit-customer-action">Select</span>
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                        {creditSearch.trim().length < 2 && (
+                          <p className="worker-credit-empty-hint">
+                            Enter at least two letters or phone digits to search.
+                          </p>
+                        )}
                       </div>
                     ) : (
-                      <>
-                        <dl className="worker-credit-position">
+                      <div className="worker-credit-selected">
+                        <div className="worker-credit-selected-heading">
                           <div>
-                            <dt>Available credit</dt>
-                            <dd>
-                              {creditPosition.availableHeadroomCents === null
-                                ? 'Unavailable'
-                                : formatCents(BigInt(creditPosition.availableHeadroomCents))}
-                            </dd>
+                            <p className="worker-eyebrow">CUSTOMER</p>
+                            <strong>
+                              {selectedCreditCustomer.name} {selectedCreditCustomer.surname}
+                            </strong>
+                            {selectedCreditCustomer.phone && (
+                              <span>{selectedCreditCustomer.phone}</span>
+                            )}
                           </div>
-                          <div>
-                            <dt>Current balance</dt>
-                            <dd>{formatCents(BigInt(creditPosition.outstandingCents))}</dd>
+                          <button
+                            className="worker-button worker-button-secondary"
+                            disabled={!creditOnlineReady || creditPositionLoading}
+                            onClick={() => {
+                              creditPositionRequest.current += 1;
+                              setSelectedCreditCustomer(null);
+                              setCreditPosition(null);
+                              setCreditAmountText('');
+                              setCreditCashTenderText('');
+                              setCreditFlowMessage(null);
+                            }}
+                            type="button"
+                          >
+                            Change customer
+                          </button>
+                        </div>
+                        {creditPositionLoading ? (
+                          <p className="worker-sale-loading" role="status">
+                            Checking credit…
+                          </p>
+                        ) : creditPositionError || !creditPosition ? (
+                          <div className="worker-credit-check-error" role="alert">
+                            <p>Credit could not be checked.</p>
+                            <p className="worker-muted">Try again when the connection is stable.</p>
+                            <button
+                              className="worker-button worker-button-secondary"
+                              disabled={!creditOnlineReady}
+                              onClick={() => void chooseCreditCustomer(selectedCreditCustomer)}
+                              type="button"
+                            >
+                              Check again
+                            </button>
                           </div>
-                        </dl>
-                        {!creditPosition.eligible && (
-                          <div className="worker-credit-ineligible" role="status">
-                            <AlertTriangle aria-hidden="true" size={18} />
-                            <span>
-                              {creditReasonCopy(creditPosition)}
-                              {creditPosition.banActive && creditPosition.banUntilExclusive && (
-                                <>
-                                  {' '}
-                                  Credit may be available again from{' '}
-                                  {formatCanonicalDate(creditPosition.banUntilExclusive)}.
-                                </>
-                              )}
-                            </span>
-                          </div>
-                        )}
-                        {creditPosition.eligible && (
+                        ) : (
                           <>
-                            <div className="worker-credit-split">
-                              <label htmlFor="worker-credit-amount">Use credit</label>
-                              <div className="worker-cash-input-row">
-                                <span aria-hidden="true">R</span>
-                                <input
-                                  autoComplete="off"
-                                  disabled={!creditOnlineReady}
-                                  id="worker-credit-amount"
-                                  inputMode="decimal"
-                                  maxLength={20}
-                                  onChange={(event) => {
-                                    const value = event.currentTarget.value;
-                                    setCreditAmountText(value);
-                                    try {
-                                      if (
-                                        cartTotal !== null &&
-                                        parseRandsToCents(value) === cartTotal
-                                      )
-                                        setCreditCashTenderText('');
-                                    } catch {
-                                      // An incomplete amount remains editable and is validated below.
-                                    }
-                                  }}
-                                  pattern="[0-9]+([.][0-9]{1,2})?"
-                                  type="text"
-                                  value={creditAmountText}
-                                />
+                            <dl className="worker-credit-position">
+                              <div>
+                                <dt>Available credit</dt>
+                                <dd>
+                                  {creditPosition.availableHeadroomCents === null
+                                    ? 'Unavailable'
+                                    : formatCents(BigInt(creditPosition.availableHeadroomCents))}
+                                </dd>
                               </div>
-                              {creditAmountInvalid && (
-                                <p className="worker-field-error" role="alert">
-                                  {!creditAmountText.trim() || creditAmountCents === null
-                                    ? 'Enter a rand amount with up to two decimal places.'
-                                    : creditAmountCents > (cartTotal ?? 0n)
-                                      ? 'Credit cannot be more than the sale total.'
-                                      : creditAmountCents > (availableCreditCents ?? 0n)
-                                        ? 'Credit cannot be more than the available amount.'
-                                        : 'Enter an amount greater than zero.'}
-                                </p>
-                              )}
-                            </div>
-                            {creditCashDueCents !== null && creditCashDueCents > 0n && (
+                              <div>
+                                <dt>Current balance</dt>
+                                <dd>{formatCents(BigInt(creditPosition.outstandingCents))}</dd>
+                              </div>
+                            </dl>
+                            {!creditPosition.eligible && (
+                              <div className="worker-credit-ineligible" role="status">
+                                <AlertTriangle aria-hidden="true" size={18} />
+                                <span>
+                                  {creditReasonCopy(creditPosition)}
+                                  {creditPosition.banActive && creditPosition.banUntilExclusive && (
+                                    <>
+                                      {' '}
+                                      Credit may be available again from{' '}
+                                      {formatCanonicalDate(creditPosition.banUntilExclusive)}.
+                                    </>
+                                  )}
+                                </span>
+                              </div>
+                            )}
+                            {creditPosition.eligible && (
                               <>
-                                <div className="worker-credit-split-summary">
-                                  <span>Cash due</span>
-                                  <strong>{formatCents(creditCashDueCents)}</strong>
-                                </div>
-                                <div className="worker-cash-entry">
-                                  <label htmlFor="worker-credit-cash-tender">
-                                    Customer gives for cash
-                                  </label>
+                                <div className="worker-credit-split">
+                                  <label htmlFor="worker-credit-amount">Use credit</label>
                                   <div className="worker-cash-input-row">
                                     <span aria-hidden="true">R</span>
                                     <input
                                       autoComplete="off"
                                       disabled={!creditOnlineReady}
-                                      id="worker-credit-cash-tender"
+                                      id="worker-credit-amount"
                                       inputMode="decimal"
                                       maxLength={20}
-                                      onChange={(event) =>
-                                        setCreditCashTenderText(event.currentTarget.value)
-                                      }
+                                      onChange={(event) => {
+                                        const value = event.currentTarget.value;
+                                        setCreditAmountText(value);
+                                        try {
+                                          if (
+                                            cartTotal !== null &&
+                                            parseRandsToCents(value) === cartTotal
+                                          )
+                                            setCreditCashTenderText('');
+                                        } catch {
+                                          // An incomplete amount remains editable and is validated below.
+                                        }
+                                      }}
                                       pattern="[0-9]+([.][0-9]{1,2})?"
                                       type="text"
-                                      value={creditCashTenderText}
+                                      value={creditAmountText}
                                     />
-                                    {creditCashTenderText && (
-                                      <button
-                                        className="worker-cash-exact"
-                                        onClick={() => setCreditCashTenderText('')}
-                                        type="button"
-                                      >
-                                        Exact amount
-                                      </button>
-                                    )}
                                   </div>
-                                  <p className="worker-muted">
-                                    Leave blank if the customer gives the exact cash amount.
-                                  </p>
-                                  {creditTenderInvalid && (
+                                  {creditAmountInvalid && (
                                     <p className="worker-field-error" role="alert">
-                                      Enter a rand amount with up to two decimal places.
+                                      {!creditAmountText.trim() || creditAmountCents === null
+                                        ? 'Enter a rand amount with up to two decimal places.'
+                                        : creditAmountCents > (cartTotal ?? 0n)
+                                          ? 'Credit cannot be more than the sale total.'
+                                          : creditAmountCents > (availableCreditCents ?? 0n)
+                                            ? 'Credit cannot be more than the available amount.'
+                                            : 'Enter an amount greater than zero.'}
                                     </p>
                                   )}
-                                  {creditTenderInsufficient && (
-                                    <p className="worker-field-error" role="alert">
-                                      The amount given is less than the cash due.
-                                    </p>
-                                  )}
-                                  <div className="worker-cash-change" aria-live="polite">
-                                    <span>Change on cash</span>
-                                    <strong>
-                                      {creditTenderedCents === null || creditCashChange === null
-                                        ? '—'
-                                        : formatCents(creditCashChange)}
-                                    </strong>
-                                  </div>
                                 </div>
+                                {creditCashDueCents !== null && creditCashDueCents > 0n && (
+                                  <>
+                                    <div className="worker-credit-split-summary">
+                                      <span>Cash due</span>
+                                      <strong>{formatCents(creditCashDueCents)}</strong>
+                                    </div>
+                                    <div className="worker-cash-entry">
+                                      <label htmlFor="worker-credit-cash-tender">
+                                        Customer gives for cash
+                                      </label>
+                                      <div className="worker-cash-input-row">
+                                        <span aria-hidden="true">R</span>
+                                        <input
+                                          autoComplete="off"
+                                          disabled={!creditOnlineReady}
+                                          id="worker-credit-cash-tender"
+                                          inputMode="decimal"
+                                          maxLength={20}
+                                          onChange={(event) =>
+                                            setCreditCashTenderText(event.currentTarget.value)
+                                          }
+                                          pattern="[0-9]+([.][0-9]{1,2})?"
+                                          type="text"
+                                          value={creditCashTenderText}
+                                        />
+                                        {creditCashTenderText && (
+                                          <button
+                                            className="worker-cash-exact"
+                                            onClick={() => setCreditCashTenderText('')}
+                                            type="button"
+                                          >
+                                            Exact amount
+                                          </button>
+                                        )}
+                                      </div>
+                                      <p className="worker-muted">
+                                        Leave blank if the customer gives the exact cash amount.
+                                      </p>
+                                      {creditTenderInvalid && (
+                                        <p className="worker-field-error" role="alert">
+                                          Enter a rand amount with up to two decimal places.
+                                        </p>
+                                      )}
+                                      {creditTenderInsufficient && (
+                                        <p className="worker-field-error" role="alert">
+                                          The amount given is less than the cash due.
+                                        </p>
+                                      )}
+                                      <div className="worker-cash-change" aria-live="polite">
+                                        <span>Change on cash</span>
+                                        <strong>
+                                          {creditTenderedCents === null || creditCashChange === null
+                                            ? '—'
+                                            : formatCents(creditCashChange)}
+                                        </strong>
+                                      </div>
+                                    </div>
+                                  </>
+                                )}
+                                <div className="worker-credit-split-summary">
+                                  <span>Available after sale</span>
+                                  <strong>
+                                    {availableCreditCents === null ||
+                                    creditAmountCents === null ||
+                                    creditAmountInvalid
+                                      ? '—'
+                                      : formatCents(availableCreditCents - creditAmountCents)}
+                                  </strong>
+                                </div>
+                                <button
+                                  className="worker-button worker-button-primary worker-payment-primary"
+                                  disabled={!canReviewCredit}
+                                  onClick={() => {
+                                    setCreditFlowMessage(null);
+                                    setDraft((current) => ({ ...current, step: 'credit_review' }));
+                                  }}
+                                  type="button"
+                                >
+                                  Review credit sale
+                                </button>
                               </>
                             )}
-                            <div className="worker-credit-split-summary">
-                              <span>Available after sale</span>
-                              <strong>
-                                {availableCreditCents === null ||
-                                creditAmountCents === null ||
-                                creditAmountInvalid
-                                  ? '—'
-                                  : formatCents(availableCreditCents - creditAmountCents)}
-                              </strong>
-                            </div>
-                            <button
-                              className="worker-button worker-button-primary worker-payment-primary"
-                              disabled={!canReviewCredit}
-                              onClick={() => {
-                                setCreditFlowMessage(null);
-                                setDraft((current) => ({ ...current, step: 'credit_review' }));
-                              }}
-                              type="button"
-                            >
-                              Review credit sale
-                            </button>
                           </>
                         )}
-                      </>
+                      </div>
                     )}
+                  </>
+                ) : (
+                  <div className="worker-credit-review">
+                    <dl className="worker-credit-review-summary">
+                      <div>
+                        <dt>Customer</dt>
+                        <dd>
+                          {selectedCreditCustomer?.name} {selectedCreditCustomer?.surname}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Sale total</dt>
+                        <dd>{formatCartTotal(cartTotal)}</dd>
+                      </div>
+                      <div>
+                        <dt>Credit</dt>
+                        <dd>{creditAmountCents === null ? '—' : formatCents(creditAmountCents)}</dd>
+                      </div>
+                      <div>
+                        <dt>Cash</dt>
+                        <dd>
+                          {creditCashDueCents === null ? '—' : formatCents(creditCashDueCents)}
+                        </dd>
+                      </div>
+                      {creditCashDueCents !== null &&
+                        creditCashDueCents > 0n &&
+                        creditTenderedCents !== null &&
+                        creditCashChange !== null && (
+                          <div>
+                            <dt>Change</dt>
+                            <dd>{formatCents(creditCashChange)}</dd>
+                          </div>
+                        )}
+                      <div>
+                        <dt>Available before sale</dt>
+                        <dd>
+                          {availableCreditCents === null ? '—' : formatCents(availableCreditCents)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Available after sale</dt>
+                        <dd>
+                          {availableCreditCents === null || creditAmountCents === null
+                            ? '—'
+                            : formatCents(availableCreditCents - creditAmountCents)}
+                        </dd>
+                      </div>
+                    </dl>
+                    <p className="worker-muted">
+                      Credit is checked again with the shop before it is recorded.
+                    </p>
+                    <button
+                      className="worker-button worker-button-primary worker-payment-primary"
+                      disabled={!canReviewCredit}
+                      onClick={() => void recordCreditSale()}
+                      type="button"
+                    >
+                      Record{' '}
+                      {creditAmountCents === null ? 'credit sale' : formatCents(creditAmountCents)}{' '}
+                      on {selectedCreditCustomer?.name ?? 'customer'}'s credit
+                    </button>
+                  </div>
+                )}
+              </section>
+            ) : draft.step === 'cash' || draft.step === 'card' ? (
+              <section aria-labelledby="worker-payment-title" className="worker-payment-panel">
+                <button className="worker-sale-back" onClick={backToCart} type="button">
+                  <ArrowLeft aria-hidden="true" size={19} />
+                  <span>Back to cart</span>
+                </button>
+                <p className="worker-eyebrow">PAYMENT</p>
+                <h2 id="worker-payment-title" ref={stepHeading} tabIndex={-1}>
+                  {draft.step === 'cash' ? 'Cash' : 'Card'}
+                </h2>
+                <div className="worker-payment-total">
+                  <span>Amount due</span>
+                  <strong>{formatCartTotal(cartTotal)}</strong>
+                </div>
+                <div className="worker-payment-lines" aria-label="Sale summary">
+                  {draft.cart.map((line) => (
+                    <div key={line.productId}>
+                      <span>
+                        {line.name} · {saleQuantityLabel(line)}{' '}
+                        {UNITS[line.unitCode].name.toLowerCase()}
+                      </span>
+                      <strong>{formatCents(saleLineTotalCents(line))}</strong>
+                    </div>
+                  ))}
+                  <div className="worker-payment-lines-total">
+                    <span>Total</span>
+                    <strong>{formatCartTotal(cartTotal)}</strong>
+                  </div>
+                </div>
+                {lowStockLines.length > 0 && (
+                  <p className="worker-sale-warning" role="status">
+                    <AlertTriangle aria-hidden="true" size={18} />
+                    <span>Expected stock is low. You can still continue.</span>
+                  </p>
+                )}
+
+                {draft.step === 'cash' ? (
+                  <div className="worker-cash-entry">
+                    <label htmlFor="worker-cash-tendered">Customer gives (optional)</label>
+                    <div className="worker-cash-input-row">
+                      <span aria-hidden="true">R</span>
+                      <input
+                        autoComplete="off"
+                        inputMode="decimal"
+                        maxLength={20}
+                        onChange={(event) => {
+                          setTenderText(event.currentTarget.value);
+                          setTenderError(null);
+                        }}
+                        pattern="[0-9]+([.][0-9]{1,2})?"
+                        value={tenderText}
+                        id="worker-cash-tendered"
+                        type="text"
+                      />
+                      {tenderText && (
+                        <button
+                          className="worker-cash-exact"
+                          onClick={() => setTenderText('')}
+                          type="button"
+                        >
+                          Exact amount
+                        </button>
+                      )}
+                    </div>
+                    <p className="worker-muted">
+                      Leave blank if the customer gives the exact amount.
+                    </p>
+                    {invalidTender && (
+                      <p className="worker-field-error" role="alert">
+                        Enter a rand amount with up to two decimal places.
+                      </p>
+                    )}
+                    {insufficientTender && (
+                      <p className="worker-field-error" role="alert">
+                        The amount given is less than the total.
+                      </p>
+                    )}
+                    {tenderError && (
+                      <p className="worker-field-error" role="alert">
+                        {tenderError}
+                      </p>
+                    )}
+                    <div className="worker-cash-change" aria-live="polite">
+                      <span>Change</span>
+                      <strong>
+                        {tenderedCents === null || cashChange === null
+                          ? '—'
+                          : formatCents(cashChange)}
+                      </strong>
+                    </div>
+                    <button
+                      className="worker-button worker-button-primary worker-payment-primary"
+                      disabled={!canRecordCash || !canShowPayment}
+                      onClick={() => void recordSale('cash')}
+                      type="button"
+                    >
+                      Record cash sale
+                    </button>
+                  </div>
+                ) : (
+                  <div className="worker-card-entry">
+                    <p className="worker-card-instruction">
+                      Process {formatCartTotal(cartTotal)} on the separate card machine. AVYL does
+                      not contact the card machine.
+                    </p>
+                    {startupState === 'OFFLINE_READY' && (
+                      <p className="worker-muted">
+                        The terminal connection is separate. After it approves, AVYL can save this
+                        sale on the tablet until internet returns.
+                      </p>
+                    )}
+                    <p className="worker-muted">
+                      Keep this screen open until AVYL confirms the sale. If interrupted after
+                      approval, do not process the card again; ask the Owner for help.
+                    </p>
+                    {!cardCancelConfirm ? (
+                      <div className="worker-card-actions">
+                        <button
+                          className="worker-button worker-button-primary worker-payment-primary"
+                          onClick={() =>
+                            setDraft((current) => ({ ...current, step: 'card_approval' }))
+                          }
+                          type="button"
+                        >
+                          Payment approved
+                        </button>
+                        <button
+                          className="worker-button worker-button-secondary"
+                          onClick={() => {
+                            setCardDeclined(true);
+                            backToCart();
+                          }}
+                          type="button"
+                        >
+                          Payment declined
+                        </button>
+                        <button
+                          className="worker-button worker-button-quiet"
+                          onClick={() => setCardCancelConfirm(true)}
+                          type="button"
+                        >
+                          Cancel sale
+                        </button>
+                      </div>
+                    ) : (
+                      <div
+                        className="worker-card-cancel-check"
+                        role="group"
+                        aria-label="Confirm card cancellation"
+                      >
+                        <p>Only cancel if the card machine did not show Approved.</p>
+                        <button
+                          className="worker-button worker-button-secondary"
+                          onClick={() => setCardCancelConfirm(false)}
+                          type="button"
+                        >
+                          Keep card sale
+                        </button>
+                        <button
+                          className="worker-button worker-button-quiet"
+                          onClick={() => {
+                            setCardCancelConfirm(false);
+                            setCardCancelled(true);
+                            backToCart();
+                          }}
+                          type="button"
+                        >
+                          Confirm cancel sale
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </section>
+            ) : (
+              <>
+                {projectionRefreshError && projection !== null && (
+                  <p className="worker-muted" role="status">
+                    Showing saved stock information. Current local sale checks still apply when a
+                    sale is recorded.
+                  </p>
+                )}
+                {!saleReady && (
+                  <div
+                    className="worker-sale-gate"
+                    role={currentSession?.state === 'closing' ? 'status' : 'alert'}
+                  >
+                    {catalogueLoading ? (
+                      <span role="status">Getting products ready…</span>
+                    ) : (
+                      saleUnavailableReason
+                    )}
+                  </div>
+                )}
+                {catalogueError && (
+                  <button
+                    className="worker-button worker-button-secondary"
+                    onClick={() => void refreshSaleData()}
+                    type="button"
+                  >
+                    Try again
+                  </button>
+                )}
+                {boundSessionChanged && (
+                  <div className="worker-sale-warning" role="alert">
+                    <AlertTriangle aria-hidden="true" size={18} />
+                    <span>
+                      This cart belongs to a different shop session. This sale has not been
+                      recorded. Clear the cart before starting a new sale.
+                    </span>
+                    {draft.step === 'cart' && (
+                      <button
+                        className="worker-button worker-button-secondary"
+                        onClick={startNewSale}
+                        type="button"
+                      >
+                        Clear unsaved cart
+                      </button>
+                    )}
+                  </div>
+                )}
+                {cardDeclined && (
+                  <p className="worker-sale-notice" role="status">
+                    The card machine declined the payment. No sale was recorded. Your cart is ready
+                    for another payment method.
+                  </p>
+                )}
+                {cardCancelled && (
+                  <p className="worker-sale-notice" role="status">
+                    Card payment cancelled. No sale was recorded. Your cart is still here.
+                  </p>
+                )}
+                {catalogue !== null && saleReady && products.length === 0 ? (
+                  <section className="worker-sale-empty">
+                    <Package aria-hidden="true" size={30} />
+                    <h2>No physical products are available</h2>
+                    <p>Check with the Owner if you expected products to appear here.</p>
+                  </section>
+                ) : (
+                  <div className="worker-sale-layout">
+                    <section
+                      aria-labelledby="worker-products-heading"
+                      className="worker-product-browser"
+                    >
+                      <div className="worker-product-browser-heading">
+                        <div>
+                          <h2 id="worker-products-heading" ref={stepHeading} tabIndex={-1}>
+                            Products
+                          </h2>
+                          {catalogue !== null && <span>{products.length} products</span>}
+                        </div>
+                        <label className="worker-sale-search">
+                          <Search aria-hidden="true" size={18} />
+                          <span className="sr-only">Find a product</span>
+                          <input
+                            autoComplete="off"
+                            onChange={(event) => setSearch(event.currentTarget.value)}
+                            placeholder="Find a product"
+                            type="search"
+                            value={search}
+                          />
+                        </label>
+                      </div>
+                      {catalogueLoading ? (
+                        <p className="worker-sale-loading" role="status">
+                          Getting products ready…
+                        </p>
+                      ) : catalogueError || catalogue === null ? (
+                        <p className="worker-sale-loading" role="alert">
+                          Saved products are not available right now.
+                        </p>
+                      ) : visibleProducts.length === 0 ? (
+                        <p className="worker-sale-loading" role="status">
+                          No matching products.
+                        </p>
+                      ) : (
+                        <div className="worker-product-grid">
+                          {visibleProducts.map((product) => {
+                            const available = productSupportsSale(product);
+                            const unit =
+                              product.unitCode in UNITS
+                                ? UNITS[product.unitCode as keyof typeof UNITS]
+                                : null;
+                            return (
+                              <button
+                                aria-label={
+                                  available && hasFixedSalePrice(product)
+                                    ? `Add ${product.name}, ${formatCents(product.priceCents!)} per ${unit?.name.toLowerCase()}`
+                                    : `${product.name}, ${productAvailabilityReason(product)}`
+                                }
+                                className="worker-product-tile"
+                                disabled={!saleReady || !available || boundSessionChanged}
+                                key={product.id}
+                                onClick={() => addProduct(product)}
+                                type="button"
+                              >
+                                <span aria-hidden="true" className="worker-product-icon">
+                                  <Package size={22} />
+                                </span>
+                                <span className="worker-product-name">{product.name}</span>
+                                {available && hasFixedSalePrice(product) ? (
+                                  <span className="worker-product-price">
+                                    {formatCents(product.priceCents!)}
+                                    <small>per {unit?.name.toLowerCase()}</small>
+                                  </span>
+                                ) : (
+                                  <span className="worker-product-unavailable">
+                                    {productAvailabilityReason(product)}
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </section>
+
+                    <section
+                      aria-labelledby="worker-cart-heading"
+                      className="worker-sale-cart"
+                      id="worker-sale-cart"
+                    >
+                      <div className="worker-cart-heading">
+                        <div>
+                          <p className="worker-eyebrow">CURRENT SALE</p>
+                          <h2 id="worker-cart-heading">Cart</h2>
+                        </div>
+                        {cartCount > 0 && (
+                          <span className="worker-cart-count">
+                            {cartCount} {cartCount === 1 ? 'item' : 'items'}
+                          </span>
+                        )}
+                      </div>
+                      {(cartFull || draft.cart.length > SALE_MAX_LINES) && (
+                        <p className="worker-sale-warning" role="alert">
+                          Cart is full. Remove a product before continuing.
+                        </p>
+                      )}
+                      {draft.cart.length === 0 ? (
+                        <p className="worker-cart-empty">Choose a product to start.</p>
+                      ) : (
+                        <>
+                          <ul className="worker-cart-lines">
+                            {draft.cart.map((line) => {
+                              const quantityText =
+                                quantityDrafts[line.productId] ?? saleQuantityLabel(line);
+                              const unit = UNITS[line.unitCode];
+                              return (
+                                <li className="worker-cart-line" key={line.productId}>
+                                  <div className="worker-cart-line-heading">
+                                    <div>
+                                      <strong>{line.name}</strong>
+                                      <span>
+                                        {formatCents(line.unitPriceCents)} per{' '}
+                                        {unit.name.toLowerCase()}
+                                      </span>
+                                    </div>
+                                    <strong className="worker-cart-line-total">
+                                      {formatCents(saleLineTotalCents(line))}
+                                    </strong>
+                                  </div>
+                                  <div className="worker-cart-line-controls">
+                                    <div
+                                      className="worker-quantity-control"
+                                      aria-label={`Quantity controls for ${line.name}`}
+                                    >
+                                      <button
+                                        aria-label={`Decrease ${line.name} quantity`}
+                                        onClick={() => adjustQuantity(line.productId, -1)}
+                                        type="button"
+                                      >
+                                        <Minus aria-hidden="true" size={18} />
+                                      </button>
+                                      <label className="worker-quantity-entry">
+                                        <span className="sr-only">
+                                          Quantity of {line.name} in {unit.name.toLowerCase()}
+                                        </span>
+                                        <input
+                                          autoComplete="off"
+                                          inputMode={line.unitMaxDecimals ? 'decimal' : 'numeric'}
+                                          maxLength={18}
+                                          onChange={(event) =>
+                                            changeQuantity(
+                                              line.productId,
+                                              event.currentTarget.value,
+                                            )
+                                          }
+                                          pattern={
+                                            line.unitMaxDecimals
+                                              ? '[0-9]+([.][0-9]{1,3})?'
+                                              : '[0-9]+'
+                                          }
+                                          value={quantityText}
+                                          type="text"
+                                        />
+                                      </label>
+                                      <button
+                                        aria-label={`Increase ${line.name} quantity`}
+                                        onClick={() => adjustQuantity(line.productId, 1)}
+                                        type="button"
+                                      >
+                                        <Plus aria-hidden="true" size={18} />
+                                      </button>
+                                    </div>
+                                    <span className="worker-cart-unit">
+                                      {unit.name.toLowerCase()}
+                                    </span>
+                                    <button
+                                      aria-label={`Remove ${line.name} from cart`}
+                                      className="worker-cart-remove"
+                                      onClick={() => removeLine(line.productId)}
+                                      type="button"
+                                    >
+                                      <Trash2 aria-hidden="true" size={18} />
+                                      <span>Remove</span>
+                                    </button>
+                                  </div>
+                                  {quantityErrors[line.productId] && (
+                                    <p className="worker-field-error" role="alert">
+                                      {quantityErrors[line.productId]}
+                                    </p>
+                                  )}
+                                </li>
+                              );
+                            })}
+                          </ul>
+                          {lowStockLines.length > 0 && (
+                            <p className="worker-sale-warning" role="status">
+                              <AlertTriangle aria-hidden="true" size={18} />
+                              <span>Expected stock is low. You can still continue.</span>
+                            </p>
+                          )}
+                          <div className="worker-cart-total">
+                            <span>Total</span>
+                            <strong>{formatCartTotal(cartTotal)}</strong>
+                          </div>
+                          <div
+                            className="worker-payment-methods"
+                            role="group"
+                            aria-label="Choose payment method"
+                          >
+                            <button
+                              className="worker-button worker-button-secondary"
+                              disabled={!canShowPayment || Object.keys(quantityErrors).length > 0}
+                              onClick={() => selectPayment('cash')}
+                              type="button"
+                            >
+                              <Banknote aria-hidden="true" size={20} />
+                              Cash
+                            </button>
+                            <button
+                              className="worker-button worker-button-secondary"
+                              disabled={!canShowPayment || Object.keys(quantityErrors).length > 0}
+                              onClick={() => selectPayment('card')}
+                              type="button"
+                            >
+                              <CreditCard aria-hidden="true" size={20} />
+                              Card
+                            </button>
+                            <button
+                              className="worker-button worker-button-secondary"
+                              disabled={
+                                !canShowPayment ||
+                                Object.keys(quantityErrors).length > 0 ||
+                                !creditOnlineReady
+                              }
+                              onClick={() => selectPayment('credit')}
+                              type="button"
+                            >
+                              <CircleDollarSign aria-hidden="true" size={20} />
+                              Credit
+                            </button>
+                          </div>
+                          {startupState === 'OFFLINE_READY' && (
+                            <p className="worker-sale-cart-help" role="status">
+                              Credit needs an internet connection. Cash and card are still
+                              available.
+                            </p>
+                          )}
+                          {pendingCreditOperationId && (
+                            <p className="worker-sale-cart-help" role="status">
+                              Checking the status of a previous credit sale before another sale can
+                              start.
+                            </p>
+                          )}
+                        </>
+                      )}
+                      {draft.cart.length > 0 && !canShowPayment && !boundSessionChanged && (
+                        <p className="worker-sale-cart-help">{saleUnavailableReason}</p>
+                      )}
+                    </section>
+                  </div>
+                )}
+                {draft.cart.length > 0 && draft.step === 'cart' && (
+                  <div className="worker-sale-mobile-total">
+                    <span>
+                      {formatCartTotal(cartTotal)} · {cartCount}{' '}
+                      {cartCount === 1 ? 'item' : 'items'}
+                    </span>
+                    <a href="#worker-sale-cart">Review cart</a>
                   </div>
                 )}
               </>
-            ) : (
-              <div className="worker-credit-review">
-                <dl className="worker-credit-review-summary">
-                  <div>
-                    <dt>Customer</dt>
-                    <dd>
-                      {selectedCreditCustomer?.name} {selectedCreditCustomer?.surname}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Sale total</dt>
-                    <dd>{formatCartTotal(cartTotal)}</dd>
-                  </div>
-                  <div>
-                    <dt>Credit</dt>
-                    <dd>{creditAmountCents === null ? '—' : formatCents(creditAmountCents)}</dd>
-                  </div>
-                  <div>
-                    <dt>Cash</dt>
-                    <dd>{creditCashDueCents === null ? '—' : formatCents(creditCashDueCents)}</dd>
-                  </div>
-                  {creditCashDueCents !== null &&
-                    creditCashDueCents > 0n &&
-                    creditTenderedCents !== null &&
-                    creditCashChange !== null && (
-                      <div>
-                        <dt>Change</dt>
-                        <dd>{formatCents(creditCashChange)}</dd>
-                      </div>
-                    )}
-                  <div>
-                    <dt>Available before sale</dt>
-                    <dd>
-                      {availableCreditCents === null ? '—' : formatCents(availableCreditCents)}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Available after sale</dt>
-                    <dd>
-                      {availableCreditCents === null || creditAmountCents === null
-                        ? '—'
-                        : formatCents(availableCreditCents - creditAmountCents)}
-                    </dd>
-                  </div>
-                </dl>
-                <p className="worker-muted">
-                  Credit is checked again with the shop before it is recorded.
-                </p>
-                <button
-                  className="worker-button worker-button-primary worker-payment-primary"
-                  disabled={!canReviewCredit}
-                  onClick={() => void recordCreditSale()}
-                  type="button"
-                >
-                  Record{' '}
-                  {creditAmountCents === null ? 'credit sale' : formatCents(creditAmountCents)} on{' '}
-                  {selectedCreditCustomer?.name ?? 'customer'}'s credit
-                </button>
-              </div>
-            )}
-          </section>
-        ) : draft.step === 'cash' || draft.step === 'card' ? (
-          <section aria-labelledby="worker-payment-title" className="worker-payment-panel">
-            <button className="worker-sale-back" onClick={backToCart} type="button">
-              <ArrowLeft aria-hidden="true" size={19} />
-              <span>Back to cart</span>
-            </button>
-            <p className="worker-eyebrow">PAYMENT</p>
-            <h2 id="worker-payment-title" ref={stepHeading} tabIndex={-1}>
-              {draft.step === 'cash' ? 'Cash' : 'Card'}
-            </h2>
-            <div className="worker-payment-total">
-              <span>Amount due</span>
-              <strong>{formatCartTotal(cartTotal)}</strong>
-            </div>
-            <div className="worker-payment-lines" aria-label="Sale summary">
-              {draft.cart.map((line) => (
-                <div key={line.productId}>
-                  <span>
-                    {line.name} · {saleQuantityLabel(line)}{' '}
-                    {UNITS[line.unitCode].name.toLowerCase()}
-                  </span>
-                  <strong>{formatCents(saleLineTotalCents(line))}</strong>
-                </div>
-              ))}
-              <div className="worker-payment-lines-total">
-                <span>Total</span>
-                <strong>{formatCartTotal(cartTotal)}</strong>
-              </div>
-            </div>
-            {lowStockLines.length > 0 && (
-              <p className="worker-sale-warning" role="status">
-                <AlertTriangle aria-hidden="true" size={18} />
-                <span>Expected stock is low. You can still continue.</span>
-              </p>
-            )}
-
-            {draft.step === 'cash' ? (
-              <div className="worker-cash-entry">
-                <label htmlFor="worker-cash-tendered">Customer gives (optional)</label>
-                <div className="worker-cash-input-row">
-                  <span aria-hidden="true">R</span>
-                  <input
-                    autoComplete="off"
-                    inputMode="decimal"
-                    maxLength={20}
-                    onChange={(event) => {
-                      setTenderText(event.currentTarget.value);
-                      setTenderError(null);
-                    }}
-                    pattern="[0-9]+([.][0-9]{1,2})?"
-                    value={tenderText}
-                    id="worker-cash-tendered"
-                    type="text"
-                  />
-                  {tenderText && (
-                    <button
-                      className="worker-cash-exact"
-                      onClick={() => setTenderText('')}
-                      type="button"
-                    >
-                      Exact amount
-                    </button>
-                  )}
-                </div>
-                <p className="worker-muted">Leave blank if the customer gives the exact amount.</p>
-                {invalidTender && (
-                  <p className="worker-field-error" role="alert">
-                    Enter a rand amount with up to two decimal places.
-                  </p>
-                )}
-                {insufficientTender && (
-                  <p className="worker-field-error" role="alert">
-                    The amount given is less than the total.
-                  </p>
-                )}
-                {tenderError && (
-                  <p className="worker-field-error" role="alert">
-                    {tenderError}
-                  </p>
-                )}
-                <div className="worker-cash-change" aria-live="polite">
-                  <span>Change</span>
-                  <strong>
-                    {tenderedCents === null || cashChange === null ? '—' : formatCents(cashChange)}
-                  </strong>
-                </div>
-                <button
-                  className="worker-button worker-button-primary worker-payment-primary"
-                  disabled={!canRecordCash || !canShowPayment}
-                  onClick={() => void recordSale('cash')}
-                  type="button"
-                >
-                  Record cash sale
-                </button>
-              </div>
-            ) : (
-              <div className="worker-card-entry">
-                <p className="worker-card-instruction">
-                  Process {formatCartTotal(cartTotal)} on the separate card machine. AVYL does not
-                  contact the card machine.
-                </p>
-                {startupState === 'OFFLINE_READY' && (
-                  <p className="worker-muted">
-                    The terminal connection is separate. After it approves, AVYL can save this sale
-                    on the tablet until internet returns.
-                  </p>
-                )}
-                <p className="worker-muted">
-                  Keep this screen open until AVYL confirms the sale. If interrupted after approval,
-                  do not process the card again; ask the Owner for help.
-                </p>
-                {!cardCancelConfirm ? (
-                  <div className="worker-card-actions">
-                    <button
-                      className="worker-button worker-button-primary worker-payment-primary"
-                      onClick={() => setDraft((current) => ({ ...current, step: 'card_approval' }))}
-                      type="button"
-                    >
-                      Payment approved
-                    </button>
-                    <button
-                      className="worker-button worker-button-secondary"
-                      onClick={() => {
-                        setCardDeclined(true);
-                        backToCart();
-                      }}
-                      type="button"
-                    >
-                      Payment declined
-                    </button>
-                    <button
-                      className="worker-button worker-button-quiet"
-                      onClick={() => setCardCancelConfirm(true)}
-                      type="button"
-                    >
-                      Cancel sale
-                    </button>
-                  </div>
-                ) : (
-                  <div
-                    className="worker-card-cancel-check"
-                    role="group"
-                    aria-label="Confirm card cancellation"
-                  >
-                    <p>Only cancel if the card machine did not show Approved.</p>
-                    <button
-                      className="worker-button worker-button-secondary"
-                      onClick={() => setCardCancelConfirm(false)}
-                      type="button"
-                    >
-                      Keep card sale
-                    </button>
-                    <button
-                      className="worker-button worker-button-quiet"
-                      onClick={() => {
-                        setCardCancelConfirm(false);
-                        setCardCancelled(true);
-                        backToCart();
-                      }}
-                      type="button"
-                    >
-                      Confirm cancel sale
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-          </section>
-        ) : (
-          <>
-            {projectionRefreshError && projection !== null && (
-              <p className="worker-muted" role="status">
-                Showing saved stock information. Current local sale checks still apply when a sale
-                is recorded.
-              </p>
-            )}
-            {!saleReady && (
-              <div
-                className="worker-sale-gate"
-                role={currentSession?.state === 'closing' ? 'status' : 'alert'}
-              >
-                {catalogueLoading ? (
-                  <span role="status">Getting products ready…</span>
-                ) : (
-                  saleUnavailableReason
-                )}
-              </div>
-            )}
-            {catalogueError && (
-              <button
-                className="worker-button worker-button-secondary"
-                onClick={() => void refreshSaleData()}
-                type="button"
-              >
-                Try again
-              </button>
-            )}
-            {boundSessionChanged && (
-              <div className="worker-sale-warning" role="alert">
-                <AlertTriangle aria-hidden="true" size={18} />
-                <span>
-                  This cart belongs to a different shop session. This sale has not been recorded.
-                  Clear the cart before starting a new sale.
-                </span>
-                {draft.step === 'cart' && (
-                  <button
-                    className="worker-button worker-button-secondary"
-                    onClick={startNewSale}
-                    type="button"
-                  >
-                    Clear unsaved cart
-                  </button>
-                )}
-              </div>
-            )}
-            {cardDeclined && (
-              <p className="worker-sale-notice" role="status">
-                The card machine declined the payment. No sale was recorded. Your cart is ready for
-                another payment method.
-              </p>
-            )}
-            {cardCancelled && (
-              <p className="worker-sale-notice" role="status">
-                Card payment cancelled. No sale was recorded. Your cart is still here.
-              </p>
-            )}
-            {catalogue !== null && saleReady && products.length === 0 ? (
-              <section className="worker-sale-empty">
-                <Package aria-hidden="true" size={30} />
-                <h2>No physical products are available</h2>
-                <p>Check with the Owner if you expected products to appear here.</p>
-              </section>
-            ) : (
-              <div className="worker-sale-layout">
-                <section
-                  aria-labelledby="worker-products-heading"
-                  className="worker-product-browser"
-                >
-                  <div className="worker-product-browser-heading">
-                    <div>
-                      <h2 id="worker-products-heading" ref={stepHeading} tabIndex={-1}>
-                        Products
-                      </h2>
-                      {catalogue !== null && <span>{products.length} products</span>}
-                    </div>
-                    <label className="worker-sale-search">
-                      <Search aria-hidden="true" size={18} />
-                      <span className="sr-only">Find a product</span>
-                      <input
-                        autoComplete="off"
-                        onChange={(event) => setSearch(event.currentTarget.value)}
-                        placeholder="Find a product"
-                        type="search"
-                        value={search}
-                      />
-                    </label>
-                  </div>
-                  {catalogueLoading ? (
-                    <p className="worker-sale-loading" role="status">
-                      Getting products ready…
-                    </p>
-                  ) : catalogueError || catalogue === null ? (
-                    <p className="worker-sale-loading" role="alert">
-                      Saved products are not available right now.
-                    </p>
-                  ) : visibleProducts.length === 0 ? (
-                    <p className="worker-sale-loading" role="status">
-                      No matching products.
-                    </p>
-                  ) : (
-                    <div className="worker-product-grid">
-                      {visibleProducts.map((product) => {
-                        const available = productSupportsSale(product);
-                        const unit =
-                          product.unitCode in UNITS
-                            ? UNITS[product.unitCode as keyof typeof UNITS]
-                            : null;
-                        return (
-                          <button
-                            aria-label={
-                              available && hasFixedSalePrice(product)
-                                ? `Add ${product.name}, ${formatCents(product.priceCents!)} per ${unit?.name.toLowerCase()}`
-                                : `${product.name}, ${productAvailabilityReason(product)}`
-                            }
-                            className="worker-product-tile"
-                            disabled={!saleReady || !available || boundSessionChanged}
-                            key={product.id}
-                            onClick={() => addProduct(product)}
-                            type="button"
-                          >
-                            <span aria-hidden="true" className="worker-product-icon">
-                              <Package size={22} />
-                            </span>
-                            <span className="worker-product-name">{product.name}</span>
-                            {available && hasFixedSalePrice(product) ? (
-                              <span className="worker-product-price">
-                                {formatCents(product.priceCents!)}
-                                <small>per {unit?.name.toLowerCase()}</small>
-                              </span>
-                            ) : (
-                              <span className="worker-product-unavailable">
-                                {productAvailabilityReason(product)}
-                              </span>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </section>
-
-                <section
-                  aria-labelledby="worker-cart-heading"
-                  className="worker-sale-cart"
-                  id="worker-sale-cart"
-                >
-                  <div className="worker-cart-heading">
-                    <div>
-                      <p className="worker-eyebrow">CURRENT SALE</p>
-                      <h2 id="worker-cart-heading">Cart</h2>
-                    </div>
-                    {cartCount > 0 && (
-                      <span className="worker-cart-count">
-                        {cartCount} {cartCount === 1 ? 'item' : 'items'}
-                      </span>
-                    )}
-                  </div>
-                  {(cartFull || draft.cart.length > SALE_MAX_LINES) && (
-                    <p className="worker-sale-warning" role="alert">
-                      Cart is full. Remove a product before continuing.
-                    </p>
-                  )}
-                  {draft.cart.length === 0 ? (
-                    <p className="worker-cart-empty">Choose a product to start.</p>
-                  ) : (
-                    <>
-                      <ul className="worker-cart-lines">
-                        {draft.cart.map((line) => {
-                          const quantityText =
-                            quantityDrafts[line.productId] ?? saleQuantityLabel(line);
-                          const unit = UNITS[line.unitCode];
-                          return (
-                            <li className="worker-cart-line" key={line.productId}>
-                              <div className="worker-cart-line-heading">
-                                <div>
-                                  <strong>{line.name}</strong>
-                                  <span>
-                                    {formatCents(line.unitPriceCents)} per {unit.name.toLowerCase()}
-                                  </span>
-                                </div>
-                                <strong className="worker-cart-line-total">
-                                  {formatCents(saleLineTotalCents(line))}
-                                </strong>
-                              </div>
-                              <div className="worker-cart-line-controls">
-                                <div
-                                  className="worker-quantity-control"
-                                  aria-label={`Quantity controls for ${line.name}`}
-                                >
-                                  <button
-                                    aria-label={`Decrease ${line.name} quantity`}
-                                    onClick={() => adjustQuantity(line.productId, -1)}
-                                    type="button"
-                                  >
-                                    <Minus aria-hidden="true" size={18} />
-                                  </button>
-                                  <label className="worker-quantity-entry">
-                                    <span className="sr-only">
-                                      Quantity of {line.name} in {unit.name.toLowerCase()}
-                                    </span>
-                                    <input
-                                      autoComplete="off"
-                                      inputMode={line.unitMaxDecimals ? 'decimal' : 'numeric'}
-                                      maxLength={18}
-                                      onChange={(event) =>
-                                        changeQuantity(line.productId, event.currentTarget.value)
-                                      }
-                                      pattern={
-                                        line.unitMaxDecimals ? '[0-9]+([.][0-9]{1,3})?' : '[0-9]+'
-                                      }
-                                      value={quantityText}
-                                      type="text"
-                                    />
-                                  </label>
-                                  <button
-                                    aria-label={`Increase ${line.name} quantity`}
-                                    onClick={() => adjustQuantity(line.productId, 1)}
-                                    type="button"
-                                  >
-                                    <Plus aria-hidden="true" size={18} />
-                                  </button>
-                                </div>
-                                <span className="worker-cart-unit">{unit.name.toLowerCase()}</span>
-                                <button
-                                  aria-label={`Remove ${line.name} from cart`}
-                                  className="worker-cart-remove"
-                                  onClick={() => removeLine(line.productId)}
-                                  type="button"
-                                >
-                                  <Trash2 aria-hidden="true" size={18} />
-                                  <span>Remove</span>
-                                </button>
-                              </div>
-                              {quantityErrors[line.productId] && (
-                                <p className="worker-field-error" role="alert">
-                                  {quantityErrors[line.productId]}
-                                </p>
-                              )}
-                            </li>
-                          );
-                        })}
-                      </ul>
-                      {lowStockLines.length > 0 && (
-                        <p className="worker-sale-warning" role="status">
-                          <AlertTriangle aria-hidden="true" size={18} />
-                          <span>Expected stock is low. You can still continue.</span>
-                        </p>
-                      )}
-                      <div className="worker-cart-total">
-                        <span>Total</span>
-                        <strong>{formatCartTotal(cartTotal)}</strong>
-                      </div>
-                      <div
-                        className="worker-payment-methods"
-                        role="group"
-                        aria-label="Choose payment method"
-                      >
-                        <button
-                          className="worker-button worker-button-secondary"
-                          disabled={!canShowPayment || Object.keys(quantityErrors).length > 0}
-                          onClick={() => selectPayment('cash')}
-                          type="button"
-                        >
-                          <Banknote aria-hidden="true" size={20} />
-                          Cash
-                        </button>
-                        <button
-                          className="worker-button worker-button-secondary"
-                          disabled={!canShowPayment || Object.keys(quantityErrors).length > 0}
-                          onClick={() => selectPayment('card')}
-                          type="button"
-                        >
-                          <CreditCard aria-hidden="true" size={20} />
-                          Card
-                        </button>
-                        <button
-                          className="worker-button worker-button-secondary"
-                          disabled={
-                            !canShowPayment ||
-                            Object.keys(quantityErrors).length > 0 ||
-                            !creditOnlineReady
-                          }
-                          onClick={() => selectPayment('credit')}
-                          type="button"
-                        >
-                          <CircleDollarSign aria-hidden="true" size={20} />
-                          Credit
-                        </button>
-                      </div>
-                      {startupState === 'OFFLINE_READY' && (
-                        <p className="worker-sale-cart-help" role="status">
-                          Credit needs an internet connection. Cash and card are still available.
-                        </p>
-                      )}
-                      {pendingCreditOperationId && (
-                        <p className="worker-sale-cart-help" role="status">
-                          Checking the status of a previous credit sale before another sale can
-                          start.
-                        </p>
-                      )}
-                    </>
-                  )}
-                  {draft.cart.length > 0 && !canShowPayment && !boundSessionChanged && (
-                    <p className="worker-sale-cart-help">{saleUnavailableReason}</p>
-                  )}
-                </section>
-              </div>
-            )}
-            {draft.cart.length > 0 && draft.step === 'cart' && (
-              <div className="worker-sale-mobile-total">
-                <span>
-                  {formatCartTotal(cartTotal)} · {cartCount} {cartCount === 1 ? 'item' : 'items'}
-                </span>
-                <a href="#worker-sale-cart">Review cart</a>
-              </div>
             )}
           </>
         )}

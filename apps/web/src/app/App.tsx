@@ -10,6 +10,9 @@ import { signOutAfterInspection } from './sign-out';
 const SignInPage = lazy(() => import('../routes/auth/SignInPage'));
 const WorkerHomePage = lazy(() => import('../routes/worker/WorkerHomePage'));
 const WorkerSalePage = lazy(() => import('../routes/worker/WorkerSalePage'));
+const WorkerCustomerRegistrationPage = lazy(
+  () => import('../routes/worker/WorkerCustomerRegistrationPage'),
+);
 const WorkerExpensePage = lazy(() => import('../routes/worker/WorkerExpensePage'));
 const WorkerCreditRepaymentPage = lazy(() => import('../routes/worker/WorkerCreditRepaymentPage'));
 const WorkerStockPage = lazy(() => import('../routes/worker/WorkerStockPage'));
@@ -252,6 +255,15 @@ function WorkerSaleRoute() {
   return <WorkerStartupPage />;
 }
 
+function WorkerCustomerRegistrationRoute() {
+  const { access, capabilities, account } = useAccess();
+  if (capabilities.canViewOperationalProjection && account?.role === 'worker')
+    return <WorkerCustomerRegistrationPage />;
+  if (capabilities.canAccessOwnerOnlineRoutes) return <Navigate to="/owner" replace />;
+  if (access.kind === 'unauthenticated') return <Navigate to="/sign-in" replace />;
+  return <WorkerStartupPage />;
+}
+
 function WorkerExpenseRoute() {
   const { access, capabilities, account } = useAccess();
   if (capabilities.canViewOperationalProjection && account?.role === 'worker')
@@ -327,6 +339,7 @@ function AppRoutes() {
               </Route>
             </Route>
             <Route path="/worker/sale" element={<WorkerSaleRoute />} />
+            <Route path="/worker/register-customer" element={<WorkerCustomerRegistrationRoute />} />
             <Route path="/worker/expense" element={<WorkerExpenseRoute />} />
             <Route path="/worker/repayment" element={<WorkerCreditRepaymentRoute />} />
             <Route

@@ -159,7 +159,9 @@ with expected(oid) as (select unnest(array[
  'private.check_repayment_operation_commit()'::regprocedure,
  'private.guard_customer_credit_access_decision()'::regprocedure,
  'private.seed_customer_credit_access_denied()'::regprocedure,
+ 'private.register_customer_core(uuid,uuid,text,text,text,text,boolean,uuid)'::regprocedure,
  'public.create_sale(jsonb)'::regprocedure,
+ 'public.worker_register_customer(uuid,uuid,text,text,text,text,boolean)'::regprocedure,
  'public.get_credit_repayment_detail(uuid,uuid)'::regprocedure,
  'public.owner_customer_management(uuid)'::regprocedure,
  'public.owner_register_customer(uuid,uuid,text,text,text,text,boolean)'::regprocedure,
@@ -593,7 +595,14 @@ with baseline(signature) as (values
  'private.seed_customer_credit_access_denied()'::regprocedure,
  'public.owner_customer_management(uuid)'::regprocedure,
  'public.owner_register_customer(uuid,uuid,text,text,text,text,boolean)'::regprocedure,
- 'public.set_customer_credit_access(uuid,uuid,uuid,boolean,text,integer)'::regprocedure
+ 'public.set_customer_credit_access(uuid,uuid,uuid,boolean,text,integer)'::regprocedure,
+ 'private.guard_digital_sale_policy_event()'::regprocedure,
+ 'private.digital_sale_rejection(uuid,uuid,numeric,jsonb)'::regprocedure,
+ 'public.digital_sale_policy(uuid)'::regprocedure,
+ 'public.set_digital_sale_policy(uuid,boolean,text,integer)'::regprocedure,
+ 'public.record_digital_sale(jsonb)'::regprocedure,
+ 'private.register_customer_core(uuid,uuid,text,text,text,text,boolean,uuid)'::regprocedure,
+ 'public.worker_register_customer(uuid,uuid,text,text,text,text,boolean)'::regprocedure
 ]::oid[])), expected(signature) as (
  select signature from baseline
  union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
@@ -716,6 +725,13 @@ with expected(oid,authenticated_exec) as (select x.oid,
  ,'public.owner_customer_management(uuid)'::regprocedure
  ,'public.owner_register_customer(uuid,uuid,text,text,text,text,boolean)'::regprocedure
  ,'public.set_customer_credit_access(uuid,uuid,uuid,boolean,text,integer)'::regprocedure
+ ,'private.guard_digital_sale_policy_event()'::regprocedure
+ ,'private.digital_sale_rejection(uuid,uuid,numeric,jsonb)'::regprocedure
+ ,'public.digital_sale_policy(uuid)'::regprocedure
+ ,'public.set_digital_sale_policy(uuid,boolean,text,integer)'::regprocedure
+ ,'public.record_digital_sale(jsonb)'::regprocedure
+ ,'private.register_customer_core(uuid,uuid,text,text,text,text,boolean,uuid)'::regprocedure
+ ,'public.worker_register_customer(uuid,uuid,text,text,text,text,boolean)'::regprocedure
  ,'public.owner_sales_summary(uuid,text)'::regprocedure
  ,'public.owner_cash_summary(uuid)'::regprocedure
  ,'public.owner_stock_summary(uuid)'::regprocedure

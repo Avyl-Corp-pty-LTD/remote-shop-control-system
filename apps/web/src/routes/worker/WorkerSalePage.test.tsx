@@ -54,6 +54,11 @@ const mocks = vi.hoisted(() => ({
   cardRecovery: new Map<string, Record<string, unknown>>(),
   outbox: new Map<string, Record<string, unknown>>(),
   getActorOperation: vi.fn(),
+  readDigitalSalePolicy: vi.fn(),
+  prepareDigitalSaleAttempt: vi.fn(),
+  submitDigitalSale: vi.fn(),
+  confirmRecordedDigitalSale: vi.fn(),
+  recordedDigitalSales: [] as Array<{ operationId: string; saleId: string; method: string }>,
 }));
 
 vi.mock('../../auth/useAccess', () => ({
@@ -106,6 +111,24 @@ vi.mock('../../features/sales/sale-client', () => ({
     retrySameSale: true,
   }),
   recordWorkerSale: (...args: unknown[]) => mocks.recordWorkerSale(...args),
+}));
+
+vi.mock('../../features/sales/digital-sale-client', () => ({
+  readDigitalSalePolicy: (...args: unknown[]) => mocks.readDigitalSalePolicy(...args),
+  parseDigitalAmount: (value: string) => {
+    if (!/^\d+(?:\.\d{1,2})?$/u.test(value.trim())) return null;
+    const [whole = '0', fraction = ''] = value.trim().split('.');
+    const amount = BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0'));
+    return amount > 0n ? amount : null;
+  },
+  digitalAttemptDetails: () => ({
+    productId: '20000000-0000-4000-8000-000000000002',
+    amountCents: '1000',
+  }),
+  confirmRecordedDigitalSale: (...args: unknown[]) => mocks.confirmRecordedDigitalSale(...args),
+  digitalCeilingLabel: () => 'R100.00',
+  prepareDigitalSaleAttempt: (...args: unknown[]) => mocks.prepareDigitalSaleAttempt(...args),
+  submitDigitalSale: (...args: unknown[]) => mocks.submitDigitalSale(...args),
 }));
 
 vi.mock('../../features/sales/credit-client', () => ({
@@ -248,6 +271,18 @@ describe('Worker cash/card sale flow', () => {
       businessDate: '2026-10-11',
     };
     mocks.sessionStale = true;
+    sessionStorage.removeItem(
+      'luna-digital-sale-draft:10000000-0000-4000-8000-000000000001:20000000-0000-4000-8000-000000000001',
+    );
+    mocks.readDigitalSalePolicy.mockReset().mockResolvedValue({
+      enabled: true,
+      ceilingCents: 10_000n,
+      version: 1,
+    });
+    mocks.prepareDigitalSaleAttempt.mockReset();
+    mocks.submitDigitalSale.mockReset();
+    mocks.confirmRecordedDigitalSale.mockReset().mockResolvedValue(null);
+    mocks.recordedDigitalSales.length = 0;
     mocks.cardRecovery.clear();
     mocks.products = [catalogueProduct()];
     mocks.readCatalogue.mockReset().mockImplementation(async () => mocks.products);
@@ -318,6 +353,68 @@ describe('Worker cash/card sale flow', () => {
     expect(screen.queryByText('Inactive')).not.toBeInTheDocument();
     expect(screen.queryByText('Airtime')).not.toBeInTheDocument();
     expect(screen.queryByText('Other shop')).not.toBeInTheDocument();
+  });
+
+  it('starts another digital sale from the Worker page after confirmed cash and card sales', async () => {
+    const user = userEvent.setup();
+    mocks.startupState = 'ONLINE_READY';
+    mocks.sessionStale = false;
+    const digitalProduct = catalogueProduct({
+      id: '20000000-0000-4000-8000-000000000002',
+      name: 'Airtime',
+      kind: 'digital_service',
+      unitCode: 'each',
+      pricingMode: 'entered_at_sale',
+      priceId: null,
+      priceCents: null,
+      priceEffectiveFrom: null,
+    });
+    mocks.products = [catalogueProduct(), digitalProduct];
+    const firstAttempt = { operationId: 'd0000000-0000-4000-8000-000000000001', envelope: {} };
+    const secondAttempt = { operationId: 'd0000000-0000-4000-8000-000000000002', envelope: {} };
+    mocks.prepareDigitalSaleAttempt
+      .mockResolvedValueOnce(firstAttempt)
+      .mockResolvedValueOnce(secondAttempt);
+    mocks.submitDigitalSale.mockImplementation(async (attempt: { operationId: string }) => {
+      const saleId = `e0000000-0000-4000-8000-${attempt.operationId.slice(-12)}`;
+      mocks.recordedDigitalSales.push({
+        operationId: attempt.operationId,
+        saleId,
+        method: mocks.prepareDigitalSaleAttempt.mock.calls.length === 1 ? 'cash' : 'card',
+      });
+      return { kind: 'accepted', operationId: attempt.operationId, saleId };
+    });
+
+    renderSale();
+    await user.click(await screen.findByRole('button', { name: 'Digital services' }));
+    await user.selectOptions(
+      await screen.findByLabelText('Digital service'),
+      digitalProduct.id as string,
+    );
+    await user.type(screen.getByLabelText('Transaction value (R)'), '10.00');
+    await user.click(screen.getByRole('button', { name: 'Record cash sale' }));
+    expect(await screen.findByRole('heading', { name: 'Sale recorded' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'New sale' })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'New sale' }));
+
+    expect(screen.getByRole('heading', { name: 'New sale' })).toBeVisible();
+    expect(screen.getByLabelText('Digital service')).toHaveValue('');
+    expect(screen.getByLabelText('Transaction value (R)')).toHaveValue('');
+    expect(screen.getByLabelText('Digital service')).toHaveFocus();
+    expect(mocks.recordedDigitalSales).toHaveLength(1);
+
+    await user.selectOptions(screen.getByLabelText('Digital service'), digitalProduct.id as string);
+    await user.type(screen.getByLabelText('Transaction value (R)'), '15.00');
+    await user.click(screen.getByRole('radio', { name: 'Card' }));
+    await user.click(screen.getByRole('checkbox', { name: /external card terminal approved/u }));
+    await user.click(screen.getByRole('button', { name: 'Record card sale' }));
+    expect(await screen.findByRole('heading', { name: 'Sale recorded' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'New sale' })).toBeVisible();
+    expect(mocks.submitDigitalSale).toHaveBeenNthCalledWith(1, firstAttempt);
+    expect(mocks.submitDigitalSale).toHaveBeenNthCalledWith(2, secondAttempt);
+    expect(firstAttempt.operationId).not.toBe(secondAttempt.operationId);
+    expect(mocks.recordedDigitalSales).toHaveLength(2);
+    expect(mocks.recordedDigitalSales[0]?.saleId).not.toBe(mocks.recordedDigitalSales[1]?.saleId);
   });
 
   it('increments repeated product taps, decreases quantity, and removes a line explicitly', async () => {

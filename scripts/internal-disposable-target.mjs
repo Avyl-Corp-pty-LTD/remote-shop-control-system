@@ -41,20 +41,29 @@ function inspectNetwork(name, run) {
   }
 }
 
-function hasPublishedPorts(container) {
-  const bindings = container.HostConfig?.PortBindings ?? {};
-  if (Object.values(bindings).some((entries) => Array.isArray(entries) && entries.length > 0))
-    return true;
-  return Object.values(container.NetworkSettings?.Ports ?? {}).some(
-    (entries) => Array.isArray(entries) && entries.length > 0,
-  );
-}
-
 export function validateInternalProfile(profile, expectedWorkdir = profile?.workdir) {
   const missing = required.filter((key) => profile?.[key] === undefined || profile[key] === '');
   if (missing.length) fail(`explicit profile values missing: ${missing.join(', ')}`);
   if (!/^rcss-s14-internal-[a-z0-9-]{8,}$/u.test(profile.projectId))
     fail('project ID is not a uniquely named RCSS internal disposable project');
+  if (profile.networkInternal !== undefined && typeof profile.networkInternal !== 'boolean')
+    fail('network isolation mode must be an explicit boolean');
+  if (
+    profile.platformLabelMode !== undefined &&
+    !['internal', 'supabase'].includes(profile.platformLabelMode)
+  )
+    fail('container label mode is not recognized');
+  if (profile.networkInternal === false) {
+    if (profile.platformLabelMode !== 'supabase' || !profile.apiContainer)
+      fail('non-internal networks require the separately identified Supabase platform profile');
+    const exposed = profile.containers.filter((entry) => (entry.publishedPorts ?? []).length > 0);
+    if (
+      exposed.length !== 2 ||
+      !exposed.some((entry) => entry.name === profile.dbContainer) ||
+      !exposed.some((entry) => entry.name === profile.apiContainer)
+    )
+      fail('Supabase platform profile must expose only its database and API containers');
+  }
   if (resolve(profile.workdir) !== resolve(expectedWorkdir))
     fail('workdir differs from the operator-supplied expected workdir');
   if (!/^\d{10,20}$/u.test(String(profile.systemIdentifier)))
@@ -106,8 +115,9 @@ export function verifyInternalTarget(profile, { run = execFileSync, expectedWork
   const network = inspectNetwork(profile.networkName, run);
   if (network.Id !== profile.networkId)
     fail('Docker network ID does not match the explicit profile');
-  if (network.Driver !== 'bridge' || network.Internal !== true)
-    fail('Docker network is not the expected internal bridge network');
+  const expectedInternal = profile.networkInternal !== false;
+  if (network.Driver !== 'bridge' || network.Internal !== expectedInternal)
+    fail('Docker network driver/isolation mode differs from the explicit target profile');
   if (network.Labels?.['rcss.internal.project'] !== profile.projectId)
     fail('Docker network project label does not match');
   if (network.Labels?.['rcss.internal.workdir'] !== resolve(profile.workdir))
@@ -131,16 +141,31 @@ export function verifyInternalTarget(profile, { run = execFileSync, expectedWork
     if (container.Image !== expected.imageId)
       fail(`container image digest mismatch for ${expected.name}`);
     const labels = container.Config?.Labels ?? {};
-    if (
-      labels['rcss.internal.project'] !== profile.projectId ||
-      labels['rcss.internal.workdir'] !== resolve(profile.workdir) ||
-      labels['com.supabase.cli.project'] !== profile.projectId ||
-      labels['com.supabase.cli.workdir'] !== resolve(profile.workdir)
-    )
-      fail(`Docker project/workdir labels mismatch for ${expected.name}`);
+    const expectedLabels =
+      profile.platformLabelMode === 'supabase'
+        ? labels['com.supabase.cli.project'] === profile.projectId &&
+          resolve(labels['com.supabase.cli.workdir'] ?? '') === resolve(profile.workdir)
+        : labels['rcss.internal.project'] === profile.projectId &&
+          resolve(labels['rcss.internal.workdir'] ?? '') === resolve(profile.workdir) &&
+          labels['com.supabase.cli.project'] === profile.projectId &&
+          resolve(labels['com.supabase.cli.workdir'] ?? '') === resolve(profile.workdir);
+    if (!expectedLabels) fail(`Docker project/workdir labels mismatch for ${expected.name}`);
     if (container.State?.Status !== 'running')
       fail(`expected container ${expected.name} is not running`);
-    if (hasPublishedPorts(container)) fail(`container ${expected.name} publishes a host port`);
+    const actualBindings = Object.entries(container.HostConfig?.PortBindings ?? {})
+      .flatMap(([containerPort, bindings]) =>
+        (bindings ?? []).map((binding) => ({
+          containerPort,
+          hostIp: binding.HostIp ?? '',
+          hostPort: binding.HostPort,
+        })),
+      )
+      .sort((a, b) => a.containerPort.localeCompare(b.containerPort));
+    const expectedBindings = [...(expected.publishedPorts ?? [])].sort((a, b) =>
+      a.containerPort.localeCompare(b.containerPort),
+    );
+    if (JSON.stringify(actualBindings) !== JSON.stringify(expectedBindings))
+      fail(`published port bindings differ from the explicit profile for ${expected.name}`);
     const connectedNetworks = Object.keys(container.NetworkSettings?.Networks ?? {});
     if (connectedNetworks.length !== 1 || connectedNetworks[0] !== profile.networkName)
       fail(`container ${expected.name} is attached to an unexpected Docker network`);
@@ -150,7 +175,7 @@ export function verifyInternalTarget(profile, { run = execFileSync, expectedWork
         profile.dbHostname,
       )
     )
-      fail('database hostname is not an explicit alias on the isolated network');
+      fail('database hostname is not an explicit alias on the verified network');
     inspected.set(expected.name, container);
   }
 

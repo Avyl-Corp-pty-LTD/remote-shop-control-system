@@ -31,6 +31,19 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from './database.types';
 
 type Client = SupabaseClient<Database>;
+
+function salePaymentMethodLabel(method: string | null): string {
+  switch (method) {
+    case 'cash':
+      return 'Cash';
+    case 'card':
+      return 'Card';
+    case 'credit':
+      return 'Credit';
+    default:
+      return 'Payment unavailable';
+  }
+}
 export const ownerClosingContextSchema = z
   .object({
     asOf: z.string().datetime({ offset: true }),
@@ -91,6 +104,64 @@ export const ownerDashboardReads = {
       client.rpc('owner_sales_summary', { p_shop_id: shopId, p_window: window }),
       ownerSalesSummarySchema,
     ),
+  salesWithDetails: async (
+    client: Client,
+    shopId: string,
+    window: 'TODAY' | '7_TRADING_SESSIONS' | '30_TRADING_SESSIONS',
+  ) => {
+    const summary = await parseRpc(
+      client.rpc('owner_sales_summary', { p_shop_id: shopId, p_window: window }),
+      ownerSalesSummarySchema,
+    );
+    const saleIds = summary.recentSales.map((sale) => sale.saleId);
+    const topProductIds = [
+      ...new Set([
+        ...summary.topProductsByQuantity.map((product) => product.productId),
+        ...summary.topProductsByRevenue.map((product) => product.productId),
+      ]),
+    ];
+    const [lineResult, paymentResult, productResult] = await Promise.all([
+      saleIds.length
+        ? client
+            .from('sale_line_read_view')
+            .select('sale_id,product_name,product_kind')
+            .eq('shop_id', shopId)
+            .in('sale_id', saleIds)
+        : Promise.resolve({ data: [], error: null }),
+      saleIds.length
+        ? client
+            .from('sale_payment_view')
+            .select('sale_id,method')
+            .eq('shop_id', shopId)
+            .in('sale_id', saleIds)
+        : Promise.resolve({ data: [], error: null }),
+      topProductIds.length
+        ? client.from('products').select('id,kind').eq('shop_id', shopId).in('id', topProductIds)
+        : Promise.resolve({ data: [], error: null }),
+    ]);
+    if (lineResult.error || paymentResult.error || productResult.error)
+      throw new Error('Owner information is unavailable.');
+    const recentSaleDetails = summary.recentSales.map((sale) => ({
+      saleId: sale.saleId,
+      lines: (lineResult.data ?? [])
+        .filter((line) => line.sale_id === sale.saleId)
+        .map((line) => ({
+          name: line.product_name ?? 'Product name unavailable',
+          kind: line.product_kind,
+        })),
+      paymentMethods: [
+        ...new Set(
+          (paymentResult.data ?? [])
+            .filter((payment) => payment.sale_id === sale.saleId)
+            .map((payment) => salePaymentMethodLabel(payment.method)),
+        ),
+      ],
+    }));
+    const topProductKinds = Object.fromEntries(
+      (productResult.data ?? []).map((product) => [product.id, product.kind]),
+    );
+    return { ...summary, recentSaleDetails, topProductKinds };
+  },
   salesReportV1: (
     client: Client,
     shopId: string,

@@ -92,7 +92,13 @@ begin
  if p_fault not in ('none','after_expense','after_sale_payment','after_inventory_movement','after_deposit','after_count','after_movement','after_cash_movement','finish_operation','deferred','unknown_unique') then raise exception 'invalid local cash fault selector' using errcode='22023'; end if;
  perform set_config('avyl.test_cash_fault',case when p_fault='none' then '' else p_fault end,true);
  case p_envelope->>'operationType'
-  when 'sale.create' then return public.create_sale(p_envelope);
+  when 'sale.create' then
+   if exists(
+    select 1 from jsonb_array_elements(p_envelope#>'{payload,lines}') l(value)
+    join public.products p on p.shop_id=(p_envelope->>'shopId')::uuid and p.id=(l.value->>'productId')::uuid
+    where p.kind='digital_service'
+   ) then return public.record_digital_sale(p_envelope); end if;
+   return public.create_sale(p_envelope);
   when 'expense.record' then return public.expense_record(p_envelope);
   when 'bank_deposit.record' then return public.bank_deposit_record(p_envelope);
   when 'cash.count' then return public.cash_count(p_envelope);

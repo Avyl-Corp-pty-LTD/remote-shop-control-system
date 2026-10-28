@@ -111,10 +111,11 @@ const manifest = faultSetups[suite.fault];
 
 const env = localSupabaseEnvironment();
 const db = new URL(env.DB_URL);
+const guardedInternalProfile = Boolean(process.env.RCSS_INTERNAL_TEST_PROFILE);
 if (
   !['127.0.0.1', 'localhost', '[::1]'].includes(db.hostname) ||
   !['postgresql:', 'postgres:'].includes(db.protocol) ||
-  db.port !== '54442' ||
+  (!guardedInternalProfile && db.port !== '54442') ||
   db.pathname !== '/postgres'
 ) {
   throw new Error('Local fault cleanup is restricted to this project’s local database port 54442.');

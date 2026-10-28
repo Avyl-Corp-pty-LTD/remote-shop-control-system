@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { HandCoins, House, ShoppingCart, Wifi, WifiOff } from 'lucide-react';
+import { HandCoins, House, ShoppingCart, UserRound, Wifi, WifiOff } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { WorkerAccountAccess } from './WorkerAccountAccess';
 
@@ -34,6 +34,7 @@ export function WorkerShell({
   const saleActive = location.pathname === '/worker/sale';
   const expenseActive = location.pathname === '/worker/expense';
   const repaymentActive = location.pathname === '/worker/repayment';
+  const customerRegistrationActive = location.pathname === '/worker/register-customer';
   const ConnectionIcon = connection === 'offline' ? WifiOff : Wifi;
   const connectionLabel =
     connection === 'online' ? 'Online' : connection === 'offline' ? 'Offline ready' : 'Connecting';
@@ -154,6 +155,14 @@ export function WorkerShell({
               {repaymentUnavailableReason}
             </span>
           )}
+          <Link
+            aria-current={customerRegistrationActive ? 'page' : undefined}
+            className="worker-nav-link"
+            to="/worker/register-customer"
+          >
+            <UserRound aria-hidden="true" size={20} />
+            <span>Register Customer</span>
+          </Link>
           <WorkerAccountAccess label="Account" />
         </nav>
         <main className="worker-main">{children}</main>

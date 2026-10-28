@@ -1265,6 +1265,65 @@ export type Database = {
           },
         ]
       }
+      digital_sale_policies: {
+        Row: {
+          ceiling_cents: number
+          changed_at: string
+          changed_by: string
+          changed_membership_id: string
+          enabled: boolean
+          shop_id: string
+          version_no: number
+        }
+        Insert: {
+          ceiling_cents: number
+          changed_at?: string
+          changed_by: string
+          changed_membership_id: string
+          enabled: boolean
+          shop_id: string
+          version_no: number
+        }
+        Update: {
+          ceiling_cents?: number
+          changed_at?: string
+          changed_by?: string
+          changed_membership_id?: string
+          enabled?: boolean
+          shop_id?: string
+          version_no?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "digital_sale_policies_changed_membership_id_fkey"
+            columns: ["changed_membership_id"]
+            isOneToOne: false
+            referencedRelation: "shop_memberships"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "digital_sale_policies_changed_membership_id_shop_id_change_fkey"
+            columns: ["changed_membership_id", "shop_id", "changed_by"]
+            isOneToOne: false
+            referencedRelation: "shop_memberships"
+            referencedColumns: ["id", "shop_id", "user_id"]
+          },
+          {
+            foreignKeyName: "digital_sale_policies_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: true
+            referencedRelation: "closing_regime_rollout_status"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "digital_sale_policies_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: true
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       expense_categories: {
         Row: {
           code: string
@@ -5690,6 +5749,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      digital_sale_policy: { Args: { p_shop_id: string }; Returns: Json }
       enable_closing_regime_activation: {
         Args: { p_capability_version: string; p_enabled_by: string }
         Returns: Json
@@ -5871,22 +5931,6 @@ export type Database = {
         }
         Returns: Json
       }
-      owner_customer_management: {
-        Args: { p_shop_id: string }
-        Returns: Json
-      }
-      owner_register_customer: {
-        Args: {
-          p_customer_id: string
-          p_id_number: string
-          p_identity_inspected: boolean
-          p_name: string
-          p_phone: string
-          p_shop_id: string
-          p_surname: string
-        }
-        Returns: Json
-      }
       owner_activity_page: {
         Args: { p_cursor?: Json; p_limit?: number; p_shop_id: string }
         Returns: Json
@@ -5913,10 +5957,23 @@ export type Database = {
         Returns: Json
       }
       owner_credit_summary: { Args: { p_shop_id: string }; Returns: Json }
+      owner_customer_management: { Args: { p_shop_id: string }; Returns: Json }
       owner_freshness_summary: { Args: { p_shop_id: string }; Returns: Json }
       owner_home_summary: { Args: { p_shop_id: string }; Returns: Json }
       owner_local_recovery_claims_page: {
         Args: { p_cursor?: Json; p_limit?: number; p_shop_id: string }
+        Returns: Json
+      }
+      owner_register_customer: {
+        Args: {
+          p_customer_id: string
+          p_id_number: string
+          p_identity_inspected: boolean
+          p_name: string
+          p_phone: string
+          p_shop_id: string
+          p_surname: string
+        }
         Returns: Json
       }
       owner_report_cash_v1: {
@@ -5973,6 +6030,7 @@ export type Database = {
       purchase_record: { Args: { p_envelope: Json }; Returns: Json }
       purchase_record_emergency: { Args: { p_envelope: Json }; Returns: Json }
       record_credit_repayment: { Args: { p_envelope: Json }; Returns: Json }
+      record_digital_sale: { Args: { p_envelope: Json }; Returns: Json }
       record_legacy_credit_balance: {
         Args: {
           p_amount_cents: string
@@ -6189,6 +6247,17 @@ export type Database = {
         }
         Returns: Json
       }
+      set_customer_credit_access: {
+        Args: {
+          p_credit_enabled: boolean
+          p_customer_id: string
+          p_expected_version: number
+          p_limit_cents: string
+          p_request_id: string
+          p_shop_id: string
+        }
+        Returns: Json
+      }
       set_customer_credit_limit: {
         Args: {
           p_customer_id: string
@@ -6198,13 +6267,11 @@ export type Database = {
         }
         Returns: Json
       }
-      set_customer_credit_access: {
+      set_digital_sale_policy: {
         Args: {
-          p_credit_enabled: boolean
-          p_customer_id: string
+          p_ceiling_cents: string
+          p_enabled: boolean
           p_expected_version: number
-          p_limit_cents: string | null
-          p_request_id: string
           p_shop_id: string
         }
         Returns: Json
@@ -6279,6 +6346,18 @@ export type Database = {
       }
       stock_count_submit: { Args: { p_envelope: Json }; Returns: Json }
       stock_reconciliation_decide: { Args: { p_envelope: Json }; Returns: Json }
+      worker_register_customer: {
+        Args: {
+          p_customer_id: string
+          p_id_number: string
+          p_identity_inspected: boolean
+          p_name: string
+          p_phone: string
+          p_shop_id: string
+          p_surname: string
+        }
+        Returns: Json
+      }
       worker_resolution_observations: {
         Args: {
           p_device_id: string

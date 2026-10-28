@@ -167,10 +167,51 @@ select is(pg_temp.effects(pg_temp.op(20)),jsonb_build_object('sales',0,'payments
 select is((select count(*)::int from public.receipts where shop_id='c0000000-0000-4000-8000-000000000001' and id=pg_temp.uid('cf000000',7)),0,'no ordinary receipt row exists for the emergency-origin purchase');
 
 -- Digital service retains its existing semantics: no opening is required.
-select is(public.create_sale(pg_temp.env(pg_temp.op(21),'sale.create',2,21,jsonb_build_object('saleId',pg_temp.uid('c8000000',21),
-  'payments',jsonb_build_array(jsonb_build_object('paymentId',pg_temp.uid('c9000000',21),'method','cash','amountCents','2000')),
-  'lines',jsonb_build_array(jsonb_build_object('lineId',pg_temp.uid('ca000000',21),'productId','c4000000-0000-4000-8000-000000000005','pricingMode','entered_at_sale','quantityThousandths','1000','unitPriceCents','2000')))))->>'code',
-  'sale_recorded','digital-service Sale does not require physical initialization');
+select is(public.set_digital_sale_policy('c0000000-0000-4000-8000-000000000001',true,'50000',0)->>'code','policy_recorded','owner explicitly enables digital sales with a ceiling');
+select is(public.record_digital_sale(pg_temp.env(pg_temp.op(25),'sale.create',2,25,jsonb_build_object('saleId',pg_temp.uid('c8000000',25),
+  'payments',jsonb_build_array(jsonb_build_object('paymentId',pg_temp.uid('c9000000',25),'method','cash','amountCents','2000')),
+  'lines',jsonb_build_array(jsonb_build_object('lineId',pg_temp.uid('ca000000',25),'productId','c4000000-0000-4000-8000-000000000005','pricingMode','entered_at_sale','quantityThousandths','1000','unitPriceCents','2000')))))->>'code',
+  'sale_recorded','online digital-service Sale does not require physical initialization');
+select is(public.record_digital_sale(pg_temp.env(pg_temp.op(25),'sale.create',2,25,jsonb_build_object('saleId',pg_temp.uid('c8000000',25),
+  'payments',jsonb_build_array(jsonb_build_object('paymentId',pg_temp.uid('c9000000',25),'method','cash','amountCents','2000')),
+  'lines',jsonb_build_array(jsonb_build_object('lineId',pg_temp.uid('ca000000',25),'productId','c4000000-0000-4000-8000-000000000005','pricingMode','entered_at_sale','quantityThousandths','1000','unitPriceCents','2000')))))->>'code',
+  'sale_recorded','same operation retry returns the canonical recorded result');
+select is(pg_temp.effects(pg_temp.op(25)),jsonb_build_object('sales',1,'payments',1,'purchases',0,'receipts',0,'conversions',0,'write_offs',0,'openings',0,'movements',0,'cash',1,'expenses',0),
+  'digital sale replay creates one sale and cash effect with no inventory movement');
+select is(public.record_digital_sale(pg_temp.env(pg_temp.op(29),'sale.create',2,29,jsonb_build_object('saleId',pg_temp.uid('c8000000',29),
+  'payments',jsonb_build_array(jsonb_build_object('paymentId',pg_temp.uid('c9000000',29),'method','card','amountCents','2500','terminalApproved',true)),
+  'lines',jsonb_build_array(jsonb_build_object('lineId',pg_temp.uid('ca000000',31),'productId','c4000000-0000-4000-8000-000000000005','pricingMode','entered_at_sale','quantityThousandths','1000','unitPriceCents','2500')))))->>'code',
+  'sale_recorded','digitally priced service can be recorded after explicit external card approval');
+select is((select method from public.sale_payment_view where shop_id='c0000000-0000-4000-8000-000000000001' and operation_id=pg_temp.op(29)),'card','digital card payment is recorded with its true tender method');
+select is((select terminal_approved from public.sale_payment_view where shop_id='c0000000-0000-4000-8000-000000000001' and operation_id=pg_temp.op(29)),true,'digital card ledger preserves external terminal approval attestation');
+select is(pg_temp.effects(pg_temp.op(29)),jsonb_build_object('sales',1,'payments',1,'purchases',0,'receipts',0,'conversions',0,'write_offs',0,'openings',0,'movements',0,'cash',0,'expenses',0),
+  'digital card sale has one sale/payment and no cash or physical inventory movement');
+select is(public.record_digital_sale(pg_temp.env(pg_temp.op(29),'sale.create',2,29,jsonb_build_object('saleId',pg_temp.uid('c8000000',29),
+  'payments',jsonb_build_array(jsonb_build_object('paymentId',pg_temp.uid('c9000000',29),'method','card','amountCents','2500','terminalApproved',true)),
+  'lines',jsonb_build_array(jsonb_build_object('lineId',pg_temp.uid('ca000000',31),'productId','c4000000-0000-4000-8000-000000000005','pricingMode','entered_at_sale','quantityThousandths','1000','unitPriceCents','2500')))))->>'code',
+  'sale_recorded','same digital card operation identity returns its canonical result');
+select is(pg_temp.effects(pg_temp.op(29)),jsonb_build_object('sales',1,'payments',1,'purchases',0,'receipts',0,'conversions',0,'write_offs',0,'openings',0,'movements',0,'cash',0,'expenses',0),
+  'digital card replay has no duplicate financial effects');
+select is(public.create_sale(pg_temp.env(pg_temp.op(26),'sale.create',2,26,jsonb_build_object('saleId',pg_temp.uid('c8000000',26),
+  'payments',jsonb_build_array(jsonb_build_object('paymentId',pg_temp.uid('c9000000',26),'method','cash','amountCents','2000')),
+  'lines',jsonb_build_array(jsonb_build_object('lineId',pg_temp.uid('ca000000',26),'productId','c4000000-0000-4000-8000-000000000005','pricingMode','entered_at_sale','quantityThousandths','1000','unitPriceCents','2000')))))->>'code',
+  'digital_sale_online_only','direct canonical submissions cannot bypass the online digital wrapper');
+select is(pg_temp.effects(pg_temp.op(26)),jsonb_build_object('sales',0,'payments',0,'purchases',0,'receipts',0,'conversions',0,'write_offs',0,'openings',0,'movements',0,'cash',0,'expenses',0),
+  'offline-only digital rejection has no financial or inventory effects');
+select is(public.record_digital_sale(pg_temp.env(pg_temp.op(27),'sale.create',2,27,jsonb_build_object('saleId',pg_temp.uid('c8000000',27),
+  'payments',jsonb_build_array(jsonb_build_object('paymentId',pg_temp.uid('c9000000',27),'method','cash','amountCents','60000')),
+  'lines',jsonb_build_array(jsonb_build_object('lineId',pg_temp.uid('ca000000',27),'productId','c4000000-0000-4000-8000-000000000005','pricingMode','entered_at_sale','quantityThousandths','1000','unitPriceCents','60000')))))->>'code',
+  'digital_sale_ceiling_exceeded','a digital line above the Owner ceiling is rejected');
+select is(pg_temp.effects(pg_temp.op(27)),jsonb_build_object('sales',0,'payments',0,'purchases',0,'receipts',0,'conversions',0,'write_offs',0,'openings',0,'movements',0,'cash',0,'expenses',0),
+  'above-ceiling rejection has no sale, cash or inventory effect');
+select is(public.record_digital_sale(pg_temp.env(pg_temp.op(28),'sale.create',2,28,jsonb_build_object('saleId',pg_temp.uid('c8000000',28),
+  'payments',jsonb_build_array(jsonb_build_object('paymentId',pg_temp.uid('c9000000',28),'method','cash','amountCents','60000')),
+  'lines',jsonb_build_array(
+    jsonb_build_object('lineId',pg_temp.uid('ca000000',28),'productId','c4000000-0000-4000-8000-000000000005','pricingMode','entered_at_sale','quantityThousandths','1000','unitPriceCents','30000'),
+    jsonb_build_object('lineId',pg_temp.uid('ca000000',29),'productId','c4000000-0000-4000-8000-000000000005','pricingMode','entered_at_sale','quantityThousandths','1000','unitPriceCents','30000')))))->>'code',
+  'digital_sale_ceiling_exceeded','separate digital lines cannot bypass the aggregate sale ceiling');
+select is(pg_temp.effects(pg_temp.op(28)),jsonb_build_object('sales',0,'payments',0,'purchases',0,'receipts',0,'conversions',0,'write_offs',0,'openings',0,'movements',0,'cash',0,'expenses',0),
+  'aggregate-ceiling rejection has no partial effects');
 reset role;
 
 select is((select count(*)::int from public.inventory_movements m join public.products p on p.id=m.product_id and p.shop_id=m.shop_id where m.shop_id='c0000000-0000-4000-8000-000000000001' and p.kind='physical' and m.opening_line_id is null and not exists(select 1 from public.inventory_opening_lines l where l.shop_id=m.shop_id and l.product_id=m.product_id)),0,'no physical movement exists without a canonical opening');

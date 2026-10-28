@@ -10,10 +10,11 @@ try {
 } catch {
   throw new Error('Cash fault setup requires the isolated local Supabase database URL.');
 }
+const guardedInternalProfile = Boolean(process.env.RCSS_INTERNAL_TEST_PROFILE);
 if (
   !['127.0.0.1', 'localhost', '[::1]'].includes(parsed.hostname) ||
   !['postgresql:', 'postgres:'].includes(parsed.protocol) ||
-  parsed.port !== '54442' ||
+  (!guardedInternalProfile && parsed.port !== '54442') ||
   parsed.pathname !== '/postgres'
 )
   throw new Error('Refusing cash fault setup outside this project local database port 54442.');

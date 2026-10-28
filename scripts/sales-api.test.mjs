@@ -96,13 +96,22 @@ for (const [user, role] of [
   });
   assert.equal(membership.response.status, 201, JSON.stringify(membership.body));
 }
+const creditPolicy = await mustRpc(owner.token, 'set_credit_policy', {
+  p_shop_id: shopId,
+  p_request_id: randomUUID(),
+  p_default_limit_cents: '20000',
+});
+assert.equal(creditPolicy.code, 'credit_policy_set');
 const sessionId = randomUUID();
 await mustRpc(owner.token, 'open_shop_session', { p_session_id: sessionId, p_shop_id: shopId });
 await mustRpc(owner.token, 'activate_shop_session', { p_session_id: sessionId });
 const deviceId = randomUUID();
 let sequence = 0;
 // Canonical stock opening (Sprint 11.4): physical Sales require one. Zero keeps balances unchanged.
-async function openStock(productId, { targetShop = shopId, targetSession = sessionId } = {}) {
+async function openStock(
+  productId,
+  { targetShop = shopId, targetSession = sessionId, quantityThousandths = '0' } = {},
+) {
   sequence += 1;
   const opened = await mustRpc(owner.token, 'inventory_opening_balance', {
     p_envelope: {
@@ -120,7 +129,7 @@ async function openStock(productId, { targetShop = shopId, targetSession = sessi
       dependencyIds: [],
       payload: {
         openingId: randomUUID(),
-        lines: [{ lineId: randomUUID(), productId, quantityThousandths: '0' }],
+        lines: [{ lineId: randomUUID(), productId, quantityThousandths }],
       },
     },
   });
@@ -193,11 +202,16 @@ await mustRpc(owner.token, 'create_product', {
   p_product_id: foreignProductId,
   p_shop_id: foreignShopId,
   p_name: 'Foreign synthetic item',
-  p_kind: 'digital_service',
+  p_kind: 'physical',
   p_unit_code: 'each',
   p_pricing_mode: 'fixed',
   p_price_id: foreignPriceId,
   p_price_cents: 500,
+});
+await openStock(foreignProductId, {
+  targetShop: foreignShopId,
+  targetSession: foreignSessionId,
+  quantityThousandths: '1000000000',
 });
 const fixedProductId = randomUUID();
 const fixedPriceId = randomUUID();
@@ -205,12 +219,13 @@ await mustRpc(owner.token, 'create_product', {
   p_product_id: fixedProductId,
   p_shop_id: shopId,
   p_name: 'Synthetic fixed item',
-  p_kind: 'digital_service',
+  p_kind: 'physical',
   p_unit_code: 'each',
   p_pricing_mode: 'fixed',
   p_price_id: fixedPriceId,
   p_price_cents: 2500,
 });
+await openStock(fixedProductId, { quantityThousandths: '1000000000' });
 const lowPriceProductId = randomUUID();
 const lowPriceId = randomUUID();
 await mustRpc(owner.token, 'create_product', {
@@ -335,7 +350,19 @@ async function createSale(token, requestEnvelope) {
     requestEnvelope.operationId = reservationOutcome.operationId;
     reservedCreditOperationIds.add(reservationOutcome.operationId);
   }
-  const result = await rpc(token, 'create_sale', { p_envelope: requestEnvelope });
+  const isDigital = requestEnvelope.payload?.lines?.some((line) => line.productId === serviceId);
+  const result = await rpc(token, isDigital ? 'record_digital_sale' : 'create_sale', {
+    p_envelope: requestEnvelope,
+  });
+  assert.equal(
+    result.response.status,
+    200,
+    JSON.stringify({ body: result.body, envelope: requestEnvelope }),
+  );
+  return result.body;
+}
+async function createDigitalSale(token, requestEnvelope) {
+  const result = await rpc(token, 'record_digital_sale', { p_envelope: requestEnvelope });
   assert.equal(
     result.response.status,
     200,
@@ -438,12 +465,20 @@ const basePayload = {
   ],
 };
 const baseEnvelope = envelope(basePayload);
-const accepted = await createSale(worker.token, baseEnvelope);
+const digitalPolicy = await rpc(owner.token, 'set_digital_sale_policy', {
+  p_shop_id: shopId,
+  p_enabled: true,
+  p_ceiling_cents: '9223372036854775807',
+  p_expected_version: 0,
+});
+assert.equal(digitalPolicy.response.status, 200, JSON.stringify(digitalPolicy.body));
+assert.equal(digitalPolicy.body.code, 'policy_recorded');
+const accepted = await createDigitalSale(worker.token, baseEnvelope);
 assert.equal(accepted.state, 'accepted', JSON.stringify(accepted));
 assert.equal(accepted.code, 'sale_recorded');
 assert.deepEqual(accepted.metadata.entity_refs, [{ type: 'sale', id: basePayload.saleId }]);
 assert.equal(
-  (await createSale(worker.token, baseEnvelope)).replayed,
+  (await createDigitalSale(worker.token, baseEnvelope)).replayed,
   true,
   'ordinary accepted replay is stable',
 );
@@ -538,6 +573,15 @@ const registered = await mustRpc(owner.token, 'register_customer', {
   p_identity_inspected: true,
 });
 assert.equal(registered.code, 'registered');
+const creditAccess = await mustRpc(owner.token, 'set_customer_credit_access', {
+  p_shop_id: shopId,
+  p_customer_id: creditCustomerId,
+  p_request_id: randomUUID(),
+  p_credit_enabled: true,
+  p_limit_cents: '20000',
+  p_expected_version: 1,
+});
+assert.equal(creditAccess.code, 'credit_access_recorded');
 const acceptedCreditSales = [];
 for (const creditCase of [
   {
@@ -871,13 +915,15 @@ const positionResult = await request(
 assert.equal(positionResult.response.status, 200, JSON.stringify(positionResult.body));
 assert.equal(positionResult.body[0].outstanding_cents, '5600');
 assert.equal(positionResult.body[0].available_headroom_cents, '14400');
-const exactLimit = await mustRpc(owner.token, 'set_customer_credit_limit', {
+const exactLimit = await mustRpc(owner.token, 'set_customer_credit_access', {
   p_shop_id: shopId,
   p_customer_id: creditCustomerId,
   p_request_id: randomUUID(),
+  p_credit_enabled: true,
   p_limit_cents: '5800',
+  p_expected_version: 2,
 });
-assert.equal(exactLimit.code, 'customer_credit_limit_set');
+assert.equal(exactLimit.code, 'credit_access_recorded');
 let canonicalPosition = await mustRpc(worker.token, 'get_customer_credit_position', {
   p_shop_id: shopId,
   p_customer_id: creditCustomerId,
@@ -957,13 +1003,15 @@ assert.equal(
   0,
   'limit rejection leaves no sale',
 );
-const loweredLimit = await mustRpc(owner.token, 'set_customer_credit_limit', {
+const loweredLimit = await mustRpc(owner.token, 'set_customer_credit_access', {
   p_shop_id: shopId,
   p_customer_id: creditCustomerId,
   p_request_id: randomUUID(),
+  p_credit_enabled: true,
   p_limit_cents: '5700',
+  p_expected_version: 3,
 });
-assert.equal(loweredLimit.code, 'customer_credit_limit_set');
+assert.equal(loweredLimit.code, 'credit_access_recorded');
 canonicalPosition = await mustRpc(worker.token, 'get_customer_credit_position', {
   p_shop_id: shopId,
   p_customer_id: creditCustomerId,
@@ -987,13 +1035,15 @@ const aboveLoweredLimit = await createSale(
   ),
 );
 assert.equal(aboveLoweredLimit.code, canonicalPosition.eligibilityReason);
-const zeroLimit = await mustRpc(owner.token, 'set_customer_credit_limit', {
+const zeroLimit = await mustRpc(owner.token, 'set_customer_credit_access', {
   p_shop_id: shopId,
   p_customer_id: creditCustomerId,
   p_request_id: randomUUID(),
+  p_credit_enabled: true,
   p_limit_cents: '0',
+  p_expected_version: 4,
 });
-assert.equal(zeroLimit.code, 'customer_credit_limit_set');
+assert.equal(zeroLimit.code, 'credit_access_recorded');
 canonicalPosition = await mustRpc(worker.token, 'get_customer_credit_position', {
   p_shop_id: shopId,
   p_customer_id: creditCustomerId,
@@ -1034,14 +1084,16 @@ assert.equal(
 );
 assert.equal(
   (
-    await mustRpc(owner.token, 'set_customer_credit_limit', {
+    await mustRpc(owner.token, 'set_customer_credit_access', {
       p_shop_id: shopId,
       p_customer_id: freshR0CustomerId,
       p_request_id: randomUUID(),
+      p_credit_enabled: true,
       p_limit_cents: '0',
+      p_expected_version: 1,
     })
   ).code,
-  'customer_credit_limit_set',
+  'credit_access_recorded',
 );
 const freshR0Position = await mustRpc(worker.token, 'get_customer_credit_position', {
   p_shop_id: shopId,
@@ -1155,11 +1207,13 @@ const allocationCustomerResult = await mustRpc(owner.token, 'register_customer',
   p_identity_inspected: true,
 });
 assert.equal(allocationCustomerResult.code, 'registered');
-await mustRpc(owner.token, 'set_customer_credit_limit', {
+await mustRpc(owner.token, 'set_customer_credit_access', {
   p_shop_id: shopId,
   p_customer_id: allocationCustomerId,
   p_request_id: randomUUID(),
+  p_credit_enabled: true,
   p_limit_cents: '1000000',
+  p_expected_version: 1,
 });
 const antiOracleCustomerId = randomUUID();
 await mustRpc(owner.token, 'register_customer', {
@@ -1353,13 +1407,15 @@ async function registerCreditCustomer(label) {
     p_identity_inspected: true,
   });
   assert.equal(result.code, 'registered');
-  const limit = await mustRpc(owner.token, 'set_customer_credit_limit', {
+  const access = await mustRpc(owner.token, 'set_customer_credit_access', {
     p_shop_id: shopId,
     p_customer_id: id,
     p_request_id: randomUUID(),
+    p_credit_enabled: true,
     p_limit_cents: '9223372036854775807',
+    p_expected_version: 1,
   });
-  assert.equal(limit.code, 'customer_credit_limit_set');
+  assert.equal(access.code, 'credit_access_recorded');
   return id;
 }
 async function issueEnteredCredit(customerId, cents) {
@@ -2570,7 +2626,7 @@ assert.deepEqual(
     sales: 1,
     lines: 4,
     payments: 1,
-    inventory: 1,
+    inventory: 3,
     cash: 1,
     obligations: 0,
   },
