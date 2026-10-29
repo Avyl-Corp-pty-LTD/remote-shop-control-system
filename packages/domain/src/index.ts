@@ -95,6 +95,7 @@ export function formatCents(value: bigint | number | string | Cents): string {
 }
 
 export * from './credit.js';
+export * from './costing.js';
 
 export type ProductKind = 'physical' | 'digital_service';
 export type PricingMode = 'fixed' | 'entered_at_sale' | 'not_for_sale';

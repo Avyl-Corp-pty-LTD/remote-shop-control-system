@@ -27,6 +27,16 @@
       ]
     },
     {
+      "schema": "private",
+      "name": "customer_credit_access_decisions",
+      "class": "F",
+      "primaryKey": [
+        "shop_id",
+        "customer_id",
+        "version_no"
+      ]
+    },
+    {
       "name": "customer_identity_reservations",
       "class": "F",
       "schema": "private",
@@ -50,6 +60,15 @@
       "primaryKey": [
         "shop_id",
         "customer_id",
+        "version_no"
+      ]
+    },
+    {
+      "schema": "private",
+      "name": "digital_sale_policy_events",
+      "class": "F",
+      "primaryKey": [
+        "shop_id",
         "version_no"
       ]
     },
@@ -94,6 +113,24 @@
       "primaryKey": [
         "evidence_id",
         "transition_seq"
+      ]
+    },
+    {
+      "name": "inventory_cost_entries",
+      "class": "F",
+      "schema": "private",
+      "primaryKey": [
+        "shop_id",
+        "entry_id"
+      ]
+    },
+    {
+      "name": "inventory_costing_activations",
+      "class": "C",
+      "schema": "private",
+      "primaryKey": [
+        "shop_id",
+        "activation_id"
       ]
     },
     {
@@ -379,6 +416,14 @@
       "primaryKey": [
         "shop_id",
         "id"
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "digital_sale_policies",
+      "class": "C",
+      "primaryKey": [
+        "shop_id"
       ]
     },
     {

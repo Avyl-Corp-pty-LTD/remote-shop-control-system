@@ -10,8 +10,8 @@ create temporary table sprint133_actual_relations on commit drop as
 select n.nspname schema_name,c.relname name,
   case when n.nspname='rcss_resolution' then 'R'
     when n.nspname='public' and c.relname in ('operations','operation_payloads','operation_conflicts','operation_dependencies','devices','device_actors') then 'K'
-    when (n.nspname='private' and c.relname in ('credit_consumer_registry','credit_consumer_test_registry','refund_consumer_registry','evidence_kind_registry'))
-      or (n.nspname='public' and c.relname in ('cash_policies','credit_policies','expense_categories','operation_types','units','closing_regime_activation_gate','closing_regime_activations','closing_regime_cutover_classification','stock_count_regime_activations')) then 'C'
+    when (n.nspname='private' and c.relname in ('credit_consumer_registry','credit_consumer_test_registry','refund_consumer_registry','evidence_kind_registry','inventory_costing_activations'))
+      or (n.nspname='public' and c.relname in ('cash_policies','credit_policies','digital_sale_policies','expense_categories','operation_types','units','closing_regime_activation_gate','closing_regime_activations','closing_regime_cutover_classification','stock_count_regime_activations')) then 'C'
     else 'F' end class,
   coalesce((select jsonb_agg(a.attname order by k.ordinality) from pg_constraint p
     cross join lateral unnest(p.conkey) with ordinality k(attnum,ordinality)
@@ -53,6 +53,10 @@ select is((select count(*) from sprint133_fixture_relations where class='R'),5::
   '§12.10: exactly five dedicated resolution relations are class R');
 select is((select count(*) from sprint133_fixture_relations where class='K'),6::bigint,
   '§12.10: operation and device kernel relations are class K');
+select is((select class from sprint133_fixture_relations where schema_name='private' and name='inventory_cost_entries'),'F',
+  '§12.10: immutable inventory cost entries are factual records (F)');
+select is((select class from sprint133_fixture_relations where schema_name='private' and name='inventory_costing_activations'),'C',
+  '§12.10: per-shop costing activation is configuration (C)');
 select ok(not exists(select 1 from sprint133_fixture_relations where schema_name='storage' and class<>'F'),
   'platform-managed Storage tables are explicitly covered as zero-delta F rows, not treated as RCSS write targets');
 select is((select array_agg(name order by name)::text from sprint133_fixture_platform_storage),
