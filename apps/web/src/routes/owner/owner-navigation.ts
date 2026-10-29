@@ -1,11 +1,15 @@
 import {
+  Activity,
   BookOpen,
+  ChartBarBig,
   ChartColumn,
   CreditCard,
   FileChartColumnIncreasing,
   House,
+  LayoutDashboard,
   PackageCheck,
   ShoppingCart,
+  TrendingUp,
   TriangleAlert,
   UsersRound,
   Wallet,
@@ -77,6 +81,58 @@ export const ownerDestinations: readonly OwnerDestination[] = [
     keywords: ['products', 'prices', 'items'],
   },
 ];
+
+export type OwnerDashboardViewId = 'overview' | 'analytics' | 'operations' | 'performance';
+
+export interface OwnerDashboardView {
+  readonly id: OwnerDashboardViewId;
+  readonly label: string;
+  readonly path: string;
+  readonly icon: LucideIcon;
+  /** What the view is for; future views state it instead of showing data. */
+  readonly purpose: string;
+}
+
+/**
+ * The LUNA dashboard views in the header tabs, addressed as `/owner?view=`. Only Overview has an
+ * approved dashboard; the others are acknowledged as in development and show no shop data.
+ */
+export const ownerDashboardViews: readonly OwnerDashboardView[] = [
+  {
+    id: 'overview',
+    label: 'Overview',
+    path: '/owner',
+    icon: LayoutDashboard,
+    purpose: 'The shop at a glance.',
+  },
+  {
+    id: 'analytics',
+    label: 'Analytics',
+    path: '/owner?view=analytics',
+    icon: ChartBarBig,
+    purpose: 'Exploring shop data across trading sessions.',
+  },
+  {
+    id: 'operations',
+    label: 'Operations',
+    path: '/owner?view=operations',
+    icon: Activity,
+    purpose: 'Monitoring day-to-day shop operations.',
+  },
+  {
+    id: 'performance',
+    label: 'Performance',
+    path: '/owner?view=performance',
+    icon: TrendingUp,
+    purpose: 'Evaluating shop performance over time.',
+  },
+];
+
+/** The view a `/owner` URL addresses; a missing or unknown `view` is Overview. */
+export function ownerDashboardViewFor(search: URLSearchParams): OwnerDashboardView {
+  const id = search.get('view');
+  return ownerDashboardViews.find((view) => view.id === id) ?? ownerDashboardViews[0]!;
+}
 
 export interface OwnerSearchEntry {
   readonly label: string;

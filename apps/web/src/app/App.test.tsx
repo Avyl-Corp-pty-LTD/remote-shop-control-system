@@ -182,7 +182,7 @@ describe('authentication and access routes', () => {
     };
     const owner = renderAt('/owner');
     expect(
-      await screen.findByRole('heading', { name: 'Shop Overview Dashboard' }, { timeout: 5000 }),
+      await screen.findByRole('heading', { name: 'Shop Overview' }, { timeout: 5000 }),
     ).toBeInTheDocument();
     owner.unmount();
 
@@ -200,9 +200,7 @@ describe('authentication and access routes', () => {
     expect(
       await screen.findByRole('heading', { name: 'Today at Test Shop' }, { timeout: 5000 }),
     ).toBeInTheDocument();
-    expect(
-      screen.queryByRole('heading', { name: 'Shop Overview Dashboard' }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Shop Overview' })).not.toBeInTheDocument();
   });
 
   it('selects the prior verified shell offline and blocks fresh offline sign-in', async () => {

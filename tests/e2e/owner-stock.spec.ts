@@ -159,7 +159,7 @@ async function stubOwnerRpc(
 
 async function openOwnerStock(page: Page) {
   await navigateInApp(page, '/owner/stock');
-  await expect(page.getByRole('heading', { name: 'Stock', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Shop Stock', exact: true })).toBeVisible();
 }
 
 /** A product's row in the Products list (not its entry in the Set opening stock section). */

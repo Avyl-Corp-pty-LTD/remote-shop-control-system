@@ -81,7 +81,7 @@ function useAccountOverlap(pill: RefObject<HTMLButtonElement | null>) {
       const sideBox = side.getBoundingClientRect();
       const rootFont = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
       const declared = parseFloat(getComputedStyle(button).getPropertyValue('--luna-account-w'));
-      const expanded = (Number.isFinite(declared) ? declared : 12.25) * rootFont;
+      const expanded = (Number.isFinite(declared) ? declared : 8.5) * rootFont;
       const left = sideBox.right;
       const right = pillBox.left + expanded + 12;
       // Hidden (phone drawer) or fully inside the sidebar column: nothing can collide.

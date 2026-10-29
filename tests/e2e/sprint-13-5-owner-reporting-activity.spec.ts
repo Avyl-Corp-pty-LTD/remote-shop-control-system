@@ -321,7 +321,7 @@ test('Owner reports and Activity v2 render canonical summaries, filters, and acc
   );
 
   await navigateInApp(page, `/owner/reports?period=DAY&date=${day}`);
-  await expect(page.getByRole('heading', { name: 'Reports', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Shop Reports', exact: true })).toBeVisible();
   await expect(page.getByText('R12.50').first()).toBeVisible();
   await expect(page.getByText(/Period in progress/).first()).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Cash and expenses' })).toBeVisible();
@@ -348,7 +348,7 @@ test('Owner reports and Activity v2 render canonical summaries, filters, and acc
   expect(reportA11y.violations).toEqual([]);
 
   await navigateInApp(page, '/owner/activity');
-  await expect(page.getByRole('heading', { name: 'Activity', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Shop Activity', exact: true })).toBeVisible();
   await expect(page.getByText('sale recorded')).toBeVisible();
   await expect(page.getByText('BUSINESS_EFFECT_RECORDED')).toBeVisible();
   await expect(page.getByLabel('Shop session ID')).toBeVisible();

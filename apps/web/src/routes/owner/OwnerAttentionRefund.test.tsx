@@ -376,7 +376,7 @@ describe('Owner Activity and Home refund presentation (O-6, O-7)', () => {
       renderAt('/owner', <OwnerHome />);
     });
     expect(screen.getByText('Refund status unavailable.')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Shop Overview Dashboard' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Shop Overview' })).toBeInTheDocument();
     // The rest of Home still renders from its strict sections.
     expect(screen.getByRole('region', { name: 'Shop pulse' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Attention' })).toBeInTheDocument();

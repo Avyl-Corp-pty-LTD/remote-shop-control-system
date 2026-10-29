@@ -20,12 +20,24 @@
     #d72f7f 80%,
     #f4c21b
   );
-  --luna-side-col: 6.75rem;
-  --luna-rail-w: 5.25rem;
+  /* Navigation lane: the collapsed left column. Content starts one gutter after it. */
+  --luna-lane: 6.75rem;
+  --luna-side-col: var(--luna-lane);
+  --luna-rail-w: 3.75rem;
   --luna-rail-open: 13rem;
-  --luna-item-h: clamp(2.3rem, 5.4vh, 3.6rem);
+  --luna-logo-max: 3.375rem;
+  --luna-item-h: clamp(2.3rem, 5.6vh, 3.75rem);
   --luna-toggle-h: clamp(2rem, 3.8vh, 2.6rem);
   --luna-gutter: clamp(0.85rem, 1.6vw, 1.75rem);
+  /*
+   * One vertical centreline for logo, rail icons and the Account button, halfway between the
+   * viewport edge and the content, so the floating rail has equal space on both sides. It never
+   * moves when the rail expands: the panel grows rightwards from the same inset.
+   */
+  --luna-axis: calc((var(--luna-lane) + var(--luna-gutter)) / 2);
+  --luna-rail-inset: calc(var(--luna-axis) - var(--luna-rail-w) / 2);
+  --luna-account-h: 3rem;
+  --luna-account-inset: calc(var(--luna-axis) - var(--luna-account-h) / 2);
   position: relative;
   isolation: isolate;
   min-height: 100vh;
@@ -87,18 +99,47 @@ body:has(.owner-shell) {
   z-index: 1;
   min-width: 0;
 }
+.owner-shell {
+  /*
+   * Logo geometry, on the shell so the header can align with it. Width-led sizing keeps the
+   * official 400:519 artwork undistorted at every size. The slot is the height-led size; when
+   * --luna-logo-max caps the width, the height it frees (×519/400) moves above the logo, so the
+   * rail's vertical position and the logo-to-rail gap never depend on it.
+   */
+  --luna-side-pad-top: clamp(0.75rem, 3vh, 2.25rem);
+  --luna-logo-slot: min(9.2vh, 6.125rem);
+  --luna-logo-w: min(var(--luna-logo-max), var(--luna-logo-slot));
+  --luna-logo-pad: calc((var(--luna-logo-slot) - var(--luna-logo-w)) * 1.2975);
+  --luna-logo-mt: calc(clamp(0.25rem, 5vh, 3.25rem) + var(--luna-logo-pad));
+  --luna-logo-top: calc(var(--luna-side-pad-top) + var(--luna-logo-mt));
+}
+/*
+ * Short windows (the sidebar's content box below 46rem and 36rem). The side padding is linear in
+ * vh here, so these heights match those content sizes exactly at every whole-pixel viewport.
+ */
+@media (max-height: 778.8px) {
+  .owner-shell {
+    --luna-logo-slot: min(8vh, 6.125rem);
+  }
+}
+/* Below ~610px tall the lowered rail gives its extra top margin back to the route list. */
+@media (max-height: 609.5px) {
+  .owner-shell {
+    --luna-logo-mt: calc(2vh + var(--luna-logo-pad));
+  }
+}
 .luna-brand {
   display: block;
   flex: none;
-  align-self: center;
+  width: var(--luna-logo-w);
+  margin: var(--luna-logo-mt) 0 clamp(0.25rem, 1.4vh, 1rem)
+    calc(var(--luna-axis) - var(--luna-logo-w) / 2);
   border-radius: 0.75rem;
   line-height: 0;
 }
 .luna-brand img {
   display: block;
-  width: auto;
-  /* Width-led sizing keeps the official 400:519 artwork undistorted at every size. */
-  width: min(calc(var(--luna-side-col) - 1rem), 12.75vh, 8.5rem);
+  width: 100%;
   height: auto;
 }
 .luna-rail {
@@ -107,10 +148,15 @@ body:has(.owner-shell) {
   flex-direction: column;
   min-height: 0;
   width: var(--luna-rail-w);
-  padding: 0.5rem 0;
-  border-radius: 0 1.75rem 1.75rem 0;
+  margin-left: var(--luna-rail-inset);
+  /* Enough end padding that the first and last items sit clear of the capsule's curves. */
+  padding: 0.875rem 0;
+  /* A full capsule when collapsed; the same radius keeps the expanded panel's corners steady. */
+  border-radius: calc(var(--luna-rail-w) / 2);
   background: var(--luna-surface);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 8%);
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 8%),
+    0 10px 24px -18px rgb(0 0 0 / 30%);
   transition:
     width 220ms cubic-bezier(0.2, 0.7, 0.2, 1),
     box-shadow 220ms ease;
@@ -142,7 +188,7 @@ body:has(.owner-shell) {
 .luna-rail-link::before,
 .luna-rail-toggle::before {
   position: absolute;
-  inset: 8% 14%;
+  inset: 8% 0.5rem;
   border-radius: 1rem;
   content: '';
   transition: background-color 150ms ease;
@@ -159,7 +205,7 @@ body:has(.owner-shell) {
   position: absolute;
   top: 22%;
   bottom: 22%;
-  left: 0;
+  left: 0.2rem;
   width: 0.3rem;
   border-radius: 0 0.3rem 0.3rem 0;
   background: var(--luna-ribbon-bar);
@@ -172,8 +218,8 @@ body:has(.owner-shell) {
 .luna-nav-icon,
 .luna-rail-toggle svg {
   flex: none;
-  width: clamp(1.4rem, 3.5vh, 2.3rem);
-  height: clamp(1.4rem, 3.5vh, 2.3rem);
+  width: clamp(1.25rem, 3.1vh, 2.05rem);
+  height: clamp(1.25rem, 3.1vh, 2.05rem);
   stroke-width: 1.75;
 }
 .luna-rail-toggle {
@@ -242,7 +288,7 @@ body:has(.owner-shell) {
 }
 .owner-shell[data-sidebar='expanded'] .luna-rail-link::before,
 .owner-shell[data-sidebar='expanded'] .luna-rail-toggle::before {
-  inset: 8% 0.6rem;
+  inset: 8% 0.5rem;
 }
 .owner-shell[data-sidebar='expanded'] .luna-rail-link[aria-current='page'] {
   font-weight: 700;
@@ -271,26 +317,29 @@ body:has(.owner-shell) {
   white-space: nowrap;
 }
 
-/* Account: a pill on tall screens; label retracts to an icon when space is short. */
+/* Account: a compact round button on the shared axis; its label shows only when there is room. */
 .luna-account {
   position: relative;
   flex: none;
 }
 .luna-account-side {
   margin-top: auto;
-  padding-left: 0.85rem;
+  /* The avatar is centred in a circle of --luna-account-h, so this puts it on --luna-axis. */
+  padding-left: var(--luna-account-inset);
 }
 .luna-account-pill {
-  --luna-account-w: 12.25rem;
+  --luna-account-w: 8.5rem;
   display: flex;
   align-items: center;
-  gap: 0.8rem;
+  gap: 0.6rem;
   width: var(--luna-account-w);
-  min-height: 3.5rem;
+  height: var(--luna-account-h);
   overflow: hidden;
-  padding: 0.3rem 1.4rem 0.3rem 0.3rem;
+  padding: 0.375rem 1rem 0.375rem 0.375rem;
   white-space: nowrap;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 10%);
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 8%),
+    0 10px 24px -18px rgb(0 0 0 / 30%);
   transition:
     width 200ms cubic-bezier(0.2, 0.7, 0.2, 1),
     padding 200ms cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -299,9 +348,8 @@ body:has(.owner-shell) {
   background: var(--luna-surface);
   color: var(--luna-ink);
   font-family: var(--luna-display);
-  font-size: 1.3rem;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
+  font-size: 1rem;
+  letter-spacing: 0.02em;
   cursor: pointer;
 }
 .luna-account-pill:hover {
@@ -309,8 +357,8 @@ body:has(.owner-shell) {
 }
 /* Content would sit under the wide pill: keep the icon, retract the label. */
 .luna-account-side[data-retracted='true'] .luna-account-pill {
-  width: 3.5rem;
-  padding: 0.3rem;
+  width: var(--luna-account-h);
+  padding: 0.375rem;
 }
 .luna-account-side[data-retracted='true'] .luna-account-label {
   position: absolute;
@@ -323,18 +371,15 @@ body:has(.owner-shell) {
   display: grid;
   flex: none;
   place-items: center;
-  width: 2.9rem;
-  height: 2.9rem;
+  width: calc(var(--luna-account-h) - 0.75rem);
+  height: calc(var(--luna-account-h) - 0.75rem);
   border-radius: 50%;
   background: #d8e8fb;
-  box-shadow:
-    0 0 0 2px #fff,
-    0 0 0 3.5px #6aa4ea;
   color: #2f74c9;
 }
 .luna-account-avatar svg {
-  width: 2.1rem;
-  height: 2.1rem;
+  width: 1.45rem;
+  height: 1.45rem;
   stroke-width: 1.6;
 }
 .luna-account-menu {
@@ -354,7 +399,7 @@ body:has(.owner-shell) {
 }
 .luna-account-side .luna-account-menu {
   bottom: calc(100% + 0.6rem);
-  left: 0.85rem;
+  left: var(--luna-account-inset);
 }
 .luna-account-header .luna-account-menu {
   top: calc(100% + 0.6rem);
@@ -401,8 +446,9 @@ body:has(.owner-shell) {
 }
 
 @media (min-width: 900px) {
+  /* Expanded: the panel keeps its left inset and widens the column only as far as it needs. */
   .owner-shell[data-sidebar='expanded'] {
-    --luna-side-col: 14rem;
+    --luna-side-col: calc(var(--luna-rail-inset) + var(--luna-rail-open) + 0.75rem);
   }
   .luna-side {
     position: fixed;
@@ -414,35 +460,40 @@ body:has(.owner-shell) {
     align-items: flex-start;
     gap: clamp(0.5rem, 1.6vh, 1.1rem);
     width: var(--luna-side-col);
-    padding-block: clamp(0.75rem, 3vh, 2.25rem) clamp(0.75rem, 2.5vh, 1.5rem);
+    padding-block: var(--luna-side-pad-top) clamp(0.75rem, 2.5vh, 1.5rem);
     container: luna-side / size;
   }
   .luna-main {
     margin-left: var(--luna-side-col);
   }
+  /*
+   * Every Owner page: the header row's centreline runs through the top of the visible coloured
+   * LUNA symbol, which starts at row 7 of the 519-row artwork (7/519 x 519/400 = 0.0175 of the
+   * logo width below the image's top). 1.125rem is half the row's 2.25rem controls.
+   */
+  .owner-shell .luna-header {
+    padding-top: max(
+      clamp(0.6rem, 2vh, 1.3rem),
+      calc(var(--luna-logo-top) + var(--luna-logo-w) * 0.0175 - 1.125rem)
+    );
+  }
+  /* Home: clear space between the tab and utility row and the page title below it. */
+  .owner-shell[data-route='home'] .luna-header {
+    padding-bottom: clamp(1.125rem, 2.4vh, 1.5rem);
+  }
 }
 @media (min-width: 1280px) {
   .owner-shell {
-    --luna-side-col: 10rem;
-    --luna-rail-w: 7.5rem;
-  }
-  .owner-shell[data-sidebar='expanded'] {
-    --luna-side-col: 14rem;
+    --luna-lane: 10rem;
+    --luna-rail-w: 4.5rem;
+    --luna-logo-max: 5.25rem;
   }
 }
-@container luna-side (max-height: 46rem) {
-  .luna-brand img {
-    width: min(calc(var(--luna-side-col) - 1rem), 11.05vh, 8.5rem);
-  }
-}
-/* Short windows: the compact icon sits centred under the rail. */
+/* Short windows: the pill keeps only its icon, still on the shared axis. */
 @container luna-side (max-height: 42rem) {
-  .luna-account-side {
-    padding-left: max(0.4rem, calc((var(--luna-rail-w) - 3.5rem) / 2));
-  }
   .luna-account-pill {
-    width: 3.5rem;
-    padding: 0.3rem;
+    width: var(--luna-account-h);
+    padding: 0.375rem;
   }
   .luna-account-label {
     position: absolute;
@@ -460,39 +511,122 @@ body:has(.owner-shell) {
   }
 }
 
-/* Header: search centred, notifications and profile on the right. */
+/*
+ * Header: Home's view tabs, or another page's title, on the left; search, refresh,
+ * notifications and profile on the right, every control 2.25rem tall like the tabs. The search
+ * grows from its minimum (where its placeholder still fits) into spare space. When even that does
+ * not fit, wrap-reverse keeps search and utilities on the top row and puts the tabs or title,
+ * unbroken, on their own row directly above the content.
+ */
 .luna-header {
   position: relative;
   z-index: 4;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(14rem, 19rem) minmax(0, 1fr);
+  display: flex;
+  flex-wrap: wrap-reverse;
   align-items: center;
-  gap: 1rem;
+  gap: 0.75rem;
   padding: clamp(0.6rem, 2vh, 1.3rem) var(--luna-gutter) 0.15rem;
 }
 .luna-header .luna-menu-button,
 .luna-header .luna-header-brand {
   display: none;
 }
+.luna-header-tools {
+  display: flex;
+  /* Wraps only when the search minimum, three 2.25rem buttons and their gaps no longer fit. */
+  flex: 1 0 calc(13.75rem + 3 * 2.25rem + 3 * 0.75rem);
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
 .luna-header-search {
-  grid-column: 2;
+  flex: 1 1 13.75rem;
+  min-width: 13.75rem;
+  max-width: 15rem;
 }
 .luna-header-actions {
   display: flex;
-  grid-column: 3;
+  flex: none;
   align-items: center;
-  justify-self: end;
   gap: 0.75rem;
+}
+.luna-view-tabs,
+.luna-header-title {
+  flex: none;
+  max-width: 100%;
+}
+/* A page's title sits in the header, so the header's own bottom space is the gap to content. */
+.owner-shell[data-route='page'] .luna-header {
+  padding-bottom: clamp(0.75rem, 1.8vh, 1.2rem);
+}
+.luna-view-tabs ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.luna-view-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.25rem;
+  padding: 0 0.9rem 0 0.75rem;
+  border-radius: 999px;
+  background: var(--luna-surface);
+  color: var(--luna-ink);
+  font-family: var(--luna-display);
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+.luna-view-tab:hover {
+  background: #d6d6da;
+}
+.luna-view-tab-icon {
+  flex: none;
+  width: 0.9375rem;
+  height: 0.9375rem;
+  stroke-width: 2;
+}
+/*
+ * The deeper run of the official ribbon (logo blue, purple, magenta). White text keeps at least
+ * 4.5:1 across it; the logo's teal, orange and yellow are too light for white text.
+ */
+.luna-view-tab[aria-current='page'] {
+  background: linear-gradient(105deg, #2f5bd3, var(--luna-purple) 55%, #d72f7f);
+  box-shadow: 0 3px 10px -5px rgb(123 63 152 / 60%);
+  color: #fff;
+}
+@media (prefers-reduced-motion: reduce) {
+  .luna-view-tab {
+    transition: none;
+  }
+}
+.luna-view-pending {
+  max-width: 38rem;
+}
+.luna-view-pending p {
+  margin: 0.4rem 0 0;
 }
 .luna-icon-button {
   position: relative;
   display: inline-grid;
   place-items: center;
-  width: 3.1rem;
-  height: 3.1rem;
+  width: 2.25rem;
+  height: 2.25rem;
+  /* The global 2.75rem button floor; touch keeps 44px through the hit area below. */
+  min-height: 0;
   padding: 0;
   border: 0;
-  border-radius: 0.95rem;
+  border-radius: 0.7rem;
   background: var(--luna-surface);
   color: var(--luna-ink);
   text-decoration: none;
@@ -502,12 +636,12 @@ body:has(.owner-shell) {
   background: #e3e3e3;
 }
 .luna-icon-button svg {
-  width: 1.6rem;
-  height: 1.6rem;
+  width: 1.15rem;
+  height: 1.15rem;
 }
 .luna-refresh svg {
-  width: 1.3rem;
-  height: 1.3rem;
+  width: 1rem;
+  height: 1rem;
 }
 .luna-bell {
   color: var(--luna-bell);
@@ -517,8 +651,8 @@ body:has(.owner-shell) {
 }
 .luna-bell .owner-nav-badge {
   position: absolute;
-  top: 0.3rem;
-  right: 0.3rem;
+  top: -0.25rem;
+  right: -0.25rem;
   margin: 0;
 }
 
@@ -529,16 +663,16 @@ body:has(.owner-shell) {
 }
 .luna-search-icon {
   position: absolute;
-  left: 0.9rem;
-  width: 1.4rem;
-  height: 1.4rem;
+  left: 0.8rem;
+  width: 1.15rem;
+  height: 1.15rem;
   color: var(--luna-ink);
   pointer-events: none;
 }
 .luna-search input {
   width: 100%;
-  min-height: 2.8rem;
-  padding: 0.45rem 1rem 0.45rem 2.85rem;
+  min-height: 2.25rem;
+  padding: 0.3rem 0.9rem 0.3rem 2.35rem;
   border: 1.5px solid var(--luna-ink);
   border-radius: 999px;
   background: #fff;
@@ -626,22 +760,26 @@ body:has(.owner-shell) {
   container: luna-home / inline-size;
   gap: clamp(0.75rem, 1.8vh, 1.2rem);
 }
-.owner-shell .luna-home-title {
+/* Owner page title: one compact line with a slim official LUNA ribbon accent. */
+.owner-shell h1.luna-page-title {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
   margin: 0;
-  line-height: 1;
+  color: var(--luna-ink);
+  font-family: var(--luna-display);
+  font-size: clamp(1.25rem, 1.8vw, 1.75rem);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: normal;
 }
-.luna-home-kicker {
-  font-size: clamp(1.15rem, 1.95vw, 2.15rem);
-  font-weight: 400;
-  letter-spacing: 0.01em;
-}
-.luna-home-heading {
-  margin-top: 0.08em;
-  font-size: clamp(1.75rem, 3.24vw, 3.42rem);
-  font-weight: 800;
-  letter-spacing: -0.01em;
+.luna-page-title::before {
+  flex: none;
+  width: 0.25rem;
+  height: 0.95em;
+  border-radius: 0.125rem;
+  background: var(--luna-ribbon-bar);
+  content: '';
 }
 .owner-shell .luna-home-grid,
 .luna-home-more {
@@ -991,12 +1129,45 @@ body:has(.owner-shell) {
 
 @media (max-width: 899.98px) {
   .luna-header {
+    display: grid;
     grid-template-columns: auto auto minmax(0, 1fr) auto;
     grid-template-areas:
       'menu brand . actions'
       'search search search search';
     gap: 0.65rem 0.5rem;
     padding: 0.75rem 1rem 0.5rem;
+  }
+  .luna-header:has(.luna-view-tabs) {
+    grid-template-areas:
+      'menu brand . actions'
+      'search search search search'
+      'tabs tabs tabs tabs';
+  }
+  .luna-header:has(.luna-header-title) {
+    grid-template-areas:
+      'menu brand . actions'
+      'search search search search'
+      'title title title title';
+  }
+  .luna-view-tabs {
+    grid-area: tabs;
+  }
+  .luna-header-title {
+    grid-area: title;
+  }
+  /* Phones and tablets place search and the utilities in their own grid areas. */
+  .luna-header-tools {
+    display: contents;
+  }
+  /* Phones: a balanced two-by-two set rather than an uneven wrap. */
+  @media (max-width: 599.98px) {
+    .luna-view-tabs ul {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .luna-view-tab {
+      width: 100%;
+    }
   }
   .luna-header .luna-menu-button {
     display: inline-grid;
@@ -1014,28 +1185,15 @@ body:has(.owner-shell) {
   }
   .luna-header-search {
     grid-area: search;
+    min-width: 0;
+    max-width: none;
   }
   .luna-header-actions {
     grid-area: actions;
-    gap: 0.4rem;
-  }
-  .luna-icon-button {
-    width: 2.75rem;
-    height: 2.75rem;
-    border-radius: 0.85rem;
-  }
-  .luna-icon-button svg,
-  .luna-refresh svg {
-    width: 1.35rem;
-    height: 1.35rem;
-  }
-  .luna-bell .owner-nav-badge {
-    top: -0.2rem;
-    right: -0.2rem;
+    /* Room for each button's touch hit area (see pointer: coarse). */
+    gap: 0.5rem;
   }
   .luna-search input {
-    min-height: 2.75rem;
-    font-size: 1rem;
     letter-spacing: 0.04em;
   }
   .owner-shell .owner-content {
@@ -1048,6 +1206,56 @@ body:has(.owner-shell) {
 @media (min-width: 600px) and (max-width: 899.98px) {
   .luna-header {
     grid-template-areas: 'menu brand search actions';
+  }
+  .luna-header:has(.luna-view-tabs) {
+    grid-template-areas:
+      'menu brand search actions'
+      'tabs tabs tabs tabs';
+  }
+  .luna-header:has(.luna-header-title) {
+    grid-template-areas:
+      'menu brand search actions'
+      'title title title title';
+  }
+}
+/*
+ * Touch: the 2.25rem controls keep a 2.75rem (44px) hit area without growing visibly. Search
+ * draws its pill on a pseudo-element so the input itself can be the full touch height.
+ */
+@media (pointer: coarse) {
+  .luna-icon-button::after {
+    position: absolute;
+    inset: -0.25rem;
+    content: '';
+  }
+  .luna-view-tab {
+    position: relative;
+  }
+  .luna-view-tab::after {
+    position: absolute;
+    inset: -0.25rem 0;
+    content: '';
+  }
+  .luna-search::before {
+    position: absolute;
+    inset: 0.25rem 0;
+    border: 1.5px solid var(--luna-ink);
+    border-radius: 999px;
+    background: #fff;
+    content: '';
+  }
+  .luna-search:focus-within::before {
+    outline: 3px solid var(--luna-focus);
+    outline-offset: 2px;
+  }
+  .luna-search input {
+    position: relative;
+    min-height: 2.75rem;
+    border-color: transparent;
+    background: transparent;
+  }
+  .owner-shell .luna-search input:focus-visible {
+    outline: none;
   }
 }
 

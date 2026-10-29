@@ -319,7 +319,7 @@ test('Owner dashboard uses responsive navigation and keeps direct Sales windows 
   await bootSignedIn(page, 'owner');
   await stubRpc(page, handlers, calls);
   await navigateInApp(page, '/owner');
-  await expect(page.getByRole('heading', { name: 'Shop Overview Dashboard' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Shop Overview' })).toBeVisible();
   await expect(page.getByText('No current business session').first()).toBeVisible();
   const homeHeadings = await page.locator('.owner-page h2').allTextContents();
   for (const heading of [
@@ -370,7 +370,7 @@ test('Owner dashboard uses responsive navigation and keeps direct Sales windows 
     );
     await drawer.getByRole('link', { name: 'Credit' }).click();
     await expect(page.getByRole('dialog')).not.toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Credit', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Shop Credit', exact: true })).toBeVisible();
   } else {
     await expect(page.locator('.owner-rail')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Menu' })).toBeHidden();
@@ -382,7 +382,7 @@ test('Owner dashboard uses responsive navigation and keeps direct Sales windows 
     ).toBeVisible();
   }
   await navigateInApp(page, '/owner/sales?window=30');
-  await expect(page.getByRole('heading', { name: 'Sales', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Shop Sales', exact: true })).toBeVisible();
   await expect
     .poll(
       () =>
@@ -396,9 +396,9 @@ test('Owner dashboard uses responsive navigation and keeps direct Sales windows 
   const salesAxe = await new AxeBuilder({ page }).analyze();
   expect(salesAxe.violations, JSON.stringify(salesAxe.violations)).toEqual([]);
   for (const [path, heading] of [
-    ['/owner/attention', 'Attention'],
-    ['/owner/cash', 'Cash'],
-    ['/owner/credit', 'Credit'],
+    ['/owner/attention', 'Shop Attention'],
+    ['/owner/cash', 'Shop Cash'],
+    ['/owner/credit', 'Shop Credit'],
   ] as const) {
     await navigateInApp(page, path);
     await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
@@ -411,10 +411,10 @@ test('Owner dashboard uses responsive navigation and keeps direct Sales windows 
   }
   if (width === 320) {
     for (const [path, heading] of [
-      ['/owner', 'Shop Overview Dashboard'],
-      ['/owner/attention', 'Attention'],
-      ['/owner/cash', 'Cash'],
-      ['/owner/stock', 'Stock'],
+      ['/owner', 'Shop Overview'],
+      ['/owner/attention', 'Shop Attention'],
+      ['/owner/cash', 'Shop Cash'],
+      ['/owner/stock', 'Shop Stock'],
     ] as const) {
       await navigateInApp(page, path);
       await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
@@ -1058,7 +1058,7 @@ for (const scenario of cashStates) {
       handlers.owner_session_windows = () => cashSession(scenario.session);
     await stubRpc(page, handlers, []);
     await navigateInApp(page, '/owner/cash');
-    await expect(page.getByRole('heading', { name: 'Cash', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Shop Cash', exact: true })).toBeVisible();
     await expect(page.getByText(scenario.expected, { exact: false }).first()).toBeVisible();
     if (scenario.name.includes('no opening basis'))
       await expect(page.locator('.owner-page')).not.toContainText('R0.00');
@@ -1861,7 +1861,7 @@ test('768px tablet uses the drawer navigation and inline Attention disclosure wi
   await navigateInApp(page, '/owner');
   await expect(page.getByRole('button', { name: 'Menu' })).toBeVisible();
   await expect(page.locator('.owner-rail')).toBeHidden();
-  await expect(page.getByRole('heading', { name: 'Shop Overview Dashboard' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Shop Overview' })).toBeVisible();
   await navigateInApp(page, '/owner/attention');
   await expect(page.locator('.owner-attention-inline')).toBeVisible();
   await expect(page.locator('.owner-attention-workspace')).toBeHidden();
@@ -1899,10 +1899,10 @@ test('Owner pages reflow at effective 200% zoom width without clipping primary c
   await stubRpc(page, handlers, []);
   await page.setViewportSize({ width: 640, height: 900 }); // Effective-width / 200% reflow simulation.
   for (const [path, title] of [
-    ['/owner', 'Shop Overview Dashboard'],
-    ['/owner/attention', 'Attention'],
-    ['/owner/cash', 'Cash'],
-    ['/owner/credit', 'Credit'],
+    ['/owner', 'Shop Overview'],
+    ['/owner/attention', 'Shop Attention'],
+    ['/owner/cash', 'Shop Cash'],
+    ['/owner/credit', 'Shop Credit'],
   ] as const) {
     await navigateInApp(page, path);
     await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
@@ -1965,7 +1965,7 @@ test('Owner Home, Cash, Credit, and Attention values remain in memory instead of
   await stubRpc(page, handlers, []);
   for (const path of ['/owner', '/owner/cash', '/owner/credit', '/owner/attention']) {
     await navigateInApp(page, path);
-    await expect(page.locator('.owner-page > h1')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   }
   const persisted = await page.evaluate(async () => {
     const strings: string[] = [];
@@ -2175,7 +2175,7 @@ test('real local Supabase Owner Home smoke uses real authentication, membership,
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { name: 'Shop Overview Dashboard' })).toBeVisible({
+  await expect(page.getByRole('heading', { name: 'Shop Overview' })).toBeVisible({
     timeout: 60_000,
   });
   const response = await homeResponse;

@@ -421,7 +421,7 @@ test('real Owner sees and closes the exact changing exception set without fabric
   await bridgeCall(page, 'setSupabaseSession', owner.access_token, owner.refresh_token);
   await page.evaluate(() => window.dispatchEvent(new Event('avyl:projection-changed')));
   await navigateInApp(page, '/owner');
-  await expect(page.getByRole('heading', { name: 'Shop Overview Dashboard' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Shop Overview' })).toBeVisible();
   await expect(page.getByText('Missing: cash count, stock count')).toBeVisible();
 
   const prereq = await rpc<{ closingAttemptSeq: number }>(
@@ -495,9 +495,11 @@ test('real Owner sees and closes the exact changing exception set without fabric
   await navigateInApp(page, '/owner/stock');
   // Let the Stock page actually render before returning: two back-to-back history pushes can be
   // batched into one render, in which case Home never remounts and keeps its earlier prerequisite read.
-  await expect(page.getByRole('heading', { name: 'Stock', exact: true, level: 1 })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Shop Stock', exact: true, level: 1 }),
+  ).toBeVisible();
   await navigateInApp(page, '/owner');
-  await expect(page.getByRole('heading', { name: 'Shop Overview Dashboard' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Shop Overview' })).toBeVisible();
   await expect(page.getByText('Missing: cash count', { exact: true })).toBeVisible();
   await expect(acknowledgement).not.toBeChecked();
   await expect(close).toBeDisabled();
@@ -556,7 +558,7 @@ test('real Owner resume invalidates both evidence types for the next Worker atte
     .toMatchObject({ state: 'ONLINE_READY', account: { role: 'owner' } });
   await page.evaluate(() => window.dispatchEvent(new Event('avyl:projection-changed')));
   await navigateInApp(page, '/owner');
-  await expect(page.getByRole('heading', { name: 'Shop Overview Dashboard' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Shop Overview' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Resume shop trading' })).toBeVisible();
   await page.getByRole('button', { name: 'Resume shop trading' }).click();
   await expect(page.getByRole('heading', { name: 'Resume this closing attempt?' })).toBeVisible();

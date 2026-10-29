@@ -69,6 +69,7 @@ vi.mock('../../data/remote/client', () => ({
 }));
 
 import { OwnerShell } from './OwnerShell';
+import { OwnerPageTitle } from './OwnerPageTitle';
 
 function renderShell(queryClient = new QueryClient()) {
   const view = render(
@@ -307,6 +308,114 @@ describe('LUNA Owner shell', () => {
     fireEvent.change(search, { target: { value: 'customer phone number' } });
     expect(screen.queryAllByRole('option')).toHaveLength(0);
     expect(screen.getByText(/not individual records/u)).toBeInTheDocument();
+  });
+
+  it('switches Home dashboard views from the header tabs without leaving Home', () => {
+    renderShellAt();
+    const tabs = screen.getByRole('navigation', { name: 'Dashboard views' });
+    const links = within(tabs).getAllByRole('link');
+    expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['Overview', '/owner'],
+      ['Analytics', '/owner?view=analytics'],
+      ['Operations', '/owner?view=operations'],
+      ['Performance', '/owner?view=performance'],
+    ]);
+    // Each icon is decorative: the accessible name is the label alone.
+    for (const link of links) {
+      expect(link).toHaveAccessibleName(link.textContent!);
+      expect(link.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(1);
+    }
+    expect(within(tabs).getByRole('link', { name: 'Overview' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+
+    fireEvent.click(within(tabs).getByRole('link', { name: 'Analytics' }));
+    expect(screen.getByTestId('location')).toHaveTextContent('/owner?view=analytics');
+    expect(within(tabs).getByRole('link', { name: 'Analytics' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(within(tabs).getByRole('link', { name: 'Overview' })).not.toHaveAttribute(
+      'aria-current',
+    );
+    const rail = screen.getAllByRole('navigation', { name: 'Owner' })[0]!;
+    expect(within(rail).getByRole('link', { name: 'Home' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+
+    fireEvent.click(within(tabs).getByRole('link', { name: 'Overview' }));
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/owner$/u);
+  });
+
+  it('shows the view tabs only on Home and keeps search before the header utilities', () => {
+    const { unmount } = renderShellAt('/owner/cash');
+    expect(screen.queryByRole('navigation', { name: 'Dashboard views' })).not.toBeInTheDocument();
+    unmount();
+
+    renderShellAt('/owner?view=unknown');
+    const tabs = screen.getByRole('navigation', { name: 'Dashboard views' });
+    expect(within(tabs).getByRole('link', { name: 'Overview' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    const order = [
+      screen.getByRole('combobox', { name: 'Search shop pages and dashboard sections' }),
+      screen.getByRole('button', { name: 'Refresh' }),
+      screen.getByRole('link', { name: /Notifications/u }),
+      screen.getByRole('button', { name: 'Profile' }),
+    ];
+    for (let index = 1; index < order.length; index += 1)
+      expect(
+        order[index - 1]!.compareDocumentPosition(order[index]!) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+  });
+
+  it('shows a detail page title once, in the header row; Home keeps its title under the tabs', () => {
+    const renderTitled = (path: string, title: string) =>
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <MemoryRouter initialEntries={[path]}>
+            <Routes>
+              <Route path="/owner/*" element={<OwnerShell />}>
+                <Route
+                  path="*"
+                  element={
+                    <div className="owner-page">
+                      <OwnerPageTitle>{title}</OwnerPageTitle>
+                      <p>Page content</p>
+                    </div>
+                  }
+                />
+              </Route>
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+
+    const detail = renderTitled('/owner/cash', 'Shop Cash');
+    const headings = screen.getAllByRole('heading', { level: 1 });
+    expect(headings.map((heading) => heading.textContent)).toEqual(['Shop Cash']);
+    expect(headings[0]!.closest('.luna-header')).not.toBeNull();
+    expect(screen.queryByRole('navigation', { name: 'Dashboard views' })).not.toBeInTheDocument();
+    detail.unmount();
+
+    const { container } = renderTitled('/owner', 'Shop Overview');
+    const home = screen.getByRole('heading', { level: 1, name: 'Shop Overview' });
+    expect(home.closest('.luna-header')).toBeNull();
+    expect(container.querySelector('#owner-main')).toContainElement(home);
+    expect(container.querySelector('.luna-header-title')).toBeNull();
+  });
+
+  it('refreshes every Owner read for the current shop and auth generation from the header', () => {
+    const queryClient = new QueryClient();
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    renderShell(queryClient);
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: ['owner', '10000000-0000-4000-8000-000000000001', 3],
+    });
   });
 
   it('shows the canonical Attention count on the notifications control, never a false zero', () => {

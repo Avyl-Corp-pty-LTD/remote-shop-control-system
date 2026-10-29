@@ -17,6 +17,8 @@ import {
   formatOwnerTime,
 } from './owner-formatters';
 import { useOwnerRead } from './use-owner-read';
+import { ownerDashboardViewFor, type OwnerDashboardView } from './owner-navigation';
+import { OwnerPageTitle } from './OwnerPageTitle';
 import ExistingOwnerHome from './OwnerHomePage';
 import ExistingStock from './OwnerStockPage';
 import { CatalogueWorkspace } from '../../features/catalogue/CatalogueWorkspace';
@@ -675,7 +677,37 @@ function AttentionEnvelopeDetail({
   );
 }
 
+/** `/owner?view=` selects a LUNA dashboard view; only Overview has an approved dashboard. */
 export default function OwnerHomePage() {
+  const [search] = useSearchParams();
+  const view = ownerDashboardViewFor(search);
+  return view.id === 'overview' ? (
+    <OwnerOverviewDashboard />
+  ) : (
+    <OwnerViewInDevelopment view={view} />
+  );
+}
+
+/** A future dashboard view: says so plainly, makes no reads and shows no shop data. */
+function OwnerViewInDevelopment({ view }: { readonly view: OwnerDashboardView }) {
+  const titleId = useId();
+  return (
+    <div className="owner-page luna-home">
+      <OwnerPageTitle>Shop {view.label}</OwnerPageTitle>
+      <section className="owner-card luna-panel luna-view-pending" aria-labelledby={titleId}>
+        <h2 id={titleId}>This view is being developed.</h2>
+        <p>
+          {view.label}: {view.purpose} It does not show shop data yet.
+        </p>
+        <p>
+          <Link to="/owner">Return to Overview</Link>
+        </p>
+      </section>
+    </div>
+  );
+}
+
+function OwnerOverviewDashboard() {
   const { account } = useAccess();
   const location = useLocation();
   useEffect(() => {
@@ -740,10 +772,7 @@ export default function OwnerHomePage() {
         : 'unknown';
   return (
     <div className="owner-page luna-home">
-      <h1 className="luna-home-title">
-        <span className="luna-home-kicker">Shop Overview</span>{' '}
-        <span className="luna-home-heading">Dashboard</span>
-      </h1>
+      <OwnerPageTitle>Shop Overview</OwnerPageTitle>
       <div className="owner-module-grid luna-home-grid">
         <div className="luna-home-column">
           <section
@@ -1368,7 +1397,7 @@ export function OwnerAttentionPage() {
     ) : null;
   return (
     <div className="owner-page">
-      <h1>Attention</h1>
+      <OwnerPageTitle>Shop Attention</OwnerPageTitle>
       <ReadState loading={first.isLoading} failed={first.isError} />
       {updatesAvailable && (
         <p role="status">
@@ -1717,7 +1746,7 @@ export function OwnerSalesPage() {
   );
   return (
     <div className="owner-page">
-      <h1>Sales</h1>
+      <OwnerPageTitle>Shop Sales</OwnerPageTitle>
       <OwnerDigitalSalePolicyControls />
       <label>
         Trading window{' '}
@@ -1913,7 +1942,7 @@ export function OwnerSaleDetailPage() {
   return (
     <div className="owner-page">
       <Link to="/owner/reports">Back to reports</Link>
-      <h1>Sale details</h1>
+      <OwnerPageTitle>Sale details</OwnerPageTitle>
       <ReadState loading={detail.isLoading} failed={detail.isError} />
       {detail.data && (
         <>
@@ -2122,7 +2151,7 @@ export function OwnerReportsPage() {
   const metrics = report?.metrics;
   return (
     <div className="owner-page">
-      <h1>Reports</h1>
+      <OwnerPageTitle>Shop Reports</OwnerPageTitle>
       <p>Sales reporting follows each session’s opening business date in the shop timezone.</p>
       <div className="owner-report-controls">
         <label>
@@ -2793,7 +2822,7 @@ export function OwnerCashPage() {
       : 'Count not submitted';
   return (
     <div className="owner-page">
-      <h1>Cash</h1>
+      <OwnerPageTitle>Shop Cash</OwnerPageTitle>
       <ReadState loading={data.isLoading} failed={data.isError} />
       {c && c.status === 'NO_CURRENT_BUSINESS_SESSION' ? (
         <p>No current business session.</p>
@@ -2889,7 +2918,7 @@ export function OwnerCashPage() {
 export function OwnerStockRoutePage() {
   return (
     <div className="owner-page">
-      <h1>Stock</h1>
+      <OwnerPageTitle>Shop Stock</OwnerPageTitle>
       <ExistingStock showTitle={false} />
       <OwnerStockSummary />
     </div>
@@ -2931,7 +2960,7 @@ export function OwnerCreditPage() {
   const d = data.data;
   return (
     <div className="owner-page">
-      <h1>Credit</h1>
+      <OwnerPageTitle>Shop Credit</OwnerPageTitle>
       <ReadState loading={data.isLoading} failed={data.isError} />
       {d?.status === 'UNAVAILABLE' && <p role="alert">Credit information unavailable.</p>}
       {d?.status === 'AVAILABLE' && (
@@ -3140,7 +3169,7 @@ export function OwnerCustomersPage() {
   }
   return (
     <div className="owner-page">
-      <h1>Customers</h1>
+      <OwnerPageTitle>Shop Customers</OwnerPageTitle>
       <p>
         Registration and credit approval are separate. A new customer cannot buy on credit until you
         approve a limit.
@@ -3412,7 +3441,7 @@ export function OwnerActivityPage() {
   }
   return (
     <div className="owner-page">
-      <h1>Activity</h1>
+      <OwnerPageTitle>Shop Activity</OwnerPageTitle>
       <ReadState loading={data.isLoading} failed={data.isError} />
       {updatesAvailable && (
         <p role="status">
@@ -3522,7 +3551,7 @@ export function OwnerActivityV2Page() {
   }
   return (
     <div className="owner-page">
-      <h1>Activity</h1>
+      <OwnerPageTitle>Shop Activity</OwnerPageTitle>
       <p>
         Canonical events use server-recorded ordering. An accepted command does not prove its
         business effect.
@@ -3675,7 +3704,7 @@ export function OwnerActivityV2Page() {
 export function OwnerCataloguePage() {
   return (
     <div className="owner-page">
-      <h1>Catalogue</h1>
+      <OwnerPageTitle>Shop Catalogue</OwnerPageTitle>
       <CatalogueWorkspace owner showTitle={false} />
     </div>
   );

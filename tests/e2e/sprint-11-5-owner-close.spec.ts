@@ -171,7 +171,7 @@ test('Owner resume warns that the closing attempt is cancelled', async ({ page }
     calls,
   );
   await navigateInApp(page, '/owner');
-  await expect(page.getByRole('heading', { name: 'Shop Overview Dashboard' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Shop Overview' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Resume shop trading' })).toBeVisible();
   const homeReadsBeforeResume = getReadCount('owner_home_summary');
   const cashReadsBeforeResume = getReadCount('owner_cash_summary');
@@ -238,7 +238,7 @@ test('Owner exception close requires deliberate acknowledgement of the exact mis
   );
 
   await navigateInApp(page, '/owner');
-  await expect(page.getByRole('heading', { name: 'Shop Overview Dashboard' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Shop Overview' })).toBeVisible();
 
   await expect(page.getByText('Missing: cash count, stock count')).toBeVisible();
   const homeReadsBeforeClose = getReadCount('owner_home_summary');

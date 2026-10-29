@@ -319,7 +319,7 @@ test('Owner reporting, Activity detail and Attention use live disposable canonic
   await page.getByLabel('Email').fill(owner.email);
   await page.getByLabel('Password').fill(owner.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { name: 'Shop Overview Dashboard' })).toBeVisible({
+  await expect(page.getByRole('heading', { name: 'Shop Overview' })).toBeVisible({
     timeout: 60_000,
   });
   const reportResponses = Promise.all([
@@ -332,7 +332,7 @@ test('Owner reporting, Activity detail and Attention use live disposable canonic
   const reportsLink = page.getByRole('link', { name: 'Reports', exact: true }).first();
   await reportsLink.focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { name: 'Reports', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Shop Reports', exact: true })).toBeVisible();
   const [salesReport, cashReport, procurementReport, creditReport, stockReport] =
     await reportResponses;
   expect(salesReport.metrics.netCompletedSalesCents).toBe('100');
@@ -373,7 +373,7 @@ test('Owner reporting, Activity detail and Attention use live disposable canonic
 
   const activityResponse = responseForRpc<ActivityResponse>(page, 'owner_activity_feed_v2');
   await page.getByRole('link', { name: 'Activity', exact: true }).first().click();
-  await expect(page.getByRole('heading', { name: 'Activity' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Shop Activity' })).toBeVisible();
   const activity = await activityResponse;
   const saleEvent = activity.items.find(
     (event) => event.eventType === 'sale.recorded' && event.canonicalRef.id === saleId,

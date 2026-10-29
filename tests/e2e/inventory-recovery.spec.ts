@@ -57,7 +57,7 @@ function entry(page: Page) {
 
 async function openOwnerRecovery(page: Page) {
   await navigateInApp(page, '/owner/stock');
-  await expect(page.getByRole('heading', { name: 'Stock', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Shop Stock', exact: true })).toBeVisible();
   await expect(
     page.getByRole('heading', { name: 'Unfinished inventory entries on this device' }),
   ).toBeVisible();

@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Bell, ChevronsLeft, ChevronsRight, Menu, RefreshCw, X } from 'lucide-react';
 import { useAccess } from '../../auth/useAccess';
 import { useOwnerRead } from './use-owner-read';
 import { ownerDashboardReads } from '../../data/remote/owner-dashboard';
 import { getSupabaseClient } from '../../data/remote/client';
-import { ownerDestinations } from './owner-navigation';
+import { ownerDashboardViewFor, ownerDashboardViews, ownerDestinations } from './owner-navigation';
 import { OwnerSearch } from './OwnerSearch';
 import { OwnerAccountActions, OwnerAccountMenu } from './OwnerAccountMenu';
+import { OwnerTitleSlot } from './owner-title-slot';
 import '../../styles/luna-owner.css';
 
 const lunaFullLogo = '/brand/luna/luna-full-logo.png';
@@ -63,6 +64,30 @@ function readSidebarPreference(): boolean {
   }
 }
 
+/** Header tabs for the Home dashboard views; links, so each view has a stable URL. */
+function DashboardViewTabs() {
+  const [search] = useSearchParams();
+  const current = ownerDashboardViewFor(search);
+  return (
+    <nav className="luna-view-tabs" aria-label="Dashboard views">
+      <ul>
+        {ownerDashboardViews.map(({ id, label, path, icon: Icon }) => (
+          <li key={id}>
+            <Link
+              to={path}
+              className="luna-view-tab"
+              aria-current={id === current.id ? 'page' : undefined}
+            >
+              <Icon className="luna-view-tab-icon" aria-hidden="true" />
+              {label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
 /** The supplied LUNA background artwork (docs/luna brand), fixed behind every panel. */
 function LunaBackdrop() {
   return <div className="luna-backdrop" aria-hidden="true" />;
@@ -77,6 +102,8 @@ export function OwnerShell() {
   const drawer = useRef<HTMLDialogElement>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [expanded, setExpanded] = useState(readSidebarPreference);
+  const [titleSlot, setTitleSlot] = useState<HTMLDivElement | null>(null);
+  const home = location.pathname === '/owner';
 
   useEffect(() => {
     const shopId = account?.shopId;
@@ -181,7 +208,7 @@ export function OwnerShell() {
     <div
       className="owner-shell"
       data-sidebar={expanded ? 'expanded' : 'collapsed'}
-      data-route={location.pathname === '/owner' ? 'home' : 'page'}
+      data-route={home ? 'home' : 'page'}
     >
       <LunaBackdrop />
       <a className="luna-skip-link" href="#owner-main">
@@ -240,26 +267,33 @@ export function OwnerShell() {
           <Link to="/owner" className="luna-header-brand">
             <img src={lunaSymbol} alt="LUNA home" width={274} height={384} />
           </Link>
-          <OwnerSearch className="luna-header-search" />
-          <div className="luna-header-actions">
-            <button
-              type="button"
-              className="luna-icon-button luna-refresh"
-              aria-label="Refresh"
-              onClick={refresh}
-            >
-              <RefreshCw aria-hidden="true" />
-            </button>
-            <Link to="/owner/attention" className="luna-icon-button luna-bell">
-              <Bell aria-hidden="true" />
-              <span className="sr-only">Notifications</span>{' '}
-              <AttentionBadge attention={attention} hideZero />
-            </Link>
-            <OwnerAccountMenu variant="header" />
+          {/* Home leads the row with its view tabs (title below); other pages with their title. */}
+          {home ? <DashboardViewTabs /> : <div className="luna-header-title" ref={setTitleSlot} />}
+          {/* Search and the utilities stay together as one right-hand group on desktop. */}
+          <div className="luna-header-tools">
+            <OwnerSearch className="luna-header-search" />
+            <div className="luna-header-actions">
+              <button
+                type="button"
+                className="luna-icon-button luna-refresh"
+                aria-label="Refresh"
+                onClick={refresh}
+              >
+                <RefreshCw aria-hidden="true" />
+              </button>
+              <Link to="/owner/attention" className="luna-icon-button luna-bell">
+                <Bell aria-hidden="true" />
+                <span className="sr-only">Notifications</span>{' '}
+                <AttentionBadge attention={attention} hideZero />
+              </Link>
+              <OwnerAccountMenu variant="header" />
+            </div>
           </div>
         </header>
         <div className="owner-content" id="owner-main" tabIndex={-1}>
-          <Outlet />
+          <OwnerTitleSlot.Provider value={home ? null : titleSlot}>
+            <Outlet />
+          </OwnerTitleSlot.Provider>
         </div>
       </div>
       <dialog
