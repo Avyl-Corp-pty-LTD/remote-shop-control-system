@@ -603,6 +603,9 @@ with baseline(signature) as (values
  'public.record_digital_sale(jsonb)'::regprocedure,
  'private.register_customer_core(uuid,uuid,text,text,text,text,boolean,uuid)'::regprocedure,
  'public.worker_register_customer(uuid,uuid,text,text,text,text,boolean)'::regprocedure
+]::oid[])), phase2_s1(oid) as (select unnest(array[
+ 'private.validate_inventory_cost_entry_provenance()'::regprocedure,
+ 'private.cost_capture_commit_check()'::regprocedure
 ]::oid[])), expected(signature) as (
  select signature from baseline
  union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
@@ -641,6 +644,8 @@ with baseline(signature) as (values
  from sprint13_5 s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
  union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
  from sprint14 s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
+ union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
+ from phase2_s1 s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
 ), actual(signature) as (
  select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
  from pg_proc p join pg_namespace n on n.oid=p.pronamespace
@@ -772,6 +777,8 @@ with expected(oid,authenticated_exec) as (select x.oid,
  ,'private.assert_sprint13c_capabilities()'::regprocedure
  ,'public.owner_sales_summary_sprint12(uuid,text)'::regprocedure
  ,'public.owner_cash_summary_sprint12(uuid)'::regprocedure
+ ,'private.validate_inventory_cost_entry_provenance()'::regprocedure
+ ,'private.cost_capture_commit_check()'::regprocedure
  ]::oid[]) x(oid) join pg_proc p on p.oid=x.oid join pg_namespace n on n.oid=p.pronamespace)
 select ok(not exists(select 1 from expected e join pg_proc p on p.oid=e.oid
  where not p.prosecdef or not (p.proconfig @> array['search_path=""'])

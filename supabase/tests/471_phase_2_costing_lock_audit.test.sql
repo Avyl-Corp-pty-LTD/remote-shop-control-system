@@ -1,10 +1,11 @@
 begin;
 select no_plan();
 
--- These assertions freeze the inspected current lock modes for the Batch 1 audit. They do not
--- change writers and do not claim concurrent WAC safety: SHARE locks permit concurrent sales.
-select ok(position('for share' in pg_get_functiondef('public.create_sale(jsonb)'::regprocedure))>0,
-  'sale.create holds a compatible product FOR SHARE lock');
+-- These assertions freeze the writers' product lock modes. Batch 1B amended the two writers that
+-- took products FOR SHARE (sale.create, inventory.write_off) to FOR UPDATE on first access.
+select ok(position('p.id=product_id for update;' in pg_get_functiondef('public.create_sale(jsonb)'::regprocedure))>0
+  and position('p.id=product_id for share;' in pg_get_functiondef('public.create_sale(jsonb)'::regprocedure))=0,
+  'sale.create serializes products with FOR UPDATE');
 select ok(position('perform private.inventory_lock_products(shop,ids,''update'')' in
   pg_get_functiondef('public.purchase_receive(jsonb)'::regprocedure))>0,
   'purchase.receive serializes products with FOR UPDATE');
@@ -17,9 +18,9 @@ select ok(position('perform private.inventory_lock_products(shop,ids,''update'')
 select ok(position('perform private.inventory_lock_products(shop,ids,''update'')' in
   pg_get_functiondef('public.inventory_convert(jsonb)'::regprocedure))>0,
   'inventory.convert serializes input and output products with FOR UPDATE');
-select ok(position('perform private.inventory_lock_products(shop,ids,''share'')' in
+select ok(position('perform private.inventory_lock_products(shop,ids,''update'')' in
   pg_get_functiondef('public.inventory_write_off(jsonb)'::regprocedure))>0,
-  'inventory.write_off keeps the weaker FOR SHARE product lock');
+  'inventory.write_off serializes products with FOR UPDATE');
 select ok(position('order by p.id for update' in
   pg_get_functiondef('public.stock_reconciliation_decide(jsonb)'::regprocedure))>0,
   'stock.reconciliation_decide locks products in sorted order FOR UPDATE');

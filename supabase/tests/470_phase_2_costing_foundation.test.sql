@@ -90,9 +90,12 @@ select ok(exists(select 1 from pg_catalog.pg_trigger t
   where t.tgrelid='private.inventory_cost_entries'::regclass
     and t.tgname='inventory_cost_entries_no_truncate' and not t.tgisinternal),
   'cost entries reject TRUNCATE through the existing inventory immutability guard');
-select ok(not exists(select 1 from pg_catalog.pg_trigger t
+-- Batch 1B integrates capture through exactly these two triggers (plus a deferred check on cost
+-- entries); they are inert for any shop without an activation row (suite 472).
+select is((select array_agg(t.tgname::text order by t.tgname) from pg_catalog.pg_trigger t
   where t.tgrelid='public.inventory_movements'::regclass and t.tgname ilike '%cost%'),
-  'no cost trigger changes current inventory movement behavior');
+  array['inventory_movements_cost_capture','inventory_movements_cost_verify'],
+  'only the Batch 1B capture and verification triggers touch inventory movements');
 select ok(not exists(select 1 from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid=p.pronamespace
   where n.nspname='public' and p.proname ilike '%cost%activ%'),
   'no activation RPC exists');
@@ -316,7 +319,7 @@ select throws_ok($$update private.inventory_cost_entries set value_minor_numerat
   where entry_id='b2600000-0000-4000-8000-000000000001'$$,'23514',null,'cost entry UPDATE is rejected by its trigger');
 select throws_ok($$delete from private.inventory_cost_entries
   where entry_id='b2600000-0000-4000-8000-000000000001'$$,'23514',null,'cost entry DELETE is rejected by its trigger');
-select throws_ok($$truncate private.inventory_cost_entries$$,'23514',null,'cost entry TRUNCATE is rejected by its trigger');
+select throws_ok($$truncate private.inventory_cost_entries cascade$$,'23514',null,'cost entry TRUNCATE (even cascading) is rejected by its trigger');
 select throws_ok($$update private.inventory_costing_activations set activated_at=now()
   where activation_id='b2100000-0000-4000-8000-000000000001'$$,'23514',null,'activation UPDATE is rejected by its trigger');
 select throws_ok($$delete from private.inventory_costing_activations
