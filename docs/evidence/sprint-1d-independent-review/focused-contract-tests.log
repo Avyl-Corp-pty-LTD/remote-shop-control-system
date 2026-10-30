@@ -1,0 +1,13 @@
+
+ RUN  v4.0.15 /Users/siyazingcaqithi/Documents/rcss-sprint-1d
+
+ ✓ |shared-packages| packages/sync-contracts/src/owner-dashboard.test.ts (25 tests | 1 skipped) 43ms
+stdout | apps/web/src/routes/owner/OwnerDashboardViews.test.tsx
+Download the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+ ✓ |web| apps/web/src/routes/owner/OwnerDashboardViews.test.tsx (5 tests) 357ms
+
+ Test Files  2 passed (2)
+      Tests  29 passed | 1 skipped (30)
+   Start at  21:45:14
+   Duration  2.81s (transform 1.26s, setup 101ms, import 1.90s, tests 401ms, environment 578ms)
