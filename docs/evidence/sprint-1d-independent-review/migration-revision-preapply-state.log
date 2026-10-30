@@ -1,0 +1,14 @@
+    current_database     | current_user |  system_identifier
+-------------------------+--------------+---------------------
+ rcss_s1c_pre1c_20261030 | postgres     | 7702492486055776307
+(1 row)
+
+ count |      max
+-------+----------------
+   161 | 20261105020000
+(1 row)
+
+ to_regprocedure | to_regprocedure
+-----------------+-----------------
+                 |
+(1 row)

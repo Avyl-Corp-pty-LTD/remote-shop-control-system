@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   formatOwnerAverage,
+  formatOwnerInventoryQuantity,
   formatOwnerMoney,
   formatOwnerQuantity,
   formatOwnerTime,
@@ -28,5 +29,12 @@ describe('Owner exact formatters', () => {
   it('formats quantities without floating point and timestamps in Johannesburg', () => {
     expect(formatOwnerQuantity('1001', 'kg')).toBe('1.001 kg');
     expect(formatOwnerTime('2026-10-16T08:00:00.000Z')).toContain('10:00');
+  });
+
+  it('formats serialized valuation quantities at their product unit precision', () => {
+    expect(formatOwnerInventoryQuantity('9', 0, 'each')).toBe('9 each');
+    expect(formatOwnerInventoryQuantity('1.250', 3, 'litre')).toBe('1.25 litre');
+    expect(formatOwnerInventoryQuantity('1.25', 1, 'litre')).toBeNull();
+    expect(formatOwnerInventoryQuantity('1.', 3, 'litre')).toBeNull();
   });
 });

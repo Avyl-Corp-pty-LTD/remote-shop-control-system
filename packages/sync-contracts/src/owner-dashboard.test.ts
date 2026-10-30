@@ -6,6 +6,7 @@ import {
   ownerSessionWindowsSchema,
   ownerCashSummarySchema,
   ownerStockSummarySchema,
+  ownerInventoryValuationV1Schema,
   ownerCreditSummarySchema,
   ownerHomeSummarySchema,
   ownerCashVarianceSubjectSchema,
@@ -24,6 +25,17 @@ import {
   parseOwnerAttentionItemsPage,
   refundExecutionTasksSchema,
 } from './owner-dashboard';
+
+declare const process: { env: Record<string, string | undefined> };
+const sprint1dSqlResult = process.env.RCSS_SPRINT1D_SQL_RESULT;
+
+it.skipIf(!sprint1dSqlResult)(
+  'accepts the exact report returned by the disposable database reader',
+  () => {
+    const databaseResult = JSON.parse(sprint1dSqlResult!) as unknown;
+    expect(ownerInventoryValuationV1Schema.parse(databaseResult)).toEqual(databaseResult);
+  },
+);
 
 const validAttention = {
   attentionId: 'cash_variance:2b000000-0000-4000-8000-000000000001',
@@ -915,5 +927,119 @@ describe('DRIFT-T3 fail-visible item parsing and refund readers (design §12.1)'
       refundExecutionTasksSchema.safeParse({ ...value, tasks: [{ ...task, state: 'completed' }] })
         .success,
     ).toBe(false);
+  });
+  it('strictly validates the Owner inventory valuation contract with exact decimal strings', () => {
+    const valuation = {
+      asOf: '2026-10-30T12:00:00+02:00',
+      definitionVersion: 1,
+      report: 'inventory_valuation',
+      costingActivated: true,
+      calculationContractVersion: 'luna.wac.bounded.v1',
+      costValuationState: 'PARTIAL',
+      knownCostValueCents: '9007199254740993',
+      costCoverage: {
+        completeProducts: 1,
+        partialProducts: 1,
+        unknownProducts: 0,
+        stockedProductsWithPartialOrUnknownCost: 1,
+      },
+      costProducts: [
+        {
+          productId: '10000000-0000-4000-8000-000000000001',
+          name: 'Tea',
+          unitCode: 'litre',
+          unitMaxDecimals: 3,
+          stockQuantity: '2.5',
+          costCoverage: 'PARTIAL',
+          costedQuantity: '1.5',
+          knownCostShareNumeratorMilli: '1500',
+          knownCostShareDenominatorMilli: '2500',
+          unknownQuantity: '1',
+          knownCostSubminor: '1250000',
+          knownCostCents: '1',
+          averageKnownCostCents: '1',
+          averageKnownCostSubminorNumerator: '1250000000',
+          averageKnownCostSubminorDenominator: '1500',
+          sellingPriceCents: '200',
+          retailValueMilliCents: '500000',
+          retailValueCents: '500',
+          retailExclusionReason: null,
+          integrityState: 'PASS',
+        },
+      ],
+      retailValuationState: 'COMPLETE',
+      retailValueCents: '500',
+      retailExclusions: {
+        totalExcludedProducts: 0,
+        negativeStockProducts: 0,
+        inactiveProducts: 0,
+        notForSaleProducts: 0,
+        unsupportedPricingProducts: 0,
+        missingPriceProducts: 0,
+      },
+      retailProducts: [
+        {
+          productId: '10000000-0000-4000-8000-000000000001',
+          name: 'Tea',
+          unitCode: 'litre',
+          unitMaxDecimals: 3,
+          stockQuantity: '2.5',
+          costCoverage: 'PARTIAL',
+          costedQuantity: '1.5',
+          knownCostShareNumeratorMilli: '1500',
+          knownCostShareDenominatorMilli: '2500',
+          unknownQuantity: '1',
+          knownCostSubminor: '1250000',
+          knownCostCents: '1',
+          averageKnownCostCents: '1',
+          averageKnownCostSubminorNumerator: '1250000000',
+          averageKnownCostSubminorDenominator: '1500',
+          sellingPriceCents: '200',
+          retailValueMilliCents: '500000',
+          retailValueCents: '500',
+          retailExclusionReason: null,
+          integrityState: 'PASS',
+        },
+      ],
+      integrity: {
+        cost: 'PASS',
+        retail: 'PASS',
+        unpostedMovements: 0,
+        supportedCostContract: true,
+      },
+      rounding: {
+        method: 'HALF_EVEN',
+        costExactMinusRoundedSubminor: '250000',
+        retailExactMinusRoundedMilliCents: '0',
+      },
+    } as const;
+    expect(ownerInventoryValuationV1Schema.parse(valuation)).toEqual(valuation);
+    expect(() =>
+      ownerInventoryValuationV1Schema.parse({
+        ...valuation,
+        knownCostValueCents: Number('9007199254740993'),
+      }),
+    ).toThrow();
+    expect(() =>
+      ownerInventoryValuationV1Schema.parse({ ...valuation, extraFinancialField: '1' }),
+    ).toThrow();
+    expect(() =>
+      ownerInventoryValuationV1Schema.parse({
+        ...valuation,
+        costProducts: [{ ...valuation.costProducts[0], retailValueCents: 1 }],
+      }),
+    ).toThrow();
+    expect(() =>
+      ownerInventoryValuationV1Schema.parse({
+        ...valuation,
+        retailExclusions: { ...valuation.retailExclusions, totalExcludedProducts: 1 },
+      }),
+    ).toThrow();
+    expect(() =>
+      ownerInventoryValuationV1Schema.parse({
+        ...valuation,
+        costProducts: [{ ...valuation.costProducts[0], stockQuantity: '2.' }],
+      }),
+    ).toThrow();
   });
 });

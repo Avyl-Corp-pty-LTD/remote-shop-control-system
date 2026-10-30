@@ -1340,3 +1340,24 @@ body:has(.owner-shell) {
 .owner-shell .luna-panel .owner-attention-headline {
   margin: 0.1rem 0 0;
 }
+
+.owner-stock-valuation-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+}
+.owner-stock-valuation-table-wrap table {
+  width: 100%;
+  min-width: 54rem;
+  border-collapse: collapse;
+}
+.owner-stock-valuation-table-wrap th,
+.owner-stock-valuation-table-wrap td {
+  padding: 0.55rem 0.7rem;
+  border-bottom: 1px solid rgb(35 35 42 / 14%);
+  text-align: start;
+  vertical-align: top;
+}
+.owner-stock-valuation-table-wrap th[scope='row'] {
+  font-weight: 650;
+}

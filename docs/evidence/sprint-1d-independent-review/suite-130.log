@@ -1,0 +1,146 @@
+BEGIN
+ plan
+-------
+ 1..27
+(1 row)
+
+                                                   ok
+--------------------------------------------------------------------------------------------------------
+ ok 1 - public Sprint 9 SECURITY DEFINER RPCs are search-path pinned, non-PUBLIC and authenticated only
+(1 row)
+
+                                            ok
+------------------------------------------------------------------------------------------
+ ok 2 - Sprint 9 private SECURITY DEFINER helpers are pinned and unavailable to API roles
+(1 row)
+
+                             ok
+-------------------------------------------------------------
+ ok 3 - Sprint 9 SECURITY DEFINER surface has no dynamic SQL
+(1 row)
+
+                                        ok
+-----------------------------------------------------------------------------------
+ ok 4 - sale and repayment SECURITY DEFINER writers do not resolve through pg_temp
+(1 row)
+
+                                ok
+-------------------------------------------------------------------
+ ok 5 - Sprint 9 raw credit tables grant no direct API role access
+(1 row)
+
+                             ok
+------------------------------------------------------------
+ ok 6 - all Sprint 9 credit views preserve security_invoker
+(1 row)
+
+                                       ok
+---------------------------------------------------------------------------------
+ ok 7 - obligation view ACL is authenticated SELECT only, including service_role
+(1 row)
+
+                           ok
+--------------------------------------------------------
+ ok 8 - repayment view ACL is authenticated SELECT only
+(1 row)
+
+                          ok
+-------------------------------------------------------
+ ok 9 - position view ACL is authenticated SELECT only
+(1 row)
+
+                                 ok
+--------------------------------------------------------------------
+ ok 10 - service_role has no Sprint 9 application-credit RPC access
+(1 row)
+
+                                  ok
+----------------------------------------------------------------------
+ ok 11 - service_role has no credit position or repayment view access
+(1 row)
+
+                                 ok
+--------------------------------------------------------------------
+ ok 12 - raw Sprint 9 facts cannot be directly mutated by API roles
+(1 row)
+
+                          ok
+-------------------------------------------------------
+ ok 13 - credit facts retain structural guard triggers
+(1 row)
+
+                                         ok
+------------------------------------------------------------------------------------
+ ok 14 - credit sale eligibility and obligation issuance share one captured instant
+(1 row)
+
+                             is
+------------------------------------------------------------
+ ok 15 - Johannesburg date immediately before midnight is D
+(1 row)
+
+                      is
+----------------------------------------------
+ ok 16 - Johannesburg date at midnight is D+1
+(1 row)
+
+                                       ok
+--------------------------------------------------------------------------------
+ ok 17 - customer/shop references in credit history use RESTRICT delete actions
+(1 row)
+
+                                              ok
+----------------------------------------------------------------------------------------------
+ ok 18 - sale and repayment durable result writers do not include sensitive identity material
+(1 row)
+
+                                         ok
+------------------------------------------------------------------------------------
+ ok 19 - repayment card approval checks JSON boolean identity without text coercion
+(1 row)
+
+                                                        ok
+-------------------------------------------------------------------------------------------------------------------
+ ok 20 - Sprint 9 SECURITY DEFINER inventory has pinned search paths, no PUBLIC grants, and no service_role grants
+(1 row)
+
+                                 ok
+---------------------------------------------------------------------
+ ok 21 - no local fault helper is installed by production migrations
+(1 row)
+
+                                        ok
+-----------------------------------------------------------------------------------
+ ok 22 - service_role has no direct privilege on any Sprint 9 credit table or view
+(1 row)
+
+                                         ok
+------------------------------------------------------------------------------------
+ ok 23 - local consumer registry is empty after reset and inaccessible to API roles
+(1 row)
+
+                                              ok
+----------------------------------------------------------------------------------------------
+ ok 24 - discovered Sprint 9 SECURITY DEFINER functions equal the explicit signature manifest
+(1 row)
+
+                                                                              ok
+--------------------------------------------------------------------------------------------------------------------------------------------------------------
+ ok 25 - all public/private SECURITY DEFINER signatures equal frozen baseline UNION explicit Sprint 9 through Sprint 13.5 manifests; missing=none; stale=none
+(1 row)
+
+                                                               ok
+---------------------------------------------------------------------------------------------------------------------------------
+ ok 26 - explicit SECURITY DEFINER manifest pins search_path, PUBLIC, anon, authenticated and service_role ACLs; violations=none
+(1 row)
+
+                                    ok
+--------------------------------------------------------------------------
+ ok 27 - stock-count activation is SECURITY DEFINER and service-role-only
+(1 row)
+
+ finish
+--------
+(0 rows)
+
+ROLLBACK

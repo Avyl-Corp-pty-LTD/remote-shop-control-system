@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { InventoryRecoveryPanel } from './InventoryRecoveryPanel';
 import { OwnerStockReconciliation } from './OwnerStockReconciliation';
@@ -48,6 +48,10 @@ export default function OwnerStockPage({
   const assertOnline = useOwnerOnlineGuard();
   const shopSession = useShopSession();
   const queryClient = useQueryClient();
+  const invalidateStockReads = useCallback(async () => {
+    if (!account) return;
+    await invalidateOwnerModules(queryClient, account.shopId, account.authGeneration, ['stock']);
+  }, [account, queryClient]);
   const [stockRows, setStockRows] = useState<StockProductRow[] | null>(null);
   const [stockReaderState, setStockReaderState] = useState<ReaderLoadState>('loading');
   const [stockStateShopId, setStockStateShopId] = useState<string | null>(null);
@@ -350,6 +354,7 @@ export default function OwnerStockPage({
       );
       if (outcome.kind === 'recorded') {
         setNotice('Opening stock recorded. Stock values are refreshing.');
+        void invalidateStockReads().catch(() => undefined);
         setOpeningSelected({});
         setOpeningQuantities({});
         try {
@@ -430,6 +435,7 @@ export default function OwnerStockPage({
           client={ownerCostClient.client}
           db={localDatabase}
           rows={rows}
+          onValuationChange={invalidateStockReads}
         />
       ) : null}
 
@@ -450,6 +456,7 @@ export default function OwnerStockPage({
           client={ownerCostClient.client}
           db={localDatabase}
           products={rows}
+          onValuationChange={invalidateStockReads}
         />
       ) : null}
 
@@ -468,6 +475,7 @@ export default function OwnerStockPage({
           client={ownerCostClient.client}
           db={localDatabase}
           products={rows}
+          onValuationChange={invalidateStockReads}
         />
       ) : null}
 
@@ -653,8 +661,10 @@ export default function OwnerStockPage({
       {account?.role === 'owner' ? <OwnerStockReconciliation /> : null}
 
       <section aria-labelledby="owner-costs">
-        <h2 id="owner-costs">Emergency purchases with unknown cost</h2>
-        <p className="inventory-caption">Stock is recorded. The cost still needs review.</p>
+        <h2 id="owner-costs">Emergency purchases with unknown recorded cost</h2>
+        <p className="inventory-caption">
+          Stock is recorded; no acquisition cost was available for these lines.
+        </p>
         {costsLoadState === 'loading' ? (
           <p role="status">Loading emergency cost attention…</p>
         ) : null}

@@ -1,0 +1,45 @@
+
+ RUN  v4.0.15 /Users/siyazingcaqithi/Documents/rcss-sprint-1d
+
+ ✓ |shared-packages| packages/sync-contracts/src/owner-dashboard.test.ts (25 tests | 1 skipped) 396ms
+ ✓ |web| apps/web/src/routes/owner/owner-formatters.test.ts (4 tests) 225ms
+stdout | apps/web/src/routes/owner/OwnerDashboardViews.test.tsx
+Download the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+stdout | apps/web/src/routes/owner/OwnerStockPage.test.tsx
+Download the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+stdout | apps/web/src/routes/owner/OwnerProcurementPanel.test.tsx
+Download the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+stdout | apps/web/src/routes/owner/OwnerEmergencyPurchasePanel.test.tsx
+Download the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+ ✓ |web| apps/web/src/data/remote/owner-dashboard.test.ts (22 tests) 197ms
+ ✓ |web| apps/web/src/routes/owner/OwnerProcurementPanel.test.tsx (1 test) 623ms
+   ✓ renders purchase history in product units and uses Owner money formatting  618ms
+ ✓ |web| apps/web/src/routes/owner/OwnerEmergencyPurchasePanel.test.tsx (3 tests) 3981ms
+     ✓ requires explicit confirmation before using a single-line paid amount as line cost  2209ms
+     ✓ records an unknown cost without inferring the amount paid  1036ms
+     ✓ requires explicit per-line cost entry for multi-line emergencies  729ms
+ ✓ |web| apps/web/src/routes/owner/OwnerDashboardViews.test.tsx (5 tests) 2313ms
+     ✓ analytics says it is in development, reads nothing and shows no shop data  1560ms
+     ✓ renders the approved Overview dashboard for /owner and unknown views  341ms
+ ✓ |web| apps/web/src/routes/owner/OwnerStockPage.test.tsx (22 tests) 10348ms
+     ✓ uses expected-stock terminology and marks uninitialized products as having no opening stock  580ms
+     ✓ puts the opening-stock action before the product report and allows a newly created product to be submitted  2610ms
+     ✓ shows opening stock for all five eligible physical products  917ms
+     ✓ keeps opening-stock actions available when unrelated attention readers fail  697ms
+     ✓ invalidates both stock summary and valuation caches after opening stock is recorded  468ms
+     ✓ records selected opening quantities, including an explicit zero, through the online operation client  482ms
+     ✓ explains a typed quantity on a product that was not selected  387ms
+     ✓ sets a threshold as an exact value and clears it with an explicit null  463ms
+     ✓ does not repeat a saved threshold when the local list reload fails  388ms
+     ✓ labels the excess report as not recorded as stock and offers no approve or stock action  460ms
+     ✓ recovery: a PREPARED entry can be closed as never sent; a SUBMITTED entry cannot be closed or resent  669ms
+     ✓ recovery shows safe status for a submitted entry without any payload  584ms
+
+ Test Files  7 passed (7)
+      Tests  81 passed | 1 skipped (82)
+   Start at  21:49:47
+   Duration  22.14s (transform 13.21s, setup 2.98s, import 31.12s, tests 18.08s, environment 28.59s)

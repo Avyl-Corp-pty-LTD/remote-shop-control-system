@@ -1,0 +1,9 @@
+
+ RUN  v4.0.15 /Users/siyazingcaqithi/Documents/rcss-sprint-1d
+
+ ✓ |shared-packages| packages/sync-contracts/src/owner-dashboard.test.ts (25 tests | 24 skipped) 17ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 24 skipped (25)
+   Start at  22:31:12
+   Duration  1.05s (transform 344ms, setup 0ms, import 659ms, tests 17ms, environment 0ms)

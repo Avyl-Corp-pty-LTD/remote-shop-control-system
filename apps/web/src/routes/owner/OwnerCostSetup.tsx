@@ -63,6 +63,7 @@ type Props = {
   readonly client: SupabaseClient<Database>;
   readonly db: ShopLocalDatabase;
   readonly rows: readonly StockProductRow[];
+  readonly onValuationChange?: () => Promise<void>;
 };
 
 const STATE_LABEL: Record<CostStatus['state'], string> = {
@@ -161,13 +162,14 @@ export function OwnerCostSetup(props: Props) {
         attemptId: crypto.randomUUID(),
         declaration,
       });
-      if (result.kind === 'recorded')
+      if (result.kind === 'recorded') {
+        void props.onValuationChange?.().catch(() => undefined);
         setMessage(
           result.code === 'declaration_saved_stale'
             ? `${row.name}: saved, but the quantity changed. Refresh stock and make a new declaration.`
             : `${row.name}: declaration revision saved.`,
         );
-      else
+      } else
         setMessage(
           result.kind === 'unresolved'
             ? 'The declaration result is still being confirmed. Do not submit it again.'
@@ -231,6 +233,7 @@ export function OwnerCostSetup(props: Props) {
         attemptId: crypto.randomUUID(),
         declarations,
       });
+      if (result.kind === 'recorded') void props.onValuationChange?.().catch(() => undefined);
       setMessage(
         result.kind === 'recorded'
           ? 'Costing activation confirmed by the server.'

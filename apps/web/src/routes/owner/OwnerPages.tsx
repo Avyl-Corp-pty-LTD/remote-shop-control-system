@@ -12,6 +12,7 @@ import {
 } from '../../data/remote/owner-dashboard';
 import {
   formatOwnerAverage,
+  formatOwnerInventoryQuantity,
   formatOwnerMoney,
   formatOwnerQuantity,
   formatOwnerTime,
@@ -24,6 +25,7 @@ import ExistingStock from './OwnerStockPage';
 import { Money } from './OwnerMoney';
 import { CatalogueWorkspace } from '../../features/catalogue/CatalogueWorkspace';
 import type {
+  OwnerInventoryValuationV1,
   AttentionEnvelope,
   OwnerActivityItem,
   OwnerAttentionItem,
@@ -200,6 +202,27 @@ const actionDestinationCopy = {
   credit: 'Credit',
   sales: 'Sales',
   system: 'System status',
+} as const;
+const valuationCostCoverageCopy = {
+  NO_STOCK: 'No stock',
+  COMPLETE: 'Known cost for all recorded stock',
+  PARTIAL: 'Some recorded stock has unknown cost',
+  UNKNOWN: 'Acquisition cost unknown',
+  INTEGRITY_ERROR: 'Needs review',
+} as const;
+const valuationRetailStateCopy = {
+  NO_STOCK: 'No stock',
+  COMPLETE: 'Complete',
+  PARTIAL: 'Partial',
+  INTEGRITY_ERROR: 'Needs review',
+  UNAVAILABLE: 'Unavailable',
+} as const;
+const valuationExclusionCopy = {
+  NEGATIVE_STOCK: 'Negative stock is excluded',
+  INACTIVE: 'Product is inactive',
+  NOT_FOR_SALE: 'Product is not for sale',
+  NOT_FIXED_PRICE: 'Product has no fixed selling price',
+  MISSING_PRICE: 'No current selling price',
 } as const;
 function actionCountCopy(count: number) {
   return `${count} ${count === 1 ? 'item needs' : 'items need'} action`;
@@ -2919,27 +2942,206 @@ export function OwnerStockRoutePage() {
 }
 function OwnerStockSummary() {
   const data = useOwnerRead('stock', null, (shop) => ownerDashboardReads.stock(readClient(), shop));
+  const valuation = useOwnerRead('stock', 'valuation', (shop) =>
+    ownerDashboardReads.inventoryValuationV1(readClient(), shop),
+  );
   const d = data.data;
   return (
-    <Section title="Selling risk and inventory integrity">
-      <ReadState loading={data.isLoading} failed={data.isError} />
-      {d?.status === 'UNAVAILABLE' && <p role="alert">Stock summary unavailable.</p>}
-      {d?.status === 'AVAILABLE' && d.counts && (
+    <>
+      <Section title="Selling risk and inventory integrity">
+        <ReadState loading={data.isLoading} failed={data.isError} />
+        {d?.status === 'UNAVAILABLE' && <p role="alert">Stock summary unavailable.</p>}
+        {d?.status === 'AVAILABLE' && d.counts && (
+          <>
+            <h3>Selling risk</h3>
+            <p>Out of stock: {d.counts.outOfStock}</p>
+            <p>Low stock: {d.counts.lowStock}</p>
+            <p>In stock with threshold: {d.counts.inStockWithThreshold}</p>
+            <p>In stock without threshold: {d.counts.missingThreshold}</p>
+            <p>Not initialised: {d.counts.notInitialized}</p>
+            <h3>Inventory integrity</h3>
+            <p>Count state: {d.countState ? stockCountCopy[d.countState] : 'Unknown'}</p>
+            <p>Negative expected: {d.counts.negative}</p>
+            <p>Reconciliation required: {d.reconciliationRequiredCount}</p>
+            <p>Unresolved discrepancies: {d.unresolvedDiscrepancyCount}</p>
+            <p>Receiving exceptions: {d.receivingExceptionCount}</p>
+            {d.inTransitThousandths !== '0' && <p>Stock in transit</p>}
+            <Quality value={d.quality} />
+          </>
+        )}
+      </Section>
+      <OwnerStockValuation
+        data={valuation.data}
+        loading={valuation.isLoading}
+        failed={valuation.isError}
+        retry={() => void valuation.refresh()}
+      />
+    </>
+  );
+}
+
+function OwnerStockValuation({
+  data,
+  loading,
+  failed,
+  retry,
+}: {
+  data: OwnerInventoryValuationV1 | undefined;
+  loading: boolean;
+  failed: boolean;
+  retry: () => void;
+}) {
+  return (
+    <Section title="Stock Valuation">
+      <ReadState loading={loading} failed={false} />
+      {failed && (
+        <p role="alert">
+          Valuation could not be loaded.{' '}
+          <button type="button" onClick={retry}>
+            Retry valuation
+          </button>
+        </p>
+      )}
+      {data && (
         <>
-          <h3>Selling risk</h3>
-          <p>Out of stock: {d.counts.outOfStock}</p>
-          <p>Low stock: {d.counts.lowStock}</p>
-          <p>In stock with threshold: {d.counts.inStockWithThreshold}</p>
-          <p>In stock without threshold: {d.counts.missingThreshold}</p>
-          <p>Not initialised: {d.counts.notInitialized}</p>
-          <h3>Inventory integrity</h3>
-          <p>Count state: {d.countState ? stockCountCopy[d.countState] : 'Unknown'}</p>
-          <p>Negative expected: {d.counts.negative}</p>
-          <p>Reconciliation required: {d.reconciliationRequiredCount}</p>
-          <p>Unresolved discrepancies: {d.unresolvedDiscrepancyCount}</p>
-          <p>Receiving exceptions: {d.receivingExceptionCount}</p>
-          {d.inTransitThousandths !== '0' && <p>Stock in transit</p>}
-          <Quality value={d.quality} />
+          <h3>Inventory at cost</h3>
+          {data.costValuationState === 'INTEGRITY_ERROR' ? (
+            <p role="alert">Cost integrity needs review. No cost total is available.</p>
+          ) : data.costValuationState === 'UNAVAILABLE' ? (
+            <p role="alert">Cost valuation is unavailable.</p>
+          ) : data.costValuationState === 'NOT_ACTIVATED' ? (
+            <p>Costing has not been activated for this shop. Acquisition cost is unknown.</p>
+          ) : data.costValuationState === 'NO_STOCK' ? (
+            <p>No stock is currently recorded.</p>
+          ) : data.costValuationState === 'UNKNOWN' ? (
+            <p>All stocked products have unknown acquisition cost. No cost amount is assumed.</p>
+          ) : (
+            <p>
+              Known cost value: <Money cents={data.knownCostValueCents} />
+            </p>
+          )}
+          {data.costValuationState !== 'INTEGRITY_ERROR' &&
+            data.costValuationState !== 'UNAVAILABLE' && (
+              <p>
+                {data.costValuationState === 'NOT_ACTIVATED'
+                  ? 'Costing is not activated.'
+                  : `Cost coverage: ${valuationCostCoverageCopy[data.costValuationState]}.`}{' '}
+                {data.costCoverage.completeProducts} products complete;{' '}
+                {data.costCoverage.partialProducts} partial; {data.costCoverage.unknownProducts}{' '}
+                unknown.
+              </p>
+            )}
+          {data.costValuationState === 'PARTIAL' && (
+            <p>
+              Known cost value covers only the costed portion. Partial or unknown cost affects{' '}
+              {data.costCoverage.stockedProductsWithPartialOrUnknownCost} stocked products; this is
+              not total inventory acquisition cost.
+            </p>
+          )}
+          {(data.costValuationState === 'PARTIAL' || data.costValuationState === 'UNKNOWN') && (
+            <p>
+              Unknown acquisition cost remains unknown until that stock is depleted. New known-cost
+              receipts do not retroactively resolve it.
+            </p>
+          )}
+          {data.costValuationState === 'NOT_ACTIVATED' && data.costCoverage.unknownProducts > 0 && (
+            <p>
+              {data.costCoverage.unknownProducts} stocked products have no known acquisition cost
+              because costing has not been activated.
+            </p>
+          )}
+          <h3>Stock at retail</h3>
+          {data.retailValuationState === 'INTEGRITY_ERROR' ||
+          data.retailValuationState === 'UNAVAILABLE' ? (
+            <p role="alert">
+              Retail valuation is unavailable because its source could not be verified.
+            </p>
+          ) : data.retailValuationState === 'NO_STOCK' ? (
+            <p>No stock is currently recorded.</p>
+          ) : (
+            <p>
+              Potential value at current selling prices: <Money cents={data.retailValueCents} /> ·{' '}
+              {valuationRetailStateCopy[data.retailValuationState]} coverage.
+            </p>
+          )}
+          {data.retailExclusions.totalExcludedProducts > 0 && (
+            <p>
+              Excluded products ({data.retailExclusions.totalExcludedProducts}):{' '}
+              {data.retailExclusions.negativeStockProducts} negative stock,{' '}
+              {data.retailExclusions.inactiveProducts} inactive,{' '}
+              {data.retailExclusions.notForSaleProducts} not for sale,{' '}
+              {data.retailExclusions.unsupportedPricingProducts} without fixed pricing, and{' '}
+              {data.retailExclusions.missingPriceProducts} without a current price.
+            </p>
+          )}
+          <h3>Product values</h3>
+          {data.costProducts.length === 0 ? (
+            <p>No stocked products.</p>
+          ) : (
+            <div className="owner-stock-valuation-table-wrap">
+              <table>
+                <caption>Stock quantities and valuation by product</caption>
+                <thead>
+                  <tr>
+                    <th>Product</th>
+                    <th>Stock</th>
+                    <th>Cost coverage</th>
+                    <th>Known cost value</th>
+                    <th>Average known cost per unit</th>
+                    <th>Current price</th>
+                    <th>Potential retail value</th>
+                    <th>Missing data</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.costProducts.map((p) => (
+                    <tr key={p.productId}>
+                      <th scope="row">{p.name}</th>
+                      <td>
+                        {formatOwnerInventoryQuantity(
+                          p.stockQuantity,
+                          p.unitMaxDecimals,
+                          p.unitCode,
+                        ) ?? 'Unavailable'}
+                      </td>
+                      <td>{valuationCostCoverageCopy[p.costCoverage]}</td>
+                      <td>
+                        <Money cents={p.knownCostCents} />
+                      </td>
+                      <td>
+                        {p.averageKnownCostCents === null ? (
+                          'Unavailable'
+                        ) : (
+                          <Money cents={p.averageKnownCostCents} />
+                        )}
+                        {p.costCoverage === 'PARTIAL' ? ' (costed portion only)' : ''}
+                      </td>
+                      <td>
+                        <Money cents={p.sellingPriceCents} />
+                      </td>
+                      <td>
+                        {p.retailExclusionReason ? (
+                          valuationExclusionCopy[p.retailExclusionReason]
+                        ) : (
+                          <Money cents={p.retailValueCents} />
+                        )}
+                      </td>
+                      <td>
+                        {(p.retailExclusionReason
+                          ? valuationExclusionCopy[p.retailExclusionReason]
+                          : null) ??
+                          (p.costCoverage === 'UNKNOWN'
+                            ? 'Acquisition cost unknown'
+                            : p.costCoverage === 'PARTIAL'
+                              ? 'Some stock has unknown cost'
+                              : '—')}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </>
       )}
     </Section>

@@ -29,6 +29,7 @@ type Props = {
   readonly client: SupabaseClient<Database>;
   readonly db: ShopLocalDatabase;
   readonly products: readonly StockProductRow[];
+  readonly onValuationChange?: () => Promise<void>;
 };
 
 type DraftIdentity = {
@@ -135,6 +136,7 @@ export function OwnerEmergencyPurchasePanel(props: Props) {
       );
       setResult(outcome);
       if (outcome.kind === 'recorded') {
+        void props.onValuationChange?.().catch(() => undefined);
         draft.current = null;
         setLines([]);
         setSupplierName('');
@@ -158,9 +160,8 @@ export function OwnerEmergencyPurchasePanel(props: Props) {
     <section aria-labelledby="owner-emergency-purchase-title" className="owner-procurement">
       <h3 id="owner-emergency-purchase-title">Emergency purchase</h3>
       <p>
-        Record the stock receipt and the actual payment using the existing emergency controls. Cost
-        is recorded per line or explicitly as unknown; an unknown historic cost cannot be edited
-        later.
+        Record the stock receipt and its actual payment. If a line's acquisition cost is
+        unavailable, keep it unknown; LUNA will not estimate a value for it.
       </p>
       {!props.sessionActive || !props.shopSessionId ? (
         <p role="alert">Open a current Owner session before recording an emergency purchase.</p>
