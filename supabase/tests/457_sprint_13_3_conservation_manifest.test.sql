@@ -10,7 +10,7 @@ create temporary table sprint133_actual_relations on commit drop as
 select n.nspname schema_name,c.relname name,
   case when n.nspname='rcss_resolution' then 'R'
     when n.nspname='public' and c.relname in ('operations','operation_payloads','operation_conflicts','operation_dependencies','devices','device_actors') then 'K'
-    when (n.nspname='private' and c.relname in ('credit_consumer_registry','credit_consumer_test_registry','refund_consumer_registry','evidence_kind_registry','inventory_costing_activations'))
+    when (n.nspname='private' and c.relname in ('credit_consumer_registry','credit_consumer_test_registry','refund_consumer_registry','evidence_kind_registry','inventory_costing_activations','inventory_cost_registered_writers','inventory_costing_release_approvals','inventory_costing_shop_release_authorizations'))
       or (n.nspname='public' and c.relname in ('cash_policies','credit_policies','digital_sale_policies','expense_categories','operation_types','units','closing_regime_activation_gate','closing_regime_activations','closing_regime_cutover_classification','stock_count_regime_activations')) then 'C'
     else 'F' end class,
   coalesce((select jsonb_agg(a.attname order by k.ordinality) from pg_constraint p

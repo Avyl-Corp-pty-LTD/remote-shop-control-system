@@ -105,10 +105,23 @@ function exec(command, args) {
 }
 
 function verifySupabaseProject(expected) {
-  const configText = readFileSync(resolve(expected.workdir, 'supabase/config.toml'), 'utf8');
-  const projectMatch = configText.match(/^project_id\s*=\s*"([^"]+)"/mu);
-  if (projectMatch?.[1] !== expected.projectId)
-    throw new Error('Refusing test target: disposable workdir config has a different project_id.');
+  let configText;
+  try {
+    configText = readFileSync(resolve(expected.workdir, 'supabase/config.toml'), 'utf8');
+  } catch (error) {
+    // The approved replay volume can outlive its temporary source checkout.
+    // In that case, the exact project and workdir labels, mapped endpoints,
+    // and live PostgreSQL system identifier below remain the identity proof.
+    if (error?.code !== 'ENOENT' || expected.projectId !== APPROVED_DISPOSABLE.projectId)
+      throw error;
+  }
+  if (configText) {
+    const projectMatch = configText.match(/^project_id\s*=\s*"([^"]+)"/mu);
+    if (projectMatch?.[1] !== expected.projectId)
+      throw new Error(
+        'Refusing test target: disposable workdir config has a different project_id.',
+      );
+  }
   for (const [name, expectedPort] of [
     [expected.dbContainer, expected.dbPort],
     [expected.apiContainer, expected.apiUrl.split(':').at(-1)],

@@ -96,9 +96,19 @@ select is((select array_agg(t.tgname::text order by t.tgname) from pg_catalog.pg
   where t.tgrelid='public.inventory_movements'::regclass and t.tgname ilike '%cost%'),
   array['inventory_movements_cost_capture','inventory_movements_cost_verify'],
   'only the Batch 1B capture and verification triggers touch inventory movements');
-select ok(not exists(select 1 from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid=p.pronamespace
+select is((select array_agg(p.oid::regprocedure::text order by p.oid::regprocedure::text)
+  from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid=p.pronamespace
   where n.nspname='public' and p.proname ilike '%cost%activ%'),
-  'no activation RPC exists');
+  array['inventory_costing_activate(jsonb)'],
+  'the sole public costing activation RPC is the authorized Owner wrapper');
+select ok((select p.prosecdef and p.proconfig @> array['search_path=""']
+      and has_function_privilege('authenticated',p.oid,'EXECUTE')
+      and not has_function_privilege('anon',p.oid,'EXECUTE')
+      and not has_function_privilege('service_role',p.oid,'EXECUTE')
+    from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='inventory_costing_activate'
+      and p.proargtypes='3802'::oidvector),
+  'activation is exposed only through the pinned authenticated Owner wrapper, not anon or service_role');
 select ok(not exists(select 1 from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid=p.pronamespace
   where n.nspname='public' and p.proname in ('create_sale','purchase_receive','purchase_record_emergency',
       'inventory_opening_balance','inventory_convert','inventory_write_off','stock_reconciliation_decide')
