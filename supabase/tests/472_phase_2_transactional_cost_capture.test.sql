@@ -188,6 +188,25 @@ select is(pg_temp.sale(4,5,1,true)->>'code','sale_recorded','pre-activation Work
 reset role;
 select is((select count(*)::integer from private.inventory_cost_entries where shop_id='b1b00000-0000-4000-8000-000000000001'),0,
   'an unactivated shop gets no cost entries from any writer');
+set local role authenticated;
+select pg_temp.act('b1b10000-0000-4000-8000-000000000001');
+create temporary table preactivation_valuation as
+select public.owner_inventory_valuation_v1('b1b00000-0000-4000-8000-000000000001') value;
+select is((select value->>'costValuationState' from preactivation_valuation),'NOT_ACTIVATED',
+  'stock without costing activation is not treated as a cost-integrity failure');
+select is((select value->>'knownCostValueCents' from preactivation_valuation),null,
+  'stock without costing activation has no fabricated acquisition total');
+select is((select value->>'retailValuationState' from preactivation_valuation),'PARTIAL',
+  'retail remains available and partial when an independently stocked product is negative');
+select is((select value->>'retailValueCents' from preactivation_valuation),'21000',
+  'negative stock is excluded without invalidating unrelated eligible retail stock');
+select ok((select exists(select 1 from jsonb_array_elements(value->'costProducts') p
+  where p->>'productId'=pg_temp.p(1)::text and p->>'stockQuantity'='9') from preactivation_valuation),
+  'whole product quantities serialize as decimal strings without a trailing decimal point');
+select ok((select exists(select 1 from jsonb_array_elements(value->'retailProducts') p
+  where p->>'productId'=pg_temp.p(4)::text and p->>'retailExclusionReason'='NEGATIVE_STOCK') from preactivation_valuation),
+  'negative stock is identified as one explicit retail exclusion');
+reset role;
 
 -- ---------------------------------------------------------------------------------------------
 -- 3. Activation preflight, refusal and the auditable opening declaration.
@@ -550,12 +569,33 @@ select is((select -e_in.value_minor_numerator from private.inventory_cost_entrie
 select is((select string_agg(e.cost_state||':'||coalesce(e.value_minor_numerator::text,'null'),',' order by e.product_id) from private.inventory_cost_entries e
   where e.movement_id in (pg_temp.mv(53,7),pg_temp.mv(53,8))),'UNKNOWN:null,UNKNOWN:null','unknown input cost propagates as unknown, creating no value');
 
+-- Create the extra valuation products before the later blind count so its captured product scope
+-- remains total when the deferred scope invariant is checked.
+set local role authenticated;
+select pg_temp.act('b1b10000-0000-4000-8000-000000000001');
+select lives_ok($$select public.create_product(pg_temp.p(10),'b1b00000-0000-4000-8000-000000000001','Fractional even tie','physical','litre','fixed',pg_temp.u('b1b50000',10),2)$$,
+  'fractional even-tie product created');
+select lives_ok($$select public.create_product(pg_temp.p(11),'b1b00000-0000-4000-8000-000000000001','Fractional odd tie','physical','litre','fixed',pg_temp.u('b1b50000',11),6)$$,
+  'fractional odd-tie product created');
+select lives_ok($$select public.create_product(pg_temp.p(12),'b1b00000-0000-4000-8000-000000000001','Not for sale stock','physical','each','not_for_sale',null,null)$$,
+  'not-for-sale product created');
+reset role;
+-- The missing-price valuation case is an intentionally malformed catalogue state. Bypass only the
+-- deferred catalogue trigger for this fixture so it cannot fire later in the lifecycle suite.
+set local session_replication_role=replica;
+set local role authenticated;
+select lives_ok($$select public.create_product(pg_temp.p(13),'b1b00000-0000-4000-8000-000000000001','Missing price stock','physical','each','fixed',pg_temp.u('b1b50000',13),100)$$,
+  'fixed-price product created for missing-current-price case');
+reset role;
+set local session_replication_role=origin;
+
 -- ---------------------------------------------------------------------------------------------
 -- 10b. Count reconciliation: the decrease is costed from the pre-adjustment position, the
 --      increase has no authoritative basis and is unknown; neither is sales COGS.
 -- ---------------------------------------------------------------------------------------------
 create temporary table counted on commit drop as
-  select pg_temp.p(n) product_id,pg_temp.stock(n)+case n when 1 then -1000 when 8 then 2000 else 0 end qty from generate_series(1,9) n;
+  select pg_temp.p(n) product_id,pg_temp.stock(n)+case n when 1 then -1000 when 8 then 2000 else 0 end qty from generate_series(1,9) n
+  union all select pg_temp.p(n),0 from generate_series(10,13) n;
 create temporary table pre_count on commit drop as
   select x.* from private.cost_position('b1b00000-0000-4000-8000-000000000001',pg_temp.p(1)) x;
 grant select on counted to authenticated;
@@ -591,6 +631,23 @@ select is(pg_temp.entry(81,8),'(UNKNOWN,2000,0,2000,)','a count increase without
 select is((select string_agg(distinct m.movement_type,',') from public.inventory_movements m where m.operation_id=pg_temp.op(81)),'count_adjustment',
   'count variances stay count adjustments, never sales COGS');
 
+-- Fractional fixed-price products exercise SQL serialization, retail tie rounding,
+-- not-for-sale exclusion, and the missing-current-price exclusion.
+set local role authenticated;
+select pg_temp.act('b1b10000-0000-4000-8000-000000000001');
+select is(public.inventory_opening_balance(pg_temp.env(82,'inventory.opening_balance',1,jsonb_build_object(
+  'openingId',pg_temp.u('b1b70000',82),'lines',jsonb_build_array(
+    jsonb_build_object('lineId',pg_temp.u('b1b80000',10),'productId',pg_temp.p(10),'quantityThousandths','1250'),
+    jsonb_build_object('lineId',pg_temp.u('b1b80000',11),'productId',pg_temp.p(11),'quantityThousandths','1250'),
+    jsonb_build_object('lineId',pg_temp.u('b1b80000',12),'productId',pg_temp.p(12),'quantityThousandths','1000'),
+    jsonb_build_object('lineId',pg_temp.u('b1b80000',13),'productId',pg_temp.p(13),'quantityThousandths','1000')))))->>'code',
+  'opening_recorded','fractional and excluded stock posted through the production opening writer');
+reset role;
+set local session_replication_role=replica;
+update public.product_prices set superseded_at=greatest(clock_timestamp(),effective_from)
+where product_id=pg_temp.p(13) and superseded_at is null;
+set local session_replication_role=origin;
+
 -- ---------------------------------------------------------------------------------------------
 -- 11. Bounds, reporting aggregate and commit-time completeness.
 -- ---------------------------------------------------------------------------------------------
@@ -608,6 +665,154 @@ select ok((select bool_and(pg_temp.stock(n)=(select x.costed_milli+x.uncosted_mi
   from generate_series(1,9) n),'every cost position equals authoritative stock');
 select is((select max(c)::integer from (select count(*) c from private.inventory_cost_entries where entry_purpose='inventory_movement' group by shop_id,movement_id) x),1,
   'at most one entry per movement');
+select is((select count(*)::integer from private.cost_report_positions('b1b00000-0000-4000-8000-000000000001') p where p.integrity_state<>'PASS'),0,
+  'set-based reporting positions reconcile every product against authoritative stock');
+select ok((select bool_and(p.stock_milli=p.costed_milli+p.uncosted_milli)
+  from private.cost_report_positions('b1b00000-0000-4000-8000-000000000001') p),
+  'reporting helper conserves exact milli-unit stock for every product');
+create temporary table valuation_expected as
+select (select private.cost_round_half_even(sum(p.known_value_subminor),1000000)
+    from private.cost_report_positions('b1b00000-0000-4000-8000-000000000001') p where p.stock_milli<>0) known_cost_cents,
+  (select sum(p.known_value_subminor) from private.cost_report_positions('b1b00000-0000-4000-8000-000000000001') p
+    where p.stock_milli<>0) known_cost_subminor,
+  (select sum(p.stock_milli*pp.price_cents)
+    from private.cost_report_positions('b1b00000-0000-4000-8000-000000000001') p
+    join public.products pr on pr.id=p.product_id
+    join public.product_prices pp on pp.product_id=pr.id and pp.shop_id=pr.shop_id and pp.superseded_at is null
+    where p.stock_milli>0 and pr.is_active and pr.pricing_mode='fixed') retail_milli_cents,
+  (select value_subminor from private.cost_shop_inventory_value('b1b00000-0000-4000-8000-000000000001')) diagnostic_value_subminor;
+alter table valuation_expected add column retail_value_cents numeric;
+update valuation_expected set retail_value_cents=private.cost_round_half_even(retail_milli_cents,1000);
+grant select on valuation_expected to authenticated;
+set local role authenticated;
+select pg_temp.act('b1b10000-0000-4000-8000-000000000001');
+create temporary table valuation_result as select statement_timestamp() started, public.owner_inventory_valuation_v1('b1b00000-0000-4000-8000-000000000001') value;
+select is((select value->>'knownCostValueCents' from valuation_result)::numeric,
+  (select known_cost_cents from valuation_expected),
+  'Owner reader rounds the exact known-cost aggregate once using HALF_EVEN');
+select is((select value->>'retailValueCents' from valuation_result)::numeric,
+  (select retail_value_cents from valuation_expected),
+  'Owner retail total matches the eligible current-price aggregate');
+select is((select value->>'costValuationState' from valuation_result),'PARTIAL',
+  'mixed known and unknown stock is never reported as complete');
+select is((select value->'rounding'->>'costExactMinusRoundedSubminor' from valuation_result)::numeric,
+  (select known_cost_subminor-known_cost_cents*1000000 from valuation_expected),
+  'cost residual is exact minus rounded and agrees with the diagnostic');
+select ok((select known_cost_cents*1000000+(value->'rounding'->>'costExactMinusRoundedSubminor')::numeric=diagnostic_value_subminor
+  from valuation_result cross join valuation_expected),
+  'I8 reporting known-cost total reconciles to the unchanged Sprint 1B inventory-value diagnostic');
+select is((select value->'rounding'->>'retailExactMinusRoundedMilliCents' from valuation_result)::numeric,
+  (select retail_milli_cents-retail_value_cents*1000 from valuation_expected),
+  'retail residual is exact minus rounded at the aggregate boundary');
+select ok((select exists(select 1 from jsonb_array_elements(value->'costProducts') p where p->>'costCoverage'='COMPLETE')
+  and exists(select 1 from jsonb_array_elements(value->'costProducts') p where p->>'costCoverage'='PARTIAL')
+  and exists(select 1 from jsonb_array_elements(value->'costProducts') p where p->>'costCoverage'='UNKNOWN')
+  from valuation_result),'product rows distinguish complete, partial and unknown stock without mixing units');
+select ok((select p->>'knownCostCents' is null from valuation_result v, jsonb_array_elements(v.value->'costProducts') p
+  where p->>'costCoverage'='UNKNOWN' limit 1),'unknown-only products do not report known cost as zero');
+select ok((select jsonb_typeof(value->'knownCostValueCents')='string'
+  and jsonb_typeof(value->'retailValueCents')='string'
+  and not exists(select 1 from jsonb_array_elements(value->'costProducts') p
+    where jsonb_typeof(p->'stockQuantity')<>'string'
+      or (p->'knownCostSubminor'<>'null'::jsonb and jsonb_typeof(p->'knownCostSubminor')<>'string'))
+  from valuation_result),'financial totals, quantities and exact known-cost values remain decimal strings');
+select is((select p->>'stockQuantity' from valuation_result v,jsonb_array_elements(v.value->'costProducts') p
+  where p->>'productId'=pg_temp.p(10)::text),'1.25','fractional quantity serializes without floating-point conversion');
+select is((select p->>'unitMaxDecimals' from valuation_result v,jsonb_array_elements(v.value->'costProducts') p
+  where p->>'productId'=pg_temp.p(10)::text),'3','product-specific quantity precision is returned with the product');
+select is((select p->>'retailValueCents' from valuation_result v,jsonb_array_elements(v.value->'retailProducts') p
+  where p->>'productId'=pg_temp.p(10)::text),'2','retail 2.5-cent tie rounds to the even cent');
+select is((select p->>'retailValueCents' from valuation_result v,jsonb_array_elements(v.value->'retailProducts') p
+  where p->>'productId'=pg_temp.p(11)::text),'8','retail 7.5-cent tie rounds to the next even cent');
+reset role;
+select is(private.cost_round_half_even(2500000,1000000),2::numeric,
+  'cost 2.5-cent tie rounds to the even cent');
+select is(private.cost_round_half_even(3500000,1000000),4::numeric,
+  'cost 3.5-cent tie rounds to the next even cent');
+set local role authenticated;
+select pg_temp.act('b1b10000-0000-4000-8000-000000000001');
+select is((select value->>'retailValuationState' from valuation_result),'PARTIAL',
+  'retail coverage is partial for mutually exclusive not-for-sale and missing-price exclusions');
+select is((select value->'retailExclusions'->>'totalExcludedProducts' from valuation_result)::integer,2,
+  'overall retail exclusions count each product once');
+select is((select value->'retailExclusions'->>'notForSaleProducts' from valuation_result)::integer,1,
+  'not-for-sale products have their own retail exclusion count');
+select is((select value->'retailExclusions'->>'missingPriceProducts' from valuation_result)::integer,1,
+  'missing current prices have their own retail exclusion count');
+select ok((select (value->'retailExclusions'->>'totalExcludedProducts')::integer=
+  (value->'retailExclusions'->>'negativeStockProducts')::integer+
+  (value->'retailExclusions'->>'inactiveProducts')::integer+
+  (value->'retailExclusions'->>'notForSaleProducts')::integer+
+  (value->'retailExclusions'->>'unsupportedPricingProducts')::integer+
+  (value->'retailExclusions'->>'missingPriceProducts')::integer
+  and (select count(*) from jsonb_array_elements(value->'retailProducts') p where p->>'retailExclusionReason' is not null)=2
+  from valuation_result),'per-reason exclusion counts match product-row exclusion reasons');
+select is((select (value->>'asOf')::timestamptz from valuation_result),(select started from valuation_result),
+  'all report facts share the RPC statement timestamp and snapshot');
+select is((select value->'integrity'->>'unpostedMovements' from valuation_result)::integer,0,
+  'reader reconciles the activated shop movement stream in one statement snapshot');
+select 'SPRINT1D_SQL_RESULT:'||value::text from valuation_result;
+reset role;
+
+
+-- A stocked inactive item is excluded from retail value and makes that independent
+-- valuation PARTIAL. This test-only catalogue mutation is rolled back below.
+set local session_replication_role=replica;
+update public.products set is_active=false where id=pg_temp.p(1);
+set local session_replication_role=origin;
+set local role authenticated;
+select pg_temp.act('b1b10000-0000-4000-8000-000000000001');
+create temporary table excluded_valuation as select public.owner_inventory_valuation_v1('b1b00000-0000-4000-8000-000000000001') value;
+select is((select value->>'retailValuationState' from excluded_valuation),'PARTIAL',
+  'inactive stocked products make retail completeness PARTIAL');
+select is((select value->'retailExclusions'->>'inactiveProducts' from excluded_valuation)::integer,1,
+  'reader reports the inactive stocked product exclusion count');
+select is((select p->>'retailExclusionReason' from excluded_valuation v,jsonb_array_elements(v.value->'retailProducts') p
+  where p->>'productId'=pg_temp.p(1)::text),'INACTIVE','product-level retail exclusion explains the omitted item');
+reset role;
+set local session_replication_role=replica;
+update public.products set is_active=true where id=pg_temp.p(1);
+set local session_replication_role=origin;
+
+-- A negative physical position is a retail exclusion, while unrelated eligible retail stock
+-- remains reportable. Increase an existing sale movement in its allowed negative direction.
+create temporary table stock_before_negative on commit drop as
+select pg_temp.stock(1) stock_milli,
+  (select id from public.inventory_movements where shop_id='b1b00000-0000-4000-8000-000000000001'
+    and movement_type='sale' and product_id=pg_temp.p(1) order by id limit 1) movement_id;
+set local session_replication_role=replica;
+update public.inventory_movements set quantity_delta=quantity_delta-(select stock_milli/1000+1 from stock_before_negative)
+where id=(select movement_id from stock_before_negative);
+set local session_replication_role=origin;
+set local role authenticated;
+select pg_temp.act('b1b10000-0000-4000-8000-000000000001');
+create temporary table negative_valuation as select public.owner_inventory_valuation_v1('b1b00000-0000-4000-8000-000000000001') value;
+reset role;
+select is((select value->>'retailValuationState' from negative_valuation),'PARTIAL',
+  'negative stock is excluded without presenting the remaining retail value as complete');
+select is((select value->'retailExclusions'->>'negativeStockProducts' from negative_valuation)::integer,1,
+  'negative-stock product is counted once in retail exclusions');
+select is((select p->>'retailExclusionReason' from negative_valuation v,jsonb_array_elements(v.value->'retailProducts') p
+  where p->>'productId'=pg_temp.p(1)::text),'NEGATIVE_STOCK','negative-stock product row explains its retail exclusion');
+select is((select value->>'retailValueCents' from negative_valuation)::numeric,
+  (select private.cost_round_half_even(sum(pos.stock_milli*pp.price_cents),1000)::text
+   from private.cost_report_positions('b1b00000-0000-4000-8000-000000000001') pos
+   join public.products pr on pr.id=pos.product_id join public.product_prices pp on pp.product_id=pr.id
+   where pos.stock_milli>0 and pr.is_active and pr.pricing_mode='fixed' and pp.superseded_at is null)::numeric,
+  'negative stock does not invalidate the exact retail value of unrelated eligible products');
+select ok((select (value->'retailExclusions'->>'totalExcludedProducts')::integer=
+  (value->'retailExclusions'->>'negativeStockProducts')::integer+
+  (value->'retailExclusions'->>'inactiveProducts')::integer+
+  (value->'retailExclusions'->>'notForSaleProducts')::integer+
+  (value->'retailExclusions'->>'unsupportedPricingProducts')::integer+
+  (value->'retailExclusions'->>'missingPriceProducts')::integer and
+  (select count(*) from jsonb_array_elements(value->'retailProducts') p where p->>'retailExclusionReason' is not null)=3
+  from negative_valuation),'negative, not-for-sale and missing-price counts match distinct product-row reasons');
+reset role;
+set local session_replication_role=replica;
+update public.inventory_movements set quantity_delta=quantity_delta+(select stock_milli/1000+1 from stock_before_negative)
+where id=(select movement_id from stock_before_negative);
+set local session_replication_role=origin;
 
 -- Atomicity: a rolled-back writer leaves neither movement nor cost rows.
 savepoint atomic;
@@ -693,6 +898,34 @@ select throws_ok($$delete from private.sale_cost_snapshot_sources$$,'23514',null
 select throws_ok($$update private.inventory_costing_opening_declarations set value_subminor=0$$,'23514',null,'opening declarations are immutable');
 select throws_ok($$delete from private.inventory_costing_activation_provenance$$,'23514',null,'activation provenance is immutable');
 select throws_ok($$truncate private.inventory_cost_rounding_residuals$$,'23514',null,'residuals cannot be truncated');
+
+-- A valid physical ledger edit that bypasses normal writer protections proves the reader fails closed.
+set local session_replication_role = replica;
+update public.inventory_movements set quantity_delta=quantity_delta+1
+where id=(select id from public.inventory_movements where shop_id='b1b00000-0000-4000-8000-000000000001'
+  and movement_type='opening_balance' and product_id=pg_temp.p(1) limit 1);
+set local session_replication_role = origin;
+set local role authenticated;
+select pg_temp.act('b1b10000-0000-4000-8000-000000000001');
+create temporary table corrupt_valuation as select public.owner_inventory_valuation_v1('b1b00000-0000-4000-8000-000000000001') value;
+select is((select value->>'costValuationState' from corrupt_valuation),'INTEGRITY_ERROR',
+  'a product-level quantity reconciliation failure suppresses the shop cost total');
+select is((select value->>'knownCostValueCents' from corrupt_valuation),null,
+  'cost integrity failure never returns a partial or falsely complete total');
+select ok((select value->>'retailValuationState' in ('COMPLETE','PARTIAL') from corrupt_valuation),
+  'valid retail source remains available when independent cost integrity fails');
+select ok((select exists(select 1 from jsonb_array_elements(value->'costProducts') p
+  where p->>'productId'=pg_temp.p(1)::text and p->>'integrityState'='INTEGRITY_ERROR') from corrupt_valuation),
+  'the affected product is identified with safe integrity metadata');
+select ok((select exists(select 1 from jsonb_array_elements(value->'costProducts') p
+  where p->>'productId'=pg_temp.p(1)::text and p->>'costCoverage'='INTEGRITY_ERROR'
+    and p->'knownCostCents'='null'::jsonb and p->'averageKnownCostCents'='null'::jsonb) from corrupt_valuation),
+  'affected product coverage and invalid product cost values are suppressed on integrity failure');
+select is((select value->'costCoverage'->>'completeProducts' from corrupt_valuation)::integer+
+  (select value->'costCoverage'->>'partialProducts' from corrupt_valuation)::integer+
+  (select value->'costCoverage'->>'unknownProducts' from corrupt_valuation)::integer,0,
+  'shop coverage counts do not claim COMPLETE, PARTIAL or UNKNOWN during integrity failure');
+reset role;
 
 select * from finish();
 rollback;
