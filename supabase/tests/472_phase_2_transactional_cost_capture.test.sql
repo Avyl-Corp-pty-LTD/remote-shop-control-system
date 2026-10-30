@@ -111,6 +111,17 @@ begin
   if started->>'kind'<>'execute' then raise exception 'activation operation was not claimed: %',started; end if;
   return pg_temp.op(n);
 end $$;
+create function pg_temp.checkpoint_attest(n integer default 900) returns jsonb language sql as $$
+  select public.inventory_costing_checkpoint_attest(pg_temp.env(n,'inventory.costing.checkpoint_attest',1,
+    jsonb_build_object('knownDeviceCount',1,'evidence','Disposable regression fixture: Owner reviewed the known devices and unresolved offline work.')))
+$$;
+create function pg_temp.save_declaration(n integer,product integer,qty integer,basis text,value_minor text default null)
+returns jsonb language sql as $$
+  select public.inventory_costing_declaration_save_v1(pg_temp.env(n,'inventory.costing.declaration_save',1,
+    jsonb_build_object('productId',pg_temp.p(product)::text,'expectedQuantityThousandths',(qty*1000)::text,
+      'basis',basis,'evidence','B1B test declaration','expectedRevisionId',null)
+      || case when basis='known' then jsonb_build_object('valueMinor',value_minor) else '{}'::jsonb end))
+$$;
 create function pg_temp.activate(n integer,declarations jsonb) returns uuid language sql as $$
   select private.cost_activate_shop('b1b00000-0000-4000-8000-000000000001',pg_temp.activation_op(n,declarations),'luna.wac.bounded.v1',declarations) $$;
 
@@ -154,6 +165,13 @@ select is((select array_agg(p.proname::text order by p.proname) from pg_proc p j
 -- ---------------------------------------------------------------------------------------------
 set local role authenticated;
 select pg_temp.act('b1b10000-0000-4000-8000-000000000001');
+-- Sprint 1C requires an Owner checkpoint from a fresh session after a completed session.
+-- Create that history using the authenticated session lifecycle rather than manufacturing rows.
+select lives_ok($$select public.open_shop_session('b1b20000-0000-4000-8000-000000000002','b1b00000-0000-4000-8000-000000000001')$$,
+  'Owner opens a historical session for the activation checkpoint');
+select lives_ok($$select public.activate_shop_session('b1b20000-0000-4000-8000-000000000002')$$,'historical session is active');
+select lives_ok($$select public.begin_shop_closing('b1b20000-0000-4000-8000-000000000002')$$,'historical session enters closing');
+select lives_ok($$select public.close_shop_session('b1b20000-0000-4000-8000-000000000002')$$,'historical session is closed through the lifecycle');
 select lives_ok($$select public.open_shop_session('b1b20000-0000-4000-8000-000000000001','b1b00000-0000-4000-8000-000000000001')$$,'owner opens the session');
 select lives_ok($$select public.activate_shop_session('b1b20000-0000-4000-8000-000000000001')$$,'session is active');
 select lives_ok($$select public.create_product(pg_temp.p(n),'b1b00000-0000-4000-8000-000000000001','Cost product '||n,'physical','each','fixed',pg_temp.u('b1b50000',n),1000)
@@ -174,12 +192,50 @@ select is((select count(*)::integer from private.inventory_cost_entries where sh
 -- ---------------------------------------------------------------------------------------------
 -- 3. Activation preflight, refusal and the auditable opening declaration.
 -- ---------------------------------------------------------------------------------------------
+set local role authenticated;
+select pg_temp.act('b1b10000-0000-4000-8000-000000000001');
+select is(pg_temp.checkpoint_attest()->>'code','checkpoint_attested',
+  'Owner records the operational checkpoint through the claimed operation wrapper');
+select is(pg_temp.checkpoint_attest(9900)->>'code','checkpoint_attested',
+  'Owner appends a refreshed checkpoint in the same active session');
+reset role;
+select is((select count(*)::integer from private.inventory_costing_checkpoint_attestations
+  where shop_id='b1b00000-0000-4000-8000-000000000001' and shop_session_id='b1b20000-0000-4000-8000-000000000001'),2,
+  'same-session checkpoint refresh keeps both immutable operation-linked attestations');
 select ok(exists(select 1 from private.cost_activation_preflight('b1b00000-0000-4000-8000-000000000001','luna.wac.bounded.v1','[]') where code='RELEASE_NOT_APPROVED'),
   'activation is refused until a release approval exists');
 select throws_ok($$select pg_temp.activate(901,'[]')$$,
   'CA001',null,'activation without release approval raises CA001');
 insert into private.inventory_costing_release_approvals(calculation_contract_version,approval_reference,approved_by)
   values ('luna.wac.bounded.v1','TEST-ONLY rolled back','pgTAP 472');
+insert into private.inventory_costing_shop_release_authorizations
+  (shop_id,contract_version,approval_reference,authorized_by,authorized_at,expires_at)
+values ('b1b00000-0000-4000-8000-000000000001','luna.wac.bounded.v1','TEST-ONLY expired authorization','pgTAP 472',
+  clock_timestamp()-interval '2 days',clock_timestamp()-interval '1 day');
+select throws_ok($$select pg_temp.activate(9030,'[]')$$,'CA001',null,
+  'expired shop-specific release authority cannot activate costing');
+select is((select count(*)::integer from private.inventory_costing_shop_release_consumptions),0,
+  'expired authority is not consumed');
+insert into private.inventory_costing_shop_release_authorizations
+  (shop_id,contract_version,approval_reference,authorized_by,authorized_at,expires_at)
+values ('b1b00000-0000-4000-8000-000000000001','luna.wac.bounded.v1','TEST-ONLY future authorization','pgTAP 472',
+  clock_timestamp()+interval '1 day',clock_timestamp()+interval '7 days');
+set local role authenticated;
+select pg_temp.act('b1b10000-0000-4000-8000-000000000001');
+select is(public.inventory_costing_activate(pg_temp.env(8998,'inventory.costing.activate',1,
+  jsonb_build_object('calculationContractVersion','luna.wac.bounded.v1','declarations','[]'::jsonb)))->>'code',
+  'shop_authorization_missing_expired_or_consumed','future-dated direct release fixture cannot authorize activation');
+reset role;
+select is((select count(*)::integer from private.inventory_costing_shop_release_consumptions),0,
+  'future-dated approval remains unused after authoritative refusal');
+select throws_ok($$select private.issue_inventory_costing_shop_authorization('b1b00000-0000-4000-8000-000000000001',
+  'luna.wac.bounded.v1','TEST-ONLY future timestamp','pgTAP 472',clock_timestamp()+interval '1 day',null)$$,
+  'CA001',null,'issuer rejects caller supplied future issuance time');
+select throws_ok($$select private.issue_inventory_costing_shop_authorization('b1b00000-0000-4000-8000-000000000001',
+  'luna.wac.bounded.v1','TEST-ONLY backdated timestamp','pgTAP 472',clock_timestamp()-interval '1 hour',null)$$,
+  'CA001',null,'issuer rejects materially backdated issuance time');
+select private.issue_inventory_costing_shop_authorization('b1b00000-0000-4000-8000-000000000001','luna.wac.bounded.v1',
+  'TEST-ONLY valid authorization','pgTAP 472');
 create temporary table pf(code text,product_id uuid,detail text) on commit drop;
 insert into pf select * from private.cost_activation_preflight('b1b00000-0000-4000-8000-000000000001','luna.wac.bounded.v1',
   jsonb_build_array(pg_temp.declare_p(1,8,'known','9000'),pg_temp.declare_p(2,5,'unknown'),pg_temp.declare_p(2,5,'unknown'),
@@ -209,9 +265,25 @@ select throws_ok($$select private.cost_activate_shop('b1b00000-0000-4000-8000-00
   '42501',null,'activation arguments must equal the Owner-attested operation payload');
 select throws_ok($$select private.cost_activate_shop('b1b00000-0000-4000-8000-000000000002',pg_temp.activation_op(906,'[]'),'luna.wac.bounded.v1','[]')$$,
   '42501',null,'an activation operation of one shop cannot activate another shop');
-select throws_ok($$select pg_temp.activate(904,
-  jsonb_build_array(pg_temp.declare_p(1,9,'known','9000'),pg_temp.declare_p(2,5,'unknown'),pg_temp.declare_p(3,5,'known','5000'),pg_temp.declare_p(5,2,'known','2000')))$$,
-  'CA001',null,'activation is refused while P4 has negative history');
+set local role authenticated;
+select pg_temp.act('b1b10000-0000-4000-8000-000000000001');
+create temporary table negative_activation_result(result jsonb) on commit drop;
+insert into negative_activation_result select public.inventory_costing_activate(pg_temp.env(904,'inventory.costing.activate',1,
+  jsonb_build_object('calculationContractVersion','luna.wac.bounded.v1','declarations',jsonb_build_array(
+    pg_temp.declare_p(1,9,'known','9000'),pg_temp.declare_p(2,5,'unknown'),pg_temp.declare_p(3,5,'known','5000'),pg_temp.declare_p(5,2,'known','2000')))));
+select is((select result->>'state' from negative_activation_result),'rejected',
+  'public activation wrapper commits a terminal stock preflight refusal');
+select is((select result->>'code' from negative_activation_result),'negative_stock_blocker',
+  'activation result uses the structured negative-stock refusal code');
+select ok((select result->'metadata'->'entity_refs' @> jsonb_build_array(jsonb_build_object('type','product','id',pg_temp.p(4)::text))
+  from negative_activation_result),'activation refusal returns the affected product reference only');
+select is((public.inventory_costing_activate(pg_temp.env(904,'inventory.costing.activate',1,
+  jsonb_build_object('calculationContractVersion','luna.wac.bounded.v1','declarations',jsonb_build_array(
+    pg_temp.declare_p(1,9,'known','9000'),pg_temp.declare_p(2,5,'unknown'),pg_temp.declare_p(3,5,'known','5000'),pg_temp.declare_p(5,2,'known','2000')))))->>'replayed')::boolean,true,
+  'the activation refusal replays idempotently with the same operation identity');
+select is((select count(*)::integer from private.inventory_costing_activations where shop_id='b1b00000-0000-4000-8000-000000000001'),0,
+  'preflight refusal creates no partial activation');
+reset role;
 set local role authenticated;
 select pg_temp.act('b1b10000-0000-4000-8000-000000000001');
 select is(pg_temp.emergency(5,4,1,'700')->>'code','emergency_purchase_recorded','pre-activation emergency receipt brings P4 back to zero');
@@ -222,9 +294,26 @@ select throws_ok($$select * from private.cost_activation_preflight('b1b00000-000
 select throws_ok($$insert into private.inventory_costing_release_approvals(calculation_contract_version,approval_reference,approved_by) values ('x','y','z')$$,
   '42501',null,'authenticated cannot approve a release');
 reset role;
-select isnt(pg_temp.activate(905,
-  jsonb_build_array(pg_temp.declare_p(1,9,'known','9000'),pg_temp.declare_p(2,5,'unknown'),pg_temp.declare_p(3,5,'known','5000'),pg_temp.declare_p(5,2,'known','2000'))),
-  null,'activation succeeds with an approved release and a complete opening declaration');
+select is(pg_temp.save_declaration(9201,1,9,'known','9000')->>'code','declaration_saved',
+  'Owner records the current P1 cost declaration through the operation kernel');
+select is(pg_temp.save_declaration(9202,2,5,'unknown')->>'code','declaration_saved',
+  'Owner records P2 as unknown through the operation kernel');
+select is(pg_temp.save_declaration(9203,3,5,'known','5000')->>'code','declaration_saved',
+  'Owner records the current P3 cost declaration through the operation kernel');
+select is(pg_temp.save_declaration(9205,5,2,'known','2000')->>'code','declaration_saved',
+  'Owner records the current P5 cost declaration through the operation kernel');
+select is(pg_temp.save_declaration(9206,1,9,'known','9000')->>'code','declaration_revision_conflict',
+  'a stale expected revision is rejected by optimistic concurrency');
+select throws_ok($$update private.inventory_costing_declaration_revisions set evidence='tampered'
+  where shop_id='b1b00000-0000-4000-8000-000000000001' and product_id=pg_temp.p(1)$$,
+  '23514',null,'draft declaration revisions are immutable');
+set local role authenticated;
+select pg_temp.act('b1b10000-0000-4000-8000-000000000001');
+select is(public.inventory_costing_activate(pg_temp.env(905,'inventory.costing.activate',1,
+  jsonb_build_object('calculationContractVersion','luna.wac.bounded.v1','declarations',jsonb_build_array(
+    pg_temp.declare_p(1,9,'known','9000'),pg_temp.declare_p(2,5,'unknown'),pg_temp.declare_p(3,5,'known','5000'),pg_temp.declare_p(5,2,'known','2000')))))->>'code','costing_activated',
+  'authenticated public activation wrapper succeeds with approved release and complete declarations');
+reset role;
 select is((select row(a.activated_by,a.operation_id,a.calculation_contract_version)::text from private.inventory_costing_activations a
   where a.shop_id='b1b00000-0000-4000-8000-000000000001'),row('b1b10000-0000-4000-8000-000000000001'::uuid,pg_temp.op(905),'luna.wac.bounded.v1')::text,
   'activation carries Owner, operation and contract provenance');
@@ -242,6 +331,21 @@ select is((select row(o.state,o.result_code,o.result_metadata->'entity_refs'->0-
   from public.operations o join private.inventory_costing_activations a on a.shop_id=o.shop_id and a.operation_id=o.operation_id
   where o.shop_id='b1b00000-0000-4000-8000-000000000001' and o.operation_id=pg_temp.op(905)),'(accepted,costing_activated,t)',
   'the activation operation is accepted with a reference to its activation');
+set local role authenticated;
+select pg_temp.act('b1b10000-0000-4000-8000-000000000001');
+select is(public.inventory_costing_activate(pg_temp.env(9301,'inventory.costing.activate',1,jsonb_build_object(
+  'calculationContractVersion','luna.wac.bounded.v1','declarations',jsonb_build_array(
+    pg_temp.declare_p(1,9,'known','9000'),pg_temp.declare_p(2,5,'unknown'),pg_temp.declare_p(3,5,'known','5000'),
+    pg_temp.declare_p(5,2,'known','2000')))))->>'code','shop_authorization_missing_expired_or_consumed',
+  'a second authenticated activation attempt gets a structured one-time-authority refusal');
+select is((public.inventory_costing_status_v1('b1b00000-0000-4000-8000-000000000001')->>'lastRefusalCode'),
+  'shop_authorization_missing_expired_or_consumed','Owner status retains the exact latest activation refusal reason');
+reset role;
+select is((select row(o.state,o.result_code)::text from public.operations o where o.shop_id='b1b00000-0000-4000-8000-000000000001'
+  and o.operation_id=pg_temp.op(9301)),'(rejected,shop_authorization_missing_expired_or_consumed)',
+  'the refused activation attempt is preserved in immutable operation evidence');
+select is((select count(*)::integer from private.inventory_costing_shop_release_consumptions
+  where shop_id='b1b00000-0000-4000-8000-000000000001'),1,'the authorization is consumed once despite the second attempt');
 select throws_ok($$select private.cost_activate_shop('b1b00000-0000-4000-8000-000000000001',pg_temp.op(905),'luna.wac.bounded.v1','[]')$$,
   '42501',null,'a consumed activation operation cannot authorise again');
 select is((select string_agg(row(d.product_id=pg_temp.p(1),d.quantity_milli,d.cost_state,d.value_subminor)::text,';' order by d.product_id)
@@ -305,11 +409,16 @@ select is((select row(e.cost_state,e.costed_quantity_numerator,e.uncosted_quanti
   where e.entry_purpose='sale_snapshot' and e.sale_line_id=pg_temp.u('b1bb0000',16)),'(PARTIAL,1500,1500,1500000000)','PARTIAL snapshot keeps both buckets');
 set local role authenticated;
 select pg_temp.act('b1b10000-0000-4000-8000-000000000001');
-select throws_ok($$select pg_temp.sale(17,2,100)$$,'CS001',null,'a sale beyond the authoritative stock is rejected (no invented cost)');
+select is(pg_temp.sale(17,2,100)->>'code','insufficient_stock',
+  'a sale beyond authoritative stock returns a terminal structured rejection');
 reset role;
-select is((select count(*)::integer from public.operations where shop_id='b1b00000-0000-4000-8000-000000000001' and operation_id=pg_temp.op(17))
-  +(select count(*)::integer from public.sales where shop_id='b1b00000-0000-4000-8000-000000000001' and id=pg_temp.u('b1b90000',17)),0,
-  'the rejected sale leaves no operation, sale, movement or cost row');
+select is((select row(o.state,o.result_code)::text from public.operations o where o.shop_id='b1b00000-0000-4000-8000-000000000001'
+  and o.operation_id=pg_temp.op(17)),'(rejected,insufficient_stock)',
+  'the rejected sale remains visible in the operation attempt history');
+select is((select count(*)::integer from public.sales where shop_id='b1b00000-0000-4000-8000-000000000001' and id=pg_temp.u('b1b90000',17))
+  +(select count(*)::integer from public.inventory_movements where shop_id='b1b00000-0000-4000-8000-000000000001' and operation_id=pg_temp.op(17))
+  +(select count(*)::integer from private.inventory_cost_entries where shop_id='b1b00000-0000-4000-8000-000000000001' and operation_id=pg_temp.op(17)),0,
+  'the terminal rejection leaves no sale, movement or cost row');
 
 -- ---------------------------------------------------------------------------------------------
 -- 6. Idempotent replay and one entry per movement.
@@ -336,10 +445,25 @@ select is(public.inventory_write_off(pg_temp.env(18,'inventory.write_off',1,json
 select is(public.inventory_opening_balance(pg_temp.env(19,'inventory.opening_balance',1,jsonb_build_object('openingId',pg_temp.u('b1b70000',19),
   'lines',jsonb_build_array(jsonb_build_object('lineId',pg_temp.u('b1b80000',19),'productId',pg_temp.p(9),'quantityThousandths','2000')))))->>'code',
   'opening_recorded','post-activation opening of P9');
+select is(public.purchase_record(pg_temp.env(100,'purchase.record',1,jsonb_build_object('purchaseId',pg_temp.u('b1be0000',100),
+  'supplierId','b1b60000-0000-4000-8000-000000000001','purchaseDate','2026-10-30','lines',jsonb_build_array(
+    jsonb_build_object('lineId',pg_temp.u('b1bf0000',100),'productId',pg_temp.p(9),'quantityThousandths','1000','lineCostCents',null)))))->>'code',
+  'purchase_recorded','ordinary Owner purchase accepts an explicitly unknown line cost');
+select is(public.purchase_receive(pg_temp.env(101,'purchase.receive',1,jsonb_build_object('receiptId',pg_temp.u('b1c00000',100),
+  'purchaseId',pg_temp.u('b1be0000',100),'lines',jsonb_build_array(
+    jsonb_build_object('receiptLineId',pg_temp.u('b1c10000',100),'purchaseLineId',pg_temp.u('b1bf0000',100),'quantityThousandths','1000')))))->>'code',
+  'receipt_recorded','ordinary purchase with unknown cost can be received');
+select is(public.purchase_record(pg_temp.env(102,'purchase.record',1,jsonb_build_object('purchaseId',pg_temp.u('b1be0000',102),
+  'supplierId','b1b60000-0000-4000-8000-000000000001','purchaseDate','2026-10-30','lines',jsonb_build_array(
+    jsonb_build_object('lineId',pg_temp.u('b1bf0000',102),'productId',pg_temp.p(9),'quantityThousandths','1000','lineCostCents','0')))))->>'code',
+  'invalid_payload','ordinary purchases cannot submit a known-zero line cost');
 reset role;
 select is(pg_temp.entry(18,1),'(KNOWN,-2000,-2000,0,-1931034483)','write-off is costed from the pool');
 select is((select m.movement_type from public.inventory_movements m where m.id=pg_temp.mv(18,1)),'write_off','write-off loss stays classified apart from sale COGS');
 select is(pg_temp.entry(19,9),'(UNKNOWN,2000,0,2000,)','an opening without an authoritative cost input is unknown');
+select is(pg_temp.entry(101,9),'(UNKNOWN,1000,0,1000,)','a received unknown-cost purchase remains unknown in stock costing');
+select is((select line_cost_cents from public.purchase_line_cost_view where shop_id='b1b00000-0000-4000-8000-000000000001'
+  and purchase_line_id=pg_temp.u('b1bf0000',100)),null,'unknown purchase cost remains absent from the historical cost reference');
 
 -- ---------------------------------------------------------------------------------------------
 -- 8. Refunds: sellable returns restore the frozen snapshot cost; non-sellable returns restore nothing.

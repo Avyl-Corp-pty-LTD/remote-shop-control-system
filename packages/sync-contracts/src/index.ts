@@ -453,7 +453,7 @@ const purchaseRecordLineV1 = z
     lineId: inventoryId,
     productId: inventoryId,
     quantityThousandths: positiveQuantity,
-    lineCostCents: lineCost,
+    lineCostCents: lineCost.nullable(),
   })
   .strict();
 export const purchaseRecordPayloadV1Schema = z
@@ -788,6 +788,9 @@ export const OPERATION_TYPE_REGISTRY = createOperationTypeRegistry({
   'purchase.record': { minPayloadVersion: 1, maxPayloadVersion: 1 },
   'purchase.receive': { minPayloadVersion: 1, maxPayloadVersion: 1 },
   'purchase.record_emergency': { minPayloadVersion: 1, maxPayloadVersion: 2 },
+  'inventory.costing.checkpoint_attest': { minPayloadVersion: 1, maxPayloadVersion: 1 },
+  'inventory.costing.declaration_save': { minPayloadVersion: 1, maxPayloadVersion: 1 },
+  'inventory.costing.activate': { minPayloadVersion: 1, maxPayloadVersion: 1 },
   'inventory.convert': { minPayloadVersion: 1, maxPayloadVersion: 1 },
   'inventory.write_off': { minPayloadVersion: 1, maxPayloadVersion: 1 },
   'inventory.opening_balance': { minPayloadVersion: 1, maxPayloadVersion: 1 },

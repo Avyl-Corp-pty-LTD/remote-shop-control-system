@@ -606,6 +606,13 @@ with baseline(signature) as (values
 ]::oid[])), phase2_s1(oid) as (select unnest(array[
  'private.validate_inventory_cost_entry_provenance()'::regprocedure,
  'private.cost_capture_commit_check()'::regprocedure
+]::oid[])), phase2_s1c(oid) as (select unnest(array[
+ 'public.inventory_costing_declaration_save_v1(jsonb)'::regprocedure,
+ 'public.inventory_costing_declarations_v1(uuid)'::regprocedure,
+ 'public.inventory_costing_checkpoint_attest(jsonb)'::regprocedure,
+ 'public.inventory_costing_status_v1(uuid)'::regprocedure,
+ 'public.inventory_costing_activate(jsonb)'::regprocedure,
+ 'private.issue_inventory_costing_shop_authorization(uuid,text,text,text,timestamp with time zone,timestamp with time zone)'::regprocedure
 ]::oid[])), expected(signature) as (
  select signature from baseline
  union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
@@ -646,6 +653,8 @@ with baseline(signature) as (values
  from sprint14 s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
  union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
  from phase2_s1 s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
+ union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
+ from phase2_s1c s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
 ), actual(signature) as (
  select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
  from pg_proc p join pg_namespace n on n.oid=p.pronamespace
@@ -779,6 +788,12 @@ with expected(oid,authenticated_exec) as (select x.oid,
  ,'public.owner_cash_summary_sprint12(uuid)'::regprocedure
  ,'private.validate_inventory_cost_entry_provenance()'::regprocedure
  ,'private.cost_capture_commit_check()'::regprocedure
+ ,'public.inventory_costing_declaration_save_v1(jsonb)'::regprocedure
+ ,'public.inventory_costing_declarations_v1(uuid)'::regprocedure
+ ,'public.inventory_costing_checkpoint_attest(jsonb)'::regprocedure
+ ,'public.inventory_costing_status_v1(uuid)'::regprocedure
+ ,'public.inventory_costing_activate(jsonb)'::regprocedure
+ ,'private.issue_inventory_costing_shop_authorization(uuid,text,text,text,timestamp with time zone,timestamp with time zone)'::regprocedure
  ]::oid[]) x(oid) join pg_proc p on p.oid=x.oid join pg_namespace n on n.oid=p.pronamespace)
 select ok(not exists(select 1 from expected e join pg_proc p on p.oid=e.oid
  where not p.prosecdef or not (p.proconfig @> array['search_path=""'])

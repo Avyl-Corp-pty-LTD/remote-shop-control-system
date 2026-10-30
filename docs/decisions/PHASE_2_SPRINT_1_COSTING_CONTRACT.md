@@ -125,25 +125,33 @@ Damaged, expired, or lost stock reduces the exact position. A fully costed quant
 
 ## O. Concurrency requirements and inspected locks
 
+Sprint 1C activation's actual lock order is: the claimed operation's active shop-session row `FOR UPDATE`; all shop product rows `FOR UPDATE` in ascending product UUID; then the per-shop costing advisory transaction lock; then the selected unused release-authorization row `FOR UPDATE`. The session lock prevents a concurrent close/transition, product locks serialize stock writers, and the advisory lock serializes activation with cost-gated writers. Activation reads preflight after acquiring the stock locks. It does not acquire purchase-line or reconciliation rows. The Sprint 1C real-writer checks covered activation against sale, receipt, declaration revision, and another activation without observing a deadlock. This records the implementation and focused evidence; it is not a proof that every unrelated command is cycle-free.
+
+The lock descriptions that follow are the historical Sprint 1 starting-point audit. Sprint 1B strengthened the sale, write-off and correction stock writers to exclusive sorted product locks. They must not be used as the current operational lock model; the Sprint 1C order above plus current writer definitions are authoritative.
+
 The inventory ledger sequence is a global PostgreSQL sequence assigned by a `BEFORE INSERT` trigger. It is unique but non-transactional, can contain gaps, and is not itself a product-position lock or commit-order guarantee. Existing database behavior is READ COMMITTED; after a lock wait, a subsequent statement obtains a fresh snapshot, as the opening-balance writer's comment explains.
 
-- `sale.create`: shop session `FOR SHARE`; each product `FOR SHARE`, sorted by product UUID. Concurrent sales can both hold compatible product share locks.
+- `sale.create` (historical pre-1B): shop session `FOR SHARE`; each product `FOR SHARE`, sorted by product UUID.
 - `purchase.receive`: purchase-line rows `FOR UPDATE` in sorted order, then product rows `FOR UPDATE` sorted. Receipt and sale product locks conflict; after waiting the cost read must be a separate statement.
 - `purchase.record_emergency`: emergency-v2 locks products `FOR UPDATE`; shop session `FOR UPDATE` only for till-cash payment, otherwise `FOR SHARE`.
 - `inventory.opening_balance`: product rows `FOR UPDATE` sorted; opening-existence check is a later statement after the lock.
 - `inventory.convert`: all input/output product rows `FOR UPDATE` sorted (the 11.4 lock proof records the strengthened mode).
-- `inventory.write_off`: product rows `FOR SHARE`, so it conflicts with `FOR UPDATE` receipt/opening/conversion but not with a simultaneous sale.
+- `inventory.write_off` (historical pre-1B): product rows `FOR SHARE`.
 - `stock.reconciliation_decide`: session `FOR UPDATE`, then product rows `FOR UPDATE` sorted.
 - `sale.correct`: deterministic current-session lock (`FOR UPDATE` on active session; `FOR SHARE` for the relevant closed-session path), then sorted product `FOR UPDATE`; count lines and price provenance are subsequently locked.
 - Refund completion/finalization: session, refund authorization/attempt, sale and credit obligation rows are locked; when stock adjustment is needed, product rows are locked `FOR UPDATE` sorted. Refund authorization/payment attempts themselves do not create stock.
 
-The existing sharing `sale.create` and `inventory.write_off` product locks allow two same-product cost readers to overlap. Receipts conflict with both; two sales and sale/write-off do not serialize. A future writer that reads and then writes a single WAC position therefore needs a common exclusive per-product serialization point for every cost-affecting movement (sale, write-off, conversion, correction/restore, receipt, opening, reconciliation). Receipts/openings already use `FOR UPDATE`; sale and write-off would need reviewed strengthening or a dedicated product-cost advisory lock acquired by all writers in one canonical order. Do not add only an entry-table lock: absent-row locking is insufficient. Multi-product commands must acquire product locks sorted by `(shop_id, product_id)` before cost reads. The current design is not safe for operational activation under the current sale/write-off modes.
+Sprint 1B supplied the common exclusive per-product serialization point for cost-affecting movement writers. Sprint 1C activation adds its session/product/advisory/release-authorization sequence above. Do not add only an entry-table lock: absent-row locking is insufficient. Multi-product commands must acquire product locks sorted by `(shop_id, product_id)` before cost reads.
 
 Within the product set, the shared helper's sorted UUID order reduces product-to-product deadlock cycles. Other resources are acquired in command-specific order (for example purchase lines, sessions, refund rows, then products), so this source audit does not establish global deadlock freedom. A later common exclusive-cost-lock protocol must document its position relative to those existing locks and test concurrent receipt/sale, sale/sale, correction/receipt, and refund/receipt cases. Under READ COMMITTED, a cost read in a later SQL statement after waiting for a row lock sees a fresh statement snapshot; a value read before the serialization point or in the lock-acquiring statement can be stale. Batch 1 changes no lock behavior and executes no database concurrency tests.
 
 ## P. Worker privacy
 
 Both tables live in `private`, have forced RLS, and grant only `SELECT` to `authenticated`. Owner read policies require an active Owner membership for that row's shop. No write grants exist for `anon`, `authenticated`, `service_role`, or `PUBLIC`; no service-role policy or SECURITY DEFINER reader is added. The schema is not PostgREST exposed. No existing Worker RPC/sync payload is modified or references these relations. Future Owner RPCs need a separately reviewed SECURITY DEFINER boundary, explicit `search_path=''`, shop authorization, and a fixed output contract.
+
+### Sprint 1C Worker emergency-purchase cost policy
+
+Worker-created emergency purchases record acquisition cost as `UNKNOWN`. Supported Owner purchase flows may record a known acquisition cost when the Owner has verified it. Unknown-cost quantities reduce inventory cost coverage; Sprint 1C has no mechanism to resolve those historical unknown values retroactively. Worker workflows and general Worker readers must not expose acquisition cost, weighted-average cost, inventory value, or profit information. The device count in a checkpoint is an Owner attestation; it is not verified against registered devices and does not prove that every offline device has synchronized.
 
 ## Q. Data completeness
 

@@ -416,6 +416,17 @@ describe('lock hierarchy', () => {
       expect(lockProtocolViolations(writerLockPlan(w, shop, session, [pB, pA])), w).toEqual([]);
   });
 
+  it('models the SQL activation lock sequence and modes exactly', () => {
+    expect(writerLockPlan('costing.activate', shop, session, [pB, pA])).toEqual([
+      { resource: 'operation', id: 'costing.activate:document', mode: 'update' },
+      { resource: 'session', id: session, mode: 'update' },
+      { resource: 'product', id: pA, mode: 'update' },
+      { resource: 'product', id: pB, mode: 'update' },
+      { resource: 'gate', id: shop, mode: 'update' },
+      { resource: 'authorization', id: shop, mode: 'update' },
+    ]);
+  });
+
   it('no pair of writers (or a writer and the activation) can deadlock', () => {
     const plans = writers.flatMap((w, i) => [
       writerLockPlan(w, shop, session, [pA, pB], `d${i}`),

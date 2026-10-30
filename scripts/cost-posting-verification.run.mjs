@@ -8,6 +8,7 @@
 //
 // Usage: node scripts/cost-posting-verification.run.mjs [--keep] [--all-sql] [--suites=130,220,470]
 //   [--baseline] [--provision-only]
+//   [--skip-concurrency] applies and verifies only the selected SQL suites.
 // --suites runs exactly the listed suite numbers instead of 470-473. --baseline provisions the
 // schema WITHOUT the Batch 1B migration and runs HEAD's version of every suite that exists at HEAD
 // (new Batch 1B suites are skipped), so the failure set of a full SQL run can be compared with and
@@ -19,12 +20,14 @@ import { cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'nod
 import { createServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const keep = process.argv.includes('--keep');
 const allSql = process.argv.includes('--all-sql');
 const baseline = process.argv.includes('--baseline');
 const provisionOnly = process.argv.includes('--provision-only');
+const skipConcurrency = process.argv.includes('--skip-concurrency');
 const suites = process.argv
   .find((a) => a.startsWith('--suites='))
   ?.slice('--suites='.length)
@@ -61,6 +64,7 @@ function prepareWorkdir(base) {
     });
   let config = readFileSync(join(repo, 'supabase/config.toml'), 'utf8');
   config = config.replace(/^project_id = ".*"$/mu, `project_id = "${runId}"`);
+  config = config.replace(/^health_timeout = ".*"$/mu, 'health_timeout = "20m"');
   const ports = {
     'port = 54331': base + 1,
     'port = 54332': base + 2,
@@ -180,6 +184,55 @@ try {
   writeFileSync(join(workdir, 'start.log'), `${start.stdout}\n${start.stderr}`);
   assert.equal(start.status, 0, `supabase start failed (see ${workdir}/start.log)`);
 
+  let healthyStreak = 0;
+  const storageContainer = `supabase_storage_${runId}`;
+  for (let attempt = 0; attempt < 540; attempt += 1) {
+    const health = spawnSync(
+      'docker',
+      ['inspect', '--format', '{{.State.Health.Status}}', container, storageContainer],
+      { encoding: 'utf8' },
+    );
+    healthyStreak =
+      health.status === 0 &&
+      health.stdout
+        .trim()
+        .split('\n')
+        .every((state) => state === 'healthy')
+        ? healthyStreak + 1
+        : 0;
+    if (healthyStreak >= 6) break;
+    await sleep(10_000);
+  }
+  assert.ok(
+    healthyStreak >= 6,
+    `disposable postgres/storage services did not become healthy (see ${workdir}/start.log)`,
+  );
+
+  // `supabase start` can return after the stack is healthy while its migration
+  // application is still incomplete. Explicitly drain pending migrations before
+  // verifying the disposable target or running suites.
+  let migrationUp;
+  let migrationLog = '';
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    migrationUp = supabase(['migration', 'up', '--local'], 45 * 60 * 1000);
+    const attemptOutput = `${migrationUp.stdout}\n${migrationUp.stderr}`;
+    migrationLog += `Attempt ${attempt + 1}:\n${attemptOutput}\n`;
+    if (migrationUp.status === 0) break;
+    if (
+      !/LegacyDbConnectError|failed to connect to postgres|container is not ready/u.test(
+        attemptOutput,
+      )
+    )
+      break;
+    await sleep(10_000);
+  }
+  writeFileSync(join(workdir, 'migration-up.log'), migrationLog);
+  assert.equal(
+    migrationUp.status,
+    0,
+    `supabase migration up failed (see ${workdir}/migration-up.log)`,
+  );
+
   const labels = JSON.parse(execFileSync('docker', ['inspect', container], { encoding: 'utf8' }))[0]
     .Config.Labels;
   assert.equal(labels['com.supabase.cli.project'], runId);
@@ -221,8 +274,8 @@ try {
     );
 
   const conc =
-    baseline || provisionOnly
-      ? { status: 0, stdout: 'concurrency skipped in baseline mode', stderr: '' }
+    baseline || provisionOnly || skipConcurrency
+      ? { status: 0, stdout: 'cost-posting concurrency skipped by explicit selection', stderr: '' }
       : spawnSync('node', [join(repo, 'scripts/cost-posting-concurrency.run.mjs')], {
           cwd: repo,
           encoding: 'utf8',

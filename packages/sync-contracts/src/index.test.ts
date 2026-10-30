@@ -608,6 +608,34 @@ describe('Sprint 7 inventory payload contracts', () => {
     });
   });
 
+  it('accepts explicitly unknown ordinary purchase line costs and registers costing operations', () => {
+    expect(
+      purchaseRecordPayloadV1Schema.safeParse({
+        purchaseId: a,
+        supplierId: b,
+        purchaseDate: '2026-10-06',
+        lines: [{ lineId: c, productId: d, quantityThousandths: '10000', lineCostCents: null }],
+      }).success,
+    ).toBe(true);
+    expect(
+      purchaseRecordPayloadV1Schema.safeParse({
+        purchaseId: a,
+        supplierId: b,
+        purchaseDate: '2026-10-06',
+        lines: [{ lineId: c, productId: d, quantityThousandths: '10000', lineCostCents: '0' }],
+      }).success,
+    ).toBe(false);
+    for (const operationType of [
+      'inventory.costing.checkpoint_attest',
+      'inventory.costing.declaration_save',
+      'inventory.costing.activate',
+    ])
+      expect(OPERATION_TYPE_REGISTRY[operationType]).toEqual({
+        minPayloadVersion: 1,
+        maxPayloadVersion: 1,
+      });
+  });
+
   it('registers all Sprint 7 operation payloads at version 1 only', () => {
     for (const operationType of [
       'purchase.record',

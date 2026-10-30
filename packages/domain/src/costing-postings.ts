@@ -568,8 +568,8 @@ export interface LockStep {
 }
 
 /**
- * Global class rank (decision record §4): operation claim → shop row → shop session → command
- * documents → products (ascending, exclusive on first access) → cost gate → cost rows.
+ * Global class rank: operation claim → shop row → shop session → command documents → products
+ * (ascending, exclusive on first access) → exclusive costing gate → release authorization row.
  */
 const CLASS_RANK: Readonly<Record<string, number>> = {
   operation: 0,
@@ -578,6 +578,7 @@ const CLASS_RANK: Readonly<Record<string, number>> = {
   document: 3,
   product: 4,
   gate: 5,
+  authorization: 6,
 };
 
 const strength: Readonly<Record<LockMode, number>> = { key_share: 0, share: 1, update: 2 };
@@ -668,8 +669,9 @@ export function productLockSteps(productIds: readonly string[]): readonly LockSt
 
 /**
  * Audited lock sequences of every cost-affecting writer after the Batch 1B amendments, plus the
- * activation procedure, for given session/product sets. Each ends with the posting's no-op
- * product re-lock and the shared cost gate taken by the capture trigger.
+ * activation procedure, for given session/product sets. Movement writers end with the posting's
+ * no-op product re-lock and shared cost gate. Activation locks the active session, sorted products,
+ * exclusive costing gate, and finally the release authorization row.
  */
 export function writerLockPlan(
   writer:
@@ -734,12 +736,14 @@ export function writerLockPlan(
         ...tail,
       ];
     case 'costing.activate':
-      // The dedicated inventory.costing.activate operation is claimed first, as for every writer.
+      // SQL locks the active session FOR UPDATE, sorted products, the exclusive costing gate, then
+      // the selected shop authorization row FOR UPDATE.
       return [
         op,
-        { resource: 'session', id: sessionId, mode: 'key_share' },
+        { resource: 'session', id: sessionId, mode: 'update' },
         ...products,
         { resource: 'gate', id: shopId, mode: 'update' },
+        { resource: 'authorization', id: shopId, mode: 'update' },
       ];
   }
 }
