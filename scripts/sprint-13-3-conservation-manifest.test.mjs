@@ -32,7 +32,7 @@ select jsonb_build_object(
       'class',case
         when n.nspname='rcss_resolution' then 'R'
         when n.nspname='public' and c.relname in ('operations','operation_payloads','operation_conflicts','operation_dependencies','devices','device_actors') then 'K'
-        when (n.nspname='private' and c.relname in ('credit_consumer_registry','credit_consumer_test_registry','refund_consumer_registry','evidence_kind_registry','inventory_costing_activations'))
+        when (n.nspname='private' and c.relname in ('credit_consumer_registry','credit_consumer_test_registry','refund_consumer_registry','evidence_kind_registry','inventory_costing_activations','inventory_cost_registered_writers','inventory_costing_release_approvals','inventory_costing_shop_release_authorizations'))
           or (n.nspname='public' and c.relname in ('cash_policies','credit_policies','digital_sale_policies','expense_categories','operation_types','units','closing_regime_activation_gate','closing_regime_activations','closing_regime_cutover_classification','stock_count_regime_activations')) then 'C'
         else 'F' end,
       'primaryKey',coalesce((select jsonb_agg(a.attname order by k.ordinality) from pg_constraint con cross join lateral unnest(con.conkey) with ordinality k(attnum,ordinality) join pg_attribute a on a.attrelid=con.conrelid and a.attnum=k.attnum where con.conrelid=c.oid and con.contype='p'),'[]'::jsonb)) order by n.nspname,c.relname)
@@ -78,12 +78,28 @@ assert.equal(
   'F',
   'immutable inventory cost entries are factual records',
 );
-assert.equal(
-  manifest.relations.find(
-    (item) => item.schema === 'private' && item.name === 'inventory_costing_activations',
-  )?.class,
-  'C',
-  'per-shop costing activation is configuration',
+assert.deepEqual(
+  manifest.relations
+    .filter(
+      (item) =>
+        item.schema === 'private' &&
+        [
+          'inventory_costing_activations',
+          'inventory_cost_registered_writers',
+          'inventory_costing_release_approvals',
+          'inventory_costing_shop_release_authorizations',
+        ].includes(item.name),
+    )
+    .filter((item) => item.class === 'C')
+    .map((item) => item.name)
+    .sort(),
+  [
+    'inventory_cost_registered_writers',
+    'inventory_costing_activations',
+    'inventory_costing_release_approvals',
+    'inventory_costing_shop_release_authorizations',
+  ].sort(),
+  'costing activation and release-control records are configuration',
 );
 assert.deepEqual(
   manifest.platformManagedStorage.relations,

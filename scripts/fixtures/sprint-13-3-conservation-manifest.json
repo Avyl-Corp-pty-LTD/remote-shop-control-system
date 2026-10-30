@@ -116,12 +116,48 @@
       ]
     },
     {
+      "name": "inventory_cost_conversion_losses",
+      "class": "F",
+      "schema": "private",
+      "primaryKey": [
+        "shop_id",
+        "conversion_line_id"
+      ]
+    },
+    {
       "name": "inventory_cost_entries",
       "class": "F",
       "schema": "private",
       "primaryKey": [
         "shop_id",
         "entry_id"
+      ]
+    },
+    {
+      "name": "inventory_cost_registered_writers",
+      "class": "C",
+      "schema": "private",
+      "primaryKey": [
+        "writer_signature"
+      ]
+    },
+    {
+      "name": "inventory_cost_rounding_residuals",
+      "class": "F",
+      "schema": "private",
+      "primaryKey": [
+        "shop_id",
+        "entry_id",
+        "residual_kind"
+      ]
+    },
+    {
+      "name": "inventory_costing_activation_provenance",
+      "class": "F",
+      "schema": "private",
+      "primaryKey": [
+        "shop_id",
+        "activation_id"
       ]
     },
     {
@@ -134,11 +170,79 @@
       ]
     },
     {
+      "name": "inventory_costing_checkpoint_attestations",
+      "class": "F",
+      "schema": "private",
+      "primaryKey": [
+        "attestation_id"
+      ]
+    },
+    {
+      "name": "inventory_costing_declaration_revisions",
+      "class": "F",
+      "schema": "private",
+      "primaryKey": [
+        "shop_id",
+        "revision_id"
+      ]
+    },
+    {
+      "name": "inventory_costing_opening_declarations",
+      "class": "F",
+      "schema": "private",
+      "primaryKey": [
+        "shop_id",
+        "product_id"
+      ]
+    },
+    {
+      "name": "inventory_costing_release_approvals",
+      "class": "C",
+      "schema": "private",
+      "primaryKey": [
+        "calculation_contract_version"
+      ]
+    },
+    {
+      "name": "inventory_costing_shop_release_authorizations",
+      "class": "C",
+      "schema": "private",
+      "primaryKey": [
+        "authorization_id"
+      ]
+    },
+    {
+      "name": "inventory_costing_shop_release_consumptions",
+      "class": "F",
+      "schema": "private",
+      "primaryKey": [
+        "authorization_id"
+      ]
+    },
+    {
       "name": "refund_consumer_registry",
       "class": "C",
       "schema": "private",
       "primaryKey": [
         "consumer_signature"
+      ]
+    },
+    {
+      "name": "sale_amendment_cost_snapshots",
+      "class": "F",
+      "schema": "private",
+      "primaryKey": [
+        "shop_id",
+        "amendment_line_id"
+      ]
+    },
+    {
+      "name": "sale_cost_snapshot_sources",
+      "class": "F",
+      "schema": "private",
+      "primaryKey": [
+        "shop_id",
+        "sale_line_id"
       ]
     },
     {
