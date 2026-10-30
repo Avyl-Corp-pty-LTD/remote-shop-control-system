@@ -22,6 +22,7 @@ type Props = {
   readonly client: SupabaseClient<Database>;
   readonly db: ShopLocalDatabase;
   readonly products: readonly StockProductRow[];
+  readonly onValuationChange?: () => Promise<void>;
 };
 type Supplier = { id: string; name: string; is_active: boolean };
 type PurchaseLine = {
@@ -286,6 +287,7 @@ export function OwnerProcurementPanel(props: Props) {
             : `Purchase order was not recorded (${result.kind === 'rejected' || result.kind === 'needs_attention' || result.kind === 'not_recorded' ? result.code : 'connection'}).`,
       );
       if (result.kind === 'recorded') {
+        void props.onValuationChange?.().catch(() => undefined);
         setQuantities({});
         setCosts({});
         setKnownCost({});

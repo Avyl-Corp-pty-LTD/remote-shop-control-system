@@ -53,3 +53,23 @@ export function formatOwnerQuantity(
     .replace(/0+$/, '');
   return `${sign}${absolute / 1000n}${fraction ? `.${fraction}` : ''} ${unit}`;
 }
+
+export function formatOwnerInventoryQuantity(
+  quantity: string | null | undefined,
+  unitMaxDecimals: number,
+  unit: string,
+): string | null {
+  if (
+    quantity == null ||
+    !Number.isInteger(unitMaxDecimals) ||
+    unitMaxDecimals < 0 ||
+    unitMaxDecimals > 3
+  )
+    return null;
+  const match = quantity.match(/^(-?)(0|[1-9]\d*)(?:\.(\d{1,3}))?$/u);
+  if (!match) return null;
+  const [, sign, whole, rawFraction] = match;
+  if ((rawFraction?.length ?? 0) > unitMaxDecimals) return null;
+  const fraction = rawFraction?.replace(/0+$/u, '') ?? '';
+  return `${sign}${whole}${fraction ? `.${fraction}` : ''} ${unit}`;
+}

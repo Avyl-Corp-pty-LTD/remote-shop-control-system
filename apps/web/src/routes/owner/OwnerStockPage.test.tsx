@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ownerQueryKey } from '../../data/remote/owner-dashboard';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -121,11 +122,13 @@ const recoveryEntry = (state: 'PREPARED' | 'SUBMITTED') => ({
 });
 
 function renderPage() {
-  return render(
-    <QueryClientProvider client={new QueryClient()}>
+  const queryClient = new QueryClient();
+  const view = render(
+    <QueryClientProvider client={queryClient}>
       <OwnerStockPage />
     </QueryClientProvider>,
   );
+  return { ...view, queryClient };
 }
 
 describe('Owner stock page', () => {
@@ -266,9 +269,30 @@ describe('Owner stock page', () => {
     expect(screen.queryByText('No reports.')).not.toBeInTheDocument();
     expect(
       within(
-        screen.getByRole('region', { name: 'Emergency purchases with unknown cost' }),
+        screen.getByRole('region', { name: 'Emergency purchases with unknown recorded cost' }),
       ).queryByText('None.'),
     ).not.toBeInTheDocument();
+  });
+
+  it('invalidates both stock summary and valuation caches after opening stock is recorded', async () => {
+    mocks.loadStock.mockResolvedValue([{ ...product, isInitialized: false }]);
+    const view = renderPage();
+    const stockKey = ownerQueryKey(account.shopId, account.authGeneration, 'stock', null);
+    const valuationKey = ownerQueryKey(
+      account.shopId,
+      account.authGeneration,
+      'stock',
+      'valuation',
+    );
+    view.queryClient.setQueryData(stockKey, { asOf: 'before' });
+    view.queryClient.setQueryData(valuationKey, { asOf: 'before' });
+    fireEvent.click(await screen.findByLabelText(/Paraffin/));
+    fireEvent.change(screen.getByLabelText('Opening quantity'), { target: { value: '3' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
+    await waitFor(() => {
+      expect(view.queryClient.getQueryState(stockKey)?.isInvalidated).toBe(true);
+      expect(view.queryClient.getQueryState(valuationKey)?.isInvalidated).toBe(true);
+    });
   });
 
   it('records selected opening quantities, including an explicit zero, through the online operation client', async () => {

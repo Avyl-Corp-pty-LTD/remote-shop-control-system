@@ -21,6 +21,7 @@ const props = {
   canSync: true,
   client: {} as never,
   db: {} as never,
+  onValuationChange: vi.fn().mockResolvedValue(undefined),
   products: [
     {
       productId: '60000000-0000-4000-8000-000000000001',
@@ -41,6 +42,7 @@ const props = {
 
 describe('Owner emergency purchase', () => {
   beforeEach(() => {
+    props.onValuationChange.mockReset().mockResolvedValue(undefined);
     mocks.createRecordContext.mockReset().mockReturnValue({});
     mocks.submitEmergency.mockReset().mockResolvedValue({
       kind: 'recorded',
@@ -84,6 +86,7 @@ describe('Owner emergency purchase', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Record emergency purchase' }));
     await waitFor(() => expect(mocks.submitEmergency).toHaveBeenCalledTimes(1));
     expect(mocks.submitEmergency.mock.calls[0]![1].review.lines[0].lineCostCents).toBeNull();
+    expect(props.onValuationChange).toHaveBeenCalledOnce();
   });
 
   it('requires explicit per-line cost entry for multi-line emergencies', async () => {

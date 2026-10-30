@@ -1066,3 +1066,110 @@ export const refundExecutionTasksSchema = z
   .strict();
 export type RefundExecutionTasks = z.infer<typeof refundExecutionTasksSchema>;
 export type RefundExecutionTask = RefundExecutionTasks['tasks'][number];
+
+const inventoryQuantity = z.string().regex(/^-?\d+(?:\.\d{1,3})?$/);
+const signedIntegerString = z.string().regex(/^-?\d+$/);
+const inventoryValuationProductSchema = z
+  .object({
+    productId: z.string().uuid(),
+    name: z.string().min(1).max(120),
+    unitCode: z.string().min(1).max(32),
+    unitMaxDecimals: z.number().int().min(0).max(3),
+    stockQuantity: inventoryQuantity,
+    costCoverage: z.enum(['NO_STOCK', 'COMPLETE', 'PARTIAL', 'UNKNOWN', 'INTEGRITY_ERROR']),
+    costedQuantity: inventoryQuantity,
+    knownCostShareNumeratorMilli: signedIntegerString,
+    knownCostShareDenominatorMilli: signedIntegerString,
+    unknownQuantity: inventoryQuantity,
+    knownCostSubminor: signedIntegerString.nullable(),
+    knownCostCents: signedIntegerString.nullable(),
+    averageKnownCostCents: signedIntegerString.nullable(),
+    averageKnownCostSubminorNumerator: signedIntegerString.nullable(),
+    averageKnownCostSubminorDenominator: signedIntegerString.nullable(),
+    sellingPriceCents: signedIntegerString.nullable(),
+    retailValueMilliCents: signedIntegerString.nullable(),
+    retailValueCents: signedIntegerString.nullable(),
+    retailExclusionReason: z
+      .enum(['NEGATIVE_STOCK', 'INACTIVE', 'NOT_FOR_SALE', 'NOT_FIXED_PRICE', 'MISSING_PRICE'])
+      .nullable(),
+    integrityState: z.enum(['PASS', 'INTEGRITY_ERROR']),
+  })
+  .strict();
+
+export const ownerInventoryValuationV1Schema = z
+  .object({
+    asOf: instant,
+    definitionVersion: z.literal(1),
+    report: z.literal('inventory_valuation'),
+    costingActivated: z.boolean().nullable(),
+    calculationContractVersion: z.string().min(1).max(64).nullable(),
+    costValuationState: z.enum([
+      'NOT_ACTIVATED',
+      'NO_STOCK',
+      'COMPLETE',
+      'PARTIAL',
+      'UNKNOWN',
+      'INTEGRITY_ERROR',
+      'UNAVAILABLE',
+    ]),
+    knownCostValueCents: signedIntegerString.nullable(),
+    costCoverage: z
+      .object({
+        completeProducts: z.number().int().nonnegative(),
+        partialProducts: z.number().int().nonnegative(),
+        unknownProducts: z.number().int().nonnegative(),
+        stockedProductsWithPartialOrUnknownCost: z.number().int().nonnegative(),
+      })
+      .strict(),
+    costProducts: z.array(inventoryValuationProductSchema).max(10000),
+    retailValuationState: z.enum([
+      'NO_STOCK',
+      'COMPLETE',
+      'PARTIAL',
+      'INTEGRITY_ERROR',
+      'UNAVAILABLE',
+    ]),
+    retailValueCents: signedIntegerString.nullable(),
+    retailExclusions: z
+      .object({
+        totalExcludedProducts: z.number().int().nonnegative(),
+        negativeStockProducts: z.number().int().nonnegative(),
+        inactiveProducts: z.number().int().nonnegative(),
+        notForSaleProducts: z.number().int().nonnegative(),
+        unsupportedPricingProducts: z.number().int().nonnegative(),
+        missingPriceProducts: z.number().int().nonnegative(),
+      })
+      .strict(),
+    retailProducts: z.array(inventoryValuationProductSchema).max(10000),
+    integrity: z
+      .object({
+        cost: z.enum(['PASS', 'INTEGRITY_ERROR', 'UNAVAILABLE']),
+        retail: z.enum(['PASS', 'INTEGRITY_ERROR', 'UNAVAILABLE']),
+        unpostedMovements: z.number().int().nonnegative().optional(),
+        supportedCostContract: z.boolean().nullable().optional(),
+      })
+      .strict(),
+    rounding: z
+      .object({
+        method: z.literal('HALF_EVEN'),
+        costExactMinusRoundedSubminor: signedIntegerString.nullable(),
+        retailExactMinusRoundedMilliCents: signedIntegerString.nullable(),
+      })
+      .strict(),
+  })
+  .strict()
+  .superRefine((report, ctx) => {
+    const countedExclusions =
+      report.retailExclusions.negativeStockProducts +
+      report.retailExclusions.inactiveProducts +
+      report.retailExclusions.notForSaleProducts +
+      report.retailExclusions.unsupportedPricingProducts +
+      report.retailExclusions.missingPriceProducts;
+    if (countedExclusions !== report.retailExclusions.totalExcludedProducts)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['retailExclusions', 'totalExcludedProducts'],
+        message: 'Retail exclusion total must equal the mutually exclusive reason counts.',
+      });
+  });
+export type OwnerInventoryValuationV1 = z.infer<typeof ownerInventoryValuationV1Schema>;

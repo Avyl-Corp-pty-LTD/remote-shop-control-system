@@ -19,6 +19,7 @@ import {
   ownerActivityFeedV2Schema,
   ownerSessionWindowsSchema,
   ownerStockSummarySchema,
+  ownerInventoryValuationV1Schema,
   ownerCashVarianceSubjectSchema,
   ownerCashVarianceReviewStateSchema,
   ownerCashVarianceReviewCommandResultSchema,
@@ -318,6 +319,11 @@ export const ownerDashboardReads = {
     parseRpc(client.rpc('owner_cash_summary', { p_shop_id: shopId }), ownerCashSummarySchema),
   stock: (client: Client, shopId: string) =>
     parseRpc(client.rpc('owner_stock_summary', { p_shop_id: shopId }), ownerStockSummarySchema),
+  inventoryValuationV1: (client: Client, shopId: string) =>
+    parseRpc(
+      client.rpc('owner_inventory_valuation_v1', { p_shop_id: shopId }),
+      ownerInventoryValuationV1Schema,
+    ),
   credit: (client: Client, shopId: string) =>
     parseRpc(client.rpc('owner_credit_summary', { p_shop_id: shopId }), ownerCreditSummarySchema),
   closingContext: (client: Client, shopId: string, sessionId: string) =>
