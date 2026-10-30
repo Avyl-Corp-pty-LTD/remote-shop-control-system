@@ -192,6 +192,33 @@ describe('operation transport adapter', () => {
     });
   });
 
+  it('does not retry deterministic costing integrity refusals as protocol failures', async () => {
+    for (const [code, messageCode] of [
+      ['CS001', 'insufficient_stock'],
+      ['CV001', 'unsupported_conversion_allocation'],
+      ['CR001', 'invalid_cumulative_restoration'],
+      ['22003', 'amount_out_of_range'],
+    ] as const) {
+      const fake = port({ invoke: async () => ({ data: null, error: { status: 400, code } }) });
+      expect(await submit(createOperationTransport(fake.value))).toMatchObject({
+        kind: 'failure',
+        retryable: false,
+        messageCode,
+      });
+    }
+  });
+
+  it('keeps a lock conflict transient and retryable', async () => {
+    const fake = port({
+      invoke: async () => ({ data: null, error: { status: 400, code: '55P03' } }),
+    });
+    expect(await submit(createOperationTransport(fake.value))).toMatchObject({
+      kind: 'failure',
+      retryable: true,
+      messageCode: 'transient_lock_conflict',
+    });
+  });
+
   it('uses the local timeout flag when abort resolves as a PostgREST error result', async () => {
     vi.useFakeTimers();
     let receivedSignal: AbortSignal | undefined;
@@ -318,5 +345,21 @@ describe('operation transport adapter', () => {
       retryable: true,
       retryAfterMs: 20_000,
     });
+  });
+
+  it('terminates deterministic unsupported/refused SQLSTATEs and sends transaction-state errors to review', async () => {
+    for (const [code, messageCode, failureClass] of [
+      ['CA003', 'activation_refused', 'protocol'],
+      ['0A000', 'unsupported_operation', 'protocol'],
+      ['25000', 'database_outcome_requires_review', 'server'],
+    ] as const) {
+      const fake = port({ invoke: async () => ({ data: null, error: { code, status: 400 } }) });
+      expect(await submit(createOperationTransport(fake.value))).toMatchObject({
+        kind: 'failure',
+        failureClass,
+        retryable: false,
+        messageCode,
+      });
+    }
   });
 });

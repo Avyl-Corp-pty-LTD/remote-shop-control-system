@@ -449,8 +449,7 @@ describe('Owner stock page', () => {
       },
     ]);
     renderPage();
-    expect(await screen.findByText(/Wick · Local Shop/)).toBeTruthy();
-    expect(screen.getByText(/Cost unknown/)).toBeTruthy();
+    expect((await screen.findByText(/Wick · Local Shop/)).textContent).toContain('Cost unknown');
     expect(document.body.textContent ?? '').not.toMatch(/\b0 cents\b|R0\b/);
   });
 

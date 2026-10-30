@@ -6026,6 +6026,11 @@ export type Database = {
       }
       owner_session_windows: { Args: { p_shop_id: string }; Returns: Json }
       owner_stock_summary: { Args: { p_shop_id: string }; Returns: Json }
+      inventory_costing_activate: { Args: { p_envelope: Json }; Returns: Json }
+      inventory_costing_checkpoint_attest: { Args: { p_envelope: Json }; Returns: Json }
+      inventory_costing_declaration_save_v1: { Args: { p_envelope: Json }; Returns: Json }
+      inventory_costing_declarations_v1: { Args: { p_shop_id: string }; Returns: Json }
+      inventory_costing_status_v1: { Args: { p_shop_id: string }; Returns: Json }
       purchase_receive: { Args: { p_envelope: Json }; Returns: Json }
       purchase_record: { Args: { p_envelope: Json }; Returns: Json }
       purchase_record_emergency: { Args: { p_envelope: Json }; Returns: Json }

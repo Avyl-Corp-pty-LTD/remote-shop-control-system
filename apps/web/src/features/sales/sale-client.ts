@@ -113,8 +113,15 @@ async function readSaleStatus(
         operation.businessOutcome,
         result?.resultCode ?? null,
       ) === 'unresolved_physical'
-    )
+    ) {
+      if (result?.resultCode === 'insufficient_stock')
+        return {
+          kind: 'needs_owner_review',
+          message:
+            'Sale not recorded: there was not enough stock. If cash was received, keep it separate and ask the Owner to resolve it. Do not enter a balancing sale or expense. If a card was approved, keep its receipt and do not charge it again.',
+        };
       return { kind: 'needs_owner_review' };
+    }
   }
   return { kind: 'saved_locally' };
 }

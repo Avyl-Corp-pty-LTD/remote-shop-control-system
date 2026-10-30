@@ -60,16 +60,11 @@ function renderPage() {
   );
 }
 
-async function fillLine(
-  options: { cost?: string; paid?: string; source?: 'till' | 'non_till' } = {},
-) {
+async function fillLine(options: { paid?: string; source?: 'till' | 'non_till' } = {}) {
   fireEvent.change(screen.getByLabelText('Supplier name'), { target: { value: 'Corner  Supply' } });
   fireEvent.click(screen.getByRole('button', { name: 'Urgent restock' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Add Paraffin' }));
   fireEvent.change(screen.getByLabelText('Quantity'), { target: { value: '2' } });
-  fireEvent.change(screen.getByLabelText('Recorded cost (cents, leave empty if unknown)'), {
-    target: { value: options.cost ?? '' },
-  });
   fireEvent.click(
     screen.getByRole('button', {
       name: options.source === 'non_till' ? 'Not from till' : 'Till cash',
@@ -118,16 +113,21 @@ describe('Worker emergency purchase page', () => {
     );
   });
 
-  it('keeps an unknown line cost as blank, never zero, and submits it as unknown', async () => {
+  it('does not expose acquisition cost to Workers and submits emergency receipts with unknown cost', async () => {
     mocks.submitEmergency.mockResolvedValue({
       kind: 'recorded',
       code: 'emergency_purchase_recorded',
       operationId: 'e1',
     });
     renderPage();
-    await fillLine({ cost: '', paid: '500' });
+    await fillLine({ paid: '500' });
+    expect(screen.queryByLabelText(/cost/i)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Review purchase' }));
-    expect(await screen.findByText(/Some line costs are unknown/)).toBeTruthy();
+    expect(
+      await screen.findByText(
+        'This receipt will be saved without a known acquisition amount. Cost details are available to the Owner only.',
+      ),
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Record emergency purchase' }));
     await waitFor(() => expect(mocks.submitEmergency).toHaveBeenCalledTimes(1));
     expect(mocks.submitEmergency.mock.calls[0]![1].review.lines[0].lineCostCents).toBeNull();
@@ -151,14 +151,6 @@ describe('Worker emergency purchase page', () => {
     expect(screen.queryByText(/Till cash will decrease/)).toBeNull();
   });
 
-  it('refuses known line costs that do not reconcile with the amount paid', async () => {
-    renderPage();
-    await fillLine({ cost: '300', paid: '500' });
-    fireEvent.click(screen.getByRole('button', { name: 'Review purchase' }));
-    expect(await screen.findByText(/do not add up to the amount paid/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Record emergency purchase' })).toBeNull();
-  });
-
   it('refuses an ID-like supplier name before any attempt is prepared or sent', async () => {
     renderPage();
     await fillLine({ paid: '500' });
@@ -175,7 +167,7 @@ describe('Worker emergency purchase page', () => {
     Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
     renderPage();
     expect(await screen.findByText(/Emergency purchases need a connection/)).toBeTruthy();
-    await fillLine({ cost: '', paid: '500' });
+    await fillLine({ paid: '500' });
     fireEvent.click(screen.getByRole('button', { name: 'Review purchase' }));
     expect(
       (await screen.findByRole('button', { name: 'Record emergency purchase' })).hasAttribute(

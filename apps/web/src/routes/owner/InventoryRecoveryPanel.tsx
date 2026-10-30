@@ -9,12 +9,16 @@ import {
 import { getSupabaseClient } from '../../data/remote/client';
 
 const OPERATION_LABEL: Record<InventoryAttemptRecoveryRecord['operationType'], string> = {
+  'purchase.record': 'Purchase order',
   'purchase.receive': 'Receive expected delivery',
   'purchase.record_emergency': 'Emergency purchase',
   'stock.count_submit': 'Stock count',
   'cash.count': 'Cash count',
   'stock.reconciliation_decide': 'Stock reconciliation',
   'inventory.opening_balance': 'Opening stock',
+  'inventory.costing.checkpoint_attest': 'Costing checkpoint',
+  'inventory.costing.declaration_save': 'Opening cost declaration',
+  'inventory.costing.activate': 'Costing activation',
 };
 
 /**

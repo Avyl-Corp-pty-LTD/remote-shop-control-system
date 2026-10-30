@@ -34,6 +34,38 @@ describe('inventory RPC outcome classification (Sprint 11.4)', () => {
   it('classifies only a proven deterministic SQLSTATE as no-commit', () => {
     expect(classifyInventoryRpcError({ code: '42501' }, 403).kind).toBe('no_commit');
     expect(classifyInventoryRpcError({ code: '23514' }, 400).kind).toBe('no_commit');
+    expect(classifyInventoryRpcError({ code: 'CS001' }, 400)).toEqual({
+      kind: 'no_commit',
+      code: 'insufficient_stock',
+    });
+    expect(classifyInventoryRpcError({ code: 'CA001' }, 400)).toEqual({
+      kind: 'no_commit',
+      code: 'activation_refused',
+    });
+    expect(classifyInventoryRpcError({ code: 'CV001' }, 400)).toEqual({
+      kind: 'no_commit',
+      code: 'unsupported_conversion_allocation',
+    });
+    expect(classifyInventoryRpcError({ code: 'CR001' }, 400)).toEqual({
+      kind: 'no_commit',
+      code: 'invalid_cumulative_restoration',
+    });
+    expect(classifyInventoryRpcError({ code: '22003' }, 400)).toEqual({
+      kind: 'no_commit',
+      code: 'amount_out_of_range',
+    });
+    expect(classifyInventoryRpcError({ code: 'CA003' }, 400)).toEqual({
+      kind: 'no_commit',
+      code: 'activation_refused',
+    });
+    expect(classifyInventoryRpcError({ code: '0A000' }, 400)).toEqual({
+      kind: 'no_commit',
+      code: 'unsupported_operation',
+    });
+    expect(classifyInventoryRpcError({ code: '25000' }, 400)).toEqual({
+      kind: 'unknown',
+      code: 'transaction_state_requires_review',
+    });
   });
 
   it('keeps transient SQLSTATEs, server errors and transport loss recoverable with the same identity', () => {
@@ -68,6 +100,56 @@ describe('inventory RPC outcome classification (Sprint 11.4)', () => {
     const outcome = await createInventoryOperationTransport({ invoke })(envelope);
     expect(invoke).toHaveBeenCalledWith('inventory_opening_balance', envelope);
     expect(outcome).toMatchObject({ kind: 'canonical', outcome: 'ACCEPTED' });
+  });
+
+  it('routes procurement and costing operations through their existing RPC contracts', async () => {
+    const invoke = vi.fn(async () => ({
+      data: { state: 'accepted', code: 'recorded' },
+      error: null,
+    }));
+    const transport = createInventoryOperationTransport({ invoke });
+    for (const [operationType, rpcName] of [
+      ['purchase.record', 'purchase_record'],
+      ['inventory.costing.checkpoint_attest', 'inventory_costing_checkpoint_attest'],
+      ['inventory.costing.declaration_save', 'inventory_costing_declaration_save_v1'],
+      ['inventory.costing.activate', 'inventory_costing_activate'],
+    ] as const) {
+      const envelope = { operationType, operationId: 'stable-attempt' };
+      expect(await transport(envelope)).toMatchObject({ kind: 'canonical', outcome: 'ACCEPTED' });
+      expect(invoke).toHaveBeenLastCalledWith(rpcName, envelope);
+    }
+  });
+
+  it('routes Owner purchase and costing operations without changing the frozen envelopes', async () => {
+    const invoke = vi.fn(async () => ({
+      data: { state: 'accepted', code: 'checkpoint_attested' },
+      error: null,
+    }));
+    const transport = createInventoryOperationTransport({ invoke });
+    for (const [operationType, rpcName] of [
+      ['purchase.record', 'purchase_record'],
+      ['inventory.costing.declaration_save', 'inventory_costing_declaration_save_v1'],
+      ['inventory.costing.checkpoint_attest', 'inventory_costing_checkpoint_attest'],
+      ['inventory.costing.activate', 'inventory_costing_activate'],
+    ] as const) {
+      const envelope = {
+        operationType,
+        operationId: crypto.randomUUID(),
+        payload: { frozen: true },
+      };
+      await transport(envelope);
+      expect(invoke).toHaveBeenLastCalledWith(rpcName, envelope);
+    }
+  });
+
+  it('treats an authoritative insufficient-stock result as terminal and visible', () => {
+    expect(classifyInventoryRpcResponse({ state: 'rejected', code: 'insufficient_stock' })).toEqual(
+      {
+        kind: 'canonical',
+        outcome: 'REJECTED',
+        code: 'insufficient_stock',
+      },
+    );
   });
 
   it('never sends an unsupported operation type', async () => {

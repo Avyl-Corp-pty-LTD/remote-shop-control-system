@@ -32,7 +32,10 @@ function savedItemState(
     return 'Saved. Checking with the server.';
   if (row.deliveryState !== 'DELIVERED') return 'Saved. Waiting to send.';
   if (row.businessOutcome === 'ACCEPTED') return 'Recorded.';
-  if (row.businessOutcome === 'REJECTED') return 'Not recorded. Tell the Owner.';
+  if (row.businessOutcome === 'REJECTED')
+    return resultCode === 'insufficient_stock'
+      ? 'Not recorded: there was not enough stock. If cash was received, keep it separate and tell the Owner to resolve it.'
+      : 'Not recorded. Tell the Owner.';
   if (row.businessOutcome === 'NEEDS_ATTENTION')
     return resultCode === 'session_not_active'
       ? 'Session changed. Tell the Owner.'

@@ -136,9 +136,13 @@ export interface InventoryOperationAttemptRecord {
   readonly attemptId: string;
   readonly operationId: string;
   readonly operationType:
+    | 'purchase.record'
     | 'purchase.receive'
     | 'purchase.record_emergency'
     | 'inventory.opening_balance'
+    | 'inventory.costing.checkpoint_attest'
+    | 'inventory.costing.declaration_save'
+    | 'inventory.costing.activate'
     | 'stock.count_submit'
     | 'cash.count'
     | 'stock.reconciliation_decide';
@@ -167,9 +171,13 @@ export interface InventoryAttemptRecoveryRecord {
   readonly attemptId: string;
   readonly operationId: string;
   readonly operationType:
+    | 'purchase.record'
     | 'purchase.receive'
     | 'purchase.record_emergency'
     | 'inventory.opening_balance'
+    | 'inventory.costing.checkpoint_attest'
+    | 'inventory.costing.declaration_save'
+    | 'inventory.costing.activate'
     | 'stock.count_submit'
     | 'cash.count'
     | 'stock.reconciliation_decide';

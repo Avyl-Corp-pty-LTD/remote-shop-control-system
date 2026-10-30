@@ -216,14 +216,6 @@ export default function WorkerEmergencyPage() {
                       onChange={(e) => updateLine(line.productId, { quantityText: e.target.value })}
                     />
                   </label>
-                  <label className="inventory-field">
-                    Recorded cost (cents, leave empty if unknown)
-                    <input
-                      inputMode="numeric"
-                      value={line.costText}
-                      onChange={(e) => updateLine(line.productId, { costText: e.target.value })}
-                    />
-                  </label>
                 </div>
               ))}
             </fieldset>
@@ -274,9 +266,8 @@ export default function WorkerEmergencyPage() {
                 </p>
                 <p>{tillCashStatement(review, (cents) => formatCents(cents))}</p>
                 <p>
-                  {review.costsKnown
-                    ? 'All line costs recorded.'
-                    : 'Some line costs are unknown. The stock is still recorded.'}
+                  This receipt will be saved without a known acquisition amount. Cost details are
+                  available to the Owner only.
                 </p>
                 <button
                   type="button"

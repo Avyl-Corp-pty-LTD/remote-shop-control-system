@@ -126,9 +126,13 @@ async function submit(
   input: {
     readonly attemptId: string;
     readonly operationType:
+      | 'purchase.record'
       | 'purchase.receive'
       | 'purchase.record_emergency'
-      | 'inventory.opening_balance';
+      | 'inventory.opening_balance'
+      | 'inventory.costing.checkpoint_attest'
+      | 'inventory.costing.declaration_save'
+      | 'inventory.costing.activate';
     readonly payloadVersion: 1 | 2;
     readonly payload: Record<string, unknown>;
   },
@@ -163,6 +167,143 @@ async function submit(
     // Before SUBMITTED no network call was made. The PREPARED attempt stays discardable and recoverable.
     return { kind: 'not_sent', message: NOT_SENT_MESSAGE };
   }
+}
+
+export function submitOwnerPurchaseOrder(
+  ctx: InventoryRecordContext,
+  input: {
+    readonly attemptId: string;
+    readonly purchaseId: string;
+    readonly supplierId: string;
+    readonly purchaseDate: string;
+    readonly lines: readonly {
+      readonly lineId: string;
+      readonly productId: string;
+      readonly quantityThousandths: string;
+      /** Total cost for the ordered quantity in cents; null records explicitly unknown cost. */
+      readonly lineCostCents: string | null;
+    }[];
+  },
+): Promise<InventorySubmitResult> {
+  if (input.lines.length < 1 || input.lines.length > 100)
+    throw new TypeError('Add between one and 100 products.');
+  if (new Set(input.lines.map((line) => line.productId)).size !== input.lines.length)
+    throw new TypeError('Each product can appear only once in a purchase order.');
+  for (const line of input.lines) {
+    if (!/^\d+$/u.test(line.quantityThousandths) || BigInt(line.quantityThousandths) <= 0n)
+      throw new TypeError('Enter a valid ordered quantity for each product.');
+    if (
+      line.lineCostCents !== null &&
+      (!/^\d+$/u.test(line.lineCostCents) || BigInt(line.lineCostCents) <= 0n)
+    )
+      throw new TypeError(
+        'Known purchase line costs must be greater than zero; choose unknown when unavailable.',
+      );
+  }
+  return submit(ctx, {
+    attemptId: input.attemptId,
+    operationType: 'purchase.record',
+    payloadVersion: 1,
+    payload: {
+      purchaseId: input.purchaseId,
+      supplierId: input.supplierId,
+      purchaseDate: input.purchaseDate,
+      lines: input.lines.map((line) => ({
+        lineId: line.lineId,
+        productId: line.productId,
+        quantityThousandths: line.quantityThousandths,
+        lineCostCents: line.lineCostCents,
+      })),
+    },
+  });
+}
+
+export interface OpeningCostDeclarationInput {
+  readonly productId: string;
+  readonly expectedQuantityThousandths: string;
+  readonly basis: 'known' | 'unknown';
+  readonly valueMinor?: string;
+  readonly evidence: string;
+  readonly expectedRevisionId: string | null;
+}
+
+/** Saves one append-only, optimistic-concurrency declaration revision. */
+export function submitOpeningCostDeclaration(
+  ctx: InventoryRecordContext,
+  input: { readonly attemptId: string; readonly declaration: OpeningCostDeclarationInput },
+): Promise<InventorySubmitResult> {
+  const d = input.declaration;
+  if (!/^\d+$/u.test(d.expectedQuantityThousandths) || BigInt(d.expectedQuantityThousandths) <= 0n)
+    throw new TypeError('Enter the current stock quantity before saving its cost declaration.');
+  if (d.evidence.trim().length < 1 || d.evidence.trim().length > 500)
+    throw new TypeError('Add evidence text between 1 and 500 characters.');
+  if (d.basis === 'known' && (!d.valueMinor || !/^(0|[1-9][0-9]{0,10})$/u.test(d.valueMinor)))
+    throw new TypeError(
+      'Enter the total acquisition value in cents within the supported range, or choose unknown cost.',
+    );
+  if (d.basis === 'unknown' && d.valueMinor !== undefined)
+    throw new TypeError('Unknown cost cannot include an amount.');
+  return submit(ctx, {
+    attemptId: input.attemptId,
+    operationType: 'inventory.costing.declaration_save',
+    payloadVersion: 1,
+    payload: {
+      productId: d.productId,
+      expectedQuantityThousandths: d.expectedQuantityThousandths,
+      basis: d.basis,
+      ...(d.valueMinor === undefined ? {} : { valueMinor: d.valueMinor }),
+      evidence: d.evidence.trim(),
+      expectedRevisionId: d.expectedRevisionId,
+    },
+  });
+}
+
+/** Owner attestation records the known device count and sync check; it cannot prove an offline device is connected. */
+export function submitCostingCheckpointAttestation(
+  ctx: InventoryRecordContext,
+  input: {
+    readonly attemptId: string;
+    readonly knownDeviceCount: number;
+    readonly evidence: string;
+  },
+): Promise<InventorySubmitResult> {
+  if (
+    !Number.isInteger(input.knownDeviceCount) ||
+    input.knownDeviceCount < 1 ||
+    input.knownDeviceCount > 1000
+  )
+    throw new TypeError('Enter the number of shop devices included in this sync check.');
+  if (input.evidence.trim().length < 1 || input.evidence.trim().length > 500)
+    throw new TypeError('Add checkpoint evidence between 1 and 500 characters.');
+  return submit(ctx, {
+    attemptId: input.attemptId,
+    operationType: 'inventory.costing.checkpoint_attest',
+    payloadVersion: 1,
+    payload: { knownDeviceCount: input.knownDeviceCount, evidence: input.evidence.trim() },
+  });
+}
+
+/** Activates only after the server rechecks declarations, stock, release gates and checkpoint evidence. */
+export function submitCostingActivation(
+  ctx: InventoryRecordContext,
+  input: {
+    readonly attemptId: string;
+    readonly declarations: readonly OpeningCostDeclarationInput[];
+  },
+): Promise<InventorySubmitResult> {
+  const declarations = input.declarations.map((d) => ({
+    productId: d.productId,
+    expectedQuantityThousandths: d.expectedQuantityThousandths,
+    basis: d.basis,
+    ...(d.basis === 'known' ? { valueMinor: d.valueMinor } : {}),
+    evidence: d.evidence.trim(),
+  }));
+  return submit(ctx, {
+    attemptId: input.attemptId,
+    operationType: 'inventory.costing.activate',
+    payloadVersion: 1,
+    payload: { calculationContractVersion: 'luna.wac.bounded.v1', declarations },
+  });
 }
 
 /** Records initial quantities as one canonical Owner operation; an empty list and duplicate products fail closed. */

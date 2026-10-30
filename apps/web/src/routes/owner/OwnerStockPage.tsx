@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { InventoryRecoveryPanel } from './InventoryRecoveryPanel';
 import { OwnerStockReconciliation } from './OwnerStockReconciliation';
+import { OwnerCostSetup } from './OwnerCostSetup';
+import { OwnerEmergencyPurchasePanel } from './OwnerEmergencyPurchasePanel';
+import { OwnerProcurementPanel } from './OwnerProcurementPanel';
 import { useAccess } from '../../auth/useAccess';
 import { localDatabase } from '../../data/local/database';
 import { getSupabaseClient } from '../../data/remote/client';
@@ -378,6 +381,7 @@ export default function OwnerStockPage({
     }
   }
 
+  const ownerCostClient = getSupabaseClient();
   return (
     <main className="inventory-page" aria-labelledby="owner-stock-title">
       {showTitle && <h1 id="owner-stock-title">Stock</h1>}
@@ -409,6 +413,62 @@ export default function OwnerStockPage({
             </button>
           )}
         </p>
+      ) : null}
+
+      {account?.role === 'owner' &&
+      rows !== null &&
+      rows !== undefined &&
+      ownerCostClient.kind === 'ready' ? (
+        <OwnerCostSetup
+          shopId={account.shopId}
+          actorId={account.userId}
+          deviceId={account.deviceId}
+          membershipId={account.membershipId}
+          shopSessionId={shopSession.session?.id ?? null}
+          sessionActive={shopSession.session?.state === 'active' && !shopSession.stale}
+          canSync={capabilities.canSync}
+          client={ownerCostClient.client}
+          db={localDatabase}
+          rows={rows}
+        />
+      ) : null}
+
+      {account?.role === 'owner' &&
+      rows !== null &&
+      rows !== undefined &&
+      ownerCostClient.kind === 'ready' ? (
+        <OwnerProcurementPanel
+          shopId={account.shopId}
+          actorId={account.userId}
+          deviceId={account.deviceId}
+          membershipId={account.membershipId}
+          shopSessionId={shopSession.session?.id ?? null}
+          sessionActive={
+            ['open', 'active'].includes(shopSession.session?.state ?? '') && !shopSession.stale
+          }
+          canSync={capabilities.canSync}
+          client={ownerCostClient.client}
+          db={localDatabase}
+          products={rows}
+        />
+      ) : null}
+
+      {account?.role === 'owner' &&
+      rows !== null &&
+      rows !== undefined &&
+      ownerCostClient.kind === 'ready' ? (
+        <OwnerEmergencyPurchasePanel
+          shopId={account.shopId}
+          actorId={account.userId}
+          deviceId={account.deviceId}
+          membershipId={account.membershipId}
+          shopSessionId={shopSession.session?.id ?? null}
+          sessionActive={shopSession.session?.state === 'active' && !shopSession.stale}
+          canSync={capabilities.canSync}
+          client={ownerCostClient.client}
+          db={localDatabase}
+          products={rows}
+        />
       ) : null}
 
       {stockLoadState === 'loaded' && rows !== null ? (

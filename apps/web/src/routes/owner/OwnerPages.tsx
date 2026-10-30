@@ -21,6 +21,7 @@ import { ownerDashboardViewFor, type OwnerDashboardView } from './owner-navigati
 import { OwnerPageTitle } from './OwnerPageTitle';
 import ExistingOwnerHome from './OwnerHomePage';
 import ExistingStock from './OwnerStockPage';
+import { Money } from './OwnerMoney';
 import { CatalogueWorkspace } from '../../features/catalogue/CatalogueWorkspace';
 import type {
   AttentionEnvelope,
@@ -300,14 +301,6 @@ function SalesTrend({
         Exact amounts are under Performance.
       </figcaption>
     </figure>
-  );
-}
-function Money({ cents }: { cents: string | null | undefined }) {
-  const value = formatOwnerMoney(cents);
-  return (
-    <span aria-label={value ? `${value}, South African rand` : 'Amount unknown'}>
-      {value ?? 'Amount unknown'}
-    </span>
   );
 }
 function cashVarianceCopy(varianceCents: string | null) {

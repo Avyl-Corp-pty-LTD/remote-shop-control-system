@@ -120,6 +120,40 @@ function responseError(error: RpcFailure, nowMs: number): OperationTransportResu
       retryable: false,
       messageCode: 'authorization_denied',
     };
+  if (error.code === 'CA003' || error.code === '0A000')
+    return {
+      kind: 'failure',
+      failureClass: 'protocol',
+      retryable: false,
+      messageCode: error.code === 'CA003' ? 'activation_refused' : 'unsupported_operation',
+    };
+  if (error.code === '25000')
+    return {
+      kind: 'failure',
+      failureClass: 'server',
+      retryable: false,
+      messageCode: 'database_outcome_requires_review',
+    };
+  const costingIntegrityCodes: Readonly<Record<string, string>> = {
+    CS001: 'insufficient_stock',
+    CV001: 'unsupported_conversion_allocation',
+    CR001: 'invalid_cumulative_restoration',
+    '22003': 'amount_out_of_range',
+  };
+  if (error.code && costingIntegrityCodes[error.code])
+    return {
+      kind: 'failure',
+      failureClass: 'protocol',
+      retryable: false,
+      messageCode: costingIntegrityCodes[error.code]!,
+    };
+  if (error.code === '55P03')
+    return {
+      kind: 'failure',
+      failureClass: 'server',
+      retryable: true,
+      messageCode: 'transient_lock_conflict',
+    };
   const status = error.status;
   const classified = classifyTransportFailure({
     ...(status === undefined ? {} : { status }),

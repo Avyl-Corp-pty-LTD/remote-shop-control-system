@@ -8,6 +8,7 @@ import {
   loadStockProducts,
   submitOpeningStock,
   submitReceive,
+  submitCostingCheckpointAttestation,
   type InventoryRecordContext,
 } from './inventory-client';
 
@@ -193,5 +194,31 @@ describe('receiving submit through the durable attempt (Sprint 11.4)', () => {
         .equals([shopId, 'open'])
         .count(),
     ).toBe(1);
+  });
+
+  it('accepts checkpoint device counts 1, 999, and 1000', async () => {
+    const rpc = port({ data: { state: 'accepted', code: 'checkpoint_attested' }, error: null });
+    for (const [index, knownDeviceCount] of [1, 999, 1000].entries()) {
+      await expect(
+        submitCostingCheckpointAttestation(ctx(rpc), {
+          attemptId: `c1000000-0000-4000-8000-${String(index + 20).padStart(12, '0')}`,
+          knownDeviceCount,
+          evidence: 'Owner reviewed the devices included in the sync check.',
+        }),
+      ).resolves.toMatchObject({ kind: 'recorded', code: 'checkpoint_attested' });
+    }
+    expect(rpc.calls).toBe(3);
+  });
+
+  it('rejects checkpoint device counts above 1000 before sending', () => {
+    const rpc = port({ data: { state: 'accepted', code: 'checkpoint_attested' }, error: null });
+    expect(() =>
+      submitCostingCheckpointAttestation(ctx(rpc), {
+        attemptId: 'c1000000-0000-4000-8000-000000000099',
+        knownDeviceCount: 1001,
+        evidence: 'Owner reviewed the devices included in the sync check.',
+      }),
+    ).toThrow('Enter the number of shop devices included in this sync check.');
+    expect(rpc.calls).toBe(0);
   });
 });

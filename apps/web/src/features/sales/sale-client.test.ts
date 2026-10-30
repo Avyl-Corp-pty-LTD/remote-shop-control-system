@@ -274,6 +274,11 @@ describe('typed Worker sale client contract', () => {
     expect(await readWorkerSaleStatus(account(), submission.operationId, 'cash')).toEqual({
       kind: 'needs_owner_review',
     });
+    mocks.getActorResult.mockResolvedValueOnce({ resultCode: 'insufficient_stock' });
+    expect(await readWorkerSaleStatus(account(), submission.operationId, 'cash')).toMatchObject({
+      kind: 'needs_owner_review',
+      message: expect.stringContaining('If cash was received, keep it separate'),
+    });
     const cardSubmission = sale('card');
     mocks.getActorResult.mockResolvedValueOnce({ resultCode: 'product_inactive' });
     expect(await readWorkerSaleStatus(account(), cardSubmission.operationId, 'card')).toMatchObject(
