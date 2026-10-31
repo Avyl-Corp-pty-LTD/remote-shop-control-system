@@ -13,6 +13,7 @@ import {
   ownerCreditReportV1Schema,
   ownerStockReportV1Schema,
   ownerRefundSettlementReportV1Schema,
+  ownerProfitabilityReportV1Schema,
   ownerAttentionQualityTotalsV1Schema,
   ownerSaleDetailV1Schema,
   ownerSaleDetailV2Schema,
@@ -190,6 +191,20 @@ export const ownerDashboardReads = {
         p_anchor_date: anchorDate,
       }),
       ownerRefundSettlementReportV1Schema,
+    ),
+  profitabilityReportV1: (
+    client: Client,
+    shopId: string,
+    period: 'DAY' | 'WEEK' | 'MONTH',
+    anchorDate: string,
+  ) =>
+    parseRpc(
+      client.rpc('owner_report_profitability_v1', {
+        p_shop_id: shopId,
+        p_period: period,
+        p_anchor_date: anchorDate,
+      }),
+      ownerProfitabilityReportV1Schema,
     ),
   cashReportV1: (
     client: Client,

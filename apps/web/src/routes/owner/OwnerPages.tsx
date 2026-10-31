@@ -26,6 +26,7 @@ import { Money } from './OwnerMoney';
 import { CatalogueWorkspace } from '../../features/catalogue/CatalogueWorkspace';
 import type {
   OwnerInventoryValuationV1,
+  OwnerProfitabilityReportV1,
   AttentionEnvelope,
   OwnerActivityItem,
   OwnerAttentionItem,
@@ -744,6 +745,23 @@ function OwnerOverviewDashboard() {
   const sales = useOwnerRead('sales', '7_TRADING_SESSIONS', (shop) =>
     ownerDashboardReads.sales(readClient(), shop, '7_TRADING_SESSIONS'),
   );
+  const today = businessDateToday();
+  const comparisonDate = new Date(`${today}T00:00:00Z`);
+  comparisonDate.setUTCDate(comparisonDate.getUTCDate() - 1);
+  const priorDay = comparisonDate.toISOString().slice(0, 10);
+  const netSales = useOwnerRead('reports-sales-v1', { period: 'DAY', anchorDate: today }, (shop) =>
+    ownerDashboardReads.salesReportV1(readClient(), shop, 'DAY', today),
+  );
+  const currentProfitability = useOwnerRead(
+    'reports-profitability-v1',
+    { period: 'DAY', anchorDate: today },
+    (shop) => ownerDashboardReads.profitabilityReportV1(readClient(), shop, 'DAY', today),
+  );
+  const comparisonProfitability = useOwnerRead(
+    'reports-profitability-v1',
+    { period: 'DAY', anchorDate: priorDay },
+    (shop) => ownerDashboardReads.profitabilityReportV1(readClient(), shop, 'DAY', priorDay),
+  );
   const activity = useOwnerRead('activity', { limit: 5 }, (shop) =>
     ownerDashboardReads.activity(readClient(), shop, 5),
   );
@@ -970,6 +988,10 @@ function OwnerOverviewDashboard() {
                 <p className="luna-metric">
                   Gross sales: <Money cents={homeData.sales.grossSalesCents} />
                 </p>
+                <p>
+                  Net sales:{' '}
+                  <Money cents={netSales.data?.metrics?.netCompletedSalesCents ?? null} />
+                </p>
                 <p>Transactions: {homeData.sales.transactionCount ?? 'Unknown'}</p>
                 <Quality value={homeData.sales.quality} />
               </div>
@@ -1078,33 +1100,26 @@ function OwnerOverviewDashboard() {
         <Section
           id="owner-performance"
           title="Performance"
-          to="/owner/sales"
+          to="/owner/reports?period=DAY"
           className="luna-panel"
         >
-          <ReadState loading={sales.isLoading} failed={sales.isError} />
-          {sales.data && (
-            <>
-              <p>Last 7 trading sessions</p>
-              <ul>
-                {sales.data.sessions.map((s) => (
-                  <li key={s.sessionId}>
-                    {s.businessDate}
-                    {s.inProgress ? ' · in progress' : ''} — <Money cents={s.grossSalesCents} />,{' '}
-                    {s.transactionCount} transactions
-                  </li>
-                ))}
-              </ul>
-              <p>
-                Average per sale (rounded):{' '}
-                {sales.data.averageBasketDenominator === 0
-                  ? 'No sales'
-                  : (formatOwnerAverage(
-                      sales.data.averageBasketNumeratorCents,
-                      sales.data.averageBasketDenominator,
-                    ) ?? 'Unknown')}
-              </p>
-            </>
-          )}
+          <p>Physical product gross profit · Excludes digital services</p>
+          <PerformancePeriod
+            label="Current period"
+            date={today}
+            data={currentProfitability.data}
+            loading={currentProfitability.isLoading}
+            failed={currentProfitability.isError}
+          />
+          <PerformancePeriod
+            label="Comparison period"
+            date={priorDay}
+            data={comparisonProfitability.data}
+            loading={comparisonProfitability.isLoading}
+            failed={comparisonProfitability.isError}
+          />
+          <Link to="/owner/reports?period=DAY">Open Profitability report</Link>
+          <Link to="/owner/reports?period=DAY#sales-report">Open underlying sales report</Link>
         </Section>
         <Section
           id="owner-activity"
@@ -2123,6 +2138,71 @@ export function OwnerSaleDetailPage() {
   );
 }
 
+function formatProfitabilityMargin(report: OwnerProfitabilityReportV1) {
+  if (report.grossProfit?.availability === 'MARGIN_UNDEFINED_ZERO_SALES')
+    return 'Undefined: physical net sales are zero';
+  if (report.grossProfit?.availability === 'MARGIN_UNDEFINED_NEGATIVE_SALES')
+    return 'Undefined: physical net sales are negative';
+  return report.grossProfit?.physicalGrossMarginPercent == null
+    ? 'Unavailable'
+    : `${report.grossProfit.physicalGrossMarginPercent}%`;
+}
+
+function PerformancePeriod({
+  label,
+  date,
+  data,
+  loading,
+  failed,
+}: {
+  readonly label: string;
+  readonly date: string;
+  readonly data: OwnerProfitabilityReportV1 | undefined;
+  readonly loading: boolean;
+  readonly failed: boolean;
+}) {
+  return (
+    <section aria-label={`${label} physical trading profitability`}>
+      <h3>
+        {label} · {date}
+      </h3>
+      <ReadState loading={loading} failed={failed} />
+      {data?.status === 'NO_SESSIONS_IN_PERIOD' && <p>No trading sessions in this period.</p>}
+      {data?.status === 'AVAILABLE' && (
+        <>
+          <p>
+            Physical net sales: <Money cents={data.revenue?.physicalNetSalesCents ?? null} />
+          </p>
+          <p>
+            Digital net sales: <Money cents={data.revenue?.digitalNetSalesCents ?? null} />
+          </p>
+          <p>
+            Physical COGS: <Money cents={data.cost?.physicalCogsCents ?? null} />
+          </p>
+          <p>
+            Physical product gross profit:{' '}
+            <Money cents={data.grossProfit?.physicalProductGrossProfitCents ?? null} /> · Excludes
+            digital services
+          </p>
+          <p>Physical gross margin: {formatProfitabilityMargin(data)}</p>
+          <p>
+            Cost coverage: {data.cost?.availability ?? 'Unknown'} ·{' '}
+            {data.cost?.coveredEventCount ?? 0}/{data.cost?.requiredEventCount ?? 0} required events
+            covered
+          </p>
+          {data.cost?.missingEventCount ? (
+            <p role="status">{data.cost.missingEventCount} events have missing or unknown costs.</p>
+          ) : null}
+          {data.quality === 'MISMATCH' && (
+            <p role="alert">Financial reconciliation found conflicting facts.</p>
+          )}
+          {data.period.status === 'IN_PROGRESS' && <p>Period in progress; figures may change.</p>}
+        </>
+      )}
+    </section>
+  );
+}
+
 function businessDateToday() {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Africa/Johannesburg',
@@ -2163,6 +2243,9 @@ export function OwnerReportsPage() {
     { period, anchorDate },
     (shop) => ownerDashboardReads.refundSettlementReportV1(readClient(), shop, period, anchorDate),
   );
+  const profitability = useOwnerRead('reports-profitability-v1', { period, anchorDate }, (shop) =>
+    ownerDashboardReads.profitabilityReportV1(readClient(), shop, period, anchorDate),
+  );
   const report = data.data;
   const metrics = report?.metrics;
   return (
@@ -2192,6 +2275,7 @@ export function OwnerReportsPage() {
       </div>
       <nav aria-label="Report sections" className="owner-report-sections">
         <a href="#sales-report">Sales</a>
+        <a href="#profitability-report">Profitability</a>
         <a href="#refund-settlement-report">Refund settlement</a>
         <a href="#cash-report">Cash and expenses</a>
         <a href="#procurement-report">Purchases and receiving</a>
@@ -2206,6 +2290,91 @@ export function OwnerReportsPage() {
       {report?.status === 'NO_SESSIONS_IN_PERIOD' && (
         <p role="status">No trading sessions opened in this reporting period.</p>
       )}
+      <section id="profitability-report" aria-labelledby="profitability-report-heading">
+        <h2 id="profitability-report-heading">Profitability</h2>
+        <p>
+          Physical product gross profit · Excludes digital services. Digital costs and commissions
+          are not included.
+        </p>
+        <ReadState loading={profitability.isLoading} failed={profitability.isError} />
+        {profitability.data?.status === 'NO_SESSIONS_IN_PERIOD' && (
+          <p>No trading sessions opened in this period.</p>
+        )}
+        {profitability.data?.status === 'AVAILABLE' && (
+          <>
+            <dl>
+              <dt>Physical net sales</dt>
+              <dd>
+                <Money cents={profitability.data.revenue?.physicalNetSalesCents} />
+              </dd>
+              <dt>Digital net sales</dt>
+              <dd>
+                <Money cents={profitability.data.revenue?.digitalNetSalesCents} />
+              </dd>
+              <dt>Net completed sales</dt>
+              <dd>
+                <Money cents={profitability.data.revenue?.netCompletedSalesCents} />
+              </dd>
+              <dt>Physical COGS</dt>
+              <dd>
+                <Money cents={profitability.data.cost?.physicalCogsCents} />
+              </dd>
+              <dt>Physical product gross profit</dt>
+              <dd>
+                <strong>
+                  <Money cents={profitability.data.grossProfit?.physicalProductGrossProfitCents} />
+                </strong>
+              </dd>
+              <dt>Physical gross margin</dt>
+              <dd>{formatProfitabilityMargin(profitability.data)}</dd>
+            </dl>
+            <p role={profitability.data.quality === 'MISMATCH' ? 'alert' : 'status'}>
+              Cost coverage: {profitability.data.cost?.availability ?? 'Unknown'} ·{' '}
+              {profitability.data.cost?.coveredEventCount ?? 0} of{' '}
+              {profitability.data.cost?.requiredEventCount ?? 0} required movement events covered.
+            </p>
+            {profitability.data.cost?.missingEventCount ? (
+              <p role="alert">
+                {profitability.data.cost.missingEventCount} events have missing or unknown cost
+                facts; unsupported gross profit and margin are withheld.
+              </p>
+            ) : null}
+            {profitability.data.cost?.noCogsReversalPostedCount ? (
+              <p>
+                No COGS reversal posted for {profitability.data.cost.noCogsReversalPostedCount}{' '}
+                refund restorations. The original acquisition cost may remain unknown.
+              </p>
+            ) : null}
+            {profitability.data.limitations.map((limitation) => (
+              <p key={limitation}>{limitation}</p>
+            ))}
+            <h3>Inventory losses (separate from COGS)</h3>
+            <dl>
+              <dt>Write-offs</dt>
+              <dd>
+                <Money cents={profitability.data.inventoryLosses?.writeOffCents} />
+              </dd>
+              <dt>Negative stock adjustments</dt>
+              <dd>
+                <Money cents={profitability.data.inventoryLosses?.negativeAdjustmentCents} />
+              </dd>
+              <dt>Conversion losses</dt>
+              <dd>
+                <Money cents={profitability.data.inventoryLosses?.conversionLossCents} />
+              </dd>
+              <dt>Unknown loss events</dt>
+              <dd>{profitability.data.inventoryLosses?.unknownLossCount ?? 'Unknown'}</dd>
+            </dl>
+            <Section title="Reconciliation and quality">
+              {Object.entries(profitability.data.reconciliation ?? {}).map(([check, result]) => (
+                <p key={check}>
+                  {check}: {result}
+                </p>
+              ))}
+            </Section>
+          </>
+        )}
+      </section>
       {report?.status === 'AVAILABLE' && metrics && (
         <>
           <p role={report.quality === 'NEEDS_ATTENTION' ? 'alert' : 'status'}>

@@ -5988,6 +5988,10 @@ export type Database = {
         Args: { p_anchor_date?: string; p_period: string; p_shop_id: string }
         Returns: Json
       }
+      owner_report_profitability_v1: {
+        Args: { p_anchor_date?: string; p_period: string; p_shop_id: string }
+        Returns: Json
+      }
       owner_report_refund_settlement_v1: {
         Args: { p_anchor_date?: string; p_period: string; p_shop_id: string }
         Returns: Json

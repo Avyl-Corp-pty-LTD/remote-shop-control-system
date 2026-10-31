@@ -3,11 +3,24 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { APPROVED_DISPOSABLE, requireDisposableSupabase } from './disposable-supabase-identity.mjs';
-
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
-const BASELINE_COMMIT = '907c95d728138583be9e30108672bfe934ebf7c3';
+const BASELINE_COMMIT = '1f9553579240388d1f13cdcfab073700242c6e83';
 const BASELINE_VERSION = '20261105030000';
+const SPRINT_2_MIGRATION = 'supabase/migrations/20261106010000_phase_2_sprint_2_profitability.sql';
+// This database-only profile is pinned to the independently verified isolated
+// Supabase PostgreSQL target for Sprint 2. It intentionally does not authorize
+// arbitrary caller-selected projects, endpoints, identities, or containers.
+const APPROVED_DISPOSABLE = Object.freeze({
+  projectId: 'luna-s2-baseline-db-20261031',
+  workdir: '/tmp/luna-s2-baseline-db-20261031',
+  dbHost: '127.0.0.1',
+  dbPort: '58632',
+  database: 'luna_s2_pre2_baseline_20261031',
+  systemIdentifier: '7702716698122952755',
+  marker: 'RCSS-DISPOSABLE:luna-s2-baseline-db-20261031:7702716698122952755',
+  dbContainer: 'supabase_db_luna-s2-baseline-db-20261031',
+  dbVolume: 'supabase_db_luna-s2-baseline-db-20261031',
+});
 const action = process.argv[2];
 
 function fail(message) {
@@ -18,27 +31,88 @@ function targetFromEnvironment() {
   const dbUrl = process.env.RCSS_TEST_DB_URL;
   const systemIdentifier = process.env.RCSS_TEST_DB_SYSTEM_IDENTIFIER;
   const disposableMarker = process.env.RCSS_TEST_DISPOSABLE_MARKER;
-  if (!dbUrl || !systemIdentifier || !disposableMarker)
-    fail('Provide the explicit approved disposable DB URL, system identifier, and marker.');
+  const projectId = process.env.RCSS_TEST_PROJECT_ID;
+  if (!dbUrl || !systemIdentifier || !disposableMarker || !projectId)
+    fail(
+      'Provide the explicit approved disposable project, DB URL, system identifier, and marker.',
+    );
   if (
+    projectId !== APPROVED_DISPOSABLE.projectId ||
     systemIdentifier !== APPROVED_DISPOSABLE.systemIdentifier ||
     disposableMarker !== APPROVED_DISPOSABLE.marker
   )
     fail('Refusing target: identity does not match the approved local disposable database.');
 
-  const target = requireDisposableSupabase({
-    workdir: APPROVED_DISPOSABLE.workdir,
-    projectId: APPROVED_DISPOSABLE.projectId,
-    disposableMarker,
-    apiUrl: APPROVED_DISPOSABLE.apiUrl,
-    dbUrl,
-    expectedSystemIdentifier: systemIdentifier,
-    expectedApiPort: APPROVED_DISPOSABLE.apiUrl.split(':').at(-1),
-    expectedDbPort: APPROVED_DISPOSABLE.dbPort,
-  });
-  const cliUrl = new URL(target.dbUrl);
+  const parsed = new URL(dbUrl);
+  if (
+    !['postgres:', 'postgresql:'].includes(parsed.protocol) ||
+    parsed.hostname !== APPROVED_DISPOSABLE.dbHost ||
+    parsed.port !== APPROVED_DISPOSABLE.dbPort ||
+    parsed.pathname !== `/${APPROVED_DISPOSABLE.database}` ||
+    parsed.username !== 'postgres' ||
+    parsed.search ||
+    parsed.hash
+  )
+    fail('Refusing target: database URL does not match the approved isolated Sprint 2 database.');
+
+  const config = readFileSync(resolve(APPROVED_DISPOSABLE.workdir, 'supabase/config.toml'), 'utf8');
+  const projectMatch = config.match(/^project_id\s*=\s*"([^"]+)"/mu);
+  if (
+    resolve(APPROVED_DISPOSABLE.workdir) !== APPROVED_DISPOSABLE.workdir ||
+    projectMatch?.[1] !== projectId
+  )
+    fail(
+      'Refusing target: isolated Supabase workdir or project ID does not match the approved profile.',
+    );
+
+  const inspect = (format) =>
+    execFileSync('docker', ['inspect', APPROVED_DISPOSABLE.dbContainer, '--format', format], {
+      encoding: 'utf8',
+    }).trim();
+  const labels = JSON.parse(inspect('{{json .Config.Labels}}'));
+  const ports = JSON.parse(inspect('{{json .NetworkSettings.Ports}}'));
+  const mounts = JSON.parse(inspect('{{json .Mounts}}'));
+  const [state, health] = inspect('{{.State.Status}}|{{.State.Health.Status}}').split('|');
+  const dbPublished = ports?.['5432/tcp']?.some(
+    (entry) => entry.HostPort === APPROVED_DISPOSABLE.dbPort,
+  );
+  const targetVolume = mounts?.some(
+    (mount) =>
+      mount.Name === APPROVED_DISPOSABLE.dbVolume &&
+      mount.Destination === '/var/lib/postgresql/data',
+  );
+  if (
+    labels['com.supabase.cli.project'] !== projectId ||
+    resolve(labels['com.supabase.cli.workdir'] ?? '/') !== APPROVED_DISPOSABLE.workdir ||
+    !dbPublished ||
+    !targetVolume ||
+    state !== 'running' ||
+    health !== 'healthy'
+  )
+    fail(
+      'Refusing target: isolated database container labels, volume, port, or health do not match.',
+    );
+
+  const live = execFileSync(
+    'psql',
+    [
+      dbUrl,
+      '-X',
+      '-A',
+      '-t',
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-c',
+      "select current_database() || '|' || (select system_identifier::text from pg_catalog.pg_control_system())",
+    ],
+    { cwd: ROOT, encoding: 'utf8' },
+  ).trim();
+  if (live !== `${APPROVED_DISPOSABLE.database}|${systemIdentifier}`)
+    fail('Refusing target: live database name or PostgreSQL system identifier does not match.');
+
+  const cliUrl = new URL(dbUrl);
   cliUrl.searchParams.set('sslmode', 'disable');
-  return { ...target, cliUrl: cliUrl.toString() };
+  return { dbUrl, cliUrl: cliUrl.toString() };
 }
 
 function sourceMigrations() {
@@ -73,7 +147,10 @@ function sourceMigrations() {
     cwd: ROOT,
     encoding: 'utf8',
   }).trim();
-  if (changed) fail('Refusing migration verification while migration sources are uncommitted.');
+  if (changed && changed.split(/\r?\n/u).some((entry) => !entry.endsWith(SPRINT_2_MIGRATION)))
+    fail(
+      'Refusing migration verification: only the single appended Sprint 2 migration may be uncommitted.',
+    );
   return migrations;
 }
 

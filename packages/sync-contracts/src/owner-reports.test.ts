@@ -9,6 +9,7 @@ import {
   ownerStockReportV1Schema,
   ownerRefundSettlementReportV1Schema,
   ownerSaleDetailV2Schema,
+  ownerProfitabilityReportV1Schema,
 } from './owner-reports';
 
 const report = {
@@ -126,6 +127,97 @@ describe('Owner sales report v1 contract', () => {
         items: [{ ...page.items[0], effectStatus: 'BUSINESS_EFFECT_FINALISED' }],
       }),
     ).toThrow();
+  });
+});
+
+describe('Owner profitability report v1 contract', () => {
+  const base = {
+    definitionVersion: 1,
+    report: 'profitability',
+    period: {
+      kind: 'DAY',
+      from: '2026-10-31',
+      toExclusive: '2026-11-01',
+      status: 'CLOSED',
+      sessionCount: 1,
+      sessions: [
+        {
+          sessionId: '30000000-0000-4000-8000-000000000001',
+          businessDate: '2026-10-31',
+          state: 'CLOSED',
+          openedAt: '2026-10-31T07:00:00Z',
+          closedAt: '2026-10-31T16:00:00Z',
+        },
+      ],
+    },
+    asOf: '2026-10-31T16:00:00Z',
+    status: 'AVAILABLE',
+    quality: 'PASS',
+    revenue: {
+      physicalNetSalesCents: '1000',
+      digitalNetSalesCents: '200',
+      netCompletedSalesCents: '1200',
+    },
+    cost: {
+      availability: 'AVAILABLE',
+      physicalCogsCents: '500',
+      exactSubminor: '500000000',
+      exactMinusRoundedSubminor: '0',
+      requiredEventCount: 1,
+      coveredEventCount: 1,
+      missingEventCount: 0,
+      missingReasons: [],
+      noCogsReversalPostedCount: 0,
+    },
+    grossProfit: {
+      availability: 'AVAILABLE',
+      physicalProductGrossProfitCents: '500',
+      physicalGrossMarginPercent: '50.00',
+      disclosure: 'Excludes digital services',
+    },
+    inventoryLosses: {
+      status: 'AVAILABLE',
+      writeOffCents: '0',
+      negativeAdjustmentCents: '0',
+      conversionLossCents: '0',
+      unknownLossCount: 0,
+    },
+    reconciliation: {
+      'R-P1': 'PASS',
+      'R-P2': 'PASS',
+      'R-P3': 'PASS',
+      'R-P4': 'PASS',
+      'R-P5': 'PASS',
+      'R-P6': 'PASS',
+      'R-P7': 'PASS',
+    },
+    limitations: [],
+  };
+
+  it('accepts the strict versioned response using exact decimal strings', () => {
+    expect(ownerProfitabilityReportV1Schema.parse(base).cost?.physicalCogsCents).toBe('500');
+  });
+
+  it('rejects extra fields and refuses to turn UNKNOWN into a zero cost', () => {
+    expect(() => ownerProfitabilityReportV1Schema.parse({ ...base, cogsCents: '0' })).toThrow();
+    expect(() =>
+      ownerProfitabilityReportV1Schema.parse({
+        ...base,
+        cost: { ...base.cost, availability: 'PARTIAL_COST_COVERAGE', physicalCogsCents: '0' },
+      }),
+    ).toThrow();
+    expect(
+      ownerProfitabilityReportV1Schema.parse({
+        ...base,
+        cost: { ...base.cost, availability: 'PARTIAL_COST_COVERAGE', physicalCogsCents: null },
+        grossProfit: {
+          ...base.grossProfit,
+          availability: 'PARTIAL_COST_COVERAGE',
+          physicalProductGrossProfitCents: null,
+          physicalGrossMarginPercent: null,
+        },
+      }).cost?.physicalCogsCents,
+    ).toBeNull();
   });
 });
 

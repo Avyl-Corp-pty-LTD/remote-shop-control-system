@@ -198,6 +198,142 @@ export const ownerRefundSettlementReportV1Schema = z
   });
 export type OwnerRefundSettlementReportV1 = z.infer<typeof ownerRefundSettlementReportV1Schema>;
 
+const profitabilityCents = z.string().regex(/^-?(0|[1-9]\d{0,37})$/);
+const profitabilityAvailability = z.enum([
+  'NOT_ACTIVATED',
+  'PARTIAL_COST_COVERAGE',
+  'AVAILABLE',
+  'INTEGRITY_ERROR',
+  'MARGIN_UNDEFINED_ZERO_SALES',
+  'MARGIN_UNDEFINED_NEGATIVE_SALES',
+]);
+export const ownerProfitabilityReportV1Schema = z
+  .object({
+    definitionVersion: z.literal(1),
+    report: z.literal('profitability'),
+    period: reportPeriodV1,
+    asOf: instant,
+    status: z.enum(['AVAILABLE', 'NO_SESSIONS_IN_PERIOD']),
+    quality: z.enum(['PASS', 'MISMATCH', 'UNAVAILABLE']),
+    revenue: z
+      .object({
+        physicalNetSalesCents: profitabilityCents,
+        digitalNetSalesCents: profitabilityCents,
+        netCompletedSalesCents: profitabilityCents,
+      })
+      .strict()
+      .nullable(),
+    cost: z
+      .object({
+        availability: profitabilityAvailability,
+        physicalCogsCents: profitabilityCents.nullable(),
+        exactSubminor: profitabilityCents.nullable(),
+        exactMinusRoundedSubminor: profitabilityCents.nullable(),
+        requiredEventCount: z.number().int().nonnegative(),
+        coveredEventCount: z.number().int().nonnegative(),
+        missingEventCount: z.number().int().nonnegative(),
+        missingReasons: z
+          .array(
+            z
+              .object({
+                reason: z.string().min(1).max(80),
+                eventCount: z.number().int().positive(),
+              })
+              .strict(),
+          )
+          .max(20),
+        noCogsReversalPostedCount: z.number().int().nonnegative(),
+      })
+      .strict()
+      .nullable(),
+    grossProfit: z
+      .object({
+        availability: profitabilityAvailability,
+        physicalProductGrossProfitCents: profitabilityCents.nullable(),
+        physicalGrossMarginPercent: z
+          .string()
+          .regex(/^-?\d{1,38}\.\d{2}$/)
+          .nullable(),
+        disclosure: z.literal('Excludes digital services'),
+      })
+      .strict()
+      .nullable(),
+    inventoryLosses: z
+      .object({
+        status: z.enum(['AVAILABLE', 'PARTIAL', 'UNKNOWN', 'NOT_ACTIVATED', 'INTEGRITY_ERROR']),
+        writeOffCents: profitabilityCents.nullable(),
+        negativeAdjustmentCents: profitabilityCents.nullable(),
+        conversionLossCents: profitabilityCents.nullable(),
+        unknownLossCount: z.number().int().nonnegative(),
+      })
+      .strict()
+      .nullable(),
+    reconciliation: z
+      .object({
+        'R-P1': z.enum(['PASS', 'MISMATCH', 'NOT_APPLICABLE']),
+        'R-P2': z.enum(['PASS', 'MISMATCH', 'NOT_APPLICABLE']),
+        'R-P3': z.enum(['PASS', 'MISMATCH', 'NOT_APPLICABLE']),
+        'R-P4': z.enum(['PASS', 'MISMATCH', 'NOT_APPLICABLE']),
+        'R-P5': z.enum(['PASS', 'MISMATCH', 'NOT_APPLICABLE']),
+        'R-P6': z.enum(['PASS', 'MISMATCH', 'NOT_APPLICABLE']),
+        'R-P7': z.enum(['PASS', 'MISMATCH', 'NOT_APPLICABLE']),
+      })
+      .strict()
+      .nullable(),
+    limitations: z.array(z.string().min(1).max(120)).max(20),
+  })
+  .strict()
+  .superRefine((report, context) => {
+    if (!report.revenue || !report.cost || !report.grossProfit || !report.reconciliation) return;
+    const withheld = ['NOT_ACTIVATED', 'PARTIAL_COST_COVERAGE', 'INTEGRITY_ERROR'].includes(
+      report.cost.availability,
+    );
+    if (
+      withheld &&
+      (report.cost.physicalCogsCents !== null ||
+        report.grossProfit.physicalProductGrossProfitCents !== null)
+    ) {
+      context.addIssue({
+        code: 'custom',
+        message: 'withheld cost coverage cannot carry a COGS or gross-profit amount',
+      });
+    }
+    if (!withheld && report.cost.physicalCogsCents === null) {
+      context.addIssue({
+        code: 'custom',
+        message: 'available cost coverage requires a supported COGS amount',
+      });
+    }
+    if (
+      BigInt(report.revenue.physicalNetSalesCents) + BigInt(report.revenue.digitalNetSalesCents) !==
+      BigInt(report.revenue.netCompletedSalesCents)
+    ) {
+      context.addIssue({
+        code: 'custom',
+        message: 'physical and digital revenue must reconcile to approved net sales',
+      });
+    }
+    const failedCheck = Object.values(report.reconciliation).some(
+      (result) => result === 'MISMATCH',
+    );
+    if (failedCheck !== (report.quality === 'MISMATCH')) {
+      context.addIssue({
+        code: 'custom',
+        message: 'reconciliation mismatch and report quality must agree',
+      });
+    }
+    if (
+      report.quality === 'MISMATCH' &&
+      report.grossProfit.physicalProductGrossProfitCents !== null
+    ) {
+      context.addIssue({
+        code: 'custom',
+        message: 'integrity failures must withhold physical gross profit',
+      });
+    }
+  });
+export type OwnerProfitabilityReportV1 = z.infer<typeof ownerProfitabilityReportV1Schema>;
+
 const cashReportSessionV1 = z
   .object({
     sessionId: z.string().uuid(),

@@ -6,6 +6,9 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 const mocks = vi.hoisted(() => ({
   readModules: [] as string[],
   valuationData: undefined as unknown,
+  homeData: undefined as unknown,
+  salesReport: undefined as unknown,
+  profitabilityReport: undefined as unknown,
 }));
 vi.mock('../../auth/useAccess', () => ({
   useAccess: () => ({
@@ -22,7 +25,16 @@ vi.mock('./use-owner-read', () => ({
   useOwnerRead: (module: string, params?: unknown) => {
     mocks.readModules.push(module);
     return {
-      data: module === 'stock' && params === 'valuation' ? mocks.valuationData : undefined,
+      data:
+        module === 'stock' && params === 'valuation'
+          ? mocks.valuationData
+          : module === 'home'
+            ? mocks.homeData
+            : module === 'reports-sales-v1'
+              ? mocks.salesReport
+              : module === 'reports-profitability-v1'
+                ? mocks.profitabilityReport
+                : undefined,
       dataUpdatedAt: 0,
       isError: false,
       isLoading: false,
@@ -34,7 +46,7 @@ vi.mock('../../data/remote/client', () => ({ getSupabaseClient: () => ({ kind: '
 vi.mock('./OwnerHomePage', () => ({ default: () => <p>Closing support</p> }));
 vi.mock('./OwnerStockPage', () => ({ default: () => <p>Stock controls</p> }));
 
-import OwnerHome, { OwnerStockRoutePage } from './OwnerPages';
+import OwnerHome, { OwnerReportsPage, OwnerStockRoutePage } from './OwnerPages';
 
 function renderAt(path: string) {
   return render(
@@ -42,6 +54,7 @@ function renderAt(path: string) {
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/owner" element={<OwnerHome />} />
+          <Route path="/owner/reports" element={<OwnerReportsPage />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -52,6 +65,9 @@ afterEach(() => {
   cleanup();
   mocks.readModules = [];
   mocks.valuationData = undefined;
+  mocks.homeData = undefined;
+  mocks.salesReport = undefined;
+  mocks.profitabilityReport = undefined;
 });
 
 describe('LUNA dashboard views', () => {
@@ -78,15 +94,100 @@ describe('LUNA dashboard views', () => {
   });
 
   it('renders the approved Overview dashboard for /owner and unknown views', () => {
+    mocks.homeData = {
+      asOf: '2026-10-31T12:00:00Z',
+      quality: 'COMPLETE',
+      cash: { status: 'NO_CURRENT_BUSINESS_SESSION', countState: null },
+      stock: { status: 'UNAVAILABLE', counts: null, countState: null },
+      credit: { status: 'UNAVAILABLE' },
+      sales: { status: 'AVAILABLE', grossSalesCents: '1500', transactionCount: 1, quality: 'GOOD' },
+      refundLifecycle: {
+        unresolvedAttempts: 0,
+        executedNotCompleted: 0,
+        revokedAuthorizerUntouched: 0,
+        nearExpiry: 0,
+      },
+    };
+    mocks.salesReport = { status: 'AVAILABLE', metrics: { netCompletedSalesCents: '1200' } };
+    mocks.profitabilityReport = {
+      status: 'AVAILABLE',
+      quality: 'PASS',
+      period: { status: 'CLOSED' },
+      revenue: { physicalNetSalesCents: '1000', digitalNetSalesCents: '200' },
+      cost: {
+        availability: 'PARTIAL_COST_COVERAGE',
+        physicalCogsCents: null,
+        coveredEventCount: 1,
+        requiredEventCount: 2,
+        missingEventCount: 1,
+      },
+      grossProfit: {
+        availability: 'PARTIAL_COST_COVERAGE',
+        physicalProductGrossProfitCents: null,
+        physicalGrossMarginPercent: null,
+      },
+    };
     for (const path of ['/owner', '/owner?view=unknown']) {
       const view = renderAt(path);
       expect(screen.getByRole('heading', { level: 1, name: 'Shop Overview' })).toHaveClass(
         'luna-page-title',
       );
       expect(screen.queryByText('This view is being developed.')).not.toBeInTheDocument();
+      expect(
+        screen.getByText(
+          (_, element) =>
+            element?.tagName === 'P' && element.textContent?.includes('Gross sales:') === true,
+        ),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          (_, element) =>
+            element?.tagName === 'P' && element.textContent?.includes('Net sales:') === true,
+        ),
+      ).toBeInTheDocument();
+      expect(screen.getByLabelText('R15.00, South African rand')).toBeInTheDocument();
+      expect(screen.getByLabelText('R12.00, South African rand')).toBeInTheDocument();
+      expect(screen.getAllByText(/Cost coverage: PARTIAL_COST_COVERAGE/u)).toHaveLength(2);
+      expect(screen.getAllByText(/1\/2 required events covered/u)).toHaveLength(2);
+      expect(screen.getAllByText(/Physical gross margin: Unavailable/u)).toHaveLength(2);
+      expect(
+        screen.getByText('Physical product gross profit · Excludes digital services'),
+      ).toBeInTheDocument();
+      expect(screen.getByText(/Current period/u)).toBeInTheDocument();
+      expect(screen.getByText(/Comparison period/u)).toBeInTheDocument();
       view.unmount();
     }
     expect(mocks.readModules).toContain('home');
+    expect(mocks.readModules).toContain('reports-profitability-v1');
+    expect(mocks.readModules).toContain('reports-sales-v1');
+  });
+  it('distinguishes an undefined margin from a margin withheld for cost coverage', () => {
+    mocks.profitabilityReport = {
+      status: 'AVAILABLE',
+      period: { status: 'CLOSED' },
+      revenue: { physicalNetSalesCents: '0', digitalNetSalesCents: '0' },
+      cost: { availability: 'AVAILABLE', physicalCogsCents: '0' },
+      grossProfit: {
+        availability: 'MARGIN_UNDEFINED_ZERO_SALES',
+        physicalProductGrossProfitCents: '0',
+        physicalGrossMarginPercent: null,
+      },
+    };
+    renderAt('/owner');
+    expect(
+      screen.getAllByText(/Physical gross margin: Undefined: physical net sales are zero/u),
+    ).toHaveLength(2);
+  });
+  it('adds Profitability to Shop Reports using the existing date and period controls', () => {
+    renderAt('/owner/reports?period=WEEK&date=2026-10-31');
+    expect(screen.getByRole('heading', { level: 1, name: 'Shop Reports' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Profitability' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Period')).toHaveValue('WEEK');
+    expect(screen.getByLabelText('Date in period')).toHaveValue('2026-10-31');
+    expect(screen.getByRole('link', { name: 'Profitability' })).toHaveAttribute(
+      'href',
+      '#profitability-report',
+    );
   });
   it('shows Owner Stock valuation with exact money, partial coverage and exclusions', () => {
     mocks.valuationData = {
