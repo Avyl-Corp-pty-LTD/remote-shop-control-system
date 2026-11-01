@@ -85,7 +85,8 @@ select is(private.run_operation_gate('expense_worker_v1','owner'),null,'the Work
 select is(private.run_operation_gate(null,'worker'),null,'no gate never denies');
 
 select is((select array_agg(code order by code) from public.expense_categories),
-  array['bank_charges','other','purchase_payment','purchase_transport','repairs_maintenance','supplies','utilities'],'the canonical category universe is the seven seeded codes');
+  array['bank_charges','communications','other','purchase_payment','purchase_transport','rent','repairs_maintenance','security','supplies','utilities','wages'],
+  'the canonical category universe contains the seven original plus four approved Owner codes');
 select is((select array_agg(code order by code) from public.expense_categories where private.worker_expense_category_allowed(code)),
   array['other','purchase_transport','repairs_maintenance','supplies','utilities'],'exactly five categories are Worker-allowed');
 select ok(not private.worker_expense_category_allowed('bank_charges') and not private.worker_expense_category_allowed('purchase_payment')

@@ -10,6 +10,7 @@ export * from './owner-financial-readers';
 export * from './owner-refund-compat';
 
 export * from './expense-policy';
+export * from './owner-operating-expense';
 
 export const OPERATION_STATES = [
   'awaiting_dependencies',

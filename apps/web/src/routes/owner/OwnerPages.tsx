@@ -58,6 +58,11 @@ import {
   saveOwnerDigitalSalePolicy,
   type OwnerDigitalSalePolicy,
 } from '../../features/owner/digital-sale-policy-client';
+import {
+  createOwnerOperatingExpenseEnvelope,
+  submitOwnerOperatingExpense,
+} from '../../features/expenses/owner-operating-expense-client';
+import { OWNER_OPERATING_EXPENSE_CATEGORIES } from '@avyl/sync-contracts';
 
 function readClient() {
   const state = getSupabaseClient();
@@ -3019,6 +3024,7 @@ export function OwnerReportsPage() {
 }
 
 export function OwnerCashPage() {
+  const { account } = useAccess();
   const data = useOwnerRead('cash', null, (shop) => ownerDashboardReads.cash(readClient(), shop));
   const session = useOwnerRead('session', null, (shop) =>
     ownerDashboardReads.session(readClient(), shop),
@@ -3127,9 +3133,190 @@ export function OwnerCashPage() {
           </>
         )
       )}
+      {account?.role === 'owner' && session.data?.currentSession && (
+        <OwnerOperatingExpenseForm
+          account={account}
+          sessionId={session.data.currentSession.sessionId}
+          sessionState={session.data.currentSession.state}
+        />
+      )}
       <OwnerLastVerifiedCash />
       <OwnerSessionHistory />
     </div>
+  );
+}
+
+const OWNER_EXPENSE_LABELS: Record<(typeof OWNER_OPERATING_EXPENSE_CATEGORIES)[number], string> = {
+  purchase_transport: 'Purchase transport',
+  utilities: 'Utilities',
+  repairs_maintenance: 'Repairs and maintenance',
+  supplies: 'Supplies',
+  bank_charges: 'Bank charges',
+  other: 'Other',
+  rent: 'Rent',
+  wages: 'Wages',
+  security: 'Security',
+  communications: 'Communications',
+};
+
+function OwnerOperatingExpenseForm({
+  account,
+  sessionId,
+  sessionState,
+}: {
+  account: NonNullable<ReturnType<typeof useAccess>['account']>;
+  sessionId: string;
+  sessionState: 'OPEN' | 'ACTIVE' | 'CLOSING' | 'CLOSED';
+}) {
+  const queryClient = useQueryClient();
+  const [category, setCategory] =
+    useState<(typeof OWNER_OPERATING_EXPENSE_CATEGORIES)[number]>('utilities');
+  const [amount, setAmount] = useState('');
+  const [description, setDescription] = useState('');
+  const [paymentSource, setPaymentSource] = useState<'till_cash' | 'non_till'>('non_till');
+  const [envelope, setEnvelope] = useState<ReturnType<
+    typeof createOwnerOperatingExpenseEnvelope
+  > | null>(null);
+  const [result, setResult] = useState<Awaited<
+    ReturnType<typeof submitOwnerOperatingExpense>
+  > | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const amountCents = centsFromRands(amount);
+  const canStart = sessionState === 'ACTIVE' || sessionState === 'CLOSING';
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    setSubmitting(true);
+    try {
+      const currentEnvelope =
+        envelope ??
+        createOwnerOperatingExpenseEnvelope({
+          account,
+          sessionId,
+          expense: {
+            categoryCode: category,
+            amountCents: amountCents ?? '',
+            description,
+            paymentSource,
+          },
+        });
+      setEnvelope(currentEnvelope);
+      const next = await submitOwnerOperatingExpense(readClient(), currentEnvelope);
+      setResult(next);
+      if (next.kind === 'result' && next.state === 'accepted') {
+        await queryClient.invalidateQueries({
+          queryKey: ownerModulePrefix(
+            account.shopId,
+            account.authGeneration,
+            'expense-register-v1',
+          ),
+        });
+      }
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'expense_submission_failed');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function resetForNextExpense() {
+    setEnvelope(null);
+    setResult(null);
+    setError(null);
+    setAmount('');
+    setDescription('');
+  }
+
+  return (
+    <Section title="Record operating expense">
+      <p>
+        Operating expenses are immutable records. Till cash changes cash on hand; non-till payments
+        do not create cash movements.
+      </p>
+      <p>
+        Session attribution: {sessionId} ({sessionState}).
+      </p>
+      {!canStart && <p role="status">A current ACTIVE or CLOSING session is required.</p>}
+      {result ? (
+        <div role={result.kind === 'result' && result.state === 'accepted' ? 'status' : 'alert'}>
+          {result.kind === 'result' ? (
+            <p>
+              {result.state === 'accepted'
+                ? 'Expense recorded.'
+                : `Expense result: ${result.code}.`}
+              {result.replayed ? ' Exact replay returned the original result.' : ''}
+            </p>
+          ) : (
+            <p>Operation ID conflict. This expense was not changed.</p>
+          )}
+          <button type="button" onClick={resetForNextExpense}>
+            Record another expense
+          </button>
+        </div>
+      ) : (
+        <form onSubmit={submit}>
+          <label>
+            Category{' '}
+            <select
+              value={category}
+              disabled={Boolean(envelope) || submitting}
+              onChange={(event) => setCategory(event.target.value as typeof category)}
+            >
+              {OWNER_OPERATING_EXPENSE_CATEGORIES.map((code) => (
+                <option key={code} value={code}>
+                  {OWNER_EXPENSE_LABELS[code]}
+                </option>
+              ))}
+            </select>
+          </label>{' '}
+          <label>
+            Amount{' '}
+            <input
+              inputMode="decimal"
+              value={amount}
+              disabled={Boolean(envelope) || submitting}
+              onChange={(event) => setAmount(event.target.value)}
+              required
+            />
+          </label>{' '}
+          <label>
+            Description{' '}
+            <input
+              maxLength={200}
+              value={description}
+              disabled={Boolean(envelope) || submitting}
+              onChange={(event) => setDescription(event.target.value)}
+              required
+            />
+          </label>{' '}
+          <label>
+            Payment source{' '}
+            <select
+              value={paymentSource}
+              disabled={Boolean(envelope) || submitting}
+              onChange={(event) => setPaymentSource(event.target.value as typeof paymentSource)}
+            >
+              <option value="non_till">Non-till payment</option>
+              <option value="till_cash">Till cash</option>
+            </select>
+          </label>{' '}
+          <button
+            type="submit"
+            disabled={!canStart || !amountCents || !description.trim() || submitting}
+          >
+            {submitting ? 'Submitting…' : envelope ? 'Retry same submission' : 'Record expense'}
+          </button>
+          {error && (
+            <p role="alert">
+              Submission status is uncertain. Retry this same operation to receive its exact result.
+              ({error})
+            </p>
+          )}
+        </form>
+      )}
+    </Section>
   );
 }
 
@@ -3454,11 +3641,9 @@ function OwnerLastVerifiedCash() {
           </dd>
           <dt>Variance</dt>
           <dd>
-            {data.data.varianceCents === null ? (
-              'Unknown: no verified cash basis'
-            ) : (
-              cashVarianceCopy(data.data.varianceCents)
-            )}
+            {data.data.varianceCents === null
+              ? 'Unknown: no verified cash basis'
+              : cashVarianceCopy(data.data.varianceCents)}
           </dd>
           <dt>Cash basis</dt>
           <dd>{data.data.basisSource === 'none' ? 'Unknown' : data.data.basisSource}</dd>
@@ -3640,6 +3825,10 @@ function OwnerExpenseRegister({
           <option value="repairs_maintenance">Repairs and maintenance</option>
           <option value="supplies">Supplies</option>
           <option value="bank_charges">Bank charges</option>
+          <option value="rent">Rent</option>
+          <option value="wages">Wages</option>
+          <option value="security">Security</option>
+          <option value="communications">Communications</option>
           <option value="other">Other</option>
         </select>
       </label>{' '}

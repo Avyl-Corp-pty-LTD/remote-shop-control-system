@@ -15,6 +15,7 @@
     "test:conservation": "node scripts/with-disposable-supabase.mjs node scripts/sprint-13-3-conservation-manifest.test.mjs",
     "test:sprint-13-3-concurrency": "node scripts/operation-resolution-concurrency.run.mjs",
     "test:sprint-13-3-count-race": "node scripts/operation-resolution-count-race.run.mjs",
+    "test:sprint-3b-expense-close-concurrency": "node scripts/owner-expense-close-concurrency.test.mjs",
     "test:integration": "node scripts/run-integration-suites.mjs",
     "build": "pnpm --filter @avyl/web build",
     "dev": "pnpm --filter @avyl/web dev",

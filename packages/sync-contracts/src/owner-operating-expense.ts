@@ -1,0 +1,84 @@
+import { z } from 'zod';
+
+export const OWNER_OPERATING_EXPENSE_CATEGORIES = [
+  'purchase_transport',
+  'utilities',
+  'repairs_maintenance',
+  'supplies',
+  'bank_charges',
+  'other',
+  'rent',
+  'wages',
+  'security',
+  'communications',
+] as const;
+
+export const ownerOperatingExpenseInputSchema = z
+  .object({
+    categoryCode: z.enum(OWNER_OPERATING_EXPENSE_CATEGORIES),
+    amountCents: z
+      .string()
+      .regex(/^[1-9]\d{0,18}$/u)
+      .refine((value) => {
+        try {
+          return BigInt(value) <= (1n << 63n) - 1n;
+        } catch {
+          return false;
+        }
+      }),
+    description: z.string().trim().min(1).max(200),
+    paymentSource: z.enum(['till_cash', 'non_till']),
+  })
+  .strict();
+
+export const ownerOperatingExpenseEnvelopeSchema = z
+  .object({
+    envelopeVersion: z.literal(1),
+    operationId: z.string().uuid(),
+    operationType: z.literal('expense.record'),
+    payloadVersion: z.literal(1),
+    shopId: z.string().uuid(),
+    actorId: z.string().uuid(),
+    deviceId: z.string().uuid(),
+    localSequence: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+    shopSessionId: z.string().uuid(),
+    clientCreatedAt: z.string().datetime({ offset: true }),
+    timezone: z.literal('Africa/Johannesburg'),
+    dependencyIds: z.array(z.string().uuid()).max(16),
+    payload: ownerOperatingExpenseInputSchema.extend({ expenseId: z.string().uuid() }),
+    actorMembershipId: z.string().uuid().optional(),
+    clientAppVersion: z.string().max(128).optional(),
+  })
+  .strict();
+
+export const ownerOperatingExpenseOutcomeSchema = z
+  .object({
+    kind: z.literal('result'),
+    operationId: z.string().uuid(),
+    state: z.enum(['awaiting_dependencies', 'accepted', 'rejected', 'needs_attention']),
+    code: z.string().min(1),
+    metadata: z
+      .object({
+        entity_refs: z
+          .array(z.object({ type: z.string(), id: z.string().uuid() }).strict())
+          .optional(),
+      })
+      .strict(),
+    payloadHash: z.string().regex(/^[0-9a-f]{64}$/u),
+    receivedAt: z.string().datetime({ offset: true }),
+    processedAt: z.string().datetime({ offset: true }),
+    replayed: z.boolean(),
+  })
+  .strict()
+  .or(
+    z
+      .object({
+        kind: z.literal('conflict'),
+        operationId: z.string().uuid(),
+        code: z.literal('operation_id_conflict'),
+      })
+      .strict(),
+  );
+export type OwnerOperatingExpenseInput = z.infer<typeof ownerOperatingExpenseInputSchema>;
+export type OwnerOperatingExpenseEnvelope = z.infer<typeof ownerOperatingExpenseEnvelopeSchema>;
+export type OwnerOperatingExpenseOutcome = z.infer<typeof ownerOperatingExpenseOutcomeSchema>;

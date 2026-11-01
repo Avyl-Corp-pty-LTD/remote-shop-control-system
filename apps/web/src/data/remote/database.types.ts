@@ -5786,6 +5786,7 @@ export type Database = {
         }[]
       }
       expense_record: { Args: { p_envelope: Json }; Returns: Json }
+      owner_record_operating_expense_v1: { Args: { p_envelope: Json }; Returns: Json }
       finalize_evidence: {
         Args: {
           p_declared_content_type: string

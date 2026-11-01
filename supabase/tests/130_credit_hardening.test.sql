@@ -1,5 +1,5 @@
 begin;
-select plan(28);
+select plan(29);
 
 -- Sprint 9's permanent security and invariant manifest. The API contract is
 -- authenticated RPC/view access only; service_role has no credit reader/writer.
@@ -634,6 +634,8 @@ with baseline(signature) as (values
  'public.owner_last_verified_cash_v1(uuid)'::regprocedure,
  'public.owner_credit_customers_page_v1(uuid,integer,text)'::regprocedure,
  'public.owner_report_cash_v2(uuid,text,date)'::regprocedure
+]::oid[])), phase2_s3b(oid) as (select unnest(array[
+ 'public.owner_record_operating_expense_v1(jsonb)'::regprocedure
 ]::oid[])), expected(signature) as (
  select signature from baseline
  union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
@@ -682,6 +684,8 @@ with baseline(signature) as (values
  from phase2_s2 s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
  union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
  from phase2_s3a s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
+ union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
+ from phase2_s3b s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
 ), actual(signature) as (
  select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
  from pg_proc p join pg_namespace n on n.oid=p.pronamespace
@@ -824,6 +828,7 @@ with expected(oid,authenticated_exec) as (select x.oid,
  ,'public.owner_report_profitability_v1(uuid,text,date)'::regprocedure
  ,'private.profitability_period_facts(uuid,text,date)'::regprocedure
  ,'private.issue_inventory_costing_shop_authorization(uuid,text,text,text,timestamp with time zone,timestamp with time zone)'::regprocedure
+ ,'public.owner_record_operating_expense_v1(jsonb)'::regprocedure
  ]::oid[]) x(oid) join pg_proc p on p.oid=x.oid join pg_namespace n on n.oid=p.pronamespace)
 select ok(not exists(select 1 from expected e join pg_proc p on p.oid=e.oid
  where not p.prosecdef or not (p.proconfig @> array['search_path=""'])
@@ -843,6 +848,16 @@ select ok(not exists(select 1 from expected e join pg_proc p on p.oid=e.oid
         'private.assert_closing_regime_capabilities()'::regprocedure]::oid[]))
    or has_function_privilege('authenticated',p.oid,'EXECUTE')<>e.authenticated_exec
    or exists(select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a where a.grantee=0 and a.privilege_type='EXECUTE')),'none'));
+
+select ok((select p.prosecdef
+  and p.proconfig @> array['search_path=""']::text[]
+  and p.proacl='{postgres=X/postgres,authenticated=X/postgres}'::aclitem[]
+  and not has_function_privilege('public',p.oid,'EXECUTE')
+  and not has_function_privilege('anon',p.oid,'EXECUTE')
+  and has_function_privilege('authenticated',p.oid,'EXECUTE')
+  and not has_function_privilege('service_role',p.oid,'EXECUTE')
+ from pg_proc p where p.oid='public.owner_record_operating_expense_v1(jsonb)'::regprocedure),
+ 'Sprint 3B Owner expense wrapper is SECURITY DEFINER with exact authenticated-only EXECUTE ACL');
 
 select ok((select prosecdef and proconfig @> array['search_path=""']
   and not has_function_privilege('anon',oid,'EXECUTE')

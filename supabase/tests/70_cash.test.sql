@@ -15,7 +15,7 @@ select is(
 );
 select is((select min_payload_version||':'||max_payload_version from public.operation_types where code='sale.create'),'1:3','sale.create retains v1/v2 and adds v3');
 select ok(not exists(select 1 from public.sale_payments) and not exists(select 1 from public.cash_movements),'cash migration does not fabricate historical tender or cash movements');
-select ok((select count(*)=7 from public.expense_categories),'fixed V1 expense categories are seeded');
+select ok((select count(*)=11 from public.expense_categories),'seven original and four approved Owner operating categories are seeded');
 select ok((select bool_and(relrowsecurity) from pg_class where oid in ('public.sale_payments'::regclass,'public.expenses'::regclass,'public.bank_deposits'::regclass,'public.cash_counts'::regclass,'public.cash_opening_floats'::regclass,'public.cash_movements'::regclass,'public.cash_policies'::regclass)),'all authoritative cash tables enable RLS');
 select ok(not has_table_privilege('authenticated','public.cash_movements','insert') and not has_table_privilege('authenticated','public.expenses','update') and not has_table_privilege('service_role','public.bank_deposits','delete'),'authenticated and service roles have no direct cash mutation grant');
 select ok(
