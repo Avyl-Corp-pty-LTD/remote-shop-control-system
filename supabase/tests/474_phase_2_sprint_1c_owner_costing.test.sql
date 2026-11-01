@@ -303,12 +303,35 @@ select is(public.correct_sale(pg_temp.s1c_env(15,'47410000-0000-4000-8000-000000
         'pricingMode','fixed','priceId','47450000-0000-4000-8000-000000000004'))),
     'effectiveTenderCents',jsonb_build_object('cash','3','card','0','credit','0'),'stockEffectAck','none')))->>'code',
   'insufficient_stock','sale correction replacement exceeding available stock is terminally rejected');
+select is((public.correct_sale(pg_temp.s1c_env(15,'47410000-0000-4000-8000-000000000001',
+  '47430000-0000-4000-8000-000000000001','47420000-0000-4000-8000-000000000002','sale.correct',
+  jsonb_build_object('saleId','474a0000-0000-4000-8000-000000000001','expectedRevision',0,'lineCorrections',jsonb_build_array(
+    jsonb_build_object('sourceType','sale_line','sourceLineId','474b1000-0000-4000-8000-000000000001','reverseQuantityThousandths','1000',
+      'replacement',jsonb_build_object('productId','47440000-0000-4000-8000-000000000001','quantityThousandths','3000',
+        'pricingMode','fixed','priceId','47450000-0000-4000-8000-000000000004'))),
+    'effectiveTenderCents',jsonb_build_object('cash','3','card','0','credit','0'),'stockEffectAck','none')))->>'replayed')::boolean,true,
+  'replaying the CS001 correction refusal returns the same terminal result without retrying financial writes');
 reset role;
 select is((select count(*)::integer from public.sale_amendments where shop_id='47400000-0000-4000-8000-000000000001'
   and operation_id='474c0000-0000-4000-8000-000000000015')
   +(select count(*)::integer from public.inventory_movements where operation_id='474c0000-0000-4000-8000-000000000015')
   +(select count(*)::integer from public.cash_movements where operation_id='474c0000-0000-4000-8000-000000000015'),0,
   'correction stock refusal rolls back amendment, inventory and cash effects');
+select is((select state||':'||result_code from public.operations
+  where shop_id='47400000-0000-4000-8000-000000000001' and operation_id='474c0000-0000-4000-8000-000000000015'),
+  'rejected:insufficient_stock','CS001 operation retains the terminal rejection code and final state');
+select is((select count(*)::integer from public.sale_amendment_lines l join public.sale_amendments a
+  on a.shop_id=l.shop_id and a.id=l.amendment_id
+  where a.shop_id='47400000-0000-4000-8000-000000000001' and a.operation_id='474c0000-0000-4000-8000-000000000015'),0,
+  'CS001 rejection creates no amendment correction lines');
+select is((select count(*)::integer from public.sale_amendment_tenders t join public.sale_amendments a
+  on a.shop_id=t.shop_id and a.id=t.amendment_id
+  where a.shop_id='47400000-0000-4000-8000-000000000001' and a.operation_id='474c0000-0000-4000-8000-000000000015'),0,
+  'CS001 rejection creates no amendment tender rows');
+select is((select count(*)::integer from public.sale_amendment_inventory_overlap_claims c join public.sale_amendments a
+  on a.shop_id=c.shop_id and a.id=c.amendment_id
+  where a.shop_id='47400000-0000-4000-8000-000000000001' and a.operation_id='474c0000-0000-4000-8000-000000000015'),0,
+  'CS001 rejection creates no inventory overlap claims');
 
 set local role authenticated;
 select pg_temp.s1c_act('47410000-0000-4000-8000-000000000003');

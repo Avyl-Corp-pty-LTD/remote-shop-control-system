@@ -34,6 +34,8 @@ import type {
   OwnerActivityItemsPage as ActivityPageData,
   OwnerActivityFeedV2,
   OwnerCreditSummary,
+  OwnerExpenseRegisterV1,
+  OwnerSessionHistoryV1,
 } from '@avyl/sync-contracts';
 import { getSupabaseClient } from '../../data/remote/client';
 import { useAccess } from '../../auth/useAccess';
@@ -2226,8 +2228,8 @@ export function OwnerReportsPage() {
   const data = useOwnerRead('reports-sales-v1', { period, anchorDate }, (shop) =>
     ownerDashboardReads.salesReportV1(readClient(), shop, period, anchorDate),
   );
-  const cashData = useOwnerRead('reports-cash-v1', { period, anchorDate }, (shop) =>
-    ownerDashboardReads.cashReportV1(readClient(), shop, period, anchorDate),
+  const cashData = useOwnerRead('reports-cash-v2', { period, anchorDate }, (shop) =>
+    ownerDashboardReads.cashReportV2(readClient(), shop, period, anchorDate),
   );
   const procurementData = useOwnerRead('reports-procurement-v1', { period, anchorDate }, (shop) =>
     ownerDashboardReads.procurementReportV1(readClient(), shop, period, anchorDate),
@@ -2544,6 +2546,26 @@ export function OwnerReportsPage() {
         {cashData.data?.status === 'NO_SESSIONS_IN_PERIOD' && (
           <p role="status">No trading sessions opened in this reporting period.</p>
         )}
+        {cashData.data && (
+          <dl aria-label="Cash report quality coverage">
+            <dt>Sessions missing a cash count</dt>
+            <dd>{cashData.data.qualityDisclosure.missingCountSessions}</dd>
+            <dt>Exception closes</dt>
+            <dd>{cashData.data.qualityDisclosure.exceptionCloses}</dd>
+            <dt>Unreviewed cash variances</dt>
+            <dd>{cashData.data.qualityDisclosure.unreviewedVariances}</dd>
+            <dt>Pending cash affecting operations</dt>
+            <dd>{cashData.data.qualityDisclosure.pendingCashAffectingOperations}</dd>
+            <dt>Needs attention operations</dt>
+            <dd>{cashData.data.qualityDisclosure.needsAttentionOperations}</dd>
+            <dt>Possible unsynced activity</dt>
+            <dd>
+              {cashData.data.qualityDisclosure.possibleUnsyncedActivity
+                ? 'Possible'
+                : 'None reported'}
+            </dd>
+          </dl>
+        )}
         {cashData.data?.status === 'AVAILABLE' && cashData.data.metrics && (
           <>
             <p role={cashData.data.quality === 'NEEDS_ATTENTION' ? 'alert' : 'status'}>
@@ -2657,6 +2679,11 @@ export function OwnerReportsPage() {
             </p>
           </>
         )}
+        <OwnerExpenseRegister
+          key={`${period}:${anchorDate}`}
+          fromDate={cashData.data?.period.from ?? anchorDate}
+          toDateExclusive={cashData.data?.period.toExclusive ?? nextBusinessDate(anchorDate)}
+        />
       </section>
       <section id="refund-settlement-report" aria-labelledby="refund-settlement-heading">
         <h2 id="refund-settlement-heading">Refund settlement</h2>
@@ -3018,6 +3045,10 @@ export function OwnerCashPage() {
           <>
             <Quality value={c.quality} />
             <p>
+              Expected cash is the recognized session basis plus recorded signed cash movements; a
+              missing basis or count is shown as unavailable, never as zero.
+            </p>
+            <p>
               Basis:{' '}
               {c.basisState === 'NOT_ESTABLISHED'
                 ? 'No opening basis'
@@ -3096,6 +3127,8 @@ export function OwnerCashPage() {
           </>
         )
       )}
+      <OwnerLastVerifiedCash />
+      <OwnerSessionHistory />
     </div>
   );
 }
@@ -3331,6 +3364,11 @@ export function OwnerCreditPage() {
         <>
           <Quality value={d.quality} />
           <p>
+            Outstanding is recorded credit obligations remaining after recorded repayments. Overdue
+            uses each obligation’s recorded due date; headroom is the current limit less outstanding
+            and does not promise future approval.
+          </p>
+          <p>
             Outstanding: <Money cents={d.outstandingCents} />
           </p>
           <p>Customers with balance: {d.customerCount}</p>
@@ -3342,8 +3380,7 @@ export function OwnerCreditPage() {
             Repayments this session: <Money cents={d.repaymentsCurrentSessionCents} />
           </p>
           <p>Customers with available Credit: {d.customersWithHeadroom}</p>
-          <p>Customer rows are limited to the 50 returned by the server.</p>
-          <OwnerCreditCustomerRows customers={d.customers ?? []} />
+          <OwnerCreditCustomerPages />
           <Section title="Recent Credit Sales">
             <ol>
               {d.recentCreditSales?.map((s) => (
@@ -3377,6 +3414,301 @@ export function OwnerCreditCustomerRows({
         </li>
       ))}
     </ul>
+  );
+}
+
+function nextBusinessDate(date: string) {
+  const value = new Date(`${date}T00:00:00Z`);
+  value.setUTCDate(value.getUTCDate() + 1);
+  return value.toISOString().slice(0, 10);
+}
+
+function OwnerLastVerifiedCash() {
+  const data = useOwnerRead('last-verified-cash-v1', null, (shop) =>
+    ownerDashboardReads.lastVerifiedCashV1(readClient(), shop),
+  );
+  return (
+    <Section title="Last verified cash">
+      <ReadState loading={data.isLoading} failed={data.isError} />
+      {data.data?.availability === 'NO_VERIFIED_CASH' ? (
+        <p role="status">No normal closed session has a verified cash count.</p>
+      ) : data.data?.availability === 'AVAILABLE' ? (
+        <dl>
+          <dt>Counted cash</dt>
+          <dd>
+            <Money cents={data.data.countedCashCents} />
+          </dd>
+          <dt>Business date</dt>
+          <dd>{data.data.businessDate}</dd>
+          <dt>Session</dt>
+          <dd>{data.data.sessionId}</dd>
+          <dt>Count recorded</dt>
+          <dd>{formatOwnerTime(data.data.countedAt)}</dd>
+          <dt>Expected cash</dt>
+          <dd>
+            {data.data.expectedCashCents === null ? (
+              'Unknown: no verified cash basis'
+            ) : (
+              <Money cents={data.data.expectedCashCents} />
+            )}
+          </dd>
+          <dt>Variance</dt>
+          <dd>
+            {data.data.varianceCents === null ? (
+              'Unknown: no verified cash basis'
+            ) : (
+              cashVarianceCopy(data.data.varianceCents)
+            )}
+          </dd>
+          <dt>Cash basis</dt>
+          <dd>{data.data.basisSource === 'none' ? 'Unknown' : data.data.basisSource}</dd>
+        </dl>
+      ) : null}
+      <p>
+        Definition: latest effective count from a normally closed session; exception closes are
+        excluded.
+      </p>
+    </Section>
+  );
+}
+
+function OwnerSessionHistory() {
+  const [cursors, setCursors] = useState<OwnerSessionHistoryV1['nextCursor'][]>([null]);
+  const cursor = cursors[cursors.length - 1] ?? null;
+  const data = useOwnerRead('session-history-v1', { limit: 25, cursor }, (shop) =>
+    ownerDashboardReads.sessionHistoryV1(readClient(), shop, 25, cursor),
+  );
+  const page = data.data;
+  return (
+    <Section title="Session history">
+      <ReadState loading={data.isLoading} failed={data.isError} />
+      {page && page.items.length === 0 ? <p>No sessions recorded.</p> : null}
+      {page && page.items.length > 0 && (
+        <div className="owner-table-scroll">
+          <table>
+            <caption>
+              Business date, close and cash count facts for each session. Missing counts are
+              unavailable, not zero.
+            </caption>
+            <thead>
+              <tr>
+                <th>Business date</th>
+                <th>State / close</th>
+                <th>Cash close</th>
+                <th>Stock close</th>
+                <th>Basis</th>
+                <th>Expected</th>
+                <th>Counted</th>
+                <th>Variance / review</th>
+              </tr>
+            </thead>
+            <tbody>
+              {page.items.map((row) => (
+                <tr key={row.sessionId}>
+                  <th scope="row">{row.businessDate}</th>
+                  <td>
+                    {row.state} · {row.closeMode ?? 'not closed'}
+                  </td>
+                  <td>
+                    {row.cashCloseStatus ?? 'Not closed'}
+                    {row.missingCount ? ' · count missing' : ''}
+                  </td>
+                  <td>{row.stockCloseStatus ?? 'Not closed'}</td>
+                  <td>{row.basisSource ?? 'Unknown'}</td>
+                  <td>
+                    {row.expectedCashCents === null ? (
+                      'Unavailable'
+                    ) : (
+                      <Money cents={row.expectedCashCents} />
+                    )}
+                  </td>
+                  <td>
+                    {row.countedCashCents === null ? (
+                      'Not counted'
+                    ) : (
+                      <Money cents={row.countedCashCents} />
+                    )}
+                  </td>
+                  <td>
+                    {row.varianceCents === null ? (
+                      'Not recorded'
+                    ) : (
+                      <>
+                        {cashVarianceCopy(row.varianceCents)} · {row.reviewState}
+                      </>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <button
+        type="button"
+        disabled={!page?.hasMore || data.isLoading}
+        onClick={() => {
+          if (page?.nextCursor) setCursors((items) => [...items, page.nextCursor]);
+        }}
+      >
+        Show older sessions
+      </button>
+      {cursors.length > 1 && (
+        <button type="button" onClick={() => setCursors((items) => items.slice(0, -1))}>
+          Previous page
+        </button>
+      )}
+    </Section>
+  );
+}
+
+function OwnerCreditCustomerPages() {
+  const [cursors, setCursors] = useState<(string | null)[]>([null]);
+  const cursor = cursors[cursors.length - 1] ?? null;
+  const data = useOwnerRead('credit-customers-page-v1', { limit: 50, cursor }, (shop) =>
+    ownerDashboardReads.creditCustomersPageV1(readClient(), shop, 50, cursor),
+  );
+  const page = data.data;
+  return (
+    <Section title="Customers with outstanding credit">
+      <ReadState loading={data.isLoading} failed={data.isError} />
+      {page && page.items.length === 0 ? <p>No customers have an outstanding balance.</p> : null}
+      {page && page.items.length > 0 && <OwnerCreditCustomerRows customers={page.items} />}
+      <p>Customers are ordered by stable customer ID; each page contains at most 50 rows.</p>
+      <button
+        type="button"
+        disabled={!page?.hasMore || data.isLoading}
+        onClick={() => {
+          if (page?.nextCursor) setCursors((items) => [...items, page.nextCursor]);
+        }}
+      >
+        Next customers
+      </button>
+      {cursors.length > 1 && (
+        <button type="button" onClick={() => setCursors((items) => items.slice(0, -1))}>
+          Previous page
+        </button>
+      )}
+    </Section>
+  );
+}
+
+function OwnerExpenseRegister({
+  fromDate,
+  toDateExclusive,
+}: {
+  fromDate: string;
+  toDateExclusive: string;
+}) {
+  const [category, setCategory] = useState('');
+  const [paymentSource, setPaymentSource] = useState('');
+  const [cursors, setCursors] = useState<OwnerExpenseRegisterV1['nextCursor'][]>([null]);
+  const cursor = cursors[cursors.length - 1] ?? null;
+  const filters = {
+    fromDate,
+    toDateExclusive,
+    category: category || null,
+    paymentSource:
+      paymentSource === 'till_cash' || paymentSource === 'non_till' ? paymentSource : null,
+    limit: 50,
+    cursor,
+  } as const;
+  const data = useOwnerRead('expense-register-v1', filters, (shop) =>
+    ownerDashboardReads.expenseRegisterV1(readClient(), shop, filters),
+  );
+  const page = data.data;
+  return (
+    <section aria-labelledby="expense-register-heading">
+      <h3 id="expense-register-heading">Expense register</h3>
+      <p>
+        Recorded expenses for {fromDate} through the day before {toDateExclusive}. No corrections or
+        reversals are inferred.
+      </p>
+      <label>
+        Category{' '}
+        <select
+          value={category}
+          onChange={(event) => {
+            setCategory(event.target.value);
+            setCursors([null]);
+          }}
+        >
+          <option value="">All categories</option>
+          <option value="purchase_payment">Purchase payment</option>
+          <option value="purchase_transport">Purchase transport</option>
+          <option value="utilities">Utilities</option>
+          <option value="repairs_maintenance">Repairs and maintenance</option>
+          <option value="supplies">Supplies</option>
+          <option value="bank_charges">Bank charges</option>
+          <option value="other">Other</option>
+        </select>
+      </label>{' '}
+      <label>
+        Payment source{' '}
+        <select
+          value={paymentSource}
+          onChange={(event) => {
+            setPaymentSource(event.target.value);
+            setCursors([null]);
+          }}
+        >
+          <option value="">All sources</option>
+          <option value="till_cash">Till cash</option>
+          <option value="non_till">Non-till</option>
+        </select>
+      </label>
+      <ReadState loading={data.isLoading} failed={data.isError} />
+      {page?.items.length === 0 && <p>No expenses match this period and filter.</p>}
+      {page && page.items.length > 0 && (
+        <div className="owner-table-scroll">
+          <table>
+            <caption>{page.definition}</caption>
+            <thead>
+              <tr>
+                <th>Recorded</th>
+                <th>Category</th>
+                <th>Payment source</th>
+                <th>Amount</th>
+                <th>Actor role</th>
+                <th>Session</th>
+                <th>Description</th>
+              </tr>
+            </thead>
+            <tbody>
+              {page.items.map((item) => (
+                <tr key={item.expenseId}>
+                  <th scope="row">{formatOwnerTime(item.recordedAt)}</th>
+                  <td>{item.categoryLabel}</td>
+                  <td>{item.paymentSource}</td>
+                  <td>
+                    <Money cents={item.amountCents} />
+                  </td>
+                  <td>{item.actorRole}</td>
+                  <td>
+                    {item.businessDate} · {item.sessionId}
+                  </td>
+                  <td>{item.description}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <button
+        type="button"
+        disabled={!page?.hasMore || data.isLoading}
+        onClick={() => {
+          if (page?.nextCursor) setCursors((items) => [...items, page.nextCursor]);
+        }}
+      >
+        Show older expenses
+      </button>
+      {cursors.length > 1 && (
+        <button type="button" onClick={() => setCursors((items) => items.slice(0, -1))}>
+          Previous page
+        </button>
+      )}
+    </section>
   );
 }
 

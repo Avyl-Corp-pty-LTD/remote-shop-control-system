@@ -1,5 +1,5 @@
 begin;
-select plan(45);
+select plan(46);
 
 select has_table('private','credit_obligation_reductions','private reduction foundation exists');
 select ok((select relrowsecurity and relforcerowsecurity from pg_class where oid='private.credit_obligation_reductions'::regclass),'reductions force RLS');
@@ -142,6 +142,71 @@ drop function private.m6_original_sale_history();
 select ok(not exists(select 1 from private.credit_catalog_consumer_signatures() c
  left join private.credit_consumer_registry r using(consumer_signature) where r.consumer_signature is null),
  'mechanical catalog scan finds no unclassified direct credit-table consumer');
+select is((select array_agg(consumer_signature||'='||classification order by consumer_signature)
+ from private.credit_consumer_registry),array[
+  'private.assert_cash_operation(uuid,uuid)=trusted_guard',
+  'private.assert_customer_credit_ledger(uuid,uuid)=canonical_helper',
+  'private.assert_refund_consumer_registry()=trusted_guard',
+  'private.assert_refund_plan(uuid,uuid)=canonical_helper',
+  'private.assert_repayment_operation(uuid,uuid)=history_integrity',
+  'private.assert_sale_refund_integrity(uuid,uuid,text)=trusted_guard',
+  'private.assert_sprint13_2b_capabilities()=trusted_guard',
+  'private.check_cash_operation_commit()=trusted_guard',
+  'private.check_credit_settlement_conservation()=independent_conservation',
+  'private.check_repayment_operation_commit()=trusted_guard',
+  'private.check_sale_refund_commit()=trusted_guard',
+  'private.checked_credit_obligation_ledger(uuid,uuid)=canonical_helper',
+  'private.credit_decrement_events(uuid,uuid)=canonical_event',
+  'private.credit_delinquency_state_now(uuid,uuid)=ledger_consumer',
+  'private.credit_delinquency_state(uuid,uuid,date)=ledger_consumer',
+  'private.credit_obligation_ledger(uuid,uuid)=canonical_ledger',
+  'private.credit_position_current(uuid,uuid)=ledger_consumer',
+  'private.customer_credit_state_now(uuid,uuid)=ledger_consumer',
+  'private.customer_credit_state(uuid,uuid,date)=ledger_consumer',
+  'private.guard_credit_fact_insert()=trusted_guard',
+  'private.guard_credit_obligation_reduction()=trusted_guard',
+  'private.guard_legacy_after_repayment()=history_integrity',
+  'private.guard_repayment_fact()=trusted_guard',
+  'private.locked_customer_credit_position(uuid,uuid)=ledger_consumer',
+  'private.owner_recent_credit_sales(uuid)=effective_sale',
+  'private.profitability_period_facts(uuid,text,date)=ledger_consumer',
+  'private.read_credit_obligations(uuid)=ledger_consumer',
+  'private.read_credit_repayments(uuid)=repayment_history',
+  'private.read_customer_credit_position(uuid)=ledger_consumer',
+  'private.read_sale_tender_view()=effective_sale',
+  'private.refund_catalog_consumer_discovery()=canonical_helper',
+  'private.sale_refund_complete(uuid,uuid,uuid,text)=trusted_guard',
+  'public.create_sale(jsonb)=ledger_consumer',
+  'public.credit_obligation_view=ledger_consumer',
+  'public.credit_repayment_view=repayment_history',
+  'public.customer_credit_position_view=ledger_consumer',
+  'public.get_credit_repayment_detail(uuid,uuid)=repayment_history',
+  'public.get_customer_credit_position(uuid,uuid)=ledger_consumer',
+  'public.list_customer_credit_obligations(uuid,uuid,text,integer,text)=ledger_consumer',
+  'public.list_customer_credit_repayments(uuid,uuid,integer,text)=repayment_history',
+  'public.owner_activity_feed_v2(uuid,integer,jsonb,text,uuid,timestamp with time zone,timestamp with time zone)=session_activity',
+  'public.owner_activity_page(uuid,integer,jsonb)=session_activity',
+  'public.owner_attention_page(uuid,integer,jsonb)=ledger_consumer',
+  'public.owner_attention_quality_totals(uuid)=session_activity',
+  'public.owner_credit_customers_page_v1(uuid,integer,text)=ledger_consumer',
+  'public.owner_credit_summary(uuid)=ledger_consumer',
+  'public.owner_customer_management(uuid)=ledger_consumer',
+  'public.owner_home_summary(uuid)=ledger_consumer',
+  'public.owner_report_credit_v1(uuid,text,date)=independent_conservation',
+  'public.owner_report_profitability_v1(uuid,text,date)=ledger_consumer',
+  'public.owner_report_refund_settlement_v1(uuid,text,date)=ledger_consumer',
+  'public.owner_report_sales_v1(uuid,text,date)=ledger_consumer',
+  'public.owner_sale_detail_v2(uuid,uuid)=ledger_consumer',
+  'public.owner_sales_summary(uuid,text)=session_activity',
+  'public.record_credit_repayment(jsonb)=approved_direct_source_exception',
+  'public.record_digital_sale(jsonb)=ledger_consumer',
+  'public.record_legacy_credit_balance(uuid,uuid,uuid,text,text,text)=history_integrity',
+  'public.reserve_credit_sale_operation(uuid,uuid,text,integer)=history_integrity',
+  'public.resolve_credit_sale(uuid,uuid)=history_integrity',
+  'public.sale_refund_authorize(jsonb)=approved_direct_source_exception',
+  'public.sale_refund_finalize(jsonb)=ledger_consumer'
+ ]::text[],
+ 'the exact 61-entry credit consumer registry, including Sprint 3A and Sprint 2 readers, matches the approved set');
 delete from private.credit_consumer_registry where consumer_signature='public.get_credit_repayment_detail(uuid,uuid)';
 select is((select count(*)::integer from private.credit_catalog_consumer_signatures() c
  left join private.credit_consumer_registry r using(consumer_signature)
@@ -150,8 +215,8 @@ select is((select count(*)::integer from private.credit_catalog_consumer_signatu
 insert into private.credit_consumer_registry values('public.get_credit_repayment_detail(uuid,uuid)','repayment_history');
 update private.credit_consumer_registry set classification='history_integrity'
  where consumer_signature='private.credit_obligation_ledger(uuid,uuid)';
-select is((select count(*)::integer from private.credit_consumer_registry),58,
- 'registry mutation preserves the current catalog set size');
+select is((select count(*)::integer from private.credit_consumer_registry),61,
+ 'registry mutation preserves the expanded catalog set size');
 select throws_ok($$select private.assert_sprint13_2a_capabilities()$$,'P0001',
  'sprint13_2a_capabilities_incomplete','capability assertion rejects a required consumer misclassification');
 update private.credit_consumer_registry set classification='canonical_ledger'

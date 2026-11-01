@@ -6,7 +6,14 @@ select is(encode(extensions.digest(pg_get_functiondef('private.operation_executi
 select is(encode(extensions.digest(pg_get_functiondef('private.cash_session_basis(uuid,uuid)'::regprocedure),'sha256'),'hex'),
   'f7556ac8a905f0d1439d1d172a92b73e00129d02388b284b65837944efa45dd4','activated cash basis requires proven session order and remains exactly pinned');
 select is(encode(extensions.digest(pg_get_functiondef('public.correct_sale(jsonb)'::regprocedure),'sha256'),'hex'),
-  'f8df50f563103f7803339f105013915f60b1a46f710ceb26907fb02bcc3043cd','correction command preserves pending-refund exclusion through expired executing refunds and is exactly pinned');
+  '1618d8ff748d897ca3d19be8cd71a4aa8469b6bb2a4bb71895b932497b4e523d','STATIC: correction command includes approved Sprint 1C CS001 handling and retains the pending-refund guard');
+select ok(pg_get_functiondef('private.assert_sprint13c_capabilities()'::regprocedure) like
+  '%''public.correct_sale(jsonb)''::regprocedure,''CORRECTION_COMMAND'',''1618d8ff748d897ca3d19be8cd71a4aa8469b6bb2a4bb71895b932497b4e523d''%',
+  'STATIC: Sprint 13C capability assertion pins the same approved correct_sale fingerprint');
+select ok((select prosrc ilike '%current_state in (''authorized'',''executing'',''executed'')%'
+    and prosrc ilike '%current_state<>''authorized'' or r.expires_at>clock_timestamp()%'
+  from pg_proc where oid='public.correct_sale(jsonb)'::regprocedure),
+  'STATIC: correct_sale ignores only an expired authorized refund; executing and executed refunds remain blocking');
 select is(encode(extensions.digest(pg_get_functiondef('private.read_sale_tender_view()'::regprocedure),'sha256'),'hex'),
   '27031f9ca0bcb830a450c9c5841e74804984a0737a645d72981383023cc63818','correction-aware tender reader preserves the cash count visibility gate');
 select is(encode(extensions.digest(pg_get_functiondef('private.sale_correction_cash_custody(uuid,uuid,uuid)'::regprocedure),'sha256'),'hex'),

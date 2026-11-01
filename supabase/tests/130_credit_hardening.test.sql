@@ -191,6 +191,7 @@ with expected(oid) as (select unnest(array[
  'private.owner_recent_credit_sales(uuid)'::regprocedure
  ,'public.owner_credit_summary(uuid)'::regprocedure
  ,'public.owner_report_credit_v1(uuid,text,date)'::regprocedure
+	 ,'public.owner_credit_customers_page_v1(uuid,integer,text)'::regprocedure
  ]::oid[])), actual(oid) as (
  select p.oid from pg_proc p join pg_namespace n on n.oid=p.pronamespace
  where p.prosecdef and ((n.nspname='public' and (p.proname ilike '%credit%' or p.proname ilike '%customer%' or p.proname='create_sale'))
@@ -627,6 +628,12 @@ with baseline(signature) as (values
  'public.inventory_costing_status_v1(uuid)'::regprocedure,
  'public.inventory_costing_activate(jsonb)'::regprocedure,
  'private.issue_inventory_costing_shop_authorization(uuid,text,text,text,timestamp with time zone,timestamp with time zone)'::regprocedure
+]::oid[])), phase2_s3a(oid) as (select unnest(array[
+ 'public.owner_expense_register_v1(uuid,date,date,text,text,integer,jsonb)'::regprocedure,
+ 'public.owner_session_history_v1(uuid,integer,jsonb)'::regprocedure,
+ 'public.owner_last_verified_cash_v1(uuid)'::regprocedure,
+ 'public.owner_credit_customers_page_v1(uuid,integer,text)'::regprocedure,
+ 'public.owner_report_cash_v2(uuid,text,date)'::regprocedure
 ]::oid[])), expected(signature) as (
  select signature from baseline
  union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
@@ -673,6 +680,8 @@ with baseline(signature) as (values
  from phase2_s1d s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
  union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
  from phase2_s2 s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
+ union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
+ from phase2_s3a s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
 ), actual(signature) as (
  select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
  from pg_proc p join pg_namespace n on n.oid=p.pronamespace
@@ -681,7 +690,7 @@ with baseline(signature) as (values
 )
 select ok(not exists(select signature from expected except select signature from actual)
  and not exists(select signature from actual except select signature from expected),
- 'all public/private SECURITY DEFINER signatures equal frozen baseline UNION explicit Sprint 9 through Sprint 13.5 manifests; missing='||
+ 'all public/private SECURITY DEFINER signatures equal frozen baseline UNION explicit Sprint 9 through Sprint 13.5 and Sprint 3A manifests; missing='||
  coalesce((select string_agg(signature,',') from (select signature from actual except select signature from expected) d),'none')||
  '; stale='||coalesce((select string_agg(signature,',') from (select signature from expected except select signature from actual) d),'none'));
 

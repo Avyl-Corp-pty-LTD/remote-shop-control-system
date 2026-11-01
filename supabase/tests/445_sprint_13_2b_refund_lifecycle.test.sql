@@ -106,6 +106,12 @@ select ok(to_regprocedure('public.refund_execution_tasks(uuid)') is not null
   and has_function_privilege('authenticated','public.refund_execution_tasks(uuid)','execute')
   and not has_function_privilege('anon','public.refund_execution_tasks(uuid)','execute'),
   'refund execution task reader is an authenticated scoped definer RPC');
+select is((select count(*)::integer from private.refund_consumer_registry
+  where consumer_signature in (
+    'private.profitability_period_facts(uuid,text,date)',
+    'public.owner_report_profitability_v1(uuid,text,date)')
+    and classification='financial_reader'),2,
+  'profitability refund consumers are classified as financial readers');
 select lives_ok($$select private.assert_refund_consumer_registry()$$,'catalog-discovered refund consumers are classified');
 select ok((select prosrc like '%refund_items%' and prosrc like '%refund_attempt_unresolved%'
     and prosrc like '%refund_financial_finalization_pending%' from pg_proc

@@ -9,6 +9,10 @@ const mocks = vi.hoisted(() => ({
   homeData: undefined as unknown,
   salesReport: undefined as unknown,
   profitabilityReport: undefined as unknown,
+  creditSummary: undefined as unknown,
+  creditCustomerPage: undefined as unknown,
+  lastVerifiedCash: undefined as unknown,
+  sessionHistory: undefined as unknown,
 }));
 vi.mock('../../auth/useAccess', () => ({
   useAccess: () => ({
@@ -34,7 +38,15 @@ vi.mock('./use-owner-read', () => ({
               ? mocks.salesReport
               : module === 'reports-profitability-v1'
                 ? mocks.profitabilityReport
-                : undefined,
+                : module === 'credit'
+                  ? mocks.creditSummary
+                  : module === 'credit-customers-page-v1'
+                    ? mocks.creditCustomerPage
+                    : module === 'last-verified-cash-v1'
+                      ? mocks.lastVerifiedCash
+                      : module === 'session-history-v1'
+                        ? mocks.sessionHistory
+                        : undefined,
       dataUpdatedAt: 0,
       isError: false,
       isLoading: false,
@@ -46,7 +58,12 @@ vi.mock('../../data/remote/client', () => ({ getSupabaseClient: () => ({ kind: '
 vi.mock('./OwnerHomePage', () => ({ default: () => <p>Closing support</p> }));
 vi.mock('./OwnerStockPage', () => ({ default: () => <p>Stock controls</p> }));
 
-import OwnerHome, { OwnerReportsPage, OwnerStockRoutePage } from './OwnerPages';
+import OwnerHome, {
+  OwnerCashPage,
+  OwnerCreditPage,
+  OwnerReportsPage,
+  OwnerStockRoutePage,
+} from './OwnerPages';
 
 function renderAt(path: string) {
   return render(
@@ -55,6 +72,8 @@ function renderAt(path: string) {
         <Routes>
           <Route path="/owner" element={<OwnerHome />} />
           <Route path="/owner/reports" element={<OwnerReportsPage />} />
+          <Route path="/owner/cash" element={<OwnerCashPage />} />
+          <Route path="/owner/credit" element={<OwnerCreditPage />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -68,9 +87,118 @@ afterEach(() => {
   mocks.homeData = undefined;
   mocks.salesReport = undefined;
   mocks.profitabilityReport = undefined;
+  mocks.creditSummary = undefined;
+  mocks.creditCustomerPage = undefined;
+  mocks.lastVerifiedCash = undefined;
+  mocks.sessionHistory = undefined;
 });
 
 describe('LUNA dashboard views', () => {
+  it('shows paged credit customers beyond the old 50-row summary cap', () => {
+    mocks.creditSummary = {
+      status: 'AVAILABLE',
+      quality: 'GOOD',
+      asOf: '2026-11-01T10:00:00Z',
+      outstandingCents: '5100',
+      customerCount: 51,
+      overdueCents: '0',
+      overdueCustomers: 0,
+      bannedCustomers: 0,
+      repaymentsCurrentSessionCents: null,
+      customersWithHeadroom: 0,
+      customers: [],
+      recentCreditSales: [],
+    };
+    mocks.creditCustomerPage = {
+      contractVersion: 1,
+      status: 'AVAILABLE',
+      asOf: '2026-11-01T10:00:00Z',
+      hasMore: false,
+      nextCursor: null,
+      items: Array.from({ length: 51 }, (_, index) => ({
+        customerRef: `customer-${index + 1}`,
+        name: `Customer ${index + 1}`,
+        surname: 'Test',
+        outstandingCents: '100',
+        overdueCents: '0',
+        oldestOpenDueOn: null,
+        banActive: false,
+        banUntilExclusive: null,
+        availableHeadroomCents: '0',
+        eligibilityReason: 'limit_reached',
+      })),
+    };
+    renderAt('/owner/credit');
+    expect(screen.getByText(/Customer 51 Test/u)).toBeInTheDocument();
+    expect(screen.queryByText(/limited to the 50/u)).not.toBeInTheDocument();
+  });
+
+  it('shows missing session cash as unavailable and a real zero count as zero', () => {
+    mocks.lastVerifiedCash = {
+      contractVersion: 1,
+      status: 'AVAILABLE',
+      asOf: '2026-11-01T10:00:00Z',
+      availability: 'NO_VERIFIED_CASH',
+      sessionId: null,
+      businessDate: null,
+      sessionClosedAt: null,
+      countedAt: null,
+      countId: null,
+      countedCashCents: null,
+      expectedCashCents: null,
+      varianceCents: null,
+      basisSource: null,
+    };
+    mocks.sessionHistory = {
+      contractVersion: 1,
+      status: 'AVAILABLE',
+      asOf: '2026-11-01T10:00:00Z',
+      hasMore: false,
+      nextCursor: null,
+      items: [
+        {
+          sessionId: '00000000-0000-4000-8000-000000000001',
+          businessDate: '2026-10-30',
+          state: 'CLOSED',
+          openedAt: '2026-10-30T08:00:00Z',
+          closedAt: '2026-10-30T17:00:00Z',
+          closeMode: 'exception',
+          cashCloseStatus: 'missing_excepted',
+          stockCloseStatus: 'satisfied',
+          basisSource: 'none',
+          expectedCashCents: null,
+          countedCashCents: null,
+          varianceCents: null,
+          countedAt: null,
+          reviewState: 'NOT_COUNTED',
+          missingCount: true,
+        },
+        {
+          sessionId: '00000000-0000-4000-8000-000000000002',
+          businessDate: '2026-10-29',
+          state: 'CLOSED',
+          openedAt: '2026-10-29T08:00:00Z',
+          closedAt: '2026-10-29T17:00:00Z',
+          closeMode: 'normal',
+          cashCloseStatus: 'satisfied',
+          stockCloseStatus: 'satisfied',
+          basisSource: 'opening_float',
+          expectedCashCents: '0',
+          countedCashCents: '0',
+          varianceCents: '0',
+          countedAt: '2026-10-29T17:00:00Z',
+          reviewState: 'NOT_APPLICABLE',
+          missingCount: false,
+        },
+      ],
+    };
+    renderAt('/owner/cash');
+    expect(screen.getByText(/count missing/u)).toBeInTheDocument();
+    expect(screen.getByText('Not counted')).toBeInTheDocument();
+    expect(screen.getAllByLabelText('R0.00, South African rand')).toHaveLength(2);
+    expect(screen.getByText(/exception closes are excluded/u)).toBeInTheDocument();
+  });
+
   it.each([
     ['analytics', 'Analytics'],
     ['operations', 'Operations'],

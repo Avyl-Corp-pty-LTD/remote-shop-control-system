@@ -1,0 +1,162 @@
+import { z } from 'zod';
+import { ownerCashReportV1Schema } from './owner-reports';
+
+const uuid = z.string().uuid();
+const instant = z.string().datetime({ offset: true });
+const localDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/u);
+const cents = z.string().regex(/^-?\d+$/u);
+const pageMeta = {
+  contractVersion: z.literal(1),
+  asOf: instant,
+  status: z.literal('AVAILABLE'),
+};
+
+const ownerExpenseRowV1 = z
+  .object({
+    expenseId: uuid,
+    sessionId: uuid,
+    businessDate: localDate,
+    recordedAt: instant,
+    category: z.string().min(1).max(64),
+    categoryLabel: z.string().min(1).max(80),
+    isOperatingExpense: z.boolean(),
+    paymentSource: z.enum(['till_cash', 'non_till']),
+    amountCents: cents,
+    description: z.string().min(1).max(200),
+    actorRole: z.enum(['owner', 'worker']),
+  })
+  .strict();
+
+export const ownerExpenseRegisterV1Schema = z
+  .object({
+    ...pageMeta,
+    filters: z
+      .object({
+        fromDate: localDate.nullable(),
+        toDateExclusive: localDate.nullable(),
+        category: z.string().min(1).max(64).nullable(),
+        paymentSource: z.enum(['till_cash', 'non_till']).nullable(),
+      })
+      .strict(),
+    definition: z.literal(
+      'Recorded immutable expenses only; no corrections or reversals are inferred.',
+    ),
+    items: z.array(ownerExpenseRowV1).max(100),
+    hasMore: z.boolean(),
+    nextCursor: z.object({ recordedAt: instant, expenseId: uuid }).strict().nullable(),
+  })
+  .strict();
+export type OwnerExpenseRegisterV1 = z.infer<typeof ownerExpenseRegisterV1Schema>;
+
+const ownerSessionHistoryRowV1 = z
+  .object({
+    sessionId: uuid,
+    businessDate: localDate,
+    state: z.enum(['OPEN', 'ACTIVE', 'CLOSING', 'CLOSED']),
+    openedAt: instant,
+    closedAt: instant.nullable(),
+    closeMode: z.enum(['normal', 'exception']).nullable(),
+    cashCloseStatus: z.enum(['satisfied', 'missing_excepted']).nullable(),
+    stockCloseStatus: z.enum(['satisfied', 'grandfathered_exempt', 'missing_excepted']).nullable(),
+    basisSource: z.enum(['opening_float', 'prior_count', 'carried_uncounted', 'none']).nullable(),
+    expectedCashCents: cents.nullable(),
+    countedCashCents: cents.nullable(),
+    varianceCents: cents.nullable(),
+    countedAt: instant.nullable(),
+    reviewState: z.enum(['NOT_COUNTED', 'NOT_APPLICABLE', 'OPEN', 'CLOSED']),
+    missingCount: z.boolean(),
+  })
+  .strict();
+
+export const ownerSessionHistoryV1Schema = z
+  .object({
+    ...pageMeta,
+    items: z.array(ownerSessionHistoryRowV1).max(100),
+    hasMore: z.boolean(),
+    nextCursor: z
+      .object({ businessDate: localDate, openedAt: instant, sessionId: uuid })
+      .strict()
+      .nullable(),
+  })
+  .strict();
+export type OwnerSessionHistoryV1 = z.infer<typeof ownerSessionHistoryV1Schema>;
+
+export const ownerLastVerifiedCashV1Schema = z.discriminatedUnion('availability', [
+  z
+    .object({
+      ...pageMeta,
+      availability: z.literal('AVAILABLE'),
+      sessionId: uuid,
+      businessDate: localDate,
+      sessionClosedAt: instant,
+      countedAt: instant,
+      countId: uuid,
+      countedCashCents: cents,
+      expectedCashCents: cents.nullable(),
+      varianceCents: cents.nullable(),
+      basisSource: z.enum(['opening_float', 'prior_count', 'carried_uncounted', 'none']),
+    })
+    .strict(),
+  z
+    .object({
+      ...pageMeta,
+      availability: z.literal('NO_VERIFIED_CASH'),
+      sessionId: z.null(),
+      businessDate: z.null(),
+      sessionClosedAt: z.null(),
+      countedAt: z.null(),
+      countId: z.null(),
+      countedCashCents: z.null(),
+      expectedCashCents: z.null(),
+      varianceCents: z.null(),
+      basisSource: z.null(),
+    })
+    .strict(),
+]);
+export type OwnerLastVerifiedCashV1 = z.infer<typeof ownerLastVerifiedCashV1Schema>;
+
+const ownerCreditCustomerV1 = z
+  .object({
+    customerRef: z.string().min(1).max(24),
+    name: z.string().max(120).nullable(),
+    surname: z.string().max(120).nullable(),
+    outstandingCents: cents,
+    overdueCents: cents,
+    oldestOpenDueOn: localDate.nullable(),
+    banActive: z.boolean(),
+    banUntilExclusive: localDate.nullable(),
+    availableHeadroomCents: cents,
+    eligibilityReason: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/u),
+  })
+  .strict();
+
+export const ownerCreditCustomersPageV1Schema = z
+  .object({
+    ...pageMeta,
+    items: z.array(ownerCreditCustomerV1).max(100),
+    hasMore: z.boolean(),
+    nextCursor: z
+      .string()
+      .regex(/^[0-9a-f]{32}$/u)
+      .nullable(),
+  })
+  .strict();
+export type OwnerCreditCustomersPageV1 = z.infer<typeof ownerCreditCustomersPageV1Schema>;
+
+export const ownerCashReportV2Schema = ownerCashReportV1Schema
+  .omit({ definitionVersion: true })
+  .extend({
+    definitionVersion: z.literal(2),
+    qualityDisclosure: z
+      .object({
+        missingCountSessions: z.number().int().nonnegative(),
+        exceptionCloses: z.number().int().nonnegative(),
+        unreviewedVariances: z.number().int().nonnegative(),
+        pendingCashAffectingOperations: z.number().int().nonnegative(),
+        needsAttentionOperations: z.number().int().nonnegative(),
+        possibleUnsyncedActivity: z.boolean(),
+      })
+      .strict(),
+  })
+  .strict();
+export type OwnerCashReportV2 = z.infer<typeof ownerCashReportV2Schema>;

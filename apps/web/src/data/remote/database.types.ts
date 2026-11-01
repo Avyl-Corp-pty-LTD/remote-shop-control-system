@@ -5957,6 +5957,27 @@ export type Database = {
         Returns: Json
       }
       owner_credit_summary: { Args: { p_shop_id: string }; Returns: Json }
+      owner_credit_customers_page_v1: {
+        Args: { p_after_customer_ref?: string | null; p_limit?: number; p_shop_id: string }
+        Returns: Json
+      }
+      owner_expense_register_v1: {
+        Args: {
+          p_category?: string | null
+          p_cursor?: Json | null
+          p_from_date?: string | null
+          p_limit?: number
+          p_payment_source?: string | null
+          p_shop_id: string
+          p_to_date_exclusive?: string | null
+        }
+        Returns: Json
+      }
+      owner_last_verified_cash_v1: { Args: { p_shop_id: string }; Returns: Json }
+      owner_session_history_v1: {
+        Args: { p_cursor?: Json | null; p_limit?: number; p_shop_id: string }
+        Returns: Json
+      }
       owner_customer_management: { Args: { p_shop_id: string }; Returns: Json }
       owner_freshness_summary: { Args: { p_shop_id: string }; Returns: Json }
       owner_home_summary: { Args: { p_shop_id: string }; Returns: Json }
@@ -5977,6 +5998,10 @@ export type Database = {
         Returns: Json
       }
       owner_report_cash_v1: {
+        Args: { p_anchor_date?: string; p_period: string; p_shop_id: string }
+        Returns: Json
+      }
+      owner_report_cash_v2: {
         Args: { p_anchor_date?: string; p_period: string; p_shop_id: string }
         Returns: Json
       }

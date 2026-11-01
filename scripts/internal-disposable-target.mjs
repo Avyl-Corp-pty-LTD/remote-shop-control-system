@@ -49,6 +49,29 @@ export function validateInternalProfile(profile, expectedWorkdir = profile?.work
   if (profile.networkInternal !== undefined && typeof profile.networkInternal !== 'boolean')
     fail('network isolation mode must be an explicit boolean');
   if (
+    profile.requireLoopbackBindings !== undefined &&
+    typeof profile.requireLoopbackBindings !== 'boolean'
+  )
+    fail('loopback host-binding requirement must be an explicit boolean');
+  if (profile.requireLoopbackBindings) {
+    if (profile.networkInternal !== false)
+      fail('loopback-published Supabase targets require an explicitly identified bridge network');
+    if (
+      profile.networkOptions?.['com.docker.network.bridge.host_binding_ipv4'] !== '127.0.0.1' ||
+      profile.networkOptions?.['com.docker.network.enable_ipv4'] !== 'true' ||
+      profile.networkOptions?.['com.docker.network.enable_ipv6'] !== 'false'
+    )
+      fail('network does not explicitly pin IPv4 loopback and disable IPv6');
+    if (
+      !profile.resourceLimits ||
+      !Number.isInteger(profile.resourceLimits.memoryBytes) ||
+      !Number.isInteger(profile.resourceLimits.nanoCpus) ||
+      profile.resourceLimits.memoryBytes <= 0 ||
+      profile.resourceLimits.nanoCpus <= 0
+    )
+      fail('loopback Supabase target requires explicit positive per-container resource limits');
+  }
+  if (
     profile.platformLabelMode !== undefined &&
     !['internal', 'supabase'].includes(profile.platformLabelMode)
   )
@@ -98,7 +121,23 @@ export function validateInternalProfile(profile, expectedWorkdir = profile?.work
       fail('container identities are not unique');
     names.add(container.name);
     ids.add(container.id);
+    if (
+      profile.requireLoopbackBindings &&
+      (!Number.isInteger(container.memoryBytes) ||
+        container.memoryBytes <= 0 ||
+        !Number.isInteger(container.nanoCpus) ||
+        container.nanoCpus <= 0)
+    )
+      fail(`container ${container.name} has no explicit resource limits`);
   }
+  if (
+    profile.requireLoopbackBindings &&
+    (profile.containers.reduce((sum, entry) => sum + entry.memoryBytes, 0) >
+      profile.resourceLimits.memoryBytes ||
+      profile.containers.reduce((sum, entry) => sum + entry.nanoCpus, 0) >
+        profile.resourceLimits.nanoCpus)
+  )
+    fail('combined per-container resource limits exceed the approved stack budget');
   if (!profile.containers.some((entry) => entry.name === profile.dbContainer))
     fail('database container is not included in the explicit container inventory');
   return profile;
@@ -118,6 +157,15 @@ export function verifyInternalTarget(profile, { run = execFileSync, expectedWork
   const expectedInternal = profile.networkInternal !== false;
   if (network.Driver !== 'bridge' || network.Internal !== expectedInternal)
     fail('Docker network driver/isolation mode differs from the explicit target profile');
+  if (profile.requireLoopbackBindings) {
+    const actualOptions = network.Options ?? {};
+    const expectedOptions = profile.networkOptions;
+    if (
+      JSON.stringify(Object.entries(actualOptions).sort(([a], [b]) => a.localeCompare(b))) !==
+      JSON.stringify(Object.entries(expectedOptions).sort(([a], [b]) => a.localeCompare(b)))
+    )
+      fail('Docker network loopback/IPv6 options differ from the explicit target profile');
+  }
   if (network.Labels?.['rcss.internal.project'] !== profile.projectId)
     fail('Docker network project label does not match');
   if (network.Labels?.['rcss.internal.workdir'] !== resolve(profile.workdir))
@@ -164,8 +212,19 @@ export function verifyInternalTarget(profile, { run = execFileSync, expectedWork
     const expectedBindings = [...(expected.publishedPorts ?? [])].sort((a, b) =>
       a.containerPort.localeCompare(b.containerPort),
     );
+    if (
+      profile.requireLoopbackBindings &&
+      [...actualBindings, ...expectedBindings].some((binding) => binding.hostIp !== '127.0.0.1')
+    )
+      fail(`public or non-loopback port binding detected for ${expected.name}`);
     if (JSON.stringify(actualBindings) !== JSON.stringify(expectedBindings))
       fail(`published port bindings differ from the explicit profile for ${expected.name}`);
+    if (
+      profile.requireLoopbackBindings &&
+      (container.HostConfig?.Memory !== expected.memoryBytes ||
+        container.HostConfig?.NanoCpus !== expected.nanoCpus)
+    )
+      fail(`container resource limits differ from the explicit profile for ${expected.name}`);
     const connectedNetworks = Object.keys(container.NetworkSettings?.Networks ?? {});
     if (connectedNetworks.length !== 1 || connectedNetworks[0] !== profile.networkName)
       fail(`container ${expected.name} is attached to an unexpected Docker network`);

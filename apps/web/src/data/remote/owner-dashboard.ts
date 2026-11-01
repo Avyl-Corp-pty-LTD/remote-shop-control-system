@@ -9,6 +9,11 @@ import {
   ownerSalesSummarySchema,
   ownerSalesReportV1Schema,
   ownerCashReportV1Schema,
+  ownerCashReportV2Schema,
+  ownerCreditCustomersPageV1Schema,
+  ownerExpenseRegisterV1Schema,
+  ownerLastVerifiedCashV1Schema,
+  ownerSessionHistoryV1Schema,
   ownerProcurementReportV1Schema,
   ownerCreditReportV1Schema,
   ownerStockReportV1Schema,
@@ -219,6 +224,77 @@ export const ownerDashboardReads = {
         p_anchor_date: anchorDate,
       }),
       ownerCashReportV1Schema,
+    ),
+  cashReportV2: (
+    client: Client,
+    shopId: string,
+    period: 'DAY' | 'WEEK' | 'MONTH',
+    anchorDate: string,
+  ) =>
+    parseRpc(
+      client.rpc('owner_report_cash_v2', {
+        p_shop_id: shopId,
+        p_period: period,
+        p_anchor_date: anchorDate,
+      }),
+      ownerCashReportV2Schema,
+    ),
+  expenseRegisterV1: (
+    client: Client,
+    shopId: string,
+    filters: {
+      fromDate: string | null;
+      toDateExclusive: string | null;
+      category: string | null;
+      paymentSource: 'till_cash' | 'non_till' | null;
+      limit: number;
+      cursor: { recordedAt: string; expenseId: string } | null;
+    },
+  ) =>
+    parseRpc(
+      client.rpc('owner_expense_register_v1', {
+        p_shop_id: shopId,
+        p_from_date: filters.fromDate,
+        p_to_date_exclusive: filters.toDateExclusive,
+        p_category: filters.category,
+        p_payment_source: filters.paymentSource,
+        p_limit: filters.limit,
+        p_cursor: filters.cursor,
+      }),
+      ownerExpenseRegisterV1Schema,
+    ),
+  sessionHistoryV1: (
+    client: Client,
+    shopId: string,
+    limit: number,
+    cursor: { businessDate: string; openedAt: string; sessionId: string } | null,
+  ) =>
+    parseRpc(
+      client.rpc('owner_session_history_v1', {
+        p_shop_id: shopId,
+        p_limit: limit,
+        p_cursor: cursor,
+      }),
+      ownerSessionHistoryV1Schema,
+    ),
+  lastVerifiedCashV1: (client: Client, shopId: string) =>
+    parseRpc(
+      client.rpc('owner_last_verified_cash_v1', { p_shop_id: shopId }),
+      ownerLastVerifiedCashV1Schema,
+    ),
+  creditCustomersPageV1: (
+    client: Client,
+    shopId: string,
+    limit: number,
+    afterCustomerRef: string | null,
+  ) =>
+    parseRpc(
+      client.rpc('owner_credit_customers_page_v1', {
+        p_shop_id: shopId,
+        p_limit: limit,
+        p_after_customer_ref: afterCustomerRef,
+      }),
+      ownerCreditCustomersPageV1Schema,
     ),
   procurementReportV1: (
     client: Client,

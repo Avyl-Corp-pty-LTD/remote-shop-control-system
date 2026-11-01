@@ -5610,6 +5610,41 @@ function mixedRefundPayload(sale) {
     reasonCode: 'expiry_recovery',
   };
 }
+function cashRefundPayload(sale, reasonCode) {
+  return {
+    saleId: sale.saleId,
+    expectedRevision: 0,
+    lines: [{
+      sourceType: 'sale_line',
+      sourceLineId: sale.saleLineId,
+      reverseQuantityThousandths: '1000',
+      returnDisposition: 'not_returned',
+    }],
+    tenderInstruction: { cashReversalCents: '1200', cardReversalCents: '0', creditReversalCents: '0' },
+    reimbursementInstruction: { cashCents: '0', cardCents: '0' },
+    stockEffectAck: 'none',
+    reasonCode,
+  };
+}
+function saleCorrectionPayload(sale) {
+  return {
+    saleId: sale.saleId,
+    expectedRevision: 0,
+    lineCorrections: [{
+      sourceType: 'sale_line',
+      sourceLineId: sale.saleLineId,
+      reverseQuantityThousandths: '1000',
+      replacement: {
+        productId: correctionReplacementProductId,
+        quantityThousandths: '1000',
+        pricingMode: 'fixed',
+        priceId: correctionReplacementPriceId,
+      },
+    }],
+    effectiveTenderCents: { cash: '1200', card: '0', credit: '0' },
+    stockEffectAck: 'none',
+  };
+}
 async function executeAttempt(actor, method, authorizationId, cents, outcome = 'executed') {
   const started = await mustRpc(actor.token, 'sale_refund_attempt_start', {
     p_envelope: envelope(
@@ -6032,6 +6067,43 @@ assert.deepEqual(
   'M2 recovery finalizes once with exact credit reduction and payout',
 );
 
+const unexpiredAuthorizedSale = await cashSale(closingRaceOwner, closingRaceDevice);
+const unexpiredAuthorized = await mustRpc(closingRaceOwner.token, 'sale_refund_authorize', {
+  p_envelope: envelope(closingRaceOwner, closingRaceDevice, 'sale.refund.authorize',
+    cashRefundPayload(unexpiredAuthorizedSale, 's3a_unexpired_authorized')),
+});
+const unexpiredAuthorizedId = unexpiredAuthorized.metadata.entity_refs.find(
+  (ref) => ref.type === 'refund_authorization',
+)?.id;
+assert.equal(unexpiredAuthorized.code, 'refund_authorized');
+assert.equal(sql(`select current_state from private.sale_refund_authorizations where shop_id=${q(shopId)}::uuid and id=${q(unexpiredAuthorizedId)}::uuid`),
+  'authorized', 'unexpired authorization fixture is live and still authorized');
+const unexpiredAuthorizedCorrection = await mustRpc(closingRaceOwner.token, 'correct_sale', {
+  p_envelope: envelope(closingRaceOwner, closingRaceDevice, 'sale.correct', saleCorrectionPayload(unexpiredAuthorizedSale)),
+});
+assert.equal(unexpiredAuthorizedCorrection.code, 'sale_refund_pending',
+  'live unexpired authorized refund prevents sale correction');
+assert.equal(sql(`select count(*) from public.sale_amendments where shop_id=${q(shopId)}::uuid and sale_id=${q(unexpiredAuthorizedSale.saleId)}::uuid`),
+  '0', 'pending-refund rejection creates no sale amendment');
+
+const expiredAuthorizedSale = await cashSale(closingRaceOwner, closingRaceDevice);
+const expiredAuthorized = await mustRpc(closingRaceOwner.token, 'sale_refund_authorize', {
+  p_envelope: envelope(closingRaceOwner, closingRaceDevice, 'sale.refund.authorize',
+    cashRefundPayload(expiredAuthorizedSale, 's3a_expired_authorized')),
+});
+const expiredAuthorizedId = expiredAuthorized.metadata.entity_refs.find(
+  (ref) => ref.type === 'refund_authorization',
+)?.id;
+assert.equal(expiredAuthorized.code, 'refund_authorized');
+forceRefundExpiry(expiredAuthorizedId);
+assert.equal(sql(`select current_state from private.sale_refund_authorizations where shop_id=${q(shopId)}::uuid and id=${q(expiredAuthorizedId)}::uuid`),
+  'authorized', 'expiry changes the deadline without changing the canonical authorization state');
+const expiredAuthorizedCorrection = await mustRpc(closingRaceOwner.token, 'correct_sale', {
+  p_envelope: envelope(closingRaceOwner, closingRaceDevice, 'sale.correct', saleCorrectionPayload(expiredAuthorizedSale)),
+});
+assert.equal(expiredAuthorizedCorrection.code, 'sale_corrected',
+  'expired untouched authorized refund no longer blocks a valid sale correction');
+
 const expiryMixedSale = await mixedCardCashSale();
 const expiryMixedAuth = await mustRpc(closingRaceOwner.token, 'sale_refund_authorize', {
   p_envelope: envelope(
@@ -6047,6 +6119,8 @@ const expiryMixedAuthId = expiryMixedAuth.metadata.entity_refs.find(
 )?.id;
 const expiryCard = await executeAttempt(worker, 'card', expiryMixedAuthId, '600');
 assert.equal(expiryCard.report.code, 'refund_attempt_reported');
+assert.equal(sql(`select current_state from private.sale_refund_authorizations where shop_id=${q(shopId)}::uuid and id=${q(expiryMixedAuthId)}::uuid`),
+  'executed', 'expired executed case retains its canonical executed state before correction');
 forceRefundExpiry(expiryMixedAuthId);
 const expiryCorrection = await mustRpc(closingRaceOwner.token, 'correct_sale', {
   p_envelope: envelope(
@@ -6240,6 +6314,8 @@ const expiryUnresolvedStart = await mustRpc(worker.token, 'sale_refund_attempt_s
 });
 assert.equal(expiryUnresolvedStart.code, 'refund_attempt_started');
 forceRefundExpiry(expiryUnresolvedId);
+assert.equal(sql(`select current_state from private.sale_refund_authorizations where shop_id=${q(shopId)}::uuid and id=${q(expiryUnresolvedId)}::uuid`),
+  'executing', 'expired unresolved case retains its canonical executing state before correction');
 const unresolvedCorrection = await mustRpc(closingRaceOwner.token, 'correct_sale', {
   p_envelope: envelope(
     closingRaceOwner,

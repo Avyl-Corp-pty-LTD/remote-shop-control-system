@@ -196,31 +196,49 @@ test('Supabase target verifies a distinct bridge and only explicitly profiled lo
         'com.supabase.cli.workdir': resolve(profile.workdir),
       },
     },
-    HostConfig: { PortBindings: { '8000/tcp': [{ HostIp: '', HostPort: '55441' }] } },
+    HostConfig: {
+      PortBindings: { '8000/tcp': [{ HostIp: '127.0.0.1', HostPort: '55441' }] },
+      Memory: 268435456,
+      NanoCpus: 500000000,
+    },
     Image: `sha256:${'e'.repeat(64)}`,
     NetworkSettings: { Networks: { [networkName]: { Aliases: [apiName] } } },
     State: { Status: 'running' },
   };
   profile.networkInternal = false;
   profile.platformLabelMode = 'supabase';
+  profile.requireLoopbackBindings = true;
+  profile.networkOptions = {
+    'com.docker.network.bridge.host_binding_ipv4': '127.0.0.1',
+    'com.docker.network.enable_ipv4': 'true',
+    'com.docker.network.enable_ipv6': 'false',
+  };
+  profile.resourceLimits = { memoryBytes: 536870912, nanoCpus: 1000000000 };
+  network.Options = { ...profile.networkOptions };
   profile.apiContainer = apiName;
+  profile.containers[0].memoryBytes = 268435456;
+  profile.containers[0].nanoCpus = 500000000;
   profile.containers[0].publishedPorts = [
-    { containerPort: '5432/tcp', hostIp: '', hostPort: '55442' },
+    { containerPort: '5432/tcp', hostIp: '127.0.0.1', hostPort: '55442' },
   ];
   profile.containers.push({
     name: apiName,
     id: apiId,
     image: api.Config.Image,
     imageId: api.Image,
-    publishedPorts: [{ containerPort: '8000/tcp', hostIp: '', hostPort: '55441' }],
+    memoryBytes: 268435456,
+    nanoCpus: 500000000,
+    publishedPorts: [{ containerPort: '8000/tcp', hostIp: '127.0.0.1', hostPort: '55441' }],
   });
   container.Config.Labels = {
     'com.supabase.cli.project': projectId,
     'com.supabase.cli.workdir': resolve(profile.workdir),
   };
   container.HostConfig.PortBindings = {
-    '5432/tcp': [{ HostIp: '', HostPort: '55442' }],
+    '5432/tcp': [{ HostIp: '127.0.0.1', HostPort: '55442' }],
   };
+  container.HostConfig.Memory = 268435456;
+  container.HostConfig.NanoCpus = 500000000;
   network.Internal = false;
   network.Containers = {
     [dbId]: { Name: dbContainer },
@@ -256,23 +274,39 @@ test('Supabase target rejects any port beyond its exact database and API profile
         'com.supabase.cli.workdir': resolve(profile.workdir),
       },
     },
-    HostConfig: { PortBindings: { '8000/tcp': [{ HostIp: '', HostPort: '55441' }] } },
+    HostConfig: {
+      PortBindings: { '8000/tcp': [{ HostIp: '127.0.0.1', HostPort: '55441' }] },
+      Memory: 268435456,
+      NanoCpus: 500000000,
+    },
     Image: `sha256:${'e'.repeat(64)}`,
     NetworkSettings: { Networks: { [networkName]: { Aliases: [apiName] } } },
     State: { Status: 'running' },
   };
   profile.networkInternal = false;
   profile.platformLabelMode = 'supabase';
+  profile.requireLoopbackBindings = true;
+  profile.networkOptions = {
+    'com.docker.network.bridge.host_binding_ipv4': '127.0.0.1',
+    'com.docker.network.enable_ipv4': 'true',
+    'com.docker.network.enable_ipv6': 'false',
+  };
+  profile.resourceLimits = { memoryBytes: 536870912, nanoCpus: 1000000000 };
+  network.Options = { ...profile.networkOptions };
   profile.apiContainer = apiName;
+  profile.containers[0].memoryBytes = 268435456;
+  profile.containers[0].nanoCpus = 500000000;
   profile.containers[0].publishedPorts = [
-    { containerPort: '5432/tcp', hostIp: '', hostPort: '55442' },
+    { containerPort: '5432/tcp', hostIp: '127.0.0.1', hostPort: '55442' },
   ];
   profile.containers.push({
     name: apiName,
     id: apiId,
     image: api.Config.Image,
     imageId: api.Image,
-    publishedPorts: [{ containerPort: '8000/tcp', hostIp: '', hostPort: '55441' }],
+    memoryBytes: 268435456,
+    nanoCpus: 500000000,
+    publishedPorts: [{ containerPort: '8000/tcp', hostIp: '127.0.0.1', hostPort: '55441' }],
   });
   container.Config.Labels = {
     'com.supabase.cli.project': projectId,
@@ -280,8 +314,8 @@ test('Supabase target rejects any port beyond its exact database and API profile
   };
   container.HostConfig.PortBindings = {
     '5432/tcp': [
-      { HostIp: '', HostPort: '55442' },
-      { HostIp: '', HostPort: '55443' },
+      { HostIp: '127.0.0.1', HostPort: '55442' },
+      { HostIp: '0.0.0.0', HostPort: '55443' },
     ],
   };
   network.Internal = false;
@@ -300,7 +334,18 @@ test('Supabase target rejects any port beyond its exact database and API profile
           run: supabaseRun,
           expectedWorkdir: profile.workdir,
         }),
-      /published port bindings differ/u,
+      /public or non-loopback port binding/u,
+    );
+    container.HostConfig.PortBindings = {
+      '5432/tcp': [{ HostIp: '::', HostPort: '55442' }],
+    };
+    assert.throws(
+      () =>
+        verifyInternalTarget(profile, {
+          run: supabaseRun,
+          expectedWorkdir: profile.workdir,
+        }),
+      /public or non-loopback port binding/u,
     );
   } finally {
     rmSync(root, { recursive: true, force: true });
