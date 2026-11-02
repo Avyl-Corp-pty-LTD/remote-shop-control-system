@@ -1,0 +1,184 @@
+BEGIN
+ no_plan 
+---------
+(0 rows)
+
+INSERT 0 5
+INSERT 0 2
+INSERT 0 4
+CREATE FUNCTION
+                                              ok                                              
+----------------------------------------------------------------------------------------------
+ ok 1 - authenticated can reach the public RPC, which enforces active Owner membership itself
+(1 row)
+
+                          ok                           
+-------------------------------------------------------
+ ok 2 - anon cannot execute the Owner valuation reader
+(1 row)
+
+                              ok                               
+---------------------------------------------------------------
+ ok 3 - service_role cannot execute the Owner valuation reader
+(1 row)
+
+                                  ok                                  
+----------------------------------------------------------------------
+ ok 4 - application roles cannot execute the private set-based helper
+(1 row)
+
+                           ok                            
+---------------------------------------------------------
+ ok 5 - private positions helper is not SECURITY DEFINER
+(1 row)
+
+                                    ok                                     
+---------------------------------------------------------------------------
+ ok 6 - public reader is stable SECURITY DEFINER with an empty search_path
+(1 row)
+
+SET
+ s1d_act 
+---------
+ 
+(1 row)
+
+SELECT 1
+                            is                             
+-----------------------------------------------------------
+ ok 7 - Owner receives the fixed valuation report contract
+(1 row)
+
+                                        is                                        
+----------------------------------------------------------------------------------
+ ok 8 - the Owner reader timestamps its complete result at one statement snapshot
+(1 row)
+
+                           is                            
+---------------------------------------------------------
+ ok 9 - non-activated shop reports cost as not activated
+(1 row)
+
+                     is                     
+--------------------------------------------
+ ok 10 - empty shop reports no retail stock
+(1 row)
+
+                           is                            
+---------------------------------------------------------
+ ok 11 - non-activated shop has no fabricated cost total
+(1 row)
+
+                      is                      
+----------------------------------------------
+ ok 12 - empty retail aggregate is exact zero
+(1 row)
+
+                                         ok                                         
+------------------------------------------------------------------------------------
+ ok 13 - fixed output includes activation, product, integrity and rounding metadata
+(1 row)
+
+                             is                              
+-------------------------------------------------------------
+ ok 14 - no-stock contract contains no invented product rows
+(1 row)
+
+                is                 
+-----------------------------------
+ ok 15 - rounding rule is explicit
+(1 row)
+
+ s1d_act 
+---------
+ 
+(1 row)
+
+                 throws_ok                 
+-------------------------------------------
+ ok 16 - active Worker is denied valuation
+(1 row)
+
+ s1d_act 
+---------
+ 
+(1 row)
+
+                      throws_ok                       
+------------------------------------------------------
+ ok 17 - cross-shop Owner is denied indistinguishably
+(1 row)
+
+ s1d_act 
+---------
+ 
+(1 row)
+
+                     throws_ok                     
+---------------------------------------------------
+ ok 18 - revoked Owner is denied indistinguishably
+(1 row)
+
+ s1d_act 
+---------
+ 
+(1 row)
+
+                            throws_ok                             
+------------------------------------------------------------------
+ ok 19 - unrelated authenticated user is denied indistinguishably
+(1 row)
+
+ s1d_act 
+---------
+ 
+(1 row)
+
+                                 throws_ok                                 
+---------------------------------------------------------------------------
+ ok 20 - authenticated user without membership is denied indistinguishably
+(1 row)
+
+ s1d_act 
+---------
+ 
+(1 row)
+
+                                throws_ok                                 
+--------------------------------------------------------------------------
+ ok 21 - authorized Owner receives the same denial for a nonexistent shop
+(1 row)
+
+                               ok                               
+----------------------------------------------------------------
+ ok 22 - stable reader dependencies contain no volatile helpers
+(1 row)
+
+                            is                            
+----------------------------------------------------------
+ ok 23 - valuation reads do not create operation metadata
+(1 row)
+
+RESET
+SET
+                 throws_ok                  
+--------------------------------------------
+ ok 24 - anon cannot call the valuation RPC
+(1 row)
+
+RESET
+SET
+                     throws_ok                      
+----------------------------------------------------
+ ok 25 - service_role cannot call the valuation RPC
+(1 row)
+
+RESET
+ finish 
+--------
+ 1..25
+(1 row)
+
+ROLLBACK
+
+process_exit_code=0

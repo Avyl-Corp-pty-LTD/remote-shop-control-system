@@ -1,0 +1,17 @@
+                  database                  | pg_version |  system_identifier  | migration_count | latest_migration | expense_rows 
+--------------------------------------------+------------+---------------------+-----------------+------------------+--------------
+ luna_s3a_c1c7_clean_s3c_candidate_20261102 | 17.11      | 7703535277774598203 |             175 | 20261106120000   |            1
+(1 row)
+
+                     operation_policy_sha256                      | writer_membership_shape 
+------------------------------------------------------------------+-------------------------
+ 4d1f7fabcbf63aeb86445e1fb38a4a2bd55962cf94cd0b80821150faaeb4540b | t
+(1 row)
+
+                             signature                             |  owner   | prosecdef |                 proconfig                  |                     proacl                     | anon_execute | authenticated_execute | service_role_execute 
+-------------------------------------------------------------------+----------+-----------+--------------------------------------------+------------------------------------------------+--------------+-----------------------+----------------------
+ owner_record_off_session_expense_v1(jsonb)                        | postgres | t         | {"search_path=\"\""}                       | {postgres=X/postgres,authenticated=X/postgres} | f            | t                     | f
+ owner_expense_register_v2(uuid,date,date,text,text,integer,jsonb) | postgres | t         | {"search_path=\"\"",statement_timeout=5s}  | {postgres=X/postgres,authenticated=X/postgres} | f            | t                     | f
+ owner_report_cash_v3(uuid,text,date)                              | postgres | t         | {"search_path=\"\"",statement_timeout=10s} | {postgres=X/postgres,authenticated=X/postgres} | f            | t                     | f
+(3 rows)
+

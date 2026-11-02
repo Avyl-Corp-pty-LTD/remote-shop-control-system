@@ -1,0 +1,19 @@
+
+ RUN  v4.0.15 /Users/siyazingcaqithi/Documents/rcss-sprint-3c-off-session-expenses
+
+ ✓ |shared-packages| packages/sync-contracts/src/owner-operating-expense.test.ts (5 tests) 86ms
+ ✓ |shared-packages| packages/sync-contracts/src/owner-financial-readers.test.ts (7 tests) 17ms
+stdout | apps/web/src/routes/owner/OwnerDashboardViews.test.tsx
+Download the React DevTools for a better development experience: https://react.dev/link/react-devtools
+
+ ✓ |web| apps/web/src/data/remote/owner-financial-readers.test.ts (5 tests) 21ms
+ ✓ |web| apps/web/src/features/expenses/owner-operating-expense-client.test.ts (3 tests) 18ms
+ ✓ |web| apps/web/src/routes/owner/OwnerDashboardViews.test.tsx (14 tests) 1385ms
+
+ Test Files  5 passed (5)
+      Tests  34 passed (34)
+   Start at  12:07:02
+   Duration  4.66s (transform 2.46s, setup 507ms, import 4.21s, tests 1.53s, environment 2.40s)
+
+
+vitest_exit=0

@@ -1,0 +1,1033 @@
+BEGIN
+ no_plan 
+---------
+(0 rows)
+
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+                set_config                
+------------------------------------------
+ {"role":"service_role","iss":"supabase"}
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+                           lives_ok                            
+---------------------------------------------------------------
+ ok 1 - positive control: enablement succeeds before mutations
+(1 row)
+
+CREATE FUNCTION
+CREATE FUNCTION
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+                           ok                            
+---------------------------------------------------------
+ ok 2 - CK1 removal stops enablement and shop activation
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+                           ok                            
+---------------------------------------------------------
+ ok 3 - CK2 removal stops enablement and shop activation
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+                           ok                            
+---------------------------------------------------------
+ ok 4 - CK3 removal stops enablement and shop activation
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+                           ok                            
+---------------------------------------------------------
+ ok 5 - CK4 removal stops enablement and shop activation
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+                           ok                            
+---------------------------------------------------------
+ ok 6 - CK5 removal stops enablement and shop activation
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+                           ok                            
+---------------------------------------------------------
+ ok 7 - CK6 removal stops enablement and shop activation
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+                           ok                            
+---------------------------------------------------------
+ ok 8 - CK7 removal stops enablement and shop activation
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+                                 ok                                  
+---------------------------------------------------------------------
+ ok 9 - device attestation CHECK removal stops both activation paths
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+                            ok                            
+----------------------------------------------------------
+ ok 10 - CK8 removal stops enablement and shop activation
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+                            ok                            
+----------------------------------------------------------
+ ok 11 - CK9 removal stops enablement and shop activation
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+                            ok                             
+-----------------------------------------------------------
+ ok 12 - CK10 removal stops enablement and shop activation
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+                        ok                        
+--------------------------------------------------
+ ok 13 - CK11 removal stops both activation paths
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+                        ok                        
+--------------------------------------------------
+ ok 14 - CK12 removal stops both activation paths
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+                          ok                           
+-------------------------------------------------------
+ ok 15 - CK13 mode removal stops both activation paths
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+                              ok                              
+--------------------------------------------------------------
+ ok 16 - CK13 cash-status removal stops both activation paths
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+                              ok                               
+---------------------------------------------------------------
+ ok 17 - CK13 stock-status removal stops both activation paths
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+                        ok                        
+--------------------------------------------------
+ ok 18 - CK14 removal stops both activation paths
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+                        ok                        
+--------------------------------------------------
+ ok 19 - CK15 removal stops both activation paths
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+                                     ok                                     
+----------------------------------------------------------------------------
+ ok 20 - CK16 cash evidence equivalence removal stops both activation paths
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+                                     ok                                      
+-----------------------------------------------------------------------------
+ ok 21 - CK16 stock evidence equivalence removal stops both activation paths
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+                        ok                        
+--------------------------------------------------
+ ok 22 - CK17 removal stops both activation paths
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+                        ok                        
+--------------------------------------------------
+ ok 23 - CK18 removal stops both activation paths
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+                        ok                        
+--------------------------------------------------
+ ok 24 - CK19 removal stops both activation paths
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+                        ok                        
+--------------------------------------------------
+ ok 25 - CK20 removal stops both activation paths
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+                        ok                        
+--------------------------------------------------
+ ok 26 - CK21 removal stops both activation paths
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+                        ok                        
+--------------------------------------------------
+ ok 27 - CK22 removal stops both activation paths
+(1 row)
+
+CREATE FUNCTION
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+                             ok                              
+-------------------------------------------------------------
+ ok 28 - OR true mutant is rejected by both activation paths
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+                      ok                      
+----------------------------------------------
+ ok 29 - broader state set mutant is rejected
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+                   ok                   
+----------------------------------------
+ ok 30 - IS NOT NULL mutant is rejected
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+                     ok                     
+--------------------------------------------
+ ok 31 - not-equal state mutant is rejected
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+                          ok                           
+-------------------------------------------------------
+ ok 32 - missing regime conjunction mutant is rejected
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+                        ok                        
+--------------------------------------------------
+ ok 33 - widened regime branch mutant is rejected
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+                                  ok                                   
+-----------------------------------------------------------------------
+ ok 34 - required close predicate embedded in weaker logic is rejected
+(1 row)
+
+ finish 
+--------
+ 1..34
+(1 row)
+
+ROLLBACK

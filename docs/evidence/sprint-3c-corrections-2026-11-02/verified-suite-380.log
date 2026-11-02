@@ -1,0 +1,290 @@
+BEGIN
+ no_plan 
+---------
+(0 rows)
+
+                   ok                   
+----------------------------------------
+ ok 1 - attempt-aware Resume RPC exists
+(1 row)
+
+                       ok                        
+-------------------------------------------------
+ ok 2 - unsafe one-argument Resume RPC is absent
+(1 row)
+
+                            ok                            
+----------------------------------------------------------
+ ok 3 - Resume is callable by authenticated sessions only
+(1 row)
+
+                           ok                           
+--------------------------------------------------------
+ ok 4 - private session transition remains inaccessible
+(1 row)
+
+                                        ok                                        
+----------------------------------------------------------------------------------
+ ok 5 - transition guard requires the expected attempt and rejects stale attempts
+(1 row)
+
+                                           ok                                           
+----------------------------------------------------------------------------------------
+ ok 6 - new Owner reads are stable SECURITY DEFINER functions with an empty search_path
+(1 row)
+
+                      ok                       
+-----------------------------------------------
+ ok 7 - new Owner reads are authenticated-only
+(1 row)
+
+                          ok                           
+-------------------------------------------------------
+ ok 8 - cash subject read never selects actor identity
+(1 row)
+
+INSERT 0 4
+INSERT 0 2
+INSERT 0 4
+UPDATE 1
+SET
+              set_config              
+--------------------------------------
+ 98000000-0000-4000-8000-000000000001
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"98000000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+             lives_ok              
+-----------------------------------
+ ok 9 - Owner opens a test session
+(1 row)
+
+                 lives_ok                 
+------------------------------------------
+ ok 10 - Owner activates the test session
+(1 row)
+
+SELECT 1
+                     throws_ok                     
+---------------------------------------------------
+ ok 11 - NULL attempt is an invalid Resume command
+(1 row)
+
+                     throws_ok                     
+---------------------------------------------------
+ ok 12 - zero attempt is an invalid Resume command
+(1 row)
+
+                throws_ok                 
+------------------------------------------
+ ok 13 - ACTIVE session cannot be resumed
+(1 row)
+
+                                    is                                    
+--------------------------------------------------------------------------
+ ok 14 - invalid and illegal Resume commands leave ACTIVE state unchanged
+(1 row)
+
+                              is                              
+--------------------------------------------------------------
+ ok 15 - invalid and illegal Resume commands write no history
+(1 row)
+
+                   lives_ok                   
+----------------------------------------------
+ ok 16 - session enters first closing attempt
+(1 row)
+
+SELECT 1
+                       is                        
+-------------------------------------------------
+ ok 17 - closing context reports canonical state
+(1 row)
+
+                                   is                                    
+-------------------------------------------------------------------------
+ ok 18 - closing context returns the sequence of the closing history row
+(1 row)
+
+                             ok                             
+------------------------------------------------------------
+ ok 19 - closing context contains exactly the frozen fields
+(1 row)
+
+                     lives_ok                      
+---------------------------------------------------
+ ok 20 - Resume with the reviewed attempt succeeds
+(1 row)
+
+                lives_ok                
+----------------------------------------
+ ok 21 - a later closing attempt begins
+(1 row)
+
+RESET
+SELECT 1
+SET
+                         throws_ok                          
+------------------------------------------------------------
+ ok 22 - old attempt cannot resume the next closing attempt
+(1 row)
+
+RESET
+                         is                          
+-----------------------------------------------------
+ ok 23 - stale Resume leaves session state unchanged
+(1 row)
+
+                     is                      
+---------------------------------------------
+ ok 24 - stale Resume inserts no history row
+(1 row)
+
+                        is                        
+--------------------------------------------------
+ ok 25 - stale Resume does not change cash counts
+(1 row)
+
+                      is                       
+-----------------------------------------------
+ ok 26 - stale Resume does not change deposits
+(1 row)
+
+                                   throws_ok                                    
+--------------------------------------------------------------------------------
+ ok 27 - direct closing-to-active transition without bound attempt fails closed
+(1 row)
+
+                          is                          
+------------------------------------------------------
+ ok 28 - missing-attempt transition writes no history
+(1 row)
+
+SET
+              set_config              
+--------------------------------------
+ 98000000-0000-4000-8000-000000000004
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"98000000-0000-4000-8000-000000000004","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                     throws_ok                      
+----------------------------------------------------
+ ok 29 - revoked Owner cannot resume a live attempt
+(1 row)
+
+RESET
+                          is                           
+-------------------------------------------------------
+ ok 30 - revoked Owner Resume leaves session unchanged
+(1 row)
+
+                       is                       
+------------------------------------------------
+ ok 31 - revoked Owner Resume writes no history
+(1 row)
+
+SET
+              set_config              
+--------------------------------------
+ 98000000-0000-4000-8000-000000000001
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"98000000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                            lives_ok                            
+----------------------------------------------------------------
+ ok 32 - correct N+1 attempt succeeds after stale N is rejected
+(1 row)
+
+RESET
+                         is                         
+----------------------------------------------------
+ ok 33 - N+1 positive control transitions to ACTIVE
+(1 row)
+
+                                     ok                                     
+----------------------------------------------------------------------------
+ ok 34 - N+1 positive control writes the authenticated Owner transition row
+(1 row)
+
+SET
+                   lives_ok                   
+----------------------------------------------
+ ok 35 - session enters third closing attempt
+(1 row)
+
+               lives_ok                
+---------------------------------------
+ ok 36 - Owner closes the test session
+(1 row)
+
+RESET
+SELECT 1
+SET
+                throws_ok                 
+------------------------------------------
+ ok 37 - CLOSED session cannot be resumed
+(1 row)
+
+RESET
+                          is                          
+------------------------------------------------------
+ ok 38 - illegal Resume leaves CLOSED state unchanged
+(1 row)
+
+                         is                         
+----------------------------------------------------
+ ok 39 - illegal Resume on CLOSED writes no history
+(1 row)
+
+SET
+                                  throws_ok                                   
+------------------------------------------------------------------------------
+ ok 40 - unknown and foreign count IDs under the caller shop share one result
+(1 row)
+
+                       throws_ok                        
+--------------------------------------------------------
+ ok 41 - Owner cannot read another shop closing context
+(1 row)
+
+RESET
+SET
+              set_config              
+--------------------------------------
+ 98000000-0000-4000-8000-000000000002
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"98000000-0000-4000-8000-000000000002","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                        throws_ok                        
+---------------------------------------------------------
+ ok 42 - Worker cannot infer or cancel a closing attempt
+(1 row)
+
+                 throws_ok                 
+-------------------------------------------
+ ok 43 - Worker cannot read a cash subject
+(1 row)
+
+RESET
+ finish 
+--------
+ 1..43
+(1 row)
+
+ROLLBACK

@@ -1,0 +1,106 @@
+BEGIN
+ no_plan 
+---------
+(0 rows)
+
+CREATE TABLE
+INSERT 0 124
+CREATE TABLE
+INSERT 0 8
+CREATE TABLE
+INSERT 0 4
+CREATE TABLE
+INSERT 0 10
+SELECT 124
+SELECT 4
+                                     is                                      
+-----------------------------------------------------------------------------
+ ok 1 - CM-FC1: catalog table count is derived from the conservation fixture
+(1 row)
+
+                                       is                                       
+--------------------------------------------------------------------------------
+ ok 2 - CM-FC1: catalog sequence count is derived from the conservation fixture
+(1 row)
+
+                                                ok                                                 
+---------------------------------------------------------------------------------------------------
+ ok 3 - CM-FC1/CM-FC3: every actual table, class and primary-key order matches the fixture exactly
+(1 row)
+
+                            ok                             
+-----------------------------------------------------------
+ ok 4 - CM-FC1: every sequence matches the fixture exactly
+(1 row)
+
+                                           ok                                            
+-----------------------------------------------------------------------------------------
+ ok 5 - CM-FC2: every non-system schema is explicitly included or excluded with a reason
+(1 row)
+
+                                      ok                                      
+------------------------------------------------------------------------------
+ ok 6 - CM-D1: every conserved table has a deterministic primary-key ordering
+(1 row)
+
+                               ok                               
+----------------------------------------------------------------
+ ok 7 - CM-D1: every primary-key ordering component is non-null
+(1 row)
+
+                                   is                                   
+------------------------------------------------------------------------
+ ok 8 - §12.10: exactly five dedicated resolution relations are class R
+(1 row)
+
+                                is                                
+------------------------------------------------------------------
+ ok 9 - §12.10: operation and device kernel relations are class K
+(1 row)
+
+                                    is                                    
+--------------------------------------------------------------------------
+ ok 10 - §12.10: immutable inventory cost entries are factual records (F)
+(1 row)
+
+                                is                                
+------------------------------------------------------------------
+ ok 11 - §12.10: per-shop costing activation is configuration (C)
+(1 row)
+
+                                                           ok                                                           
+------------------------------------------------------------------------------------------------------------------------
+ ok 12 - platform-managed Storage tables are explicitly covered as zero-delta F rows, not treated as RCSS write targets
+(1 row)
+
+                                             is                                             
+--------------------------------------------------------------------------------------------
+ ok 13 - M-06: exact supplemental platform-managed Storage relation inventory is documented
+(1 row)
+
+                                                                     ok                                                                      
+---------------------------------------------------------------------------------------------------------------------------------------------
+ ok 14 - M-06: supplemental platform metadata is complete and frozen at zero delta, without being described as canonical RCSS business facts
+(1 row)
+
+CREATE TABLE
+CREATE TABLE
+INSERT 0 2
+INSERT 0 2
+                                     is                                     
+----------------------------------------------------------------------------
+ ok 15 - CM-D2: insertion order, nulls and jsonb key order do not change H1
+(1 row)
+
+UPDATE 1
+                        isnt                        
+----------------------------------------------------
+ ok 16 - CM-D3: changing null to a value changes H1
+(1 row)
+
+ finish 
+--------
+ 1..16
+(1 row)
+
+ROLLBACK

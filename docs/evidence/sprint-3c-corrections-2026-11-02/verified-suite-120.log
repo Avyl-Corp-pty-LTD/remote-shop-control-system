@@ -1,0 +1,111 @@
+BEGIN
+ plan  
+-------
+ 1..20
+(1 row)
+
+            has_function            
+------------------------------------
+ ok 1 - canonical state core exists
+(1 row)
+
+             has_function             
+--------------------------------------
+ ok 2 - production now wrapper exists
+(1 row)
+
+                             ok                              
+-------------------------------------------------------------
+ ok 3 - core is a STABLE SQL-language function, not PL/pgSQL
+(1 row)
+
+                                      ok                                      
+------------------------------------------------------------------------------
+ ok 4 - additional semicolon heuristic: SQL source has at most one terminator
+(1 row)
+
+                 ok                  
+-------------------------------------
+ ok 5 - core takes no explicit locks
+(1 row)
+
+                      ok                       
+-----------------------------------------------
+ ok 6 - now wrapper supplies Johannesburg date
+(1 row)
+
+                      ok                       
+-----------------------------------------------
+ ok 7 - core execute is revoked from API roles
+(1 row)
+
+        has_function        
+----------------------------
+ ok 8 - position RPC exists
+(1 row)
+
+           has_function            
+-----------------------------------
+ ok 9 - obligation list RPC exists
+(1 row)
+
+           has_function            
+-----------------------------------
+ ok 10 - repayment list RPC exists
+(1 row)
+
+            has_function             
+-------------------------------------
+ ok 11 - repayment detail RPC exists
+(1 row)
+
+                     ok                     
+--------------------------------------------
+ ok 12 - position RPC is authenticated only
+(1 row)
+
+                          ok                           
+-------------------------------------------------------
+ ok 13 - public reader definer search paths are pinned
+(1 row)
+
+                       ok                       
+------------------------------------------------
+ ok 14 - history readers are authenticated only
+(1 row)
+
+                  ok                  
+--------------------------------------
+ ok 15 - raw facts remain unavailable
+(1 row)
+
+                                   ok                                   
+------------------------------------------------------------------------
+ ok 16 - compatibility position view includes delinquency and ban state
+(1 row)
+
+                   ok                    
+-----------------------------------------
+ ok 17 - canonical reason set is present
+(1 row)
+
+                             ok                             
+------------------------------------------------------------
+ ok 18 - position result excludes identity and profile data
+(1 row)
+
+                               ok                                
+-----------------------------------------------------------------
+ ok 19 - obligation cursor/order and sale reference are internal
+(1 row)
+
+                               ok                                
+-----------------------------------------------------------------
+ ok 20 - detail orders allocations without exposing operation id
+(1 row)
+
+ finish 
+--------
+(0 rows)
+
+ROLLBACK

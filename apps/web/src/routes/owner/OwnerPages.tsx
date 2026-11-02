@@ -34,7 +34,7 @@ import type {
   OwnerActivityItemsPage as ActivityPageData,
   OwnerActivityFeedV2,
   OwnerCreditSummary,
-  OwnerExpenseRegisterV1,
+  OwnerExpenseRegisterV2,
   OwnerSessionHistoryV1,
 } from '@avyl/sync-contracts';
 import { getSupabaseClient } from '../../data/remote/client';
@@ -59,7 +59,9 @@ import {
   type OwnerDigitalSalePolicy,
 } from '../../features/owner/digital-sale-policy-client';
 import {
+  createOwnerOffSessionOperatingExpenseEnvelope,
   createOwnerOperatingExpenseEnvelope,
+  submitOwnerOffSessionOperatingExpense,
   submitOwnerOperatingExpense,
 } from '../../features/expenses/owner-operating-expense-client';
 import { OWNER_OPERATING_EXPENSE_CATEGORIES } from '@avyl/sync-contracts';
@@ -2233,8 +2235,8 @@ export function OwnerReportsPage() {
   const data = useOwnerRead('reports-sales-v1', { period, anchorDate }, (shop) =>
     ownerDashboardReads.salesReportV1(readClient(), shop, period, anchorDate),
   );
-  const cashData = useOwnerRead('reports-cash-v2', { period, anchorDate }, (shop) =>
-    ownerDashboardReads.cashReportV2(readClient(), shop, period, anchorDate),
+  const cashData = useOwnerRead('reports-cash-v3', { period, anchorDate }, (shop) =>
+    ownerDashboardReads.cashReportV3(readClient(), shop, period, anchorDate),
   );
   const procurementData = useOwnerRead('reports-procurement-v1', { period, anchorDate }, (shop) =>
     ownerDashboardReads.procurementReportV1(readClient(), shop, period, anchorDate),
@@ -2550,6 +2552,15 @@ export function OwnerReportsPage() {
         <ReadState loading={cashData.isLoading} failed={cashData.isError} />
         {cashData.data?.status === 'NO_SESSIONS_IN_PERIOD' && (
           <p role="status">No trading sessions opened in this reporting period.</p>
+        )}
+        {cashData.data && (
+          <p role="status">
+            {cashData.data.financialActivity.status === 'NO_FINANCIAL_ACTIVITY'
+              ? 'No financial activity recorded in this period.'
+              : cashData.data.financialActivity.status === 'NO_SESSIONS'
+                ? `${cashData.data.financialActivity.offSessionExpenseCount} off-session operating expense(s) totaling ${formatOwnerMoney(cashData.data.financialActivity.offSessionOperatingExpenseCents)} recorded; there are no trading sessions.`
+                : `Off-session operating expenses: ${formatOwnerMoney(cashData.data.financialActivity.offSessionOperatingExpenseCents)}. Total recorded operating expenses: ${formatOwnerMoney(cashData.data.financialActivity.totalOperatingExpenseCents)}.`}
+          </p>
         )}
         {cashData.data && (
           <dl aria-label="Cash report quality coverage">
@@ -3140,9 +3151,178 @@ export function OwnerCashPage() {
           sessionState={session.data.currentSession.state}
         />
       )}
+      {account?.role === 'owner' && <OwnerOffSessionOperatingExpenseForm account={account} />}
       <OwnerLastVerifiedCash />
       <OwnerSessionHistory />
     </div>
+  );
+}
+
+function OwnerOffSessionOperatingExpenseForm({
+  account,
+}: {
+  account: NonNullable<ReturnType<typeof useAccess>['account']>;
+}) {
+  const queryClient = useQueryClient();
+  const [category, setCategory] =
+    useState<(typeof OWNER_OPERATING_EXPENSE_CATEGORIES)[number]>('utilities');
+  const [amount, setAmount] = useState('');
+  const [description, setDescription] = useState('');
+  const [envelope, setEnvelope] = useState<ReturnType<
+    typeof createOwnerOffSessionOperatingExpenseEnvelope
+  > | null>(null);
+  const [result, setResult] = useState<Awaited<
+    ReturnType<typeof submitOwnerOffSessionOperatingExpense>
+  > | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const amountCents = centsFromRands(amount);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    setSubmitting(true);
+    try {
+      const currentEnvelope =
+        envelope ??
+        createOwnerOffSessionOperatingExpenseEnvelope({
+          account,
+          expense: {
+            categoryCode: category,
+            amountCents: amountCents ?? '',
+            description,
+            paymentSource: 'non_till',
+          },
+        });
+      setEnvelope(currentEnvelope);
+      const next = await submitOwnerOffSessionOperatingExpense(readClient(), currentEnvelope);
+      setResult(next);
+      if (next.kind === 'result' && next.state === 'accepted') {
+        await Promise.all([
+          queryClient.invalidateQueries({
+            queryKey: ownerModulePrefix(
+              account.shopId,
+              account.authGeneration,
+              'expense-register-v2',
+            ),
+          }),
+          queryClient.invalidateQueries({
+            queryKey: ownerModulePrefix(account.shopId, account.authGeneration, 'reports-cash-v3'),
+          }),
+        ]);
+      }
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'expense_submission_failed');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function resetForNextExpense() {
+    setEnvelope(null);
+    setResult(null);
+    setError(null);
+    setAmount('');
+    setDescription('');
+  }
+
+  return (
+    <Section title="Record expense without a trading session">
+      <p>
+        Owner non-till operating expenses only. The accounting date is assigned by the server when
+        accepted. The recording timestamp is shown separately.
+      </p>
+      {result ? (
+        <div role={result.kind === 'result' && result.state === 'accepted' ? 'status' : 'alert'}>
+          {result.kind === 'result' ? (
+            <>
+              <p>
+                {result.state === 'accepted'
+                  ? 'Expense recorded.'
+                  : `Expense result: ${result.code}.`}
+                {result.replayed ? ' Exact replay returned the original result.' : ''}
+              </p>
+              {result.state === 'accepted' && (
+                <p>
+                  Off-session · accounting date {result.businessDate} · recorded{' '}
+                  {formatOwnerTime(result.recordedAt)} · non-till
+                </p>
+              )}
+              {result.state === 'accepted' && (
+                <p>
+                  {OWNER_EXPENSE_LABELS[
+                    envelope?.payload.categoryCode ?? category
+                  ]} · <Money cents={envelope?.payload.amountCents ?? amountCents ?? '0'} /> ·{' '}
+                  {envelope?.payload.description ?? description}
+                </p>
+              )}
+            </>
+          ) : (
+            <p>Operation ID conflict. This expense was not changed.</p>
+          )}
+          <button type="button" onClick={resetForNextExpense}>
+            Record another expense
+          </button>
+        </div>
+      ) : (
+        <form onSubmit={submit}>
+          <label>
+            Operating category{' '}
+            <select
+              value={category}
+              disabled={envelope !== null}
+              onChange={(event) =>
+                setCategory(
+                  event.target.value as (typeof OWNER_OPERATING_EXPENSE_CATEGORIES)[number],
+                )
+              }
+            >
+              {OWNER_OPERATING_EXPENSE_CATEGORIES.map((item) => (
+                <option key={item} value={item}>
+                  {OWNER_EXPENSE_LABELS[item]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Amount{' '}
+            <input
+              inputMode="decimal"
+              value={amount}
+              readOnly={envelope !== null}
+              onChange={(event) => setAmount(event.target.value)}
+              required
+              aria-describedby="off-session-expense-amount-help"
+            />
+          </label>
+          <p id="off-session-expense-amount-help">
+            Enter a positive amount in rand; the expense is stored in exact cents.
+          </p>
+          <label>
+            Description{' '}
+            <input
+              value={description}
+              readOnly={envelope !== null}
+              onChange={(event) => setDescription(event.target.value)}
+              required
+              maxLength={200}
+            />
+          </label>
+          <p>Payment source: non-till</p>
+          <p>No trading session or till cash movement is created.</p>
+          {error && <p role="alert">{error}</p>}
+          <button
+            type="submit"
+            disabled={
+              submitting ||
+              (envelope === null && (amountCents === null || description.trim().length === 0))
+            }
+          >
+            {submitting ? 'Recording…' : 'Record off-session expense'}
+          </button>
+        </form>
+      )}
+    </Section>
   );
 }
 
@@ -3210,7 +3390,7 @@ function OwnerOperatingExpenseForm({
           queryKey: ownerModulePrefix(
             account.shopId,
             account.authGeneration,
-            'expense-register-v1',
+            'expense-register-v2',
           ),
         });
       }
@@ -3787,7 +3967,7 @@ function OwnerExpenseRegister({
 }) {
   const [category, setCategory] = useState('');
   const [paymentSource, setPaymentSource] = useState('');
-  const [cursors, setCursors] = useState<OwnerExpenseRegisterV1['nextCursor'][]>([null]);
+  const [cursors, setCursors] = useState<OwnerExpenseRegisterV2['nextCursor'][]>([null]);
   const cursor = cursors[cursors.length - 1] ?? null;
   const filters = {
     fromDate,
@@ -3798,8 +3978,8 @@ function OwnerExpenseRegister({
     limit: 50,
     cursor,
   } as const;
-  const data = useOwnerRead('expense-register-v1', filters, (shop) =>
-    ownerDashboardReads.expenseRegisterV1(readClient(), shop, filters),
+  const data = useOwnerRead('expense-register-v2', filters, (shop) =>
+    ownerDashboardReads.expenseRegisterV2(readClient(), shop, filters),
   );
   const page = data.data;
   return (
@@ -3859,7 +4039,7 @@ function OwnerExpenseRegister({
                 <th>Payment source</th>
                 <th>Amount</th>
                 <th>Actor role</th>
-                <th>Session</th>
+                <th>Session / status</th>
                 <th>Description</th>
               </tr>
             </thead>
@@ -3874,7 +4054,7 @@ function OwnerExpenseRegister({
                   </td>
                   <td>{item.actorRole}</td>
                   <td>
-                    {item.businessDate} · {item.sessionId}
+                    {item.businessDate} · {item.sessionId ?? 'Off-session Owner expense'}
                   </td>
                   <td>{item.description}</td>
                 </tr>

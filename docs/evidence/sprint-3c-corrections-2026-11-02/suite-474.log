@@ -1,0 +1,226 @@
+BEGIN
+ no_plan 
+---------
+(0 rows)
+
+                                   is                                   
+------------------------------------------------------------------------
+ ok 1 - Sprint 1C issues no per-shop release approvals during migration
+(1 row)
+
+                        is                         
+---------------------------------------------------
+ ok 2 - no authorization consumption is fabricated
+(1 row)
+
+                    is                    
+------------------------------------------
+ ok 3 - no Owner checkpoint is fabricated
+(1 row)
+
+                      is                       
+-----------------------------------------------
+ ok 4 - no opening declarations are fabricated
+(1 row)
+
+                      is                      
+----------------------------------------------
+ ok 5 - no shop is activated during migration
+(1 row)
+
+                      is                      
+----------------------------------------------
+ ok 6 - global release approval remains empty
+(1 row)
+
+                                     ok                                      
+-----------------------------------------------------------------------------
+ ok 7 - expired shop approvals do not prevent a newly approved authorization
+(1 row)
+
+                       ok                       
+------------------------------------------------
+ ok 8 - anon cannot issue shop release approval
+(1 row)
+
+                                      ok                                      
+------------------------------------------------------------------------------
+ ok 9 - Owner and Worker application roles cannot issue shop release approval
+(1 row)
+
+                           ok                            
+---------------------------------------------------------
+ ok 10 - service_role cannot issue shop release approval
+(1 row)
+
+                                    ok                                     
+---------------------------------------------------------------------------
+ ok 11 - application roles cannot call the privileged authorization issuer
+(1 row)
+
+                                        ok                                         
+-----------------------------------------------------------------------------------
+ ok 12 - shop authorization issuance requires a trusted direct maintenance session
+(1 row)
+
+                                       ok                                       
+--------------------------------------------------------------------------------
+ ok 13 - authenticated Owner can submit activation through the operation kernel
+(1 row)
+
+                               ok                                
+-----------------------------------------------------------------
+ ok 14 - Owner can read the shop-scoped costing status procedure
+(1 row)
+
+                                 ok                                  
+---------------------------------------------------------------------
+ ok 15 - Owner can append a declaration through the operation kernel
+(1 row)
+
+                                       ok                                       
+--------------------------------------------------------------------------------
+ ok 16 - Owner can submit a checkpoint attestation through the operation kernel
+(1 row)
+
+                                    ok                                    
+--------------------------------------------------------------------------
+ ok 17 - the session guard allows at most one non-closed session per shop
+(1 row)
+
+                                   ok                                    
+-------------------------------------------------------------------------
+ ok 18 - declaration revision reads are protected by forced row security
+(1 row)
+
+                                 ok                                  
+---------------------------------------------------------------------
+ ok 19 - shop release approvals are protected by forced row security
+(1 row)
+
+                                          ok                                          
+--------------------------------------------------------------------------------------
+ ok 20 - Owner purchase history includes unknown-cost lines without inventing a value
+(1 row)
+
+                                      ok                                       
+-------------------------------------------------------------------------------
+ ok 21 - sale writer returns a committed terminal insufficient-stock rejection
+(1 row)
+
+                                         ok                                         
+------------------------------------------------------------------------------------
+ ok 22 - write-off writer returns a committed terminal insufficient-stock rejection
+(1 row)
+
+                                         ok                                          
+-------------------------------------------------------------------------------------
+ ok 23 - conversion writer returns a committed terminal insufficient-stock rejection
+(1 row)
+
+                                            ok                                            
+------------------------------------------------------------------------------------------
+ ok 24 - sale correction writer returns a committed terminal insufficient-stock rejection
+(1 row)
+
+                                                  ok                                                   
+-------------------------------------------------------------------------------------------------------
+ ok 25 - activation locks stock and the costing gate, then consumes per-shop authority transactionally
+(1 row)
+
+                                          ok                                           
+---------------------------------------------------------------------------------------
+ ok 26 - activation lock order is active session, sorted stock rows, then costing gate
+(1 row)
+
+                                            ok                                             
+-------------------------------------------------------------------------------------------
+ ok 27 - release issuance and seven-day maximum expiry are derived from the database clock
+(1 row)
+
+                               ok                                
+-----------------------------------------------------------------
+ ok 28 - activation excludes future-dated shop release authority
+(1 row)
+
+                                         ok                                         
+------------------------------------------------------------------------------------
+ ok 29 - checkpoint refreshes are append-only and operation-linked within a session
+(1 row)
+
+                                 ok                                  
+---------------------------------------------------------------------
+ ok 30 - purchase recording accepts an explicitly unknown cost basis
+(1 row)
+
+                                          ok                                           
+---------------------------------------------------------------------------------------
+ ok 31 - Owner preflight reports operational session and stock-reconciliation blockers
+(1 row)
+
+                                    ok                                     
+---------------------------------------------------------------------------
+ ok 32 - activation refusals use the operation kernel result-code contract
+(1 row)
+
+                                            ok                                             
+-------------------------------------------------------------------------------------------
+ ok 33 - Owner status reads the bounded refusal reason from the immutable operation result
+(1 row)
+
+                                                ok                                                 
+---------------------------------------------------------------------------------------------------
+ ok 34 - pending reconciliation is reported before checkpoint freshness when both block activation
+(1 row)
+
+INSERT 0 4
+INSERT 0 2
+INSERT 0 4
+INSERT 0 4
+CREATE FUNCTION
+CREATE FUNCTION
+SET
+ s1c_act 
+---------
+ 
+(1 row)
+
+                                 lives_ok                                  
+---------------------------------------------------------------------------
+ ok 35 - Owner starts prior trading session through the public session RPC
+(1 row)
+
+            lives_ok             
+---------------------------------
+ ok 36 - prior session activates
+(1 row)
+
+               lives_ok               
+--------------------------------------
+ ok 37 - prior session begins closing
+(1 row)
+
+           lives_ok           
+------------------------------
+ ok 38 - prior session closes
+(1 row)
+
+                   lives_ok                   
+----------------------------------------------
+ ok 39 - Owner opens fresh activation session
+(1 row)
+
+            lives_ok             
+---------------------------------
+ ok 40 - fresh session activates
+(1 row)
+
+                 lives_ok                 
+------------------------------------------
+ ok 41 - physical test product is created
+(1 row)
+
+ERROR:  invalid_envelope
+CONTEXT:  PL/pgSQL function private.parse_operation_envelope(jsonb) line 11 at RAISE
+PL/pgSQL function private.begin_operation(jsonb,text) line 26 at assignment
+PL/pgSQL function public.inventory_opening_balance(jsonb) line 4 at assignment

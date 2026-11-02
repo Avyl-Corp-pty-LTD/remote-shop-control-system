@@ -1,0 +1,20 @@
+Sensitive dump custody record
+
+Original worktree path: docs/evidence/sprint-3c-corrections-2026-11-02/sprint2-certified-163-migration-schema.dump
+Restricted maintenance path: /Users/siyazingcaqithi/Library/Application Support/AVYL/Restricted Maintenance/Sprint 3C/sprint2-certified-163-migration-schema.dump
+SHA-256: 67f14d9675b8f079ce3c47e4a2e26b6627fc4a5160e2942c386f91d08ad87db2
+Original size: 3,716,295 bytes
+Archive metadata previously recorded: PostgreSQL custom archive; source version 17.6; created 2026-11-01 19:22:45 SAST.
+Provenance: copied during prior Sprint 3C work from /private/tmp/rcss-sprint3c-source-163.dump. This is not one of the accepted Sprint 3B baseline inputs and will not be used for the new baseline pair.
+Permissions: containing directory 0700; dump file 0600.
+The dump was moved without reading its database contents; SHA-256 verified unchanged before and after move. It is outside all Git worktrees and no longer appears in the worktree evidence directory.
+
+
+Temporary duplicate custody action
+Original temporary path: /private/tmp/rcss-sprint3c-source-163.dump
+Restricted custody path: /Users/siyazingcaqithi/Library/Application Support/AVYL/Restricted Maintenance/Sprint 3C/rcss-sprint3c-source-163-custody-duplicate.dump
+SHA-256: 67f14d9675b8f079ce3c47e4a2e26b6627fc4a5160e2942c386f91d08ad87db2
+Bytes: 3716295
+Action: moved the exact duplicate out of shared temporary storage into approved restricted custody; source path no longer exists.
+Reason retained: preserve the evidence duplicate and chain of custody alongside the unchanged restricted master pending approved archival disposal.
+Permissions after move: containing directory 0700; file 0600. No contents were printed.

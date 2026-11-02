@@ -1,0 +1,10 @@
+{
+  "suite": "B-target:421",
+  "status": "PASS",
+  "exitCode": 0,
+  "plannedAssertions": 75,
+  "assertions": 75,
+  "passed": 75,
+  "failures": 0,
+  "issues": []
+}

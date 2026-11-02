@@ -1,0 +1,2321 @@
+{
+  "contractVersion": "luna.wac.bounded.v1",
+  "issue": [
+    {
+      "id": "tie-half-even-down",
+      "args": ["1", "5", "0", "1"],
+      "note": "value 5/2 rounds to the even 2",
+      "expected": {
+        "costedMilli": "1",
+        "uncostedMilli": "0",
+        "valueSubminor": "5",
+        "state": "KNOWN",
+        "splitResidual": { "numerator": "0", "denominator": "1" },
+        "valueResidual": { "numerator": "0", "denominator": "1" }
+      }
+    },
+    {
+      "id": "tie-half-even-up",
+      "args": ["1", "7", "0", "1"],
+      "note": "value 7/2 rounds to the even 4",
+      "expected": {
+        "costedMilli": "1",
+        "uncostedMilli": "0",
+        "valueSubminor": "7",
+        "state": "KNOWN",
+        "splitResidual": { "numerator": "0", "denominator": "1" },
+        "valueResidual": { "numerator": "0", "denominator": "1" }
+      }
+    },
+    {
+      "id": "tie-quantity-split",
+      "args": ["1000", "1000000", "1000", "1"],
+      "expected": {
+        "costedMilli": "0",
+        "uncostedMilli": "1",
+        "valueSubminor": "0",
+        "state": "UNKNOWN",
+        "splitResidual": { "numerator": "1000", "denominator": "2000" },
+        "valueResidual": { "numerator": "0", "denominator": "1000" }
+      }
+    },
+    {
+      "id": "tie-quantity-split-odd",
+      "args": ["3000", "9", "1000", "2"],
+      "expected": {
+        "costedMilli": "2",
+        "uncostedMilli": "0",
+        "valueSubminor": "0",
+        "state": "KNOWN",
+        "splitResidual": { "numerator": "-2000", "denominator": "4000" },
+        "valueResidual": { "numerator": "18", "denominator": "3000" }
+      }
+    },
+    {
+      "id": "complete-known",
+      "args": ["29000", "28000000000", "0", "29000"],
+      "expected": {
+        "costedMilli": "29000",
+        "uncostedMilli": "0",
+        "valueSubminor": "28000000000",
+        "state": "KNOWN",
+        "splitResidual": { "numerator": "0", "denominator": "29000" },
+        "valueResidual": { "numerator": "0", "denominator": "29000" }
+      }
+    },
+    {
+      "id": "complete-mixed",
+      "args": ["5000", "5000000000", "5000", "10000"],
+      "expected": {
+        "costedMilli": "5000",
+        "uncostedMilli": "5000",
+        "valueSubminor": "5000000000",
+        "state": "PARTIAL",
+        "splitResidual": { "numerator": "0", "denominator": "10000" },
+        "valueResidual": { "numerator": "0", "denominator": "5000" }
+      }
+    },
+    {
+      "id": "wac-sale",
+      "args": ["29000", "28000000000", "0", "12000"],
+      "expected": {
+        "costedMilli": "12000",
+        "uncostedMilli": "0",
+        "valueSubminor": "11586206897",
+        "state": "KNOWN",
+        "splitResidual": { "numerator": "0", "denominator": "29000" },
+        "valueResidual": { "numerator": "-13000", "denominator": "29000" }
+      }
+    },
+    {
+      "id": "mixed-pro-rata",
+      "args": ["5000", "5000000000", "5000", "3000"],
+      "expected": {
+        "costedMilli": "1500",
+        "uncostedMilli": "1500",
+        "valueSubminor": "1500000000",
+        "state": "PARTIAL",
+        "splitResidual": { "numerator": "0", "denominator": "10000" },
+        "valueResidual": { "numerator": "0", "denominator": "5000" }
+      }
+    },
+    {
+      "id": "mixed-skewed",
+      "args": ["1", "999", "999999", "3"],
+      "expected": {
+        "costedMilli": "0",
+        "uncostedMilli": "3",
+        "valueSubminor": "0",
+        "state": "UNKNOWN",
+        "splitResidual": { "numerator": "3", "denominator": "1000000" },
+        "valueResidual": { "numerator": "0", "denominator": "1" }
+      }
+    },
+    {
+      "id": "wholly-unknown",
+      "args": ["0", "0", "7000", "2500"],
+      "expected": {
+        "costedMilli": "0",
+        "uncostedMilli": "2500",
+        "valueSubminor": "0",
+        "state": "UNKNOWN",
+        "splitResidual": { "numerator": "0", "denominator": "7000" },
+        "valueResidual": { "numerator": "0", "denominator": "1" }
+      }
+    },
+    {
+      "id": "zero-cost-known",
+      "args": ["4000", "0", "0", "1000"],
+      "expected": {
+        "costedMilli": "1000",
+        "uncostedMilli": "0",
+        "valueSubminor": "0",
+        "state": "KNOWN",
+        "splitResidual": { "numerator": "0", "denominator": "4000" },
+        "valueResidual": { "numerator": "0", "denominator": "4000" }
+      }
+    },
+    {
+      "id": "repeating-third",
+      "args": ["3000", "1000000000", "0", "1000"],
+      "expected": {
+        "costedMilli": "1000",
+        "uncostedMilli": "0",
+        "valueSubminor": "333333333",
+        "state": "KNOWN",
+        "splitResidual": { "numerator": "0", "denominator": "3000" },
+        "valueResidual": { "numerator": "1000", "denominator": "3000" }
+      }
+    },
+    {
+      "id": "max-bounds",
+      "args": ["999999999999", "99999999999999999", "0", "1"],
+      "expected": {
+        "costedMilli": "1",
+        "uncostedMilli": "0",
+        "valueSubminor": "100000",
+        "state": "KNOWN",
+        "splitResidual": { "numerator": "0", "denominator": "999999999999" },
+        "valueResidual": { "numerator": "99999", "denominator": "999999999999" }
+      }
+    },
+    {
+      "id": "max-bounds-complete",
+      "args": ["999999999999", "99999999999999999", "0", "999999999999"],
+      "expected": {
+        "costedMilli": "999999999999",
+        "uncostedMilli": "0",
+        "valueSubminor": "99999999999999999",
+        "state": "KNOWN",
+        "splitResidual": { "numerator": "0", "denominator": "999999999999" },
+        "valueResidual": { "numerator": "0", "denominator": "999999999999" }
+      }
+    }
+  ],
+  "issueErrors": [
+    {
+      "id": "shortfall",
+      "args": ["1000", "100", "0", "1001"],
+      "error": "NEGATIVE_STOCK_REJECTED",
+      "sqlState": "CS001"
+    },
+    {
+      "id": "empty-pool",
+      "args": ["0", "0", "0", "1"],
+      "error": "NEGATIVE_STOCK_REJECTED",
+      "sqlState": "CS001"
+    },
+    {
+      "id": "value-over-bound",
+      "args": ["1", "100000000000000000", "0", "1"],
+      "error": "OUT_OF_BOUNDS",
+      "sqlState": "22003"
+    },
+    {
+      "id": "quantity-over-bound",
+      "args": ["1000000000000", "1", "0", "1"],
+      "error": "OUT_OF_BOUNDS",
+      "sqlState": "22003"
+    },
+    {
+      "id": "pool-total-over-bound",
+      "args": ["999999999999", "1", "1", "1"],
+      "error": "OUT_OF_BOUNDS",
+      "sqlState": "22003"
+    },
+    {
+      "id": "value-without-costed-quantity",
+      "args": ["0", "5", "10", "1"],
+      "error": "OUT_OF_BOUNDS",
+      "sqlState": "22003"
+    },
+    {
+      "id": "zero-issue",
+      "args": ["10", "10", "0", "0"],
+      "error": "OUT_OF_BOUNDS",
+      "sqlState": "22003"
+    },
+    {
+      "id": "negative-input",
+      "args": ["-1", "10", "0", "1"],
+      "error": "OUT_OF_BOUNDS",
+      "sqlState": "22003"
+    },
+    {
+      "id": "fractional-input",
+      "args": ["1.5", "10", "0", "1"],
+      "error": "OUT_OF_BOUNDS",
+      "sqlState": "22003"
+    }
+  ],
+  "cumulativeShare": [
+    {
+      "id": "receipt-third-1",
+      "args": ["3000", "3000", "1000000000", "0", "1000"],
+      "expected": {
+        "costedMilli": "1000",
+        "uncostedMilli": "0",
+        "valueSubminor": "333333333",
+        "state": "KNOWN",
+        "cumulativeValueResidual": { "numerator": "1000", "denominator": "3000" }
+      }
+    },
+    {
+      "id": "receipt-third-2",
+      "args": ["3000", "3000", "1000000000", "1000", "1000"],
+      "expected": {
+        "costedMilli": "1000",
+        "uncostedMilli": "0",
+        "valueSubminor": "333333334",
+        "state": "KNOWN",
+        "cumulativeValueResidual": { "numerator": "-1000", "denominator": "3000" }
+      }
+    },
+    {
+      "id": "receipt-third-3",
+      "args": ["3000", "3000", "1000000000", "2000", "1000"],
+      "expected": {
+        "costedMilli": "1000",
+        "uncostedMilli": "0",
+        "valueSubminor": "333333333",
+        "state": "KNOWN",
+        "cumulativeValueResidual": { "numerator": "0", "denominator": "3000" }
+      }
+    },
+    {
+      "id": "receipt-partial-7-of-20",
+      "args": ["20000", "20000", "19001000000", "0", "7000"],
+      "expected": {
+        "costedMilli": "7000",
+        "uncostedMilli": "0",
+        "valueSubminor": "6650350000",
+        "state": "KNOWN",
+        "cumulativeValueResidual": { "numerator": "0", "denominator": "20000" }
+      }
+    },
+    {
+      "id": "restore-wac-5-of-12",
+      "args": ["12000", "12000", "11586206897", "0", "5000"],
+      "expected": {
+        "costedMilli": "5000",
+        "uncostedMilli": "0",
+        "valueSubminor": "4827586207",
+        "state": "KNOWN",
+        "cumulativeValueResidual": { "numerator": "1000", "denominator": "12000" }
+      }
+    },
+    {
+      "id": "restore-wac-rest",
+      "args": ["12000", "12000", "11586206897", "5000", "7000"],
+      "expected": {
+        "costedMilli": "7000",
+        "uncostedMilli": "0",
+        "valueSubminor": "6758620690",
+        "state": "KNOWN",
+        "cumulativeValueResidual": { "numerator": "0", "denominator": "12000" }
+      }
+    },
+    {
+      "id": "restore-partial-snapshot",
+      "args": ["3000", "1500", "1500000000", "0", "1000"],
+      "expected": {
+        "costedMilli": "500",
+        "uncostedMilli": "500",
+        "valueSubminor": "500000000",
+        "state": "PARTIAL",
+        "cumulativeValueResidual": { "numerator": "0", "denominator": "3000" }
+      }
+    },
+    {
+      "id": "restore-unknown-snapshot",
+      "args": ["2000", "0", "0", "0", "2000"],
+      "expected": {
+        "costedMilli": "0",
+        "uncostedMilli": "2000",
+        "valueSubminor": "0",
+        "state": "UNKNOWN",
+        "cumulativeValueResidual": { "numerator": "0", "denominator": "2000" }
+      }
+    },
+    {
+      "id": "restore-tie",
+      "args": ["2000", "2000", "5", "0", "1000"],
+      "expected": {
+        "costedMilli": "1000",
+        "uncostedMilli": "0",
+        "valueSubminor": "2",
+        "state": "KNOWN",
+        "cumulativeValueResidual": { "numerator": "1000", "denominator": "2000" }
+      }
+    }
+  ],
+  "cumulativeShareErrors": [
+    {
+      "id": "over-restore",
+      "args": ["12000", "12000", "11586206897", "5000", "7001"],
+      "error": "SHARE_EXCEEDS_SOURCE",
+      "sqlState": "CR001"
+    },
+    {
+      "id": "over-receipt",
+      "args": ["3000", "3000", "1000000000", "3000", "1"],
+      "error": "SHARE_EXCEEDS_SOURCE",
+      "sqlState": "CR001"
+    },
+    {
+      "id": "costed-above-source",
+      "args": ["1000", "1001", "1", "0", "1"],
+      "error": "OUT_OF_BOUNDS",
+      "sqlState": "22003"
+    }
+  ],
+  "conversionOutput": [
+    {
+      "id": "single-known",
+      "args": ["3000", "1500000000", "0", "6000"],
+      "expected": {
+        "costedMilli": "6000",
+        "uncostedMilli": "0",
+        "valueSubminor": "1500000000",
+        "state": "KNOWN",
+        "splitResidual": { "numerator": "0", "denominator": "3000" }
+      }
+    },
+    {
+      "id": "single-unknown",
+      "args": ["0", "0", "3000", "6000"],
+      "expected": {
+        "costedMilli": "0",
+        "uncostedMilli": "6000",
+        "valueSubminor": "0",
+        "state": "UNKNOWN",
+        "splitResidual": { "numerator": "0", "denominator": "3000" }
+      }
+    },
+    {
+      "id": "single-partial",
+      "args": ["1500", "1500000000", "1500", "6000"],
+      "expected": {
+        "costedMilli": "3000",
+        "uncostedMilli": "3000",
+        "valueSubminor": "1500000000",
+        "state": "PARTIAL",
+        "splitResidual": { "numerator": "0", "denominator": "3000" }
+      }
+    },
+    {
+      "id": "partial-split-tie",
+      "args": ["1000", "10", "1000", "3"],
+      "expected": {
+        "costedMilli": "2",
+        "uncostedMilli": "1",
+        "valueSubminor": "10",
+        "state": "PARTIAL",
+        "splitResidual": { "numerator": "-1000", "denominator": "2000" }
+      }
+    }
+  ],
+  "conversionOutputErrors": [
+    {
+      "id": "all-lost",
+      "args": ["0", "0", "0", "1000"],
+      "error": "CONVERSION_NET_INPUT_ZERO",
+      "sqlState": "CV001"
+    },
+    {
+      "id": "unrepresentable",
+      "args": ["1", "10", "999999", "1"],
+      "error": "CONVERSION_COVERAGE_UNREPRESENTABLE",
+      "sqlState": "CV001"
+    }
+  ],
+  "chain": {
+    "steps": [
+      { "kind": "known_receipt", "quantityMilli": "1444", "valueSubminor": "1528419000000" },
+      {
+        "kind": "issue",
+        "position": ["1444", "1528419000000", "0"],
+        "quantityMilli": "665",
+        "expected": {
+          "costedMilli": "665",
+          "uncostedMilli": "0",
+          "valueSubminor": "703877171053",
+          "state": "KNOWN",
+          "splitResidual": { "numerator": "0", "denominator": "1444" },
+          "valueResidual": { "numerator": "-532", "denominator": "1444" }
+        }
+      },
+      { "kind": "unknown_receipt", "quantityMilli": "19963" },
+      {
+        "kind": "issue",
+        "position": ["779", "824541828947", "19963"],
+        "quantityMilli": "15023",
+        "expected": {
+          "costedMilli": "564",
+          "uncostedMilli": "14459",
+          "valueSubminor": "596972518005",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "4429", "denominator": "20742" },
+          "valueResidual": { "numerator": "213", "denominator": "779" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["215", "227569310942", "5504"],
+        "quantityMilli": "3236",
+        "expected": {
+          "costedMilli": "122",
+          "uncostedMilli": "3114",
+          "valueSubminor": "129132353186",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-1978", "denominator": "5719" },
+          "valueResidual": { "numerator": "-66", "denominator": "215" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["93", "98436957756", "2390"],
+        "quantityMilli": "819",
+        "expected": {
+          "costedMilli": "31",
+          "uncostedMilli": "788",
+          "valueSubminor": "32812319252",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-806", "denominator": "2483" },
+          "valueResidual": { "numerator": "0", "denominator": "93" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["62", "65624638504", "1602"],
+        "quantityMilli": "1514",
+        "expected": {
+          "costedMilli": "56",
+          "uncostedMilli": "1458",
+          "valueSubminor": "59273867036",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "684", "denominator": "1664" },
+          "valueResidual": { "numerator": "-8", "denominator": "62" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["6", "6350771468", "144"],
+        "quantityMilli": "45",
+        "expected": {
+          "costedMilli": "2",
+          "uncostedMilli": "43",
+          "valueSubminor": "2116923823",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-30", "denominator": "150" },
+          "valueResidual": { "numerator": "-2", "denominator": "6" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["4", "4233847645", "101"],
+        "quantityMilli": "51",
+        "expected": {
+          "costedMilli": "2",
+          "uncostedMilli": "49",
+          "valueSubminor": "2116923822",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-6", "denominator": "105" },
+          "valueResidual": { "numerator": "2", "denominator": "4" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["2", "2116923823", "52"],
+        "quantityMilli": "52",
+        "expected": {
+          "costedMilli": "2",
+          "uncostedMilli": "50",
+          "valueSubminor": "2116923823",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-4", "denominator": "54" },
+          "valueResidual": { "numerator": "0", "denominator": "2" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["0", "0", "2"],
+        "quantityMilli": "1",
+        "expected": {
+          "costedMilli": "0",
+          "uncostedMilli": "1",
+          "valueSubminor": "0",
+          "state": "UNKNOWN",
+          "splitResidual": { "numerator": "0", "denominator": "2" },
+          "valueResidual": { "numerator": "0", "denominator": "1" }
+        }
+      },
+      { "kind": "known_receipt", "quantityMilli": "757", "valueSubminor": "195867000000" },
+      { "kind": "unknown_receipt", "quantityMilli": "9402" },
+      { "kind": "known_receipt", "quantityMilli": "19738", "valueSubminor": "3496885000000" },
+      {
+        "kind": "issue",
+        "position": ["20495", "3692752000000", "9403"],
+        "quantityMilli": "24593",
+        "expected": {
+          "costedMilli": "16858",
+          "uncostedMilli": "7735",
+          "valueSubminor": "3037443923689",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "13051", "denominator": "29898" },
+          "valueResidual": { "numerator": "-6055", "denominator": "20495" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["3637", "655308076311", "1668"],
+        "quantityMilli": "5070",
+        "expected": {
+          "costedMilli": "3476",
+          "uncostedMilli": "1594",
+          "valueSubminor": "626299387753",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-590", "denominator": "5305" },
+          "valueResidual": { "numerator": "-625", "denominator": "3637" }
+        }
+      },
+      { "kind": "unknown_receipt", "quantityMilli": "15871" },
+      { "kind": "known_receipt", "quantityMilli": "17443", "valueSubminor": "2176488000000" },
+      { "kind": "known_receipt", "quantityMilli": "586", "valueSubminor": "3624633000000" },
+      { "kind": "known_receipt", "quantityMilli": "2083", "valueSubminor": "3051947000000" },
+      { "kind": "known_receipt", "quantityMilli": "14825", "valueSubminor": "3525358000000" },
+      {
+        "kind": "issue",
+        "position": ["35098", "12407434688558", "15945"],
+        "quantityMilli": "3571",
+        "expected": {
+          "costedMilli": "2455",
+          "uncostedMilli": "1116",
+          "valueSubminor": "867862902741",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "24393", "denominator": "51043" },
+          "valueResidual": { "numerator": "6272", "denominator": "35098" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["32643", "11539571785817", "14829"],
+        "quantityMilli": "17375",
+        "expected": {
+          "costedMilli": "11948",
+          "uncostedMilli": "5427",
+          "valueSubminor": "4223717296111",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-23331", "denominator": "47472" },
+          "valueResidual": { "numerator": "-9857", "denominator": "32643" }
+        }
+      },
+      { "kind": "unknown_receipt", "quantityMilli": "11995" },
+      {
+        "kind": "issue",
+        "position": ["20695", "7315854489706", "21397"],
+        "quantityMilli": "8409",
+        "expected": {
+          "costedMilli": "4134",
+          "uncostedMilli": "4275",
+          "valueSubminor": "1461403356388",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "15927", "denominator": "42092" },
+          "valueResidual": { "numerator": "-5056", "denominator": "20695" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["16561", "5854451133318", "17122"],
+        "quantityMilli": "24622",
+        "expected": {
+          "costedMilli": "12106",
+          "uncostedMilli": "12516",
+          "valueSubminor": "4279571609199",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-1456", "denominator": "33683" },
+          "valueResidual": { "numerator": "3069", "denominator": "16561" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["4455", "1574879524119", "4606"],
+        "quantityMilli": "5465",
+        "expected": {
+          "costedMilli": "2687",
+          "uncostedMilli": "2778",
+          "valueSubminor": "949876830821",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-332", "denominator": "9061" },
+          "valueResidual": { "numerator": "198", "denominator": "4455" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["1768", "625002693298", "1828"],
+        "quantityMilli": "2438",
+        "expected": {
+          "costedMilli": "1199",
+          "uncostedMilli": "1239",
+          "valueSubminor": "423856464516",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-1220", "denominator": "3596" },
+          "valueResidual": { "numerator": "14", "denominator": "1768" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["569", "201146228782", "589"],
+        "quantityMilli": "4",
+        "expected": {
+          "costedMilli": "2",
+          "uncostedMilli": "2",
+          "valueSubminor": "707016621",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-40", "denominator": "1158" },
+          "valueResidual": { "numerator": "215", "denominator": "569" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["567", "200439212161", "587"],
+        "quantityMilli": "648",
+        "expected": {
+          "costedMilli": "318",
+          "uncostedMilli": "330",
+          "valueSubminor": "112415642799",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "444", "denominator": "1154" },
+          "valueResidual": { "numerator": "165", "denominator": "567" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["249", "88023569362", "257"],
+        "quantityMilli": "89",
+        "expected": {
+          "costedMilli": "44",
+          "uncostedMilli": "45",
+          "valueSubminor": "15554365670",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-103", "denominator": "506" },
+          "valueResidual": { "numerator": "98", "denominator": "249" }
+        }
+      },
+      { "kind": "known_receipt", "quantityMilli": "3968", "valueSubminor": "3207345000000" },
+      {
+        "kind": "issue",
+        "position": ["4173", "3279814203692", "212"],
+        "quantityMilli": "3485",
+        "expected": {
+          "costedMilli": "3317",
+          "uncostedMilli": "168",
+          "valueSubminor": "2607031802935",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-2140", "denominator": "4385" },
+          "valueResidual": { "numerator": "-1391", "denominator": "4173" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["856", "672782400757", "44"],
+        "quantityMilli": "399",
+        "expected": {
+          "costedMilli": "379",
+          "uncostedMilli": "20",
+          "valueSubminor": "297879123700",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "444", "denominator": "900" },
+          "valueResidual": { "numerator": "-297", "denominator": "856" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["477", "374903277057", "24"],
+        "quantityMilli": "322",
+        "expected": {
+          "costedMilli": "307",
+          "uncostedMilli": "15",
+          "valueSubminor": "241289949804",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-213", "denominator": "501" },
+          "valueResidual": { "numerator": "-9", "denominator": "477" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["170", "133613327253", "9"],
+        "quantityMilli": "129",
+        "expected": {
+          "costedMilli": "123",
+          "uncostedMilli": "6",
+          "valueSubminor": "96673172071",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-87", "denominator": "179" },
+          "valueResidual": { "numerator": "49", "denominator": "170" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["47", "36940155182", "3"],
+        "quantityMilli": "6",
+        "expected": {
+          "costedMilli": "6",
+          "uncostedMilli": "0",
+          "valueSubminor": "4715764491",
+          "state": "KNOWN",
+          "splitResidual": { "numerator": "-18", "denominator": "50" },
+          "valueResidual": { "numerator": "15", "denominator": "47" }
+        }
+      },
+      { "kind": "unknown_receipt", "quantityMilli": "3202" },
+      {
+        "kind": "issue",
+        "position": ["41", "32224390691", "3205"],
+        "quantityMilli": "1834",
+        "expected": {
+          "costedMilli": "23",
+          "uncostedMilli": "1811",
+          "valueSubminor": "18077097217",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "536", "denominator": "3246" },
+          "valueResidual": { "numerator": "-4", "denominator": "41" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["18", "14147293474", "1394"],
+        "quantityMilli": "468",
+        "expected": {
+          "costedMilli": "6",
+          "uncostedMilli": "462",
+          "valueSubminor": "4715764491",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-48", "denominator": "1412" },
+          "valueResidual": { "numerator": "6", "denominator": "18" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["12", "9431528983", "932"],
+        "quantityMilli": "66",
+        "expected": {
+          "costedMilli": "1",
+          "uncostedMilli": "65",
+          "valueSubminor": "785960749",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-152", "denominator": "944" },
+          "valueResidual": { "numerator": "-5", "denominator": "12" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["11", "8645568234", "867"],
+        "quantityMilli": "448",
+        "expected": {
+          "costedMilli": "6",
+          "uncostedMilli": "442",
+          "valueSubminor": "4715764491",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-340", "denominator": "878" },
+          "valueResidual": { "numerator": "3", "denominator": "11" }
+        }
+      },
+      { "kind": "known_receipt", "quantityMilli": "22538", "valueSubminor": "2983739000000" },
+      { "kind": "known_receipt", "quantityMilli": "8006", "valueSubminor": "4790741000000" },
+      { "kind": "known_receipt", "quantityMilli": "7200", "valueSubminor": "1448882000000" },
+      {
+        "kind": "issue",
+        "position": ["37749", "9227291803743", "425"],
+        "quantityMilli": "43",
+        "expected": {
+          "costedMilli": "43",
+          "uncostedMilli": "0",
+          "valueSubminor": "10510835984",
+          "state": "KNOWN",
+          "splitResidual": { "numerator": "-18275", "denominator": "38174" },
+          "valueResidual": { "numerator": "933", "denominator": "37749" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["37706", "9216780967759", "425"],
+        "quantityMilli": "25384",
+        "expected": {
+          "costedMilli": "25101",
+          "uncostedMilli": "283",
+          "valueSubminor": "6135639396163",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "2873", "denominator": "38131" },
+          "valueResidual": { "numerator": "-3419", "denominator": "37706" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["12605", "3081141571596", "142"],
+        "quantityMilli": "3236",
+        "expected": {
+          "costedMilli": "3200",
+          "uncostedMilli": "36",
+          "valueSubminor": "782201747648",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-620", "denominator": "12747" },
+          "valueResidual": { "numerator": "4160", "denominator": "12605" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["9405", "2298939823948", "106"],
+        "quantityMilli": "8155",
+        "expected": {
+          "costedMilli": "8064",
+          "uncostedMilli": "91",
+          "valueSubminor": "1971148404074",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "1071", "denominator": "9511" },
+          "valueResidual": { "numerator": "702", "denominator": "9405" }
+        }
+      },
+      { "kind": "known_receipt", "quantityMilli": "5653", "valueSubminor": "3740702000000" },
+      { "kind": "unknown_receipt", "quantityMilli": "16201" },
+      {
+        "kind": "issue",
+        "position": ["6994", "4068493419874", "16216"],
+        "quantityMilli": "8975",
+        "expected": {
+          "costedMilli": "2704",
+          "uncostedMilli": "6271",
+          "valueSubminor": "1572949128873",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "11310", "denominator": "23210" },
+          "valueResidual": { "numerator": "1534", "denominator": "6994" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["4290", "2495544291001", "9945"],
+        "quantityMilli": "13987",
+        "expected": {
+          "costedMilli": "4215",
+          "uncostedMilli": "9772",
+          "valueSubminor": "2451915894305",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "3705", "denominator": "14235" },
+          "valueResidual": { "numerator": "765", "denominator": "4290" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["75", "43628396696", "173"],
+        "quantityMilli": "221",
+        "expected": {
+          "costedMilli": "67",
+          "uncostedMilli": "154",
+          "valueSubminor": "38974701048",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-41", "denominator": "248" },
+          "valueResidual": { "numerator": "32", "denominator": "75" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["8", "4653695648", "19"],
+        "quantityMilli": "15",
+        "expected": {
+          "costedMilli": "4",
+          "uncostedMilli": "11",
+          "valueSubminor": "2326847824",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "12", "denominator": "27" },
+          "valueResidual": { "numerator": "0", "denominator": "8" }
+        }
+      },
+      { "kind": "known_receipt", "quantityMilli": "1327", "valueSubminor": "3040257000000" },
+      {
+        "kind": "issue",
+        "position": ["1331", "3042583847824", "8"],
+        "quantityMilli": "757",
+        "expected": {
+          "costedMilli": "752",
+          "uncostedMilli": "5",
+          "valueSubminor": "1719025584946",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "639", "denominator": "1339" },
+          "valueResidual": { "numerator": "522", "denominator": "1331" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["579", "1323558262878", "3"],
+        "quantityMilli": "416",
+        "expected": {
+          "costedMilli": "414",
+          "uncostedMilli": "2",
+          "valueSubminor": "946378447032",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-84", "denominator": "582" },
+          "valueResidual": { "numerator": "-36", "denominator": "579" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["165", "377179815846", "1"],
+        "quantityMilli": "12",
+        "expected": {
+          "costedMilli": "12",
+          "uncostedMilli": "0",
+          "valueSubminor": "27431259334",
+          "state": "KNOWN",
+          "splitResidual": { "numerator": "-12", "denominator": "166" },
+          "valueResidual": { "numerator": "42", "denominator": "165" }
+        }
+      },
+      { "kind": "known_receipt", "quantityMilli": "4119", "valueSubminor": "756926000000" },
+      {
+        "kind": "issue",
+        "position": ["4272", "1106674556512", "1"],
+        "quantityMilli": "3581",
+        "expected": {
+          "costedMilli": "3580",
+          "uncostedMilli": "1",
+          "valueSubminor": "927409857751",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "692", "denominator": "4273" },
+          "valueResidual": { "numerator": "688", "denominator": "4272" }
+        }
+      },
+      { "kind": "known_receipt", "quantityMilli": "10425", "valueSubminor": "1755452000000" },
+      {
+        "kind": "issue",
+        "position": ["11117", "1934716698761", "0"],
+        "quantityMilli": "8527",
+        "expected": {
+          "costedMilli": "8527",
+          "uncostedMilli": "0",
+          "valueSubminor": "1483973130371",
+          "state": "KNOWN",
+          "splitResidual": { "numerator": "0", "denominator": "11117" },
+          "valueResidual": { "numerator": "640", "denominator": "11117" }
+        }
+      },
+      { "kind": "known_receipt", "quantityMilli": "5871", "valueSubminor": "151655000000" },
+      {
+        "kind": "issue",
+        "position": ["8461", "602398568390", "0"],
+        "quantityMilli": "7992",
+        "expected": {
+          "costedMilli": "7992",
+          "uncostedMilli": "0",
+          "valueSubminor": "569007133740",
+          "state": "KNOWN",
+          "splitResidual": { "numerator": "0", "denominator": "8461" },
+          "valueResidual": { "numerator": "-1260", "denominator": "8461" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["469", "33391434650", "0"],
+        "quantityMilli": "101",
+        "expected": {
+          "costedMilli": "101",
+          "uncostedMilli": "0",
+          "valueSubminor": "7190905969",
+          "state": "KNOWN",
+          "splitResidual": { "numerator": "0", "denominator": "469" },
+          "valueResidual": { "numerator": "189", "denominator": "469" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["368", "26200528681", "0"],
+        "quantityMilli": "175",
+        "expected": {
+          "costedMilli": "175",
+          "uncostedMilli": "0",
+          "valueSubminor": "12459490541",
+          "state": "KNOWN",
+          "splitResidual": { "numerator": "0", "denominator": "368" },
+          "valueResidual": { "numerator": "87", "denominator": "368" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["193", "13741038140", "0"],
+        "quantityMilli": "110",
+        "expected": {
+          "costedMilli": "110",
+          "uncostedMilli": "0",
+          "valueSubminor": "7831679769",
+          "state": "KNOWN",
+          "splitResidual": { "numerator": "0", "denominator": "193" },
+          "valueResidual": { "numerator": "-17", "denominator": "193" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["83", "5909358371", "0"],
+        "quantityMilli": "79",
+        "expected": {
+          "costedMilli": "79",
+          "uncostedMilli": "0",
+          "valueSubminor": "5624570016",
+          "state": "KNOWN",
+          "splitResidual": { "numerator": "0", "denominator": "83" },
+          "valueResidual": { "numerator": "-19", "denominator": "83" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["4", "284788355", "0"],
+        "quantityMilli": "1",
+        "expected": {
+          "costedMilli": "1",
+          "uncostedMilli": "0",
+          "valueSubminor": "71197089",
+          "state": "KNOWN",
+          "splitResidual": { "numerator": "0", "denominator": "4" },
+          "valueResidual": { "numerator": "-1", "denominator": "4" }
+        }
+      },
+      { "kind": "unknown_receipt", "quantityMilli": "5" },
+      {
+        "kind": "issue",
+        "position": ["3", "213591266", "5"],
+        "quantityMilli": "1",
+        "expected": {
+          "costedMilli": "0",
+          "uncostedMilli": "1",
+          "valueSubminor": "0",
+          "state": "UNKNOWN",
+          "splitResidual": { "numerator": "3", "denominator": "8" },
+          "valueResidual": { "numerator": "0", "denominator": "3" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["3", "213591266", "4"],
+        "quantityMilli": "7",
+        "expected": {
+          "costedMilli": "3",
+          "uncostedMilli": "4",
+          "valueSubminor": "213591266",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "0", "denominator": "7" },
+          "valueResidual": { "numerator": "0", "denominator": "3" }
+        }
+      },
+      { "kind": "known_receipt", "quantityMilli": "1733", "valueSubminor": "4038560000000" },
+      {
+        "kind": "issue",
+        "position": ["1733", "4038560000000", "0"],
+        "quantityMilli": "416",
+        "expected": {
+          "costedMilli": "416",
+          "uncostedMilli": "0",
+          "valueSubminor": "969440830929",
+          "state": "KNOWN",
+          "splitResidual": { "numerator": "0", "denominator": "1733" },
+          "valueResidual": { "numerator": "43", "denominator": "1733" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["1317", "3069119169071", "0"],
+        "quantityMilli": "364",
+        "expected": {
+          "costedMilli": "364",
+          "uncostedMilli": "0",
+          "valueSubminor": "848260727063",
+          "state": "KNOWN",
+          "splitResidual": { "numerator": "0", "denominator": "1317" },
+          "valueResidual": { "numerator": "-127", "denominator": "1317" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["953", "2220858442008", "0"],
+        "quantityMilli": "521",
+        "expected": {
+          "costedMilli": "521",
+          "uncostedMilli": "0",
+          "valueSubminor": "1214131425274",
+          "state": "KNOWN",
+          "splitResidual": { "numerator": "0", "denominator": "953" },
+          "valueResidual": { "numerator": "46", "denominator": "953" }
+        }
+      },
+      { "kind": "unknown_receipt", "quantityMilli": "20889" },
+      {
+        "kind": "issue",
+        "position": ["432", "1006727016734", "20889"],
+        "quantityMilli": "1304",
+        "expected": {
+          "costedMilli": "26",
+          "uncostedMilli": "1278",
+          "valueSubminor": "60590051933",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "8982", "denominator": "21321" },
+          "valueResidual": { "numerator": "28", "denominator": "432" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["406", "946136964801", "19611"],
+        "quantityMilli": "11496",
+        "expected": {
+          "costedMilli": "233",
+          "uncostedMilli": "11263",
+          "valueSubminor": "542980080785",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "3415", "denominator": "20017" },
+          "valueResidual": { "numerator": "-77", "denominator": "406" }
+        }
+      },
+      { "kind": "unknown_receipt", "quantityMilli": "20482" },
+      {
+        "kind": "issue",
+        "position": ["173", "403156884016", "28830"],
+        "quantityMilli": "7690",
+        "expected": {
+          "costedMilli": "46",
+          "uncostedMilli": "7644",
+          "valueSubminor": "107197784189",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-3768", "denominator": "29003" },
+          "valueResidual": { "numerator": "39", "denominator": "173" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["127", "295959099827", "21186"],
+        "quantityMilli": "9500",
+        "expected": {
+          "costedMilli": "57",
+          "uncostedMilli": "9443",
+          "valueSubminor": "132832036930",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-8341", "denominator": "21313" },
+          "valueResidual": { "numerator": "29", "denominator": "127" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["70", "163127062897", "11743"],
+        "quantityMilli": "6890",
+        "expected": {
+          "costedMilli": "41",
+          "uncostedMilli": "6849",
+          "valueSubminor": "95545851125",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-2033", "denominator": "11813" },
+          "valueResidual": { "numerator": "27", "denominator": "70" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["29", "67581211772", "4894"],
+        "quantityMilli": "1423",
+        "expected": {
+          "costedMilli": "8",
+          "uncostedMilli": "1415",
+          "valueSubminor": "18643092903",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "1883", "denominator": "4923" },
+          "valueResidual": { "numerator": "-11", "denominator": "29" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["21", "48938118869", "3479"],
+        "quantityMilli": "1732",
+        "expected": {
+          "costedMilli": "10",
+          "uncostedMilli": "1722",
+          "valueSubminor": "23303866128",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "1372", "denominator": "3500" },
+          "valueResidual": { "numerator": "2", "denominator": "21" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["11", "25634252741", "1757"],
+        "quantityMilli": "1122",
+        "expected": {
+          "costedMilli": "7",
+          "uncostedMilli": "1115",
+          "valueSubminor": "16312706290",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-34", "denominator": "1768" },
+          "valueResidual": { "numerator": "-3", "denominator": "11" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["4", "9321546451", "642"],
+        "quantityMilli": "552",
+        "expected": {
+          "costedMilli": "3",
+          "uncostedMilli": "549",
+          "valueSubminor": "6991159838",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "270", "denominator": "646" },
+          "valueResidual": { "numerator": "1", "denominator": "4" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["1", "2330386613", "93"],
+        "quantityMilli": "55",
+        "expected": {
+          "costedMilli": "1",
+          "uncostedMilli": "54",
+          "valueSubminor": "2330386613",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-39", "denominator": "94" },
+          "valueResidual": { "numerator": "0", "denominator": "1" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["0", "0", "39"],
+        "quantityMilli": "37",
+        "expected": {
+          "costedMilli": "0",
+          "uncostedMilli": "37",
+          "valueSubminor": "0",
+          "state": "UNKNOWN",
+          "splitResidual": { "numerator": "0", "denominator": "39" },
+          "valueResidual": { "numerator": "0", "denominator": "1" }
+        }
+      },
+      { "kind": "unknown_receipt", "quantityMilli": "19426" },
+      {
+        "kind": "issue",
+        "position": ["0", "0", "19428"],
+        "quantityMilli": "787",
+        "expected": {
+          "costedMilli": "0",
+          "uncostedMilli": "787",
+          "valueSubminor": "0",
+          "state": "UNKNOWN",
+          "splitResidual": { "numerator": "0", "denominator": "19428" },
+          "valueResidual": { "numerator": "0", "denominator": "1" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["0", "0", "18641"],
+        "quantityMilli": "16834",
+        "expected": {
+          "costedMilli": "0",
+          "uncostedMilli": "16834",
+          "valueSubminor": "0",
+          "state": "UNKNOWN",
+          "splitResidual": { "numerator": "0", "denominator": "18641" },
+          "valueResidual": { "numerator": "0", "denominator": "1" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["0", "0", "1807"],
+        "quantityMilli": "1032",
+        "expected": {
+          "costedMilli": "0",
+          "uncostedMilli": "1032",
+          "valueSubminor": "0",
+          "state": "UNKNOWN",
+          "splitResidual": { "numerator": "0", "denominator": "1807" },
+          "valueResidual": { "numerator": "0", "denominator": "1" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["0", "0", "775"],
+        "quantityMilli": "137",
+        "expected": {
+          "costedMilli": "0",
+          "uncostedMilli": "137",
+          "valueSubminor": "0",
+          "state": "UNKNOWN",
+          "splitResidual": { "numerator": "0", "denominator": "775" },
+          "valueResidual": { "numerator": "0", "denominator": "1" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["0", "0", "638"],
+        "quantityMilli": "320",
+        "expected": {
+          "costedMilli": "0",
+          "uncostedMilli": "320",
+          "valueSubminor": "0",
+          "state": "UNKNOWN",
+          "splitResidual": { "numerator": "0", "denominator": "638" },
+          "valueResidual": { "numerator": "0", "denominator": "1" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["0", "0", "318"],
+        "quantityMilli": "213",
+        "expected": {
+          "costedMilli": "0",
+          "uncostedMilli": "213",
+          "valueSubminor": "0",
+          "state": "UNKNOWN",
+          "splitResidual": { "numerator": "0", "denominator": "318" },
+          "valueResidual": { "numerator": "0", "denominator": "1" }
+        }
+      },
+      { "kind": "known_receipt", "quantityMilli": "12456", "valueSubminor": "3133450000000" },
+      {
+        "kind": "issue",
+        "position": ["12456", "3133450000000", "105"],
+        "quantityMilli": "11805",
+        "expected": {
+          "costedMilli": "11706",
+          "uncostedMilli": "99",
+          "valueSubminor": "2944778877649",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "4014", "denominator": "12561" },
+          "valueResidual": { "numerator": "4056", "denominator": "12456" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["750", "188671122351", "6"],
+        "quantityMilli": "195",
+        "expected": {
+          "costedMilli": "193",
+          "uncostedMilli": "2",
+          "valueSubminor": "48551368818",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "342", "denominator": "756" },
+          "valueResidual": { "numerator": "243", "denominator": "750" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["557", "140119753533", "4"],
+        "quantityMilli": "52",
+        "expected": {
+          "costedMilli": "52",
+          "uncostedMilli": "0",
+          "valueSubminor": "13081197816",
+          "state": "KNOWN",
+          "splitResidual": { "numerator": "-208", "denominator": "561" },
+          "valueResidual": { "numerator": "204", "denominator": "557" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["505", "127038555717", "4"],
+        "quantityMilli": "72",
+        "expected": {
+          "costedMilli": "71",
+          "uncostedMilli": "1",
+          "valueSubminor": "17860866249",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "221", "denominator": "509" },
+          "valueResidual": { "numerator": "162", "denominator": "505" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["434", "109177689468", "3"],
+        "quantityMilli": "169",
+        "expected": {
+          "costedMilli": "168",
+          "uncostedMilli": "1",
+          "valueSubminor": "42262331407",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-70", "denominator": "437" },
+          "valueResidual": { "numerator": "-14", "denominator": "434" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["266", "66915358061", "2"],
+        "quantityMilli": "54",
+        "expected": {
+          "costedMilli": "54",
+          "uncostedMilli": "0",
+          "valueSubminor": "13584320809",
+          "state": "KNOWN",
+          "splitResidual": { "numerator": "-108", "denominator": "268" },
+          "valueResidual": { "numerator": "100", "denominator": "266" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["212", "53331037252", "2"],
+        "quantityMilli": "165",
+        "expected": {
+          "costedMilli": "163",
+          "uncostedMilli": "2",
+          "valueSubminor": "41004523925",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "98", "denominator": "214" },
+          "valueResidual": { "numerator": "-24", "denominator": "212" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["49", "12326513327", "0"],
+        "quantityMilli": "43",
+        "expected": {
+          "costedMilli": "43",
+          "uncostedMilli": "0",
+          "valueSubminor": "10817144348",
+          "state": "KNOWN",
+          "splitResidual": { "numerator": "0", "denominator": "49" },
+          "valueResidual": { "numerator": "9", "denominator": "49" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["6", "1509368979", "0"],
+        "quantityMilli": "1",
+        "expected": {
+          "costedMilli": "1",
+          "uncostedMilli": "0",
+          "valueSubminor": "251561496",
+          "state": "KNOWN",
+          "splitResidual": { "numerator": "0", "denominator": "6" },
+          "valueResidual": { "numerator": "3", "denominator": "6" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["5", "1257807483", "0"],
+        "quantityMilli": "5",
+        "expected": {
+          "costedMilli": "5",
+          "uncostedMilli": "0",
+          "valueSubminor": "1257807483",
+          "state": "KNOWN",
+          "splitResidual": { "numerator": "0", "denominator": "5" },
+          "valueResidual": { "numerator": "0", "denominator": "5" }
+        }
+      },
+      { "kind": "known_receipt", "quantityMilli": "9984", "valueSubminor": "2342737000000" },
+      {
+        "kind": "issue",
+        "position": ["9984", "2342737000000", "0"],
+        "quantityMilli": "7357",
+        "expected": {
+          "costedMilli": "7357",
+          "uncostedMilli": "0",
+          "valueSubminor": "1726313712841",
+          "state": "KNOWN",
+          "splitResidual": { "numerator": "0", "denominator": "9984" },
+          "valueResidual": { "numerator": "-4544", "denominator": "9984" }
+        }
+      },
+      { "kind": "known_receipt", "quantityMilli": "5211", "valueSubminor": "4197262000000" },
+      {
+        "kind": "issue",
+        "position": ["7838", "4813685287159", "0"],
+        "quantityMilli": "237",
+        "expected": {
+          "costedMilli": "237",
+          "uncostedMilli": "0",
+          "valueSubminor": "145552872296",
+          "state": "KNOWN",
+          "splitResidual": { "numerator": "0", "denominator": "7838" },
+          "valueResidual": { "numerator": "635", "denominator": "7838" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["7601", "4668132414863", "0"],
+        "quantityMilli": "6035",
+        "expected": {
+          "costedMilli": "6035",
+          "uncostedMilli": "0",
+          "valueSubminor": "3706377992856",
+          "state": "KNOWN",
+          "splitResidual": { "numerator": "0", "denominator": "7601" },
+          "valueResidual": { "numerator": "-251", "denominator": "7601" }
+        }
+      },
+      { "kind": "known_receipt", "quantityMilli": "16066", "valueSubminor": "1517858000000" },
+      {
+        "kind": "issue",
+        "position": ["17632", "2479612422007", "0"],
+        "quantityMilli": "14946",
+        "expected": {
+          "costedMilli": "14946",
+          "uncostedMilli": "0",
+          "valueSubminor": "2101876546014",
+          "state": "KNOWN",
+          "splitResidual": { "numerator": "0", "denominator": "17632" },
+          "valueResidual": { "numerator": "-2226", "denominator": "17632" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["2686", "377735875993", "0"],
+        "quantityMilli": "1648",
+        "expected": {
+          "costedMilli": "1648",
+          "uncostedMilli": "0",
+          "valueSubminor": "231760507683",
+          "state": "KNOWN",
+          "splitResidual": { "numerator": "0", "denominator": "2686" },
+          "valueResidual": { "numerator": "-74", "denominator": "2686" }
+        }
+      },
+      { "kind": "unknown_receipt", "quantityMilli": "14765" },
+      { "kind": "known_receipt", "quantityMilli": "23097", "valueSubminor": "3286053000000" },
+      {
+        "kind": "issue",
+        "position": ["24135", "3432028368310", "14765"],
+        "quantityMilli": "20008",
+        "expected": {
+          "costedMilli": "12414",
+          "uncostedMilli": "7594",
+          "valueSubminor": "1765286934502",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-11520", "denominator": "38900" },
+          "valueResidual": { "numerator": "-5430", "denominator": "24135" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["11721", "1666741433808", "7171"],
+        "quantityMilli": "4926",
+        "expected": {
+          "costedMilli": "3056",
+          "uncostedMilli": "1870",
+          "valueSubminor": "434567171890",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "3694", "denominator": "18892" },
+          "valueResidual": { "numerator": "-5442", "denominator": "11721" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["8665", "1232174261918", "5301"],
+        "quantityMilli": "1734",
+        "expected": {
+          "costedMilli": "1076",
+          "uncostedMilli": "658",
+          "valueSubminor": "153008598479",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-2306", "denominator": "13966" },
+          "valueResidual": { "numerator": "3233", "denominator": "8665" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["7589", "1079165663439", "4643"],
+        "quantityMilli": "7846",
+        "expected": {
+          "costedMilli": "4868",
+          "uncostedMilli": "2978",
+          "valueSubminor": "692235926950",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-2082", "denominator": "12232" },
+          "valueResidual": { "numerator": "-2498", "denominator": "7589" }
+        }
+      },
+      { "kind": "known_receipt", "quantityMilli": "15305", "valueSubminor": "3370084000000" },
+      {
+        "kind": "issue",
+        "position": ["18026", "3757013736489", "1665"],
+        "quantityMilli": "7864",
+        "expected": {
+          "costedMilli": "7199",
+          "uncostedMilli": "665",
+          "valueSubminor": "1500429484577",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "955", "denominator": "19691" },
+          "valueResidual": { "numerator": "-691", "denominator": "18026" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["10827", "2256584251912", "1000"],
+        "quantityMilli": "7868",
+        "expected": {
+          "costedMilli": "7203",
+          "uncostedMilli": "665",
+          "valueSubminor": "1501263172303",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-3045", "denominator": "11827" },
+          "valueResidual": { "numerator": "-2445", "denominator": "10827" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["3624", "755321079609", "335"],
+        "quantityMilli": "1357",
+        "expected": {
+          "costedMilli": "1242",
+          "uncostedMilli": "115",
+          "valueSubminor": "258860038873",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "690", "denominator": "3959" },
+          "valueResidual": { "numerator": "-1374", "denominator": "3624" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["2382", "496461040736", "220"],
+        "quantityMilli": "2426",
+        "expected": {
+          "costedMilli": "2221",
+          "uncostedMilli": "205",
+          "valueSubminor": "462905109771",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-310", "denominator": "2602" },
+          "valueResidual": { "numerator": "134", "denominator": "2382" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["161", "33555930965", "15"],
+        "quantityMilli": "114",
+        "expected": {
+          "costedMilli": "104",
+          "uncostedMilli": "10",
+          "valueSubminor": "21675880872",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "50", "denominator": "176" },
+          "valueResidual": { "numerator": "-32", "denominator": "161" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["57", "11880050093", "5"],
+        "quantityMilli": "6",
+        "expected": {
+          "costedMilli": "6",
+          "uncostedMilli": "0",
+          "valueSubminor": "1250531589",
+          "state": "KNOWN",
+          "splitResidual": { "numerator": "-30", "denominator": "62" },
+          "valueResidual": { "numerator": "-15", "denominator": "57" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["51", "10629518504", "5"],
+        "quantityMilli": "33",
+        "expected": {
+          "costedMilli": "30",
+          "uncostedMilli": "3",
+          "valueSubminor": "6252657944",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "3", "denominator": "56" },
+          "valueResidual": { "numerator": "-24", "denominator": "51" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["21", "4376860560", "2"],
+        "quantityMilli": "8",
+        "expected": {
+          "costedMilli": "7",
+          "uncostedMilli": "1",
+          "valueSubminor": "1458953520",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "7", "denominator": "23" },
+          "valueResidual": { "numerator": "0", "denominator": "21" }
+        }
+      },
+      { "kind": "known_receipt", "quantityMilli": "4537", "valueSubminor": "1196969000000" },
+      {
+        "kind": "issue",
+        "position": ["4551", "1199886907040", "1"],
+        "quantityMilli": "3479",
+        "expected": {
+          "costedMilli": "3478",
+          "uncostedMilli": "1",
+          "valueSubminor": "916986741966",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "1073", "denominator": "4552" },
+          "valueResidual": { "numerator": "-2146", "denominator": "4551" }
+        }
+      },
+      { "kind": "known_receipt", "quantityMilli": "14198", "valueSubminor": "4766384000000" },
+      { "kind": "unknown_receipt", "quantityMilli": "17647" },
+      { "kind": "known_receipt", "quantityMilli": "7001", "valueSubminor": "3805307000000" },
+      { "kind": "known_receipt", "quantityMilli": "10207", "valueSubminor": "3945227000000" },
+      {
+        "kind": "issue",
+        "position": ["32479", "12799818165074", "17647"],
+        "quantityMilli": "9018",
+        "expected": {
+          "costedMilli": "5843",
+          "uncostedMilli": "3175",
+          "valueSubminor": "2302698283153",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "9404", "denominator": "50126" },
+          "valueResidual": { "numerator": "1095", "denominator": "32479" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["26636", "10497119881921", "14472"],
+        "quantityMilli": "9114",
+        "expected": {
+          "costedMilli": "5905",
+          "uncostedMilli": "3209",
+          "valueSubminor": "2327132185867",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "17764", "denominator": "41108" },
+          "valueResidual": { "numerator": "-9907", "denominator": "26636" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["20731", "8169987696054", "11263"],
+        "quantityMilli": "19986",
+        "expected": {
+          "costedMilli": "12950",
+          "uncostedMilli": "7036",
+          "valueSubminor": "5103532905499",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "7466", "denominator": "31994" },
+          "valueResidual": { "numerator": "-469", "denominator": "20731" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["7781", "3066454790555", "4227"],
+        "quantityMilli": "9780",
+        "expected": {
+          "costedMilli": "6337",
+          "uncostedMilli": "3443",
+          "valueSubminor": "2497381314451",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "3484", "denominator": "12008" },
+          "valueResidual": { "numerator": "3804", "denominator": "7781" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["1444", "569073476104", "784"],
+        "quantityMilli": "1725",
+        "expected": {
+          "costedMilli": "1118",
+          "uncostedMilli": "607",
+          "valueSubminor": "440598439255",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-4", "denominator": "2228" },
+          "valueResidual": { "numerator": "52", "denominator": "1444" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["326", "128475036849", "177"],
+        "quantityMilli": "492",
+        "expected": {
+          "costedMilli": "319",
+          "uncostedMilli": "173",
+          "valueSubminor": "125716370414",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-65", "denominator": "503" },
+          "valueResidual": { "numerator": "-133", "denominator": "326" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["7", "2758666435", "4"],
+        "quantityMilli": "1",
+        "expected": {
+          "costedMilli": "1",
+          "uncostedMilli": "0",
+          "valueSubminor": "394095205",
+          "state": "KNOWN",
+          "splitResidual": { "numerator": "-4", "denominator": "11" },
+          "valueResidual": { "numerator": "0", "denominator": "7" }
+        }
+      },
+      { "kind": "known_receipt", "quantityMilli": "23206", "valueSubminor": "2432636000000" },
+      {
+        "kind": "issue",
+        "position": ["23212", "2435000571230", "4"],
+        "quantityMilli": "11451",
+        "expected": {
+          "costedMilli": "11449",
+          "uncostedMilli": "2",
+          "valueSubminor": "1201030567810",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "628", "denominator": "23216" },
+          "valueResidual": { "numerator": "6550", "denominator": "23212" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["11763", "1233970003420", "2"],
+        "quantityMilli": "735",
+        "expected": {
+          "costedMilli": "735",
+          "uncostedMilli": "0",
+          "valueSubminor": "77103455965",
+          "state": "KNOWN",
+          "splitResidual": { "numerator": "-1470", "denominator": "11765" },
+          "valueResidual": { "numerator": "-2595", "denominator": "11763" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["11028", "1156866547455", "2"],
+        "quantityMilli": "1362",
+        "expected": {
+          "costedMilli": "1362",
+          "uncostedMilli": "0",
+          "valueSubminor": "142877424522",
+          "state": "KNOWN",
+          "splitResidual": { "numerator": "-2724", "denominator": "11030" },
+          "valueResidual": { "numerator": "5094", "denominator": "11028" }
+        }
+      },
+      { "kind": "unknown_receipt", "quantityMilli": "11469" },
+      {
+        "kind": "issue",
+        "position": ["9666", "1013989122933", "11471"],
+        "quantityMilli": "6602",
+        "expected": {
+          "costedMilli": "3019",
+          "uncostedMilli": "3583",
+          "valueSubminor": "316701134092",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "2329", "denominator": "21137" },
+          "valueResidual": { "numerator": "1455", "denominator": "9666" }
+        }
+      },
+      { "kind": "known_receipt", "quantityMilli": "14798", "valueSubminor": "1933936000000" },
+      { "kind": "known_receipt", "quantityMilli": "1349", "valueSubminor": "3908822000000" },
+      {
+        "kind": "issue",
+        "position": ["22794", "6540045988841", "7888"],
+        "quantityMilli": "28636",
+        "expected": {
+          "costedMilli": "21274",
+          "uncostedMilli": "7362",
+          "valueSubminor": "6103928155067",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "116", "denominator": "30682" },
+          "valueResidual": { "numerator": "6236", "denominator": "22794" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["1520", "436117833774", "526"],
+        "quantityMilli": "454",
+        "expected": {
+          "costedMilli": "337",
+          "uncostedMilli": "117",
+          "valueSubminor": "96691914462",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "578", "denominator": "2046" },
+          "valueResidual": { "numerator": "-402", "denominator": "1520" }
+        }
+      },
+      { "kind": "known_receipt", "quantityMilli": "13442", "valueSubminor": "332706000000" },
+      {
+        "kind": "issue",
+        "position": ["14625", "672131919312", "409"],
+        "quantityMilli": "8845",
+        "expected": {
+          "costedMilli": "8604",
+          "uncostedMilli": "241",
+          "valueSubminor": "395420378377",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "5589", "denominator": "15034" },
+          "valueResidual": { "numerator": "-3177", "denominator": "14625" }
+        }
+      },
+      { "kind": "unknown_receipt", "quantityMilli": "1976" },
+      {
+        "kind": "issue",
+        "position": ["6021", "276711540935", "2144"],
+        "quantityMilli": "7317",
+        "expected": {
+          "costedMilli": "5396",
+          "uncostedMilli": "1921",
+          "valueSubminor": "247987954640",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-2683", "denominator": "8165" },
+          "valueResidual": { "numerator": "-2180", "denominator": "6021" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["625", "28723586295", "223"],
+        "quantityMilli": "781",
+        "expected": {
+          "costedMilli": "576",
+          "uncostedMilli": "205",
+          "valueSubminor": "26471657129",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-323", "denominator": "848" },
+          "valueResidual": { "numerator": "295", "denominator": "625" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["49", "2251929166", "18"],
+        "quantityMilli": "2",
+        "expected": {
+          "costedMilli": "1",
+          "uncostedMilli": "1",
+          "valueSubminor": "45957738",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "31", "denominator": "67" },
+          "valueResidual": { "numerator": "4", "denominator": "49" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["48", "2205971428", "17"],
+        "quantityMilli": "54",
+        "expected": {
+          "costedMilli": "40",
+          "uncostedMilli": "14",
+          "valueSubminor": "1838309523",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-8", "denominator": "65" },
+          "valueResidual": { "numerator": "16", "denominator": "48" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["8", "367661905", "3"],
+        "quantityMilli": "2",
+        "expected": {
+          "costedMilli": "1",
+          "uncostedMilli": "1",
+          "valueSubminor": "45957738",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "5", "denominator": "11" },
+          "valueResidual": { "numerator": "1", "denominator": "8" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["7", "321704167", "2"],
+        "quantityMilli": "4",
+        "expected": {
+          "costedMilli": "3",
+          "uncostedMilli": "1",
+          "valueSubminor": "137873214",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "1", "denominator": "9" },
+          "valueResidual": { "numerator": "3", "denominator": "7" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["4", "183830953", "1"],
+        "quantityMilli": "2",
+        "expected": {
+          "costedMilli": "2",
+          "uncostedMilli": "0",
+          "valueSubminor": "91915476",
+          "state": "KNOWN",
+          "splitResidual": { "numerator": "-2", "denominator": "5" },
+          "valueResidual": { "numerator": "2", "denominator": "4" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["2", "91915477", "1"],
+        "quantityMilli": "2",
+        "expected": {
+          "costedMilli": "1",
+          "uncostedMilli": "1",
+          "valueSubminor": "45957738",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "1", "denominator": "3" },
+          "valueResidual": { "numerator": "1", "denominator": "2" }
+        }
+      },
+      { "kind": "known_receipt", "quantityMilli": "10116", "valueSubminor": "147489000000" },
+      {
+        "kind": "issue",
+        "position": ["10117", "147534957739", "0"],
+        "quantityMilli": "3905",
+        "expected": {
+          "costedMilli": "3905",
+          "uncostedMilli": "0",
+          "valueSubminor": "56946131261",
+          "state": "KNOWN",
+          "splitResidual": { "numerator": "0", "denominator": "10117" },
+          "valueResidual": { "numerator": "3258", "denominator": "10117" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["6212", "90588826478", "0"],
+        "quantityMilli": "5614",
+        "expected": {
+          "costedMilli": "5614",
+          "uncostedMilli": "0",
+          "valueSubminor": "81868266556",
+          "state": "KNOWN",
+          "splitResidual": { "numerator": "0", "denominator": "6212" },
+          "valueResidual": { "numerator": "1620", "denominator": "6212" }
+        }
+      },
+      { "kind": "known_receipt", "quantityMilli": "3545", "valueSubminor": "4119262000000" },
+      {
+        "kind": "issue",
+        "position": ["4143", "4127982559922", "0"],
+        "quantityMilli": "3509",
+        "expected": {
+          "costedMilli": "3509",
+          "uncostedMilli": "0",
+          "valueSubminor": "3496280666852",
+          "state": "KNOWN",
+          "splitResidual": { "numerator": "0", "denominator": "4143" },
+          "valueResidual": { "numerator": "-1538", "denominator": "4143" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["634", "631701893070", "0"],
+        "quantityMilli": "537",
+        "expected": {
+          "costedMilli": "537",
+          "uncostedMilli": "0",
+          "valueSubminor": "535053496181",
+          "state": "KNOWN",
+          "splitResidual": { "numerator": "0", "denominator": "634" },
+          "valueResidual": { "numerator": "-164", "denominator": "634" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["97", "96648396889", "0"],
+        "quantityMilli": "15",
+        "expected": {
+          "costedMilli": "15",
+          "uncostedMilli": "0",
+          "valueSubminor": "14945628385",
+          "state": "KNOWN",
+          "splitResidual": { "numerator": "0", "denominator": "97" },
+          "valueResidual": { "numerator": "-10", "denominator": "97" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["82", "81702768504", "0"],
+        "quantityMilli": "15",
+        "expected": {
+          "costedMilli": "15",
+          "uncostedMilli": "0",
+          "valueSubminor": "14945628385",
+          "state": "KNOWN",
+          "splitResidual": { "numerator": "0", "denominator": "82" },
+          "valueResidual": { "numerator": "-10", "denominator": "82" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["67", "66757140119", "0"],
+        "quantityMilli": "51",
+        "expected": {
+          "costedMilli": "51",
+          "uncostedMilli": "0",
+          "valueSubminor": "50815136508",
+          "state": "KNOWN",
+          "splitResidual": { "numerator": "0", "denominator": "67" },
+          "valueResidual": { "numerator": "33", "denominator": "67" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["16", "15942003611", "0"],
+        "quantityMilli": "14",
+        "expected": {
+          "costedMilli": "14",
+          "uncostedMilli": "0",
+          "valueSubminor": "13949253160",
+          "state": "KNOWN",
+          "splitResidual": { "numerator": "0", "denominator": "16" },
+          "valueResidual": { "numerator": "-6", "denominator": "16" }
+        }
+      },
+      { "kind": "known_receipt", "quantityMilli": "9649", "valueSubminor": "1670688000000" },
+      { "kind": "unknown_receipt", "quantityMilli": "21715" },
+      {
+        "kind": "issue",
+        "position": ["9651", "1672680750451", "21715"],
+        "quantityMilli": "18153",
+        "expected": {
+          "costedMilli": "5585",
+          "uncostedMilli": "12568",
+          "valueSubminor": "967974509509",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "15493", "denominator": "31366" },
+          "valueResidual": { "numerator": "-2524", "denominator": "9651" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["4066", "704706240942", "9147"],
+        "quantityMilli": "4941",
+        "expected": {
+          "costedMilli": "1520",
+          "uncostedMilli": "3421",
+          "valueSubminor": "263441585399",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "6346", "denominator": "13213" },
+          "valueResidual": { "numerator": "-494", "denominator": "4066" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["2546", "441264655543", "5726"],
+        "quantityMilli": "3326",
+        "expected": {
+          "costedMilli": "1024",
+          "uncostedMilli": "2302",
+          "valueSubminor": "177476436479",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-2532", "denominator": "8272" },
+          "valueResidual": { "numerator": "498", "denominator": "2546" }
+        }
+      },
+      { "kind": "known_receipt", "quantityMilli": "21409", "valueSubminor": "648360000000" },
+      {
+        "kind": "issue",
+        "position": ["22931", "912148219064", "3424"],
+        "quantityMilli": "1126",
+        "expected": {
+          "costedMilli": "980",
+          "uncostedMilli": "146",
+          "valueSubminor": "38982393035",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-7594", "denominator": "26355" },
+          "valueResidual": { "numerator": "-2865", "denominator": "22931" }
+        }
+      },
+      { "kind": "known_receipt", "quantityMilli": "2955", "valueSubminor": "141439000000" },
+      {
+        "kind": "issue",
+        "position": ["24906", "1014604826029", "3278"],
+        "quantityMilli": "27528",
+        "expected": {
+          "costedMilli": "24326",
+          "uncostedMilli": "3202",
+          "valueSubminor": "990977154018",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "8384", "denominator": "28184" },
+          "valueResidual": { "numerator": "9146", "denominator": "24906" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["580", "23627672011", "76"],
+        "quantityMilli": "292",
+        "expected": {
+          "costedMilli": "258",
+          "uncostedMilli": "34",
+          "valueSubminor": "10510240308",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "112", "denominator": "656" },
+          "valueResidual": { "numerator": "198", "denominator": "580" }
+        }
+      },
+      { "kind": "unknown_receipt", "quantityMilli": "14455" },
+      {
+        "kind": "issue",
+        "position": ["322", "13117431703", "14497"],
+        "quantityMilli": "3572",
+        "expected": {
+          "costedMilli": "78",
+          "uncostedMilli": "3494",
+          "valueSubminor": "3177514512",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-5698", "denominator": "14819" },
+          "valueResidual": { "numerator": "-30", "denominator": "322" }
+        }
+      },
+      { "kind": "known_receipt", "quantityMilli": "9998", "valueSubminor": "3124852000000" },
+      {
+        "kind": "issue",
+        "position": ["10242", "3134791917191", "11003"],
+        "quantityMilli": "18391",
+        "expected": {
+          "costedMilli": "8866",
+          "uncostedMilli": "9525",
+          "valueSubminor": "2713636510234",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "2452", "denominator": "21245" },
+          "valueResidual": { "numerator": "-1222", "denominator": "10242" }
+        }
+      },
+      { "kind": "unknown_receipt", "quantityMilli": "18327" },
+      {
+        "kind": "issue",
+        "position": ["1376", "421155406957", "19805"],
+        "quantityMilli": "19776",
+        "expected": {
+          "costedMilli": "1285",
+          "uncostedMilli": "18491",
+          "valueSubminor": "393302832805",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-5809", "denominator": "21181" },
+          "valueResidual": { "numerator": "65", "denominator": "1376" }
+        }
+      },
+      { "kind": "unknown_receipt", "quantityMilli": "23721" },
+      {
+        "kind": "issue",
+        "position": ["91", "27852574152", "25035"],
+        "quantityMilli": "16802",
+        "expected": {
+          "costedMilli": "61",
+          "uncostedMilli": "16741",
+          "valueSubminor": "18670406849",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-3704", "denominator": "25126" },
+          "valueResidual": { "numerator": "13", "denominator": "91" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["30", "9182167303", "8294"],
+        "quantityMilli": "1602",
+        "expected": {
+          "costedMilli": "6",
+          "uncostedMilli": "1596",
+          "valueSubminor": "1836433461",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-1884", "denominator": "8324" },
+          "valueResidual": { "numerator": "-12", "denominator": "30" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["24", "7345733842", "6698"],
+        "quantityMilli": "2872",
+        "expected": {
+          "costedMilli": "10",
+          "uncostedMilli": "2862",
+          "valueSubminor": "3060722434",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "1708", "denominator": "6722" },
+          "valueResidual": { "numerator": "4", "denominator": "24" }
+        }
+      },
+      {
+        "kind": "issue",
+        "position": ["14", "4285011408", "3836"],
+        "quantityMilli": "168",
+        "expected": {
+          "costedMilli": "1",
+          "uncostedMilli": "167",
+          "valueSubminor": "306072243",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-1498", "denominator": "3850" },
+          "valueResidual": { "numerator": "6", "denominator": "14" }
+        }
+      },
+      { "kind": "known_receipt", "quantityMilli": "12555", "valueSubminor": "3429867000000" },
+      { "kind": "known_receipt", "quantityMilli": "14796", "valueSubminor": "391389000000" },
+      {
+        "kind": "issue",
+        "position": ["27364", "3825234939165", "3669"],
+        "quantityMilli": "17428",
+        "expected": {
+          "costedMilli": "15368",
+          "uncostedMilli": "2060",
+          "valueSubminor": "2148304726834",
+          "state": "PARTIAL",
+          "splitResidual": { "numerator": "-15352", "denominator": "31033" },
+          "valueResidual": { "numerator": "2144", "denominator": "27364" }
+        }
+      },
+      { "kind": "known_receipt", "quantityMilli": "4705", "valueSubminor": "4387602000000" }
+    ],
+    "final": { "costedMilli": "16701", "valueSubminor": "6064532212331", "uncostedMilli": "1609" }
+  }
+}

@@ -1,0 +1,246 @@
+BEGIN
+ no_plan 
+---------
+(0 rows)
+
+                has_table                
+-----------------------------------------
+ ok 1 - 11.5 deployment gate is distinct
+(1 row)
+
+                   has_table                    
+------------------------------------------------
+ ok 2 - per-shop closing activation is distinct
+(1 row)
+
+              has_table               
+--------------------------------------
+ ok 3 - 11.4b history remains present
+(1 row)
+
+              has_table               
+--------------------------------------
+ ok 4 - immutable close result exists
+(1 row)
+
+           has_table            
+--------------------------------
+ ok 5 - exception header exists
+(1 row)
+
+             has_table              
+------------------------------------
+ ok 6 - exact exception items exist
+(1 row)
+
+                         ok                         
+----------------------------------------------------
+ ok 7 - normal migration does not enable activation
+(1 row)
+
+                     ok                     
+--------------------------------------------
+ ok 8 - normal migration activates no shops
+(1 row)
+
+             ok              
+-----------------------------
+ ok 9 - cash counts have RLS
+(1 row)
+
+               ok               
+--------------------------------
+ ok 10 - close results have RLS
+(1 row)
+
+                           ok                            
+---------------------------------------------------------
+ ok 11 - clients cannot insert cash count facts directly
+(1 row)
+
+                       ok                       
+------------------------------------------------
+ ok 12 - clients cannot update cash count facts
+(1 row)
+
+                       ok                       
+------------------------------------------------
+ ok 13 - clients cannot delete cash count facts
+(1 row)
+
+                                  ok                                   
+-----------------------------------------------------------------------
+ ok 14 - trusted clients still cannot insert cash count facts directly
+(1 row)
+
+                         ok                         
+----------------------------------------------------
+ ok 15 - clients cannot insert close facts directly
+(1 row)
+
+                        ok                         
+---------------------------------------------------
+ ok 16 - clients cannot rewrite exception evidence
+(1 row)
+
+                       ok                       
+------------------------------------------------
+ ok 17 - clients cannot activate shops directly
+(1 row)
+
+                 lives_ok                  
+-------------------------------------------
+ ok 18 - exact attempt catalog links match
+(1 row)
+
+                      lives_ok                      
+----------------------------------------------------
+ ok 19 - CK1 through CK23 and F16-1 manifests match
+(1 row)
+
+                           lives_ok                           
+--------------------------------------------------------------
+ ok 20 - STOP 4 capability preflight is structurally complete
+(1 row)
+
+                                ok                                
+------------------------------------------------------------------
+ ok 21 - device attestation has a validated structural constraint
+(1 row)
+
+                              ok                              
+--------------------------------------------------------------
+ ok 22 - legacy attestation summary is not fabricated as zero
+(1 row)
+
+                 ok                 
+------------------------------------
+ ok 23 - exception headers have RLS
+(1 row)
+
+                ok                
+----------------------------------
+ ok 24 - exception items have RLS
+(1 row)
+
+                 ok                  
+-------------------------------------
+ ok 25 - per-shop activation has RLS
+(1 row)
+
+               ok                
+---------------------------------
+ ok 26 - deployment gate has RLS
+(1 row)
+
+                        ok                         
+---------------------------------------------------
+ ok 27 - anon cannot insert cash or close evidence
+(1 row)
+
+                      ok                       
+-----------------------------------------------
+ ok 28 - anon cannot insert exception evidence
+(1 row)
+
+                          ok                          
+------------------------------------------------------
+ ok 29 - anon cannot write either activation boundary
+(1 row)
+
+                                   ok                                   
+------------------------------------------------------------------------
+ ok 30 - trusted clients cannot directly mutate immutable close results
+(1 row)
+
+                                ok                                 
+-------------------------------------------------------------------
+ ok 31 - trusted clients cannot directly insert exception evidence
+(1 row)
+
+                                      ok                                       
+-------------------------------------------------------------------------------
+ ok 32 - trusted clients must use monotonic enablement for the deployment gate
+(1 row)
+
+                                   ok                                    
+-------------------------------------------------------------------------
+ ok 33 - trusted clients must use the canonical shop activation endpoint
+(1 row)
+
+                                    ok                                    
+--------------------------------------------------------------------------
+ ok 34 - authenticated roles cannot mutate exact exception items directly
+(1 row)
+
+                                   ok                                    
+-------------------------------------------------------------------------
+ ok 35 - authenticated roles cannot alter or disable the deployment gate
+(1 row)
+
+ finish 
+--------
+ 1..35
+(1 row)
+
+ROLLBACK
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:21: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:22: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:22: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:22: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:23: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:23: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:23: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:23: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:23: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:23: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:23: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:23: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:23: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:23: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:23: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:23: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:23: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:23: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:23: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:23: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:23: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:23: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:23: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:23: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:23: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:23: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:23: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:23: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:23: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:23: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:23: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:23: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/260_sprint_11_5_capability.test.sql:23: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+
+process_exit_code=0

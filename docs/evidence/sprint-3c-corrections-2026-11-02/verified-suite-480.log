@@ -1,0 +1,1598 @@
+BEGIN
+ no_plan 
+---------
+(0 rows)
+
+                                           ok                                            
+-----------------------------------------------------------------------------------------
+ ok 1 - all Sprint 3A financial RPCs are SECURITY DEFINER with a fixed empty search_path
+(1 row)
+
+                                  ok                                  
+----------------------------------------------------------------------
+ ok 2 - new owner readers grant execute only to authenticated clients
+(1 row)
+
+                                                   ok                                                   
+--------------------------------------------------------------------------------------------------------
+ ok 3 - Owner expense command is SECURITY DEFINER with fixed search_path and authenticated-only EXECUTE
+(1 row)
+
+                                     is                                      
+-----------------------------------------------------------------------------
+ ok 4 - approved Owner operating categories are present with operating flags
+(1 row)
+
+                                                 ok                                                 
+----------------------------------------------------------------------------------------------------
+ ok 5 - purchase transport remains operating expense and purchase payments remain acquisition costs
+(1 row)
+
+                                   ok                                    
+-------------------------------------------------------------------------
+ ok 6 - Sprint 3B has no deferred receipt tables, RPCs or storage bucket
+(1 row)
+
+                        ok                         
+---------------------------------------------------
+ ok 7 - financial raw-table privacy remains intact
+(1 row)
+
+                                         lives_ok                                          
+-------------------------------------------------------------------------------------------
+ ok 8 - credit reader is registered in the frozen canonical ledger-consumer capability set
+(1 row)
+
+INSERT 0 3
+INSERT 0 2
+INSERT 0 3
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+SET
+              set_config              
+--------------------------------------
+ 98000000-0000-4000-8000-000000000001
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"98000000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                         is                          
+-----------------------------------------------------
+ ok 9 - empty expense register is a valid empty page
+(1 row)
+
+                         is                          
+-----------------------------------------------------
+ ok 10 - empty session history is a valid empty page
+(1 row)
+
+                                is                                 
+-------------------------------------------------------------------
+ ok 11 - no prior count is explicitly unavailable as verified cash
+(1 row)
+
+                     is                      
+---------------------------------------------
+ ok 12 - empty credit customer page is valid
+(1 row)
+
+                                is                                
+------------------------------------------------------------------
+ ok 13 - cash quality disclosure uses a versioned report contract
+(1 row)
+
+                   is                    
+-----------------------------------------
+ ok 14 - empty period quality is UNKNOWN
+(1 row)
+
+                           is                           
+--------------------------------------------------------
+ ok 15 - empty period reports no missing-count sessions
+(1 row)
+
+                                is                                 
+-------------------------------------------------------------------
+ ok 16 - empty-period report preserves the R2 no-session semantics
+(1 row)
+
+                        lives_ok                        
+--------------------------------------------------------
+ ok 17 - Owner opens a populated reader fixture session
+(1 row)
+
+                     lives_ok                     
+--------------------------------------------------
+ ok 18 - Owner records a known opening cash basis
+(1 row)
+
+                          lives_ok                          
+------------------------------------------------------------
+ ok 19 - Owner activates a populated reader fixture session
+(1 row)
+
+SELECT 1
+                           is                            
+---------------------------------------------------------
+ ok 20 - active in-progress period cannot be marked GOOD
+(1 row)
+
+                          is                          
+------------------------------------------------------
+ ok 21 - active fixture is an in-progress base period
+(1 row)
+
+                                         is                                         
+------------------------------------------------------------------------------------
+ ok 22 - cash-affecting Owner operation waits on its declared unresolved dependency
+(1 row)
+
+                                       is                                        
+---------------------------------------------------------------------------------
+ ok 23 - pending cash-affecting work degrades a known-basis period to INCOMPLETE
+(1 row)
+
+                                       is                                        
+---------------------------------------------------------------------------------
+ ok 24 - incomplete quality discloses its pending cash-affecting operation count
+(1 row)
+
+                                      is                                      
+------------------------------------------------------------------------------
+ ok 25 - the incomplete-only fixture has no higher-priority attention warning
+(1 row)
+
+                                       is                                       
+--------------------------------------------------------------------------------
+ ok 26 - incomplete period without a higher-priority warning remains INCOMPLETE
+(1 row)
+
+SELECT 1
+GRANT
+SELECT 1
+GRANT
+                                                                                                                                                                                                                           ?column?                                                                                                                                                                                                                           
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ S3B_RPC_OWNER_EXPENSE={"code": "expense_recorded", "kind": "result", "state": "accepted", "metadata": {"entity_refs": [{"id": "98810000-0000-4000-8000-000000000001", "type": "expense"}]}, "replayed": false, "receivedAt": "2026-11-02T09:52:12.59713+00:00", "operationId": "98710000-0000-4000-8000-000000000001", "payloadHash": "8e3b941958420e1cf10b896fde7c6968a5c972ccd2f1ed56453f1eeadbaa4208", "processedAt": "2026-11-02T09:52:12.709724+00:00"}
+(1 row)
+
+                                          is                                          
+--------------------------------------------------------------------------------------
+ ok 27 - Owner wrapper records an operating category through canonical expense.record
+(1 row)
+
+SELECT 1
+GRANT
+                                                                                                                                                                                                                              ?column?                                                                                                                                                                                                                              
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ S3B_RPC_OWNER_EXPENSE_REPLAY={"code": "expense_recorded", "kind": "result", "state": "accepted", "metadata": {"entity_refs": [{"id": "98810000-0000-4000-8000-000000000001", "type": "expense"}]}, "replayed": true, "receivedAt": "2026-11-02T09:52:12.59713+00:00", "operationId": "98710000-0000-4000-8000-000000000001", "payloadHash": "8e3b941958420e1cf10b896fde7c6968a5c972ccd2f1ed56453f1eeadbaa4208", "processedAt": "2026-11-02T09:52:12.709724+00:00"}
+(1 row)
+
+                            is                            
+----------------------------------------------------------
+ ok 28 - exact Owner expense replay is marked as replayed
+(1 row)
+
+                                   is                                   
+------------------------------------------------------------------------
+ ok 29 - exact replay preserves the original canonical operation result
+(1 row)
+
+                              is                               
+---------------------------------------------------------------
+ ok 30 - changed payload cannot reuse the expense operation ID
+(1 row)
+
+                          throws_ok                          
+-------------------------------------------------------------
+ ok 31 - Owner wrapper refuses purchase acquisition payments
+(1 row)
+
+RESET
+SET
+              set_config              
+--------------------------------------
+ 98000000-0000-4000-8000-000000000002
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"98000000-0000-4000-8000-000000000002","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                    throws_ok                    
+-------------------------------------------------
+ ok 32 - Worker cannot use Owner expense wrapper
+(1 row)
+
+                              is                              
+--------------------------------------------------------------
+ ok 33 - Worker v2 cannot use categories restricted to Owners
+(1 row)
+
+RESET
+SET
+              set_config              
+--------------------------------------
+ 98000000-0000-4000-8000-000000000003
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"98000000-0000-4000-8000-000000000003","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                                throws_ok                                
+-------------------------------------------------------------------------
+ ok 34 - cross-shop Owner cannot use the expense writer for another shop
+(1 row)
+
+RESET
+SET
+                        throws_ok                         
+----------------------------------------------------------
+ ok 35 - anonymous caller cannot use Owner expense writer
+(1 row)
+
+RESET
+SET
+                           throws_ok                           
+---------------------------------------------------------------
+ ok 36 - service role cannot use the Owner expense entry point
+(1 row)
+
+RESET
+SET
+              set_config              
+--------------------------------------
+ 98000000-0000-4000-8000-000000000001
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"98000000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                         is                          
+-----------------------------------------------------
+ ok 37 - Owner records a till-cash utilities expense
+(1 row)
+
+                        is                         
+---------------------------------------------------
+ ok 38 - Owner records a non-till supplies expense
+(1 row)
+
+                                   is                                   
+------------------------------------------------------------------------
+ ok 39 - Owner records a second category and payment-source combination
+(1 row)
+
+RESET
+SET
+              set_config              
+--------------------------------------
+ 98000000-0000-4000-8000-000000000002
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"98000000-0000-4000-8000-000000000002","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                           is                            
+---------------------------------------------------------
+ ok 40 - Worker v2 expense retains its actor attribution
+(1 row)
+
+RESET
+SET
+              set_config              
+--------------------------------------
+ 98000000-0000-4000-8000-000000000001
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"98000000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+RESET
+SET
+              set_config              
+--------------------------------------
+ 98000000-0000-4000-8000-000000000001
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"98000000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+RESET
+SET
+              set_config              
+--------------------------------------
+ 98000000-0000-4000-8000-000000000002
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"98000000-0000-4000-8000-000000000002","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                                           is                                            
+-----------------------------------------------------------------------------------------
+ ok 41 - cash-affecting malformed Worker operation remains visible as rejected attention
+(1 row)
+
+RESET
+SET
+              set_config              
+--------------------------------------
+ 98000000-0000-4000-8000-000000000001
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"98000000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                                          is                                           
+---------------------------------------------------------------------------------------
+ ok 42 - needs-attention operations outrank incomplete disclosures when basis is known
+(1 row)
+
+RESET
+SET
+              set_config              
+--------------------------------------
+ 98000000-0000-4000-8000-000000000001
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"98000000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+SELECT 1
+SELECT 1
+                            is                             
+-----------------------------------------------------------
+ ok 43 - expense register returns the requested first page
+(1 row)
+
+                                     ok                                      
+-----------------------------------------------------------------------------
+ ok 44 - expense register returns a continuation cursor when more rows exist
+(1 row)
+
+                            is                            
+----------------------------------------------------------
+ ok 45 - expense keyset cursor returns the remaining rows
+(1 row)
+
+                                    is                                     
+---------------------------------------------------------------------------
+ ok 46 - expense pages contain all four immutable facts without duplicates
+(1 row)
+
+                           ok                           
+--------------------------------------------------------
+ ok 47 - expense rows disclose the operation actor role
+(1 row)
+
+RESET
+DO
+                                        is                                         
+-----------------------------------------------------------------------------------
+ ok 48 - large credit fixture contains the expected registered-customer population
+(1 row)
+
+RESET
+                                                                                       QUERY PLAN                                                                                        
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ CTE Scan on rows  (cost=18.80..18.82 rows=1 width=237) (actual time=13.217..13.220 rows=2 loops=1)
+   Buffers: shared hit=29
+   CTE rows
+     ->  Limit  (cost=18.80..18.80 rows=1 width=237) (actual time=13.211..13.213 rows=2 loops=1)
+           Buffers: shared hit=29
+           ->  Sort  (cost=18.80..18.80 rows=1 width=237) (actual time=13.208..13.210 rows=2 loops=1)
+                 Sort Key: e.recorded_at DESC, e.id DESC
+                 Sort Method: top-N heapsort  Memory: 25kB
+                 Buffers: shared hit=29
+                 ->  Nested Loop  (cost=0.42..18.79 rows=1 width=237) (actual time=12.658..12.811 rows=5 loops=1)
+                       Join Filter: (c.code = e.category_code)
+                       Rows Removed by Join Filter: 22
+                       Buffers: shared hit=29
+                       ->  Nested Loop  (cost=0.42..17.62 rows=1 width=152) (actual time=12.548..12.648 rows=5 loops=1)
+                             Join Filter: (s.id = e.shop_session_id)
+                             Buffers: shared hit=24
+                             ->  Nested Loop  (cost=0.27..9.44 rows=1 width=72) (actual time=0.468..0.532 rows=8 loops=1)
+                                   Buffers: shared hit=11
+                                   ->  Index Scan using operations_shop_operation_actor_key on operations o  (cost=0.27..8.29 rows=1 width=36) (actual time=0.267..0.278 rows=8 loops=1)
+                                         Index Cond: (shop_id = '98100000-0000-4000-8000-000000000001'::uuid)
+                                         Buffers: shared hit=3
+                                   ->  Seq Scan on shop_sessions s  (cost=0.00..1.14 rows=1 width=36) (actual time=0.027..0.028 rows=1 loops=8)
+                                         Filter: (shop_id = '98100000-0000-4000-8000-000000000001'::uuid)
+                                         Rows Removed by Filter: 11
+                                         Buffers: shared hit=8
+                             ->  Index Scan using expenses_shop_id_operation_id_key on expenses e  (cost=0.15..8.17 rows=1 width=176) (actual time=1.511..1.511 rows=1 loops=8)
+                                   Index Cond: ((shop_id = '98100000-0000-4000-8000-000000000001'::uuid) AND (operation_id = o.operation_id))
+                                   Buffers: shared hit=13
+                       ->  Seq Scan on expense_categories c  (cost=0.00..1.07 rows=7 width=65) (actual time=0.017..0.018 rows=5 loops=5)
+                             Buffers: shared hit=5
+ Planning Time: 17.864 ms
+ Execution Time: 15.866 ms
+(32 rows)
+
+                                                      QUERY PLAN                                                      
+----------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=1.15..1.15 rows=1 width=40) (actual time=0.168..0.169 rows=1 loops=1)
+   Buffers: shared hit=1
+   ->  Sort  (cost=1.15..1.15 rows=1 width=40) (actual time=0.167..0.167 rows=1 loops=1)
+         Sort Key: business_date DESC, opened_at DESC, id DESC
+         Sort Method: quicksort  Memory: 25kB
+         Buffers: shared hit=1
+         ->  Seq Scan on shop_sessions s  (cost=0.00..1.14 rows=1 width=40) (actual time=0.043..0.043 rows=1 loops=1)
+               Filter: (shop_id = '98100000-0000-4000-8000-000000000001'::uuid)
+               Rows Removed by Filter: 11
+               Buffers: shared hit=1
+ Planning Time: 0.182 ms
+ Execution Time: 0.206 ms
+(12 rows)
+
+                                                                                       QUERY PLAN                                                                                        
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=13.19..13.20 rows=1 width=24) (actual time=0.192..0.197 rows=1 loops=1)
+   Buffers: shared hit=4
+   ->  Nested Loop Left Join  (cost=3.73..12.92 rows=1 width=76) (actual time=0.164..0.169 rows=1 loops=1)
+         Buffers: shared hit=4
+         ->  Nested Loop Left Join  (cost=0.15..9.31 rows=1 width=68) (actual time=0.099..0.101 rows=1 loops=1)
+               Buffers: shared hit=3
+               ->  Seq Scan on shop_sessions s  (cost=0.00..1.14 rows=1 width=36) (actual time=0.053..0.054 rows=1 loops=1)
+                     Filter: (shop_id = '98100000-0000-4000-8000-000000000001'::uuid)
+                     Rows Removed by Filter: 11
+                     Buffers: shared hit=1
+               ->  Index Scan using shop_session_closes_shop_id_session_id_key on shop_session_closes close  (cost=0.15..8.17 rows=1 width=64) (actual time=0.040..0.040 rows=0 loops=1)
+                     Index Cond: ((shop_id = '98100000-0000-4000-8000-000000000001'::uuid) AND (session_id = s.id))
+                     Buffers: shared hit=2
+         ->  Limit  (cost=3.58..3.58 rows=1 width=310) (actual time=0.059..0.062 rows=0 loops=1)
+               Buffers: shared hit=1
+               InitPlan 1
+                 ->  Aggregate  (cost=1.46..1.47 rows=1 width=4) (never executed)
+                       ->  Seq Scan on shop_session_state_history h  (cost=0.00..1.46 rows=1 width=4) (never executed)
+                             Filter: ((shop_id = s.shop_id) AND (session_id = s.id) AND (to_state = 'closing'::shop_session_state))
+               ->  Sort  (cost=2.11..2.12 rows=1 width=310) (actual time=0.057..0.059 rows=0 loops=1)
+                     Sort Key: c.recorded_at DESC, c.id DESC
+                     Sort Method: quicksort  Memory: 25kB
+                     Buffers: shared hit=1
+                     ->  Nested Loop Anti Join  (cost=0.00..2.10 rows=1 width=310) (actual time=0.030..0.031 rows=0 loops=1)
+                           Join Filter: (n.supersedes_count_id = c.id)
+                           Buffers: shared hit=1
+                           ->  Seq Scan on cash_counts c  (cost=0.00..1.05 rows=1 width=48) (actual time=0.029..0.030 rows=0 loops=1)
+                                 Filter: ((shop_id = s.shop_id) AND (shop_session_id = s.id) AND (closing_attempt_seq = (InitPlan 1).col1))
+                                 Rows Removed by Filter: 3
+                                 Buffers: shared hit=1
+                           ->  Seq Scan on cash_counts n  (cost=0.00..1.04 rows=1 width=32) (never executed)
+                                 Filter: (shop_id = s.shop_id)
+ Planning:
+   Buffers: shared hit=7
+ Planning Time: 7.235 ms
+ Execution Time: 3.147 ms
+(36 rows)
+
+SET
+              set_config              
+--------------------------------------
+ 98000000-0000-4000-8000-000000000001
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"98000000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+SET
+              set_config              
+--------------------------------------
+ 98000000-0000-4000-8000-000000000001
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"98000000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+DO
+SELECT 1
+SELECT 1
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              ?column?                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ S3A_RUNTIME_ONE|{"cashReport": {"asOf": "2026-11-02T09:52:26.059331+00:00", "period": {"from": "2026-11-02", "kind": "DAY", "status": "IN_PROGRESS", "sessions": [{"state": "ACTIVE", "closedAt": null, "openedAt": "2026-11-02T09:52:11.842782+00:00", "sessionId": "98400000-0000-4000-8000-000000000001", "businessDate": "2026-11-02"}], "toExclusive": "2026-11-03", "sessionCount": 1}, "report": "cash", "status": "AVAILABLE", "metrics": {"totals": {"movementTypes": [{"count": 2, "deltaCents": "-1050", "movementType": "cash_expense"}], "expenseCategories": [{"count": 1, "category": "bank_charges", "amountCents": "200", "isOperatingExpense": true}, {"count": 1, "category": "rent", "amountCents": "15000", "isOperatingExpense": true}, {"count": 2, "category": "supplies", "amountCents": "350", "isOperatingExpense": true}, {"count": 1, "category": "utilities", "amountCents": "1000", "isOperatingExpense": true}], "depositActualCents": "0", "nonTillExpenseCents": "15500", "depositExpectedCents": "0", "depositVarianceCents": "0", "tillCashExpenseCents": "1050", "operatingExpenseCents": "16550"}, "sessions": [{"state": "ACTIVE", "countId": null, "closedAt": null, "openedAt": "2026-11-02T09:52:11.842782+00:00", "sessionId": "98400000-0000-4000-8000-000000000001", "businessDate": "2026-11-02", "stockCountId": null, "countedCashCents": null, "movementNetCents": "-1050", "openingCashCents": "10000", "cashVarianceCents": null, "openingBasisKnown": true, "depositActualCents": "0", "openingBasisSource": "opening_float", "stockCountValidity": null, "depositExpectedCents": "0", "depositVarianceCents": "0", "expectedClosingCashCents": "8950", "stockCountVarianceByUnit": null}]}, "quality": "NEEDS_ATTENTION", "assumptions": ["SESSION_OPENING_BUSINESS_DATE", "PERIOD_SESSIONS_SELECTED_BY_BUSINESS_DATE", "CASH_FROM_CANONICAL_MOVEMENTS", "MISSING_OPENING_BASIS_REMAINS_UNKNOWN", "EXPENSE_CATEGORY_FLAGS_PRESERVED"], "reconciliation": {"R2": "PASS", "expectedClosingEqualsOpeningPlusMovements": true}, "definitionVersion": 2, "qualityDisclosure": {"exceptionCloses": 0, "unreviewedVariances": 0, "missingCountSessions": 0, "needsAttentionOperations": 2, "possibleUnsyncedActivity": true, "pendingCashAffectingOperations": 1}}, "expensePage": {"asOf": "2026-11-02T09:52:26.120666+00:00", "items": [{"category": "supplies", "actorRole": "worker", "expenseId": "98800000-0000-4000-8000-000000000004", "sessionId": "98400000-0000-4000-8000-000000000001", "recordedAt": "2026-11-02T09:52:12.981976+00:00", "amountCents": "50", "description": "Supplies", "businessDate": "2026-11-02", "categoryLabel": "Supplies", "paymentSource": "till_cash", "isOperatingExpense": true}], "status": "AVAILABLE", "filters": {"category": null, "fromDate": null, "paymentSource": null, "toDateExclusive": null}, "hasMore": true, "definition": "Recorded immutable expenses only; no corrections or reversals are inferred.", "nextCursor": {"expenseId": "98800000-0000-4000-8000-000000000004", "recordedAt": "2026-11-02T09:52:12.981976+00:00"}, "contractVersion": 1}, "creditPageOne": {"asOf": "2026-11-02T09:52:17.216284+00:00", "items": [{"name": null, "surname": null, "banActive": false, "customerRef": "3985aa8a1d68", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "cd690a00ae03", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "1a37988ba18c", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "7c48d18b8bf8", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "25616c34b784", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "6e9223340a92", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "31a855f54d77", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "4a0c69783cfc", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "1f0b5d76ce79", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "6d31071e5189", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "5f4c8ccfd23f", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "a70015b1aa85", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "727d9505a418", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "2231733fa307", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "a1d7170feb46", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "9af9c31202c4", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "7d56b88a0449", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "b06eb4bad385", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "03e8cb731743", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "a7ce1b3f9cae", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "fb2bef2b51b3", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "063c79973b05", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "c6def7a76482", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "214c661b9968", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "e999a0dd06e3", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "0cd9cffeb815", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "ff55dd86cecb", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "9c3331034569", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "43942efb1202", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "abc26b932c6d", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "5b3a0b1d3bd4", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "2c27171e4ddf", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "858ca4a3d7c7", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "7e6f48185d50", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "939d93d42c26", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "e28da8be591f", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "03b5d535db18", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "3eb71c65565a", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "7614f317f98c", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "6c37b8e193ee", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "db25814fd985", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "a58ea9000aab", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "76dfcbee356e", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "a0b8f06d9871", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "e151b83d6b61", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "a83f22bd0cfd", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "f37243d37984", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "1bc8a0ff620f", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "c52c6db12da0", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "8c8430b0b815", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}], "status": "AVAILABLE", "hasMore": true, "nextCursor": "8c8430b0b815d0c2053b1a784fc2c29c", "contractVersion": 1}, "creditPageTwo": {"asOf": "2026-11-02T09:52:25.97103+00:00", "items": [{"name": null, "surname": null, "banActive": false, "customerRef": "002383be850e", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "e62d4832496c", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "1544485a20ed", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "6477a0915766", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}, {"name": null, "surname": null, "banActive": false, "customerRef": "f80814cf6691", "overdueCents": "0", "oldestOpenDueOn": "2027-01-31", "outstandingCents": "5000", "banUntilExclusive": null, "eligibilityReason": "eligible", "availableHeadroomCents": "15000"}], "status": "AVAILABLE", "hasMore": false, "nextCursor": null, "contractVersion": 1}, "sessionHistory": {"asOf": "2026-11-02T09:52:26.160739+00:00", "items": [{"state": "ACTIVE", "closedAt": null, "openedAt": "2026-11-02T09:52:11.842782+00:00", "closeMode": null, "countedAt": null, "sessionId": "98400000-0000-4000-8000-000000000001", "basisSource": "opening_float", "reviewState": "NOT_COUNTED", "businessDate": "2026-11-02", "missingCount": false, "varianceCents": null, "cashCloseStatus": null, "countedCashCents": null, "stockCloseStatus": null, "expectedCashCents": null}], "status": "AVAILABLE", "hasMore": false, "nextCursor": null, "contractVersion": 1}, "lastVerifiedCash": {"asOf": "2026-11-02T09:52:26.166727+00:00", "status": "AVAILABLE", "countId": null, "countedAt": null, "sessionId": null, "basisSource": null, "availability": "NO_VERIFIED_CASH", "businessDate": null, "varianceCents": null, "contractVersion": 1, "sessionClosedAt": null, "countedCashCents": null, "expectedCashCents": null}}
+(1 row)
+
+                                               is                                               
+------------------------------------------------------------------------------------------------
+ ok 49 - credit visibility first page exceeds the former 50-customer ceiling through pagination
+(1 row)
+
+                           ok                           
+--------------------------------------------------------
+ ok 50 - credit page returns a stable full-width cursor
+(1 row)
+
+                                is                                 
+-------------------------------------------------------------------
+ ok 51 - credit continuation page contains all remaining customers
+(1 row)
+
+                                         is                                         
+------------------------------------------------------------------------------------
+ ok 52 - credit pages contain all 55 customers with no duplicate or missing records
+(1 row)
+
+                          ok                          
+------------------------------------------------------
+ ok 53 - final credit page has no continuation cursor
+(1 row)
+
+                              is                               
+---------------------------------------------------------------
+ ok 54 - expense category and payment-source filters intersect
+(1 row)
+
+                                              is                                              
+----------------------------------------------------------------------------------------------
+ ok 55 - expense date filter excludes rows outside the half-open session business-date period
+(1 row)
+
+                             is                              
+-------------------------------------------------------------
+ ok 56 - session history includes the current active session
+(1 row)
+
+                                            is                                            
+------------------------------------------------------------------------------------------
+ ok 57 - an active session with no close count is not reported as a missing closing count
+(1 row)
+
+                                   is                                   
+------------------------------------------------------------------------
+ ok 58 - cash report v2 preserves the existing R2 reconciliation result
+(1 row)
+
+                                     is                                     
+----------------------------------------------------------------------------
+ ok 59 - quality disclosure counts the real dependency-waiting cash expense
+(1 row)
+
+                                        is                                        
+----------------------------------------------------------------------------------
+ ok 60 - quality disclosure counts both rejected cash-affecting Worker operations
+(1 row)
+
+                                             is                                              
+---------------------------------------------------------------------------------------------
+ ok 61 - quality disclosure reports the stale Worker device while the session remains active
+(1 row)
+
+                           throws_ok                           
+---------------------------------------------------------------
+ ok 62 - expense date ranges are half-open and must be ordered
+(1 row)
+
+                  throws_ok                  
+---------------------------------------------
+ ok 63 - session cursors reject extra fields
+(1 row)
+
+                  throws_ok                  
+---------------------------------------------
+ ok 64 - credit pages reject zero page sizes
+(1 row)
+
+                    throws_ok                     
+--------------------------------------------------
+ ok 65 - Owner reader refuses a cross-shop target
+(1 row)
+
+RESET
+SET
+                            throws_ok                            
+-----------------------------------------------------------------
+ ok 66 - anonymous role cannot execute an Owner financial reader
+(1 row)
+
+RESET
+SET
+                           throws_ok                           
+---------------------------------------------------------------
+ ok 67 - service role cannot execute an Owner financial reader
+(1 row)
+
+RESET
+SET
+              set_config              
+--------------------------------------
+ 98000000-0000-4000-8000-000000000002
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"98000000-0000-4000-8000-000000000002","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                    throws_ok                     
+--------------------------------------------------
+ ok 68 - Worker cannot read Owner session history
+(1 row)
+
+RESET
+SET
+              set_config              
+--------------------------------------
+ 98000000-0000-4000-8000-000000000003
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"98000000-0000-4000-8000-000000000003","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                     throws_ok                      
+----------------------------------------------------
+ ok 69 - Owner of another shop cannot read expenses
+(1 row)
+
+RESET
+SET
+              set_config              
+--------------------------------------
+ 98000000-0000-4000-8000-000000000001
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"98000000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                                 lives_ok                                  
+---------------------------------------------------------------------------
+ ok 70 - Owner begins the legal close transition for the populated session
+(1 row)
+
+                                   is                                   
+------------------------------------------------------------------------
+ ok 71 - canonical cash-count writer records a 50-cent nonzero variance
+(1 row)
+
+                                     lives_ok                                      
+-----------------------------------------------------------------------------------
+ ok 72 - cash-counted legacy session closes through the legal lifecycle transition
+(1 row)
+
+RESET
+SET
+              set_config              
+--------------------------------------
+ 98000000-0000-4000-8000-000000000001
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"98000000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                                       is                                        
+---------------------------------------------------------------------------------
+ ok 73 - session history exposes the nonzero cash variance without recalculation
+(1 row)
+
+                            is                            
+----------------------------------------------------------
+ ok 74 - unreviewed counted variance is disclosed as open
+(1 row)
+
+                             is                              
+-------------------------------------------------------------
+ ok 75 - Owner can explicitly review a nonzero cash variance
+(1 row)
+
+                             is                             
+------------------------------------------------------------
+ ok 76 - REVIEWED variance becomes closed in the read model
+(1 row)
+
+                      is                      
+----------------------------------------------
+ ok 77 - Owner can reopen the variance review
+(1 row)
+
+                           is                            
+---------------------------------------------------------
+ ok 78 - REOPENED variance returns to open review status
+(1 row)
+
+                               is                               
+----------------------------------------------------------------
+ ok 79 - cash report v2 discloses the reopened nonzero variance
+(1 row)
+
+RESET
+                                          is                                          
+--------------------------------------------------------------------------------------
+ ok 80 - a counted legacy close without canonical close evidence is not verified cash
+(1 row)
+
+                                    is                                    
+--------------------------------------------------------------------------
+ ok 81 - an unqualified legacy count is not surfaced as a verified amount
+(1 row)
+
+RESET
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+                                           lives_ok                                            
+-----------------------------------------------------------------------------------------------
+ ok 82 - CK19 and the complete approved closing-regime CHECK manifest pass semantic validation
+(1 row)
+
+                                        ok                                        
+----------------------------------------------------------------------------------
+ ok 83 - canonical writer membership shape is intact before capability activation
+(1 row)
+
+                                         ok                                         
+------------------------------------------------------------------------------------
+ ok 84 - repinned C1-C7 capability boundary is intact immediately before activation
+(1 row)
+
+                                      lives_ok                                      
+------------------------------------------------------------------------------------
+ ok 85 - complete Sprint 13 capability checker passes immediately before activation
+(1 row)
+
+SET
+                set_config                
+------------------------------------------
+ {"role":"service_role","iss":"supabase"}
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+                                                                lives_ok                                                                
+----------------------------------------------------------------------------------------------------------------------------------------
+ ok 86 - isolated deployment preflight activates the approved closing regime after the C1-C7 repin and canonical role-graph restoration
+(1 row)
+
+RESET
+INSERT 0 1
+INSERT 0 2
+INSERT 0 1
+SET
+              set_config              
+--------------------------------------
+ 98000000-0000-4000-8000-000000000001
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"98000000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                            lives_ok                            
+----------------------------------------------------------------
+ ok 87 - Owner opens the canonical counted-cash fixture session
+(1 row)
+
+                         lives_ok                         
+----------------------------------------------------------
+ ok 88 - Owner records a known opening float of 700 cents
+(1 row)
+
+                              lives_ok                              
+--------------------------------------------------------------------
+ ok 89 - Owner activates the canonical counted-cash fixture session
+(1 row)
+
+RESET
+SET
+                set_config                
+------------------------------------------
+ {"role":"service_role","iss":"supabase"}
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+                                                       lives_ok                                                        
+-----------------------------------------------------------------------------------------------------------------------
+ ok 90 - service role activates the stock-count regime for the valid Owner and active session before v2 closing begins
+(1 row)
+
+RESET
+SET
+              set_config              
+--------------------------------------
+ 98000000-0000-4000-8000-000000000001
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"98000000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                       lives_ok                        
+-------------------------------------------------------
+ ok 91 - Owner begins the canonical v2 closing attempt
+(1 row)
+
+CREATE FUNCTION
+REVOKE
+GRANT
+                                        is                                        
+----------------------------------------------------------------------------------
+ ok 92 - Owner non-till operating expense is accepted in CLOSING before the count
+(1 row)
+
+RESET
+SET
+              set_config              
+--------------------------------------
+ 98000000-0000-4000-8000-000000000002
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"98000000-0000-4000-8000-000000000002","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+                         is                         
+----------------------------------------------------
+ ok 93 - Worker completes the canonical stock count
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+CREATE TABLE
+INSERT 0 1
+                                         is                                         
+------------------------------------------------------------------------------------
+ ok 94 - Worker records the actual physical cash count through the canonical writer
+(1 row)
+
+RESET
+                                         is                                          
+-------------------------------------------------------------------------------------
+ ok 95 - canonical close fact is absent until the Owner invokes the v2 close command
+(1 row)
+
+SET
+              set_config              
+--------------------------------------
+ 98000000-0000-4000-8000-000000000001
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"98000000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+CREATE FUNCTION
+REVOKE
+GRANT
+RESET
+SELECT 1
+GRANT
+SET
+                                          is                                          
+--------------------------------------------------------------------------------------
+ ok 96 - Owner non-till operating expense is accepted in CLOSING after the cash count
+(1 row)
+
+RESET
+                            is                             
+-----------------------------------------------------------
+ ok 97 - closing non-till expense creates no cash movement
+(1 row)
+
+                         is                          
+-----------------------------------------------------
+ ok 98 - operating expense creates no stock movement
+(1 row)
+
+                                  is                                  
+----------------------------------------------------------------------
+ ok 99 - operating expense creates no credit adjustment or obligation
+(1 row)
+
+                                  is                                   
+-----------------------------------------------------------------------
+ ok 100 - closing non-till expense leaves counted cash facts unchanged
+(1 row)
+
+                                    is                                    
+--------------------------------------------------------------------------
+ ok 101 - closing non-till expense leaves the existing variance unchanged
+(1 row)
+
+SET
+              set_config              
+--------------------------------------
+ 98000000-0000-4000-8000-000000000001
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"98000000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                                   is                                    
+-------------------------------------------------------------------------
+ ok 102 - till-cash expense remains blocked after the closing cash count
+(1 row)
+
+RESET
+SET
+              set_config              
+--------------------------------------
+ 98000000-0000-4000-8000-000000000002
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"98000000-0000-4000-8000-000000000002","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                                is                                 
+-------------------------------------------------------------------
+ ok 103 - Worker v2 remains ACTIVE-only while a session is CLOSING
+(1 row)
+
+RESET
+SET
+              set_config              
+--------------------------------------
+ 98000000-0000-4000-8000-000000000001
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"98000000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                                       lives_ok                                       
+--------------------------------------------------------------------------------------
+ ok 104 - Owner closes the session through the canonical v2 command after both counts
+(1 row)
+
+RESET
+SELECT 1
+GRANT
+                                  is                                  
+----------------------------------------------------------------------
+ ok 105 - normal close fact records satisfied cash and stock evidence
+(1 row)
+
+SET
+              set_config              
+--------------------------------------
+ 98000000-0000-4000-8000-000000000001
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"98000000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                              is                              
+--------------------------------------------------------------
+ ok 106 - CLOSED sessions reject new Owner expense operations
+(1 row)
+
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     ?column?                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ S3A_RPC_EXPENSE_REGISTER={"asOf": "2026-11-02T09:53:39.714773+00:00", "items": [{"category": "rent", "actorRole": "owner", "expenseId": "98810000-0000-4000-8000-000000000006", "sessionId": "98400000-0000-4000-8000-000000000006", "recordedAt": "2026-11-02T09:53:39.303543+00:00", "amountCents": "75", "description": "Closing rent", "businessDate": "2026-11-02", "categoryLabel": "Rent", "paymentSource": "non_till", "isOperatingExpense": true}, {"category": "communications", "actorRole": "owner", "expenseId": "98810000-0000-4000-8000-000000000009", "sessionId": "98400000-0000-4000-8000-000000000006", "recordedAt": "2026-11-02T09:53:38.021501+00:00", "amountCents": "75", "description": "Closing internet", "businessDate": "2026-11-02", "categoryLabel": "Communications", "paymentSource": "non_till", "isOperatingExpense": true}], "status": "AVAILABLE", "filters": {"category": null, "fromDate": null, "paymentSource": null, "toDateExclusive": null}, "hasMore": false, "definition": "Recorded immutable expenses only; no corrections or reversals are inferred.", "nextCursor": null, "contractVersion": 1}
+(1 row)
+
+                                                                                                                                                                                                                                                                                                                                    ?column?                                                                                                                                                                                                                                                                                                                                     
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ S3A_RPC_SESSION_HISTORY={"asOf": "2026-11-02T09:53:39.739987+00:00", "items": [{"state": "CLOSED", "closedAt": "2026-11-02T09:53:39.415723+00:00", "openedAt": "2026-11-02T09:52:34.861958+00:00", "closeMode": "normal", "countedAt": "2026-11-02T09:53:39.214846+00:00", "sessionId": "98400000-0000-4000-8000-000000000006", "basisSource": "opening_float", "reviewState": "OPEN", "businessDate": "2026-11-02", "missingCount": false, "varianceCents": "35", "cashCloseStatus": "satisfied", "countedCashCents": "735", "stockCloseStatus": "satisfied", "expectedCashCents": "700"}], "status": "AVAILABLE", "hasMore": false, "nextCursor": null, "contractVersion": 1}
+(1 row)
+
+                                                                                                                                                                                                                                                   ?column?                                                                                                                                                                                                                                                    
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ S3A_RPC_LAST_VERIFIED_CASH={"asOf": "2026-11-02T09:53:39.803829+00:00", "status": "AVAILABLE", "countId": "98800000-0000-4000-8000-000000000006", "countedAt": "2026-11-02T09:53:39.214846+00:00", "sessionId": "98400000-0000-4000-8000-000000000006", "basisSource": "opening_float", "availability": "AVAILABLE", "businessDate": "2026-11-02", "varianceCents": "35", "contractVersion": 1, "sessionClosedAt": "2026-11-02T09:53:39.415723+00:00", "countedCashCents": "735", "expectedCashCents": "700"}
+(1 row)
+
+                                                                             ?column?                                                                             
+------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ S3A_RPC_CREDIT_PAGE={"asOf": "2026-11-02T09:53:39.818684+00:00", "items": [], "status": "AVAILABLE", "hasMore": false, "nextCursor": null, "contractVersion": 1}
+(1 row)
+
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            ?column?                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ S3A_RPC_CASH_REPORT={"asOf": "2026-11-02T09:53:39.819303+00:00", "period": {"from": "2026-11-02", "kind": "DAY", "status": "CLOSED", "sessions": [{"state": "CLOSED", "closedAt": "2026-11-02T09:53:39.415723+00:00", "openedAt": "2026-11-02T09:52:34.861958+00:00", "sessionId": "98400000-0000-4000-8000-000000000006", "businessDate": "2026-11-02"}], "toExclusive": "2026-11-03", "sessionCount": 1}, "report": "cash", "status": "AVAILABLE", "metrics": {"totals": {"movementTypes": [], "expenseCategories": [{"count": 1, "category": "communications", "amountCents": "75", "isOperatingExpense": true}, {"count": 1, "category": "rent", "amountCents": "75", "isOperatingExpense": true}], "depositActualCents": "0", "nonTillExpenseCents": "150", "depositExpectedCents": "0", "depositVarianceCents": "0", "tillCashExpenseCents": "0", "operatingExpenseCents": "150"}, "sessions": [{"state": "CLOSED", "countId": "98800000-0000-4000-8000-000000000006", "closedAt": "2026-11-02T09:53:39.415723+00:00", "openedAt": "2026-11-02T09:52:34.861958+00:00", "sessionId": "98400000-0000-4000-8000-000000000006", "businessDate": "2026-11-02", "stockCountId": "98800000-0000-4000-8000-000000000007", "countedCashCents": "735", "movementNetCents": "0", "openingCashCents": "700", "cashVarianceCents": "35", "openingBasisKnown": true, "depositActualCents": "0", "openingBasisSource": "opening_float", "stockCountValidity": "valid", "depositExpectedCents": "0", "depositVarianceCents": "0", "expectedClosingCashCents": "700", "stockCountVarianceByUnit": []}]}, "quality": "NEEDS_ATTENTION", "assumptions": ["SESSION_OPENING_BUSINESS_DATE", "PERIOD_SESSIONS_SELECTED_BY_BUSINESS_DATE", "CASH_FROM_CANONICAL_MOVEMENTS", "MISSING_OPENING_BASIS_REMAINS_UNKNOWN", "EXPENSE_CATEGORY_FLAGS_PRESERVED"], "reconciliation": {"R2": "PASS", "expectedClosingEqualsOpeningPlusMovements": true}, "definitionVersion": 2, "qualityDisclosure": {"exceptionCloses": 0, "unreviewedVariances": 1, "missingCountSessions": 0, "needsAttentionOperations": 3, "possibleUnsyncedActivity": false, "pendingCashAffectingOperations": 0}}
+(1 row)
+
+                              is                              
+--------------------------------------------------------------
+ ok 107 - session history preserves the physical Worker count
+(1 row)
+
+                                   is                                   
+------------------------------------------------------------------------
+ ok 108 - session history reports the known opening-float basis exactly
+(1 row)
+
+                                is                                 
+-------------------------------------------------------------------
+ ok 109 - a recorded Worker cash count is not disclosed as missing
+(1 row)
+
+                                      is                                       
+-------------------------------------------------------------------------------
+ ok 110 - a valid canonical counted normal close makes verified cash AVAILABLE
+(1 row)
+
+                                      is                                       
+-------------------------------------------------------------------------------
+ ok 111 - AVAILABLE verified cash preserves the actual physical counted amount
+(1 row)
+
+                               is                                
+-----------------------------------------------------------------
+ ok 112 - AVAILABLE verified cash identifies its closing session
+(1 row)
+
+                                    is                                     
+---------------------------------------------------------------------------
+ ok 113 - AVAILABLE verified cash identifies the canonical close timestamp
+(1 row)
+
+                                 is                                  
+---------------------------------------------------------------------
+ ok 114 - AVAILABLE verified cash includes the exact expected amount
+(1 row)
+
+                                 is                                 
+--------------------------------------------------------------------
+ ok 115 - AVAILABLE verified cash includes the exact close variance
+(1 row)
+
+                                 is                                  
+---------------------------------------------------------------------
+ ok 116 - AVAILABLE verified cash identifies the known opening basis
+(1 row)
+
+                                      is                                      
+------------------------------------------------------------------------------
+ ok 117 - known-basis closed period discloses its unreviewed nonzero variance
+(1 row)
+
+                                     is                                      
+-----------------------------------------------------------------------------
+ ok 118 - Owner closes the variance review for the otherwise complete period
+(1 row)
+
+                                            is                                             
+-------------------------------------------------------------------------------------------
+ ok 119 - a closed known-basis period retains the separate needs-attention expense warning
+(1 row)
+
+RESET
+INSERT 0 1
+INSERT 0 2
+INSERT 0 1
+SET
+              set_config              
+--------------------------------------
+ 98000000-0000-4000-8000-000000000001
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"98000000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                           lives_ok                            
+---------------------------------------------------------------
+ ok 120 - Owner opens an isolated clean-period quality fixture
+(1 row)
+
+                              lives_ok                              
+--------------------------------------------------------------------
+ ok 121 - clean-period fixture records its known opening cash basis
+(1 row)
+
+                                    lives_ok                                     
+---------------------------------------------------------------------------------
+ ok 122 - clean-period fixture activates through the canonical session lifecycle
+(1 row)
+
+RESET
+SET
+                set_config                
+------------------------------------------
+ {"role":"service_role","iss":"supabase"}
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+                                     lives_ok                                     
+----------------------------------------------------------------------------------
+ ok 123 - isolated clean-period fixture activates the approved stock-count regime
+(1 row)
+
+RESET
+SET
+              set_config              
+--------------------------------------
+ 98000000-0000-4000-8000-000000000001
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"98000000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                            lives_ok                             
+-----------------------------------------------------------------
+ ok 124 - Owner begins the canonical v2 close for a clean period
+(1 row)
+
+RESET
+SET
+              set_config              
+--------------------------------------
+ 98000000-0000-4000-8000-000000000002
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"98000000-0000-4000-8000-000000000002","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                            is                            
+----------------------------------------------------------
+ ok 125 - Worker records the real empty-scope stock count
+(1 row)
+
+                                   is                                   
+------------------------------------------------------------------------
+ ok 126 - Worker records the actual cash count equal to the known basis
+(1 row)
+
+RESET
+SET
+              set_config              
+--------------------------------------
+ 98000000-0000-4000-8000-000000000001
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"98000000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                                       lives_ok                                       
+--------------------------------------------------------------------------------------
+ ok 127 - Owner completes the clean fixture through the canonical normal-close writer
+(1 row)
+
+RESET
+                               is                                
+-----------------------------------------------------------------
+ ok 128 - clean-period fixture has a satisfied normal close fact
+(1 row)
+
+SET
+              set_config              
+--------------------------------------
+ 98000000-0000-4000-8000-000000000001
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"98000000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                                        is                                         
+-----------------------------------------------------------------------------------
+ ok 129 - closed period with known basis, completed counts and no warnings is GOOD
+(1 row)
+
+RESET
+                                                                                                                                                                                                                                                                                                                                   ?column?                                                                                                                                                                                                                                                                                                                                   
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ S3A_RUNTIME_NORMAL|{"asOf": "2026-11-02T09:53:42.846705+00:00", "items": [{"state": "CLOSED", "closedAt": "2026-11-02T09:53:39.415723+00:00", "openedAt": "2026-11-02T09:52:34.861958+00:00", "closeMode": "normal", "countedAt": "2026-11-02T09:53:39.214846+00:00", "sessionId": "98400000-0000-4000-8000-000000000006", "basisSource": "opening_float", "reviewState": "CLOSED", "businessDate": "2026-11-02", "missingCount": false, "varianceCents": "35", "cashCloseStatus": "satisfied", "countedCashCents": "735", "stockCloseStatus": "satisfied", "expectedCashCents": "700"}], "status": "AVAILABLE", "hasMore": false, "nextCursor": null, "contractVersion": 1}
+(1 row)
+
+RESET
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+ set_config 
+------------
+ trusted
+(1 row)
+
+INSERT 0 1
+INSERT 0 1
+ set_config 
+------------
+ untrusted
+(1 row)
+
+SET
+              set_config              
+--------------------------------------
+ 98000000-0000-4000-8000-000000000001
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"98000000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                             lives_ok                             
+------------------------------------------------------------------
+ ok 130 - R2 test fixture begins with a valid known opening basis
+(1 row)
+
+                                  lives_ok                                  
+----------------------------------------------------------------------------
+ ok 131 - historical fixture enters ACTIVE through the public lifecycle API
+(1 row)
+
+                                               is                                               
+------------------------------------------------------------------------------------------------
+ ok 132 - known-basis anomaly fixture records a valid till expense through the canonical writer
+(1 row)
+
+RESET
+SET
+                set_config                
+------------------------------------------
+ {"role":"service_role","iss":"supabase"}
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+                                                     lives_ok                                                      
+-------------------------------------------------------------------------------------------------------------------
+ ok 133 - service role activates the stock-count regime for the active historical exception fixture before closing
+(1 row)
+
+RESET
+SET
+              set_config              
+--------------------------------------
+ 98000000-0000-4000-8000-000000000001
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"98000000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                                    lives_ok                                     
+---------------------------------------------------------------------------------
+ ok 134 - historical fixture enters canonical v2 CLOSING after regime activation
+(1 row)
+
+RESET
+SET
+DELETE 1
+DELETE 1
+SET
+SET
+              set_config              
+--------------------------------------
+ 98000000-0000-4000-8000-000000000001
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"98000000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                                                is                                                 
+---------------------------------------------------------------------------------------------------
+ ok 135 - source corruption fixture produces an actual R2 mismatch for the quality precedence test
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+                                                      ok                                                       
+---------------------------------------------------------------------------------------------------------------
+ ok 136 - canonical exception fixture derives its missing count disclosures from the close prerequisite reader
+(1 row)
+
+SET
+              set_config              
+--------------------------------------
+ 98000000-0000-4000-8000-000000000001
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"98000000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                                          lives_ok                                          
+--------------------------------------------------------------------------------------------
+ ok 137 - Owner closes the historical session through the canonical exception-close command
+(1 row)
+
+RESET
+SET
+              set_config              
+--------------------------------------
+ 98000000-0000-4000-8000-000000000001
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"98000000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                                  is                                   
+-----------------------------------------------------------------------
+ ok 138 - session history labels a correctly evidenced exception close
+(1 row)
+
+                               is                               
+----------------------------------------------------------------
+ ok 139 - exception close exposes its missing cash-count status
+(1 row)
+
+                                   is                                   
+------------------------------------------------------------------------
+ ok 140 - closed exception without a count is explicitly marked missing
+(1 row)
+
+                                is                                
+------------------------------------------------------------------
+ ok 141 - missing count is SQL null rather than a fabricated zero
+(1 row)
+
+                               is                               
+----------------------------------------------------------------
+ ok 142 - session history exposes unknown cash basis explicitly
+(1 row)
+
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            ?column?                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ S3A_RUNTIME_EXCEPTION|{"cashReport": {"asOf": "2026-11-02T09:53:45.700399+00:00", "period": {"from": "2026-09-23", "kind": "DAY", "status": "CLOSED", "sessions": [{"state": "CLOSED", "closedAt": "2026-11-02T09:53:45.466903+00:00", "openedAt": "2026-09-23T08:00:00+00:00", "sessionId": "98400000-0000-4000-8000-000000000004", "businessDate": "2026-09-23"}], "toExclusive": "2026-09-24", "sessionCount": 1}, "report": "cash", "status": "AVAILABLE", "metrics": {"totals": {"movementTypes": [], "expenseCategories": [{"count": 1, "category": "utilities", "amountCents": "1", "isOperatingExpense": true}], "depositActualCents": "0", "nonTillExpenseCents": "0", "depositExpectedCents": "0", "depositVarianceCents": "0", "tillCashExpenseCents": "1", "operatingExpenseCents": "1"}, "sessions": [{"state": "CLOSED", "countId": null, "closedAt": "2026-11-02T09:53:45.466903+00:00", "openedAt": "2026-09-23T08:00:00+00:00", "sessionId": "98400000-0000-4000-8000-000000000004", "businessDate": "2026-09-23", "stockCountId": null, "countedCashCents": null, "movementNetCents": "0", "openingCashCents": null, "cashVarianceCents": null, "openingBasisKnown": false, "depositActualCents": "0", "openingBasisSource": "none", "stockCountValidity": null, "depositExpectedCents": "0", "depositVarianceCents": "0", "expectedClosingCashCents": null, "stockCountVarianceByUnit": null}]}, "quality": "UNKNOWN", "assumptions": ["SESSION_OPENING_BUSINESS_DATE", "PERIOD_SESSIONS_SELECTED_BY_BUSINESS_DATE", "CASH_FROM_CANONICAL_MOVEMENTS", "MISSING_OPENING_BASIS_REMAINS_UNKNOWN", "EXPENSE_CATEGORY_FLAGS_PRESERVED"], "reconciliation": {"R2": "MISMATCH", "expectedClosingEqualsOpeningPlusMovements": false}, "definitionVersion": 2, "qualityDisclosure": {"exceptionCloses": 1, "unreviewedVariances": 0, "missingCountSessions": 1, "needsAttentionOperations": 0, "possibleUnsyncedActivity": false, "pendingCashAffectingOperations": 0}}, "sessionHistory": {"asOf": "2026-11-02T09:53:45.719889+00:00", "items": [{"state": "CLOSED", "closedAt": "2026-11-02T09:53:45.466903+00:00", "openedAt": "2026-09-23T08:00:00+00:00", "closeMode": "exception", "countedAt": null, "sessionId": "98400000-0000-4000-8000-000000000004", "basisSource": "none", "reviewState": "NOT_COUNTED", "businessDate": "2026-09-23", "missingCount": true, "varianceCents": null, "cashCloseStatus": "missing_excepted", "countedCashCents": null, "stockCloseStatus": "missing_excepted", "expectedCashCents": null}], "status": "AVAILABLE", "hasMore": false, "nextCursor": null, "contractVersion": 1}, "lastVerifiedCash": {"asOf": "2026-11-02T09:53:45.722354+00:00", "status": "AVAILABLE", "countId": null, "countedAt": null, "sessionId": null, "basisSource": null, "availability": "NO_VERIFIED_CASH", "businessDate": null, "varianceCents": null, "contractVersion": 1, "sessionClosedAt": null, "countedCashCents": null, "expectedCashCents": null}}
+(1 row)
+
+                                   is                                   
+------------------------------------------------------------------------
+ ok 143 - exception closure without a count cannot become verified cash
+(1 row)
+
+                             is                              
+-------------------------------------------------------------
+ ok 144 - historical cash report discloses one missing count
+(1 row)
+
+                              is                               
+---------------------------------------------------------------
+ ok 145 - historical cash report discloses the exception close
+(1 row)
+
+                                       is                                       
+--------------------------------------------------------------------------------
+ ok 146 - unknown cash basis remains UNKNOWN despite an exception-close warning
+(1 row)
+
+                             lives_ok                             
+------------------------------------------------------------------
+ ok 147 - current-period session opens after the historical close
+(1 row)
+
+                                  lives_ok                                  
+----------------------------------------------------------------------------
+ ok 148 - current-period session activates through the public lifecycle API
+(1 row)
+
+                               is                                
+-----------------------------------------------------------------
+ ok 149 - session history spans current and prior business dates
+(1 row)
+
+                               is                               
+----------------------------------------------------------------
+ ok 150 - session history sorts the current business date first
+(1 row)
+
+                            is                            
+----------------------------------------------------------
+ ok 151 - session history retains the prior business date
+(1 row)
+
+                                          is                                          
+--------------------------------------------------------------------------------------
+ ok 152 - current session with no usable cash anchor remains unknown rather than zero
+(1 row)
+
+RESET
+UPDATE 1
+SET
+              set_config              
+--------------------------------------
+ 98000000-0000-4000-8000-000000000001
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"98000000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                           throws_ok                           
+---------------------------------------------------------------
+ ok 153 - revoked Owner membership cannot read customer credit
+(1 row)
+
+                             throws_ok                              
+--------------------------------------------------------------------
+ ok 154 - revoked Owner membership cannot record operating expenses
+(1 row)
+
+RESET
+ finish 
+--------
+ 1..154
+(1 row)
+
+ROLLBACK

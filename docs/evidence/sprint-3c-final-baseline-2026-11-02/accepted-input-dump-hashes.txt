@@ -1,0 +1,2 @@
+0462a013c81d3a99aa385d645455ffac068ea806739986b033b73c3083194203  /Users/siyazingcaqithi/Documents/avyl-maintenance-2026-10-31/evidence-export/sprint-3a-isolated-certification-2026-11-01/sprint2-163-schema.dump
+caf808b75d72642e51fb69f2a5c43816a0cbc43f78e60f25e6e9f523b6ddc700  /Users/siyazingcaqithi/Documents/avyl-maintenance-2026-10-31/evidence-export/sprint-3a-isolated-certification-2026-11-01/static-registry-data.dump

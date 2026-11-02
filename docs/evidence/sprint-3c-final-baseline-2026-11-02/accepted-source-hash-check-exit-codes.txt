@@ -1,0 +1,2 @@
+sprint3a_check_exit=0
+sprint3b_check_exit=0

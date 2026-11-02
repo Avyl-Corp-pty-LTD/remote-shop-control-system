@@ -1,0 +1,353 @@
+BEGIN
+ no_plan 
+---------
+(0 rows)
+
+DO
+                                            ok                                             
+-------------------------------------------------------------------------------------------
+ ok 1 - C1-C7 negative mutations are restricted to the isolated PostgreSQL 17 clean replay
+(1 row)
+
+CREATE FUNCTION
+REVOKE
+CREATE FUNCTION
+REVOKE
+CREATE TABLE
+ALTER TABLE
+                                is                                 
+-------------------------------------------------------------------
+ ok 2 - live CK19 deparse matches the approved manifest expression
+(1 row)
+
+                                                        ok                                                        
+------------------------------------------------------------------------------------------------------------------
+ ok 3 - original and approved CK19 expressions agree across null, 0–201 lengths, regex boundaries, and both roles
+(1 row)
+
+                                          lives_ok                                          
+--------------------------------------------------------------------------------------------
+ ok 4 - capability checker accepts approved CK19 and its PostgreSQL deparsed representation
+(1 row)
+
+                       ok                       
+------------------------------------------------
+ ok 5 - checker rejects genuinely weakened CK19
+(1 row)
+
+                      ok                      
+----------------------------------------------
+ ok 6 - checker rejects a trivially true CK19
+(1 row)
+
+                                      ok                                       
+-------------------------------------------------------------------------------
+ ok 7 - checker rejects a constraint protecting the wrong columns or condition
+(1 row)
+
+                     ok                     
+--------------------------------------------
+ ok 8 - checker rejects an unvalidated CK19
+(1 row)
+
+                 ok                  
+-------------------------------------
+ ok 9 - checker rejects missing CK19
+(1 row)
+
+CREATE FUNCTION
+REVOKE
+                                       ok                                       
+--------------------------------------------------------------------------------
+ ok 10 - N-1 rejects the old pre-Sprint-1C assert_inventory_source graph member
+(1 row)
+
+                       ok                        
+-------------------------------------------------
+ ok 11 - N-2 rejects a trivial member definition
+(1 row)
+
+                           ok                           
+--------------------------------------------------------
+ ok 12 - N-3 rejects an unexpected pinned member change
+(1 row)
+
+CREATE FUNCTION
+REVOKE
+                         ok                          
+-----------------------------------------------------
+ ok 13 - N-4 rejects an entry-point ownership change
+(1 row)
+
+                                  ok                                  
+----------------------------------------------------------------------
+ ok 14 - N-5 rejects a widened member search_path/security definition
+(1 row)
+
+                                ok                                 
+-------------------------------------------------------------------
+ ok 15 - N-5 rejects a SECURITY DEFINER to SECURITY INVOKER change
+(1 row)
+
+                                       ok                                        
+---------------------------------------------------------------------------------
+ ok 16 - N-6 positive control: intact graph is accepted before overload mutation
+(1 row)
+
+CREATE FUNCTION
+REVOKE
+GRANT
+                             ok                             
+------------------------------------------------------------
+ ok 17 - N-6 rejects an unexpected callable writer overload
+(1 row)
+
+DROP FUNCTION
+                              ok                              
+--------------------------------------------------------------
+ ok 18 - N-6 restoring callable set restores the intact graph
+(1 row)
+
+                                     ok                                     
+----------------------------------------------------------------------------
+ ok 19 - N-7 positive control: intact graph is accepted before ACL mutation
+(1 row)
+
+SET
+GRANT
+RESET
+                                 ok                                 
+--------------------------------------------------------------------
+ ok 20 - N-7 rejects widened resolution-function EXECUTE privileges
+(1 row)
+
+SET
+REVOKE
+RESET
+                           ok                            
+---------------------------------------------------------
+ ok 21 - N-7 restoring the ACL restores the intact graph
+(1 row)
+
+                                           ok                                            
+-----------------------------------------------------------------------------------------
+ ok 22 - N-8 positive control: canonical role graph is intact before membership mutation
+(1 row)
+
+GRANT ROLE
+                            ok                            
+----------------------------------------------------------
+ ok 23 - N-8 rejects an unexpected writer-role membership
+(1 row)
+
+REVOKE ROLE
+                                   ok                                   
+------------------------------------------------------------------------
+ ok 24 - N-8 restores the canonical role graph after its negative proof
+(1 row)
+
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+SET
+                set_config                
+------------------------------------------
+ {"role":"service_role","iss":"supabase"}
+(1 row)
+
+                                          lives_ok                                          
+--------------------------------------------------------------------------------------------
+ ok 25 - N-9 positive control: valid active Owner can activate the canonical closing regime
+(1 row)
+
+RESET
+CREATE FUNCTION
+REVOKE
+GRANT
+SET
+                                                         ok                                                         
+--------------------------------------------------------------------------------------------------------------------
+ ok 26 - N-9 rejects activation capability proof when a pinned member is weakened and restores the exact definition
+(1 row)
+
+RESET
+                                        ok                                         
+-----------------------------------------------------------------------------------
+ ok 27 - N-9 restoration positive control confirms the approved boundary is intact
+(1 row)
+
+ finish 
+--------
+ 1..27
+(1 row)
+
+ROLLBACK
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:110: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:110: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:110: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:110: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:110: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:110: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:110: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:110: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:110: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:110: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:110: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:110: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:110: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:110: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:110: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:110: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:110: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:110: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:110: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:110: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:110: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:110: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:110: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:110: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:110: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:110: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:110: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:110: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:114: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:114: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:114: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:114: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:114: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:114: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:114: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:114: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:114: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:114: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:114: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:114: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:114: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:114: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:114: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:114: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:114: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:114: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:114: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:114: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:114: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:114: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:116: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:116: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:116: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:116: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:116: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:116: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:116: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:116: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:116: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:116: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:116: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:116: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:116: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:116: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:116: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:116: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:116: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:116: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:116: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:116: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:116: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:116: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:119: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:119: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:119: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:119: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:119: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:119: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:119: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:119: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:119: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:119: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:119: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:119: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:119: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:119: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:119: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:119: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:119: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:119: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:119: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:119: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:119: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:119: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:123: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:123: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:123: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:123: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:123: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:123: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:123: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:123: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:123: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:123: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:123: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:123: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:123: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:123: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:123: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:123: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:123: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:123: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:123: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:123: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:123: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:123: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:126: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:126: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:126: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:126: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:126: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:126: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:126: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:126: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:126: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:126: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:126: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:126: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:126: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:126: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:126: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:126: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:126: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:126: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:126: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:126: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:126: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:126: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:245: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:245: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:245: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:245: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:245: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:245: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:245: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:245: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:245: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:245: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:245: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:245: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:245: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:245: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:245: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:245: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:245: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:245: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:245: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:245: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:245: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:245: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:245: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:245: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:245: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:245: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:245: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:245: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/490_sprint_3a_ck19_capability_proofs.test.sql:245: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+
+process_exit_code=0

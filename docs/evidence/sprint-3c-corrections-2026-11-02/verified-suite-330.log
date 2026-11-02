@@ -1,0 +1,113 @@
+BEGIN
+ no_plan 
+---------
+(0 rows)
+
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+                set_config                
+------------------------------------------
+ {"role":"service_role","iss":"supabase"}
+(1 row)
+
+ALTER TABLE
+ALTER TABLE
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+                                              lives_ok                                               
+-----------------------------------------------------------------------------------------------------
+ ok 1 - equivalent cast/parenthesis form and renamed CHECK pass exact cooked-expression verification
+(1 row)
+
+ALTER TABLE
+ALTER TABLE
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+                  throws_ok                  
+---------------------------------------------
+ ok 2 - exact but NOT VALID CHECK is refused
+(1 row)
+
+ALTER TABLE
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+                          lives_ok                          
+------------------------------------------------------------
+ ok 3 - validated exact CHECK restores capability preflight
+(1 row)
+
+CREATE TABLE
+ALTER TABLE
+                      throws_ok                      
+-----------------------------------------------------
+ ok 4 - intended CHECK rejects a wrong session state
+(1 row)
+
+ALTER TABLE
+ALTER TABLE
+                                                lives_ok                                                
+--------------------------------------------------------------------------------------------------------
+ ok 5 - OR true mutant admits the same wrong state, proving the constraint is materially discriminating
+(1 row)
+
+ finish 
+--------
+ 1..5
+(1 row)
+
+ROLLBACK

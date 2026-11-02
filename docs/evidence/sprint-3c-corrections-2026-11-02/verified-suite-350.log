@@ -1,0 +1,23 @@
+BEGIN
+ no_plan 
+---------
+(0 rows)
+
+CREATE TABLE
+DO
+                                     lives_ok                                     
+----------------------------------------------------------------------------------
+ ok 1 - correct cash-count variance equals counted minus expected and is accepted
+(1 row)
+
+                                             throws_ok                                             
+---------------------------------------------------------------------------------------------------
+ ok 2 - database CHECK rejects a cash-count row whose variance differs from counted minus expected
+(1 row)
+
+ finish 
+--------
+ 1..2
+(1 row)
+
+ROLLBACK

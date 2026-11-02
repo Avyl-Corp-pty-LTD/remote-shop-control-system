@@ -1,0 +1,69 @@
+BEGIN
+ no_plan 
+---------
+(0 rows)
+
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+                set_config                
+------------------------------------------
+ {"role":"service_role","iss":"supabase"}
+(1 row)
+
+                               lives_ok                               
+----------------------------------------------------------------------
+ ok 1 - positive control: complete frozen nullability manifest passes
+(1 row)
+
+CREATE FUNCTION
+                                           ok                                            
+-----------------------------------------------------------------------------------------
+ ok 2 - an unclassified CHECK dependency makes enablement and per-shop activation refuse
+(1 row)
+
+ finish 
+--------
+ 1..2
+(1 row)
+
+ROLLBACK
+psql:/tmp/supabase-tests/340_sprint_11_5_manifest_completeness.test.sql:11: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/340_sprint_11_5_manifest_completeness.test.sql:11: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/340_sprint_11_5_manifest_completeness.test.sql:11: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/340_sprint_11_5_manifest_completeness.test.sql:11: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/340_sprint_11_5_manifest_completeness.test.sql:11: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/340_sprint_11_5_manifest_completeness.test.sql:11: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/340_sprint_11_5_manifest_completeness.test.sql:11: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/340_sprint_11_5_manifest_completeness.test.sql:11: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/340_sprint_11_5_manifest_completeness.test.sql:11: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/340_sprint_11_5_manifest_completeness.test.sql:11: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/340_sprint_11_5_manifest_completeness.test.sql:11: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/340_sprint_11_5_manifest_completeness.test.sql:11: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/340_sprint_11_5_manifest_completeness.test.sql:11: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/340_sprint_11_5_manifest_completeness.test.sql:11: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/340_sprint_11_5_manifest_completeness.test.sql:11: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/340_sprint_11_5_manifest_completeness.test.sql:11: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/340_sprint_11_5_manifest_completeness.test.sql:11: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/340_sprint_11_5_manifest_completeness.test.sql:11: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/340_sprint_11_5_manifest_completeness.test.sql:11: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/340_sprint_11_5_manifest_completeness.test.sql:11: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/340_sprint_11_5_manifest_completeness.test.sql:11: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/340_sprint_11_5_manifest_completeness.test.sql:11: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/340_sprint_11_5_manifest_completeness.test.sql:11: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/340_sprint_11_5_manifest_completeness.test.sql:11: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/340_sprint_11_5_manifest_completeness.test.sql:11: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/340_sprint_11_5_manifest_completeness.test.sql:11: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/340_sprint_11_5_manifest_completeness.test.sql:11: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/340_sprint_11_5_manifest_completeness.test.sql:11: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/340_sprint_11_5_manifest_completeness.test.sql:11: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/340_sprint_11_5_manifest_completeness.test.sql:40: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/340_sprint_11_5_manifest_completeness.test.sql:40: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/340_sprint_11_5_manifest_completeness.test.sql:40: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/340_sprint_11_5_manifest_completeness.test.sql:40: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/340_sprint_11_5_manifest_completeness.test.sql:40: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/340_sprint_11_5_manifest_completeness.test.sql:40: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/340_sprint_11_5_manifest_completeness.test.sql:40: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/340_sprint_11_5_manifest_completeness.test.sql:40: NOTICE:  table "f16_ref" does not exist, skipping
+
+process_exit_code=0

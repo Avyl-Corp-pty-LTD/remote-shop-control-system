@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ownerCreditCustomersPageV1Schema,
   ownerExpenseRegisterV1Schema,
+  ownerExpenseRegisterV2Schema,
   ownerLastVerifiedCashV1Schema,
   ownerSessionHistoryV1Schema,
 } from './owner-financial-readers';
@@ -59,6 +60,42 @@ describe('Owner financial read contracts', () => {
     delete withoutActor.actorRole;
     expect(() => ownerExpenseRegisterV1Schema.parse({ ...base, items: [withoutActor] })).toThrow();
     expect(() => ownerExpenseRegisterV1Schema.parse({ ...base, surprise: true })).toThrow();
+    expect(() =>
+      ownerExpenseRegisterV1Schema.parse({
+        ...base,
+        items: [{ ...base.items[0], sessionId: null, provenance: 'OFF_SESSION_OWNER' }],
+      }),
+    ).toThrow();
+  });
+
+  it('accepts null-session provenance only in the version 2 expense register contract', () => {
+    expect(
+      ownerExpenseRegisterV2Schema.parse({
+        contractVersion: 2,
+        asOf,
+        status: 'AVAILABLE',
+        filters: { fromDate: '2026-11-01', toDateExclusive: '2026-11-02', category: null, paymentSource: 'non_till' },
+        definition: 'Recorded immutable expenses only; no corrections or reversals are inferred.',
+        items: [
+          {
+            expenseId: '00000000-0000-4000-8000-000000000001',
+            sessionId: null,
+            provenance: 'OFF_SESSION_OWNER',
+            businessDate: '2026-11-01',
+            recordedAt: asOf,
+            category: 'utilities',
+            categoryLabel: 'Utilities',
+            isOperatingExpense: true,
+            paymentSource: 'non_till',
+            amountCents: '1250',
+            description: 'Electricity',
+            actorRole: 'owner',
+          },
+        ],
+        hasMore: false,
+        nextCursor: null,
+      }).items[0],
+    ).toMatchObject({ sessionId: null, provenance: 'OFF_SESSION_OWNER', businessDate: '2026-11-01' });
   });
 
   it('distinguishes missing cash count from a counted zero', () => {

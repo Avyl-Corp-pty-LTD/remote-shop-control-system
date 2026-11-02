@@ -1,5 +1,5 @@
 begin;
-select plan(29);
+select plan(30);
 
 -- Sprint 9's permanent security and invariant manifest. The API contract is
 -- authenticated RPC/view access only; service_role has no credit reader/writer.
@@ -636,6 +636,10 @@ with baseline(signature) as (values
  'public.owner_report_cash_v2(uuid,text,date)'::regprocedure
 ]::oid[])), phase2_s3b(oid) as (select unnest(array[
  'public.owner_record_operating_expense_v1(jsonb)'::regprocedure
+]::oid[])), phase2_s3c(oid) as (select unnest(array[
+ 'public.owner_record_off_session_expense_v1(jsonb)'::regprocedure,
+ 'public.owner_report_cash_v3(uuid,text,date)'::regprocedure,
+ 'public.owner_expense_register_v2(uuid,date,date,text,text,integer,jsonb)'::regprocedure
 ]::oid[])), expected(signature) as (
  select signature from baseline
  union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
@@ -686,6 +690,8 @@ with baseline(signature) as (values
  from phase2_s3a s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
  union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
  from phase2_s3b s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
+ union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
+ from phase2_s3c s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
 ), actual(signature) as (
  select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
  from pg_proc p join pg_namespace n on n.oid=p.pronamespace
@@ -858,6 +864,25 @@ select ok((select p.prosecdef
   and not has_function_privilege('service_role',p.oid,'EXECUTE')
  from pg_proc p where p.oid='public.owner_record_operating_expense_v1(jsonb)'::regprocedure),
  'Sprint 3B Owner expense wrapper is SECURITY DEFINER with exact authenticated-only EXECUTE ACL');
+
+with required(signature,volatility) as (values
+ ('public.owner_record_off_session_expense_v1(jsonb)','v'),
+ ('public.owner_report_cash_v3(uuid,text,date)','s'),
+ ('public.owner_expense_register_v2(uuid,date,date,text,text,integer,jsonb)','s')
+), actual as (
+ select r.signature,r.volatility,p.proowner,p.prosecdef,p.provolatile,p.proconfig,p.proacl,p.oid
+ from required r join pg_proc p on p.oid=to_regprocedure(r.signature)
+)
+select ok((select count(*)=3 from actual)
+ and not exists(select 1 from actual a where a.proowner<>'postgres'::regrole::oid
+   or not a.prosecdef or a.provolatile<>a.volatility
+   or not (a.proconfig @> array['search_path=""']::text[])
+   or a.proacl<>'{postgres=X/postgres,authenticated=X/postgres}'::aclitem[]
+   or has_function_privilege('public',a.oid,'EXECUTE')
+   or has_function_privilege('anon',a.oid,'EXECUTE')
+   or not has_function_privilege('authenticated',a.oid,'EXECUTE')
+   or has_function_privilege('service_role',a.oid,'EXECUTE')),
+ 'Sprint 3C expense writer, V2 register and cash report are postgres-owned SECURITY DEFINER functions with exact authenticated-only ACLs');
 
 select ok((select prosecdef and proconfig @> array['search_path=""']
   and not has_function_privilege('anon',oid,'EXECUTE')

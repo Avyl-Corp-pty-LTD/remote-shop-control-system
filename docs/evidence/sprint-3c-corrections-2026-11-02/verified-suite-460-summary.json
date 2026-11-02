@@ -1,0 +1,13 @@
+{
+  "suite": "460",
+  "status": "FAIL",
+  "exitCode": 3,
+  "plannedAssertions": 37,
+  "assertions": 7,
+  "passed": 7,
+  "failures": 0,
+  "issues": [
+    "process exit code 3",
+    "TAP plan declares 37 assertions but log contains 7 assertion results"
+  ]
+}

@@ -1,0 +1,122 @@
+BEGIN
+ plan  
+-------
+ 1..20
+(1 row)
+
+                       is                        
+-------------------------------------------------
+ ok 1 - temporary consumer registry starts empty
+(1 row)
+
+                                                 is                                                 
+----------------------------------------------------------------------------------------------------
+ ok 2 - production consumer registry includes approved Sprint 3A credit and profitability consumers
+(1 row)
+
+                                             is                                             
+--------------------------------------------------------------------------------------------
+ ok 3 - production registry contains the exact three approved Sprint 3A consumer identities
+(1 row)
+
+CREATE FUNCTION
+CREATE FUNCTION
+                                    is                                    
+--------------------------------------------------------------------------
+ ok 4 - helper-only consumer is uncovered before temporary classification
+(1 row)
+
+                          ok                          
+------------------------------------------------------
+ ok 5 - helper-only consumer is not a balance formula
+(1 row)
+
+INSERT 0 1
+                                          is                                           
+---------------------------------------------------------------------------------------
+ ok 6 - temporary classification satisfies catalog coverage for a non-formula consumer
+(1 row)
+
+                                     lives_ok                                     
+----------------------------------------------------------------------------------
+ ok 7 - capability assertion passes with the temporary non-formula classification
+(1 row)
+
+CREATE FUNCTION
+INSERT 0 1
+                                              ok                                               
+-----------------------------------------------------------------------------------------------
+ ok 8 - temporary canonical_helper classification does not exempt a prohibited formula from M6
+(1 row)
+
+                                              throws_ok                                               
+------------------------------------------------------------------------------------------------------
+ ok 9 - capability fails while a prohibited formula carries a temporary exemption-like classification
+(1 row)
+
+DELETE 1
+INSERT 0 1
+                                                       ok                                                       
+----------------------------------------------------------------------------------------------------------------
+ ok 10 - temporary approved_direct_source_exception classification does not exempt a prohibited formula from M6
+(1 row)
+
+                                         throws_ok                                          
+--------------------------------------------------------------------------------------------
+ ok 11 - capability fails for a formula under a temporary approved-exception classification
+(1 row)
+
+INSERT 0 1
+                                   is                                   
+------------------------------------------------------------------------
+ ok 12 - temporary rows leave the production registry literal unchanged
+(1 row)
+
+                                         is                                         
+------------------------------------------------------------------------------------
+ ok 13 - temporary row cannot override the production classification of create_sale
+(1 row)
+
+                               is                                
+-----------------------------------------------------------------
+ ok 14 - temporary rows do not change the production entry count
+(1 row)
+
+CREATE FUNCTION
+                          is                           
+-------------------------------------------------------
+ ok 15 - anon cannot insert a temporary classification
+(1 row)
+
+                               is                               
+----------------------------------------------------------------
+ ok 16 - authenticated cannot insert a temporary classification
+(1 row)
+
+                              is                               
+---------------------------------------------------------------
+ ok 17 - service_role cannot insert a temporary classification
+(1 row)
+
+                               is                                
+-----------------------------------------------------------------
+ ok 18 - authenticated cannot change a production classification
+(1 row)
+
+                              ok                               
+---------------------------------------------------------------
+ ok 19 - API roles hold no privilege on the temporary registry
+(1 row)
+
+                                                  is                                                  
+------------------------------------------------------------------------------------------------------
+ ok 20 - exactly the three rollback-only temporary classifications are present inside the transaction
+(1 row)
+
+ finish 
+--------
+(0 rows)
+
+ROLLBACK
+
+process_exit_code=0

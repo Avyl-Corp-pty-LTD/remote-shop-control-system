@@ -1,0 +1,599 @@
+BEGIN
+ no_plan 
+---------
+(0 rows)
+
+                                                 is                                                  
+-----------------------------------------------------------------------------------------------------
+ ok 1 - operation type policy is exactly pinned including the approved branches and Sprint 3C policy
+(1 row)
+
+                                          is                                          
+--------------------------------------------------------------------------------------
+ ok 2 - activated cash basis requires proven session order and remains exactly pinned
+(1 row)
+
+                                                        is                                                         
+-------------------------------------------------------------------------------------------------------------------
+ ok 3 - STATIC: correction command includes approved Sprint 1C CS001 handling and retains the pending-refund guard
+(1 row)
+
+                                               ok                                               
+------------------------------------------------------------------------------------------------
+ ok 4 - STATIC: Sprint 13C capability assertion pins the same approved correct_sale fingerprint
+(1 row)
+
+                                                          ok                                                           
+-----------------------------------------------------------------------------------------------------------------------
+ ok 5 - STATIC: correct_sale ignores only an expired authorized refund; executing and executed refunds remain blocking
+(1 row)
+
+                                       is                                       
+--------------------------------------------------------------------------------
+ ok 6 - correction-aware tender reader preserves the cash count visibility gate
+(1 row)
+
+                       is                       
+------------------------------------------------
+ ok 7 - cash custody selector is exactly pinned
+(1 row)
+
+                       is                        
+-------------------------------------------------
+ ok 8 - stock overlap selector is exactly pinned
+(1 row)
+
+                             is                              
+-------------------------------------------------------------
+ ok 9 - shared count decision state helper is exactly pinned
+(1 row)
+
+                                   is                                    
+-------------------------------------------------------------------------
+ ok 10 - refund-aware amendment conservation assertion is exactly pinned
+(1 row)
+
+                           is                           
+--------------------------------------------------------
+ ok 11 - correction effects assertion is exactly pinned
+(1 row)
+
+                          is                           
+-------------------------------------------------------
+ ok 12 - cash and stock effect guard is exactly pinned
+(1 row)
+
+                        is                        
+--------------------------------------------------
+ ok 13 - overlap capacity guard is exactly pinned
+(1 row)
+
+                          is                          
+------------------------------------------------------
+ ok 14 - late amendment child guard is exactly pinned
+(1 row)
+
+                           is                           
+--------------------------------------------------------
+ ok 15 - overlap claim truncate guard is exactly pinned
+(1 row)
+
+                           is                            
+---------------------------------------------------------
+ ok 16 - inventory operation authority is exactly pinned
+(1 row)
+
+                           is                            
+---------------------------------------------------------
+ ok 17 - deferred correction assertion is exactly pinned
+(1 row)
+
+                         is                          
+-----------------------------------------------------
+ ok 18 - effective line economics are exactly pinned
+(1 row)
+
+                          is                           
+-------------------------------------------------------
+ ok 19 - effective tender economics are exactly pinned
+(1 row)
+
+                                              ok                                               
+-----------------------------------------------------------------------------------------------
+ ok 20 - cash basis helpers have no PUBLIC, anon, authenticated or service_role EXECUTE grants
+(1 row)
+
+                                     ok                                     
+----------------------------------------------------------------------------
+ ok 21 - cash basis helper cannot be directly executed by application roles
+(1 row)
+
+                                           ok                                           
+----------------------------------------------------------------------------------------
+ ok 22 - the inherited 13.0B capability helper pins the corrected effective-line digest
+(1 row)
+
+CREATE FUNCTION
+REVOKE
+                                           is                                            
+-----------------------------------------------------------------------------------------
+ ok 23 - SECURITY DEFINER lookup returns the same effective-line digest as direct lookup
+(1 row)
+
+                                        is                                        
+----------------------------------------------------------------------------------
+ ok 24 - SECURITY DEFINER lookup returns the canonical amendment assertion digest
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+                                         lives_ok                                          
+-------------------------------------------------------------------------------------------
+ ok 25 - the full cumulative capability chain accepts the intact correction implementation
+(1 row)
+
+                                          is                                          
+--------------------------------------------------------------------------------------
+ ok 26 - effective line definition remains unchanged after capability-chain execution
+(1 row)
+
+GRANT
+                                          throws_ok                                          
+---------------------------------------------------------------------------------------------
+ ok 27 - M4: a recreated or broadened cash basis EXECUTE grant fails the capability manifest
+(1 row)
+
+REVOKE
+                                  lives_ok                                  
+----------------------------------------------------------------------------
+ ok 28 - restoring the narrow cash basis ACL restores capability activation
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+CREATE FUNCTION
+                                             throws_ok                                              
+----------------------------------------------------------------------------------------------------
+ ok 29 - present but weakened effect trigger function is rejected by the exact semantic fingerprint
+(1 row)
+
+DO
+                                lives_ok                                 
+-------------------------------------------------------------------------
+ ok 30 - restoring the exact effect guard restores capability activation
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+CREATE FUNCTION
+                                     throws_ok                                      
+------------------------------------------------------------------------------------
+ ok 31 - a present but weakened cash basis fails the cumulative capability manifest
+(1 row)
+
+DO
+                                lives_ok                                
+------------------------------------------------------------------------
+ ok 32 - restoring the proven cash basis restores capability activation
+(1 row)
+
+                                       is                                        
+---------------------------------------------------------------------------------
+ ok 33 - effective line definition remains unchanged after effect-guard mutation
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+ALTER TABLE
+ALTER TABLE
+                                         throws_ok                                         
+-------------------------------------------------------------------------------------------
+ ok 34 - present but widened cash movement domain is rejected by the exact domain manifest
+(1 row)
+
+DO
+                                    lives_ok                                     
+---------------------------------------------------------------------------------
+ ok 35 - restoring the exact cash movement domain restores capability activation
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+ALTER TABLE
+ALTER TABLE
+                                           throws_ok                                            
+------------------------------------------------------------------------------------------------
+ ok 36 - present but widened inventory movement domain is rejected by the exact domain manifest
+(1 row)
+
+DO
+                                       lives_ok                                       
+--------------------------------------------------------------------------------------
+ ok 37 - restoring the exact inventory movement domain restores capability activation
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+ALTER TABLE
+ALTER TABLE
+                                      throws_ok                                       
+--------------------------------------------------------------------------------------
+ ok 38 - a present but weakened count-line composite FK fails the capability manifest
+(1 row)
+
+DO
+                                 lives_ok                                  
+---------------------------------------------------------------------------
+ ok 39 - restoring exact count-line binding restores capability activation
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+ALTER TABLE
+ALTER TABLE
+                                      throws_ok                                      
+-------------------------------------------------------------------------------------
+ ok 40 - a present but weakened amendment inventory FK fails the capability manifest
+(1 row)
+
+DO
+                                      lives_ok                                      
+------------------------------------------------------------------------------------
+ ok 41 - restoring exact amendment inventory binding restores capability activation
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+ALTER TABLE
+ALTER TABLE
+                                   throws_ok                                    
+--------------------------------------------------------------------------------
+ ok 42 - a present but weakened amendment cash FK fails the capability manifest
+(1 row)
+
+DO
+                                   lives_ok                                    
+-------------------------------------------------------------------------------
+ ok 43 - restoring exact amendment cash binding restores capability activation
+(1 row)
+
+CREATE TABLE
+CREATE FUNCTION
+REVOKE
+CREATE FUNCTION
+REVOKE
+ weaken_amendment_fk 
+---------------------
+ 
+(1 row)
+
+                                throws_ok                                
+-------------------------------------------------------------------------
+ ok 44 - a present but weakened correction-operation binding is rejected
+(1 row)
+
+ restore_amendment_fk 
+----------------------
+ 
+(1 row)
+
+                       lives_ok                       
+------------------------------------------------------
+ ok 45 - restored correction-operation binding passes
+(1 row)
+
+ weaken_amendment_fk 
+---------------------
+ 
+(1 row)
+
+                            throws_ok                             
+------------------------------------------------------------------
+ ok 46 - a present but weakened original-sale binding is rejected
+(1 row)
+
+ restore_amendment_fk 
+----------------------
+ 
+(1 row)
+
+                   lives_ok                    
+-----------------------------------------------
+ ok 47 - restored original-sale binding passes
+(1 row)
+
+ weaken_amendment_fk 
+---------------------
+ 
+(1 row)
+
+                            throws_ok                             
+------------------------------------------------------------------
+ ok 48 - a present but weakened event-session binding is rejected
+(1 row)
+
+ restore_amendment_fk 
+----------------------
+ 
+(1 row)
+
+                   lives_ok                    
+-----------------------------------------------
+ ok 49 - restored event-session binding passes
+(1 row)
+
+ weaken_amendment_fk 
+---------------------
+ 
+(1 row)
+
+                                throws_ok                                
+-------------------------------------------------------------------------
+ ok 50 - a present but weakened amendment-line event binding is rejected
+(1 row)
+
+ restore_amendment_fk 
+----------------------
+ 
+(1 row)
+
+                       lives_ok                       
+------------------------------------------------------
+ ok 51 - restored amendment-line event binding passes
+(1 row)
+
+ weaken_amendment_fk 
+---------------------
+ 
+(1 row)
+
+                            throws_ok                             
+------------------------------------------------------------------
+ ok 52 - a present but weakened original-line binding is rejected
+(1 row)
+
+ restore_amendment_fk 
+----------------------
+ 
+(1 row)
+
+                   lives_ok                    
+-----------------------------------------------
+ ok 53 - restored original-line binding passes
+(1 row)
+
+ weaken_amendment_fk 
+---------------------
+ 
+(1 row)
+
+                              throws_ok                              
+---------------------------------------------------------------------
+ ok 54 - a present but weakened product snapshot binding is rejected
+(1 row)
+
+ restore_amendment_fk 
+----------------------
+ 
+(1 row)
+
+                     lives_ok                     
+--------------------------------------------------
+ ok 55 - restored product snapshot binding passes
+(1 row)
+
+ weaken_amendment_fk 
+---------------------
+ 
+(1 row)
+
+                              throws_ok                              
+---------------------------------------------------------------------
+ ok 56 - a present but weakened price provenance binding is rejected
+(1 row)
+
+ restore_amendment_fk 
+----------------------
+ 
+(1 row)
+
+                     lives_ok                     
+--------------------------------------------------
+ ok 57 - restored price provenance binding passes
+(1 row)
+
+ weaken_amendment_fk 
+---------------------
+ 
+(1 row)
+
+                             throws_ok                              
+--------------------------------------------------------------------
+ ok 58 - a present but weakened prior-amendment binding is rejected
+(1 row)
+
+ restore_amendment_fk 
+----------------------
+ 
+(1 row)
+
+                    lives_ok                     
+-------------------------------------------------
+ ok 59 - restored prior-amendment binding passes
+(1 row)
+
+ weaken_amendment_fk 
+---------------------
+ 
+(1 row)
+
+                            throws_ok                             
+------------------------------------------------------------------
+ ok 60 - a present but weakened overlap-count binding is rejected
+(1 row)
+
+ restore_amendment_fk 
+----------------------
+ 
+(1 row)
+
+                   lives_ok                    
+-----------------------------------------------
+ ok 61 - restored overlap-count binding passes
+(1 row)
+
+ weaken_amendment_fk 
+---------------------
+ 
+(1 row)
+
+                                 throws_ok                                 
+---------------------------------------------------------------------------
+ ok 62 - a present but weakened amendment-tender event binding is rejected
+(1 row)
+
+ restore_amendment_fk 
+----------------------
+ 
+(1 row)
+
+                        lives_ok                        
+--------------------------------------------------------
+ ok 63 - restored amendment-tender event binding passes
+(1 row)
+
+ weaken_amendment_fk 
+---------------------
+ 
+(1 row)
+
+                               throws_ok                                
+------------------------------------------------------------------------
+ ok 64 - a present but weakened overlap-claim event binding is rejected
+(1 row)
+
+ restore_amendment_fk 
+----------------------
+ 
+(1 row)
+
+                      lives_ok                       
+-----------------------------------------------------
+ ok 65 - restored overlap-claim event binding passes
+(1 row)
+
+ weaken_amendment_fk 
+---------------------
+ 
+(1 row)
+
+                                    throws_ok                                     
+----------------------------------------------------------------------------------
+ ok 66 - a present but weakened overlap-claim correction-line binding is rejected
+(1 row)
+
+ restore_amendment_fk 
+----------------------
+ 
+(1 row)
+
+                           lives_ok                            
+---------------------------------------------------------------
+ ok 67 - restored overlap-claim correction-line binding passes
+(1 row)
+
+ weaken_amendment_fk 
+---------------------
+ 
+(1 row)
+
+                                 throws_ok                                 
+---------------------------------------------------------------------------
+ ok 68 - a present but weakened overlap-claim decision binding is rejected
+(1 row)
+
+ restore_amendment_fk 
+----------------------
+ 
+(1 row)
+
+                        lives_ok                        
+--------------------------------------------------------
+ ok 69 - restored overlap-claim decision binding passes
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+CREATE FUNCTION
+                                      throws_ok                                      
+-------------------------------------------------------------------------------------
+ ok 70 - a present but weakened tender reader fails the correction consumer manifest
+(1 row)
+
+DO
+                                        lives_ok                                         
+-----------------------------------------------------------------------------------------
+ ok 71 - restoring the protected cash visibility reader restores the capability manifest
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+CREATE FUNCTION
+                                             throws_ok                                             
+---------------------------------------------------------------------------------------------------
+ ok 72 - present but weakened stock overlap selector is rejected by the exact semantic fingerprint
+(1 row)
+
+DO
+                                 lives_ok                                  
+---------------------------------------------------------------------------
+ ok 73 - restoring the count proof selector restores capability activation
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+CREATE FUNCTION
+                                               throws_ok                                               
+-------------------------------------------------------------------------------------------------------
+ ok 74 - present but weakened count claim capacity guard is rejected by the exact semantic fingerprint
+(1 row)
+
+DO
+                                     lives_ok                                     
+----------------------------------------------------------------------------------
+ ok 75 - restoring the immutable count claim guard restores capability activation
+(1 row)
+
+ finish 
+--------
+ 1..75
+(1 row)
+
+ROLLBACK

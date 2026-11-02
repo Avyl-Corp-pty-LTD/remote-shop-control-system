@@ -1,0 +1,13 @@
+database|luna_s3a_c1c7_clean_s3c_20261102
+system_identifier|7703286428888219747
+server_version_num|170006
+migration_ledger|175:20261106120000
+c1c7_manifest|b9e4bdd6717e5620fd10dec4757f5a0fffda6a0c9bd910fc4e02f0c75278e34b
+c1c7_boundary_intact|true
+operation_policy_sha256|4d1f7fabcbf63aeb86445e1fb38a4a2bd55962cf94cd0b80821150faaeb4540b
+writer_membership_shape|true
+service_role_settings|statement_timeout=8s
+authenticator_settings|session_preload_libraries=supautils, safeupdate,statement_timeout=8s,lock_timeout=8s
+authenticated_settings|statement_timeout=8s
+extensions|pg_net:0.20.4,pg_stat_statements:1.11,pgcrypto:1.3,pgtap:1.3.3,plpgsql:1.0,supabase_vault:0.3.1,uuid-ossp:1.1
+role_test_summaries|130=30/30;421=75/75;455=50/50;490=27/27;491=59/59

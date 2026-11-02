@@ -1,0 +1,37 @@
+BEGIN
+DO
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+NOTICE:  schema "pg_temp" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+DO
+COMMIT
+20261106030000 exit=0
+INSERT 0 1

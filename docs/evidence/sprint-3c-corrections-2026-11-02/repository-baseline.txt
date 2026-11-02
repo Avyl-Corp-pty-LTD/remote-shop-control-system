@@ -1,0 +1,6 @@
+Sprint 3C worktree: /Users/siyazingcaqithi/Documents/rcss-sprint-3c-off-session-expenses
+Branch: feature/phase-2-s3c-off-session-expenses
+HEAD/base: 0abb461e6f0848b18fe9622b4508e0a2814f3e86
+Sprint 3B worktree /Users/siyazingcaqithi/Documents/rcss-sprint-3b-owner-operating-expenses: clean; HEAD 0abb461e6f0848b18fe9622b4508e0a2814f3e86.
+Main checkout /Users/siyazingcaqithi/Documents/remote-shop-control-system: pre-existing dirty state observed; not used or modified by this task.
+No commit, push, merge, deployment or costing activation performed.

@@ -1,0 +1,1360 @@
+BEGIN
+ no_plan 
+---------
+(0 rows)
+
+INSERT 0 3
+INSERT 0 2
+INSERT 0 3
+INSERT 0 2
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+                              ok                              
+--------------------------------------------------------------
+ ok 1 - AFTER INSERT capture trigger is installed and enabled
+(1 row)
+
+                        ok                        
+--------------------------------------------------
+ ok 2 - per-row capture verification is installed
+(1 row)
+
+                            ok                            
+----------------------------------------------------------
+ ok 3 - deferred commit-time invariant check is installed
+(1 row)
+
+                                     is                                     
+----------------------------------------------------------------------------
+ ok 4 - the reviewed writer registry lists exactly the ten movement writers
+(1 row)
+
+                                 is                                  
+---------------------------------------------------------------------
+ ok 5 - every function that inserts movements is a registered writer
+(1 row)
+
+                    is                    
+------------------------------------------
+ ok 6 - the migration approves no release
+(1 row)
+
+                      is                      
+----------------------------------------------
+ ok 7 - no shop is activated by the migration
+(1 row)
+
+                              ok                              
+--------------------------------------------------------------
+ ok 8 - sale.create takes its first product access FOR UPDATE
+(1 row)
+
+                                  ok                                  
+----------------------------------------------------------------------
+ ok 9 - inventory.write_off takes its first product access FOR UPDATE
+(1 row)
+
+                                          ok                                           
+---------------------------------------------------------------------------------------
+ ok 10 - no cost function is executable by an application role and all pin search_path
+(1 row)
+
+                                      is                                      
+------------------------------------------------------------------------------
+ ok 11 - the deferred commit check is the only SECURITY DEFINER cost function
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                lives_ok                                
+------------------------------------------------------------------------
+ ok 12 - Owner opens a historical session for the activation checkpoint
+(1 row)
+
+               lives_ok               
+--------------------------------------
+ ok 13 - historical session is active
+(1 row)
+
+                 lives_ok                  
+-------------------------------------------
+ ok 14 - historical session enters closing
+(1 row)
+
+                          lives_ok                          
+------------------------------------------------------------
+ ok 15 - historical session is closed through the lifecycle
+(1 row)
+
+            lives_ok             
+---------------------------------
+ ok 16 - owner opens the session
+(1 row)
+
+         lives_ok          
+---------------------------
+ ok 17 - session is active
+(1 row)
+
+                             lives_ok                             
+------------------------------------------------------------------
+ ok 18 - nine physical products created through the catalogue RPC
+(1 row)
+
+         lives_ok         
+--------------------------
+ ok 19 - supplier created
+(1 row)
+
+                       is                       
+------------------------------------------------
+ ok 20 - pre-activation opening of products 1-8
+(1 row)
+
+                  is                   
+---------------------------------------
+ ok 21 - pre-activation sale of 1 x P1
+(1 row)
+
+                       is                       
+------------------------------------------------
+ ok 22 - pre-activation sale drives P4 negative
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+                      is                      
+----------------------------------------------
+ ok 23 - pre-activation Worker sale of 1 x P5
+(1 row)
+
+RESET
+                                is                                
+------------------------------------------------------------------
+ ok 24 - an unactivated shop gets no cost entries from any writer
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                           is                                           
+----------------------------------------------------------------------------------------
+ ok 25 - Owner records the operational checkpoint through the claimed operation wrapper
+(1 row)
+
+                                   is                                    
+-------------------------------------------------------------------------
+ ok 26 - Owner appends a refreshed checkpoint in the same active session
+(1 row)
+
+RESET
+                                             is                                             
+--------------------------------------------------------------------------------------------
+ ok 27 - same-session checkpoint refresh keeps both immutable operation-linked attestations
+(1 row)
+
+                              ok                               
+---------------------------------------------------------------
+ ok 28 - activation is refused until a release approval exists
+(1 row)
+
+                        throws_ok                         
+----------------------------------------------------------
+ ok 29 - activation without release approval raises CA001
+(1 row)
+
+INSERT 0 1
+INSERT 0 1
+                                throws_ok                                
+-------------------------------------------------------------------------
+ ok 30 - expired shop-specific release authority cannot activate costing
+(1 row)
+
+                    is                     
+-------------------------------------------
+ ok 31 - expired authority is not consumed
+(1 row)
+
+INSERT 0 1
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                   is                                    
+-------------------------------------------------------------------------
+ ok 32 - future-dated direct release fixture cannot authorize activation
+(1 row)
+
+RESET
+                                    is                                    
+--------------------------------------------------------------------------
+ ok 33 - future-dated approval remains unused after authoritative refusal
+(1 row)
+
+                          throws_ok                          
+-------------------------------------------------------------
+ ok 34 - issuer rejects caller supplied future issuance time
+(1 row)
+
+                         throws_ok                         
+-----------------------------------------------------------
+ ok 35 - issuer rejects materially backdated issuance time
+(1 row)
+
+ issue_inventory_costing_shop_authorization 
+--------------------------------------------
+ 5262abab-7e71-4f85-9bf3-bc5989089f26
+(1 row)
+
+CREATE TABLE
+INSERT 0 8
+                        ok                        
+--------------------------------------------------
+ ok 36 - negative historical stock is unsupported
+(1 row)
+
+                       ok                       
+------------------------------------------------
+ ok 37 - undeclared historical stock is refused
+(1 row)
+
+                      ok                      
+----------------------------------------------
+ ok 38 - a stale declared quantity is refused
+(1 row)
+
+                     ok                     
+--------------------------------------------
+ ok 39 - a duplicate declaration is refused
+(1 row)
+
+                              ok                              
+--------------------------------------------------------------
+ ok 40 - a declaration for a product without stock is refused
+(1 row)
+
+                                        is                                        
+----------------------------------------------------------------------------------
+ ok 41 - malformed declarations (missing fields, known without value) are refused
+(1 row)
+
+                    ok                     
+-------------------------------------------
+ ok 42 - no spurious installation findings
+(1 row)
+
+                         ok                         
+----------------------------------------------------
+ ok 43 - an unsupported contract version is refused
+(1 row)
+
+CREATE FUNCTION
+                            ok                             
+-----------------------------------------------------------
+ ok 44 - an unregistered movement writer blocks activation
+(1 row)
+
+DROP FUNCTION
+                                   throws_ok                                    
+--------------------------------------------------------------------------------
+ ok 45 - activation requires an Owner operation (a Worker operation is refused)
+(1 row)
+
+                                             throws_ok                                              
+----------------------------------------------------------------------------------------------------
+ ok 46 - an Owner operation of another type (inventory.opening_balance) cannot authorise activation
+(1 row)
+
+                                      throws_ok                                      
+-------------------------------------------------------------------------------------
+ ok 47 - a Worker's inventory.costing.activate operation cannot authorise activation
+(1 row)
+
+                                  throws_ok                                   
+------------------------------------------------------------------------------
+ ok 48 - activation arguments must equal the Owner-attested operation payload
+(1 row)
+
+                                throws_ok                                 
+--------------------------------------------------------------------------
+ ok 49 - an activation operation of one shop cannot activate another shop
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+                                      is                                      
+------------------------------------------------------------------------------
+ ok 50 - public activation wrapper commits a terminal stock preflight refusal
+(1 row)
+
+                                    is                                     
+---------------------------------------------------------------------------
+ ok 51 - activation result uses the structured negative-stock refusal code
+(1 row)
+
+                                   ok                                   
+------------------------------------------------------------------------
+ ok 52 - activation refusal returns the affected product reference only
+(1 row)
+
+                                          is                                          
+--------------------------------------------------------------------------------------
+ ok 53 - the activation refusal replays idempotently with the same operation identity
+(1 row)
+
+                           is                            
+---------------------------------------------------------
+ ok 54 - preflight refusal creates no partial activation
+(1 row)
+
+RESET
+SET
+ act 
+-----
+ 
+(1 row)
+
+                               is                                
+-----------------------------------------------------------------
+ ok 55 - pre-activation emergency receipt brings P4 back to zero
+(1 row)
+
+                      throws_ok                      
+-----------------------------------------------------
+ ok 56 - authenticated cannot execute the activation
+(1 row)
+
+                     throws_ok                      
+----------------------------------------------------
+ ok 57 - authenticated cannot execute the preflight
+(1 row)
+
+                   throws_ok                    
+------------------------------------------------
+ ok 58 - authenticated cannot approve a release
+(1 row)
+
+RESET
+                                         is                                         
+------------------------------------------------------------------------------------
+ ok 59 - Owner records the current P1 cost declaration through the operation kernel
+(1 row)
+
+                                is                                
+------------------------------------------------------------------
+ ok 60 - Owner records P2 as unknown through the operation kernel
+(1 row)
+
+                                         is                                         
+------------------------------------------------------------------------------------
+ ok 61 - Owner records the current P3 cost declaration through the operation kernel
+(1 row)
+
+                                         is                                         
+------------------------------------------------------------------------------------
+ ok 62 - Owner records the current P5 cost declaration through the operation kernel
+(1 row)
+
+                                   is                                    
+-------------------------------------------------------------------------
+ ok 63 - a stale expected revision is rejected by optimistic concurrency
+(1 row)
+
+                     throws_ok                     
+---------------------------------------------------
+ ok 64 - draft declaration revisions are immutable
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                                    is                                                    
+----------------------------------------------------------------------------------------------------------
+ ok 65 - authenticated public activation wrapper succeeds with approved release and complete declarations
+(1 row)
+
+RESET
+                                 is                                  
+---------------------------------------------------------------------
+ ok 66 - activation carries Owner, operation and contract provenance
+(1 row)
+
+                                                        is                                                         
+-------------------------------------------------------------------------------------------------------------------
+ ok 67 - activation provenance records the dedicated operation, session, Owner and the release approval's contract
+(1 row)
+
+                                       ok                                        
+---------------------------------------------------------------------------------
+ ok 68 - activation provenance is bound to the release approval by a foreign key
+(1 row)
+
+                                       is                                        
+---------------------------------------------------------------------------------
+ ok 69 - the activation operation is accepted with a reference to its activation
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                               is                                               
+------------------------------------------------------------------------------------------------
+ ok 70 - a second authenticated activation attempt gets a structured one-time-authority refusal
+(1 row)
+
+                                   is                                    
+-------------------------------------------------------------------------
+ ok 71 - Owner status retains the exact latest activation refusal reason
+(1 row)
+
+RESET
+                                         is                                          
+-------------------------------------------------------------------------------------
+ ok 72 - the refused activation attempt is preserved in immutable operation evidence
+(1 row)
+
+                                  is                                   
+-----------------------------------------------------------------------
+ ok 73 - the authorization is consumed once despite the second attempt
+(1 row)
+
+                           throws_ok                            
+----------------------------------------------------------------
+ ok 74 - a consumed activation operation cannot authorise again
+(1 row)
+
+                                is                                
+------------------------------------------------------------------
+ ok 75 - opening declaration records historical stock as declared
+(1 row)
+
+                   ok                   
+----------------------------------------
+ ok 76 - a second activation is refused
+(1 row)
+
+                       is                        
+-------------------------------------------------
+ ok 77 - P1 position starts from the declaration
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+            is             
+---------------------------
+ ok 78 - purchase recorded
+(1 row)
+
+                        is                         
+---------------------------------------------------
+ ok 79 - first receipt (P1 complete, P7 one third)
+(1 row)
+
+                      is                      
+----------------------------------------------
+ ok 80 - second receipt completes the P7 line
+(1 row)
+
+RESET
+                              is                              
+--------------------------------------------------------------
+ ok 81 - receipt carries the purchase line cost (R190 for 20)
+(1 row)
+
+                            is                            
+----------------------------------------------------------
+ ok 82 - P1 WAC pool after the receipt: 29 units for R280
+(1 row)
+
+                             is                             
+------------------------------------------------------------
+ ok 83 - a third of R10 posts the nearest micro-minor value
+(1 row)
+
+                              is                               
+---------------------------------------------------------------
+ ok 84 - completing the line takes exactly the remaining value
+(1 row)
+
+                                 is                                  
+---------------------------------------------------------------------
+ ok 85 - partial receipts of one line conserve the line cost exactly
+(1 row)
+
+                                                    is                                                     
+-----------------------------------------------------------------------------------------------------------
+ ok 86 - the rounding residual (exactly 1/3 micro-minor) is kept as a diagnostic row, outside the position
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+           is            
+-------------------------
+ ok 87 - sale of 12 x P1
+(1 row)
+
+                        is                         
+---------------------------------------------------
+ ok 88 - sale of 2 x P2 from a wholly unknown pool
+(1 row)
+
+                             is                              
+-------------------------------------------------------------
+ ok 89 - emergency receipt of 5 x P3 without a recorded cost
+(1 row)
+
+                    is                    
+------------------------------------------
+ ok 90 - sale of 3 x P3 from a mixed pool
+(1 row)
+
+RESET
+                      is                      
+----------------------------------------------
+ ok 91 - sale COGS is the HALF_EVEN WAC share
+(1 row)
+
+                                          is                                          
+--------------------------------------------------------------------------------------
+ ok 92 - sale snapshot freezes cost, quantity, price, movement, operation and session
+(1 row)
+
+                      is                       
+-----------------------------------------------
+ ok 93 - unknown-pool COGS is null, never zero
+(1 row)
+
+                    is                     
+-------------------------------------------
+ ok 94 - unknown snapshot carries no value
+(1 row)
+
+                                   is                                   
+------------------------------------------------------------------------
+ ok 95 - a receipt without a recorded line cost enters the unknown pool
+(1 row)
+
+                               is                               
+----------------------------------------------------------------
+ ok 96 - a mixed pool depletes pro rata and is labelled PARTIAL
+(1 row)
+
+                     is                      
+---------------------------------------------
+ ok 97 - PARTIAL snapshot keeps both buckets
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                        is                                         
+-----------------------------------------------------------------------------------
+ ok 98 - a sale beyond authoritative stock returns a terminal structured rejection
+(1 row)
+
+RESET
+                                     is                                     
+----------------------------------------------------------------------------
+ ok 99 - the rejected sale remains visible in the operation attempt history
+(1 row)
+
+                                  is                                  
+----------------------------------------------------------------------
+ ok 100 - the terminal rejection leaves no sale, movement or cost row
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                               is                               
+----------------------------------------------------------------
+ ok 101 - replaying the sale envelope returns the stored result
+(1 row)
+
+RESET
+                is                
+----------------------------------
+ ok 102 - replay adds no movement
+(1 row)
+
+                            is                             
+-----------------------------------------------------------
+ ok 103 - re-posting a movement returns its original entry
+(1 row)
+
+                        is                         
+---------------------------------------------------
+ ok 104 - still exactly one entry and one snapshot
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+              is              
+------------------------------
+ ok 105 - write-off of 2 x P1
+(1 row)
+
+                   is                   
+----------------------------------------
+ ok 106 - post-activation opening of P9
+(1 row)
+
+                                    is                                    
+--------------------------------------------------------------------------
+ ok 107 - ordinary Owner purchase accepts an explicitly unknown line cost
+(1 row)
+
+                              is                              
+--------------------------------------------------------------
+ ok 108 - ordinary purchase with unknown cost can be received
+(1 row)
+
+                                is                                
+------------------------------------------------------------------
+ ok 109 - ordinary purchases cannot submit a known-zero line cost
+(1 row)
+
+RESET
+                     is                     
+--------------------------------------------
+ ok 110 - write-off is costed from the pool
+(1 row)
+
+                              is                               
+---------------------------------------------------------------
+ ok 111 - write-off loss stays classified apart from sale COGS
+(1 row)
+
+                                 is                                 
+--------------------------------------------------------------------
+ ok 112 - an opening without an authoritative cost input is unknown
+(1 row)
+
+                                     is                                     
+----------------------------------------------------------------------------
+ ok 113 - a received unknown-cost purchase remains unknown in stock costing
+(1 row)
+
+                                        is                                        
+----------------------------------------------------------------------------------
+ ok 114 - unknown purchase cost remains absent from the historical cost reference
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                     is                     
+--------------------------------------------
+ ok 115 - refund of 5 of 12 x P1 (sellable)
+(1 row)
+
+                   is                    
+-----------------------------------------
+ ok 116 - refund of the remaining 7 x P1
+(1 row)
+
+                      is                       
+-----------------------------------------------
+ ok 117 - refund of the pre-activation P1 sale
+(1 row)
+
+                     is                     
+--------------------------------------------
+ ok 118 - refund of 1 x P3 returned damaged
+(1 row)
+
+RESET
+                                                        is                                                         
+-------------------------------------------------------------------------------------------------------------------
+ ok 119 - restorations take cumulative shares of the original snapshot (not the current WAC) and sum to it exactly
+(1 row)
+
+                                              is                                              
+----------------------------------------------------------------------------------------------
+ ok 120 - a sale made before activation has no frozen cost: its return is restored as unknown
+(1 row)
+
+                   is                    
+-----------------------------------------
+ ok 121 - a damaged return adds no stock
+(1 row)
+
+                           is                            
+---------------------------------------------------------
+ ok 122 - a damaged return recognises no inventory value
+(1 row)
+
+                                   is                                   
+------------------------------------------------------------------------
+ ok 123 - every sellable restoration carries an amendment cost snapshot
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                          is                          
+------------------------------------------------------
+ ok 124 - sale of 3 x P3 (mixed pool) to be corrected
+(1 row)
+
+                       is                       
+------------------------------------------------
+ ok 125 - correction: 1 x P3 replaced by 1 x P5
+(1 row)
+
+RESET
+                                        is                                        
+----------------------------------------------------------------------------------
+ ok 126 - correction restoration takes its share of the PARTIAL original snapshot
+(1 row)
+
+                               is                                
+-----------------------------------------------------------------
+ ok 127 - the replacement line gets its own frozen cost snapshot
+(1 row)
+
+                          is                           
+-------------------------------------------------------
+ ok 128 - the original sale snapshot is never replaced
+(1 row)
+
+SELECT 1
+GRANT
+SET
+ act 
+-----
+ 
+(1 row)
+
+                         is                          
+-----------------------------------------------------
+ ok 129 - second correction reverses the replacement
+(1 row)
+
+RESET
+                                   is                                    
+-------------------------------------------------------------------------
+ ok 130 - reversing a replacement restores the replacement snapshot cost
+(1 row)
+
+CREATE FUNCTION
+CREATE FUNCTION
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                is                                
+------------------------------------------------------------------
+ ok 131 - convert 3 x P7 (R10 known, 1 declared lost) into 6 x P6
+(1 row)
+
+                                      throws_ok                                       
+--------------------------------------------------------------------------------------
+ ok 132 - known cost is never split between several outputs without an approved basis
+(1 row)
+
+                              throws_ok                              
+---------------------------------------------------------------------
+ ok 133 - inputs of mixed coverage need an approved allocation basis
+(1 row)
+
+                          is                          
+------------------------------------------------------
+ ok 134 - unknown-cost input may feed several outputs
+(1 row)
+
+RESET
+                                         is                                          
+-------------------------------------------------------------------------------------
+ ok 135 - declared loss is an explicit loss record worth its share of the input cost
+(1 row)
+
+                               is                               
+----------------------------------------------------------------
+ ok 136 - the single output receives exactly the net input cost
+(1 row)
+
+                                 is                                  
+---------------------------------------------------------------------
+ ok 137 - conversion conserves value: input = output + explicit loss
+(1 row)
+
+                                  is                                  
+----------------------------------------------------------------------
+ ok 138 - unknown input cost propagates as unknown, creating no value
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                   lives_ok                   
+----------------------------------------------
+ ok 139 - fractional even-tie product created
+(1 row)
+
+                  lives_ok                   
+---------------------------------------------
+ ok 140 - fractional odd-tie product created
+(1 row)
+
+               lives_ok                
+---------------------------------------
+ ok 141 - not-for-sale product created
+(1 row)
+
+RESET
+SET
+SET
+                              lives_ok                               
+---------------------------------------------------------------------
+ ok 142 - fixed-price product created for missing-current-price case
+(1 row)
+
+RESET
+SET
+SELECT 13
+SELECT 1
+GRANT
+SET
+ act 
+-----
+ 
+(1 row)
+
+                   lives_ok                    
+-----------------------------------------------
+ ok 143 - Owner starts the blind closing count
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+                                 is                                  
+---------------------------------------------------------------------
+ ok 144 - Worker submits the blind count (P1 one short, P8 two over)
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+                       is                       
+------------------------------------------------
+ ok 145 - Owner approves both count adjustments
+(1 row)
+
+            lives_ok            
+--------------------------------
+ ok 146 - Owner resumes trading
+(1 row)
+
+RESET
+                                         is                                         
+------------------------------------------------------------------------------------
+ ok 147 - a count decrease is issued from the authoritative pre-adjustment position
+(1 row)
+
+                                is                                
+------------------------------------------------------------------
+ ok 148 - a count increase without an authorised basis is unknown
+(1 row)
+
+                                is                                 
+-------------------------------------------------------------------
+ ok 149 - count variances stay count adjustments, never sales COGS
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                         is                                          
+-------------------------------------------------------------------------------------
+ ok 150 - fractional and excluded stock posted through the production opening writer
+(1 row)
+
+RESET
+SET
+UPDATE 1
+SET
+SET
+ act 
+-----
+ 
+(1 row)
+
+                              is                               
+---------------------------------------------------------------
+ ok 151 - a receipt up to the 17-digit value bound is accepted
+(1 row)
+
+                                 throws_ok                                  
+----------------------------------------------------------------------------
+ ok 152 - a receipt that would push the position past the bound is rejected
+(1 row)
+
+RESET
+                                          is                                           
+---------------------------------------------------------------------------------------
+ ok 153 - the shop inventory value is labelled PARTIAL while unknown quantities remain
+(1 row)
+
+                                                     lives_ok                                                     
+------------------------------------------------------------------------------------------------------------------
+ ok 154 - commit-time completeness holds for every movement of the transaction (including pre-activation history)
+(1 row)
+
+                        is                        
+--------------------------------------------------
+ ok 155 - no post-activation movement is uncosted
+(1 row)
+
+                           ok                            
+---------------------------------------------------------
+ ok 156 - every cost position equals authoritative stock
+(1 row)
+
+                   is                    
+-----------------------------------------
+ ok 157 - at most one entry per movement
+(1 row)
+
+                                             is                                             
+--------------------------------------------------------------------------------------------
+ ok 158 - set-based reporting positions reconcile every product against authoritative stock
+(1 row)
+
+                                      ok                                      
+------------------------------------------------------------------------------
+ ok 159 - reporting helper conserves exact milli-unit stock for every product
+(1 row)
+
+SAVEPOINT
+SET
+ act 
+-----
+ 
+(1 row)
+
+                is                
+----------------------------------
+ ok 160 - sale inside a savepoint
+(1 row)
+
+RESET
+                        is                         
+---------------------------------------------------
+ ok 161 - entry and snapshot exist before rollback
+(1 row)
+
+ROLLBACK
+                               is                                
+-----------------------------------------------------------------
+ ok 162 - rollback removes movement, entry and snapshot together
+(1 row)
+
+SET CONSTRAINTS
+SET CONSTRAINTS
+SAVEPOINT
+ALTER TABLE
+                                    ok                                     
+---------------------------------------------------------------------------
+ ok 163 - a disabled capture trigger blocks activation of any further shop
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                     throws_ok                                     
+-----------------------------------------------------------------------------------
+ ok 164 - an uncosted movement of an activated shop fails the per-row verification
+(1 row)
+
+RESET
+ALTER TABLE
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                is                                
+------------------------------------------------------------------
+ ok 165 - a sale escapes capture while both triggers are disabled
+(1 row)
+
+RESET
+SET CONSTRAINTS
+SET CONSTRAINTS
+ALTER TABLE
+ALTER TABLE
+SET
+ act 
+-----
+ 
+(1 row)
+
+                       is                        
+-------------------------------------------------
+ ok 166 - the next sale of the product is costed
+(1 row)
+
+RESET
+                                          throws_ok                                           
+----------------------------------------------------------------------------------------------
+ ok 167 - the commit-time invariant rejects a position that diverges from authoritative stock
+(1 row)
+
+ROLLBACK
+SET CONSTRAINTS
+SET
+ act 
+-----
+ 
+(1 row)
+
+                        ok                         
+---------------------------------------------------
+ ok 168 - Owner reads every own-shop cost relation
+(1 row)
+
+                  throws_ok                  
+---------------------------------------------
+ ok 169 - release approvals are not readable
+(1 row)
+
+                  throws_ok                   
+----------------------------------------------
+ ok 170 - the writer registry is not readable
+(1 row)
+
+                         throws_ok                          
+------------------------------------------------------------
+ ok 171 - authenticated cannot execute the posting function
+(1 row)
+
+                       throws_ok                       
+-------------------------------------------------------
+ ok 172 - authenticated cannot read positions directly
+(1 row)
+
+                     throws_ok                     
+---------------------------------------------------
+ ok 173 - authenticated cannot delete cost entries
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+                is                 
+-----------------------------------
+ ok 174 - Worker reads no cost row
+(1 row)
+
+                            ok                             
+-----------------------------------------------------------
+ ok 175 - a Worker sale result carries no cost information
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+                       is                        
+-------------------------------------------------
+ ok 176 - another shop's Owner reads no cost row
+(1 row)
+
+RESET
+SET
+                throws_ok                 
+------------------------------------------
+ ok 177 - anon cannot read cost snapshots
+(1 row)
+
+RESET
+SET
+                       throws_ok                       
+-------------------------------------------------------
+ ok 178 - service_role cannot read amendment snapshots
+(1 row)
+
+                      throws_ok                      
+-----------------------------------------------------
+ ok 179 - service_role cannot execute the activation
+(1 row)
+
+RESET
+                 throws_ok                  
+--------------------------------------------
+ ok 180 - amendment snapshots are immutable
+(1 row)
+
+                throws_ok                
+-----------------------------------------
+ ok 181 - snapshot sources are immutable
+(1 row)
+
+                  throws_ok                  
+---------------------------------------------
+ ok 182 - opening declarations are immutable
+(1 row)
+
+                  throws_ok                  
+---------------------------------------------
+ ok 183 - activation provenance is immutable
+(1 row)
+
+               throws_ok                
+----------------------------------------
+ ok 184 - residuals cannot be truncated
+(1 row)
+
+                                                              ok                                                               
+-------------------------------------------------------------------------------------------------------------------------------
+ ok 185 - public profitability reader is stable, pinned, Owner-authenticated and has no PUBLIC, anon or service-role execution
+(1 row)
+
+                                         ok                                          
+-------------------------------------------------------------------------------------
+ ok 186 - private period facts helper is stable, pinned and unavailable to API roles
+(1 row)
+
+                              ok                              
+--------------------------------------------------------------
+ ok 187 - canonical Owner authorization precedes report facts
+(1 row)
+
+                                    ok                                    
+--------------------------------------------------------------------------
+ ok 188 - approved Sprint 13.5 sales reader supplies the reconciled total
+(1 row)
+
+                             ok                             
+------------------------------------------------------------
+ ok 189 - revenue facts are split by canonical product kind
+(1 row)
+
+                                        ok                                        
+----------------------------------------------------------------------------------
+ ok 190 - COGS provenance joins movement cost entries through inventory movements
+(1 row)
+
+                        ok                        
+--------------------------------------------------
+ ok 191 - sale snapshots are not summed into COGS
+(1 row)
+
+                        ok                        
+--------------------------------------------------
+ ok 192 - cost adjustments are excluded from COGS
+(1 row)
+
+                                           ok                                            
+-----------------------------------------------------------------------------------------
+ ok 193 - write-offs, negative adjustments and conversion losses are separated from COGS
+(1 row)
+
+                                   ok                                    
+-------------------------------------------------------------------------
+ ok 194 - pre-activation movements cannot be assigned a later cost entry
+(1 row)
+
+                                   ok                                   
+------------------------------------------------------------------------
+ ok 195 - sale correction and refund movement categories are considered
+(1 row)
+
+                                        ok                                         
+-----------------------------------------------------------------------------------
+ ok 196 - unposted refund restoration is described without a hypothetical reversal
+(1 row)
+
+                                       ok                                        
+---------------------------------------------------------------------------------
+ ok 197 - unknown original acquisition cost remains a refund coverage limitation
+(1 row)
+
+                                        ok                                        
+----------------------------------------------------------------------------------
+ ok 198 - UNKNOWN and PARTIAL cost states cannot be counted as covered known cost
+(1 row)
+
+                               ok                                
+-----------------------------------------------------------------
+ ok 199 - reporting boundary uses the canonical HALF_EVEN helper
+(1 row)
+
+                      is                       
+-----------------------------------------------
+ ok 200 - HALF_EVEN rounds a 2.5 tie to even 2
+(1 row)
+
+                      is                       
+-----------------------------------------------
+ ok 201 - HALF_EVEN rounds a 3.5 tie to even 4
+(1 row)
+
+                                   is                                   
+------------------------------------------------------------------------
+ ok 202 - rounded value and exact residual reconstruct the exact amount
+(1 row)
+
+                                    ok                                    
+--------------------------------------------------------------------------
+ ok 203 - R-P1 through R-P7 outcomes are included in the versioned report
+(1 row)
+
+                                                  ok                                                  
+------------------------------------------------------------------------------------------------------
+ ok 204 - COGS reconciles signed movement categories and checks refund completion session attribution
+(1 row)
+
+                                                   ok                                                    
+---------------------------------------------------------------------------------------------------------
+ ok 205 - incomplete coverage withholds profit while zero and negative sales have separate margin states
+(1 row)
+
+                                 ok                                 
+--------------------------------------------------------------------
+ ok 206 - margin is only calculated for positive physical net sales
+(1 row)
+
+                                    ok                                     
+---------------------------------------------------------------------------
+ ok 207 - reconciliation integrity failures suppress physical gross profit
+(1 row)
+
+                            ok                            
+----------------------------------------------------------
+ ok 208 - set-based query has a bounded statement timeout
+(1 row)
+
+                                            ok                                            
+------------------------------------------------------------------------------------------
+ ok 209 - profitability introduces no persistent report cache or materialized facts table
+(1 row)
+
+                           ok                           
+--------------------------------------------------------
+ ok 210 - profitability facts reader performs no writes
+(1 row)
+
+                                        ok                                         
+-----------------------------------------------------------------------------------
+ ok 211 - response labels physical profit and exposes explicit availability states
+(1 row)
+
+                                         ok                                          
+-------------------------------------------------------------------------------------
+ ok 212 - cost-entry RLS is restricted to active Owner membership, excluding Workers
+(1 row)
+
+                            ok                            
+----------------------------------------------------------
+ ok 213 - Owner report access grants no cost-entry writes
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+ non_integer_entry_denominators | smallest_value_denominator | largest_value_denominator |       exact_net_subminor       
+--------------------------------+----------------------------+---------------------------+--------------------------------
+                             18 |                    1000000 |                   1000000 | -100000012373.1149420000000000
+(1 row)
+
+ERROR:  cost rounding domain violation
+CONTEXT:  PL/pgSQL function private.cost_round_half_even(numeric,numeric) line 6 at RAISE
+PL/pgSQL function private.profitability_period_facts(uuid,text,date) line 196 at assignment
+PL/pgSQL function public.owner_report_profitability_v1(uuid,text,date) line 4 at RETURN

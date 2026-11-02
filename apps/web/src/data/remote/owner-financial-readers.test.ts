@@ -116,4 +116,102 @@ describe('Owner financial reader RPC adapters', () => {
       p_anchor_date: '2026-11-01',
     });
   });
+
+  it('accepts an off-session expense row with a null session and explicit provenance', async () => {
+    const rpc = vi.fn().mockResolvedValue({
+      data: {
+        contractVersion: 2,
+        asOf: '2026-11-01T10:00:00Z',
+        status: 'AVAILABLE',
+        filters: {
+          fromDate: '2026-11-01',
+          toDateExclusive: '2026-11-02',
+          category: null,
+          paymentSource: 'non_till',
+        },
+        definition: 'Recorded immutable expenses only; no corrections or reversals are inferred.',
+        items: [
+          {
+            expenseId: '00000000-0000-4000-8000-000000000001',
+            sessionId: null,
+            provenance: 'OFF_SESSION_OWNER',
+            businessDate: '2026-11-01',
+            recordedAt: '2026-11-01T10:00:00Z',
+            category: 'utilities',
+            categoryLabel: 'Utilities',
+            isOperatingExpense: true,
+            paymentSource: 'non_till',
+            amountCents: '1250',
+            description: 'Electricity',
+            actorRole: 'owner',
+          },
+        ],
+        hasMore: false,
+        nextCursor: null,
+      },
+      error: null,
+    });
+    const result = await ownerDashboardReads.expenseRegisterV2({ rpc } as never, 'shop-id', {
+      fromDate: '2026-11-01',
+      toDateExclusive: '2026-11-02',
+      category: null,
+      paymentSource: 'non_till',
+      limit: 50,
+      cursor: null,
+    });
+    expect(result.items[0]).toMatchObject({
+      sessionId: null,
+      provenance: 'OFF_SESSION_OWNER',
+      amountCents: '1250',
+    });
+    expect(rpc).toHaveBeenCalledWith('owner_expense_register_v2', expect.any(Object));
+  });
+
+  it('uses the version 3 cash report and distinguishes no activity from no sessions', async () => {
+    const response = {
+      definitionVersion: 2,
+      report: 'cash',
+      period: {
+        kind: 'DAY',
+        from: '2026-11-01',
+        toExclusive: '2026-11-02',
+        status: 'NO_SESSIONS_IN_PERIOD',
+        sessionCount: 0,
+        sessions: [],
+      },
+      asOf: '2026-11-01T10:00:00Z',
+      assumptions: ['Session opening dates define periods.'],
+      status: 'NO_SESSIONS_IN_PERIOD',
+      quality: 'UNKNOWN',
+      metrics: null,
+      reconciliation: null,
+      qualityDisclosure: {
+        missingCountSessions: 0,
+        exceptionCloses: 0,
+        unreviewedVariances: 0,
+        pendingCashAffectingOperations: 0,
+        needsAttentionOperations: 0,
+        possibleUnsyncedActivity: false,
+      },
+      financialActivity: {
+        status: 'NO_FINANCIAL_ACTIVITY',
+        offSessionOperatingExpenseCents: '0',
+        offSessionExpenseCount: 0,
+        totalOperatingExpenseCents: '0',
+      },
+    };
+    const rpc = vi.fn().mockResolvedValue({ data: response, error: null });
+    const result = await ownerDashboardReads.cashReportV3(
+      { rpc } as never,
+      'shop-id',
+      'DAY',
+      '2026-11-01',
+    );
+    expect(result.financialActivity.status).toBe('NO_FINANCIAL_ACTIVITY');
+    expect(rpc).toHaveBeenCalledWith('owner_report_cash_v3', {
+      p_shop_id: 'shop-id',
+      p_period: 'DAY',
+      p_anchor_date: '2026-11-01',
+    });
+  });
 });

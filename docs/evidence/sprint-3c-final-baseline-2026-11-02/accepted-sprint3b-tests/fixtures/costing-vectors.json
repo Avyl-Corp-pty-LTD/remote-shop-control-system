@@ -1,0 +1,347 @@
+{
+  "$comment": "E1-E8 reconcile to the original Sprint 0 numerical examples supplied in the assignment. Candidate algorithms remain explicitly conditional where policies are unresolved. L1-L3 are separate local examples.",
+  "contractVersion": "luna.wac.v1",
+  "vectors": [
+    {
+      "id": "E1",
+      "name": "basic weighted-average cost",
+      "status": "candidate-executable",
+      "steps": [
+        { "action": "known", "quantity": "10", "valueMinor": "8000" },
+        { "action": "known", "quantity": "20", "valueMinor": "19000" },
+        { "action": "reduce", "quantity": "12" },
+        { "action": "known", "quantity": "10", "valueMinor": "10400" }
+      ],
+      "expected": {
+        "costedQuantity": "28/1",
+        "uncostedQuantity": "0/1",
+        "valueMinor": "26600/1",
+        "averageMinorPerUnit": "950/1",
+        "coverage": "COMPLETE",
+        "reducedValueMinor": "10800/1"
+      },
+      "expectedOutcome": {
+        "saleRevenueMinor": "14400",
+        "cogsMinor": "10800",
+        "grossProfitMinor": "3600",
+        "postSaleQuantity": "18",
+        "postSaleValueMinor": "16200"
+      }
+    },
+    {
+      "id": "E2",
+      "name": "unknown opening followed by known receipt and proportional reduction",
+      "status": "candidate-executable-proportional-allocation",
+      "steps": [
+        { "action": "unknown", "quantity": "10" },
+        { "action": "known", "quantity": "30", "valueMinor": "27000" },
+        { "action": "reduce", "quantity": "8" }
+      ],
+      "expected": {
+        "costedQuantity": "24/1",
+        "uncostedQuantity": "8/1",
+        "valueMinor": "21600/1",
+        "reducedCostedQuantity": "6/1",
+        "reducedUncostedQuantity": "2/1",
+        "reducedValueMinor": "5400/1",
+        "coverage": "PARTIAL"
+      },
+      "expectedOutcome": { "periodWideGrossProfit": null, "reason": "partial-cost-coverage" }
+    },
+    {
+      "id": "E3",
+      "name": "known-cost damaged stock write-off",
+      "status": "candidate-executable",
+      "steps": [
+        { "action": "known", "quantity": "2", "valueMinor": "1900" },
+        { "action": "reduce", "quantity": "2" }
+      ],
+      "expected": {
+        "costedQuantity": "0/1",
+        "uncostedQuantity": "0/1",
+        "valueMinor": "0/1",
+        "coverage": "NO_STOCK",
+        "reducedValueMinor": "1900/1"
+      },
+      "expectedOutcome": {
+        "inventoryLossMinor": "1900",
+        "cogsMinor": "0",
+        "classification": "inventory-loss-not-cogs"
+      }
+    },
+    {
+      "id": "E4",
+      "name": "refund and original-cost restoration",
+      "status": "candidate-conditional",
+      "sourceExample": {
+        "originalSaleCostMinor": "900",
+        "currentAverageMinorPerUnit": "950",
+        "restoredQuantity": "1",
+        "restoredValueMinor": "900"
+      },
+      "policyBoundary": "unresolved-refund-disposition",
+      "reason": "For a physically returned, sellable unit, candidate restoration uses its immutable original sale cost (R9), not current WAC (R9.50). Refund alone does not establish that goods were returned or accepted back into stock."
+    },
+    {
+      "id": "E5",
+      "name": "repacking and conversion",
+      "status": "unresolved-policy-example",
+      "sourceExample": {
+        "inputQuantityLitres": "20",
+        "inputAverageMinorPerLitre": "1800",
+        "inputValueMinor": "36000",
+        "outputBottleCount": "38",
+        "outputLitresPerBottle": "0.5",
+        "candidateOutputValueAllMinor": "36000",
+        "candidateOutputValueMinor": "34200",
+        "candidateLossMinor": "1800"
+      },
+      "policyBoundary": "unresolved-conversion-allocation",
+      "reason": "Both candidate allocations conserve R360: all value to outputs, or R342 to outputs plus R18 separately recognised loss. Allocation and normal yield loss remain unresolved; selling-price proportions are not assumed."
+    },
+    {
+      "id": "E6",
+      "name": "discounted sale hypothetical",
+      "status": "future-policy-boundary",
+      "sourceExample": {
+        "cataloguePriceMinor": "1200",
+        "salePriceMinor": "1000",
+        "costMinor": "950",
+        "hypotheticalGrossProfitMinor": "50"
+      },
+      "policyBoundary": "future-policy-only",
+      "reason": "Discount support and revenue attribution are outside Batch 1."
+    },
+    {
+      "id": "E7",
+      "name": "negative inventory",
+      "status": "unresolved-policy-example",
+      "sourceExample": {
+        "initialQuantity": "2",
+        "initialValueMinor": "1900",
+        "saleQuantity": "5",
+        "candidateShortfallQuantity": "3",
+        "candidateShortfallValueMinor": "2850",
+        "laterReceiptQuantity": "10",
+        "laterReceiptValueMinor": "10000",
+        "candidateVarianceMinor": "150"
+      },
+      "policyBoundary": "unresolved-negative-stock",
+      "reason": "Estimated shortfall cost and later receipt-period variance are not approved. No negative cost position can be posted."
+    },
+    {
+      "id": "E8",
+      "name": "digital service costing",
+      "status": "future-policy-boundary",
+      "sourceExample": {
+        "saleValueMinor": "5000",
+        "commissionPercent": "5",
+        "hypotheticalCostMinor": "4750",
+        "hypotheticalGrossProfitMinor": "250"
+      },
+      "policyBoundary": "future-policy-only",
+      "reason": "Digital services have no cost policy in Batch 1."
+    },
+    {
+      "id": "L1",
+      "name": "local basic weighted-average example; not reconciled to source E1",
+      "status": "candidate-executable-local-example",
+      "steps": [
+        { "action": "known", "quantity": "10", "valueMinor": "10000" },
+        { "action": "known", "quantity": "10", "valueMinor": "20000" }
+      ],
+      "expected": {
+        "costedQuantity": "20/1",
+        "uncostedQuantity": "0/1",
+        "valueMinor": "30000/1",
+        "averageMinorPerUnit": "1500/1",
+        "coverage": "COMPLETE"
+      }
+    },
+    {
+      "id": "L2",
+      "name": "local unknown opening and proportional reduction example; not reconciled to source E2",
+      "status": "candidate-executable-local-example",
+      "steps": [
+        { "action": "unknown", "quantity": "10" },
+        { "action": "known", "quantity": "5", "valueMinor": "6000" },
+        { "action": "reduce", "quantity": "3" }
+      ],
+      "expected": {
+        "costedQuantity": "4/1",
+        "uncostedQuantity": "8/1",
+        "valueMinor": "4800/1",
+        "reducedCostedQuantity": "1/1",
+        "reducedUncostedQuantity": "2/1",
+        "reducedValueMinor": "1200/1",
+        "coverage": "PARTIAL"
+      }
+    },
+    {
+      "id": "L3",
+      "name": "local known-cost damaged stock example; not reconciled to source E3",
+      "status": "candidate-executable-local-example",
+      "steps": [
+        { "action": "known", "quantity": "10", "valueMinor": "20000" },
+        { "action": "reduce", "quantity": "2" }
+      ],
+      "expected": {
+        "costedQuantity": "8/1",
+        "uncostedQuantity": "0/1",
+        "valueMinor": "16000/1",
+        "reducedValueMinor": "4000/1",
+        "coverage": "COMPLETE"
+      }
+    },
+    {
+      "id": "B0",
+      "name": "zero inventory",
+      "status": "candidate-executable",
+      "expected": { "coverage": "NO_STOCK", "averageMinorPerUnit": null }
+    },
+    {
+      "id": "B1",
+      "name": "zero-valued known acquisition",
+      "status": "candidate-executable",
+      "expected": {
+        "costedQuantity": "2/1",
+        "uncostedQuantity": "0/1",
+        "valueMinor": "0/1",
+        "averageMinorPerUnit": "0/1",
+        "coverage": "COMPLETE"
+      }
+    },
+    {
+      "id": "B2",
+      "name": "unknown cost differs from zero cost",
+      "status": "candidate-executable",
+      "expected": { "unknownCoverage": "UNKNOWN", "zeroValueKnownCoverage": "COMPLETE" }
+    },
+    {
+      "id": "B3",
+      "name": "non-integer litre quantity",
+      "status": "candidate-executable",
+      "steps": [{ "action": "known", "quantity": "1.25", "valueMinor": "500" }],
+      "expected": {
+        "costedQuantity": "5/4",
+        "valueMinor": "500/1",
+        "averageMinorPerUnit": "400/1",
+        "coverage": "COMPLETE"
+      }
+    },
+    {
+      "id": "B4",
+      "name": "repeated fractional receipts",
+      "status": "candidate-executable",
+      "steps": [
+        { "action": "known", "quantity": "0.1", "valueMinor": "1" },
+        { "action": "known", "quantity": "0.2", "valueMinor": "2" },
+        { "action": "known", "quantity": "0.3", "valueMinor": "4" }
+      ],
+      "expected": {
+        "costedQuantity": "3/5",
+        "valueMinor": "7/1",
+        "averageMinorPerUnit": "35/3",
+        "coverage": "COMPLETE"
+      }
+    },
+    {
+      "id": "B5",
+      "name": "multiple successive sales conserve exact value",
+      "status": "candidate-executable",
+      "steps": [
+        { "action": "known", "quantity": "3", "valueMinor": "100" },
+        { "action": "reduce", "quantity": "1" },
+        { "action": "reduce", "quantity": "1" }
+      ],
+      "expected": {
+        "costedQuantity": "1/1",
+        "uncostedQuantity": "0/1",
+        "valueMinor": "100/3",
+        "reducedValueMinorTotal": "200/3",
+        "coverage": "COMPLETE"
+      }
+    },
+    {
+      "id": "B6",
+      "name": "rounding residual remains attributable",
+      "status": "candidate-executable-half-even-proposal",
+      "steps": [{ "action": "round", "valueMinor": "1/3" }],
+      "expected": { "roundedMinor": "0", "residualMinor": "1/3" }
+    },
+    {
+      "id": "B7",
+      "name": "complete depletion",
+      "status": "candidate-executable",
+      "steps": [
+        { "action": "known", "quantity": "0.3", "valueMinor": "7" },
+        { "action": "reduce", "quantity": "0.3" }
+      ],
+      "expected": {
+        "costedQuantity": "0/1",
+        "uncostedQuantity": "0/1",
+        "valueMinor": "0/1",
+        "coverage": "NO_STOCK",
+        "reducedValueMinor": "7/1"
+      }
+    },
+    {
+      "id": "B8",
+      "name": "negative quantity input",
+      "status": "invalid-input",
+      "steps": [{ "action": "known", "quantity": "-1", "valueMinor": "100" }]
+    },
+    {
+      "id": "B9",
+      "name": "mixed-cost proportional depletion",
+      "status": "candidate-executable-proportional-allocation",
+      "steps": [
+        { "action": "known", "quantity": "1", "valueMinor": "1000" },
+        { "action": "unknown", "quantity": "1" },
+        { "action": "reduce", "quantity": "1" }
+      ],
+      "expected": {
+        "costedQuantity": "1/2",
+        "uncostedQuantity": "1/2",
+        "valueMinor": "500/1",
+        "reducedCostedQuantity": "1/2",
+        "reducedUncostedQuantity": "1/2",
+        "reducedValueMinor": "500/1",
+        "coverage": "PARTIAL"
+      }
+    },
+    {
+      "id": "B10",
+      "name": "later known receipt does not retroactively cost unknown stock",
+      "status": "candidate-executable",
+      "steps": [
+        { "action": "unknown", "quantity": "1" },
+        { "action": "known", "quantity": "1", "valueMinor": "1000" }
+      ],
+      "expected": {
+        "costedQuantity": "1/1",
+        "uncostedQuantity": "1/1",
+        "valueMinor": "1000/1",
+        "coverage": "PARTIAL"
+      }
+    },
+    {
+      "id": "B11",
+      "name": "negative stock shortfall",
+      "status": "unresolved-negative-stock",
+      "reason": "The candidate exact position model rejects reduction beyond available stock; no estimated shortfall policy is approved."
+    },
+    {
+      "id": "B12",
+      "name": "historical snapshot is not rewritten by later movements",
+      "status": "candidate-executable",
+      "expected": { "snapshotImmutable": true }
+    },
+    {
+      "id": "B13",
+      "name": "inconsistent known value at zero known quantity",
+      "status": "invalid-input",
+      "expected": { "rejected": true }
+    }
+  ]
+}

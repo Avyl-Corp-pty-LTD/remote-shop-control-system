@@ -1,0 +1,12 @@
+{
+  "suite": "260",
+  "status": "FAIL",
+  "exitCode": 0,
+  "plannedAssertions": 35,
+  "assertions": 35,
+  "passed": 32,
+  "failures": 3,
+  "issues": [
+    "TAP contains 3 not ok assertions"
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "status": "PASS",
+  "database": "luna_s3a_c1c7_clean_s3c_candidate_20261102",
+  "systemIdentifier": "7703535277774598203",
+  "responses": [
+    {
+      "state": "accepted",
+      "replayed": "true",
+      "recordedAt": "2026-11-02T13:26:08.581674+00:00",
+      "operationId": "25d9e281-1712-4243-87ee-bd38a68de502",
+      "businessDate": "2026-11-02"
+    },
+    {
+      "state": "accepted",
+      "replayed": "false",
+      "recordedAt": "2026-11-02T13:26:08.581674+00:00",
+      "operationId": "25d9e281-1712-4243-87ee-bd38a68de502",
+      "businessDate": "2026-11-02"
+    }
+  ],
+  "stored": {
+    "expenseCount": 1,
+    "operationCount": 1,
+    "cashMovementCount": 0,
+    "stockMovementCount": 0,
+    "creditRepaymentCount": 0,
+    "creditObligationCount": 0
+  }
+}

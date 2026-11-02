@@ -1,0 +1,329 @@
+BEGIN
+ no_plan 
+---------
+(0 rows)
+
+                                         lives_ok                                          
+-------------------------------------------------------------------------------------------
+ ok 1 - the exact evidence and closing capability manifest accepts the canonical migration
+(1 row)
+
+CREATE FUNCTION
+REVOKE
+ALTER TABLE
+ALTER TABLE
+                                             ok                                             
+--------------------------------------------------------------------------------------------
+ ok 2 - same-name CHECK (true) fails with the lifecycle edge constraint definition mismatch
+(1 row)
+
+ALTER TABLE
+ALTER TABLE
+                                                  ok                                                  
+------------------------------------------------------------------------------------------------------
+ ok 3 - same-name widened PENDING_UPLOAD to REVOKED edge fails with the lifecycle definition mismatch
+(1 row)
+
+ALTER TABLE
+ALTER TABLE
+                                   lives_ok                                    
+-------------------------------------------------------------------------------
+ ok 4 - restoring the canonical lifecycle graph restores capability acceptance
+(1 row)
+
+CREATE POLICY
+                                           throws_ok                                           
+-----------------------------------------------------------------------------------------------
+ ok 5 - a present but broadened public Storage read policy fails the exact capability manifest
+(1 row)
+
+DROP POLICY
+CREATE POLICY
+                                          throws_ok                                          
+---------------------------------------------------------------------------------------------
+ ok 6 - a present but broad public Storage insert policy fails the exact capability manifest
+(1 row)
+
+DROP POLICY
+ALTER POLICY
+                                         throws_ok                                         
+-------------------------------------------------------------------------------------------
+ ok 7 - removing the direct-upload operation allowlist fails the exact capability manifest
+(1 row)
+
+ALTER POLICY
+                                           lives_ok                                           
+----------------------------------------------------------------------------------------------
+ ok 8 - restoring the standard-upload-only operation allowlist restores capability acceptance
+(1 row)
+
+ALTER TABLE
+                                    throws_ok                                    
+---------------------------------------------------------------------------------
+ ok 9 - removing the lifecycle append-only trigger fails the capability manifest
+(1 row)
+
+ALTER TABLE
+ALTER TABLE
+                                   throws_ok                                   
+-------------------------------------------------------------------------------
+ ok 10 - removing the review append-only trigger fails the capability manifest
+(1 row)
+
+ALTER TABLE
+ALTER TABLE
+                                      throws_ok                                      
+-------------------------------------------------------------------------------------
+ ok 11 - removing the access-audit append-only trigger fails the capability manifest
+(1 row)
+
+ALTER TABLE
+                                           ok                                            
+-----------------------------------------------------------------------------------------
+ ok 12 - evidence metadata is not directly accessible by client or generic service roles
+(1 row)
+
+                                     ok                                     
+----------------------------------------------------------------------------
+ ok 13 - state and review history is no more broadly readable than metadata
+(1 row)
+
+                                 ok                                 
+--------------------------------------------------------------------
+ ok 14 - evidence bucket is private with exact size and MIME limits
+(1 row)
+
+                                       is                                        
+---------------------------------------------------------------------------------
+ ok 15 - the versioned evidence registry contains the approved Sprint 13.3 kinds
+(1 row)
+
+                                             is                                              
+---------------------------------------------------------------------------------------------
+ ok 16 - Sprint 13.1 evidence mappings remain intact and 13.3 kinds are versioned additively
+(1 row)
+
+                     throws_ok                     
+---------------------------------------------------
+ ok 17 - registry versions reject semantic updates
+(1 row)
+
+                 throws_ok                 
+-------------------------------------------
+ ok 18 - registry versions reject deletion
+(1 row)
+
+                                 ok                                  
+---------------------------------------------------------------------
+ ok 19 - typed subject columns enforce exactly one canonical subject
+(1 row)
+
+                                  ok                                  
+----------------------------------------------------------------------
+ ok 20 - canonical subject type is derived from typed subject columns
+(1 row)
+
+                                          ok                                           
+---------------------------------------------------------------------------------------
+ ok 21 - category CHECK requires complete provenance before any composite FK can match
+(1 row)
+
+                                        ok                                        
+----------------------------------------------------------------------------------
+ ok 22 - all five subject categories have shop-inclusive composite provenance FKs
+(1 row)
+
+                                     is                                      
+-----------------------------------------------------------------------------
+ ok 23 - required additive subject provenance unique keys exist exactly once
+(1 row)
+
+                           ok                           
+--------------------------------------------------------
+ ok 24 - lifecycle contains only the five frozen states
+(1 row)
+
+                                  is                                   
+-----------------------------------------------------------------------
+ ok 25 - lifecycle history has the exact frozen edge graph fingerprint
+(1 row)
+
+                                                    ok                                                     
+-----------------------------------------------------------------------------------------------------------
+ ok 26 - intent, review, revoke and retrieval grants are narrow; privileged finalization stays server-only
+(1 row)
+
+                                               ok                                                
+-------------------------------------------------------------------------------------------------
+ ok 27 - Storage has the exact narrow INSERT and SELECT policies, with no update/delete policies
+(1 row)
+
+                                     is                                      
+-----------------------------------------------------------------------------
+ ok 28 - eligibility helper fails closed for an empty operation evidence set
+(1 row)
+
+ set_config 
+------------
+ intent
+(1 row)
+
+                                        throws_ok                                         
+------------------------------------------------------------------------------------------
+ ok 29 - sale amendment with NULL event-session provenance is rejected before FK matching
+(1 row)
+
+                                        throws_ok                                        
+-----------------------------------------------------------------------------------------
+ ok 30 - bank deposit with NULL source actor is rejected by a non-null provenance column
+(1 row)
+
+                                    throws_ok                                     
+----------------------------------------------------------------------------------
+ ok 31 - receipt with NULL shop-session provenance is rejected before FK matching
+(1 row)
+
+                             throws_ok                             
+-------------------------------------------------------------------
+ ok 32 - operation subject cannot differ from operation provenance
+(1 row)
+
+                              throws_ok                              
+---------------------------------------------------------------------
+ ok 33 - purchase subject with NULL operation provenance is rejected
+(1 row)
+
+                                 throws_ok                                 
+---------------------------------------------------------------------------
+ ok 34 - sale amendment subject with NULL operation provenance is rejected
+(1 row)
+
+                                            throws_ok                                             
+--------------------------------------------------------------------------------------------------
+ ok 35 - operation subject with NULL source actor role is rejected by category completeness CHECK
+(1 row)
+
+ finish 
+--------
+ 1..35
+(1 row)
+
+ROLLBACK
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:5: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:5: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:5: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:5: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:5: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:5: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:5: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:5: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:5: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:5: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:5: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:5: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:5: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:5: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:5: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:5: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:5: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:5: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:5: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:5: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:5: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:5: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:5: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:5: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:5: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:5: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:5: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:5: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:5: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:21: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:21: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:21: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:21: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:21: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:21: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:21: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:21: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:21: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:21: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:21: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:21: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:21: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:21: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:21: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:21: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:21: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:21: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:21: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:21: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:21: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:21: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:21: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:21: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:21: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:21: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:21: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:21: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:21: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:27: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:27: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:27: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:27: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:27: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:27: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:27: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:27: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:27: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:27: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:27: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:27: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:27: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:27: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:27: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:27: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:27: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:27: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:27: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:27: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:27: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:27: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:27: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:27: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:27: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:27: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:27: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:27: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:27: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:33: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:33: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:33: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:33: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:33: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:33: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:33: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:33: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:33: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:33: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:33: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:33: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:33: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:33: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:33: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:33: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:33: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:33: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:33: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:33: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:33: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:33: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:33: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:33: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:33: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:33: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:33: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:33: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/430_sprint_13_1_evidence_foundation.test.sql:33: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+
+process_exit_code=0

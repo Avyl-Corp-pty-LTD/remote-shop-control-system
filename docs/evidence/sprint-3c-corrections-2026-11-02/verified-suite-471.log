@@ -1,0 +1,61 @@
+BEGIN
+ no_plan 
+---------
+(0 rows)
+
+                           ok                           
+--------------------------------------------------------
+ ok 1 - sale.create serializes products with FOR UPDATE
+(1 row)
+
+                             ok                              
+-------------------------------------------------------------
+ ok 2 - purchase.receive serializes products with FOR UPDATE
+(1 row)
+
+                                  ok                                  
+----------------------------------------------------------------------
+ ok 3 - purchase.record_emergency serializes products with FOR UPDATE
+(1 row)
+
+                                  ok                                  
+----------------------------------------------------------------------
+ ok 4 - inventory.opening_balance serializes products with FOR UPDATE
+(1 row)
+
+                                      ok                                       
+-------------------------------------------------------------------------------
+ ok 5 - inventory.convert serializes input and output products with FOR UPDATE
+(1 row)
+
+                               ok                               
+----------------------------------------------------------------
+ ok 6 - inventory.write_off serializes products with FOR UPDATE
+(1 row)
+
+                                      ok                                      
+------------------------------------------------------------------------------
+ ok 7 - stock.reconciliation_decide locks products in sorted order FOR UPDATE
+(1 row)
+
+                            ok                             
+-----------------------------------------------------------
+ ok 8 - sale correction locks affected products FOR UPDATE
+(1 row)
+
+                                ok                                 
+-------------------------------------------------------------------
+ ok 9 - refund completion locks restored-stock products FOR UPDATE
+(1 row)
+
+                                     ok                                     
+----------------------------------------------------------------------------
+ ok 10 - shared inventory product lock helper uses deterministic UUID order
+(1 row)
+
+ finish 
+--------
+ 1..10
+(1 row)
+
+ROLLBACK

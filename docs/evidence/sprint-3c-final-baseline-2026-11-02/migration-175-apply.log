@@ -1,0 +1,5 @@
+BEGIN
+DO
+COMMIT
+INSERT 0 1
+exit_code=0

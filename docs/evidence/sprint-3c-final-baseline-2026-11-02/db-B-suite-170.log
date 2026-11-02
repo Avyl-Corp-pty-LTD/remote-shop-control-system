@@ -1,0 +1,1322 @@
+BEGIN
+ no_plan 
+---------
+(0 rows)
+
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+GRANT
+                          is                           
+-------------------------------------------------------
+ ok 1 - sale.create v2 keeps the default kernel policy
+(1 row)
+
+                               is                               
+----------------------------------------------------------------
+ ok 2 - sale.create v3 (credit) keeps the default kernel policy
+(1 row)
+
+                           is                            
+---------------------------------------------------------
+ ok 3 - unlisted operation types keep the default policy
+(1 row)
+
+                    is                     
+-------------------------------------------
+ ok 4 - expense v1 uses the Worker v1 gate
+(1 row)
+
+                    is                    
+------------------------------------------
+ ok 5 - expense v2 uses the strict policy
+(1 row)
+
+                    is                     
+-------------------------------------------
+ ok 6 - the Worker v1 gate denies a Worker
+(1 row)
+
+                    is                     
+-------------------------------------------
+ ok 7 - the Worker v1 gate passes an Owner
+(1 row)
+
+             is              
+-----------------------------
+ ok 8 - no gate never denies
+(1 row)
+
+                                                is                                                 
+---------------------------------------------------------------------------------------------------
+ ok 9 - the canonical category universe contains the seven original plus four approved Owner codes
+(1 row)
+
+                         is                         
+----------------------------------------------------
+ ok 10 - exactly five categories are Worker-allowed
+(1 row)
+
+                                       ok                                        
+---------------------------------------------------------------------------------
+ ok 11 - bank_charges, purchase_payment, unknown and null are not Worker-allowed
+(1 row)
+
+                is                 
+-----------------------------------
+ ok 12 - Transport label is frozen
+(1 row)
+
+               is                
+---------------------------------
+ ok 13 - Repairs label is frozen
+(1 row)
+
+                               is                                
+-----------------------------------------------------------------
+ ok 14 - Other note is normalized into the canonical description
+(1 row)
+
+                            is                             
+-----------------------------------------------------------
+ ok 15 - Other without a note has no canonical description
+(1 row)
+
+                             is                             
+------------------------------------------------------------
+ ok 16 - a non-Worker category has no canonical description
+(1 row)
+
+              ok               
+-------------------------------
+ ok 17 - a plain note is valid
+(1 row)
+
+                ok                
+----------------------------------
+ ok 18 - an empty note is invalid
+(1 row)
+
+                                 ok                                  
+---------------------------------------------------------------------
+ ok 19 - a whitespace-only note (incl. NBSP and em space) is invalid
+(1 row)
+
+                  ok                  
+--------------------------------------
+ ok 20 - a 60 character note is valid
+(1 row)
+
+                   ok                   
+----------------------------------------
+ ok 21 - a 61 character note is invalid
+(1 row)
+
+                   ok                    
+-----------------------------------------
+ ok 22 - a control character is rejected
+(1 row)
+
+           ok            
+-------------------------
+ ok 23 - DEL is rejected
+(1 row)
+
+                   ok                   
+----------------------------------------
+ ok 24 - a zero-width space is rejected
+(1 row)
+
+                              ok                              
+--------------------------------------------------------------
+ ok 25 - a zero-width joiner hidden inside digits is rejected
+(1 row)
+
+                  ok                   
+---------------------------------------
+ ok 26 - a byte-order mark is rejected
+(1 row)
+
+                    ok                     
+-------------------------------------------
+ ok 27 - 13 contiguous digits are rejected
+(1 row)
+
+                              ok                              
+--------------------------------------------------------------
+ ok 28 - 12 contiguous digits are accepted (documented limit)
+(1 row)
+
+                               ok                                
+-----------------------------------------------------------------
+ ok 29 - an 11-digit phone number is accepted (documented limit)
+(1 row)
+
+                         ok                          
+-----------------------------------------------------
+ ok 30 - space separated ID-like digits are rejected
+(1 row)
+
+                         ok                         
+----------------------------------------------------
+ ok 31 - NBSP separated ID-like digits are rejected
+(1 row)
+
+                          ok                          
+------------------------------------------------------
+ ok 32 - hyphen separated ID-like digits are rejected
+(1 row)
+
+                           ok                            
+---------------------------------------------------------
+ ok 33 - U+2010 and U+2013 separated digits are rejected
+(1 row)
+
+                                 ok                                 
+--------------------------------------------------------------------
+ ok 34 - mixed period, slash and underscore separators are rejected
+(1 row)
+
+                     ok                     
+--------------------------------------------
+ ok 35 - finely grouped digits are rejected
+(1 row)
+
+                         ok                         
+----------------------------------------------------
+ ok 36 - doubled separators cannot hide a digit run
+(1 row)
+
+                   is                    
+-----------------------------------------
+ ok 37 - canonical Worker expense passes
+(1 row)
+
+                   is                   
+----------------------------------------
+ ok 38 - canonical Other expense passes
+(1 row)
+
+                         is                         
+----------------------------------------------------
+ ok 39 - Worker non_till is rejected not_authorized
+(1 row)
+
+                               is                                
+-----------------------------------------------------------------
+ ok 40 - Worker bank_charges non_till is rejected not_authorized
+(1 row)
+
+                                  is                                  
+----------------------------------------------------------------------
+ ok 41 - Worker bank_charges till_cash needs attention not_authorized
+(1 row)
+
+                                 is                                  
+---------------------------------------------------------------------
+ ok 42 - non-canonical fixed-category description is invalid_payload
+(1 row)
+
+                            is                             
+-----------------------------------------------------------
+ ok 43 - extra text on a fixed category is invalid_payload
+(1 row)
+
+                              is                               
+---------------------------------------------------------------
+ ok 44 - Other without the canonical prefix is invalid_payload
+(1 row)
+
+                         is                          
+-----------------------------------------------------
+ ok 45 - Other with an empty note is invalid_payload
+(1 row)
+
+                             is                              
+-------------------------------------------------------------
+ ok 46 - Other with a non-normalized note is invalid_payload
+(1 row)
+
+                          is                           
+-------------------------------------------------------
+ ok 47 - Other with an ID-like note is invalid_payload
+(1 row)
+
+INSERT 0 9
+INSERT 0 2
+INSERT 0 8
+SET
+ act 
+-----
+ 
+(1 row)
+
+            lives_ok             
+---------------------------------
+ ok 48 - owner creates a product
+(1 row)
+
+                lives_ok                
+----------------------------------------
+ ok 49 - owner opens the shop A session
+(1 row)
+
+               lives_ok               
+--------------------------------------
+ ok 50 - the shop A session is ACTIVE
+(1 row)
+
+RESET
+INSERT 0 1
+SET
+                            lives_ok                             
+-----------------------------------------------------------------
+ ok 51 - owner opens expense-fixture paraffin stock before Sales
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+               lives_ok               
+--------------------------------------
+ ok 52 - shop B owner opens a session
+(1 row)
+
+RESET
+UPDATE 1
+SET
+ act 
+-----
+ 
+(1 row)
+
+             lives_ok             
+----------------------------------
+ ok 53 - owner creates a supplier
+(1 row)
+
+                         is                          
+-----------------------------------------------------
+ ok 54 - a purchase exists for the payment-slot test
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+                             is                              
+-------------------------------------------------------------
+ ok 55 - Worker v1 purchase_payment is denied not_authorized
+(1 row)
+
+                                   is                                   
+------------------------------------------------------------------------
+ ok 56 - Worker v1 non_till without provenance is denied not_authorized
+(1 row)
+
+                             is                              
+-------------------------------------------------------------
+ ok 57 - Worker v1 with an otherwise valid payload is denied
+(1 row)
+
+                                        is                                         
+-----------------------------------------------------------------------------------
+ ok 58 - Worker v1 against a fabricated session is denied before any session probe
+(1 row)
+
+                                      is                                       
+-------------------------------------------------------------------------------
+ ok 59 - Worker v1 with a dependency is denied before any dependency is stored
+(1 row)
+
+RESET
+                              is                              
+--------------------------------------------------------------
+ ok 60 - denied Worker v1 operations wrote no dependency rows
+(1 row)
+
+                   is                    
+-----------------------------------------
+ ok 61 - Worker v1 created zero expenses
+(1 row)
+
+                      is                       
+-----------------------------------------------
+ ok 62 - Worker v1 created zero cash movements
+(1 row)
+
+                          is                           
+-------------------------------------------------------
+ ok 63 - denied Worker v1 is a durable terminal result
+(1 row)
+
+                     ok                      
+---------------------------------------------
+ ok 64 - the audit role snapshot is retained
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                               is                                                
+-------------------------------------------------------------------------------------------------
+ ok 65 - Owner v1 purchase_payment on the same purchase is accepted: the slot was never consumed
+(1 row)
+
+                          is                           
+-------------------------------------------------------
+ ok 66 - Owner v1 non_till is accepted (compatibility)
+(1 row)
+
+                                 is                                 
+--------------------------------------------------------------------
+ ok 67 - Owner v1 free-text description is accepted (compatibility)
+(1 row)
+
+                              is                               
+---------------------------------------------------------------
+ ok 68 - Owner v1 carrying a foreign membership id is rejected
+(1 row)
+
+RESET
+                                          is                                           
+---------------------------------------------------------------------------------------
+ ok 69 - the accepted till-cash Owner v1 purchase payment moves till cash exactly once
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                   is                    
+-----------------------------------------
+ ok 70 - Worker v2 Transport is accepted
+(1 row)
+
+                   is                   
+----------------------------------------
+ ok 71 - Worker v2 Supplies is accepted
+(1 row)
+
+                          is                           
+-------------------------------------------------------
+ ok 72 - Worker v2 Repairs and maintenance is accepted
+(1 row)
+
+                   is                    
+-----------------------------------------
+ ok 73 - Worker v2 Utilities is accepted
+(1 row)
+
+                            is                             
+-----------------------------------------------------------
+ ok 74 - Worker v2 Other with a canonical note is accepted
+(1 row)
+
+                                   is                                    
+-------------------------------------------------------------------------
+ ok 75 - Worker v2 bank_charges till_cash needs attention not_authorized
+(1 row)
+
+                                 is                                 
+--------------------------------------------------------------------
+ ok 76 - Worker v2 bank_charges non_till is rejected not_authorized
+(1 row)
+
+                          is                           
+-------------------------------------------------------
+ ok 77 - Worker v2 non_till is rejected not_authorized
+(1 row)
+
+                            is                            
+----------------------------------------------------------
+ ok 78 - Worker v2 purchaseId is rejected invalid_payload
+(1 row)
+
+                               is                               
+----------------------------------------------------------------
+ ok 79 - Worker v2 purchase_payment is rejected invalid_payload
+(1 row)
+
+                               is                               
+----------------------------------------------------------------
+ ok 80 - Worker v2 unknown category is rejected invalid_payload
+(1 row)
+
+                                   is                                    
+-------------------------------------------------------------------------
+ ok 81 - Worker v2 non-canonical description is rejected invalid_payload
+(1 row)
+
+                                   is                                    
+-------------------------------------------------------------------------
+ ok 82 - Worker v2 non-normalized Other note is rejected invalid_payload
+(1 row)
+
+                                 is                                  
+---------------------------------------------------------------------
+ ok 83 - Worker v2 unknown payload field is rejected invalid_payload
+(1 row)
+
+                            is                             
+-----------------------------------------------------------
+ ok 84 - Worker v2 zero amount is rejected invalid_payload
+(1 row)
+
+                                     is                                     
+----------------------------------------------------------------------------
+ ok 85 - Worker v2 without membership provenance is rejected not_authorized
+(1 row)
+
+                               is                               
+----------------------------------------------------------------
+ ok 86 - same operation, same hash replays the canonical result
+(1 row)
+
+                    is                     
+-------------------------------------------
+ ok 87 - the replay is flagged as a replay
+(1 row)
+
+                                 is                                 
+--------------------------------------------------------------------
+ ok 88 - a changed amount under the same operation ID is a conflict
+(1 row)
+
+RESET
+                              is                              
+--------------------------------------------------------------
+ ok 89 - exactly one expense per accepted Worker v2 operation
+(1 row)
+
+                                     is                                      
+-----------------------------------------------------------------------------
+ ok 90 - exactly one negative till movement per accepted Worker v2 operation
+(1 row)
+
+                       is                       
+------------------------------------------------
+ ok 91 - the movements are exact negative cents
+(1 row)
+
+                            is                             
+-----------------------------------------------------------
+ ok 92 - no refused Worker v2 operation created an expense
+(1 row)
+
+                               is                               
+----------------------------------------------------------------
+ ok 93 - no refused Worker v2 operation created a cash movement
+(1 row)
+
+                        is                        
+--------------------------------------------------
+ ok 94 - Worker expenses have no inventory effect
+(1 row)
+
+                      is                       
+-----------------------------------------------
+ ok 95 - Worker expenses have no purchase link
+(1 row)
+
+                         is                         
+----------------------------------------------------
+ ok 96 - the frozen canonical description is stored
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                      is                                      
+------------------------------------------------------------------------------
+ ok 97 - the same expenseId under a different operation is entity_id_conflict
+(1 row)
+
+RESET
+                          is                           
+-------------------------------------------------------
+ ok 98 - the shared expenseId owns exactly one expense
+(1 row)
+
+                             is                              
+-------------------------------------------------------------
+ ok 99 - the shared expenseId owns exactly one cash movement
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                     is                                     
+----------------------------------------------------------------------------
+ ok 100 - Worker v2 with an accepted dependency is rejected invalid_payload
+(1 row)
+
+                                         is                                          
+-------------------------------------------------------------------------------------
+ ok 101 - Worker v2 with an unknown dependency never waits: rejected invalid_payload
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+                                            is                                             
+-------------------------------------------------------------------------------------------
+ ok 102 - Owner v2 with dependencies is narrowed to rejected invalid_payload (lane safety)
+(1 row)
+
+RESET
+                                     is                                     
+----------------------------------------------------------------------------
+ ok 103 - zero dependency rows exist for the rejected expense v2 operations
+(1 row)
+
+                            is                             
+-----------------------------------------------------------
+ ok 104 - no expense v2 operation is awaiting dependencies
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                        is                                        
+----------------------------------------------------------------------------------
+ ok 105 - a missing session is Needs Attention session_unresolved, never awaiting
+(1 row)
+
+                                  is                                   
+-----------------------------------------------------------------------
+ ok 106 - another shop's session is the same session_unresolved result
+(1 row)
+
+                                         is                                         
+------------------------------------------------------------------------------------
+ ok 107 - missing and other-shop session bodies are identical (no existence oracle)
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+                                    is                                     
+---------------------------------------------------------------------------
+ ok 108 - Owner v2 with a missing session is Needs Attention (lane safety)
+(1 row)
+
+RESET
+                       is                       
+------------------------------------------------
+ ok 109 - the missing-session result is durable
+(1 row)
+
+                          is                          
+------------------------------------------------------
+ ok 110 - the original session identifier is retained
+(1 row)
+
+                       is                        
+-------------------------------------------------
+ ok 111 - session failures created zero expenses
+(1 row)
+
+                          is                           
+-------------------------------------------------------
+ ok 112 - session failures created zero cash movements
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                  is                                   
+-----------------------------------------------------------------------
+ ok 113 - malformed amount with a missing session ends Needs Attention
+(1 row)
+
+                                  is                                   
+-----------------------------------------------------------------------
+ ok 114 - unknown category with a missing session ends Needs Attention
+(1 row)
+
+                                   is                                    
+-------------------------------------------------------------------------
+ ok 115 - purchaseId payload with a missing session ends Needs Attention
+(1 row)
+
+                                    is                                    
+--------------------------------------------------------------------------
+ ok 116 - extra-field payload with a missing session ends Needs Attention
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+                                 is                                  
+---------------------------------------------------------------------
+ ok 117 - Owner non_till with a missing session ends Needs Attention
+(1 row)
+
+RESET
+SET
+ act 
+-----
+ 
+(1 row)
+
+                         is                          
+-----------------------------------------------------
+ ok 118 - Owner v2 bank_charges non_till is accepted
+(1 row)
+
+                          is                          
+------------------------------------------------------
+ ok 119 - Owner v2 bank_charges till_cash is accepted
+(1 row)
+
+                         is                          
+-----------------------------------------------------
+ ok 120 - Owner v2 free-text description is accepted
+(1 row)
+
+                                       is                                        
+---------------------------------------------------------------------------------
+ ok 121 - Owner v2 without provenance is rejected (strict origin/current policy)
+(1 row)
+
+RESET
+                      is                       
+-----------------------------------------------
+ ok 122 - Owner v2 non_till moves no till cash
+(1 row)
+
+                        is                        
+--------------------------------------------------
+ ok 123 - Owner v2 till_cash moves till cash once
+(1 row)
+
+ legacy_awaiting 
+-----------------
+ 
+(1 row)
+
+ legacy_awaiting 
+-----------------
+ 
+(1 row)
+
+ legacy_awaiting 
+-----------------
+ 
+(1 row)
+
+ legacy_awaiting 
+-----------------
+ 
+(1 row)
+
+ legacy_awaiting 
+-----------------
+ 
+(1 row)
+
+ legacy_awaiting 
+-----------------
+ 
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                              is                                               
+-----------------------------------------------------------------------------------------------
+ ok 124 - a legacy waiting v2 expense with dependencies terminalizes invalid_payload on replay
+(1 row)
+
+                                                  is                                                   
+-------------------------------------------------------------------------------------------------------
+ ok 125 - a legacy waiting v2 expense with a missing session terminalizes session_unresolved on replay
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+                                  is                                  
+----------------------------------------------------------------------
+ ok 126 - a legacy waiting Owner v2 expense terminalizes the same way
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+                                        is                                         
+-----------------------------------------------------------------------------------
+ ok 127 - a legacy waiting Worker v1 expense terminalizes not_authorized on replay
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+                                                   is                                                   
+--------------------------------------------------------------------------------------------------------
+ ok 128 - a legacy waiting Owner v1 expense whose dependency is accepted still executes (compatibility)
+(1 row)
+
+                                                  is                                                   
+-------------------------------------------------------------------------------------------------------
+ ok 129 - a legacy Owner v1 expense with an unresolved dependency keeps its existing waiting behaviour
+(1 row)
+
+RESET
+                         is                          
+-----------------------------------------------------
+ ok 130 - no v2 expense remains waiting after replay
+(1 row)
+
+                           is                            
+---------------------------------------------------------
+ ok 131 - terminalized legacy rows created zero expenses
+(1 row)
+
+ legacy_awaiting 
+-----------------
+ 
+(1 row)
+
+ legacy_awaiting 
+-----------------
+ 
+(1 row)
+
+UPDATE 2
+INSERT 0 2
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                                      is                                                      
+--------------------------------------------------------------------------------------------------------------
+ ok 132 - B1: Worker-origin waiting v1 replayed after promotion is rejected not_authorized (kernel, terminal)
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+                                                 is                                                 
+----------------------------------------------------------------------------------------------------
+ ok 133 - Owner-origin waiting v1 replayed after demotion is rejected (origin differs from current)
+(1 row)
+
+RESET
+                              is                               
+---------------------------------------------------------------
+ ok 134 - promotion and demotion replays created zero expenses
+(1 row)
+
+                                                  is                                                  
+------------------------------------------------------------------------------------------------------
+ ok 135 - no second purchase payment exists: the slot is held only by the legitimate Owner v1 payment
+(1 row)
+
+                          is                          
+------------------------------------------------------
+ ok 136 - the promoted Worker row is durable terminal
+(1 row)
+
+SELECT 1
+GRANT
+SET
+ act 
+-----
+ 
+(1 row)
+
+                        lives_ok                        
+--------------------------------------------------------
+ ok 137 - the Worker enrolls the shared device under M1
+(1 row)
+
+RESET
+UPDATE 1
+INSERT 0 1
+SELECT 1
+GRANT
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                                                 is                                                                  
+-------------------------------------------------------------------------------------------------------------------------------------
+ ok 138 - a queued old-membership v2 expense is preserved as actor_membership_revoked, never executed under the new Owner membership
+(1 row)
+
+                  is                   
+---------------------------------------
+ ok 139 - the preserved result replays
+(1 row)
+
+                                          is                                          
+--------------------------------------------------------------------------------------
+ ok 140 - Owner privileges of the new membership cannot execute the old Worker intent
+(1 row)
+
+                                throws_ok                                 
+--------------------------------------------------------------------------
+ ok 141 - a membership id that was never this actor's is a generic denial
+(1 row)
+
+                                         is                                         
+------------------------------------------------------------------------------------
+ ok 142 - the new membership can create its own new expense under its own authority
+(1 row)
+
+RESET
+                               is                               
+----------------------------------------------------------------
+ ok 143 - preservation created zero expenses and cash movements
+(1 row)
+
+                                          is                                          
+--------------------------------------------------------------------------------------
+ ok 144 - original actor, session and role snapshot are retained on the preserved row
+(1 row)
+
+                               is                               
+----------------------------------------------------------------
+ ok 145 - the submitted payload is retained for Owner attention
+(1 row)
+
+CREATE FUNCTION
+GRANT
+SET
+ act 
+-----
+ 
+(1 row)
+
+                           is                            
+---------------------------------------------------------
+ ok 146 - a Sale with its current membership is accepted
+(1 row)
+
+                                                            is                                                             
+---------------------------------------------------------------------------------------------------------------------------
+ ok 147 - D-1 unchanged: a Sale with a mismatched envelope membership under an active replacement still executes as before
+(1 row)
+
+                                   is                                   
+------------------------------------------------------------------------
+ ok 148 - a Sale without membership provenance still executes as before
+(1 row)
+
+                      is                       
+-----------------------------------------------
+ ok 149 - Sale dependency waiting is unchanged
+(1 row)
+
+                         is                         
+----------------------------------------------------
+ ok 150 - Sale missing-session waiting is unchanged
+(1 row)
+
+                         is                         
+----------------------------------------------------
+ ok 151 - Sale missing-session replay keeps waiting
+(1 row)
+
+RESET
+                      is                       
+-----------------------------------------------
+ ok 152 - the waiting Sale remains nonterminal
+(1 row)
+
+                        is                        
+--------------------------------------------------
+ ok 153 - a Sale still stores its dependency edge
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                      ok                       
+-----------------------------------------------
+ ok 154 - same-shop Owner reads expense detail
+(1 row)
+
+                          ok                          
+------------------------------------------------------
+ ok 155 - Owner detail includes description and actor
+(1 row)
+
+                        ok                         
+---------------------------------------------------
+ ok 156 - Owner reads all same-shop cash movements
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+                                  is                                   
+-----------------------------------------------------------------------
+ ok 157 - a Worker reads zero expense detail rows, including their own
+(1 row)
+
+                          is                           
+-------------------------------------------------------
+ ok 158 - a Worker sees no other actor's cash movement
+(1 row)
+
+                        ok                        
+--------------------------------------------------
+ ok 159 - a Worker keeps their own cash movements
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+                                is                                
+------------------------------------------------------------------
+ ok 160 - another Worker cannot read the first Worker's movements
+(1 row)
+
+                      is                       
+-----------------------------------------------
+ ok 161 - a Worker sees no foreign cash counts
+(1 row)
+
+                       is                        
+-------------------------------------------------
+ ok 162 - a Worker sees no foreign bank deposits
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+                          is                          
+------------------------------------------------------
+ ok 163 - an other-shop Owner reads zero expense rows
+(1 row)
+
+                           is                           
+--------------------------------------------------------
+ ok 164 - an other-shop Owner reads zero cash movements
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+                        is                        
+--------------------------------------------------
+ ok 165 - a revoked Owner reads zero expense rows
+(1 row)
+
+                         is                         
+----------------------------------------------------
+ ok 166 - a revoked Owner reads zero cash movements
+(1 row)
+
+                       throws_ok                       
+-------------------------------------------------------
+ ok 167 - raw expenses stay revoked from authenticated
+(1 row)
+
+RESET
+  set_config  
+--------------
+ service_role
+(1 row)
+
+       set_config        
+-------------------------
+ {"role":"service_role"}
+(1 row)
+
+SET
+                         ok                         
+----------------------------------------------------
+ ok 168 - service_role keeps internal expense reads
+(1 row)
+
+                            ok                            
+----------------------------------------------------------
+ ok 169 - service_role keeps internal cash movement reads
+(1 row)
+
+RESET
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                                      ok                                                      
+--------------------------------------------------------------------------------------------------------------
+ ok 170 - a different Worker's snapshot still proves the accepted movement of Worker A (shop-level sanitized)
+(1 row)
+
+                               ok                                
+-----------------------------------------------------------------
+ ok 171 - the snapshot carries no actor, description or category
+(1 row)
+
+RESET
+SET
+ act 
+-----
+ 
+(1 row)
+
+                        ok                         
+---------------------------------------------------
+ ok 172 - the Owner reader returns qualifying rows
+(1 row)
+
+                            is                             
+-----------------------------------------------------------
+ ok 173 - a valid-shaped missing-session attempt is listed
+(1 row)
+
+                                        is                                         
+-----------------------------------------------------------------------------------
+ ok 174 - a valid-shaped policy mismatch (Worker bank_charges till_cash) is listed
+(1 row)
+
+                       is                        
+-------------------------------------------------
+ ok 175 - a rotation-preserved attempt is listed
+(1 row)
+
+                    is                     
+-------------------------------------------
+ ok 176 - the claimed amount is exact text
+(1 row)
+
+                               is                                
+-----------------------------------------------------------------
+ ok 177 - the category label is derived from the canonical table
+(1 row)
+
+                                                 is                                                  
+-----------------------------------------------------------------------------------------------------
+ ok 178 - REJECTED, malformed, non_till and accepted rows are excluded from amount-bearing attention
+(1 row)
+
+                                                       is                                                       
+----------------------------------------------------------------------------------------------------------------
+ ok 179 - malformed, purchaseId, extra-field and non_till Needs Attention rows are not amount-bearing attention
+(1 row)
+
+                                             is                                             
+--------------------------------------------------------------------------------------------
+ ok 180 - no raw malformed value, unknown category or note appears in the attention payload
+(1 row)
+
+                              is                               
+---------------------------------------------------------------
+ ok 181 - the list never carries the Other note or description
+(1 row)
+
+                                       is                                        
+---------------------------------------------------------------------------------
+ ok 182 - the list exposes no actor, device, hash, payload or description fields
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+                  is                  
+--------------------------------------
+ ok 183 - a Worker receives zero rows
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+                       is                        
+-------------------------------------------------
+ ok 184 - an other-shop Owner receives zero rows
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+                     is                      
+---------------------------------------------
+ ok 185 - a revoked Owner receives zero rows
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+             throws_ok             
+-----------------------------------
+ ok 186 - a half cursor is refused
+(1 row)
+
+RESET
+  set_config  
+--------------
+ service_role
+(1 row)
+
+       set_config        
+-------------------------
+ {"role":"service_role"}
+(1 row)
+
+SET
+                       ok                        
+-------------------------------------------------
+ ok 187 - service_role keeps the internal reader
+(1 row)
+
+RESET
+CREATE TABLE
+GRANT
+SELECT 1
+  set_config  
+--------------
+ service_role
+(1 row)
+
+       set_config        
+-------------------------
+ {"role":"service_role"}
+(1 row)
+
+SET
+SELECT 1
+RESET
+GRANT
+SET
+ act 
+-----
+ 
+(1 row)
+
+DO
+ act 
+-----
+ 
+(1 row)
+
+DO
+RESET
+                                 is                                  
+---------------------------------------------------------------------
+ ok 188 - keyset pagination returns every qualifying row, beyond 200
+(1 row)
+
+                   is                    
+-----------------------------------------
+ ok 189 - pagination never repeats a row
+(1 row)
+
+                          ok                          
+------------------------------------------------------
+ ok 190 - the full set spans at least six pages of 50
+(1 row)
+
+                  is                   
+---------------------------------------
+ ok 191 - the first page holds 50 rows
+(1 row)
+
+                        is                        
+--------------------------------------------------
+ ok 192 - every page but the last reports hasMore
+(1 row)
+
+                     is                      
+---------------------------------------------
+ ok 193 - the last page reports no more rows
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                            is                            
+----------------------------------------------------------
+ ok 194 - totalCount equals the number of qualifying rows
+(1 row)
+
+                   is                    
+-----------------------------------------
+ ok 195 - the page size is capped at 100
+(1 row)
+
+RESET
+ finish 
+--------
+ 1..195
+(1 row)
+
+ROLLBACK
+
+process_exit_code=0

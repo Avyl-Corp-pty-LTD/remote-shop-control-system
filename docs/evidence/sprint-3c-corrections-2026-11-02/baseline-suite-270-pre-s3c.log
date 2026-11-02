@@ -1,0 +1,650 @@
+BEGIN
+ no_plan 
+---------
+(0 rows)
+
+INSERT 0 2
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 5
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+ALTER TABLE
+ALTER TABLE
+INSERT 0 2
+ALTER TABLE
+ALTER TABLE
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+SET
+ act 
+-----
+ 
+(1 row)
+
+                  lives_ok                  
+--------------------------------------------
+ ok 1 - Owner opens the attestation session
+(1 row)
+
+                    lives_ok                    
+------------------------------------------------
+ ok 2 - Owner activates the attestation session
+(1 row)
+
+                              lives_ok                               
+---------------------------------------------------------------------
+ ok 3 - Owner opens the Path B active session before 11.5 activation
+(1 row)
+
+                             lives_ok                             
+------------------------------------------------------------------
+ ok 4 - Owner activates the Path B session before 11.5 activation
+(1 row)
+
+                            lives_ok                             
+-----------------------------------------------------------------
+ ok 5 - Owner opens the Path B closing session before activation
+(1 row)
+
+                              lives_ok                               
+---------------------------------------------------------------------
+ ok 6 - Owner activates the Path B closing session before activation
+(1 row)
+
+                                   lives_ok                                   
+------------------------------------------------------------------------------
+ ok 7 - legacy close starts before the historical stock activation is modeled
+(1 row)
+
+                        lives_ok                        
+--------------------------------------------------------
+ ok 8 - Owner opens a Path B historical-session fixture
+(1 row)
+
+                       lives_ok                       
+------------------------------------------------------
+ ok 9 - Owner activates the Path B historical session
+(1 row)
+
+                           lives_ok                            
+---------------------------------------------------------------
+ ok 10 - legacy close starts for the Path B historical session
+(1 row)
+
+                                       lives_ok                                        
+---------------------------------------------------------------------------------------
+ ok 11 - legacy close creates a real historical CLOSED session before stock activation
+(1 row)
+
+                           lives_ok                            
+---------------------------------------------------------------
+ ok 12 - Path A opens a session without prior stock activation
+(1 row)
+
+                              lives_ok                              
+--------------------------------------------------------------------
+ ok 13 - Path A activates its session before shop-regime enablement
+(1 row)
+
+                          lives_ok                           
+-------------------------------------------------------------
+ ok 14 - Path A enters CLOSING before shop-regime enablement
+(1 row)
+
+RESET
+ALTER TABLE
+ALTER TABLE
+INSERT 0 2
+ALTER TABLE
+ALTER TABLE
+SET
+                set_config                
+------------------------------------------
+ {"role":"service_role","iss":"supabase"}
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+                                         throws_ok                                          
+--------------------------------------------------------------------------------------------
+ not ok 15 - Path A: canonical endpoint refuses while the deployment gate is absent        +
+ # Failed test 15: "Path A: canonical endpoint refuses while the deployment gate is absent"+
+ #       caught: P0001: closing_regime_capabilities_incomplete                             +
+ #       wanted: P0001: closing_regime_activation_not_enabled
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+                                                                      lives_ok                                                                      
+----------------------------------------------------------------------------------------------------------------------------------------------------
+ not ok 16 - trusted service enables the fully preflighted deployment gate                                                                         +
+ # Failed test 16: "trusted service enables the fully preflighted deployment gate"                                                                 +
+ #     died: P0001: closing_regime_capabilities_incomplete                                                                                         +
+ #         DETAIL:     sale_correction_function_semantics_invalid:OPERATION_POLICY:4d1f7fabcbf63aeb86445e1fb38a4a2bd55962cf94cd0b80821150faaeb4540b+
+ #         CONTEXT:                                                                                                                                +
+ #             PL/pgSQL function private.assert_sprint13c_capabilities() line 182 at RAISE                                                         +
+ #             SQL statement "SELECT private.assert_sprint13c_capabilities()"                                                                      +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities_sprint13pre_evidence() line 4 at PERFORM                               +
+ #             SQL statement "SELECT private.assert_closing_regime_capabilities_sprint13pre_evidence()"                                            +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities_sprint132a_pre() line 3 at PERFORM                                     +
+ #             SQL statement "SELECT private.assert_closing_regime_capabilities_sprint132a_pre()"                                                  +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities_pre_sprint133() line 3 at PERFORM                                      +
+ #             SQL statement "SELECT private.assert_closing_regime_capabilities_pre_sprint133()"                                                   +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities() line 3 at PERFORM                                                    +
+ #             SQL statement "SELECT private.assert_closing_regime_capabilities()"                                                                 +
+ #             PL/pgSQL function public.enable_closing_regime_activation(text,uuid) line 9 at PERFORM                                              +
+ #             SQL statement "select public.enable_closing_regime_activation('attestation-test-v1','27000000-0000-4000-8000-000000000001')"        +
+ #             PL/pgSQL function lives_ok(text,text) line 14 at EXECUTE
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+                                                                        lives_ok                                                                        
+--------------------------------------------------------------------------------------------------------------------------------------------------------
+ not ok 17 - trusted service activates the closing regime separately from stock history                                                                +
+ # Failed test 17: "trusted service activates the closing regime separately from stock history"                                                        +
+ #     died: P0001: closing_regime_capabilities_incomplete                                                                                             +
+ #         DETAIL:     sale_correction_function_semantics_invalid:OPERATION_POLICY:4d1f7fabcbf63aeb86445e1fb38a4a2bd55962cf94cd0b80821150faaeb4540b    +
+ #         CONTEXT:                                                                                                                                    +
+ #             PL/pgSQL function private.assert_sprint13c_capabilities() line 182 at RAISE                                                             +
+ #             SQL statement "SELECT private.assert_sprint13c_capabilities()"                                                                          +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities_sprint13pre_evidence() line 4 at PERFORM                                   +
+ #             SQL statement "SELECT private.assert_closing_regime_capabilities_sprint13pre_evidence()"                                                +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities_sprint132a_pre() line 3 at PERFORM                                         +
+ #             SQL statement "SELECT private.assert_closing_regime_capabilities_sprint132a_pre()"                                                      +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities_pre_sprint133() line 3 at PERFORM                                          +
+ #             SQL statement "SELECT private.assert_closing_regime_capabilities_pre_sprint133()"                                                       +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities() line 3 at PERFORM                                                        +
+ #             SQL statement "SELECT private.assert_closing_regime_capabilities()"                                                                     +
+ #             PL/pgSQL function public.activate_stock_count_regime(uuid,uuid) line 6 at PERFORM                                                       +
+ #             SQL statement "select public.activate_stock_count_regime('27100000-0000-4000-8000-000000000001','27000000-0000-4000-8000-000000000001')"+
+ #             PL/pgSQL function lives_ok(text,text) line 14 at EXECUTE
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+                                                                        lives_ok                                                                        
+--------------------------------------------------------------------------------------------------------------------------------------------------------
+ not ok 18 - Path B activation also succeeds for a shop with an old 11.4b row and no current session                                                   +
+ # Failed test 18: "Path B activation also succeeds for a shop with an old 11.4b row and no current session"                                           +
+ #     died: P0001: closing_regime_capabilities_incomplete                                                                                             +
+ #         DETAIL:     sale_correction_function_semantics_invalid:OPERATION_POLICY:4d1f7fabcbf63aeb86445e1fb38a4a2bd55962cf94cd0b80821150faaeb4540b    +
+ #         CONTEXT:                                                                                                                                    +
+ #             PL/pgSQL function private.assert_sprint13c_capabilities() line 182 at RAISE                                                             +
+ #             SQL statement "SELECT private.assert_sprint13c_capabilities()"                                                                          +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities_sprint13pre_evidence() line 4 at PERFORM                                   +
+ #             SQL statement "SELECT private.assert_closing_regime_capabilities_sprint13pre_evidence()"                                                +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities_sprint132a_pre() line 3 at PERFORM                                         +
+ #             SQL statement "SELECT private.assert_closing_regime_capabilities_sprint132a_pre()"                                                      +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities_pre_sprint133() line 3 at PERFORM                                          +
+ #             SQL statement "SELECT private.assert_closing_regime_capabilities_pre_sprint133()"                                                       +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities() line 3 at PERFORM                                                        +
+ #             SQL statement "SELECT private.assert_closing_regime_capabilities()"                                                                     +
+ #             PL/pgSQL function public.activate_stock_count_regime(uuid,uuid) line 6 at PERFORM                                                       +
+ #             SQL statement "select public.activate_stock_count_regime('28100000-0000-4000-8000-000000000001','27000000-0000-4000-8000-000000000001')"+
+ #             PL/pgSQL function lives_ok(text,text) line 14 at EXECUTE
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+                                                                        lives_ok                                                                        
+--------------------------------------------------------------------------------------------------------------------------------------------------------
+ not ok 19 - Path B activation succeeds for a shop with an old row and an ACTIVE session                                                               +
+ # Failed test 19: "Path B activation succeeds for a shop with an old row and an ACTIVE session"                                                       +
+ #     died: P0001: closing_regime_capabilities_incomplete                                                                                             +
+ #         DETAIL:     sale_correction_function_semantics_invalid:OPERATION_POLICY:4d1f7fabcbf63aeb86445e1fb38a4a2bd55962cf94cd0b80821150faaeb4540b    +
+ #         CONTEXT:                                                                                                                                    +
+ #             PL/pgSQL function private.assert_sprint13c_capabilities() line 182 at RAISE                                                             +
+ #             SQL statement "SELECT private.assert_sprint13c_capabilities()"                                                                          +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities_sprint13pre_evidence() line 4 at PERFORM                                   +
+ #             SQL statement "SELECT private.assert_closing_regime_capabilities_sprint13pre_evidence()"                                                +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities_sprint132a_pre() line 3 at PERFORM                                         +
+ #             SQL statement "SELECT private.assert_closing_regime_capabilities_sprint132a_pre()"                                                      +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities_pre_sprint133() line 3 at PERFORM                                          +
+ #             SQL statement "SELECT private.assert_closing_regime_capabilities_pre_sprint133()"                                                       +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities() line 3 at PERFORM                                                        +
+ #             SQL statement "SELECT private.assert_closing_regime_capabilities()"                                                                     +
+ #             PL/pgSQL function public.activate_stock_count_regime(uuid,uuid) line 6 at PERFORM                                                       +
+ #             SQL statement "select public.activate_stock_count_regime('29100000-0000-4000-8000-000000000001','27000000-0000-4000-8000-000000000001')"+
+ #             PL/pgSQL function lives_ok(text,text) line 14 at EXECUTE
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+                                                                        lives_ok                                                                        
+--------------------------------------------------------------------------------------------------------------------------------------------------------
+ not ok 20 - Path B activation succeeds for an old-row shop whose session was already CLOSING                                                          +
+ # Failed test 20: "Path B activation succeeds for an old-row shop whose session was already CLOSING"                                                  +
+ #     died: P0001: closing_regime_capabilities_incomplete                                                                                             +
+ #         DETAIL:     sale_correction_function_semantics_invalid:OPERATION_POLICY:4d1f7fabcbf63aeb86445e1fb38a4a2bd55962cf94cd0b80821150faaeb4540b    +
+ #         CONTEXT:                                                                                                                                    +
+ #             PL/pgSQL function private.assert_sprint13c_capabilities() line 182 at RAISE                                                             +
+ #             SQL statement "SELECT private.assert_sprint13c_capabilities()"                                                                          +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities_sprint13pre_evidence() line 4 at PERFORM                                   +
+ #             SQL statement "SELECT private.assert_closing_regime_capabilities_sprint13pre_evidence()"                                                +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities_sprint132a_pre() line 3 at PERFORM                                         +
+ #             SQL statement "SELECT private.assert_closing_regime_capabilities_sprint132a_pre()"                                                      +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities_pre_sprint133() line 3 at PERFORM                                          +
+ #             SQL statement "SELECT private.assert_closing_regime_capabilities_pre_sprint133()"                                                       +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities() line 3 at PERFORM                                                        +
+ #             SQL statement "SELECT private.assert_closing_regime_capabilities()"                                                                     +
+ #             PL/pgSQL function public.activate_stock_count_regime(uuid,uuid) line 6 at PERFORM                                                       +
+ #             SQL statement "select public.activate_stock_count_regime('30100000-0000-4000-8000-000000000001','27000000-0000-4000-8000-000000000001')"+
+ #             PL/pgSQL function lives_ok(text,text) line 14 at EXECUTE
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+                                                                        lives_ok                                                                        
+--------------------------------------------------------------------------------------------------------------------------------------------------------
+ not ok 21 - Path B activation succeeds when the shop has only historical CLOSED sessions                                                              +
+ # Failed test 21: "Path B activation succeeds when the shop has only historical CLOSED sessions"                                                      +
+ #     died: P0001: closing_regime_capabilities_incomplete                                                                                             +
+ #         DETAIL:     sale_correction_function_semantics_invalid:OPERATION_POLICY:4d1f7fabcbf63aeb86445e1fb38a4a2bd55962cf94cd0b80821150faaeb4540b    +
+ #         CONTEXT:                                                                                                                                    +
+ #             PL/pgSQL function private.assert_sprint13c_capabilities() line 182 at RAISE                                                             +
+ #             SQL statement "SELECT private.assert_sprint13c_capabilities()"                                                                          +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities_sprint13pre_evidence() line 4 at PERFORM                                   +
+ #             SQL statement "SELECT private.assert_closing_regime_capabilities_sprint13pre_evidence()"                                                +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities_sprint132a_pre() line 3 at PERFORM                                         +
+ #             SQL statement "SELECT private.assert_closing_regime_capabilities_sprint132a_pre()"                                                      +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities_pre_sprint133() line 3 at PERFORM                                          +
+ #             SQL statement "SELECT private.assert_closing_regime_capabilities_pre_sprint133()"                                                       +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities() line 3 at PERFORM                                                        +
+ #             SQL statement "SELECT private.assert_closing_regime_capabilities()"                                                                     +
+ #             PL/pgSQL function public.activate_stock_count_regime(uuid,uuid) line 6 at PERFORM                                                       +
+ #             SQL statement "select public.activate_stock_count_regime('31100000-0000-4000-8000-000000000001','27000000-0000-4000-8000-000000000001')"+
+ #             PL/pgSQL function lives_ok(text,text) line 14 at EXECUTE
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+                                                                        lives_ok                                                                        
+--------------------------------------------------------------------------------------------------------------------------------------------------------
+ not ok 22 - Path A activation captures a current CLOSING attempt without fabricating old stock history                                                +
+ # Failed test 22: "Path A activation captures a current CLOSING attempt without fabricating old stock history"                                        +
+ #     died: P0001: closing_regime_capabilities_incomplete                                                                                             +
+ #         DETAIL:     sale_correction_function_semantics_invalid:OPERATION_POLICY:4d1f7fabcbf63aeb86445e1fb38a4a2bd55962cf94cd0b80821150faaeb4540b    +
+ #         CONTEXT:                                                                                                                                    +
+ #             PL/pgSQL function private.assert_sprint13c_capabilities() line 182 at RAISE                                                             +
+ #             SQL statement "SELECT private.assert_sprint13c_capabilities()"                                                                          +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities_sprint13pre_evidence() line 4 at PERFORM                                   +
+ #             SQL statement "SELECT private.assert_closing_regime_capabilities_sprint13pre_evidence()"                                                +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities_sprint132a_pre() line 3 at PERFORM                                         +
+ #             SQL statement "SELECT private.assert_closing_regime_capabilities_sprint132a_pre()"                                                      +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities_pre_sprint133() line 3 at PERFORM                                          +
+ #             SQL statement "SELECT private.assert_closing_regime_capabilities_pre_sprint133()"                                                       +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities() line 3 at PERFORM                                                        +
+ #             SQL statement "SELECT private.assert_closing_regime_capabilities()"                                                                     +
+ #             PL/pgSQL function public.activate_stock_count_regime(uuid,uuid) line 6 at PERFORM                                                       +
+ #             SQL statement "select public.activate_stock_count_regime('32100000-0000-4000-8000-000000000001','27000000-0000-4000-8000-000000000001')"+
+ #             PL/pgSQL function lives_ok(text,text) line 14 at EXECUTE
+(1 row)
+
+RESET
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+                              is                               
+---------------------------------------------------------------
+ ok 23 - Path B preserves the old stock activation row exactly
+(1 row)
+
+                                             is                                              
+---------------------------------------------------------------------------------------------
+ ok 24 - Path A writes separate stock and closing rows from the same exact captured boundary
+(1 row)
+
+                                          ok                                           
+---------------------------------------------------------------------------------------
+ not ok 25 - Path A creates exactly one row for each distinct activation truth        +
+ # Failed test 25: "Path A creates exactly one row for each distinct activation truth"
+(1 row)
+
+                                          is                                           
+---------------------------------------------------------------------------------------
+ not ok 26 - Path A captures the exact current CLOSING attempt at its boundary        +
+ # Failed test 26: "Path A captures the exact current CLOSING attempt at its boundary"+
+ #         have: NULL                                                                 +
+ #         want: 32400000-0000-4000-8000-000000000001:3
+(1 row)
+
+                                                               is                                                               
+--------------------------------------------------------------------------------------------------------------------------------
+ not ok 27 - Path A creates a fresh stock boundary at the same current history row; it does not fabricate older history        +
+ # Failed test 27: "Path A creates a fresh stock boundary at the same current history row; it does not fabricate older history"+
+ #         have: NULL                                                                                                          +
+ #         want: 32400000-0000-4000-8000-000000000001:3
+(1 row)
+
+                                                  ok                                                  
+------------------------------------------------------------------------------------------------------
+ not ok 28 - Path A grandfathering derives from the separate exact-attempt closing activation        +
+ # Failed test 28: "Path A grandfathering derives from the separate exact-attempt closing activation"
+(1 row)
+
+                                     is                                      
+-----------------------------------------------------------------------------
+ not ok 29 - Path B creates a separate closing-regime activation row        +
+ # Failed test 29: "Path B creates a separate closing-regime activation row"+
+ #         have: 0                                                          +
+ #         want: 1
+(1 row)
+
+                                     ok                                     
+----------------------------------------------------------------------------
+ not ok 30 - idle Path B activation captures no fabricated boundary        +
+ # Failed test 30: "idle Path B activation captures no fabricated boundary"+
+ #     (test result was NULL)
+(1 row)
+
+                              ok                               
+---------------------------------------------------------------
+ ok 31 - stock exemption does not derive from the new 11.5 row
+(1 row)
+
+                                           ok                                           
+----------------------------------------------------------------------------------------
+ not ok 32 - ACTIVE Path B activation captures no grandfathered closing attempt        +
+ # Failed test 32: "ACTIVE Path B activation captures no grandfathered closing attempt"+
+ #     (test result was NULL)
+(1 row)
+
+                             ok                             
+------------------------------------------------------------
+ ok 33 - ACTIVE Path B session attempt is not grandfathered
+(1 row)
+
+                                        is                                        
+----------------------------------------------------------------------------------
+ not ok 34 - CLOSING Path B activation captures the exact current attempt        +
+ # Failed test 34: "CLOSING Path B activation captures the exact current attempt"+
+ #         have: NULL                                                            +
+ #         want: 30400000-0000-4000-8000-000000000001:3
+(1 row)
+
+                                             is                                              
+---------------------------------------------------------------------------------------------
+ ok 35 - CLOSING Path B preserves the exact pre-existing stock boundary, actor and timestamp
+(1 row)
+
+                                         ok                                         
+------------------------------------------------------------------------------------
+ ok 36 - Path B stock exemption derives from the unchanged old stock activation row
+(1 row)
+
+                                             ok                                             
+--------------------------------------------------------------------------------------------
+ not ok 37 - only the new closing-regime row grandfathers the exact CLOSING attempt        +
+ # Failed test 37: "only the new closing-regime row grandfathers the exact CLOSING attempt"
+(1 row)
+
+                                    ok                                    
+--------------------------------------------------------------------------
+ not ok 38 - historical CLOSED Path B captures no active boundary        +
+ # Failed test 38: "historical CLOSED Path B captures no active boundary"+
+ #     (test result was NULL)
+(1 row)
+
+                                ok                                
+------------------------------------------------------------------
+ ok 39 - historical CLOSED Path B grants no grandfathered attempt
+(1 row)
+
+                                       is                                       
+--------------------------------------------------------------------------------
+ ok 40 - historical CLOSED Path B preserves its old stock activation provenance
+(1 row)
+
+                                   is                                   
+------------------------------------------------------------------------
+ ok 41 - ACTIVE Path B preserves historical stock activation provenance
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                 lives_ok                                  
+---------------------------------------------------------------------------
+ ok 42 - Path B ACTIVE boundary begins a non-grandfathered current attempt
+(1 row)
+
+CREATE TABLE
+ERROR:  session_not_closing
+CONTEXT:  PL/pgSQL function public.get_cash_count_context(uuid,uuid) line 9 at RAISE

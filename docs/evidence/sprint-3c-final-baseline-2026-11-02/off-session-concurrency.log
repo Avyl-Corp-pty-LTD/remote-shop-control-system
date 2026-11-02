@@ -1,0 +1,2 @@
+PASS: 2 concurrent requests; one accepted operation; one exact replay; 1 expense; 0 cash/stock/credit facts
+process_exit_code=0

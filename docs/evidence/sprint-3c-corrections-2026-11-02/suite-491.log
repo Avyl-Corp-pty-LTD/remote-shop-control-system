@@ -1,0 +1,66 @@
+BEGIN
+ no_plan 
+---------
+(0 rows)
+
+                                  is                                  
+----------------------------------------------------------------------
+ ok 1 - off-session expense has a registered canonical operation type
+(1 row)
+
+                             ok                             
+------------------------------------------------------------
+ ok 2 - off-session Owner expenses are not offline eligible
+(1 row)
+
+                                   ok                                   
+------------------------------------------------------------------------
+ ok 3 - C1-C7 operation graph and writer membership shape remain pinned
+(1 row)
+
+                                lives_ok                                
+------------------------------------------------------------------------
+ ok 4 - C1-C7 capability assertions pass after the guarded static repin
+(1 row)
+
+                    lives_ok                     
+-------------------------------------------------
+ ok 5 - CK19 capability assertions remain intact
+(1 row)
+
+                       ok                        
+-------------------------------------------------
+ ok 6 - off-session writer is authenticated-only
+(1 row)
+
+                     ok                      
+---------------------------------------------
+ ok 7 - expense source table remains private
+(1 row)
+
+                         ok                          
+-----------------------------------------------------
+ ok 8 - trusted accounting business date is not null
+(1 row)
+
+                              ok                               
+---------------------------------------------------------------
+ ok 9 - expense business-date provenance remains trigger-owned
+(1 row)
+
+                                                       ok                                                        
+-----------------------------------------------------------------------------------------------------------------
+ ok 10 - session-null constraint is restricted to the new expense type and the established reservation lifecycle
+(1 row)
+
+INSERT 0 3
+INSERT 0 2
+INSERT 0 3
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+ERROR:  invalid_envelope
+CONTEXT:  PL/pgSQL function private.parse_operation_envelope(jsonb) line 11 at RAISE

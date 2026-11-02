@@ -1,0 +1,146 @@
+BEGIN
+ no_plan 
+---------
+(0 rows)
+
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+                set_config                
+------------------------------------------
+ {"role":"service_role","iss":"supabase"}
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+                                lives_ok                                 
+-------------------------------------------------------------------------
+ ok 1 - positive control: enablement passes with all exact-attempt links
+(1 row)
+
+CREATE FUNCTION
+CREATE FUNCTION
+                                   ok                                   
+------------------------------------------------------------------------
+ ok 2 - C1 cash count to exact closing history removal stops both paths
+(1 row)
+
+                                   ok                                   
+------------------------------------------------------------------------
+ ok 3 - C2 cash count to exact operation actor removal stops both paths
+(1 row)
+
+                                  ok                                  
+----------------------------------------------------------------------
+ ok 4 - C3 cash count to exact blind context removal stops both paths
+(1 row)
+
+                                    ok                                    
+--------------------------------------------------------------------------
+ ok 5 - S1 stock header to exact closing history removal stops both paths
+(1 row)
+
+                                    ok                                    
+--------------------------------------------------------------------------
+ ok 6 - S2 stock header to exact operation actor removal stops both paths
+(1 row)
+
+                             ok                             
+------------------------------------------------------------
+ ok 7 - S3 stock header to session removal stops both paths
+(1 row)
+
+                              ok                               
+---------------------------------------------------------------
+ ok 8 - S4 stock line to exact header removal stops both paths
+(1 row)
+
+                                 ok                                 
+--------------------------------------------------------------------
+ ok 9 - S5 stock exclusion to exact header removal stops both paths
+(1 row)
+
+                                 ok                                 
+--------------------------------------------------------------------
+ ok 10 - X1 close to exact CLOSING history removal stops both paths
+(1 row)
+
+                                ok                                 
+-------------------------------------------------------------------
+ ok 11 - X2 close to exact CLOSED history removal stops both paths
+(1 row)
+
+                                ok                                
+------------------------------------------------------------------
+ ok 12 - X3 close to exact cash evidence removal stops both paths
+(1 row)
+
+                                ok                                 
+-------------------------------------------------------------------
+ ok 13 - X4 close to exact stock evidence removal stops both paths
+(1 row)
+
+                              ok                               
+---------------------------------------------------------------
+ ok 14 - X5 close to session identity removal stops both paths
+(1 row)
+
+                           ok                           
+--------------------------------------------------------
+ ok 15 - X6 exception to close removal stops both paths
+(1 row)
+
+                          ok                           
+-------------------------------------------------------
+ ok 16 - X7 item to exception removal stops both paths
+(1 row)
+
+CREATE FUNCTION
+                                     ok                                     
+----------------------------------------------------------------------------
+ ok 17 - same-name session-only substitute fails both activation preflights
+(1 row)
+
+CREATE FUNCTION
+                                      ok                                      
+------------------------------------------------------------------------------
+ ok 18 - NOT VALID exact-attempt FK is rejected by both activation preflights
+(1 row)
+
+                                     ok                                     
+----------------------------------------------------------------------------
+ ok 19 - wrong referential action is rejected by both activation preflights
+(1 row)
+
+CREATE FUNCTION
+ERROR:  insert or update on table "cash_counts" violates foreign key constraint "cash_counts_shop_session_id_shop_id_closing_attempt_seq_cl_fkey"
+DETAIL:  Key (shop_id, shop_session_id, closing_attempt_seq, closing_state)=(465fa7ae-f3d3-4e6d-ab88-5647fba82cd9, 35f40320-c609-411f-a02f-d1ca3ba84585, 3, closing) is not present in table "shop_session_state_history".
+CONTEXT:  SQL statement "alter table public.cash_counts add constraint cash_counts_shop_session_id_shop_id_closing_attempt_seq_cl_fkey FOREIGN KEY(shop_id,shop_session_id,closing_attempt_seq,closing_state) REFERENCES public.shop_session_state_history(session_id,shop_id,seq,to_state) ON DELETE RESTRICT"
+PL/pgSQL function pg_temp_62.cash_fk_column_order_refused(text) line 15 at EXECUTE

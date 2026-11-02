@@ -1,0 +1,181 @@
+BEGIN
+ no_plan 
+---------
+(0 rows)
+
+                                     ok                                     
+----------------------------------------------------------------------------
+ ok 1 - every Owner read is SECURITY DEFINER with a fixed empty search_path
+(1 row)
+
+                         ok                          
+-----------------------------------------------------
+ ok 2 - Owner read RPC grants are authenticated-only
+(1 row)
+
+                                 ok                                 
+--------------------------------------------------------------------
+ ok 3 - private dashboard authority helper is not directly callable
+(1 row)
+
+INSERT 0 2
+INSERT 0 2
+INSERT 0 2
+SET
+              set_config              
+--------------------------------------
+ 91000000-0000-4000-8000-000000000001
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"91000000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                           is                            
+---------------------------------------------------------
+ ok 4 - empty shop has explicit no-current-session state
+(1 row)
+
+                              ok                              
+--------------------------------------------------------------
+ ok 5 - Today without a session does not fabricate zero sales
+(1 row)
+
+                       is                        
+-------------------------------------------------
+ ok 6 - cash response preserves no-session state
+(1 row)
+
+                               is                                
+-----------------------------------------------------------------
+ ok 7 - empty stock response remains an available canonical read
+(1 row)
+
+                                ok                                 
+-------------------------------------------------------------------
+ ok 8 - Stock summary response contains no unbounded detail arrays
+(1 row)
+
+                                                           ok                                                           
+------------------------------------------------------------------------------------------------------------------------
+ ok 9 - Stock summary and Attention use bounded shared canonical reconciliation while Home composes their bounded reads
+(1 row)
+
+                                                     ok                                                      
+-------------------------------------------------------------------------------------------------------------
+ ok 10 - Stock countState derives from the full one-count canonical projection, not the unresolved Owner set
+(1 row)
+
+                                                                  ok                                                                  
+--------------------------------------------------------------------------------------------------------------------------------------
+ ok 11 - canonical and bounded reconciliation share the set-based supersession predicate limited to inactive_zero_expected exclusions
+(1 row)
+
+                                   ok                                   
+------------------------------------------------------------------------
+ ok 12 - count-state and supersession helpers are not directly readable
+(1 row)
+
+                        is                        
+--------------------------------------------------
+ ok 13 - empty credit aggregate is canonical zero
+(1 row)
+
+                             is                             
+------------------------------------------------------------
+ ok 14 - freshness response has no fabricated check-in lane
+(1 row)
+
+                              is                              
+--------------------------------------------------------------
+ ok 15 - canonical attention count equals its empty item list
+(1 row)
+
+                           is                           
+--------------------------------------------------------
+ ok 16 - empty activity page returns no inferred events
+(1 row)
+
+                            ok                             
+-----------------------------------------------------------
+ ok 17 - Home response contains only headline module facts
+(1 row)
+
+                throws_ok                
+-----------------------------------------
+ ok 18 - Owner cannot query another shop
+(1 row)
+
+RESET
+SET
+              set_config              
+--------------------------------------
+ 91000000-0000-4000-8000-000000000002
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"91000000-0000-4000-8000-000000000002","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                    throws_ok                    
+-------------------------------------------------
+ ok 19 - Worker cannot call Owner attention read
+(1 row)
+
+RESET
+UPDATE 1
+SET
+              set_config              
+--------------------------------------
+ 91000000-0000-4000-8000-000000000001
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"91000000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                     throws_ok                     
+---------------------------------------------------
+ ok 20 - revoked Owner cannot call dashboard reads
+(1 row)
+
+RESET
+                     is                     
+--------------------------------------------
+ ok 21 - a count without lines is SUBMITTED
+(1 row)
+
+                         is                         
+----------------------------------------------------
+ ok 22 - a count whose lines all match is SUBMITTED
+(1 row)
+
+                          is                          
+------------------------------------------------------
+ ok 23 - every discrepancy line decided is RECONCILED
+(1 row)
+
+                                            is                                             
+-------------------------------------------------------------------------------------------
+ ok 24 - an undecided non-zero line outside A6 (superseded) is DISCREPANCY, not RECONCILED
+(1 row)
+
+                          is                          
+------------------------------------------------------
+ ok 25 - a pending A6 line is RECONCILIATION_REQUIRED
+(1 row)
+
+                                   is                                    
+-------------------------------------------------------------------------
+ ok 26 - an undecidable line blocked by unresolved operations is BLOCKED
+(1 row)
+
+ finish 
+--------
+ 1..26
+(1 row)
+
+ROLLBACK

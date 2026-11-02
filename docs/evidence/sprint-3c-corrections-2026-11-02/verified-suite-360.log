@@ -1,0 +1,151 @@
+BEGIN
+ no_plan 
+---------
+(0 rows)
+
+             has_table             
+-----------------------------------
+ ok 1 - cash review history exists
+(1 row)
+
+                has_table                 
+------------------------------------------
+ ok 2 - cash review command ledger exists
+(1 row)
+
+                    has_table                     
+--------------------------------------------------
+ ok 3 - Worker freshness uses latest-head storage
+(1 row)
+
+                       ok                       
+------------------------------------------------
+ ok 4 - all Sprint 12 control tables enable RLS
+(1 row)
+
+                            ok                            
+----------------------------------------------------------
+ ok 5 - API roles have no direct control-table privileges
+(1 row)
+
+                                     ok                                     
+----------------------------------------------------------------------------
+ ok 6 - review rows and command outcomes are protected as immutable history
+(1 row)
+
+                           ok                            
+---------------------------------------------------------
+ ok 7 - check-in lane identity is exactly (shop, device)
+(1 row)
+
+                                        ok                                         
+-----------------------------------------------------------------------------------
+ ok 8 - each review is bound to shop, canonical count, session and closing attempt
+(1 row)
+
+                                   ok                                   
+------------------------------------------------------------------------
+ ok 9 - review provenance is tied to its canonical membership and actor
+(1 row)
+
+                                    ok                                    
+--------------------------------------------------------------------------
+ ok 10 - cash review RPC is SECURITY DEFINER with fixed empty search_path
+(1 row)
+
+                                      ok                                      
+------------------------------------------------------------------------------
+ ok 11 - Worker check-in RPC is SECURITY DEFINER with fixed empty search_path
+(1 row)
+
+                      ok                       
+-----------------------------------------------
+ ok 12 - cash review RPC is authenticated-only
+(1 row)
+
+                        ok                         
+---------------------------------------------------
+ ok 13 - Worker check-in RPC is authenticated-only
+(1 row)
+
+                                          ok                                          
+--------------------------------------------------------------------------------------
+ ok 14 - cash review RPC accepts identities and disposition, never accounting amounts
+(1 row)
+
+                                             ok                                             
+--------------------------------------------------------------------------------------------
+ ok 15 - cash review validates session identity without acquiring any shop-session row lock
+(1 row)
+
+                                         ok                                         
+------------------------------------------------------------------------------------
+ ok 16 - check-in orders replacements under its lane lock using server receipt time
+(1 row)
+
+                                           ok                                            
+-----------------------------------------------------------------------------------------
+ ok 17 - freshness state is not an input to operation, session, count or close authority
+(1 row)
+
+                                         ok                                         
+------------------------------------------------------------------------------------
+ ok 18 - review state exposes REVIEWED closed and REOPENED open attention semantics
+(1 row)
+
+                              is                               
+---------------------------------------------------------------
+ ok 19 - zero canonical variance cannot enter review lifecycle
+(1 row)
+
+                                is                                
+------------------------------------------------------------------
+ ok 20 - unknown canonical variance cannot enter review lifecycle
+(1 row)
+
+                               is                                
+-----------------------------------------------------------------
+ ok 21 - only non-zero known variance passes reviewability guard
+(1 row)
+
+                                    ok                                     
+---------------------------------------------------------------------------
+ ok 22 - Owner review command enforces the tested canonical variance guard
+(1 row)
+
+                                                                            ok                                                                             
+-----------------------------------------------------------------------------------------------------------------------------------------------------------
+ ok 23 - review eligibility is the effective canonical count, not its attempt state (aborted counts stay reviewable; behaviour proven in cash-concurrency)
+(1 row)
+
+                                     ok                                     
+----------------------------------------------------------------------------
+ ok 24 - review state read is SECURITY DEFINER with fixed empty search_path
+(1 row)
+
+                              ok                              
+--------------------------------------------------------------
+ ok 25 - review private helpers are not callable by API roles
+(1 row)
+
+                                                    is                                                    
+----------------------------------------------------------------------------------------------------------
+ ok 26 - Worker check-in writer and Owner freshness/possible-unsynced reads name the freshness head table
+(1 row)
+
+                                         is                                          
+-------------------------------------------------------------------------------------
+ ok 27 - review command, state helper, and Owner reads name the review history table
+(1 row)
+
+                                               ok                                                
+-------------------------------------------------------------------------------------------------
+ ok 28 - review and review-state functions write no accounting, deposit, close or movement table
+(1 row)
+
+ finish 
+--------
+ 1..28
+(1 row)
+
+ROLLBACK

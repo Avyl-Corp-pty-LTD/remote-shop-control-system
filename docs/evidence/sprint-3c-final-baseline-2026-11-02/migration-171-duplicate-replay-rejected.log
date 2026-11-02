@@ -1,0 +1,7 @@
+This records a deliberate duplicate execution of migration 171 on Database A after its first complete application. The migration rejected its already-updated validator anchor and rolled back; this is not the baseline replay failure and did not mutate the database.
+
+BEGIN
+psql:<stdin>:64: ERROR:  sprint_3b_expense_payload_anchor_missing_or_ambiguous
+DETAIL:  private.cash_payload_valid(jsonb,text)
+CONTEXT:  PL/pgSQL function inline_code_block line 33 at RAISE
+exit_code=3

@@ -1,0 +1,8 @@
+42: 2026-11-02 11:31:28.714 UTC [108] LOG:  database system is ready to accept connections
+1231: 2026-11-02 11:32:11.693 UTC [1] LOG:  database system is ready to accept connections
+8616: 2026-11-02 13:21:44.667 UTC [1] LOG:  checkpointer process (PID 358) was terminated by signal 9: Killed
+8618: 2026-11-02 13:21:45.087 UTC [1] LOG:  all server processes terminated; reinitializing
+8619: 2026-11-02 13:21:48.576 UTC [8350] LOG:  database system was interrupted; last known up at 2026-11-02 13:19:27 UTC
+8627: 2026-11-02 13:22:12.684 UTC [8350] LOG:  database system was not properly shut down; automatic recovery in progress
+8628: 2026-11-02 13:22:13.023 UTC [8350] LOG:  redo starts at 0/18586E68
+8633: 2026-11-02 13:22:13.716 UTC [1] LOG:  database system is ready to accept connections

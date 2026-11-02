@@ -1,0 +1,558 @@
+BEGIN
+ no_plan 
+---------
+(0 rows)
+
+INSERT 0 2
+INSERT 0 1
+INSERT 0 1
+INSERT 0 3
+INSERT 0 1
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+SET
+ act 
+-----
+ 
+(1 row)
+
+          lives_ok          
+----------------------------
+ ok 1 - Owner opens session
+(1 row)
+
+            lives_ok            
+--------------------------------
+ ok 2 - Owner activates session
+(1 row)
+
+                   lives_ok                   
+----------------------------------------------
+ ok 3 - Owner begins the 11.5 closing attempt
+(1 row)
+
+RESET
+SET
+                set_config                
+------------------------------------------
+ {"role":"service_role","iss":"supabase"}
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+                             lives_ok                             
+------------------------------------------------------------------
+ ok 4 - trusted deployment enablement passes capability preflight
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+                                lives_ok                                 
+-------------------------------------------------------------------------
+ ok 5 - trusted per-shop activation captures the active attempt boundary
+(1 row)
+
+RESET
+SET
+ act 
+-----
+ 
+(1 row)
+
+                      lives_ok                      
+----------------------------------------------------
+ ok 6 - Owner opens a separate dormant shop session
+(1 row)
+
+                    lives_ok                     
+-------------------------------------------------
+ ok 7 - Owner activates the dormant shop session
+(1 row)
+
+                 lives_ok                  
+-------------------------------------------
+ ok 8 - dormant shop enters legacy CLOSING
+(1 row)
+
+                        throws_ok                         
+----------------------------------------------------------
+ ok 9 - dormant shop cannot use the new normal close path
+(1 row)
+
+                          throws_ok                           
+--------------------------------------------------------------
+ ok 10 - dormant shop cannot use the new exception close path
+(1 row)
+
+                             throws_ok                              
+--------------------------------------------------------------------
+ ok 11 - dormant shop cannot query 11.5-only prerequisite semantics
+(1 row)
+
+RESET
+                              is                               
+---------------------------------------------------------------
+ ok 12 - dormant refusal leaves legacy session state unchanged
+(1 row)
+
+                        is                         
+---------------------------------------------------
+ ok 13 - dormant refusal creates no close evidence
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                 throws_ok                                 
+---------------------------------------------------------------------------
+ ok 14 - normal close refuses when cash and stock evidence are both absent
+(1 row)
+
+RESET
+                           is                           
+--------------------------------------------------------
+ ok 15 - blocked normal close has no session transition
+(1 row)
+
+                      is                       
+-----------------------------------------------
+ ok 16 - blocked normal close leaves no result
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                     throws_ok                      
+----------------------------------------------------
+ ok 17 - Worker cannot invoke Owner exception close
+(1 row)
+
+RESET
+                          is                           
+-------------------------------------------------------
+ ok 18 - Worker exception refusal creates no close row
+(1 row)
+
+                            is                             
+-----------------------------------------------------------
+ ok 19 - Worker exception refusal creates no exception row
+(1 row)
+
+                             is                              
+-------------------------------------------------------------
+ ok 20 - Worker exception refusal creates no exception items
+(1 row)
+
+                              is                               
+---------------------------------------------------------------
+ ok 21 - Worker exception refusal leaves the session unchanged
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                    throws_ok                     
+--------------------------------------------------
+ ok 22 - stale incomplete acknowledgement refuses
+(1 row)
+
+                               lives_ok                               
+----------------------------------------------------------------------
+ ok 23 - Owner exception close accepts the exact computed missing set
+(1 row)
+
+                                 lives_ok                                  
+---------------------------------------------------------------------------
+ ok 24 - same close ID and full payload replays the canonical close result
+(1 row)
+
+                      throws_ok                       
+------------------------------------------------------
+ ok 25 - same close ID with changed payload conflicts
+(1 row)
+
+RESET
+                       is                        
+-------------------------------------------------
+ ok 26 - immutable result records exception mode
+(1 row)
+
+                                               is                                                
+-------------------------------------------------------------------------------------------------
+ ok 27 - exception result does not fabricate missing evidence and preserves exact grandfathering
+(1 row)
+
+                                is                                
+------------------------------------------------------------------
+ ok 28 - persisted exception items equal the computed missing set
+(1 row)
+
+                        is                         
+---------------------------------------------------
+ ok 29 - exception does not fabricate a cash count
+(1 row)
+
+                          is                          
+------------------------------------------------------
+ ok 30 - valid exception close makes session terminal
+(1 row)
+
+                                            lives_ok                                            
+------------------------------------------------------------------------------------------------
+ ok 31 - deferred close integrity accepts the valid exception structure at transaction boundary
+(1 row)
+
+                         throws_ok                          
+------------------------------------------------------------
+ ok 32 - trusted direct UPDATE cannot rewrite close history
+(1 row)
+
+                         throws_ok                          
+------------------------------------------------------------
+ ok 33 - trusted direct DELETE cannot drift the missing set
+(1 row)
+
+CREATE FUNCTION
+REVOKE
+                                      ok                                       
+-------------------------------------------------------------------------------
+ ok 34 - normal close with missing status is rejected by the same-row contract
+(1 row)
+
+                                  ok                                   
+-----------------------------------------------------------------------
+ ok 35 - deferred integrity rejects an extra missing-prerequisite item
+(1 row)
+
+                                   ok                                   
+------------------------------------------------------------------------
+ ok 36 - deferred integrity rejects omission of the actual missing item
+(1 row)
+
+                                        ok                                         
+-----------------------------------------------------------------------------------
+ ok 37 - deferred integrity rejects exception close with no exception row or items
+(1 row)
+
+                                           ok                                           
+----------------------------------------------------------------------------------------
+ ok 38 - deferred integrity rejects missing stock status without its exact missing item
+(1 row)
+
+                                    ok                                     
+---------------------------------------------------------------------------
+ ok 39 - deferred integrity rejects an exception with an empty missing set
+(1 row)
+
+                                            ok                                             
+-------------------------------------------------------------------------------------------
+ ok 40 - exception row cannot be removed while immutable missing-item children refer to it
+(1 row)
+
+                                          ok                                          
+--------------------------------------------------------------------------------------
+ ok 41 - satisfied cash without evidence is rejected by same-row evidence equivalence
+(1 row)
+
+                                          ok                                           
+---------------------------------------------------------------------------------------
+ ok 42 - satisfied stock without evidence is rejected by same-row evidence equivalence
+(1 row)
+
+                               ok                               
+----------------------------------------------------------------
+ ok 43 - missing cash with a fabricated evidence id is rejected
+(1 row)
+
+                               ok                                
+-----------------------------------------------------------------
+ ok 44 - missing stock with a fabricated evidence id is rejected
+(1 row)
+
+                                        ok                                        
+----------------------------------------------------------------------------------
+ ok 45 - exact-attempt evidence FK rejects a fabricated satisfied count reference
+(1 row)
+
+                            ok                             
+-----------------------------------------------------------
+ ok 46 - close shop identity FK rejects a cross-shop close
+(1 row)
+
+                               ok                                
+-----------------------------------------------------------------
+ ok 47 - close session identity FK rejects a cross-session close
+(1 row)
+
+                                           ok                                           
+----------------------------------------------------------------------------------------
+ ok 48 - close attempt CHECK rejects a nonexistent or wrong attempt before the FK check
+(1 row)
+
+                                           throws_ok                                           
+-----------------------------------------------------------------------------------------------
+ ok 49 - direct duplicate-item write is blocked before it can rewrite the accepted missing set
+(1 row)
+
+                                                 ok                                                  
+-----------------------------------------------------------------------------------------------------
+ ok 50 - duplicate item is rejected by the relational primary key when the trusted guard is bypassed
+(1 row)
+
+                                      throws_ok                                      
+-------------------------------------------------------------------------------------
+ ok 51 - direct forged evidence write is blocked before it can rewrite close history
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                         throws_ok                          
+------------------------------------------------------------
+ ok 52 - second close ID cannot create another close result
+(1 row)
+
+RESET
+                          is                          
+------------------------------------------------------
+ ok 53 - exactly one CLOSED history transition exists
+(1 row)
+
+SET CONSTRAINTS
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                  lives_ok                                   
+-----------------------------------------------------------------------------
+ ok 54 - Owner opens a second activated session for the no-exception control
+(1 row)
+
+                         lives_ok                         
+----------------------------------------------------------
+ ok 55 - Owner activates the no-exception control session
+(1 row)
+
+                       lives_ok                        
+-------------------------------------------------------
+ ok 56 - Owner begins the no-exception control attempt
+(1 row)
+
+RESET
+SET
+ act 
+-----
+ 
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+                                is                                
+------------------------------------------------------------------
+ ok 57 - real complete empty stock scope satisfies stock evidence
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+                              is                               
+---------------------------------------------------------------
+ ok 58 - real explicit zero cash count satisfies cash evidence
+(1 row)
+
+RESET
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                     is                                      
+-----------------------------------------------------------------------------
+ ok 59 - canonical close prerequisite derivation reports no missing evidence
+(1 row)
+
+                                        throws_ok                                        
+-----------------------------------------------------------------------------------------
+ ok 60 - Owner exception path refuses when canonical prerequisites are already satisfied
+(1 row)
+
+RESET
+                             is                              
+-------------------------------------------------------------
+ ok 61 - no_exception_needed refusal creates no close result
+(1 row)
+
+                              is                              
+--------------------------------------------------------------
+ ok 62 - no_exception_needed refusal creates no exception row
+(1 row)
+
+                               is                               
+----------------------------------------------------------------
+ ok 63 - no_exception_needed refusal creates no exception items
+(1 row)
+
+                               is                               
+----------------------------------------------------------------
+ ok 64 - no_exception_needed refusal does not close the session
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                     lives_ok                                      
+-----------------------------------------------------------------------------------
+ ok 65 - normal close consumes the complete evidence before the next session opens
+(1 row)
+
+RESET
+                                     is                                      
+-----------------------------------------------------------------------------
+ ok 66 - complete-evidence session is closed before the acknowledgement case
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                             lives_ok                             
+------------------------------------------------------------------
+ ok 67 - Owner opens an attempt for ordered acknowledgement proof
+(1 row)
+
+                           lives_ok                            
+---------------------------------------------------------------
+ ok 68 - Owner activates ordered acknowledgement proof session
+(1 row)
+
+                          lives_ok                          
+------------------------------------------------------------
+ ok 69 - Owner begins ordered acknowledgement proof attempt
+(1 row)
+
+                            is                            
+----------------------------------------------------------
+ ok 70 - canonical missing set is emitted in sorted order
+(1 row)
+
+                       throws_ok                        
+--------------------------------------------------------
+ ok 71 - reordered canonical acknowledgement is refused
+(1 row)
+
+                     throws_ok                     
+---------------------------------------------------
+ ok 72 - duplicate acknowledgement item is refused
+(1 row)
+
+RESET
+                                   is                                    
+-------------------------------------------------------------------------
+ ok 73 - reordered and duplicate acknowledgements create no close result
+(1 row)
+
+                                    is                                     
+---------------------------------------------------------------------------
+ ok 74 - reordered and duplicate acknowledgements create no exception rows
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                        lives_ok                         
+---------------------------------------------------------
+ ok 75 - exact canonical ordered missing set is accepted
+(1 row)
+
+RESET
+                                  is                                   
+-----------------------------------------------------------------------
+ ok 76 - accepted exception persists exactly the canonical missing set
+(1 row)
+
+ finish 
+--------
+ 1..76
+(1 row)
+
+ROLLBACK

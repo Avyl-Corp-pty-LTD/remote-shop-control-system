@@ -1,0 +1,1120 @@
+BEGIN
+ no_plan 
+---------
+(0 rows)
+
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+                set_config                
+------------------------------------------
+ {"role":"service_role","iss":"supabase"}
+(1 row)
+
+                                 lives_ok                                  
+---------------------------------------------------------------------------
+ ok 1 - positive control: capability preflight enables the baseline schema
+(1 row)
+
+CREATE FUNCTION
+                                                             ok                                                              
+-----------------------------------------------------------------------------------------------------------------------------
+ ok 2 - RN cash closing_state: exact CHECK expression remains unchanged; both activation paths refuse nullable discriminator
+(1 row)
+
+                                        ok                                        
+----------------------------------------------------------------------------------
+ ok 3 - RN cash counted_cents: unchanged CHECK expression does not authorize NULL
+(1 row)
+
+                                  ok                                  
+----------------------------------------------------------------------
+ ok 4 - RN cash count_regime: UNKNOWN safety is enforced structurally
+(1 row)
+
+                                       ok                                       
+--------------------------------------------------------------------------------
+ ok 5 - RN cash basis_source: capability preflight refuses nullable basis class
+(1 row)
+
+                                          ok                                           
+---------------------------------------------------------------------------------------
+ ok 6 - RN cash movement_net_cents: capability preflight refuses nullable movement sum
+(1 row)
+
+                                             ok                                              
+---------------------------------------------------------------------------------------------
+ ok 7 - RN stock closing_to_state: capability preflight refuses nullable state discriminator
+(1 row)
+
+                                         ok                                         
+------------------------------------------------------------------------------------
+ ok 8 - RN stock closing_attempt_seq: capability preflight refuses nullable attempt
+(1 row)
+
+                                           ok                                           
+----------------------------------------------------------------------------------------
+ ok 9 - RN stock validity: capability preflight refuses nullable validity discriminator
+(1 row)
+
+                                       ok                                       
+--------------------------------------------------------------------------------
+ ok 10 - RN close closing_to_state: capability preflight refuses nullable state
+(1 row)
+
+                                      ok                                       
+-------------------------------------------------------------------------------
+ ok 11 - RN close closed_to_state: capability preflight refuses nullable state
+(1 row)
+
+                                ok                                 
+-------------------------------------------------------------------
+ ok 12 - RN close mode: capability preflight refuses nullable mode
+(1 row)
+
+                                     ok                                     
+----------------------------------------------------------------------------
+ ok 13 - RN close cash_status: capability preflight refuses nullable status
+(1 row)
+
+                                     ok                                      
+-----------------------------------------------------------------------------
+ ok 14 - RN close stock_status: capability preflight refuses nullable status
+(1 row)
+
+                                   ok                                    
+-------------------------------------------------------------------------
+ ok 15 - RN close attempt: capability preflight refuses nullable attempt
+(1 row)
+
+                                        ok                                         
+-----------------------------------------------------------------------------------
+ ok 16 - RN close history sequence: capability preflight refuses nullable sequence
+(1 row)
+
+                                       ok                                       
+--------------------------------------------------------------------------------
+ ok 17 - RN exception reason_code: capability preflight refuses nullable reason
+(1 row)
+
+                                     ok                                     
+----------------------------------------------------------------------------
+ ok 18 - RN exception role: capability preflight refuses nullable authority
+(1 row)
+
+                                     ok                                     
+----------------------------------------------------------------------------
+ ok 19 - RN exception item_code: capability preflight refuses nullable item
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+                                                         is                                                         
+--------------------------------------------------------------------------------------------------------------------
+ ok 20 - SQL CHECK accepts UNKNOWN for NULL; the unchanged expression alone cannot protect a required discriminator
+(1 row)
+
+                          ok                           
+-------------------------------------------------------
+ ok 21 - IN basis_cents remains intentionally nullable
+(1 row)
+
+                            ok                            
+----------------------------------------------------------
+ ok 22 - IN expected_cents remains intentionally nullable
+(1 row)
+
+                            ok                            
+----------------------------------------------------------
+ ok 23 - IN variance_cents remains intentionally nullable
+(1 row)
+
+                      ok                       
+-----------------------------------------------
+ ok 24 - IN legacy actor_role remains nullable
+(1 row)
+
+                                 lives_ok                                  
+---------------------------------------------------------------------------
+ ok 25 - intentional NULL manifest entries retain the final check contract
+(1 row)
+
+CREATE TABLE
+                           lives_ok                            
+---------------------------------------------------------------
+ ok 26 - final CK4 keeps nullable legacy actor role compatible
+(1 row)
+
+                                    throws_ok                                     
+----------------------------------------------------------------------------------
+ ok 27 - final CK4 rejects regime-2 NULL actor role rather than accepting UNKNOWN
+(1 row)
+
+                        throws_ok                        
+---------------------------------------------------------
+ ok 28 - final CK4 requires a blind context for regime 2
+(1 row)
+
+                            throws_ok                            
+-----------------------------------------------------------------
+ ok 29 - final CK4 requires a visibility generation for regime 2
+(1 row)
+
+                        throws_ok                         
+----------------------------------------------------------
+ ok 30 - final CK4 forbids a superseded count in regime 2
+(1 row)
+
+                        throws_ok                        
+---------------------------------------------------------
+ ok 31 - final CK6 rejects expected cash without a basis
+(1 row)
+
+                              lives_ok                               
+---------------------------------------------------------------------
+ ok 32 - final CK6 accepts the intentionally nullable no-basis shape
+(1 row)
+
+                      throws_ok                      
+-----------------------------------------------------
+ ok 33 - final CK7 rejects a partial policy snapshot
+(1 row)
+
+                                    throws_ok                                    
+---------------------------------------------------------------------------------
+ ok 34 - final CK7 rejects a retained/deposit sum that differs from actual count
+(1 row)
+
+ finish 
+--------
+ 1..34
+(1 row)
+
+ROLLBACK
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:10: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:10: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:10: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:10: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:10: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:10: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:10: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:10: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:10: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:10: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:10: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:10: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:10: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:10: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:10: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:10: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:10: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:10: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:10: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:10: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:10: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:10: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:10: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:10: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:10: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:10: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:10: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:10: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:10: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:57: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:58: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:59: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:60: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:61: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:62: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:63: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:63: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:64: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:65: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:67: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:68: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:69: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:70: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:70: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:71: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:72: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:73: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:74: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:83: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:83: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:83: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:83: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:83: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:83: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:83: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:83: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:83: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:83: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:83: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:83: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:83: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:83: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:83: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:83: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:83: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:83: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:83: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:83: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:83: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:83: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:83: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:83: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:83: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:83: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:83: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/300_sprint_11_5_nullability_manifest.test.sql:83: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+
+process_exit_code=0

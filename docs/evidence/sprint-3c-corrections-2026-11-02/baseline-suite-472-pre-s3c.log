@@ -1,0 +1,1532 @@
+BEGIN
+ no_plan 
+---------
+(0 rows)
+
+INSERT 0 3
+INSERT 0 2
+INSERT 0 3
+INSERT 0 2
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+                              ok                              
+--------------------------------------------------------------
+ ok 1 - AFTER INSERT capture trigger is installed and enabled
+(1 row)
+
+                        ok                        
+--------------------------------------------------
+ ok 2 - per-row capture verification is installed
+(1 row)
+
+                            ok                            
+----------------------------------------------------------
+ ok 3 - deferred commit-time invariant check is installed
+(1 row)
+
+                                     is                                     
+----------------------------------------------------------------------------
+ ok 4 - the reviewed writer registry lists exactly the ten movement writers
+(1 row)
+
+                                 is                                  
+---------------------------------------------------------------------
+ ok 5 - every function that inserts movements is a registered writer
+(1 row)
+
+                    is                    
+------------------------------------------
+ ok 6 - the migration approves no release
+(1 row)
+
+                      is                      
+----------------------------------------------
+ ok 7 - no shop is activated by the migration
+(1 row)
+
+                              ok                              
+--------------------------------------------------------------
+ ok 8 - sale.create takes its first product access FOR UPDATE
+(1 row)
+
+                                  ok                                  
+----------------------------------------------------------------------
+ ok 9 - inventory.write_off takes its first product access FOR UPDATE
+(1 row)
+
+                                          ok                                           
+---------------------------------------------------------------------------------------
+ ok 10 - no cost function is executable by an application role and all pin search_path
+(1 row)
+
+                                      is                                      
+------------------------------------------------------------------------------
+ ok 11 - the deferred commit check is the only SECURITY DEFINER cost function
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                lives_ok                                
+------------------------------------------------------------------------
+ ok 12 - Owner opens a historical session for the activation checkpoint
+(1 row)
+
+               lives_ok               
+--------------------------------------
+ ok 13 - historical session is active
+(1 row)
+
+                 lives_ok                  
+-------------------------------------------
+ ok 14 - historical session enters closing
+(1 row)
+
+                          lives_ok                          
+------------------------------------------------------------
+ ok 15 - historical session is closed through the lifecycle
+(1 row)
+
+            lives_ok             
+---------------------------------
+ ok 16 - owner opens the session
+(1 row)
+
+         lives_ok          
+---------------------------
+ ok 17 - session is active
+(1 row)
+
+                             lives_ok                             
+------------------------------------------------------------------
+ ok 18 - nine physical products created through the catalogue RPC
+(1 row)
+
+         lives_ok         
+--------------------------
+ ok 19 - supplier created
+(1 row)
+
+                       is                       
+------------------------------------------------
+ ok 20 - pre-activation opening of products 1-8
+(1 row)
+
+                  is                   
+---------------------------------------
+ ok 21 - pre-activation sale of 1 x P1
+(1 row)
+
+                       is                       
+------------------------------------------------
+ ok 22 - pre-activation sale drives P4 negative
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+                      is                      
+----------------------------------------------
+ ok 23 - pre-activation Worker sale of 1 x P5
+(1 row)
+
+RESET
+                                is                                
+------------------------------------------------------------------
+ ok 24 - an unactivated shop gets no cost entries from any writer
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+SELECT 1
+                                               is                                                
+-------------------------------------------------------------------------------------------------
+ not ok 25 - stock without costing activation is not treated as a cost-integrity failure        +
+ # Failed test 25: "stock without costing activation is not treated as a cost-integrity failure"+
+ #         have: INTEGRITY_ERROR                                                                +
+ #         want: NOT_ACTIVATED
+(1 row)
+
+                                      is                                      
+------------------------------------------------------------------------------
+ ok 26 - stock without costing activation has no fabricated acquisition total
+(1 row)
+
+                                                     is                                                     
+------------------------------------------------------------------------------------------------------------
+ not ok 27 - retail remains available and partial when an independently stocked product is negative        +
+ # Failed test 27: "retail remains available and partial when an independently stocked product is negative"+
+ #         have: INTEGRITY_ERROR                                                                           +
+ #         want: PARTIAL
+(1 row)
+
+                                                 is                                                  
+-----------------------------------------------------------------------------------------------------
+ not ok 28 - negative stock is excluded without invalidating unrelated eligible retail stock        +
+ # Failed test 28: "negative stock is excluded without invalidating unrelated eligible retail stock"+
+ #         have: NULL                                                                               +
+ #         want: 21000
+(1 row)
+
+                                                     ok                                                     
+------------------------------------------------------------------------------------------------------------
+ not ok 29 - whole product quantities serialize as decimal strings without a trailing decimal point        +
+ # Failed test 29: "whole product quantities serialize as decimal strings without a trailing decimal point"
+(1 row)
+
+                                        ok                                         
+-----------------------------------------------------------------------------------
+ not ok 30 - negative stock is identified as one explicit retail exclusion        +
+ # Failed test 30: "negative stock is identified as one explicit retail exclusion"
+(1 row)
+
+RESET
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                           is                                           
+----------------------------------------------------------------------------------------
+ ok 31 - Owner records the operational checkpoint through the claimed operation wrapper
+(1 row)
+
+                                   is                                    
+-------------------------------------------------------------------------
+ ok 32 - Owner appends a refreshed checkpoint in the same active session
+(1 row)
+
+RESET
+                                             is                                             
+--------------------------------------------------------------------------------------------
+ ok 33 - same-session checkpoint refresh keeps both immutable operation-linked attestations
+(1 row)
+
+                              ok                               
+---------------------------------------------------------------
+ ok 34 - activation is refused until a release approval exists
+(1 row)
+
+                        throws_ok                         
+----------------------------------------------------------
+ ok 35 - activation without release approval raises CA001
+(1 row)
+
+INSERT 0 1
+INSERT 0 1
+                                throws_ok                                
+-------------------------------------------------------------------------
+ ok 36 - expired shop-specific release authority cannot activate costing
+(1 row)
+
+                    is                     
+-------------------------------------------
+ ok 37 - expired authority is not consumed
+(1 row)
+
+INSERT 0 1
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                   is                                    
+-------------------------------------------------------------------------
+ ok 38 - future-dated direct release fixture cannot authorize activation
+(1 row)
+
+RESET
+                                    is                                    
+--------------------------------------------------------------------------
+ ok 39 - future-dated approval remains unused after authoritative refusal
+(1 row)
+
+                          throws_ok                          
+-------------------------------------------------------------
+ ok 40 - issuer rejects caller supplied future issuance time
+(1 row)
+
+                         throws_ok                         
+-----------------------------------------------------------
+ ok 41 - issuer rejects materially backdated issuance time
+(1 row)
+
+ issue_inventory_costing_shop_authorization 
+--------------------------------------------
+ 0c1e5fd3-275b-4fb6-9f08-f7fbedfb67a0
+(1 row)
+
+CREATE TABLE
+INSERT 0 8
+                        ok                        
+--------------------------------------------------
+ ok 42 - negative historical stock is unsupported
+(1 row)
+
+                       ok                       
+------------------------------------------------
+ ok 43 - undeclared historical stock is refused
+(1 row)
+
+                      ok                      
+----------------------------------------------
+ ok 44 - a stale declared quantity is refused
+(1 row)
+
+                     ok                     
+--------------------------------------------
+ ok 45 - a duplicate declaration is refused
+(1 row)
+
+                              ok                              
+--------------------------------------------------------------
+ ok 46 - a declaration for a product without stock is refused
+(1 row)
+
+                                        is                                        
+----------------------------------------------------------------------------------
+ ok 47 - malformed declarations (missing fields, known without value) are refused
+(1 row)
+
+                    ok                     
+-------------------------------------------
+ ok 48 - no spurious installation findings
+(1 row)
+
+                         ok                         
+----------------------------------------------------
+ ok 49 - an unsupported contract version is refused
+(1 row)
+
+CREATE FUNCTION
+                            ok                             
+-----------------------------------------------------------
+ ok 50 - an unregistered movement writer blocks activation
+(1 row)
+
+DROP FUNCTION
+                                   throws_ok                                    
+--------------------------------------------------------------------------------
+ ok 51 - activation requires an Owner operation (a Worker operation is refused)
+(1 row)
+
+                                             throws_ok                                              
+----------------------------------------------------------------------------------------------------
+ ok 52 - an Owner operation of another type (inventory.opening_balance) cannot authorise activation
+(1 row)
+
+                                      throws_ok                                      
+-------------------------------------------------------------------------------------
+ ok 53 - a Worker's inventory.costing.activate operation cannot authorise activation
+(1 row)
+
+                                  throws_ok                                   
+------------------------------------------------------------------------------
+ ok 54 - activation arguments must equal the Owner-attested operation payload
+(1 row)
+
+                                throws_ok                                 
+--------------------------------------------------------------------------
+ ok 55 - an activation operation of one shop cannot activate another shop
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+                                      is                                      
+------------------------------------------------------------------------------
+ ok 56 - public activation wrapper commits a terminal stock preflight refusal
+(1 row)
+
+                                    is                                     
+---------------------------------------------------------------------------
+ ok 57 - activation result uses the structured negative-stock refusal code
+(1 row)
+
+                                   ok                                   
+------------------------------------------------------------------------
+ ok 58 - activation refusal returns the affected product reference only
+(1 row)
+
+                                          is                                          
+--------------------------------------------------------------------------------------
+ ok 59 - the activation refusal replays idempotently with the same operation identity
+(1 row)
+
+                           is                            
+---------------------------------------------------------
+ ok 60 - preflight refusal creates no partial activation
+(1 row)
+
+RESET
+SET
+ act 
+-----
+ 
+(1 row)
+
+                               is                                
+-----------------------------------------------------------------
+ ok 61 - pre-activation emergency receipt brings P4 back to zero
+(1 row)
+
+                      throws_ok                      
+-----------------------------------------------------
+ ok 62 - authenticated cannot execute the activation
+(1 row)
+
+                     throws_ok                      
+----------------------------------------------------
+ ok 63 - authenticated cannot execute the preflight
+(1 row)
+
+                   throws_ok                    
+------------------------------------------------
+ ok 64 - authenticated cannot approve a release
+(1 row)
+
+RESET
+                                         is                                         
+------------------------------------------------------------------------------------
+ ok 65 - Owner records the current P1 cost declaration through the operation kernel
+(1 row)
+
+                                is                                
+------------------------------------------------------------------
+ ok 66 - Owner records P2 as unknown through the operation kernel
+(1 row)
+
+                                         is                                         
+------------------------------------------------------------------------------------
+ ok 67 - Owner records the current P3 cost declaration through the operation kernel
+(1 row)
+
+                                         is                                         
+------------------------------------------------------------------------------------
+ ok 68 - Owner records the current P5 cost declaration through the operation kernel
+(1 row)
+
+                                   is                                    
+-------------------------------------------------------------------------
+ ok 69 - a stale expected revision is rejected by optimistic concurrency
+(1 row)
+
+                     throws_ok                     
+---------------------------------------------------
+ ok 70 - draft declaration revisions are immutable
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                                    is                                                    
+----------------------------------------------------------------------------------------------------------
+ ok 71 - authenticated public activation wrapper succeeds with approved release and complete declarations
+(1 row)
+
+RESET
+                                 is                                  
+---------------------------------------------------------------------
+ ok 72 - activation carries Owner, operation and contract provenance
+(1 row)
+
+                                                        is                                                         
+-------------------------------------------------------------------------------------------------------------------
+ ok 73 - activation provenance records the dedicated operation, session, Owner and the release approval's contract
+(1 row)
+
+                                       ok                                        
+---------------------------------------------------------------------------------
+ ok 74 - activation provenance is bound to the release approval by a foreign key
+(1 row)
+
+                                       is                                        
+---------------------------------------------------------------------------------
+ ok 75 - the activation operation is accepted with a reference to its activation
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                               is                                               
+------------------------------------------------------------------------------------------------
+ ok 76 - a second authenticated activation attempt gets a structured one-time-authority refusal
+(1 row)
+
+                                   is                                    
+-------------------------------------------------------------------------
+ ok 77 - Owner status retains the exact latest activation refusal reason
+(1 row)
+
+RESET
+                                         is                                          
+-------------------------------------------------------------------------------------
+ ok 78 - the refused activation attempt is preserved in immutable operation evidence
+(1 row)
+
+                                  is                                   
+-----------------------------------------------------------------------
+ ok 79 - the authorization is consumed once despite the second attempt
+(1 row)
+
+                           throws_ok                            
+----------------------------------------------------------------
+ ok 80 - a consumed activation operation cannot authorise again
+(1 row)
+
+                                is                                
+------------------------------------------------------------------
+ ok 81 - opening declaration records historical stock as declared
+(1 row)
+
+                   ok                   
+----------------------------------------
+ ok 82 - a second activation is refused
+(1 row)
+
+                       is                        
+-------------------------------------------------
+ ok 83 - P1 position starts from the declaration
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+            is             
+---------------------------
+ ok 84 - purchase recorded
+(1 row)
+
+                        is                         
+---------------------------------------------------
+ ok 85 - first receipt (P1 complete, P7 one third)
+(1 row)
+
+                      is                      
+----------------------------------------------
+ ok 86 - second receipt completes the P7 line
+(1 row)
+
+RESET
+                              is                              
+--------------------------------------------------------------
+ ok 87 - receipt carries the purchase line cost (R190 for 20)
+(1 row)
+
+                            is                            
+----------------------------------------------------------
+ ok 88 - P1 WAC pool after the receipt: 29 units for R280
+(1 row)
+
+                             is                             
+------------------------------------------------------------
+ ok 89 - a third of R10 posts the nearest micro-minor value
+(1 row)
+
+                              is                               
+---------------------------------------------------------------
+ ok 90 - completing the line takes exactly the remaining value
+(1 row)
+
+                                 is                                  
+---------------------------------------------------------------------
+ ok 91 - partial receipts of one line conserve the line cost exactly
+(1 row)
+
+                                                    is                                                     
+-----------------------------------------------------------------------------------------------------------
+ ok 92 - the rounding residual (exactly 1/3 micro-minor) is kept as a diagnostic row, outside the position
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+           is            
+-------------------------
+ ok 93 - sale of 12 x P1
+(1 row)
+
+                        is                         
+---------------------------------------------------
+ ok 94 - sale of 2 x P2 from a wholly unknown pool
+(1 row)
+
+                             is                              
+-------------------------------------------------------------
+ ok 95 - emergency receipt of 5 x P3 without a recorded cost
+(1 row)
+
+                    is                    
+------------------------------------------
+ ok 96 - sale of 3 x P3 from a mixed pool
+(1 row)
+
+RESET
+                      is                      
+----------------------------------------------
+ ok 97 - sale COGS is the HALF_EVEN WAC share
+(1 row)
+
+                                          is                                          
+--------------------------------------------------------------------------------------
+ ok 98 - sale snapshot freezes cost, quantity, price, movement, operation and session
+(1 row)
+
+                      is                       
+-----------------------------------------------
+ ok 99 - unknown-pool COGS is null, never zero
+(1 row)
+
+                     is                     
+--------------------------------------------
+ ok 100 - unknown snapshot carries no value
+(1 row)
+
+                                   is                                    
+-------------------------------------------------------------------------
+ ok 101 - a receipt without a recorded line cost enters the unknown pool
+(1 row)
+
+                               is                                
+-----------------------------------------------------------------
+ ok 102 - a mixed pool depletes pro rata and is labelled PARTIAL
+(1 row)
+
+                      is                      
+----------------------------------------------
+ ok 103 - PARTIAL snapshot keeps both buckets
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                         is                                         
+------------------------------------------------------------------------------------
+ ok 104 - a sale beyond authoritative stock returns a terminal structured rejection
+(1 row)
+
+RESET
+                                     is                                      
+-----------------------------------------------------------------------------
+ ok 105 - the rejected sale remains visible in the operation attempt history
+(1 row)
+
+                                  is                                  
+----------------------------------------------------------------------
+ ok 106 - the terminal rejection leaves no sale, movement or cost row
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                               is                               
+----------------------------------------------------------------
+ ok 107 - replaying the sale envelope returns the stored result
+(1 row)
+
+RESET
+                is                
+----------------------------------
+ ok 108 - replay adds no movement
+(1 row)
+
+                            is                             
+-----------------------------------------------------------
+ ok 109 - re-posting a movement returns its original entry
+(1 row)
+
+                        is                         
+---------------------------------------------------
+ ok 110 - still exactly one entry and one snapshot
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+              is              
+------------------------------
+ ok 111 - write-off of 2 x P1
+(1 row)
+
+                   is                   
+----------------------------------------
+ ok 112 - post-activation opening of P9
+(1 row)
+
+                                    is                                    
+--------------------------------------------------------------------------
+ ok 113 - ordinary Owner purchase accepts an explicitly unknown line cost
+(1 row)
+
+                              is                              
+--------------------------------------------------------------
+ ok 114 - ordinary purchase with unknown cost can be received
+(1 row)
+
+                                is                                
+------------------------------------------------------------------
+ ok 115 - ordinary purchases cannot submit a known-zero line cost
+(1 row)
+
+RESET
+                     is                     
+--------------------------------------------
+ ok 116 - write-off is costed from the pool
+(1 row)
+
+                              is                               
+---------------------------------------------------------------
+ ok 117 - write-off loss stays classified apart from sale COGS
+(1 row)
+
+                                 is                                 
+--------------------------------------------------------------------
+ ok 118 - an opening without an authoritative cost input is unknown
+(1 row)
+
+                                     is                                     
+----------------------------------------------------------------------------
+ ok 119 - a received unknown-cost purchase remains unknown in stock costing
+(1 row)
+
+                                        is                                        
+----------------------------------------------------------------------------------
+ ok 120 - unknown purchase cost remains absent from the historical cost reference
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                     is                     
+--------------------------------------------
+ ok 121 - refund of 5 of 12 x P1 (sellable)
+(1 row)
+
+                   is                    
+-----------------------------------------
+ ok 122 - refund of the remaining 7 x P1
+(1 row)
+
+                      is                       
+-----------------------------------------------
+ ok 123 - refund of the pre-activation P1 sale
+(1 row)
+
+                     is                     
+--------------------------------------------
+ ok 124 - refund of 1 x P3 returned damaged
+(1 row)
+
+RESET
+                                                        is                                                         
+-------------------------------------------------------------------------------------------------------------------
+ ok 125 - restorations take cumulative shares of the original snapshot (not the current WAC) and sum to it exactly
+(1 row)
+
+                                              is                                              
+----------------------------------------------------------------------------------------------
+ ok 126 - a sale made before activation has no frozen cost: its return is restored as unknown
+(1 row)
+
+                   is                    
+-----------------------------------------
+ ok 127 - a damaged return adds no stock
+(1 row)
+
+                           is                            
+---------------------------------------------------------
+ ok 128 - a damaged return recognises no inventory value
+(1 row)
+
+                                   is                                   
+------------------------------------------------------------------------
+ ok 129 - every sellable restoration carries an amendment cost snapshot
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                          is                          
+------------------------------------------------------
+ ok 130 - sale of 3 x P3 (mixed pool) to be corrected
+(1 row)
+
+                       is                       
+------------------------------------------------
+ ok 131 - correction: 1 x P3 replaced by 1 x P5
+(1 row)
+
+RESET
+                                        is                                        
+----------------------------------------------------------------------------------
+ ok 132 - correction restoration takes its share of the PARTIAL original snapshot
+(1 row)
+
+                               is                                
+-----------------------------------------------------------------
+ ok 133 - the replacement line gets its own frozen cost snapshot
+(1 row)
+
+                          is                           
+-------------------------------------------------------
+ ok 134 - the original sale snapshot is never replaced
+(1 row)
+
+SELECT 1
+GRANT
+SET
+ act 
+-----
+ 
+(1 row)
+
+                         is                          
+-----------------------------------------------------
+ ok 135 - second correction reverses the replacement
+(1 row)
+
+RESET
+                                   is                                    
+-------------------------------------------------------------------------
+ ok 136 - reversing a replacement restores the replacement snapshot cost
+(1 row)
+
+CREATE FUNCTION
+CREATE FUNCTION
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                is                                
+------------------------------------------------------------------
+ ok 137 - convert 3 x P7 (R10 known, 1 declared lost) into 6 x P6
+(1 row)
+
+                                      throws_ok                                       
+--------------------------------------------------------------------------------------
+ ok 138 - known cost is never split between several outputs without an approved basis
+(1 row)
+
+                              throws_ok                              
+---------------------------------------------------------------------
+ ok 139 - inputs of mixed coverage need an approved allocation basis
+(1 row)
+
+                          is                          
+------------------------------------------------------
+ ok 140 - unknown-cost input may feed several outputs
+(1 row)
+
+RESET
+                                         is                                          
+-------------------------------------------------------------------------------------
+ ok 141 - declared loss is an explicit loss record worth its share of the input cost
+(1 row)
+
+                               is                               
+----------------------------------------------------------------
+ ok 142 - the single output receives exactly the net input cost
+(1 row)
+
+                                 is                                  
+---------------------------------------------------------------------
+ ok 143 - conversion conserves value: input = output + explicit loss
+(1 row)
+
+                                  is                                  
+----------------------------------------------------------------------
+ ok 144 - unknown input cost propagates as unknown, creating no value
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                   lives_ok                   
+----------------------------------------------
+ ok 145 - fractional even-tie product created
+(1 row)
+
+                  lives_ok                   
+---------------------------------------------
+ ok 146 - fractional odd-tie product created
+(1 row)
+
+               lives_ok                
+---------------------------------------
+ ok 147 - not-for-sale product created
+(1 row)
+
+RESET
+SET
+SET
+                              lives_ok                               
+---------------------------------------------------------------------
+ ok 148 - fixed-price product created for missing-current-price case
+(1 row)
+
+RESET
+SET
+SELECT 13
+SELECT 1
+GRANT
+SET
+ act 
+-----
+ 
+(1 row)
+
+                   lives_ok                    
+-----------------------------------------------
+ ok 149 - Owner starts the blind closing count
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+                                 is                                  
+---------------------------------------------------------------------
+ ok 150 - Worker submits the blind count (P1 one short, P8 two over)
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+                       is                       
+------------------------------------------------
+ ok 151 - Owner approves both count adjustments
+(1 row)
+
+            lives_ok            
+--------------------------------
+ ok 152 - Owner resumes trading
+(1 row)
+
+RESET
+                                         is                                         
+------------------------------------------------------------------------------------
+ ok 153 - a count decrease is issued from the authoritative pre-adjustment position
+(1 row)
+
+                                is                                
+------------------------------------------------------------------
+ ok 154 - a count increase without an authorised basis is unknown
+(1 row)
+
+                                is                                 
+-------------------------------------------------------------------
+ ok 155 - count variances stay count adjustments, never sales COGS
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                         is                                          
+-------------------------------------------------------------------------------------
+ ok 156 - fractional and excluded stock posted through the production opening writer
+(1 row)
+
+RESET
+SET
+UPDATE 1
+SET
+SET
+ act 
+-----
+ 
+(1 row)
+
+                              is                               
+---------------------------------------------------------------
+ ok 157 - a receipt up to the 17-digit value bound is accepted
+(1 row)
+
+                                 throws_ok                                  
+----------------------------------------------------------------------------
+ ok 158 - a receipt that would push the position past the bound is rejected
+(1 row)
+
+RESET
+                                          is                                           
+---------------------------------------------------------------------------------------
+ ok 159 - the shop inventory value is labelled PARTIAL while unknown quantities remain
+(1 row)
+
+                                                     lives_ok                                                     
+------------------------------------------------------------------------------------------------------------------
+ ok 160 - commit-time completeness holds for every movement of the transaction (including pre-activation history)
+(1 row)
+
+                        is                        
+--------------------------------------------------
+ ok 161 - no post-activation movement is uncosted
+(1 row)
+
+                           ok                            
+---------------------------------------------------------
+ ok 162 - every cost position equals authoritative stock
+(1 row)
+
+                   is                    
+-----------------------------------------
+ ok 163 - at most one entry per movement
+(1 row)
+
+                                             is                                             
+--------------------------------------------------------------------------------------------
+ ok 164 - set-based reporting positions reconcile every product against authoritative stock
+(1 row)
+
+                                      ok                                      
+------------------------------------------------------------------------------
+ ok 165 - reporting helper conserves exact milli-unit stock for every product
+(1 row)
+
+SELECT 1
+ALTER TABLE
+UPDATE 1
+GRANT
+SET
+ act 
+-----
+ 
+(1 row)
+
+SELECT 1
+                                        is                                        
+----------------------------------------------------------------------------------
+ ok 166 - Owner reader rounds the exact known-cost aggregate once using HALF_EVEN
+(1 row)
+
+                                    is                                    
+--------------------------------------------------------------------------
+ ok 167 - Owner retail total matches the eligible current-price aggregate
+(1 row)
+
+                                  is                                  
+----------------------------------------------------------------------
+ ok 168 - mixed known and unknown stock is never reported as complete
+(1 row)
+
+                                            is                                            
+------------------------------------------------------------------------------------------
+ not ok 169 - cost residual is exact minus rounded and agrees with the diagnostic        +
+ # Failed test 169: "cost residual is exact minus rounded and agrees with the diagnostic"+
+ #         have: NULL                                                                    +
+ #         want: -126437.00000000
+(1 row)
+
+                                                         ok                                                          
+---------------------------------------------------------------------------------------------------------------------
+ not ok 170 - I8 reporting known-cost total reconciles to the unchanged Sprint 1B inventory-value diagnostic        +
+ # Failed test 170: "I8 reporting known-cost total reconciles to the unchanged Sprint 1B inventory-value diagnostic"+
+ #     (test result was NULL)
+(1 row)
+
+                                          is                                           
+---------------------------------------------------------------------------------------
+ not ok 171 - retail residual is exact minus rounded at the aggregate boundary        +
+ # Failed test 171: "retail residual is exact minus rounded at the aggregate boundary"+
+ #         have: NULL                                                                 +
+ #         want: 0.000
+(1 row)
+
+                                             ok                                             
+--------------------------------------------------------------------------------------------
+ ok 172 - product rows distinguish complete, partial and unknown stock without mixing units
+(1 row)
+
+                               ok                                
+-----------------------------------------------------------------
+ ok 173 - unknown-only products do not report known cost as zero
+(1 row)
+
+                                            ok                                            
+------------------------------------------------------------------------------------------
+ ok 174 - financial totals, quantities and exact known-cost values remain decimal strings
+(1 row)
+
+                                    is                                     
+---------------------------------------------------------------------------
+ ok 175 - fractional quantity serializes without floating-point conversion
+(1 row)
+
+                                          is                                           
+---------------------------------------------------------------------------------------
+ not ok 176 - product-specific quantity precision is returned with the product        +
+ # Failed test 176: "product-specific quantity precision is returned with the product"+
+ #         have: NULL                                                                 +
+ #         want: 3
+(1 row)
+
+                          is                          
+------------------------------------------------------
+ ok 177 - retail 2.5-cent tie rounds to the even cent
+(1 row)
+
+                            is                             
+-----------------------------------------------------------
+ ok 178 - retail 7.5-cent tie rounds to the next even cent
+(1 row)
+
+RESET
+                         is                         
+----------------------------------------------------
+ ok 179 - cost 2.5-cent tie rounds to the even cent
+(1 row)
+
+                           is                            
+---------------------------------------------------------
+ ok 180 - cost 3.5-cent tie rounds to the next even cent
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                                  is                                                  
+------------------------------------------------------------------------------------------------------
+ ok 181 - retail coverage is partial for mutually exclusive not-for-sale and missing-price exclusions
+(1 row)
+
+                                   is                                   
+------------------------------------------------------------------------
+ not ok 182 - overall retail exclusions count each product once        +
+ # Failed test 182: "overall retail exclusions count each product once"+
+ #         have: NULL                                                  +
+ #         want: 2
+(1 row)
+
+                                        is                                        
+----------------------------------------------------------------------------------
+ not ok 183 - not-for-sale products have their own retail exclusion count        +
+ # Failed test 183: "not-for-sale products have their own retail exclusion count"+
+ #         have: NULL                                                            +
+ #         want: 1
+(1 row)
+
+                                  is                                   
+-----------------------------------------------------------------------
+ ok 184 - missing current prices have their own retail exclusion count
+(1 row)
+
+                                          ok                                          
+--------------------------------------------------------------------------------------
+ not ok 185 - per-reason exclusion counts match product-row exclusion reasons        +
+ # Failed test 185: "per-reason exclusion counts match product-row exclusion reasons"+
+ #     (test result was NULL)
+(1 row)
+
+                                    is                                    
+--------------------------------------------------------------------------
+ ok 186 - all report facts share the RPC statement timestamp and snapshot
+(1 row)
+
+                                           is                                            
+-----------------------------------------------------------------------------------------
+ ok 187 - reader reconciles the activated shop movement stream in one statement snapshot
+(1 row)
+
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      ?column?                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ SPRINT1D_SQL_RESULT:{"asOf": "2026-11-02T10:27:15.095008+00:00", "report": "inventory_valuation", "rounding": {"method": "HALF_EVEN", "costDifferenceSubminor": "126437.00000000", "retailDifferenceMilliCents": "0.000"}, "integrity": {"cost": "PASS", "retail": "PASS", "unpostedMovements": 0, "supportedCostContract": true}, "costCoverage": {"partialProducts": 3, "unknownProducts": 7, "completeProducts": 2, "stockedProductsWithPartialOrUnknownCost": 10}, "costProducts": [{"name": "Cost product 1", "unitCode": "each", "productId": "b1b40000-0000-4000-8000-000000000001", "costCoverage": "PARTIAL", "stockQuantity": "27.", "costedQuantity": "26.036", "integrityState": "PASS", "knownCostCents": "25138", "unknownQuantity": "0.964", "retailValueCents": "27000", "knownCostSubminor": "25138206896", "sellingPriceCents": "1000", "averageKnownCostCents": "966", "retailExclusionReason": null, "retailValueMilliCents": "27000000", "knownCostShareNumeratorMilli": "26036", "knownCostShareDenominatorMilli": "27000", "averageKnownCostSubminorNumerator": "25138206896000", "averageKnownCostSubminorDenominator": "26036"}, {"name": "Cost product 2", "unitCode": "each", "productId": "b1b40000-0000-4000-8000-000000000002", "costCoverage": "UNKNOWN", "stockQuantity": "1.", "costedQuantity": "0.", "integrityState": "PASS", "knownCostCents": null, "unknownQuantity": "1.", "retailValueCents": "1000", "knownCostSubminor": null, "sellingPriceCents": "1000", "averageKnownCostCents": null, "retailExclusionReason": null, "retailValueMilliCents": "1000000", "knownCostShareNumeratorMilli": "0", "knownCostShareDenominatorMilli": "1000", "averageKnownCostSubminorNumerator": null, "averageKnownCostSubminorDenominator": null}, {"name": "Cost product 3", "unitCode": "each", "productId": "b1b40000-0000-4000-8000-000000000003", "costCoverage": "PARTIAL", "stockQuantity": "5.", "costedQuantity": "2.5", "integrityState": "PASS", "knownCostCents": "2500", "unknownQuantity": "2.5", "retailValueCents": "5000", "knownCostSubminor": "2500000000", "sellingPriceCents": "1000", "averageKnownCostCents": "1000", "retailExclusionReason": null, "retailValueMilliCents": "5000000", "knownCostShareNumeratorMilli": "2500", "knownCostShareDenominatorMilli": "5000", "averageKnownCostSubminorNumerator": "2500000000000", "averageKnownCostSubminorDenominator": "2500"}, {"name": "Cost product 5", "unitCode": "each", "productId": "b1b40000-0000-4000-8000-000000000005", "costCoverage": "COMPLETE", "stockQuantity": "1.", "costedQuantity": "1.", "integrityState": "PASS", "knownCostCents": "1000", "unknownQuantity": "0.", "retailValueCents": "1000", "knownCostSubminor": "1000000000", "sellingPriceCents": "1000", "averageKnownCostCents": "1000", "retailExclusionReason": null, "retailValueMilliCents": "1000000", "knownCostShareNumeratorMilli": "1000", "knownCostShareDenominatorMilli": "1000", "averageKnownCostSubminorNumerator": "1000000000000", "averageKnownCostSubminorDenominator": "1000"}, {"name": "Cost product 6", "unitCode": "each", "productId": "b1b40000-0000-4000-8000-000000000006", "costCoverage": "COMPLETE", "stockQuantity": "6.", "costedQuantity": "6.", "integrityState": "PASS", "knownCostCents": "667", "unknownQuantity": "0.", "retailValueCents": "6000", "knownCostSubminor": "666666667", "sellingPriceCents": "1000", "averageKnownCostCents": "111", "retailExclusionReason": null, "retailValueMilliCents": "6000000", "knownCostShareNumeratorMilli": "6000", "knownCostShareDenominatorMilli": "6000", "averageKnownCostSubminorNumerator": "666666667000", "averageKnownCostSubminorDenominator": "6000"}, {"name": "Cost product 7", "unitCode": "each", "productId": "b1b40000-0000-4000-8000-000000000007", "costCoverage": "UNKNOWN", "stockQuantity": "1.", "costedQuantity": "0.", "integrityState": "PASS", "knownCostCents": null, "unknownQuantity": "1.", "retailValueCents": "1000", "knownCostSubminor": null, "sellingPriceCents": "1000", "averageKnownCostCents": null, "retailExclusionReason": null, "retailValueMilliCents": "1000000", "knownCostShareNumeratorMilli": "0", "knownCostShareDenominatorMilli": "1000", "averageKnownCostSubminorNumerator": null, "averageKnownCostSubminorDenominator": null}, {"name": "Cost product 8", "unitCode": "each", "productId": "b1b40000-0000-4000-8000-000000000008", "costCoverage": "PARTIAL", "stockQuantity": "4.", "costedQuantity": "1.", "integrityState": "PASS", "knownCostCents": "99999999999", "unknownQuantity": "3.", "retailValueCents": "4000", "knownCostSubminor": "99999999999000000", "sellingPriceCents": "1000", "averageKnownCostCents": "99999999999", "retailExclusionReason": null, "retailValueMilliCents": "4000000", "knownCostShareNumeratorMilli": "1000", "knownCostShareDenominatorMilli": "4000", "averageKnownCostSubminorNumerator": "99999999999000000000", "averageKnownCostSubminorDenominator": "1000"}, {"name": "Cost product 9", "unitCode": "each", "productId": "b1b40000-0000-4000-8000-000000000009", "costCoverage": "UNKNOWN", "stockQuantity": "3.", "costedQuantity": "0.", "integrityState": "PASS", "knownCostCents": null, "unknownQuantity": "3.", "retailValueCents": "3000", "knownCostSubminor": null, "sellingPriceCents": "1000", "averageKnownCostCents": null, "retailExclusionReason": null, "retailValueMilliCents": "3000000", "knownCostShareNumeratorMilli": "0", "knownCostShareDenominatorMilli": "3000", "averageKnownCostSubminorNumerator": null, "averageKnownCostSubminorDenominator": null}, {"name": "Fractional even tie", "unitCode": "litre", "productId": "b1b40000-0000-4000-8000-000000000010", "costCoverage": "UNKNOWN", "stockQuantity": "1.25", "costedQuantity": "0.", "integrityState": "PASS", "knownCostCents": null, "unknownQuantity": "1.25", "retailValueCents": "2", "knownCostSubminor": null, "sellingPriceCents": "2", "averageKnownCostCents": null, "retailExclusionReason": null, "retailValueMilliCents": "2500", "knownCostShareNumeratorMilli": "0", "knownCostShareDenominatorMilli": "1250", "averageKnownCostSubminorNumerator": null, "averageKnownCostSubminorDenominator": null}, {"name": "Fractional odd tie", "unitCode": "litre", "productId": "b1b40000-0000-4000-8000-000000000011", "costCoverage": "UNKNOWN", "stockQuantity": "1.25", "costedQuantity": "0.", "integrityState": "PASS", "knownCostCents": null, "unknownQuantity": "1.25", "retailValueCents": "8", "knownCostSubminor": null, "sellingPriceCents": "6", "averageKnownCostCents": null, "retailExclusionReason": null, "retailValueMilliCents": "7500", "knownCostShareNumeratorMilli": "0", "knownCostShareDenominatorMilli": "1250", "averageKnownCostSubminorNumerator": null, "averageKnownCostSubminorDenominator": null}, {"name": "Missing price stock", "unitCode": "each", "productId": "b1b40000-0000-4000-8000-000000000013", "costCoverage": "UNKNOWN", "stockQuantity": "1.", "costedQuantity": "0.", "integrityState": "PASS", "knownCostCents": null, "unknownQuantity": "1.", "retailValueCents": null, "knownCostSubminor": null, "sellingPriceCents": null, "averageKnownCostCents": null, "retailExclusionReason": "MISSING_PRICE", "retailValueMilliCents": null, "knownCostShareNumeratorMilli": "0", "knownCostShareDenominatorMilli": "1000", "averageKnownCostSubminorNumerator": null, "averageKnownCostSubminorDenominator": null}, {"name": "Not for sale stock", "unitCode": "each", "productId": "b1b40000-0000-4000-8000-000000000012", "costCoverage": "UNKNOWN", "stockQuantity": "1.", "costedQuantity": "0.", "integrityState": "PASS", "knownCostCents": null, "unknownQuantity": "1.", "retailValueCents": null, "knownCostSubminor": null, "sellingPriceCents": null, "averageKnownCostCents": null, "retailExclusionReason": "NOT_FIXED_PRICE", "retailValueMilliCents": null, "knownCostShareNumeratorMilli": "0", "knownCostShareDenominatorMilli": "1000", "averageKnownCostSubminorNumerator": null, "averageKnownCostSubminorDenominator": null}], "retailProducts": [{"name": "Cost product 1", "unitCode": "each", "productId": "b1b40000-0000-4000-8000-000000000001", "costCoverage": "PARTIAL", "stockQuantity": "27.", "costedQuantity": "26.036", "integrityState": "PASS", "knownCostCents": "25138", "unknownQuantity": "0.964", "retailValueCents": "27000", "knownCostSubminor": "25138206896", "sellingPriceCents": "1000", "averageKnownCostCents": "966", "retailExclusionReason": null, "retailValueMilliCents": "27000000", "knownCostShareNumeratorMilli": "26036", "knownCostShareDenominatorMilli": "27000", "averageKnownCostSubminorNumerator": "25138206896000", "averageKnownCostSubminorDenominator": "26036"}, {"name": "Cost product 2", "unitCode": "each", "productId": "b1b40000-0000-4000-8000-000000000002", "costCoverage": "UNKNOWN", "stockQuantity": "1.", "costedQuantity": "0.", "integrityState": "PASS", "knownCostCents": null, "unknownQuantity": "1.", "retailValueCents": "1000", "knownCostSubminor": null, "sellingPriceCents": "1000", "averageKnownCostCents": null, "retailExclusionReason": null, "retailValueMilliCents": "1000000", "knownCostShareNumeratorMilli": "0", "knownCostShareDenominatorMilli": "1000", "averageKnownCostSubminorNumerator": null, "averageKnownCostSubminorDenominator": null}, {"name": "Cost product 3", "unitCode": "each", "productId": "b1b40000-0000-4000-8000-000000000003", "costCoverage": "PARTIAL", "stockQuantity": "5.", "costedQuantity": "2.5", "integrityState": "PASS", "knownCostCents": "2500", "unknownQuantity": "2.5", "retailValueCents": "5000", "knownCostSubminor": "2500000000", "sellingPriceCents": "1000", "averageKnownCostCents": "1000", "retailExclusionReason": null, "retailValueMilliCents": "5000000", "knownCostShareNumeratorMilli": "2500", "knownCostShareDenominatorMilli": "5000", "averageKnownCostSubminorNumerator": "2500000000000", "averageKnownCostSubminorDenominator": "2500"}, {"name": "Cost product 5", "unitCode": "each", "productId": "b1b40000-0000-4000-8000-000000000005", "costCoverage": "COMPLETE", "stockQuantity": "1.", "costedQuantity": "1.", "integrityState": "PASS", "knownCostCents": "1000", "unknownQuantity": "0.", "retailValueCents": "1000", "knownCostSubminor": "1000000000", "sellingPriceCents": "1000", "averageKnownCostCents": "1000", "retailExclusionReason": null, "retailValueMilliCents": "1000000", "knownCostShareNumeratorMilli": "1000", "knownCostShareDenominatorMilli": "1000", "averageKnownCostSubminorNumerator": "1000000000000", "averageKnownCostSubminorDenominator": "1000"}, {"name": "Cost product 6", "unitCode": "each", "productId": "b1b40000-0000-4000-8000-000000000006", "costCoverage": "COMPLETE", "stockQuantity": "6.", "costedQuantity": "6.", "integrityState": "PASS", "knownCostCents": "667", "unknownQuantity": "0.", "retailValueCents": "6000", "knownCostSubminor": "666666667", "sellingPriceCents": "1000", "averageKnownCostCents": "111", "retailExclusionReason": null, "retailValueMilliCents": "6000000", "knownCostShareNumeratorMilli": "6000", "knownCostShareDenominatorMilli": "6000", "averageKnownCostSubminorNumerator": "666666667000", "averageKnownCostSubminorDenominator": "6000"}, {"name": "Cost product 7", "unitCode": "each", "productId": "b1b40000-0000-4000-8000-000000000007", "costCoverage": "UNKNOWN", "stockQuantity": "1.", "costedQuantity": "0.", "integrityState": "PASS", "knownCostCents": null, "unknownQuantity": "1.", "retailValueCents": "1000", "knownCostSubminor": null, "sellingPriceCents": "1000", "averageKnownCostCents": null, "retailExclusionReason": null, "retailValueMilliCents": "1000000", "knownCostShareNumeratorMilli": "0", "knownCostShareDenominatorMilli": "1000", "averageKnownCostSubminorNumerator": null, "averageKnownCostSubminorDenominator": null}, {"name": "Cost product 8", "unitCode": "each", "productId": "b1b40000-0000-4000-8000-000000000008", "costCoverage": "PARTIAL", "stockQuantity": "4.", "costedQuantity": "1.", "integrityState": "PASS", "knownCostCents": "99999999999", "unknownQuantity": "3.", "retailValueCents": "4000", "knownCostSubminor": "99999999999000000", "sellingPriceCents": "1000", "averageKnownCostCents": "99999999999", "retailExclusionReason": null, "retailValueMilliCents": "4000000", "knownCostShareNumeratorMilli": "1000", "knownCostShareDenominatorMilli": "4000", "averageKnownCostSubminorNumerator": "99999999999000000000", "averageKnownCostSubminorDenominator": "1000"}, {"name": "Cost product 9", "unitCode": "each", "productId": "b1b40000-0000-4000-8000-000000000009", "costCoverage": "UNKNOWN", "stockQuantity": "3.", "costedQuantity": "0.", "integrityState": "PASS", "knownCostCents": null, "unknownQuantity": "3.", "retailValueCents": "3000", "knownCostSubminor": null, "sellingPriceCents": "1000", "averageKnownCostCents": null, "retailExclusionReason": null, "retailValueMilliCents": "3000000", "knownCostShareNumeratorMilli": "0", "knownCostShareDenominatorMilli": "3000", "averageKnownCostSubminorNumerator": null, "averageKnownCostSubminorDenominator": null}, {"name": "Fractional even tie", "unitCode": "litre", "productId": "b1b40000-0000-4000-8000-000000000010", "costCoverage": "UNKNOWN", "stockQuantity": "1.25", "costedQuantity": "0.", "integrityState": "PASS", "knownCostCents": null, "unknownQuantity": "1.25", "retailValueCents": "2", "knownCostSubminor": null, "sellingPriceCents": "2", "averageKnownCostCents": null, "retailExclusionReason": null, "retailValueMilliCents": "2500", "knownCostShareNumeratorMilli": "0", "knownCostShareDenominatorMilli": "1250", "averageKnownCostSubminorNumerator": null, "averageKnownCostSubminorDenominator": null}, {"name": "Fractional odd tie", "unitCode": "litre", "productId": "b1b40000-0000-4000-8000-000000000011", "costCoverage": "UNKNOWN", "stockQuantity": "1.25", "costedQuantity": "0.", "integrityState": "PASS", "knownCostCents": null, "unknownQuantity": "1.25", "retailValueCents": "8", "knownCostSubminor": null, "sellingPriceCents": "6", "averageKnownCostCents": null, "retailExclusionReason": null, "retailValueMilliCents": "7500", "knownCostShareNumeratorMilli": "0", "knownCostShareDenominatorMilli": "1250", "averageKnownCostSubminorNumerator": null, "averageKnownCostSubminorDenominator": null}, {"name": "Missing price stock", "unitCode": "each", "productId": "b1b40000-0000-4000-8000-000000000013", "costCoverage": "UNKNOWN", "stockQuantity": "1.", "costedQuantity": "0.", "integrityState": "PASS", "knownCostCents": null, "unknownQuantity": "1.", "retailValueCents": null, "knownCostSubminor": null, "sellingPriceCents": null, "averageKnownCostCents": null, "retailExclusionReason": "MISSING_PRICE", "retailValueMilliCents": null, "knownCostShareNumeratorMilli": "0", "knownCostShareDenominatorMilli": "1000", "averageKnownCostSubminorNumerator": null, "averageKnownCostSubminorDenominator": null}, {"name": "Not for sale stock", "unitCode": "each", "productId": "b1b40000-0000-4000-8000-000000000012", "costCoverage": "UNKNOWN", "stockQuantity": "1.", "costedQuantity": "0.", "integrityState": "PASS", "knownCostCents": null, "unknownQuantity": "1.", "retailValueCents": null, "knownCostSubminor": null, "sellingPriceCents": null, "averageKnownCostCents": null, "retailExclusionReason": "NOT_FIXED_PRICE", "retailValueMilliCents": null, "knownCostShareNumeratorMilli": "0", "knownCostShareDenominatorMilli": "1000", "averageKnownCostSubminorNumerator": null, "averageKnownCostSubminorDenominator": null}], "costingActivated": true, "retailExclusions": {"inactiveProducts": 0, "ineligibleProducts": 2, "missingPriceProducts": 1}, "retailValueCents": "48010", "definitionVersion": 1, "costValuationState": "PARTIAL", "knownCostValueCents": "100000029304", "retailValuationState": "PARTIAL", "calculationContractVersion": "luna.wac.bounded.v1"}
+(1 row)
+
+RESET
+SET
+UPDATE 1
+SET
+SET
+ act 
+-----
+ 
+(1 row)
+
+SELECT 1
+                                 is                                  
+---------------------------------------------------------------------
+ ok 188 - inactive stocked products make retail completeness PARTIAL
+(1 row)
+
+                                  is                                  
+----------------------------------------------------------------------
+ ok 189 - reader reports the inactive stocked product exclusion count
+(1 row)
+
+                                is                                 
+-------------------------------------------------------------------
+ ok 190 - product-level retail exclusion explains the omitted item
+(1 row)
+
+RESET
+SET
+UPDATE 1
+SET
+SELECT 1
+SET
+UPDATE 1
+SET
+SET
+ act 
+-----
+ 
+(1 row)
+
+SELECT 1
+RESET
+                                                    is                                                     
+-----------------------------------------------------------------------------------------------------------
+ not ok 191 - negative stock is excluded without presenting the remaining retail value as complete        +
+ # Failed test 191: "negative stock is excluded without presenting the remaining retail value as complete"+
+ #         have: INTEGRITY_ERROR                                                                          +
+ #         want: PARTIAL
+(1 row)
+
+                                        is                                        
+----------------------------------------------------------------------------------
+ not ok 192 - negative-stock product is counted once in retail exclusions        +
+ # Failed test 192: "negative-stock product is counted once in retail exclusions"+
+ #         have: NULL                                                            +
+ #         want: 1
+(1 row)
+
+                                      is                                       
+-------------------------------------------------------------------------------
+ not ok 193 - negative-stock product row explains its retail exclusion        +
+ # Failed test 193: "negative-stock product row explains its retail exclusion"+
+ #         have: INVALID_STOCK                                                +
+ #         want: NEGATIVE_STOCK
+(1 row)
+
+                                                      is                                                       
+---------------------------------------------------------------------------------------------------------------
+ not ok 194 - negative stock does not invalidate the exact retail value of unrelated eligible products        +
+ # Failed test 194: "negative stock does not invalidate the exact retail value of unrelated eligible products"+
+ #         have: NULL                                                                                         +
+ #         want: 21010
+(1 row)
+
+                                                   ok                                                    
+---------------------------------------------------------------------------------------------------------
+ not ok 195 - negative, not-for-sale and missing-price counts match distinct product-row reasons        +
+ # Failed test 195: "negative, not-for-sale and missing-price counts match distinct product-row reasons"+
+ #     (test result was NULL)
+(1 row)
+
+RESET
+SET
+UPDATE 1
+SET
+SAVEPOINT
+SET
+ act 
+-----
+ 
+(1 row)
+
+                is                
+----------------------------------
+ ok 196 - sale inside a savepoint
+(1 row)
+
+RESET
+                        is                         
+---------------------------------------------------
+ ok 197 - entry and snapshot exist before rollback
+(1 row)
+
+ROLLBACK
+                               is                                
+-----------------------------------------------------------------
+ ok 198 - rollback removes movement, entry and snapshot together
+(1 row)
+
+SET CONSTRAINTS
+SET CONSTRAINTS
+SAVEPOINT
+ALTER TABLE
+                                    ok                                     
+---------------------------------------------------------------------------
+ ok 199 - a disabled capture trigger blocks activation of any further shop
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                     throws_ok                                     
+-----------------------------------------------------------------------------------
+ ok 200 - an uncosted movement of an activated shop fails the per-row verification
+(1 row)
+
+RESET
+ALTER TABLE
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                is                                
+------------------------------------------------------------------
+ ok 201 - a sale escapes capture while both triggers are disabled
+(1 row)
+
+RESET
+SET CONSTRAINTS
+SET CONSTRAINTS
+ALTER TABLE
+ALTER TABLE
+SET
+ act 
+-----
+ 
+(1 row)
+
+                       is                        
+-------------------------------------------------
+ ok 202 - the next sale of the product is costed
+(1 row)
+
+RESET
+                                          throws_ok                                           
+----------------------------------------------------------------------------------------------
+ ok 203 - the commit-time invariant rejects a position that diverges from authoritative stock
+(1 row)
+
+ROLLBACK
+SET CONSTRAINTS
+SET
+ act 
+-----
+ 
+(1 row)
+
+                        ok                         
+---------------------------------------------------
+ ok 204 - Owner reads every own-shop cost relation
+(1 row)
+
+                  throws_ok                  
+---------------------------------------------
+ ok 205 - release approvals are not readable
+(1 row)
+
+                  throws_ok                   
+----------------------------------------------
+ ok 206 - the writer registry is not readable
+(1 row)
+
+                         throws_ok                          
+------------------------------------------------------------
+ ok 207 - authenticated cannot execute the posting function
+(1 row)
+
+                       throws_ok                       
+-------------------------------------------------------
+ ok 208 - authenticated cannot read positions directly
+(1 row)
+
+                     throws_ok                     
+---------------------------------------------------
+ ok 209 - authenticated cannot delete cost entries
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+                is                 
+-----------------------------------
+ ok 210 - Worker reads no cost row
+(1 row)
+
+                            ok                             
+-----------------------------------------------------------
+ ok 211 - a Worker sale result carries no cost information
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+                       is                        
+-------------------------------------------------
+ ok 212 - another shop's Owner reads no cost row
+(1 row)
+
+RESET
+SET
+                throws_ok                 
+------------------------------------------
+ ok 213 - anon cannot read cost snapshots
+(1 row)
+
+RESET
+SET
+                       throws_ok                       
+-------------------------------------------------------
+ ok 214 - service_role cannot read amendment snapshots
+(1 row)
+
+                      throws_ok                      
+-----------------------------------------------------
+ ok 215 - service_role cannot execute the activation
+(1 row)
+
+RESET
+                 throws_ok                  
+--------------------------------------------
+ ok 216 - amendment snapshots are immutable
+(1 row)
+
+                throws_ok                
+-----------------------------------------
+ ok 217 - snapshot sources are immutable
+(1 row)
+
+                  throws_ok                  
+---------------------------------------------
+ ok 218 - opening declarations are immutable
+(1 row)
+
+                  throws_ok                  
+---------------------------------------------
+ ok 219 - activation provenance is immutable
+(1 row)
+
+               throws_ok                
+----------------------------------------
+ ok 220 - residuals cannot be truncated
+(1 row)
+
+SET
+UPDATE 1
+SET
+SET
+ act 
+-----
+ 
+(1 row)
+
+SELECT 1
+                                           is                                            
+-----------------------------------------------------------------------------------------
+ ok 221 - a product-level quantity reconciliation failure suppresses the shop cost total
+(1 row)
+
+                                        is                                         
+-----------------------------------------------------------------------------------
+ ok 222 - cost integrity failure never returns a partial or falsely complete total
+(1 row)
+
+                                          ok                                          
+--------------------------------------------------------------------------------------
+ ok 223 - valid retail source remains available when independent cost integrity fails
+(1 row)
+
+                                    ok                                    
+--------------------------------------------------------------------------
+ ok 224 - the affected product is identified with safe integrity metadata
+(1 row)
+
+                                                         ok                                                         
+--------------------------------------------------------------------------------------------------------------------
+ not ok 225 - affected product coverage and invalid product cost values are suppressed on integrity failure        +
+ # Failed test 225: "affected product coverage and invalid product cost values are suppressed on integrity failure"
+(1 row)
+
+                                                      is                                                      
+--------------------------------------------------------------------------------------------------------------
+ not ok 226 - shop coverage counts do not claim COMPLETE, PARTIAL or UNKNOWN during integrity failure        +
+ # Failed test 226: "shop coverage counts do not claim COMPLETE, PARTIAL or UNKNOWN during integrity failure"+
+ #         have: 12                                                                                          +
+ #         want: 0
+(1 row)
+
+RESET
+                 finish                  
+-----------------------------------------
+ 1..226
+ # Looks like you failed 19 tests of 226
+(2 rows)
+
+ROLLBACK

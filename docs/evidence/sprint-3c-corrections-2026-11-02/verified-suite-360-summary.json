@@ -1,0 +1,10 @@
+{
+  "suite": "360",
+  "status": "PASS",
+  "exitCode": 0,
+  "plannedAssertions": 28,
+  "assertions": 28,
+  "passed": 28,
+  "failures": 0,
+  "issues": []
+}

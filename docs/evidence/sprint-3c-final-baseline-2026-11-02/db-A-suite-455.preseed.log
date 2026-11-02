@@ -1,0 +1,814 @@
+BEGIN
+ no_plan 
+---------
+(0 rows)
+
+                                lives_ok                                
+------------------------------------------------------------------------
+ ok 1 - PRIV-1: the exact C-1 through C-7 capability graph starts valid
+(1 row)
+
+                                                   lives_ok                                                    
+---------------------------------------------------------------------------------------------------------------
+ not ok 2 - RV-04: the clean cumulative activation path starts valid                                          +
+ # Failed test 2: "RV-04: the clean cumulative activation path starts valid"                                  +
+ #     died: P0001: closing_regime_capabilities_incomplete                                                    +
+ #         DETAIL:     evidence_bucket_capability_invalid                                                     +
+ #         CONTEXT:                                                                                           +
+ #             PL/pgSQL function private.assert_evidence_capabilities() line 9 at RAISE                       +
+ #             SQL statement "SELECT private.assert_evidence_capabilities()"                                  +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities_sprint132a_pre() line 4 at PERFORM+
+ #             SQL statement "SELECT private.assert_closing_regime_capabilities_sprint132a_pre()"             +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities_pre_sprint133() line 3 at PERFORM +
+ #             SQL statement "SELECT private.assert_closing_regime_capabilities_pre_sprint133()"              +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities() line 3 at PERFORM               +
+ #             SQL statement "select private.assert_closing_regime_capabilities()"                            +
+ #             PL/pgSQL function lives_ok(text,text) line 14 at EXECUTE
+(1 row)
+
+                                                is                                                
+--------------------------------------------------------------------------------------------------
+ ok 3 - N-3: both activation capability signatures have the exact canonical_writer classification
+(1 row)
+
+UPDATE 1
+                                                  throws_ok                                                  
+-------------------------------------------------------------------------------------------------------------
+ not ok 4 - N-3: incorrect registry classification blocks the actual cumulative activation assertion        +
+ # Failed test 4: "N-3: incorrect registry classification blocks the actual cumulative activation assertion"+
+ #       caught: P0001: closing_regime_capabilities_incomplete                                              +
+ #       wanted: P0001: sprint13_3_capabilities_incomplete
+(1 row)
+
+UPDATE 1
+                                                   lives_ok                                                    
+---------------------------------------------------------------------------------------------------------------
+ not ok 5 - N-3 rollback-only classification mutation restores clean activation                               +
+ # Failed test 5: "N-3 rollback-only classification mutation restores clean activation"                       +
+ #     died: P0001: closing_regime_capabilities_incomplete                                                    +
+ #         DETAIL:     evidence_bucket_capability_invalid                                                     +
+ #         CONTEXT:                                                                                           +
+ #             PL/pgSQL function private.assert_evidence_capabilities() line 9 at RAISE                       +
+ #             SQL statement "SELECT private.assert_evidence_capabilities()"                                  +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities_sprint132a_pre() line 4 at PERFORM+
+ #             SQL statement "SELECT private.assert_closing_regime_capabilities_sprint132a_pre()"             +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities_pre_sprint133() line 3 at PERFORM +
+ #             SQL statement "SELECT private.assert_closing_regime_capabilities_pre_sprint133()"              +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities() line 3 at PERFORM               +
+ #             SQL statement "select private.assert_closing_regime_capabilities()"                            +
+ #             PL/pgSQL function lives_ok(text,text) line 14 at EXECUTE
+(1 row)
+
+                                       lives_ok                                       
+--------------------------------------------------------------------------------------
+ ok 6 - N-4: clean Owner/Worker execution-role timeout contract is finite and bounded
+(1 row)
+
+ALTER ROLE
+                                        throws_ok                                         
+------------------------------------------------------------------------------------------
+ not ok 7 - N-4: an unbounded PostgREST login statement timeout blocks activation        +
+ # Failed test 7: "N-4: an unbounded PostgREST login statement timeout blocks activation"+
+ #       caught: P0001: closing_regime_capabilities_incomplete                           +
+ #       wanted: P0001: sprint13_3_finite_timeout_contract_incomplete
+(1 row)
+
+ALTER ROLE
+ALTER ROLE
+                                      throws_ok                                      
+-------------------------------------------------------------------------------------
+ not ok 8 - N-4: an unbounded PostgREST login lock timeout blocks activation        +
+ # Failed test 8: "N-4: an unbounded PostgREST login lock timeout blocks activation"+
+ #       caught: P0001: closing_regime_capabilities_incomplete                      +
+ #       wanted: P0001: sprint13_3_finite_timeout_contract_incomplete
+(1 row)
+
+ALTER ROLE
+ALTER ROLE
+                                      throws_ok                                       
+--------------------------------------------------------------------------------------
+ not ok 9 - N-4: an unbounded service API statement timeout blocks activation        +
+ # Failed test 9: "N-4: an unbounded service API statement timeout blocks activation"+
+ #       caught: P0001: closing_regime_capabilities_incomplete                       +
+ #       wanted: P0001: sprint13_3_finite_timeout_contract_incomplete
+(1 row)
+
+ALTER ROLE
+                                                   lives_ok                                                    
+---------------------------------------------------------------------------------------------------------------
+ not ok 10 - N-4: restoring the reviewed timeout values restores activation                                   +
+ # Failed test 10: "N-4: restoring the reviewed timeout values restores activation"                           +
+ #     died: P0001: closing_regime_capabilities_incomplete                                                    +
+ #         DETAIL:     evidence_bucket_capability_invalid                                                     +
+ #         CONTEXT:                                                                                           +
+ #             PL/pgSQL function private.assert_evidence_capabilities() line 9 at RAISE                       +
+ #             SQL statement "SELECT private.assert_evidence_capabilities()"                                  +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities_sprint132a_pre() line 4 at PERFORM+
+ #             SQL statement "SELECT private.assert_closing_regime_capabilities_sprint132a_pre()"             +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities_pre_sprint133() line 3 at PERFORM +
+ #             SQL statement "SELECT private.assert_closing_regime_capabilities_pre_sprint133()"              +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities() line 3 at PERFORM               +
+ #             SQL statement "select private.assert_closing_regime_capabilities()"                            +
+ #             PL/pgSQL function lives_ok(text,text) line 14 at EXECUTE
+(1 row)
+
+ALTER ROLE
+                                                      throws_ok                                                      
+---------------------------------------------------------------------------------------------------------------------
+ not ok 11 - N-4: a missing service_role statement timeout blocks the actual cumulative activation assertion        +
+ # Failed test 11: "N-4: a missing service_role statement timeout blocks the actual cumulative activation assertion"+
+ #       caught: P0001: closing_regime_capabilities_incomplete                                                      +
+ #       wanted: P0001: sprint13_3_finite_timeout_contract_incomplete
+(1 row)
+
+ALTER ROLE
+                                                   lives_ok                                                    
+---------------------------------------------------------------------------------------------------------------
+ not ok 12 - N-4: restoring the missing service_role timeout restores activation                              +
+ # Failed test 12: "N-4: restoring the missing service_role timeout restores activation"                      +
+ #     died: P0001: closing_regime_capabilities_incomplete                                                    +
+ #         DETAIL:     evidence_bucket_capability_invalid                                                     +
+ #         CONTEXT:                                                                                           +
+ #             PL/pgSQL function private.assert_evidence_capabilities() line 9 at RAISE                       +
+ #             SQL statement "SELECT private.assert_evidence_capabilities()"                                  +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities_sprint132a_pre() line 4 at PERFORM+
+ #             SQL statement "SELECT private.assert_closing_regime_capabilities_sprint132a_pre()"             +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities_pre_sprint133() line 3 at PERFORM +
+ #             SQL statement "SELECT private.assert_closing_regime_capabilities_pre_sprint133()"              +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities() line 3 at PERFORM               +
+ #             SQL statement "select private.assert_closing_regime_capabilities()"                            +
+ #             PL/pgSQL function lives_ok(text,text) line 14 at EXECUTE
+(1 row)
+
+                                         ok                                         
+------------------------------------------------------------------------------------
+ ok 13 - Sprint 13.3 preserves the Sprint 11 reconciliation product FOR UPDATE lock
+(1 row)
+
+                                                 ok                                                 
+----------------------------------------------------------------------------------------------------
+ ok 14 - M-01: legitimate table-level INSERT grants remain effective for all five resolution tables
+(1 row)
+
+GRANT
+                                            ok                                             
+-------------------------------------------------------------------------------------------
+ ok 15 - R7: an explicit column ACL on a resolution table invalidates the runtime boundary
+(1 row)
+
+                                            throws_ok                                             
+--------------------------------------------------------------------------------------------------
+ ok 16 - R7: the actual resolution command fails closed before parsing when a column ACL is added
+(1 row)
+
+                                                 throws_ok                                                  
+------------------------------------------------------------------------------------------------------------
+ ok 17 - M-01: an unexpected column-level SELECT ACL is rejected while table-level INSERT remains permitted
+(1 row)
+
+                                           throws_ok                                           
+-----------------------------------------------------------------------------------------------
+ not ok 18 - activation fails closed while the unexpected resolution column ACL exists        +
+ # Failed test 18: "activation fails closed while the unexpected resolution column ACL exists"+
+ #       caught: P0001: closing_regime_capabilities_incomplete                                +
+ #       wanted: P0001: sprint13_3_capabilities_incomplete
+(1 row)
+
+REVOKE
+GRANT
+                              ok                               
+---------------------------------------------------------------
+ ok 19 - R7: column ACL on resolution_dispositions is rejected
+(1 row)
+
+REVOKE
+GRANT
+                           ok                           
+--------------------------------------------------------
+ ok 20 - R7: column ACL on resolution_links is rejected
+(1 row)
+
+REVOKE
+GRANT
+                             ok                              
+-------------------------------------------------------------
+ ok 21 - R7: column ACL on local_recovery_claims is rejected
+(1 row)
+
+REVOKE
+GRANT
+                                 ok                                  
+---------------------------------------------------------------------
+ ok 22 - R7: column ACL on local_recovery_claim_payloads is rejected
+(1 row)
+
+REVOKE
+                                                   lives_ok                                                    
+---------------------------------------------------------------------------------------------------------------
+ not ok 23 - rollback-only column ACL removal restores the clean activation path                              +
+ # Failed test 23: "rollback-only column ACL removal restores the clean activation path"                      +
+ #     died: P0001: closing_regime_capabilities_incomplete                                                    +
+ #         DETAIL:     evidence_bucket_capability_invalid                                                     +
+ #         CONTEXT:                                                                                           +
+ #             PL/pgSQL function private.assert_evidence_capabilities() line 9 at RAISE                       +
+ #             SQL statement "SELECT private.assert_evidence_capabilities()"                                  +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities_sprint132a_pre() line 4 at PERFORM+
+ #             SQL statement "SELECT private.assert_closing_regime_capabilities_sprint132a_pre()"             +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities_pre_sprint133() line 3 at PERFORM +
+ #             SQL statement "SELECT private.assert_closing_regime_capabilities_pre_sprint133()"              +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities() line 3 at PERFORM               +
+ #             SQL statement "select private.assert_closing_regime_capabilities()"                            +
+ #             PL/pgSQL function lives_ok(text,text) line 14 at EXECUTE
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+CREATE FUNCTION
+                                                        throws_ok                                                        
+-------------------------------------------------------------------------------------------------------------------------
+ not ok 24 - RV-04: mutated Sprint 13.3 capability assertion blocks the actual cumulative activation entry point        +
+ # Failed test 24: "RV-04: mutated Sprint 13.3 capability assertion blocks the actual cumulative activation entry point"+
+ #       caught: P0001: closing_regime_capabilities_incomplete                                                          +
+ #       wanted: P0001: sprint13_3_capabilities_incomplete
+(1 row)
+
+DO
+                                                   lives_ok                                                    
+---------------------------------------------------------------------------------------------------------------
+ not ok 25 - restoring the Sprint 13.3 capability assertion restores cumulative activation                    +
+ # Failed test 25: "restoring the Sprint 13.3 capability assertion restores cumulative activation"            +
+ #     died: P0001: closing_regime_capabilities_incomplete                                                    +
+ #         DETAIL:     evidence_bucket_capability_invalid                                                     +
+ #         CONTEXT:                                                                                           +
+ #             PL/pgSQL function private.assert_evidence_capabilities() line 9 at RAISE                       +
+ #             SQL statement "SELECT private.assert_evidence_capabilities()"                                  +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities_sprint132a_pre() line 4 at PERFORM+
+ #             SQL statement "SELECT private.assert_closing_regime_capabilities_sprint132a_pre()"             +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities_pre_sprint133() line 3 at PERFORM +
+ #             SQL statement "SELECT private.assert_closing_regime_capabilities_pre_sprint133()"              +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities() line 3 at PERFORM               +
+ #             SQL statement "select private.assert_closing_regime_capabilities()"                            +
+ #             PL/pgSQL function lives_ok(text,text) line 14 at EXECUTE
+(1 row)
+
+                                               ok                                               
+------------------------------------------------------------------------------------------------
+ ok 26 - PRIV-2 and ZM-15: every resolution function has an explicit ACL and pinned search path
+(1 row)
+
+                                        ok                                         
+-----------------------------------------------------------------------------------
+ ok 27 - PRIV-C1: the approved design does not depend on altered function defaults
+(1 row)
+
+CREATE FUNCTION
+                                                  lives_ok                                                  
+------------------------------------------------------------------------------------------------------------
+ ok 28 - PRIV-C2 / ZM-8: a private default-PUBLIC function remains unreachable without private schema USAGE
+(1 row)
+
+DROP FUNCTION
+CREATE FUNCTION
+                                  ok                                   
+-----------------------------------------------------------------------
+ ok 29 - PRIV-C3: a new default-PUBLIC function in public violates C-1
+(1 row)
+
+DROP FUNCTION
+CREATE FUNCTION
+                                          ok                                          
+--------------------------------------------------------------------------------------
+ ok 30 - PRIV-C4 / ZM-11: a default-PUBLIC function in the writer schema violates C-1
+(1 row)
+
+DROP FUNCTION
+                        is                         
+---------------------------------------------------
+ ok 31 - probe functions leave the baseline intact
+(1 row)
+
+GRANT
+SET
+CREATE FUNCTION
+RESET
+REVOKE
+                                                 ok                                                 
+----------------------------------------------------------------------------------------------------
+ ok 32 - ZM-15: a newly writer-owned function with null ACL and default PUBLIC EXECUTE fails closed
+(1 row)
+
+SET
+DROP FUNCTION
+RESET
+                             is                             
+------------------------------------------------------------
+ ok 33 - removing the null-ACL mutant restores the baseline
+(1 row)
+
+GRANT
+                                                 ok                                                 
+----------------------------------------------------------------------------------------------------
+ ok 34 - a private helper EXECUTE grant remains unreachable because C-3 denies private schema USAGE
+(1 row)
+
+                             throws_ok                             
+-------------------------------------------------------------------
+ ok 35 - ZM-1: W5 cannot reach the private refund financial writer
+(1 row)
+
+                        throws_ok                         
+----------------------------------------------------------
+ ok 36 - ZM-3: W5 cannot invoke the canonical sale writer
+(1 row)
+
+                            throws_ok                            
+-----------------------------------------------------------------
+ ok 37 - ZM-3: W5 cannot invoke the emergency procurement writer
+(1 row)
+
+                          throws_ok                           
+--------------------------------------------------------------
+ ok 38 - ZM-4: W5 cannot directly insert canonical cash facts
+(1 row)
+
+CREATE FUNCTION
+                                   throws_ok                                    
+--------------------------------------------------------------------------------
+ ok 39 - ZM-5: dynamic SQL still runs under W and cannot insert inventory facts
+(1 row)
+
+DROP FUNCTION
+REVOKE
+                                                  is                                                   
+-------------------------------------------------------------------------------------------------------
+ ok 40 - dynamic SQL denial fixture is removed before testing the independent C-7 fingerprint mutation
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+CREATE FUNCTION
+                                                     ok                                                     
+------------------------------------------------------------------------------------------------------------
+ ok 41 - ZM-6: a read-layer body changed to reach a volatile kernel writer fails the transitive fingerprint
+(1 row)
+
+DO
+                                          ok                                          
+--------------------------------------------------------------------------------------
+ ok 42 - restoring the original read-layer definition restores the exact pinned graph
+(1 row)
+
+GRANT
+SET
+ALTER FUNCTION
+RESET
+                                               ok                                               
+------------------------------------------------------------------------------------------------
+ ok 43 - ZM-2: changing the writer function to reach the granted financial helper fails C-6/C-7
+(1 row)
+
+SET
+ALTER FUNCTION
+RESET
+REVOKE
+GRANT
+                               ok                                
+-----------------------------------------------------------------
+ ok 44 - ZM-12: granting private schema access fails C-1 and C-3
+(1 row)
+
+REVOKE
+GRANT
+                             ok                              
+-------------------------------------------------------------
+ ok 45 - ZM-10: granting canonical operation reads fails C-2
+(1 row)
+
+REVOKE
+GRANT
+                               ok                                
+-----------------------------------------------------------------
+ ok 46 - ZM-14: leaving transient public schema CREATE fails C-3
+(1 row)
+
+REVOKE
+CREATE ROLE
+GRANT
+GRANT ROLE
+                                             ok                                              
+---------------------------------------------------------------------------------------------
+ ok 47 - ZM-13 / PRIV-C5c: inherited role authority fails C-4 and the effective callable set
+(1 row)
+
+REVOKE ROLE
+REVOKE
+DROP ROLE
+SET
+ALTER FUNCTION
+RESET
+                             ok                             
+------------------------------------------------------------
+ ok 48 - ZM-9: changing the public writer context fails C-6
+(1 row)
+
+SET
+ALTER FUNCTION
+RESET
+ALTER FUNCTION
+                                 ok                                 
+--------------------------------------------------------------------
+ ok 49 - ZM-7: an unpinned trusted kernel context fails C-6 and C-7
+(1 row)
+
+ALTER FUNCTION
+                                          ok                                           
+---------------------------------------------------------------------------------------
+ ok 50 - the rollback-only function and privilege mutations restore the exact boundary
+(1 row)
+
+                 finish                 
+----------------------------------------
+ 1..50
+ # Looks like you failed 13 tests of 50
+(2 rows)
+
+ROLLBACK
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:7: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:16: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:16: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:16: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:16: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:16: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:16: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:16: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:16: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:16: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:16: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:16: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:16: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:16: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:16: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:16: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:16: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:16: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:16: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:16: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:16: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:16: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:16: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:16: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:16: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:16: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:16: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:16: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:16: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:16: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:20: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:20: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:20: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:20: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:20: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:20: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:20: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:20: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:20: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:20: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:20: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:20: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:20: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:20: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:20: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:20: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:20: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:20: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:20: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:20: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:20: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:20: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:20: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:20: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:20: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:20: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:20: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:20: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:20: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:26: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:26: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:26: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:26: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:26: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:26: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:26: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:26: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:26: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:26: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:26: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:26: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:26: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:26: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:26: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:26: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:26: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:26: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:26: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:26: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:26: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:26: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:26: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:26: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:26: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:26: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:26: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:26: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:26: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:31: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:31: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:31: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:31: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:31: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:31: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:31: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:31: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:31: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:31: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:31: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:31: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:31: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:31: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:31: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:31: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:31: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:31: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:31: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:31: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:31: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:31: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:31: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:31: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:31: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:31: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:31: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:31: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:31: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:36: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:36: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:36: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:36: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:36: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:36: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:36: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:36: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:36: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:36: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:36: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:36: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:36: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:36: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:36: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:36: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:36: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:36: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:36: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:36: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:36: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:36: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:36: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:36: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:36: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:36: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:36: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:36: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:36: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:39: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:39: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:39: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:39: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:39: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:39: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:39: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:39: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:39: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:39: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:39: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:39: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:39: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:39: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:39: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:39: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:39: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:39: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:39: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:39: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:39: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:39: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:39: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:39: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:39: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:39: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:39: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:39: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:39: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:43: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:43: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:43: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:43: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:43: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:43: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:43: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:43: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:43: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:43: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:43: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:43: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:43: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:43: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:43: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:43: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:43: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:43: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:43: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:43: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:43: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:43: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:43: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:43: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:43: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:43: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:43: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:43: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:43: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:46: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:66: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:66: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:66: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:66: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:81: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:81: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:81: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:81: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:81: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:81: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:81: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:81: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:81: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:81: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:81: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:81: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:81: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:81: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:81: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:81: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:81: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:81: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:81: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:81: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:81: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:81: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:81: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:81: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:81: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:81: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:81: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:81: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:81: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:90: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:90: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:90: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:90: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:90: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:90: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:90: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:90: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:90: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:90: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:90: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:90: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:90: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:90: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:90: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:90: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:90: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:90: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:90: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:90: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:90: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:90: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:90: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:90: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:90: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:90: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:90: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:90: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:90: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:96: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:96: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:96: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:96: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:96: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:96: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:96: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:96: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:96: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:96: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:96: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:96: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:96: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:96: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:96: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:96: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:96: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:96: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:96: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:96: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:96: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:96: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:96: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:96: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:96: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:96: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:96: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:96: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/455_sprint_13_3_boundary_mutations.test.sql:96: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+
+process_exit_code=0

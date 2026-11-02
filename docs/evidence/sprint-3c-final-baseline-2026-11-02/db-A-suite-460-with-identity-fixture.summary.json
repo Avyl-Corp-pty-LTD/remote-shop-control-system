@@ -1,0 +1,10 @@
+{
+  "suite": "A:460-with-identity-fixture",
+  "status": "PASS",
+  "exitCode": 0,
+  "plannedAssertions": 37,
+  "assertions": 37,
+  "passed": 37,
+  "failures": 0,
+  "issues": []
+}

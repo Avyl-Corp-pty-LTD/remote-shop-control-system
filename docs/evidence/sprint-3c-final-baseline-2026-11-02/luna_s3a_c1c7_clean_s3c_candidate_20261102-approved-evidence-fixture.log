@@ -1,0 +1,6 @@
+INSERT 0 1
+ assert_evidence_capabilities 
+------------------------------
+ 
+(1 row)
+

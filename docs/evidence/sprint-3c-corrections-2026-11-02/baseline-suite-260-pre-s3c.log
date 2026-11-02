@@ -1,0 +1,262 @@
+BEGIN
+ no_plan 
+---------
+(0 rows)
+
+                has_table                
+-----------------------------------------
+ ok 1 - 11.5 deployment gate is distinct
+(1 row)
+
+                   has_table                    
+------------------------------------------------
+ ok 2 - per-shop closing activation is distinct
+(1 row)
+
+              has_table               
+--------------------------------------
+ ok 3 - 11.4b history remains present
+(1 row)
+
+              has_table               
+--------------------------------------
+ ok 4 - immutable close result exists
+(1 row)
+
+           has_table            
+--------------------------------
+ ok 5 - exception header exists
+(1 row)
+
+             has_table              
+------------------------------------
+ ok 6 - exact exception items exist
+(1 row)
+
+                               ok                               
+----------------------------------------------------------------
+ not ok 7 - normal migration does not enable activation        +
+ # Failed test 7: "normal migration does not enable activation"
+(1 row)
+
+                           ok                           
+--------------------------------------------------------
+ not ok 8 - normal migration activates no shops        +
+ # Failed test 8: "normal migration activates no shops"
+(1 row)
+
+             ok              
+-----------------------------
+ ok 9 - cash counts have RLS
+(1 row)
+
+               ok               
+--------------------------------
+ ok 10 - close results have RLS
+(1 row)
+
+                           ok                            
+---------------------------------------------------------
+ ok 11 - clients cannot insert cash count facts directly
+(1 row)
+
+                       ok                       
+------------------------------------------------
+ ok 12 - clients cannot update cash count facts
+(1 row)
+
+                       ok                       
+------------------------------------------------
+ ok 13 - clients cannot delete cash count facts
+(1 row)
+
+                                  ok                                   
+-----------------------------------------------------------------------
+ ok 14 - trusted clients still cannot insert cash count facts directly
+(1 row)
+
+                         ok                         
+----------------------------------------------------
+ ok 15 - clients cannot insert close facts directly
+(1 row)
+
+                        ok                         
+---------------------------------------------------
+ ok 16 - clients cannot rewrite exception evidence
+(1 row)
+
+                       ok                       
+------------------------------------------------
+ ok 17 - clients cannot activate shops directly
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+                 lives_ok                  
+-------------------------------------------
+ ok 18 - exact attempt catalog links match
+(1 row)
+
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+                      lives_ok                      
+----------------------------------------------------
+ ok 19 - CK1 through CK23 and F16-1 manifests match
+(1 row)
+
+NOTICE:  table "f16_root_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "f16_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+                                                                      lives_ok                                                                      
+----------------------------------------------------------------------------------------------------------------------------------------------------
+ not ok 20 - STOP 4 capability preflight is structurally complete                                                                                  +
+ # Failed test 20: "STOP 4 capability preflight is structurally complete"                                                                          +
+ #     died: P0001: closing_regime_capabilities_incomplete                                                                                         +
+ #         DETAIL:     sale_correction_function_semantics_invalid:OPERATION_POLICY:4d1f7fabcbf63aeb86445e1fb38a4a2bd55962cf94cd0b80821150faaeb4540b+
+ #         CONTEXT:                                                                                                                                +
+ #             PL/pgSQL function private.assert_sprint13c_capabilities() line 182 at RAISE                                                         +
+ #             SQL statement "SELECT private.assert_sprint13c_capabilities()"                                                                      +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities_sprint13pre_evidence() line 4 at PERFORM                               +
+ #             SQL statement "SELECT private.assert_closing_regime_capabilities_sprint13pre_evidence()"                                            +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities_sprint132a_pre() line 3 at PERFORM                                     +
+ #             SQL statement "SELECT private.assert_closing_regime_capabilities_sprint132a_pre()"                                                  +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities_pre_sprint133() line 3 at PERFORM                                      +
+ #             SQL statement "SELECT private.assert_closing_regime_capabilities_pre_sprint133()"                                                   +
+ #             PL/pgSQL function private.assert_closing_regime_capabilities() line 3 at PERFORM                                                    +
+ #             SQL statement "select private.assert_closing_regime_capabilities()"                                                                 +
+ #             PL/pgSQL function lives_ok(text,text) line 14 at EXECUTE
+(1 row)
+
+                                ok                                
+------------------------------------------------------------------
+ ok 21 - device attestation has a validated structural constraint
+(1 row)
+
+                              ok                              
+--------------------------------------------------------------
+ ok 22 - legacy attestation summary is not fabricated as zero
+(1 row)
+
+                 ok                 
+------------------------------------
+ ok 23 - exception headers have RLS
+(1 row)
+
+                ok                
+----------------------------------
+ ok 24 - exception items have RLS
+(1 row)
+
+                 ok                  
+-------------------------------------
+ ok 25 - per-shop activation has RLS
+(1 row)
+
+               ok                
+---------------------------------
+ ok 26 - deployment gate has RLS
+(1 row)
+
+                        ok                         
+---------------------------------------------------
+ ok 27 - anon cannot insert cash or close evidence
+(1 row)
+
+                      ok                       
+-----------------------------------------------
+ ok 28 - anon cannot insert exception evidence
+(1 row)
+
+                          ok                          
+------------------------------------------------------
+ ok 29 - anon cannot write either activation boundary
+(1 row)
+
+                                   ok                                   
+------------------------------------------------------------------------
+ ok 30 - trusted clients cannot directly mutate immutable close results
+(1 row)
+
+                                ok                                 
+-------------------------------------------------------------------
+ ok 31 - trusted clients cannot directly insert exception evidence
+(1 row)
+
+                                      ok                                       
+-------------------------------------------------------------------------------
+ ok 32 - trusted clients must use monotonic enablement for the deployment gate
+(1 row)
+
+                                   ok                                    
+-------------------------------------------------------------------------
+ ok 33 - trusted clients must use the canonical shop activation endpoint
+(1 row)
+
+                                    ok                                    
+--------------------------------------------------------------------------
+ ok 34 - authenticated roles cannot mutate exact exception items directly
+(1 row)
+
+                                   ok                                    
+-------------------------------------------------------------------------
+ ok 35 - authenticated roles cannot alter or disable the deployment gate
+(1 row)
+
+                finish                 
+---------------------------------------
+ 1..35
+ # Looks like you failed 3 tests of 35
+(2 rows)
+
+ROLLBACK

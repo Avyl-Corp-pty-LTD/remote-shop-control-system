@@ -1349,6 +1349,7 @@ export type Database = {
         Row: {
           actor_user_id: string
           amount_cents: number
+          business_date: string
           category_code: string
           description: string
           id: string
@@ -1357,11 +1358,12 @@ export type Database = {
           purchase_id: string | null
           recorded_at: string
           shop_id: string
-          shop_session_id: string
+          shop_session_id: string | null
         }
         Insert: {
           actor_user_id: string
           amount_cents: number
+          business_date?: string
           category_code: string
           description: string
           id: string
@@ -1370,11 +1372,12 @@ export type Database = {
           purchase_id?: string | null
           recorded_at?: string
           shop_id: string
-          shop_session_id: string
+          shop_session_id?: string | null
         }
         Update: {
           actor_user_id?: string
           amount_cents?: number
+          business_date?: string
           category_code?: string
           description?: string
           id?: string
@@ -1383,7 +1386,7 @@ export type Database = {
           purchase_id?: string | null
           recorded_at?: string
           shop_id?: string
-          shop_session_id?: string
+          shop_session_id?: string | null
         }
         Relationships: [
           {
@@ -1392,6 +1395,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "expense_categories"
             referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "expenses_operation_actor_fk"
+            columns: ["shop_id", "operation_id", "actor_user_id"]
+            isOneToOne: false
+            referencedRelation: "operations"
+            referencedColumns: ["shop_id", "operation_id", "actor_user_id"]
           },
           {
             foreignKeyName: "expenses_shop_id_operation_id_shop_session_id_actor_user_i_fkey"
@@ -5787,6 +5797,7 @@ export type Database = {
       }
       expense_record: { Args: { p_envelope: Json }; Returns: Json }
       owner_record_operating_expense_v1: { Args: { p_envelope: Json }; Returns: Json }
+      owner_record_off_session_expense_v1: { Args: { p_envelope: Json }; Returns: Json }
       finalize_evidence: {
         Args: {
           p_declared_content_type: string
@@ -5974,6 +5985,18 @@ export type Database = {
         }
         Returns: Json
       }
+      owner_expense_register_v2: {
+        Args: {
+          p_category?: string | null
+          p_cursor?: Json | null
+          p_from_date?: string | null
+          p_limit?: number
+          p_payment_source?: string | null
+          p_shop_id: string
+          p_to_date_exclusive?: string | null
+        }
+        Returns: Json
+      }
       owner_last_verified_cash_v1: { Args: { p_shop_id: string }; Returns: Json }
       owner_session_history_v1: {
         Args: { p_cursor?: Json | null; p_limit?: number; p_shop_id: string }
@@ -6003,6 +6026,10 @@ export type Database = {
         Returns: Json
       }
       owner_report_cash_v2: {
+        Args: { p_anchor_date?: string; p_period: string; p_shop_id: string }
+        Returns: Json
+      }
+      owner_report_cash_v3: {
         Args: { p_anchor_date?: string; p_period: string; p_shop_id: string }
         Returns: Json
       }

@@ -1,0 +1,10 @@
+{
+  "suite": "A:476-deferred-tail-explicit",
+  "status": "PASS",
+  "exitCode": 0,
+  "plannedAssertions": 232,
+  "assertions": 232,
+  "passed": 232,
+  "failures": 0,
+  "issues": []
+}

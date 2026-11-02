@@ -1,0 +1,501 @@
+{
+  "databaseIdentity": {
+    "container": "luna-s3c-sandbox-20261101",
+    "database": "luna_s3a_c1c7_clean_s3c_20261102",
+    "systemIdentifier": "7703286428888219747",
+    "postgresql": "17.6 (170006)",
+    "owner": "postgres",
+    "migrationLedger": "175:20261106120000"
+  },
+  "summary": {
+    "suiteCount": 36,
+    "passCount": 30,
+    "failCount": 6,
+    "passedAssertions": 1125
+  },
+  "suites": [
+    {
+      "suite": "120",
+      "status": "PASS",
+      "exitCode": 0,
+      "plannedAssertions": 20,
+      "assertions": 20,
+      "passed": 20,
+      "failures": 0,
+      "issues": []
+    },
+    {
+      "suite": "130",
+      "status": "PASS",
+      "exitCode": 0,
+      "plannedAssertions": 30,
+      "assertions": 30,
+      "passed": 30,
+      "failures": 0,
+      "issues": []
+    },
+    {
+      "suite": "260",
+      "status": "FAIL",
+      "exitCode": 0,
+      "plannedAssertions": 35,
+      "assertions": 35,
+      "passed": 33,
+      "failures": 2,
+      "issues": [
+        "TAP contains 2 not ok assertions"
+      ]
+    },
+    {
+      "suite": "270",
+      "status": "FAIL",
+      "exitCode": 0,
+      "plannedAssertions": 70,
+      "assertions": 70,
+      "passed": 69,
+      "failures": 1,
+      "issues": [
+        "TAP contains 1 not ok assertion"
+      ]
+    },
+    {
+      "suite": "280",
+      "status": "PASS",
+      "exitCode": 0,
+      "plannedAssertions": 76,
+      "assertions": 76,
+      "passed": 76,
+      "failures": 0,
+      "issues": []
+    },
+    {
+      "suite": "290",
+      "status": "PASS",
+      "exitCode": 0,
+      "plannedAssertions": 34,
+      "assertions": 34,
+      "passed": 34,
+      "failures": 0,
+      "issues": []
+    },
+    {
+      "suite": "300",
+      "status": "PASS",
+      "exitCode": 0,
+      "plannedAssertions": 34,
+      "assertions": 34,
+      "passed": 34,
+      "failures": 0,
+      "issues": []
+    },
+    {
+      "suite": "310",
+      "status": "FAIL",
+      "exitCode": 3,
+      "plannedAssertions": null,
+      "assertions": 19,
+      "passed": 19,
+      "failures": 0,
+      "issues": [
+        "process exit code 3",
+        "TAP plan is missing"
+      ]
+    },
+    {
+      "suite": "320",
+      "status": "PASS",
+      "exitCode": 0,
+      "plannedAssertions": 16,
+      "assertions": 16,
+      "passed": 16,
+      "failures": 0,
+      "issues": []
+    },
+    {
+      "suite": "330",
+      "status": "PASS",
+      "exitCode": 0,
+      "plannedAssertions": 5,
+      "assertions": 5,
+      "passed": 5,
+      "failures": 0,
+      "issues": []
+    },
+    {
+      "suite": "340",
+      "status": "PASS",
+      "exitCode": 0,
+      "plannedAssertions": 2,
+      "assertions": 2,
+      "passed": 2,
+      "failures": 0,
+      "issues": []
+    },
+    {
+      "suite": "350",
+      "status": "PASS",
+      "exitCode": 0,
+      "plannedAssertions": 2,
+      "assertions": 2,
+      "passed": 2,
+      "failures": 0,
+      "issues": []
+    },
+    {
+      "suite": "360",
+      "status": "PASS",
+      "exitCode": 0,
+      "plannedAssertions": 28,
+      "assertions": 28,
+      "passed": 28,
+      "failures": 0,
+      "issues": []
+    },
+    {
+      "suite": "370",
+      "status": "PASS",
+      "exitCode": 0,
+      "plannedAssertions": 26,
+      "assertions": 26,
+      "passed": 26,
+      "failures": 0,
+      "issues": []
+    },
+    {
+      "suite": "380",
+      "status": "PASS",
+      "exitCode": 0,
+      "plannedAssertions": 43,
+      "assertions": 43,
+      "passed": 43,
+      "failures": 0,
+      "issues": []
+    },
+    {
+      "suite": "421",
+      "status": "PASS",
+      "exitCode": 0,
+      "plannedAssertions": 75,
+      "assertions": 75,
+      "passed": 75,
+      "failures": 0,
+      "issues": []
+    },
+    {
+      "suite": "450",
+      "status": "PASS",
+      "exitCode": 0,
+      "plannedAssertions": 18,
+      "assertions": 18,
+      "passed": 18,
+      "failures": 0,
+      "issues": []
+    },
+    {
+      "suite": "451",
+      "status": "PASS",
+      "exitCode": 0,
+      "plannedAssertions": 11,
+      "assertions": 11,
+      "passed": 11,
+      "failures": 0,
+      "issues": []
+    },
+    {
+      "suite": "452",
+      "status": "PASS",
+      "exitCode": 0,
+      "plannedAssertions": 104,
+      "assertions": 104,
+      "passed": 104,
+      "failures": 0,
+      "issues": []
+    },
+    {
+      "suite": "453",
+      "status": "PASS",
+      "exitCode": 0,
+      "plannedAssertions": 19,
+      "assertions": 19,
+      "passed": 19,
+      "failures": 0,
+      "issues": []
+    },
+    {
+      "suite": "454",
+      "status": "PASS",
+      "exitCode": 0,
+      "plannedAssertions": 8,
+      "assertions": 8,
+      "passed": 8,
+      "failures": 0,
+      "issues": []
+    },
+    {
+      "suite": "455",
+      "status": "PASS",
+      "exitCode": 0,
+      "plannedAssertions": 50,
+      "assertions": 50,
+      "passed": 50,
+      "failures": 0,
+      "issues": []
+    },
+    {
+      "suite": "456",
+      "status": "PASS",
+      "exitCode": 0,
+      "plannedAssertions": 11,
+      "assertions": 11,
+      "passed": 11,
+      "failures": 0,
+      "issues": []
+    },
+    {
+      "suite": "457",
+      "status": "PASS",
+      "exitCode": 0,
+      "plannedAssertions": 16,
+      "assertions": 16,
+      "passed": 16,
+      "failures": 0,
+      "issues": []
+    },
+    {
+      "suite": "458",
+      "status": "PASS",
+      "exitCode": 0,
+      "plannedAssertions": 21,
+      "assertions": 21,
+      "passed": 21,
+      "failures": 0,
+      "issues": []
+    },
+    {
+      "suite": "460",
+      "status": "FAIL",
+      "exitCode": 3,
+      "plannedAssertions": 37,
+      "assertions": 7,
+      "passed": 7,
+      "failures": 0,
+      "issues": [
+        "process exit code 3",
+        "TAP plan declares 37 assertions but log contains 7 assertion results"
+      ]
+    },
+    {
+      "suite": "470",
+      "status": "PASS",
+      "exitCode": 0,
+      "plannedAssertions": 60,
+      "assertions": 60,
+      "passed": 60,
+      "failures": 0,
+      "issues": []
+    },
+    {
+      "suite": "471",
+      "status": "PASS",
+      "exitCode": 0,
+      "plannedAssertions": 10,
+      "assertions": 10,
+      "passed": 10,
+      "failures": 0,
+      "issues": []
+    },
+    {
+      "suite": "472",
+      "status": "FAIL",
+      "exitCode": 0,
+      "plannedAssertions": 226,
+      "assertions": 226,
+      "passed": 207,
+      "failures": 19,
+      "issues": [
+        "TAP contains 19 not ok assertions"
+      ]
+    },
+    {
+      "suite": "473",
+      "status": "PASS",
+      "exitCode": 0,
+      "plannedAssertions": 43,
+      "assertions": 43,
+      "passed": 43,
+      "failures": 0,
+      "issues": []
+    },
+    {
+      "suite": "474",
+      "status": "PASS",
+      "exitCode": 0,
+      "plannedAssertions": 98,
+      "assertions": 98,
+      "passed": 98,
+      "failures": 0,
+      "issues": []
+    },
+    {
+      "suite": "475",
+      "status": "PASS",
+      "exitCode": 0,
+      "plannedAssertions": 25,
+      "assertions": 25,
+      "passed": 25,
+      "failures": 0,
+      "issues": []
+    },
+    {
+      "suite": "476",
+      "status": "FAIL",
+      "exitCode": 3,
+      "plannedAssertions": null,
+      "assertions": 213,
+      "passed": 213,
+      "failures": 0,
+      "issues": [
+        "process exit code 3",
+        "TAP plan is missing"
+      ]
+    },
+    {
+      "suite": "480",
+      "status": "PASS",
+      "exitCode": 0,
+      "plannedAssertions": 154,
+      "assertions": 154,
+      "passed": 154,
+      "failures": 0,
+      "issues": []
+    },
+    {
+      "suite": "490",
+      "status": "PASS",
+      "exitCode": 0,
+      "plannedAssertions": 27,
+      "assertions": 27,
+      "passed": 27,
+      "failures": 0,
+      "issues": []
+    },
+    {
+      "suite": "491",
+      "status": "PASS",
+      "exitCode": 0,
+      "plannedAssertions": 59,
+      "assertions": 59,
+      "passed": 59,
+      "failures": 0,
+      "issues": []
+    }
+  ],
+  "baselineComparisons": [
+    {
+      "suite": 260,
+      "summary": {
+        "suite": "260",
+        "status": "FAIL",
+        "exitCode": 0,
+        "plannedAssertions": 35,
+        "assertions": 35,
+        "passed": 32,
+        "failures": 3,
+        "issues": [
+          "TAP contains 3 not ok assertions"
+        ]
+      }
+    },
+    {
+      "suite": 270,
+      "summary": {
+        "suite": "270",
+        "status": "FAIL",
+        "exitCode": 3,
+        "plannedAssertions": null,
+        "assertions": 42,
+        "passed": 24,
+        "failures": 18,
+        "issues": [
+          "process exit code 3",
+          "TAP plan is missing",
+          "TAP contains 18 not ok assertions"
+        ]
+      }
+    },
+    {
+      "suite": 310,
+      "summary": {
+        "suite": "310",
+        "status": "FAIL",
+        "exitCode": 3,
+        "plannedAssertions": null,
+        "assertions": 19,
+        "passed": 18,
+        "failures": 1,
+        "issues": [
+          "process exit code 3",
+          "TAP plan is missing",
+          "TAP contains 1 not ok assertion"
+        ]
+      }
+    },
+    {
+      "suite": 460,
+      "summary": {
+        "suite": "460",
+        "status": "FAIL",
+        "exitCode": 3,
+        "plannedAssertions": 37,
+        "assertions": 7,
+        "passed": 7,
+        "failures": 0,
+        "issues": [
+          "process exit code 3",
+          "TAP plan declares 37 assertions but log contains 7 assertion results"
+        ]
+      }
+    },
+    {
+      "suite": 472,
+      "summary": {
+        "suite": "472",
+        "status": "FAIL",
+        "exitCode": 0,
+        "plannedAssertions": 226,
+        "assertions": 226,
+        "passed": 207,
+        "failures": 19,
+        "issues": [
+          "TAP contains 19 not ok assertions"
+        ]
+      }
+    },
+    {
+      "suite": 476,
+      "summary": {
+        "suite": "476",
+        "status": "FAIL",
+        "exitCode": 3,
+        "plannedAssertions": null,
+        "assertions": 213,
+        "passed": 213,
+        "failures": 0,
+        "issues": [
+          "process exit code 3",
+          "TAP plan is missing"
+        ]
+      }
+    }
+  ],
+  "notes": [
+    "Suite 260 failures 7–8 reproduce unchanged before Sprint 3C.",
+    "Suite 270 failure 15 reproduces before Sprint 3C; pre-3C baseline additionally stops with setup failures.",
+    "Suite 310 FK-construction failure reproduces before Sprint 3C.",
+    "Suite 460 stops in the preserved baseline too: restored Vault secret causes pgsodium invalid ciphertext during customer fixture setup.",
+    "Suite 472 has the same 19 not-ok assertions pre- and post-Sprint 3C.",
+    "Suite 476 exits 3 with cost rounding domain violation after 213 TAP assertions both pre- and post-Sprint 3C.",
+    "452/457 were rerun with their required\\ir fixture resolved from /tmp/supabase-tests; both pass.",
+    "The source-replay blocker at historical migration 105 remains; this is restored-baseline evidence, not clean replay certification."
+  ]
+}

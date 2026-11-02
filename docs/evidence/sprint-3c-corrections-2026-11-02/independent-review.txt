@@ -1,0 +1,10 @@
+Independent reviewer: /root/s3c_independent_review
+Scope: corrected parser session rules, V1/V2 register contracts, migration repins, grants/registries, Suite 491, and Owner retry UI.
+Findings: no remaining concrete defect in reviewed corrections.
+
+Independent C1-C7 reconstruction against luna_s3a_c1c7_clean_s3c_20261102 (system ID 7703286428888219747, PostgreSQL 17.6, ledger 175/latest 20261106120000):
+- 69 unique pinned signatures: private=47, public=4, rcss_resolution=18.
+- Per-signature SHA-256 of pg_get_functiondef, sorted by signature; aggregate SHA-256 over newline-delimited signature:fingerprint UTF-8 string: b9e4bdd6717e5620fd10dec4757f5a0fffda6a0c9bd910fc4e02f0c75278e34b.
+- Matches migration 174 and resolution_boundary_intact()=true.
+- Operation policy function SHA-256: 4d1f7fabcbf63aeb86445e1fb38a4a2bd55962cf94cd0b80821150faaeb4540b; matches migration 175.
+- Reviewer verified all 12 migration SHA-256 entries for 164–175.

@@ -1,0 +1,605 @@
+BEGIN
+ no_plan 
+---------
+(0 rows)
+
+                                   is                                   
+------------------------------------------------------------------------
+ ok 1 - Sprint 1C issues no per-shop release approvals during migration
+(1 row)
+
+                        is                         
+---------------------------------------------------
+ ok 2 - no authorization consumption is fabricated
+(1 row)
+
+                    is                    
+------------------------------------------
+ ok 3 - no Owner checkpoint is fabricated
+(1 row)
+
+                      is                       
+-----------------------------------------------
+ ok 4 - no opening declarations are fabricated
+(1 row)
+
+                      is                      
+----------------------------------------------
+ ok 5 - no shop is activated during migration
+(1 row)
+
+                      is                      
+----------------------------------------------
+ ok 6 - global release approval remains empty
+(1 row)
+
+                                     ok                                      
+-----------------------------------------------------------------------------
+ ok 7 - expired shop approvals do not prevent a newly approved authorization
+(1 row)
+
+                       ok                       
+------------------------------------------------
+ ok 8 - anon cannot issue shop release approval
+(1 row)
+
+                                      ok                                      
+------------------------------------------------------------------------------
+ ok 9 - Owner and Worker application roles cannot issue shop release approval
+(1 row)
+
+                           ok                            
+---------------------------------------------------------
+ ok 10 - service_role cannot issue shop release approval
+(1 row)
+
+                                    ok                                     
+---------------------------------------------------------------------------
+ ok 11 - application roles cannot call the privileged authorization issuer
+(1 row)
+
+                                        ok                                         
+-----------------------------------------------------------------------------------
+ ok 12 - shop authorization issuance requires a trusted direct maintenance session
+(1 row)
+
+                                       ok                                       
+--------------------------------------------------------------------------------
+ ok 13 - authenticated Owner can submit activation through the operation kernel
+(1 row)
+
+                               ok                                
+-----------------------------------------------------------------
+ ok 14 - Owner can read the shop-scoped costing status procedure
+(1 row)
+
+                                 ok                                  
+---------------------------------------------------------------------
+ ok 15 - Owner can append a declaration through the operation kernel
+(1 row)
+
+                                       ok                                       
+--------------------------------------------------------------------------------
+ ok 16 - Owner can submit a checkpoint attestation through the operation kernel
+(1 row)
+
+                                    ok                                    
+--------------------------------------------------------------------------
+ ok 17 - the session guard allows at most one non-closed session per shop
+(1 row)
+
+                                   ok                                    
+-------------------------------------------------------------------------
+ ok 18 - declaration revision reads are protected by forced row security
+(1 row)
+
+                                 ok                                  
+---------------------------------------------------------------------
+ ok 19 - shop release approvals are protected by forced row security
+(1 row)
+
+                                          ok                                          
+--------------------------------------------------------------------------------------
+ ok 20 - Owner purchase history includes unknown-cost lines without inventing a value
+(1 row)
+
+                                      ok                                       
+-------------------------------------------------------------------------------
+ ok 21 - sale writer returns a committed terminal insufficient-stock rejection
+(1 row)
+
+                                         ok                                         
+------------------------------------------------------------------------------------
+ ok 22 - write-off writer returns a committed terminal insufficient-stock rejection
+(1 row)
+
+                                         ok                                          
+-------------------------------------------------------------------------------------
+ ok 23 - conversion writer returns a committed terminal insufficient-stock rejection
+(1 row)
+
+                                            ok                                            
+------------------------------------------------------------------------------------------
+ ok 24 - sale correction writer returns a committed terminal insufficient-stock rejection
+(1 row)
+
+                                                  ok                                                   
+-------------------------------------------------------------------------------------------------------
+ ok 25 - activation locks stock and the costing gate, then consumes per-shop authority transactionally
+(1 row)
+
+                                          ok                                           
+---------------------------------------------------------------------------------------
+ ok 26 - activation lock order is active session, sorted stock rows, then costing gate
+(1 row)
+
+                                            ok                                             
+-------------------------------------------------------------------------------------------
+ ok 27 - release issuance and seven-day maximum expiry are derived from the database clock
+(1 row)
+
+                               ok                                
+-----------------------------------------------------------------
+ ok 28 - activation excludes future-dated shop release authority
+(1 row)
+
+                                         ok                                         
+------------------------------------------------------------------------------------
+ ok 29 - checkpoint refreshes are append-only and operation-linked within a session
+(1 row)
+
+                                 ok                                  
+---------------------------------------------------------------------
+ ok 30 - purchase recording accepts an explicitly unknown cost basis
+(1 row)
+
+                                          ok                                           
+---------------------------------------------------------------------------------------
+ ok 31 - Owner preflight reports operational session and stock-reconciliation blockers
+(1 row)
+
+                                    ok                                     
+---------------------------------------------------------------------------
+ ok 32 - activation refusals use the operation kernel result-code contract
+(1 row)
+
+                                            ok                                             
+-------------------------------------------------------------------------------------------
+ ok 33 - Owner status reads the bounded refusal reason from the immutable operation result
+(1 row)
+
+                                                ok                                                 
+---------------------------------------------------------------------------------------------------
+ ok 34 - pending reconciliation is reported before checkpoint freshness when both block activation
+(1 row)
+
+INSERT 0 4
+INSERT 0 2
+INSERT 0 4
+INSERT 0 4
+CREATE FUNCTION
+CREATE FUNCTION
+SET
+ s1c_act 
+---------
+ 
+(1 row)
+
+                                 lives_ok                                  
+---------------------------------------------------------------------------
+ ok 35 - Owner starts prior trading session through the public session RPC
+(1 row)
+
+            lives_ok             
+---------------------------------
+ ok 36 - prior session activates
+(1 row)
+
+               lives_ok               
+--------------------------------------
+ ok 37 - prior session begins closing
+(1 row)
+
+           lives_ok           
+------------------------------
+ ok 38 - prior session closes
+(1 row)
+
+                   lives_ok                   
+----------------------------------------------
+ ok 39 - Owner opens fresh activation session
+(1 row)
+
+            lives_ok             
+---------------------------------
+ ok 40 - fresh session activates
+(1 row)
+
+                 lives_ok                 
+------------------------------------------
+ ok 41 - physical test product is created
+(1 row)
+
+                                 is                                 
+--------------------------------------------------------------------
+ ok 42 - opening stock is recorded through the public inventory RPC
+(1 row)
+
+                                      is                                       
+-------------------------------------------------------------------------------
+ ok 43 - Owner appends an opening declaration via the authenticated public RPC
+(1 row)
+
+                                        is                                         
+-----------------------------------------------------------------------------------
+ ok 44 - Owner records the operational checkpoint via the authenticated public RPC
+(1 row)
+
+                     is                     
+--------------------------------------------
+ ok 45 - Owner can attest 999 known devices
+(1 row)
+
+                             is                             
+------------------------------------------------------------
+ ok 46 - Owner can attest the maximum of 1000 known devices
+(1 row)
+
+                         is                         
+----------------------------------------------------
+ ok 47 - Owner cannot attest more than 1000 devices
+(1 row)
+
+ s1c_act 
+---------
+ 
+(1 row)
+
+                           is                           
+--------------------------------------------------------
+ ok 48 - Worker cannot save an opening-cost declaration
+(1 row)
+
+ s1c_act 
+---------
+ 
+(1 row)
+
+                                 throws_ok                                 
+---------------------------------------------------------------------------
+ ok 49 - an Owner of another shop cannot append a declaration to this shop
+(1 row)
+
+RESET
+                                        is                                         
+-----------------------------------------------------------------------------------
+ ok 50 - checkpoint history contains all valid same-session immutable attestations
+(1 row)
+
+                           is                            
+---------------------------------------------------------
+ ok 51 - Worker denial creates no cost declaration value
+(1 row)
+
+INSERT 0 1
+ issue_inventory_costing_shop_authorization 
+--------------------------------------------
+ 35a1c1fc-7fab-4019-a655-caf9dc545053
+(1 row)
+
+SET
+ s1c_act 
+---------
+ 
+(1 row)
+
+                                         is                                         
+------------------------------------------------------------------------------------
+ ok 52 - stock changes after declaration through the authenticated inventory writer
+(1 row)
+
+RESET
+                                       is                                       
+--------------------------------------------------------------------------------
+ ok 53 - saved declaration remains at its attested quantity after stock changes
+(1 row)
+
+SET
+ s1c_act 
+---------
+ 
+(1 row)
+
+                                  is                                  
+----------------------------------------------------------------------
+ ok 54 - activation refuses a declaration whose quantity became stale
+(1 row)
+
+                             ok                             
+------------------------------------------------------------
+ ok 55 - stale declaration refusal leaves activation absent
+(1 row)
+
+RESET
+SELECT 1
+GRANT
+SET
+ s1c_act 
+---------
+ 
+(1 row)
+
+                                    is                                    
+--------------------------------------------------------------------------
+ ok 56 - Owner revises the declaration against the current stock quantity
+(1 row)
+
+                                                   is                                                    
+---------------------------------------------------------------------------------------------------------
+ ok 57 - public authenticated activation succeeds after declarations, fresh checkpoint and shop approval
+(1 row)
+
+                           is                           
+--------------------------------------------------------
+ ok 58 - activation tied to a closed session is refused
+(1 row)
+
+RESET
+                                               is                                                
+-------------------------------------------------------------------------------------------------
+ ok 59 - successful activation records the authenticated Owner, session and operation provenance
+(1 row)
+
+SET
+ s1c_act 
+---------
+ 
+(1 row)
+
+                                    is                                    
+--------------------------------------------------------------------------
+ ok 60 - unresolved dependency leaves a relevant online operation pending
+(1 row)
+
+                                           is                                           
+----------------------------------------------------------------------------------------
+ ok 61 - preflight refuses activation while the server has a pending relevant operation
+(1 row)
+
+RESET
+SET
+ s1c_act 
+---------
+ 
+(1 row)
+
+                                 lives_ok                                  
+---------------------------------------------------------------------------
+ ok 62 - second physical product is created for the conversion stock guard
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+                                        is                                         
+-----------------------------------------------------------------------------------
+ ok 63 - an excessive write-off is terminally rejected by the authenticated writer
+(1 row)
+
+                                 is                                  
+---------------------------------------------------------------------
+ ok 64 - first write-off refusal is committed, not a transport error
+(1 row)
+
+                       is                       
+------------------------------------------------
+ ok 65 - write-off refusal replays idempotently
+(1 row)
+
+                            is                            
+----------------------------------------------------------
+ ok 66 - rejected write-off creates no inventory movement
+(1 row)
+
+                                      is                                       
+-------------------------------------------------------------------------------
+ ok 67 - conversion output product is initialized through the inventory writer
+(1 row)
+
+                                 is                                  
+---------------------------------------------------------------------
+ ok 68 - conversion exceeding its input stock is terminally rejected
+(1 row)
+
+                                  is                                   
+-----------------------------------------------------------------------
+ ok 69 - rejected conversion rolls back both input and output movement
+(1 row)
+
+                                     lives_ok                                     
+----------------------------------------------------------------------------------
+ ok 70 - Owner sets a small original sale price for correction value conservation
+(1 row)
+
+                            is                             
+-----------------------------------------------------------
+ ok 71 - a sale supplies the correction stock-backout test
+(1 row)
+
+                                              lives_ok                                              
+----------------------------------------------------------------------------------------------------
+ ok 72 - Owner sets a lower current price whose three-unit replacement conserves the original total
+(1 row)
+
+                                          is                                          
+--------------------------------------------------------------------------------------
+ ok 73 - sale correction replacement exceeding available stock is terminally rejected
+(1 row)
+
+                                                        is                                                         
+-------------------------------------------------------------------------------------------------------------------
+ ok 74 - replaying the CS001 correction refusal returns the same terminal result without retrying financial writes
+(1 row)
+
+RESET
+                                        is                                         
+-----------------------------------------------------------------------------------
+ ok 75 - correction stock refusal rolls back amendment, inventory and cash effects
+(1 row)
+
+                                     is                                      
+-----------------------------------------------------------------------------
+ ok 76 - CS001 operation retains the terminal rejection code and final state
+(1 row)
+
+                              is                               
+---------------------------------------------------------------
+ ok 77 - CS001 rejection creates no amendment correction lines
+(1 row)
+
+                            is                            
+----------------------------------------------------------
+ ok 78 - CS001 rejection creates no amendment tender rows
+(1 row)
+
+                             is                              
+-------------------------------------------------------------
+ ok 79 - CS001 rejection creates no inventory overlap claims
+(1 row)
+
+SET
+ s1c_act 
+---------
+ 
+(1 row)
+
+                                 lives_ok                                 
+--------------------------------------------------------------------------
+ ok 80 - other Owner opens a prior session for checkpoint expiry behavior
+(1 row)
+
+                  lives_ok                  
+--------------------------------------------
+ ok 81 - other shop prior session activates
+(1 row)
+
+                    lives_ok                     
+-------------------------------------------------
+ ok 82 - other shop prior session enters closing
+(1 row)
+
+                lives_ok                 
+-----------------------------------------
+ ok 83 - other shop prior session closes
+(1 row)
+
+                        lives_ok                        
+--------------------------------------------------------
+ ok 84 - other Owner opens a current activation session
+(1 row)
+
+                    lives_ok                     
+-------------------------------------------------
+ ok 85 - other shop activation session is active
+(1 row)
+
+                         throws_ok                         
+-----------------------------------------------------------
+ ok 86 - session guard refuses a second non-closed session
+(1 row)
+
+                                      is                                      
+------------------------------------------------------------------------------
+ ok 87 - test fixture operation exists without a valid checkpoint attestation
+(1 row)
+
+RESET
+INSERT 0 1
+SET
+ s1c_act 
+---------
+ 
+(1 row)
+
+                                 is                                 
+--------------------------------------------------------------------
+ ok 88 - activation rejects an expired Owner checkpoint attestation
+(1 row)
+
+RESET
+SET
+ s1c_act 
+---------
+ 
+(1 row)
+
+                                    lives_ok                                     
+---------------------------------------------------------------------------------
+ ok 89 - other shop creates a physical product for the reconciliation checkpoint
+(1 row)
+
+                                       is                                        
+---------------------------------------------------------------------------------
+ ok 90 - other shop initializes stock through the authenticated inventory writer
+(1 row)
+
+                            lives_ok                            
+----------------------------------------------------------------
+ ok 91 - other shop enters a count checkpoint before activation
+(1 row)
+
+ s1c_act 
+---------
+ 
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+                                   is                                   
+------------------------------------------------------------------------
+ ok 92 - Owner submits a real count with an unresolved stock difference
+(1 row)
+
+ s1c_act 
+---------
+ 
+(1 row)
+
+                                  lives_ok                                  
+----------------------------------------------------------------------------
+ ok 93 - other shop closes the count session with unresolved reconciliation
+(1 row)
+
+                              lives_ok                               
+---------------------------------------------------------------------
+ ok 94 - other shop opens a fresh activation session after the count
+(1 row)
+
+                         lives_ok                          
+-----------------------------------------------------------
+ ok 95 - fresh reconciliation checkpoint session activates
+(1 row)
+
+                                    is                                     
+---------------------------------------------------------------------------
+ ok 96 - Owner cannot attest while stock reconciliation remains unresolved
+(1 row)
+
+                                              is                                              
+----------------------------------------------------------------------------------------------
+ ok 97 - activation refuses unresolved stock reconciliation through the authenticated wrapper
+(1 row)
+
+RESET
+                               ok                               
+----------------------------------------------------------------
+ ok 98 - pending reconciliation refusal leaves costing inactive
+(1 row)
+
+ finish 
+--------
+ 1..98
+(1 row)
+
+ROLLBACK
+
+process_exit_code=0

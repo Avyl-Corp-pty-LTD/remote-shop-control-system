@@ -1,0 +1,373 @@
+BEGIN
+ no_plan 
+---------
+(0 rows)
+
+                        has_table                         
+----------------------------------------------------------
+ ok 1 - costing activation table exists in private schema
+(1 row)
+
+                     has_table                     
+---------------------------------------------------
+ ok 2 - cost ledger table exists in private schema
+(1 row)
+
+             has_column              
+-------------------------------------
+ ok 3 - quantity numerator is stored
+(1 row)
+
+              has_column               
+---------------------------------------
+ ok 4 - quantity denominator is stored
+(1 row)
+
+               has_column               
+----------------------------------------
+ ok 5 - exact value numerator is stored
+(1 row)
+
+                has_column                
+------------------------------------------
+ ok 6 - exact value denominator is stored
+(1 row)
+
+                  has_column                   
+-----------------------------------------------
+ ok 7 - known/unknown coverage state is stored
+(1 row)
+
+             has_column             
+------------------------------------
+ ok 8 - movement sequence is linked
+(1 row)
+
+           has_column           
+--------------------------------
+ ok 9 - source kind is explicit
+(1 row)
+
+             has_column              
+-------------------------------------
+ ok 10 - source identity is explicit
+(1 row)
+
+             has_column             
+------------------------------------
+ ok 11 - actor provenance is stored
+(1 row)
+
+               has_column               
+----------------------------------------
+ ok 12 - operation provenance is stored
+(1 row)
+
+                                         ok                                         
+------------------------------------------------------------------------------------
+ ok 13 - all quantity and money rational components use unconstrained exact NUMERIC
+(1 row)
+
+                   ok                    
+-----------------------------------------
+ ok 14 - migration seeds no active shops
+(1 row)
+
+                         ok                          
+-----------------------------------------------------
+ ok 15 - activation table has enabled and forced RLS
+(1 row)
+
+                       ok                       
+------------------------------------------------
+ ok 16 - cost ledger has enabled and forced RLS
+(1 row)
+
+                               ok                                
+-----------------------------------------------------------------
+ ok 17 - product foreign key binds product, shop, kind, and unit
+(1 row)
+
+                                   ok                                    
+-------------------------------------------------------------------------
+ ok 18 - operation foreign key binds shop, operation, session, and actor
+(1 row)
+
+                                         ok                                          
+-------------------------------------------------------------------------------------
+ ok 19 - movement foreign key binds shop, immutable movement id, and ledger sequence
+(1 row)
+
+                                   ok                                   
+------------------------------------------------------------------------
+ ok 20 - costed and uncosted rational quantities must reconcile exactly
+(1 row)
+
+                               ok                                
+-----------------------------------------------------------------
+ ok 21 - the inert ledger has no unapproved ESTIMATED cost state
+(1 row)
+
+                                ok                                
+------------------------------------------------------------------
+ ok 22 - cost entry insert checks the authoritative source record
+(1 row)
+
+                                        ok                                        
+----------------------------------------------------------------------------------
+ ok 23 - at most one authoritative movement entry can link one inventory movement
+(1 row)
+
+                                  ok                                  
+----------------------------------------------------------------------
+ ok 24 - authenticated role has only the RLS-filtered read capability
+(1 row)
+
+                                    ok                                     
+---------------------------------------------------------------------------
+ ok 25 - authenticated role cannot write, mutate, or truncate cost entries
+(1 row)
+
+                           ok                            
+---------------------------------------------------------
+ ok 26 - anonymous role cannot read either costing table
+(1 row)
+
+                        ok                        
+--------------------------------------------------
+ ok 27 - service_role has no costing table access
+(1 row)
+
+                             ok                             
+------------------------------------------------------------
+ ok 28 - both read policies require active Owner membership
+(1 row)
+
+                             ok                             
+------------------------------------------------------------
+ ok 29 - cost entries have an immutable update/delete guard
+(1 row)
+
+                                ok                                
+------------------------------------------------------------------
+ ok 30 - activation records have an immutable update/delete guard
+(1 row)
+
+                                           ok                                           
+----------------------------------------------------------------------------------------
+ ok 31 - cost entries reject TRUNCATE through the existing inventory immutability guard
+(1 row)
+
+                                          is                                           
+---------------------------------------------------------------------------------------
+ ok 32 - only the Batch 1B capture and verification triggers touch inventory movements
+(1 row)
+
+                                       is                                       
+--------------------------------------------------------------------------------
+ ok 33 - the sole public costing activation RPC is the authorized Owner wrapper
+(1 row)
+
+                                                     ok                                                      
+-------------------------------------------------------------------------------------------------------------
+ ok 34 - activation is exposed only through the pinned authenticated Owner wrapper, not anon or service_role
+(1 row)
+
+                                     ok                                      
+-----------------------------------------------------------------------------
+ ok 35 - current stock writers remain independent of the dormant cost ledger
+(1 row)
+
+                             ok                              
+-------------------------------------------------------------
+ ok 36 - Worker sync snapshots do not reference cost records
+(1 row)
+
+SET
+                      throws_ok                       
+------------------------------------------------------
+ ok 37 - application role cannot insert an activation
+(1 row)
+
+RESET
+                                    is                                     
+---------------------------------------------------------------------------
+ ok 38 - SQL numeric local L1 WAC example equals the domain fixture result
+(1 row)
+
+                                    is                                     
+---------------------------------------------------------------------------
+ ok 39 - SQL numeric mixed-cost half allocation matches the domain fixture
+(1 row)
+
+                                         is                                          
+-------------------------------------------------------------------------------------
+ ok 40 - SQL integer half-even bounded issue agrees with the domain precision vector
+(1 row)
+
+                                  is                                  
+----------------------------------------------------------------------
+ ok 41 - SQL retains the exact signed per-movement residual numerator
+(1 row)
+
+                                       is                                       
+--------------------------------------------------------------------------------
+ ok 42 - SQL bounded posting conserves the complete micro-minor inventory value
+(1 row)
+
+INSERT 0 3
+INSERT 0 2
+INSERT 0 3
+SET
+INSERT 0 1
+INSERT 0 2
+INSERT 0 2
+INSERT 0 3
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+SET
+INSERT 0 1
+INSERT 0 1
+CREATE FUNCTION
+CREATE FUNCTION
+                     throws_ok                     
+---------------------------------------------------
+ ok 43 - sale snapshot rejects a different product
+(1 row)
+
+                               throws_ok                               
+-----------------------------------------------------------------------
+ ok 44 - sale snapshot rejects a quantity different from its sale line
+(1 row)
+
+                      throws_ok                      
+-----------------------------------------------------
+ ok 45 - sale snapshot rejects a different operation
+(1 row)
+
+                        throws_ok                        
+---------------------------------------------------------
+ ok 46 - sale snapshot rejects cross-shop source linkage
+(1 row)
+
+                               throws_ok                               
+-----------------------------------------------------------------------
+ ok 47 - movement entry rejects a quantity different from its movement
+(1 row)
+
+                     throws_ok                      
+----------------------------------------------------
+ ok 48 - movement entry rejects a different product
+(1 row)
+
+                      throws_ok                       
+------------------------------------------------------
+ ok 49 - movement entry rejects a different operation
+(1 row)
+
+                   throws_ok                    
+------------------------------------------------
+ ok 50 - unapproved ESTIMATED state is rejected
+(1 row)
+
+                      throws_ok                       
+------------------------------------------------------
+ ok 51 - cost entry UPDATE is rejected by its trigger
+(1 row)
+
+                      throws_ok                       
+------------------------------------------------------
+ ok 52 - cost entry DELETE is rejected by its trigger
+(1 row)
+
+NOTICE:  truncate cascades to table "inventory_cost_conversion_losses"
+NOTICE:  truncate cascades to table "inventory_cost_rounding_residuals"
+NOTICE:  truncate cascades to table "sale_amendment_cost_snapshots"
+NOTICE:  truncate cascades to table "sale_cost_snapshot_sources"
+                                throws_ok                                
+-------------------------------------------------------------------------
+ ok 53 - cost entry TRUNCATE (even cascading) is rejected by its trigger
+(1 row)
+
+                      throws_ok                       
+------------------------------------------------------
+ ok 54 - activation UPDATE is rejected by its trigger
+(1 row)
+
+                      throws_ok                       
+------------------------------------------------------
+ ok 55 - activation DELETE is rejected by its trigger
+(1 row)
+
+                             throws_ok                              
+--------------------------------------------------------------------
+ ok 56 - activation TRUNCATE is denied by its dependent foreign key
+(1 row)
+
+SET
+              set_config              
+--------------------------------------
+ b2200000-0000-4000-8000-000000000001
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"b2200000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                                    is                                    
+--------------------------------------------------------------------------
+ ok 57 - Owner reads the matching cost snapshot and movement for own shop
+(1 row)
+
+RESET
+SET
+              set_config              
+--------------------------------------
+ b2200000-0000-4000-8000-000000000002
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"b2200000-0000-4000-8000-000000000002","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                          is                          
+------------------------------------------------------
+ ok 58 - Worker cannot read an existing cost snapshot
+(1 row)
+
+RESET
+SET
+              set_config              
+--------------------------------------
+ b2200000-0000-4000-8000-000000000003
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"b2200000-0000-4000-8000-000000000003","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                             is                              
+-------------------------------------------------------------
+ ok 59 - Owner of another shop cannot read the cost snapshot
+(1 row)
+
+RESET
+SET
+                   throws_ok                   
+-----------------------------------------------
+ ok 60 - anonymous direct table read is denied
+(1 row)
+
+RESET
+ finish 
+--------
+ 1..60
+(1 row)
+
+ROLLBACK

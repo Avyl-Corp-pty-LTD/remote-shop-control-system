@@ -1,4 +1,5 @@
 import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -13,11 +14,15 @@ const mocks = vi.hoisted(() => ({
   creditCustomerPage: undefined as unknown,
   lastVerifiedCash: undefined as unknown,
   sessionHistory: undefined as unknown,
+  rpc: vi.fn(),
 }));
 vi.mock('../../auth/useAccess', () => ({
   useAccess: () => ({
     account: {
       shopId: '10000000-0000-4000-8000-000000000001',
+      userId: '20000000-0000-4000-8000-000000000001',
+      membershipId: '30000000-0000-4000-8000-000000000001',
+      deviceId: '40000000-0000-4000-8000-000000000001',
       authGeneration: 3,
       role: 'owner',
       shopName: 'Shop',
@@ -54,7 +59,9 @@ vi.mock('./use-owner-read', () => ({
     };
   },
 }));
-vi.mock('../../data/remote/client', () => ({ getSupabaseClient: () => ({ kind: 'unavailable' }) }));
+vi.mock('../../data/remote/client', () => ({
+  getSupabaseClient: () => ({ kind: 'ready', client: { rpc: mocks.rpc } }),
+}));
 vi.mock('./OwnerHomePage', () => ({ default: () => <p>Closing support</p> }));
 vi.mock('./OwnerStockPage', () => ({ default: () => <p>Stock controls</p> }));
 
@@ -65,9 +72,9 @@ import OwnerHome, {
   OwnerStockRoutePage,
 } from './OwnerPages';
 
-function renderAt(path: string) {
+function renderAt(path: string, queryClient = new QueryClient()) {
   return render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/owner" element={<OwnerHome />} />
@@ -91,7 +98,26 @@ afterEach(() => {
   mocks.creditCustomerPage = undefined;
   mocks.lastVerifiedCash = undefined;
   mocks.sessionHistory = undefined;
+  mocks.rpc.mockReset();
 });
+
+function acceptedOffSessionExpense(replayed = false) {
+  return {
+    kind: 'result',
+    operationId: '70000000-0000-4000-8000-000000000001',
+    state: 'accepted',
+    code: 'expense_recorded',
+    metadata: { entity_refs: [{ type: 'expense', id: '71000000-0000-4000-8000-000000000001' }] },
+    payloadHash: 'a'.repeat(64),
+    receivedAt: '2026-11-02T08:00:00.000Z',
+    processedAt: '2026-11-02T08:00:00.000Z',
+    replayed,
+    businessDate: '2026-11-02',
+    recordedAt: '2026-11-02T08:00:00.000Z',
+    sessionId: null,
+    provenance: 'OFF_SESSION_OWNER',
+  };
+}
 
 describe('LUNA dashboard views', () => {
   it('shows paged credit customers beyond the old 50-row summary cap', () => {
@@ -197,6 +223,113 @@ describe('LUNA dashboard views', () => {
     expect(screen.getByText('Not counted')).toBeInTheDocument();
     expect(screen.getAllByLabelText('R0.00, South African rand')).toHaveLength(2);
     expect(screen.getByText(/exception closes are excluded/u)).toBeInTheDocument();
+  });
+
+  it('shows the Owner non-till expense workflow when no session is open', () => {
+    renderAt('/owner/cash');
+    expect(
+      screen.getByRole('heading', { name: 'Record expense without a trading session' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Payment source: non-till')).toBeInTheDocument();
+    expect(screen.getByText(/accounting date is assigned by the server/u)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Record off-session expense' })).toBeDisabled();
+  });
+
+  it('records from the no-session Owner screen and refreshes the V2 register and cash report', async () => {
+    const user = userEvent.setup();
+    const queryClient = new QueryClient();
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    mocks.rpc.mockResolvedValue({ data: acceptedOffSessionExpense(), error: null });
+    renderAt('/owner/cash', queryClient);
+
+    expect(screen.getByRole('heading', { name: 'Record expense without a trading session' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Record operating expense' })).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText('Amount'), '12.50');
+    await user.type(screen.getByLabelText('Description'), 'Electricity bill');
+    await user.click(screen.getByRole('button', { name: 'Record off-session expense' }));
+
+    expect(await screen.findByText('Expense recorded.')).toBeInTheDocument();
+    expect(screen.getByText(/Off-session · accounting date 2026-11-02/u)).toBeInTheDocument();
+    expect(screen.getAllByText(/recorded/u).length).toBeGreaterThan(0);
+    expect(screen.queryByLabelText(/accounting date/u)).not.toBeInTheDocument();
+    const envelope = mocks.rpc.mock.calls[0]?.[1]?.p_envelope;
+    expect(mocks.rpc).toHaveBeenCalledWith('owner_record_off_session_expense_v1', {
+      p_envelope: expect.objectContaining({ shopSessionId: null, dependencyIds: [] }),
+    });
+    expect(envelope.payload.paymentSource).toBe('non_till');
+    expect(envelope.payload.amountCents).toBe('1250');
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: expect.arrayContaining(['expense-register-v2']),
+    });
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: expect.arrayContaining(['reports-cash-v3']),
+    });
+  });
+
+  it('reuses the same operation envelope after a transient error and displays exact replay', async () => {
+    const user = userEvent.setup();
+    mocks.rpc
+      .mockResolvedValueOnce({ data: null, error: { code: '57014', message: 'temporary failure' } })
+      .mockResolvedValueOnce({ data: acceptedOffSessionExpense(true), error: null });
+    renderAt('/owner/cash');
+
+    await user.type(screen.getByLabelText('Amount'), '5.00');
+    await user.type(screen.getByLabelText('Description'), 'Water');
+    const submit = screen.getByRole('button', { name: 'Record off-session expense' });
+    await user.click(submit);
+    expect(await screen.findByText('temporary failure')).toBeInTheDocument();
+    expect(screen.getByLabelText('Amount')).toHaveAttribute('readonly');
+    expect(screen.getByLabelText('Description')).toHaveAttribute('readonly');
+    expect(screen.getByLabelText('Operating category')).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Record off-session expense' }));
+
+    expect(await screen.findByText(/Exact replay returned the original result/u)).toBeInTheDocument();
+    const acceptedStatus = screen.getByRole('status');
+    expect(acceptedStatus).toHaveTextContent(/Utilities/u);
+    expect(acceptedStatus).toHaveTextContent(/R5\.00/u);
+    expect(acceptedStatus).toHaveTextContent(/Water/u);
+    expect(mocks.rpc).toHaveBeenCalledTimes(2);
+    expect(mocks.rpc.mock.calls[1]?.[1]?.p_envelope).toEqual(mocks.rpc.mock.calls[0]?.[1]?.p_envelope);
+  });
+
+  it('shows a changed-payload operation conflict without refreshing reports', async () => {
+    const user = userEvent.setup();
+    const queryClient = new QueryClient();
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    mocks.rpc.mockResolvedValue({
+      data: {
+        kind: 'conflict',
+        operationId: '70000000-0000-4000-8000-000000000001',
+        code: 'operation_id_conflict',
+      },
+      error: null,
+    });
+    renderAt('/owner/cash', queryClient);
+
+    await user.type(screen.getByLabelText('Amount'), '3.20');
+    await user.type(screen.getByLabelText('Description'), 'Replacement filter');
+    await user.click(screen.getByRole('button', { name: 'Record off-session expense' }));
+
+    expect(await screen.findByText('Operation ID conflict. This expense was not changed.')).toBeInTheDocument();
+    expect(invalidate).not.toHaveBeenCalled();
+  });
+
+  it('displays the Owner authorization denial and leaves readers unchanged', async () => {
+    const user = userEvent.setup();
+    const queryClient = new QueryClient();
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    mocks.rpc.mockResolvedValue({
+      data: null,
+      error: { code: '42501', message: 'not_authorized' },
+    });
+    renderAt('/owner/cash', queryClient);
+
+    await user.type(screen.getByLabelText('Amount'), '3.20');
+    await user.type(screen.getByLabelText('Description'), 'Denied utility');
+    await user.click(screen.getByRole('button', { name: 'Record off-session expense' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('authorization_denied');
+    expect(invalidate).not.toHaveBeenCalled();
   });
 
   it.each([

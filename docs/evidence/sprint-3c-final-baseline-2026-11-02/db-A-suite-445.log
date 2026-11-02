@@ -1,0 +1,226 @@
+BEGIN
+ no_plan 
+---------
+(0 rows)
+
+                            ok                            
+----------------------------------------------------------
+ ok 1 - all five v1 refund operation types are registered
+(1 row)
+
+                     ok                      
+---------------------------------------------
+ ok 2 - all five public operation RPCs exist
+(1 row)
+
+                             ok                              
+-------------------------------------------------------------
+ ok 3 - finalization and explicit financial assertions exist
+(1 row)
+
+                           ok                           
+--------------------------------------------------------
+ ok 4 - every refund relation forces row level security
+(1 row)
+
+                                     ok                                     
+----------------------------------------------------------------------------
+ ok 5 - API roles have no direct privilege on any refund lifecycle relation
+(1 row)
+
+                                                   ok                                                   
+--------------------------------------------------------------------------------------------------------
+ ok 6 - API roles cannot invoke refund finalization, transition, phase or conservation helpers directly
+(1 row)
+
+                                             ok                                             
+--------------------------------------------------------------------------------------------
+ ok 7 - authorize and finalize are restricted SECURITY DEFINER RPCs with empty search paths
+(1 row)
+
+                           ok                           
+--------------------------------------------------------
+ ok 8 - refund RPC grants exclude anon and service role
+(1 row)
+
+                                               ok                                                
+-------------------------------------------------------------------------------------------------
+ ok 9 - authorization seals a verified plan and completes zero-leg refunds in the same operation
+(1 row)
+
+                                            ok                                             
+-------------------------------------------------------------------------------------------
+ ok 10 - finalization refuses incomplete external execution and delegates to atomic writer
+(1 row)
+
+                                        ok                                        
+----------------------------------------------------------------------------------
+ ok 11 - deferred lifecycle assertion binds unresolved/executed attempts to state
+(1 row)
+
+                                            ok                                            
+------------------------------------------------------------------------------------------
+ ok 12 - refund integrity checker enforces D1–D4 conservation and cash payout cardinality
+(1 row)
+
+                                   ok                                    
+-------------------------------------------------------------------------
+ ok 13 - refund state and conservation assertions are deferred to commit
+(1 row)
+
+                             ok                             
+------------------------------------------------------------
+ ok 14 - financial children require an open canonical phase
+(1 row)
+
+                                 ok                                 
+--------------------------------------------------------------------
+ ok 15 - session transitions block outstanding cash refund attempts
+(1 row)
+
+                                              ok                                               
+-----------------------------------------------------------------------------------------------
+ ok 16 - cash reports lock and compare the attempt execution session against report provenance
+(1 row)
+
+                                 ok                                  
+---------------------------------------------------------------------
+ ok 17 - refund restoration uses the shared count-overlap classifier
+(1 row)
+
+                                             ok                                             
+--------------------------------------------------------------------------------------------
+ ok 18 - refund amendment assertion preserves the independently pinned correction assertion
+(1 row)
+
+                             lives_ok                              
+-------------------------------------------------------------------
+ ok 19 - credit consumer registry and conservation capability pass
+(1 row)
+
+                          lives_ok                          
+------------------------------------------------------------
+ ok 20 - correction, overlap, and inventory capability pass
+(1 row)
+
+                         lives_ok                          
+-----------------------------------------------------------
+ ok 21 - inherited closing and amendment capabilities pass
+(1 row)
+
+                              lives_ok                              
+--------------------------------------------------------------------
+ ok 22 - refund-specific fingerprints and authority capability pass
+(1 row)
+
+GRANT
+                                throws_ok                                 
+--------------------------------------------------------------------------
+ ok 23 - refund capability manifest rejects direct DML on a plan relation
+(1 row)
+
+REVOKE
+GRANT
+                                    throws_ok                                    
+---------------------------------------------------------------------------------
+ ok 24 - refund capability manifest rejects direct finalization helper execution
+(1 row)
+
+REVOKE
+                                         lives_ok                                          
+-------------------------------------------------------------------------------------------
+ ok 25 - restoring direct DML and helper ACLs restores the full refund capability manifest
+(1 row)
+
+                                     ok                                      
+-----------------------------------------------------------------------------
+ ok 26 - refund execution task reader is an authenticated scoped definer RPC
+(1 row)
+
+                                     is                                     
+----------------------------------------------------------------------------
+ ok 27 - profitability refund consumers are classified as financial readers
+(1 row)
+
+                          lives_ok                          
+------------------------------------------------------------
+ ok 28 - catalog-discovered refund consumers are classified
+(1 row)
+
+                                                               ok                                                                
+---------------------------------------------------------------------------------------------------------------------------------
+ ok 29 - owner attention includes unresolved, executed, and revoked-authoriser refunds and is registered as a lifecycle consumer
+(1 row)
+
+CREATE FUNCTION
+                                   throws_ok                                   
+-------------------------------------------------------------------------------
+ ok 30 - refund consumer registry rejects a discovered but unclassified reader
+(1 row)
+
+DROP FUNCTION
+CREATE TABLE
+INSERT 0 1
+CREATE FUNCTION
+                               throws_ok                                
+------------------------------------------------------------------------
+ ok 31 - refund capability manifest rejects a weakened finalization RPC
+(1 row)
+
+DO
+                                   lives_ok                                   
+------------------------------------------------------------------------------
+ ok 32 - restoring the frozen finalizer restores refund capability activation
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+CREATE FUNCTION
+                                throws_ok                                
+-------------------------------------------------------------------------
+ ok 33 - refund capability manifest rejects a removed cash close blocker
+(1 row)
+
+DO
+                                    lives_ok                                    
+--------------------------------------------------------------------------------
+ ok 34 - restoring the cash close blocker restores refund capability activation
+(1 row)
+
+ finish 
+--------
+ 1..34
+(1 row)
+
+ROLLBACK
+psql:/tmp/supabase-tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/445_sprint_13_2b_refund_lifecycle.test.sql:89: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+
+process_exit_code=0

@@ -1,0 +1,13 @@
+{
+  "suite": "490",
+  "status": "FAIL",
+  "exitCode": 3,
+  "plannedAssertions": null,
+  "assertions": 0,
+  "passed": 0,
+  "failures": 0,
+  "issues": [
+    "process exit code 3",
+    "TAP plan is missing"
+  ]
+}

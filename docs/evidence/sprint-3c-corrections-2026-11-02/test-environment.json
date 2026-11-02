@@ -1,0 +1,90 @@
+{
+  "recordedDate": "2026-11-02",
+  "authorizedPurpose": "Sprint 3C targeted correction replay from the preserved 163-migration schema baseline; validate migrations 164-175 and a canonical session-expense backfill fixture; run the requested isolated SQL regression suites only.",
+  "infrastructureScope": "PostgreSQL-only disposable container; no Supabase API, Studio, Auth, Storage, Edge Functions, or full-stack services launched.",
+  "container": {
+    "name": "luna-s3c-sandbox-20261101",
+    "labels": {
+      "avyl.ephemeral": "true",
+      "avyl.task": "sprint-3c-verified-db"
+    },
+    "imageDigest": "sha256:99b1729aeb0bac314445024fc149fbd39306170b61dd50800ccf180327ab3459",
+    "state": "running/healthy",
+    "publishedEndpoint": "127.0.0.1:55431",
+    "mountedVolumes": []
+  },
+  "targetDatabase": {
+    "name": "luna_s3c_correction_20261102",
+    "systemIdentifier": "7703286428888219747",
+    "serverVersionNum": "170006",
+    "databaseOwner": "postgres",
+    "migrationConnectionRole": "postgres",
+    "bootstrapRestoreRole": "supabase_admin",
+    "bootstrapRoleIsSuperuser": true,
+    "initialMigrationLedgerRows": 163,
+    "initialLatestMigration": "20261106010000",
+    "initialApplicationFunctionOwners": {
+      "postgres": 361,
+      "rcss_resolution_writer": 4
+    }
+  },
+  "baselineDump": {
+    "path": "/Users/siyazingcaqithi/Library/Application Support/AVYL/Restricted Maintenance/Sprint 3C/sprint2-certified-163-migration-schema.dump",
+    "sha256": "67f14d9675b8f079ce3c47e4a2e26b6627fc4a5160e2942c386f91d08ad87db2",
+    "format": "PostgreSQL custom archive",
+    "dumpedFromVersion": "17.6",
+    "archiveCreatedAt": "2026-11-01 19:22:45 SAST",
+    "gitWorktreeCopyRemoved": true
+  },
+  "platformFixture": {
+    "source": "supabase/local/sprint-13-3-platform-baseline.sql",
+    "requiredServiceRoleStatementTimeout": "8s",
+    "requiredAuthenticatorStatementTimeout": "8s",
+    "requiredAuthenticatorLockTimeout": "8s",
+    "requiredAuthenticatedStatementTimeout": "8s",
+    "status": "applied to the verified disposable PostgreSQL 17 cluster via supabase_admin after confirming the approved extension and role shape; service_role.statement_timeout=8s, authenticator.statement_timeout=8s, authenticator.lock_timeout=8s, authenticated.statement_timeout=8s"
+  },
+  "protectionBoundary": "The original dirty main checkout and accepted Sprint 3B worktree were not used as test targets. The pre-correction Sprint 3C database is a separate database and will not receive revised migrations.",
+  "finalTestTarget": {
+    "database": "luna_s3a_c1c7_clean_s3c_20261102",
+    "systemIdentifier": "7703286428888219747",
+    "serverVersionNum": "170006",
+    "databaseOwner": "postgres",
+    "migrationLedgerRows": 175,
+    "latestMigration": "20261106120000",
+    "purpose": "Requested Sprint 3C SQL regression suites and concurrent duplicate-request test; Suite 490 C1-C7/CK19 negative mutation proof",
+    "endpoint": "127.0.0.1:55431",
+    "container": "luna-s3c-sandbox-20261101"
+  },
+  "backfillTestTarget": {
+    "database": "luna_s3c_backfill_20261102",
+    "systemIdentifier": "7703286428888219747",
+    "serverVersionNum": "170006",
+    "databaseOwner": "postgres",
+    "purpose": "Synthetic canonical session-bound expense data test before migration 172, then backfill verification",
+    "migrationBoundaryBefore172": "171:20261106080000"
+  },
+  "discardedAttempts": [
+    {
+      "database": "luna_s3c_final_20261102",
+      "reason": "restored with ownership and ACL restoration disabled; migration 164 correctly rejected metadata"
+    },
+    {
+      "database": "luna_s3c_correction_20261102",
+      "reason": "migration 172 draft anchor probes rolled back; not used for final certification"
+    }
+  ],
+  "fullStackLaunched": false,
+  "fullFreshReplayCertified": false,
+  "acceptedSprint3bInputs": {
+    "schemaDump": {
+      "sha256": "0462a013c81d3a99aa385d645455ffac068ea806739986b033b73c3083194203",
+      "path": "/Users/siyazingcaqithi/Documents/avyl-maintenance-2026-10-31/evidence-export/sprint-3a-isolated-certification-2026-11-01/sprint2-163-schema.dump"
+    },
+    "staticRegistryDump": {
+      "sha256": "caf808b75d72642e51fb69f2a5c43816a0cbc43f78e60f25e6e9f523b6ddc700",
+      "path": "/Users/siyazingcaqithi/Documents/avyl-maintenance-2026-10-31/evidence-export/sprint-3a-isolated-certification-2026-11-01/static-registry-data.dump"
+    },
+    "sprint3bMigrationsHashManifest": "/Users/siyazingcaqithi/Documents/avyl-maintenance-2026-10-31/sprint-3b-corrections/evidence/revised-rebuild/sprint3b-migration-source-hashes.txt"
+  }
+}

@@ -1,0 +1,1245 @@
+BEGIN
+ no_plan 
+---------
+(0 rows)
+
+                             is                              
+-------------------------------------------------------------
+ ok 1 - sale.correct is registered once at payload version 1
+(1 row)
+
+                           ok                            
+---------------------------------------------------------
+ ok 2 - correction uses the canonical operation envelope
+(1 row)
+
+                                                   ok                                                    
+---------------------------------------------------------------------------------------------------------
+ ok 3 - 13.2B refund operations are registered once at v1 without changing the 13.0C correction contract
+(1 row)
+
+                                       is                                       
+--------------------------------------------------------------------------------
+ ok 4 - correction registration preserves the emergency-purchase v2 online gate
+(1 row)
+
+                       is                        
+-------------------------------------------------
+ ok 5 - correction is online and dependency-free
+(1 row)
+
+                                           ok                                            
+-----------------------------------------------------------------------------------------
+ ok 6 - clients and service role cannot directly write amendment facts or overlap claims
+(1 row)
+
+                                     ok                                     
+----------------------------------------------------------------------------
+ ok 7 - clients and service role cannot directly write correction movements
+(1 row)
+
+                                 ok                                 
+--------------------------------------------------------------------
+ ok 8 - only authenticated callers can enter the correction command
+(1 row)
+
+                                 is                                 
+--------------------------------------------------------------------
+ ok 9 - fresh database contains no fabricated correction cash facts
+(1 row)
+
+INSERT 0 2
+INSERT 0 1
+INSERT 0 2
+INSERT 0 2
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+REVOKE
+GRANT
+SET
+ act 
+-----
+ 
+(1 row)
+
+               lives_ok                
+---------------------------------------
+ ok 10 - Owner opens the event session
+(1 row)
+
+                                          lives_ok                                           
+---------------------------------------------------------------------------------------------
+ ok 11 - canonical opening float anchors real correction cash history at exactly 10000 cents
+(1 row)
+
+                 lives_ok                  
+-------------------------------------------
+ ok 12 - Owner activates the event session
+(1 row)
+
+RESET
+SET
+  set_config  
+--------------
+ service_role
+(1 row)
+
+                set_config                
+------------------------------------------
+ {"role":"service_role","iss":"supabase"}
+(1 row)
+
+                                            is                                            
+------------------------------------------------------------------------------------------
+ ok 13 - trusted service enables the close regime used by canonical cash history fixtures
+(1 row)
+
+                                      is                                      
+------------------------------------------------------------------------------
+ ok 14 - main fixture shop receives its canonical stock and cash close regime
+(1 row)
+
+RESET
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                   is                                   
+------------------------------------------------------------------------
+ ok 15 - Owner enables online digital sales for the correction fixtures
+(1 row)
+
+                         lives_ok                         
+----------------------------------------------------------
+ ok 16 - original immutable product snapshot is available
+(1 row)
+
+                       lives_ok                       
+------------------------------------------------------
+ ok 17 - equal-value replacement product is available
+(1 row)
+
+                    lives_ok                    
+------------------------------------------------
+ ok 18 - original physical product is available
+(1 row)
+
+                     lives_ok                      
+---------------------------------------------------
+ ok 19 - replacement physical product is available
+(1 row)
+
+                                   lives_ok                                   
+------------------------------------------------------------------------------
+ ok 20 - lower-value Worker replacement fixture uses exact half-litre pricing
+(1 row)
+
+                             is                              
+-------------------------------------------------------------
+ ok 21 - half-litre replacement stock has two physical units
+(1 row)
+
+                                    is                                    
+--------------------------------------------------------------------------
+ ok 22 - canonical opening establishes exact source and replacement stock
+(1 row)
+
+                            is                            
+----------------------------------------------------------
+ ok 23 - production sale fixture records exact 1200 cents
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+                        is                         
+---------------------------------------------------
+ ok 24 - Owner equal-total line correction commits
+(1 row)
+
+RESET
+                           is                            
+---------------------------------------------------------
+ ok 25 - effective sale value remains exactly 1200 cents
+(1 row)
+
+                                           is                                           
+----------------------------------------------------------------------------------------
+ ok 26 - original line is retained as immutable history and has zero effective quantity
+(1 row)
+
+                             is                             
+------------------------------------------------------------
+ ok 27 - correction restores the original physical quantity
+(1 row)
+
+                              is                              
+--------------------------------------------------------------
+ ok 28 - correction applies the replacement physical quantity
+(1 row)
+
+                                       is                                       
+--------------------------------------------------------------------------------
+ ok 29 - source product stock reflects the original sale and correction restore
+(1 row)
+
+                                  is                                   
+-----------------------------------------------------------------------
+ ok 30 - replacement product stock reflects the correction replacement
+(1 row)
+
+                         is                          
+-----------------------------------------------------
+ ok 31 - line-only correction posts no cash movement
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+                            is                             
+-----------------------------------------------------------
+ ok 32 - same operation and request hash replay the result
+(1 row)
+
+                           is                            
+---------------------------------------------------------
+ ok 33 - idempotent replay creates at most one amendment
+(1 row)
+
+                                                        is                                                         
+-------------------------------------------------------------------------------------------------------------------
+ ok 34 - ID-M1 discriminator: bypassing same-hash replay returns execute instead of the accepted correction result
+(1 row)
+
+                                                              is                                                               
+-------------------------------------------------------------------------------------------------------------------------------
+ ok 35 - ID-M2 discriminator: replacing the changed request hash with the stored hash accepts a conflicting correction request
+(1 row)
+
+                                  is                                  
+----------------------------------------------------------------------
+ ok 36 - same operation ID with a changed canonical request conflicts
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+                          is                           
+-------------------------------------------------------
+ ok 37 - stale expectedRevision returns revision_stale
+(1 row)
+
+                     is                     
+--------------------------------------------
+ ok 38 - stale revision leaves no amendment
+(1 row)
+
+                         is                          
+-----------------------------------------------------
+ ok 39 - stale revision leaves no inventory movement
+(1 row)
+
+                    is                    
+------------------------------------------
+ ok 40 - Owner cash sale fixture is exact
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+RESET
+                         is                          
+-----------------------------------------------------
+ ok 41 - Owner cash-to-card reclassification commits
+(1 row)
+
+                                 is                                  
+---------------------------------------------------------------------
+ ok 42 - same-session-open cash correction moves exactly -1200 cents
+(1 row)
+
+                                     is                                     
+----------------------------------------------------------------------------
+ ok 43 - custody selector classifies the exact current-session cash history
+(1 row)
+
+                                                       is                                                       
+----------------------------------------------------------------------------------------------------------------
+ ok 44 - CASH-M2 discriminator: dropping SAME_SESSION_OPEN effects changes the real sale history classification
+(1 row)
+
+                                                        ok                                                        
+------------------------------------------------------------------------------------------------------------------
+ ok 45 - CASH-M2 command probe: omitting open-session custody suppresses the exact +1200-cent correction movement
+(1 row)
+
+                                is                                
+------------------------------------------------------------------
+ ok 46 - amendment records the server-classified till cash effect
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                  is                                   
+-----------------------------------------------------------------------
+ ok 47 - sale tender consumer reads the corrected cash/card allocation
+(1 row)
+
+                                 is                                  
+---------------------------------------------------------------------
+ ok 48 - sale line consumer reads the effective replacement snapshot
+(1 row)
+
+                                 is                                  
+---------------------------------------------------------------------
+ ok 49 - Owner sales cash total is propagated from effective tenders
+(1 row)
+
+                                                               is                                                               
+--------------------------------------------------------------------------------------------------------------------------------
+ ok 50 - LOW-A1: an online stale sale.correct rejection with no financial residue does not create a false Owner attention state
+(1 row)
+
+                                                          is                                                           
+-----------------------------------------------------------------------------------------------------------------------
+ ok 51 - M3 discriminator: restoring rejected sale.correct to UNKNOWN_EFFECT recreates the false Owner attention state
+(1 row)
+
+                                 is                                 
+--------------------------------------------------------------------
+ ok 52 - Owner cash summary exposes the exact signed correction net
+(1 row)
+
+RESET
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                is                                 
+-------------------------------------------------------------------
+ ok 53 - Worker creates their own sale in the active event session
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+                             is                              
+-------------------------------------------------------------
+ ok 54 - Worker equal-total own-sale line correction commits
+(1 row)
+
+                                    is                                    
+--------------------------------------------------------------------------
+ ok 55 - Worker can read their own committed correction event through RLS
+(1 row)
+
+                                  is                                   
+-----------------------------------------------------------------------
+ ok 56 - Worker cannot read another actor correction event through RLS
+(1 row)
+
+RESET
+                            is                            
+----------------------------------------------------------
+ ok 57 - Worker corrected sale remains exactly 1200 cents
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                 is                                  
+---------------------------------------------------------------------
+ ok 58 - Worker value-reduction fixture starts at exactly 1200 cents
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+RESET
+                                      is                                      
+------------------------------------------------------------------------------
+ ok 59 - Worker cannot reduce the effective sale value from 1200 to 600 cents
+(1 row)
+
+                         is                         
+----------------------------------------------------
+ ok 60 - Worker value reduction leaves no amendment
+(1 row)
+
+                           is                           
+--------------------------------------------------------
+ ok 61 - Worker value reduction leaves no cash movement
+(1 row)
+
+                             is                              
+-------------------------------------------------------------
+ ok 62 - Worker value reduction leaves no inventory movement
+(1 row)
+
+                                        is                                        
+----------------------------------------------------------------------------------
+ ok 63 - Worker value reduction rejection preserves the original exact sale value
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                         is                                         
+------------------------------------------------------------------------------------
+ ok 64 - Worker records a same-session physical sale for stock restoration coverage
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+RESET
+                                    is                                    
+--------------------------------------------------------------------------
+ ok 65 - Worker same-session equal-value physical correction is permitted
+(1 row)
+
+                                                         is                                                          
+---------------------------------------------------------------------------------------------------------------------
+ ok 66 - same-session Worker correction restores source stock and applies replacement stock without count absorption
+(1 row)
+
+                                             is                                             
+--------------------------------------------------------------------------------------------
+ ok 67 - same-session stock correction records restore provenance rather than a count claim
+(1 row)
+
+                                                        is                                                         
+-------------------------------------------------------------------------------------------------------------------
+ ok 68 - INV-M6 discriminator: a same-session Worker correction must restore physical stock before any later count
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                         is                          
+-----------------------------------------------------
+ ok 69 - Worker cash-reduction sale fixture is exact
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+RESET
+                     is                      
+---------------------------------------------
+ ok 70 - Worker cannot reduce effective cash
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                                                  is                                                                   
+---------------------------------------------------------------------------------------------------------------------------------------
+ ok 71 - CASH-M5 discriminator: removing Worker cash protection commits -1200 cents, and its mutation probe rolls the transaction back
+(1 row)
+
+RESET
+                          is                          
+------------------------------------------------------
+ ok 72 - cash-reduction rejection leaves no amendment
+(1 row)
+
+                            is                            
+----------------------------------------------------------
+ ok 73 - cash-reduction rejection leaves no cash movement
+(1 row)
+
+                              is                               
+---------------------------------------------------------------
+ ok 74 - cash-reduction rejection leaves no inventory movement
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+RESET
+                          is                           
+-------------------------------------------------------
+ ok 75 - Worker cannot create or correct credit tender
+(1 row)
+
+                      is                      
+----------------------------------------------
+ ok 76 - credit rejection leaves no amendment
+(1 row)
+
+                          is                           
+-------------------------------------------------------
+ ok 77 - credit rejection creates no credit obligation
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+RESET
+                        is                        
+--------------------------------------------------
+ ok 78 - Worker cannot correct another actor sale
+(1 row)
+
+                         is                         
+----------------------------------------------------
+ ok 79 - foreign-sale rejection leaves no amendment
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                    is                     
+-------------------------------------------
+ ok 80 - Worker card-sale fixture is exact
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+RESET
+                           is                            
+---------------------------------------------------------
+ ok 81 - Worker card-to-cash reclassification is allowed
+(1 row)
+
+                                        is                                        
+----------------------------------------------------------------------------------
+ ok 82 - Worker cash increase creates exactly +1200 cents of same-session custody
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                  lives_ok                                   
+-----------------------------------------------------------------------------
+ ok 83 - partial-quantity physical product retains its correction-time price
+(1 row)
+
+                            is                            
+----------------------------------------------------------
+ ok 84 - partial fixture begins with 5.000 physical units
+(1 row)
+
+                          is                          
+------------------------------------------------------
+ ok 85 - partial fixture sale records exact 833 cents
+(1 row)
+
+CREATE TABLE
+INSERT 0 3
+                               is                                
+-----------------------------------------------------------------
+ ok 86 - both partial corrections and the final remainder commit
+(1 row)
+
+RESET
+                                      is                                      
+------------------------------------------------------------------------------
+ ok 87 - cumulative partial reverse values allocate exact cents without drift
+(1 row)
+
+                                      is                                      
+------------------------------------------------------------------------------
+ ok 88 - effective partial corrections preserve the exact original sale total
+(1 row)
+
+                                is                                
+------------------------------------------------------------------
+ ok 89 - replacement quantities sum to the exact corrected amount
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                is                                 
+-------------------------------------------------------------------
+ ok 90 - atomicity fixture sale is accepted before fault injection
+(1 row)
+
+CREATE FUNCTION
+REVOKE
+GRANT
+RESET
+CREATE TRIGGER
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                         throws_ok                                         
+-------------------------------------------------------------------------------------------
+ ok 91 - injected failure after stock restoration aborts the entire correction transaction
+(1 row)
+
+RESET
+DROP TRIGGER
+                                    is                                     
+---------------------------------------------------------------------------
+ ok 92 - failed correction leaves no accepted or rejected operation record
+(1 row)
+
+                                 is                                 
+--------------------------------------------------------------------
+ ok 93 - failed correction leaves no amendment header or child rows
+(1 row)
+
+                        is                         
+---------------------------------------------------
+ ok 94 - failed correction leaves no cash movement
+(1 row)
+
+                           is                           
+--------------------------------------------------------
+ ok 95 - failed correction leaves no inventory movement
+(1 row)
+
+                        is                         
+---------------------------------------------------
+ ok 96 - failed correction leaves no overlap claim
+(1 row)
+
+CREATE FUNCTION
+REVOKE
+GRANT
+                                      lives_ok                                      
+------------------------------------------------------------------------------------
+ ok 97 - flush prior successful correction assertions before the atomicity mutation
+(1 row)
+
+                                   lives_ok                                   
+------------------------------------------------------------------------------
+ ok 98 - restore deferred correction assertions before the atomicity mutation
+(1 row)
+
+CREATE TRIGGER
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                                                           is                                                                           
+--------------------------------------------------------------------------------------------------------------------------------------------------------
+ ok 99 - ID-M3 discriminator: converting a late stock failure into accepted operation leaves an orphan; the transaction proof detects and rolls it back
+(1 row)
+
+RESET
+DROP TRIGGER
+SET
+UPDATE 2
+SET
+                                set_config                                 
+---------------------------------------------------------------------------
+ 42100000-0000-4000-8000-000000000001:adb153c9-c0b0-42b5-b540-405a956fb4ee
+(1 row)
+
+                       throws_ok                        
+--------------------------------------------------------
+ ok 100 - committed amendment rejects a late child line
+(1 row)
+
+                                  is                                   
+-----------------------------------------------------------------------
+ ok 101 - late line attachment leaves the committed line set unchanged
+(1 row)
+
+                                set_config                                 
+---------------------------------------------------------------------------
+ 42100000-0000-4000-8000-000000000001:42700000-0000-4000-8000-000000000006
+(1 row)
+
+                                set_config                                 
+---------------------------------------------------------------------------
+ 42100000-0000-4000-8000-000000000001:42700000-0000-4000-8000-000000000006
+(1 row)
+
+                                set_config                                 
+---------------------------------------------------------------------------
+ 42100000-0000-4000-8000-000000000001:42700000-0000-4000-8000-000000000006
+(1 row)
+
+                              throws_ok                               
+----------------------------------------------------------------------
+ ok 102 - committed amendment rejects a late cash movement attachment
+(1 row)
+
+                                      is                                      
+------------------------------------------------------------------------------
+ ok 103 - late cash attachment leaves the canonical signed movement unchanged
+(1 row)
+
+                                set_config                                 
+---------------------------------------------------------------------------
+ 42100000-0000-4000-8000-000000000001:42700000-0000-4000-8000-000000000003
+(1 row)
+
+                                set_config                                 
+---------------------------------------------------------------------------
+ 42100000-0000-4000-8000-000000000001:42700000-0000-4000-8000-000000000003
+(1 row)
+
+                                set_config                                 
+---------------------------------------------------------------------------
+ 42100000-0000-4000-8000-000000000001:42700000-0000-4000-8000-000000000003
+(1 row)
+
+                                 throws_ok                                 
+---------------------------------------------------------------------------
+ ok 104 - committed amendment rejects a late inventory movement attachment
+(1 row)
+
+                                        is                                        
+----------------------------------------------------------------------------------
+ ok 105 - late inventory attachment leaves the canonical stock movement unchanged
+(1 row)
+
+SET
+UPDATE 2
+SET
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                    is                                     
+---------------------------------------------------------------------------
+ ok 106 - historical physical source is sold before catalogue deactivation
+(1 row)
+
+                      lives_ok                      
+----------------------------------------------------
+ ok 107 - Owner deactivates the sold source product
+(1 row)
+
+                                lives_ok                                 
+-------------------------------------------------------------------------
+ ok 108 - Owner changes the current product name after the sale snapshot
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+RESET
+                                   is                                    
+-------------------------------------------------------------------------
+ ok 109 - correction can restore an inactive historical physical product
+(1 row)
+
+                               is                               
+----------------------------------------------------------------
+ ok 110 - reversal retains the immutable sale-time product name
+(1 row)
+
+                                    is                                    
+--------------------------------------------------------------------------
+ ok 111 - inactive source restoration posts its exact historical quantity
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                               is                               
+----------------------------------------------------------------
+ ok 112 - count-boundary target adds a real 1200-cent cash sale
+(1 row)
+
+                                     is                                     
+----------------------------------------------------------------------------
+ ok 113 - the full session cash history before count is exactly 10433 cents
+(1 row)
+
+                        lives_ok                         
+---------------------------------------------------------
+ ok 114 - Owner starts the canonical first-session close
+(1 row)
+
+                                          is                                          
+--------------------------------------------------------------------------------------
+ ok 115 - opening float plus exact cash movements yields 20433 cents expected custody
+(1 row)
+
+CREATE TABLE
+SET
+ act 
+-----
+ 
+(1 row)
+
+INSERT 0 1
+                                      is                                      
+------------------------------------------------------------------------------
+ ok 116 - canonical cash count absorbs the exact 20433-cent physical position
+(1 row)
+
+RESET
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                                  lives_ok                                                   
+-------------------------------------------------------------------------------------------------------------
+ ok 117 - cash-counted source session closes with its canonical cash count and exact missing-stock exception
+(1 row)
+
+                             lives_ok                              
+-------------------------------------------------------------------
+ ok 118 - Owner opens the correction event session after the count
+(1 row)
+
+                       lives_ok                        
+-------------------------------------------------------
+ ok 119 - Owner activates the correction event session
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+RESET
+                           is                           
+--------------------------------------------------------
+ ok 120 - Owner correction against counted cash commits
+(1 row)
+
+                                        is                                         
+-----------------------------------------------------------------------------------
+ ok 121 - closed count boundary classifies the target cash sale as already counted
+(1 row)
+
+                                                is                                                 
+---------------------------------------------------------------------------------------------------
+ ok 122 - CASH-M1 discriminator: a genuine counted sale must not be treated as outstanding custody
+(1 row)
+
+                                                   ok                                                    
+---------------------------------------------------------------------------------------------------------
+ ok 123 - CASH-M1 command probe: misclassifying counted cash posts a duplicate exact +1200-cent movement
+(1 row)
+
+                                       is                                        
+---------------------------------------------------------------------------------
+ ok 124 - counted correction records an outside-till annotation with exact cents
+(1 row)
+
+                              is                              
+--------------------------------------------------------------
+ ok 125 - COUNTED correction posts no duplicate cash movement
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                       is                                       
+--------------------------------------------------------------------------------
+ ok 126 - current S2 sale records a real 1200-cent cash movement after S1 count
+(1 row)
+
+                          lives_ok                          
+------------------------------------------------------------
+ ok 127 - Owner starts S2 close with its accepted cash sale
+(1 row)
+
+                                            lives_ok                                             
+-------------------------------------------------------------------------------------------------
+ ok 128 - S2 closes with explicit missing-count exception, preserving its uncounted cash history
+(1 row)
+
+                       lives_ok                       
+------------------------------------------------------
+ ok 129 - Owner opens S3 after the uncounted S2 close
+(1 row)
+
+                          lives_ok                           
+-------------------------------------------------------------
+ ok 130 - Owner activates S3 as the correction event session
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+RESET
+                       is                       
+------------------------------------------------
+ ok 131 - Owner carried-cash correction commits
+(1 row)
+
+                                             is                                             
+--------------------------------------------------------------------------------------------
+ ok 132 - latest closed canonical count plus a later sale selects carried uncounted custody
+(1 row)
+
+                                   is                                    
+-------------------------------------------------------------------------
+ ok 133 - carried uncounted correction posts exactly -1200 in S3 custody
+(1 row)
+
+                                                 is                                                 
+----------------------------------------------------------------------------------------------------
+ ok 134 - S3 cash position preserves the exact carried 20433-cent balance after sale and correction
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                            lives_ok                            
+----------------------------------------------------------------
+ ok 135 - Owner starts S3 close to anchor the real cash history
+(1 row)
+
+CREATE TABLE
+SET
+ act 
+-----
+ 
+(1 row)
+
+INSERT 0 1
+                                      is                                       
+-------------------------------------------------------------------------------
+ ok 136 - S3 count absorbs the exact carried balance in a canonical cash count
+(1 row)
+
+RESET
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                   lives_ok                                   
+------------------------------------------------------------------------------
+ ok 137 - S3 closes with its canonical cash count and missing-stock exception
+(1 row)
+
+RESET
+SELECT 1
+SET
+UPDATE 1
+SET
+SET
+ act 
+-----
+ 
+(1 row)
+
+                              lives_ok                              
+--------------------------------------------------------------------
+ ok 138 - Owner opens S4 after the count with unknown session order
+(1 row)
+
+                        lives_ok                         
+---------------------------------------------------------
+ ok 139 - S4 activates as the current correction session
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+RESET
+                                                  is                                                   
+-------------------------------------------------------------------------------------------------------
+ ok 140 - potentially intervening canonical count with unknown session order fails cash custody closed
+(1 row)
+
+                          is                           
+-------------------------------------------------------
+ ok 141 - unknown cash count order leaves no amendment
+(1 row)
+
+                                 is                                  
+---------------------------------------------------------------------
+ ok 142 - unknown cash count order posts no duplicate custody effect
+(1 row)
+
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                 lives_ok                                  
+---------------------------------------------------------------------------
+ ok 143 - second shop has an immutable digital item for chronology history
+(1 row)
+
+                               is                               
+----------------------------------------------------------------
+ ok 144 - Owner enables online digital sales in the second shop
+(1 row)
+
+                       lives_ok                       
+------------------------------------------------------
+ ok 145 - second shop opens its original sale session
+(1 row)
+
+                         lives_ok                         
+----------------------------------------------------------
+ ok 146 - second shop activates its original sale session
+(1 row)
+
+RESET
+SET
+  set_config  
+--------------
+ service_role
+(1 row)
+
+                set_config                
+------------------------------------------
+ {"role":"service_role","iss":"supabase"}
+(1 row)
+
+                               is                                
+-----------------------------------------------------------------
+ ok 147 - ambiguous-history shop gets its canonical close regime
+(1 row)
+
+RESET
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                 is                                  
+---------------------------------------------------------------------
+ ok 148 - ambiguous-history sale produces a real 1200-cent cash fact
+(1 row)
+
+RESET
+                                set_config                                 
+---------------------------------------------------------------------------
+ 42100000-0000-4000-8000-000000000002:42e00000-0000-4000-8000-000000000002
+(1 row)
+
+INSERT 0 1
+ set_config 
+------------
+ untrusted
+(1 row)
+
+                             ok                             
+------------------------------------------------------------
+ ok 149 - the real cash sale predates the only float anchor
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                          lives_ok                           
+-------------------------------------------------------------
+ ok 150 - ambiguous chronology source session enters CLOSING
+(1 row)
+
+                                   lives_ok                                    
+-------------------------------------------------------------------------------
+ ok 151 - ambiguous chronology session closes without fabricating a cash count
+(1 row)
+
+                           lives_ok                            
+---------------------------------------------------------------
+ ok 152 - second shop opens a current correction event session
+(1 row)
+
+                              lives_ok                               
+---------------------------------------------------------------------
+ ok 153 - second shop activates its current correction event session
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+RESET
+                              is                               
+---------------------------------------------------------------
+ ok 154 - unknown float chronology fails the correction closed
+(1 row)
+
+                                          is                                          
+--------------------------------------------------------------------------------------
+ ok 155 - CASH-M3 discriminator: an ambiguous sale and later float must remain unsafe
+(1 row)
+
+                                                          ok                                                          
+----------------------------------------------------------------------------------------------------------------------
+ ok 156 - CASH-M3 command probe: converting unknown chronology to carried custody accepts and posts exact -1200 cents
+(1 row)
+
+                      is                      
+----------------------------------------------
+ ok 157 - unknown custody leaves no amendment
+(1 row)
+
+                       is                        
+-------------------------------------------------
+ ok 158 - unknown custody leaves no cash residue
+(1 row)
+
+                          is                          
+------------------------------------------------------
+ ok 159 - unknown custody leaves no inventory residue
+(1 row)
+
+                                  is                                  
+----------------------------------------------------------------------
+ ok 160 - unknown custody has one canonical rejected operation result
+(1 row)
+
+                                               lives_ok                                               
+------------------------------------------------------------------------------------------------------
+ ok 161 - all deferred correction invariants hold across open, counted, carried and unknown histories
+(1 row)
+
+ finish 
+--------
+ 1..161
+(1 row)
+
+ROLLBACK
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:182: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:182: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:182: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:182: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:182: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:182: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:182: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:182: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:182: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:182: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:182: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:182: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:182: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:182: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:182: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:182: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:182: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:182: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:182: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:182: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:182: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:182: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:182: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:182: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:182: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:182: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:182: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:182: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:182: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:184: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:184: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:184: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:184: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:184: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:184: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:184: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:184: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:184: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:184: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:184: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:184: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:184: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:184: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:184: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:184: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:184: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:184: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:184: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:184: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:184: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:184: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:184: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:184: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:184: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:184: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:184: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:184: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:184: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:868: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:868: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:868: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:868: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:868: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:868: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:868: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:868: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:868: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:868: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:868: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:868: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:868: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:868: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:868: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:868: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:868: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:868: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:868: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:868: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:868: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:868: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:868: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:868: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:868: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:868: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:868: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:868: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/420_sprint_13_0c_sale_correction.test.sql:868: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+
+process_exit_code=0

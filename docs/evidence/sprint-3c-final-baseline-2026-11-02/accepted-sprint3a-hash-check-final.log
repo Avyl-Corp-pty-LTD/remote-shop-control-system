@@ -1,0 +1,4 @@
+supabase/migrations/20261106015000_phase_2_c1c7_manifest_repin_after_sprint_1c.sql: OK
+supabase/migrations/20261106020000_phase_2_sprint_3a_financial_readers.sql: OK
+supabase/migrations/20261106030000_phase_2_sprint_3a_ck19_capability_alignment.sql: OK
+supabase/migrations/20261106040000_phase_2_refund_consumer_registry_completion.sql: OK

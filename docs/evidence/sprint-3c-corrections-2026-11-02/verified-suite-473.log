@@ -1,0 +1,228 @@
+BEGIN
+ no_plan 
+---------
+(0 rows)
+
+                          is                           
+-------------------------------------------------------
+ ok 1 - database and domain share the contract version
+(1 row)
+
+               is                
+---------------------------------
+ ok 2 - issue tie-half-even-down
+(1 row)
+
+              is               
+-------------------------------
+ ok 3 - issue tie-half-even-up
+(1 row)
+
+               is                
+---------------------------------
+ ok 4 - issue tie-quantity-split
+(1 row)
+
+                 is                  
+-------------------------------------
+ ok 5 - issue tie-quantity-split-odd
+(1 row)
+
+             is              
+-----------------------------
+ ok 6 - issue complete-known
+(1 row)
+
+             is              
+-----------------------------
+ ok 7 - issue complete-mixed
+(1 row)
+
+          is           
+-----------------------
+ ok 8 - issue wac-sale
+(1 row)
+
+             is              
+-----------------------------
+ ok 9 - issue mixed-pro-rata
+(1 row)
+
+             is             
+----------------------------
+ ok 10 - issue mixed-skewed
+(1 row)
+
+              is              
+------------------------------
+ ok 11 - issue wholly-unknown
+(1 row)
+
+              is               
+-------------------------------
+ ok 12 - issue zero-cost-known
+(1 row)
+
+              is               
+-------------------------------
+ ok 13 - issue repeating-third
+(1 row)
+
+            is            
+--------------------------
+ ok 14 - issue max-bounds
+(1 row)
+
+                is                 
+-----------------------------------
+ ok 15 - issue max-bounds-complete
+(1 row)
+
+                         throws_ok                          
+------------------------------------------------------------
+ ok 16 - issue shortfall fails with NEGATIVE_STOCK_REJECTED
+(1 row)
+
+                          throws_ok                          
+-------------------------------------------------------------
+ ok 17 - issue empty-pool fails with NEGATIVE_STOCK_REJECTED
+(1 row)
+
+                        throws_ok                        
+---------------------------------------------------------
+ ok 18 - issue value-over-bound fails with OUT_OF_BOUNDS
+(1 row)
+
+                         throws_ok                          
+------------------------------------------------------------
+ ok 19 - issue quantity-over-bound fails with OUT_OF_BOUNDS
+(1 row)
+
+                          throws_ok                           
+--------------------------------------------------------------
+ ok 20 - issue pool-total-over-bound fails with OUT_OF_BOUNDS
+(1 row)
+
+                              throws_ok                               
+----------------------------------------------------------------------
+ ok 21 - issue value-without-costed-quantity fails with OUT_OF_BOUNDS
+(1 row)
+
+                     throws_ok                     
+---------------------------------------------------
+ ok 22 - issue zero-issue fails with OUT_OF_BOUNDS
+(1 row)
+
+                       throws_ok                       
+-------------------------------------------------------
+ ok 23 - issue negative-input fails with OUT_OF_BOUNDS
+(1 row)
+
+                        throws_ok                        
+---------------------------------------------------------
+ ok 24 - issue fractional-input fails with OUT_OF_BOUNDS
+(1 row)
+
+                    is                    
+------------------------------------------
+ ok 25 - cumulative share receipt-third-1
+(1 row)
+
+                    is                    
+------------------------------------------
+ ok 26 - cumulative share receipt-third-2
+(1 row)
+
+                    is                    
+------------------------------------------
+ ok 27 - cumulative share receipt-third-3
+(1 row)
+
+                        is                        
+--------------------------------------------------
+ ok 28 - cumulative share receipt-partial-7-of-20
+(1 row)
+
+                      is                      
+----------------------------------------------
+ ok 29 - cumulative share restore-wac-5-of-12
+(1 row)
+
+                    is                     
+-------------------------------------------
+ ok 30 - cumulative share restore-wac-rest
+(1 row)
+
+                        is                         
+---------------------------------------------------
+ ok 31 - cumulative share restore-partial-snapshot
+(1 row)
+
+                        is                         
+---------------------------------------------------
+ ok 32 - cumulative share restore-unknown-snapshot
+(1 row)
+
+                  is                  
+--------------------------------------
+ ok 33 - cumulative share restore-tie
+(1 row)
+
+                               throws_ok                               
+-----------------------------------------------------------------------
+ ok 34 - cumulative share over-restore fails with SHARE_EXCEEDS_SOURCE
+(1 row)
+
+                               throws_ok                               
+-----------------------------------------------------------------------
+ ok 35 - cumulative share over-receipt fails with SHARE_EXCEEDS_SOURCE
+(1 row)
+
+                               throws_ok                               
+-----------------------------------------------------------------------
+ ok 36 - cumulative share costed-above-source fails with OUT_OF_BOUNDS
+(1 row)
+
+                   is                   
+----------------------------------------
+ ok 37 - conversion output single-known
+(1 row)
+
+                    is                    
+------------------------------------------
+ ok 38 - conversion output single-unknown
+(1 row)
+
+                    is                    
+------------------------------------------
+ ok 39 - conversion output single-partial
+(1 row)
+
+                     is                      
+---------------------------------------------
+ ok 40 - conversion output partial-split-tie
+(1 row)
+
+                                throws_ok                                
+-------------------------------------------------------------------------
+ ok 41 - conversion output all-lost fails with CONVERSION_NET_INPUT_ZERO
+(1 row)
+
+                                        throws_ok                                         
+------------------------------------------------------------------------------------------
+ ok 42 - conversion output unrepresentable fails with CONVERSION_COVERAGE_UNREPRESENTABLE
+(1 row)
+
+CREATE TABLE
+INSERT 0 142
+                                          is                                           
+---------------------------------------------------------------------------------------
+ ok 43 - long chain: all 142 issues of a 200-step receipt/issue chain match the domain
+(1 row)
+
+ finish 
+--------
+ 1..43
+(1 row)
+
+ROLLBACK

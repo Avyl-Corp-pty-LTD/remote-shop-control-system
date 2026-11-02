@@ -1,0 +1,7 @@
+BEGIN
+ no_plan 
+---------
+(0 rows)
+
+ERROR:  suite_490_requires_isolated_postgresql_17_clean_replay
+CONTEXT:  PL/pgSQL function inline_code_block line 7 at RAISE

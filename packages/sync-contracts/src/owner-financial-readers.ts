@@ -48,6 +48,46 @@ export const ownerExpenseRegisterV1Schema = z
   .strict();
 export type OwnerExpenseRegisterV1 = z.infer<typeof ownerExpenseRegisterV1Schema>;
 
+const ownerExpenseRowV2 = z
+  .object({
+    expenseId: uuid,
+    sessionId: uuid.nullable(),
+    provenance: z.enum(['SESSION', 'OFF_SESSION_OWNER']),
+    businessDate: localDate,
+    recordedAt: instant,
+    category: z.string().min(1).max(64),
+    categoryLabel: z.string().min(1).max(80),
+    isOperatingExpense: z.boolean(),
+    paymentSource: z.enum(['till_cash', 'non_till']),
+    amountCents: cents,
+    description: z.string().min(1).max(200),
+    actorRole: z.enum(['owner', 'worker']),
+  })
+  .strict();
+
+export const ownerExpenseRegisterV2Schema = z
+  .object({
+    contractVersion: z.literal(2),
+    asOf: instant,
+    status: z.literal('AVAILABLE'),
+    filters: z
+      .object({
+        fromDate: localDate.nullable(),
+        toDateExclusive: localDate.nullable(),
+        category: z.string().min(1).max(64).nullable(),
+        paymentSource: z.enum(['till_cash', 'non_till']).nullable(),
+      })
+      .strict(),
+    definition: z.literal(
+      'Recorded immutable expenses only; no corrections or reversals are inferred.',
+    ),
+    items: z.array(ownerExpenseRowV2).max(100),
+    hasMore: z.boolean(),
+    nextCursor: z.object({ recordedAt: instant, expenseId: uuid }).strict().nullable(),
+  })
+  .strict();
+export type OwnerExpenseRegisterV2 = z.infer<typeof ownerExpenseRegisterV2Schema>;
+
 const ownerSessionHistoryRowV1 = z
   .object({
     sessionId: uuid,
@@ -160,3 +200,17 @@ export const ownerCashReportV2Schema = ownerCashReportV1Schema
   })
   .strict();
 export type OwnerCashReportV2 = z.infer<typeof ownerCashReportV2Schema>;
+
+export const ownerCashReportV3Schema = ownerCashReportV2Schema
+  .extend({
+    financialActivity: z
+      .object({
+        status: z.enum(['NO_FINANCIAL_ACTIVITY', 'NO_SESSIONS', 'AVAILABLE']),
+        offSessionOperatingExpenseCents: cents,
+        offSessionExpenseCount: z.number().int().nonnegative(),
+        totalOperatingExpenseCents: cents,
+      })
+      .strict(),
+  })
+  .strict();
+export type OwnerCashReportV3 = z.infer<typeof ownerCashReportV3Schema>;

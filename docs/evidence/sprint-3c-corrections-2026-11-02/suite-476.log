@@ -1,0 +1,132 @@
+BEGIN
+ no_plan 
+---------
+(0 rows)
+
+INSERT 0 3
+INSERT 0 2
+INSERT 0 3
+INSERT 0 2
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+                              ok                              
+--------------------------------------------------------------
+ ok 1 - AFTER INSERT capture trigger is installed and enabled
+(1 row)
+
+                        ok                        
+--------------------------------------------------
+ ok 2 - per-row capture verification is installed
+(1 row)
+
+                            ok                            
+----------------------------------------------------------
+ ok 3 - deferred commit-time invariant check is installed
+(1 row)
+
+                                     is                                     
+----------------------------------------------------------------------------
+ ok 4 - the reviewed writer registry lists exactly the ten movement writers
+(1 row)
+
+                                 is                                  
+---------------------------------------------------------------------
+ ok 5 - every function that inserts movements is a registered writer
+(1 row)
+
+                    is                    
+------------------------------------------
+ ok 6 - the migration approves no release
+(1 row)
+
+                      is                      
+----------------------------------------------
+ ok 7 - no shop is activated by the migration
+(1 row)
+
+                              ok                              
+--------------------------------------------------------------
+ ok 8 - sale.create takes its first product access FOR UPDATE
+(1 row)
+
+                                  ok                                  
+----------------------------------------------------------------------
+ ok 9 - inventory.write_off takes its first product access FOR UPDATE
+(1 row)
+
+                                          ok                                           
+---------------------------------------------------------------------------------------
+ ok 10 - no cost function is executable by an application role and all pin search_path
+(1 row)
+
+                                      is                                      
+------------------------------------------------------------------------------
+ ok 11 - the deferred commit check is the only SECURITY DEFINER cost function
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                lives_ok                                
+------------------------------------------------------------------------
+ ok 12 - Owner opens a historical session for the activation checkpoint
+(1 row)
+
+               lives_ok               
+--------------------------------------
+ ok 13 - historical session is active
+(1 row)
+
+                 lives_ok                  
+-------------------------------------------
+ ok 14 - historical session enters closing
+(1 row)
+
+                          lives_ok                          
+------------------------------------------------------------
+ ok 15 - historical session is closed through the lifecycle
+(1 row)
+
+            lives_ok             
+---------------------------------
+ ok 16 - owner opens the session
+(1 row)
+
+         lives_ok          
+---------------------------
+ ok 17 - session is active
+(1 row)
+
+                             lives_ok                             
+------------------------------------------------------------------
+ ok 18 - nine physical products created through the catalogue RPC
+(1 row)
+
+         lives_ok         
+--------------------------
+ ok 19 - supplier created
+(1 row)
+
+ERROR:  invalid_envelope
+CONTEXT:  PL/pgSQL function private.parse_operation_envelope(jsonb) line 11 at RAISE
+PL/pgSQL function private.begin_operation(jsonb,text) line 26 at assignment
+PL/pgSQL function public.inventory_opening_balance(jsonb) line 4 at assignment

@@ -82,3 +82,80 @@ export const ownerOperatingExpenseOutcomeSchema = z
 export type OwnerOperatingExpenseInput = z.infer<typeof ownerOperatingExpenseInputSchema>;
 export type OwnerOperatingExpenseEnvelope = z.infer<typeof ownerOperatingExpenseEnvelopeSchema>;
 export type OwnerOperatingExpenseOutcome = z.infer<typeof ownerOperatingExpenseOutcomeSchema>;
+
+export const ownerOffSessionOperatingExpenseInputSchema = ownerOperatingExpenseInputSchema
+  .extend({ paymentSource: z.literal('non_till') })
+  .strict();
+
+export const ownerOffSessionOperatingExpenseEnvelopeSchema = z
+  .object({
+    envelopeVersion: z.literal(1),
+    operationId: z.string().uuid(),
+    operationType: z.literal('owner.expense.record_off_session'),
+    payloadVersion: z.literal(1),
+    shopId: z.string().uuid(),
+    actorId: z.string().uuid(),
+    actorMembershipId: z.string().uuid(),
+    deviceId: z.string().uuid(),
+    localSequence: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+    shopSessionId: z.null(),
+    clientCreatedAt: z.string().datetime({ offset: true }),
+    timezone: z.literal('Africa/Johannesburg'),
+    dependencyIds: z.tuple([]),
+    payload: ownerOffSessionOperatingExpenseInputSchema.extend({ expenseId: z.string().uuid() }),
+    clientAppVersion: z.string().max(128).optional(),
+  })
+  .strict();
+
+const offSessionResultBase = {
+  kind: z.literal('result'),
+  operationId: z.string().uuid(),
+  code: z.string().min(1),
+  metadata: z
+    .object({
+      entity_refs: z
+        .array(z.object({ type: z.string(), id: z.string().uuid() }).strict())
+        .optional(),
+    })
+    .strict(),
+  payloadHash: z.string().regex(/^[0-9a-f]{64}$/u),
+  receivedAt: z.string().datetime({ offset: true }),
+  processedAt: z.string().datetime({ offset: true }),
+  replayed: z.boolean(),
+} as const;
+
+export const ownerOffSessionOperatingExpenseOutcomeSchema = z.union([
+  z
+    .object({
+      ...offSessionResultBase,
+      state: z.literal('accepted'),
+      businessDate: z.string().date(),
+      recordedAt: z.string().datetime({ offset: true }),
+      sessionId: z.null(),
+      provenance: z.literal('OFF_SESSION_OWNER'),
+    })
+    .strict(),
+  z
+    .object({
+      ...offSessionResultBase,
+      state: z.enum(['awaiting_dependencies', 'rejected', 'needs_attention']),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('conflict'),
+      operationId: z.string().uuid(),
+      code: z.literal('operation_id_conflict'),
+    })
+    .strict(),
+]);
+
+export type OwnerOffSessionOperatingExpenseInput = z.infer<
+  typeof ownerOffSessionOperatingExpenseInputSchema
+>;
+export type OwnerOffSessionOperatingExpenseEnvelope = z.infer<
+  typeof ownerOffSessionOperatingExpenseEnvelopeSchema
+>;
+export type OwnerOffSessionOperatingExpenseOutcome = z.infer<
+  typeof ownerOffSessionOperatingExpenseOutcomeSchema
+>;

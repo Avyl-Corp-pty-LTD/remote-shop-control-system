@@ -1,0 +1,141 @@
+BEGIN
+ no_plan 
+---------
+(0 rows)
+
+                                           ok                                            
+-----------------------------------------------------------------------------------------
+ ok 1 - all Sprint 3A financial RPCs are SECURITY DEFINER with a fixed empty search_path
+(1 row)
+
+                                  ok                                  
+----------------------------------------------------------------------
+ ok 2 - new owner readers grant execute only to authenticated clients
+(1 row)
+
+                                                   ok                                                   
+--------------------------------------------------------------------------------------------------------
+ ok 3 - Owner expense command is SECURITY DEFINER with fixed search_path and authenticated-only EXECUTE
+(1 row)
+
+                                     is                                      
+-----------------------------------------------------------------------------
+ ok 4 - approved Owner operating categories are present with operating flags
+(1 row)
+
+                                                 ok                                                 
+----------------------------------------------------------------------------------------------------
+ ok 5 - purchase transport remains operating expense and purchase payments remain acquisition costs
+(1 row)
+
+                                   ok                                    
+-------------------------------------------------------------------------
+ ok 6 - Sprint 3B has no deferred receipt tables, RPCs or storage bucket
+(1 row)
+
+                        ok                         
+---------------------------------------------------
+ ok 7 - financial raw-table privacy remains intact
+(1 row)
+
+                                         lives_ok                                          
+-------------------------------------------------------------------------------------------
+ ok 8 - credit reader is registered in the frozen canonical ledger-consumer capability set
+(1 row)
+
+INSERT 0 3
+INSERT 0 2
+INSERT 0 3
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+SET
+              set_config              
+--------------------------------------
+ 98000000-0000-4000-8000-000000000001
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"98000000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                         is                          
+-----------------------------------------------------
+ ok 9 - empty expense register is a valid empty page
+(1 row)
+
+                         is                          
+-----------------------------------------------------
+ ok 10 - empty session history is a valid empty page
+(1 row)
+
+                                is                                 
+-------------------------------------------------------------------
+ ok 11 - no prior count is explicitly unavailable as verified cash
+(1 row)
+
+                     is                      
+---------------------------------------------
+ ok 12 - empty credit customer page is valid
+(1 row)
+
+                                is                                
+------------------------------------------------------------------
+ ok 13 - cash quality disclosure uses a versioned report contract
+(1 row)
+
+                   is                    
+-----------------------------------------
+ ok 14 - empty period quality is UNKNOWN
+(1 row)
+
+                           is                           
+--------------------------------------------------------
+ ok 15 - empty period reports no missing-count sessions
+(1 row)
+
+                                is                                 
+-------------------------------------------------------------------
+ ok 16 - empty-period report preserves the R2 no-session semantics
+(1 row)
+
+                        lives_ok                        
+--------------------------------------------------------
+ ok 17 - Owner opens a populated reader fixture session
+(1 row)
+
+                     lives_ok                     
+--------------------------------------------------
+ ok 18 - Owner records a known opening cash basis
+(1 row)
+
+                          lives_ok                          
+------------------------------------------------------------
+ ok 19 - Owner activates a populated reader fixture session
+(1 row)
+
+SELECT 1
+                           is                            
+---------------------------------------------------------
+ ok 20 - active in-progress period cannot be marked GOOD
+(1 row)
+
+                          is                          
+------------------------------------------------------
+ ok 21 - active fixture is an in-progress base period
+(1 row)
+
+ERROR:  invalid_envelope
+CONTEXT:  PL/pgSQL function private.parse_operation_envelope(jsonb) line 11 at RAISE
+PL/pgSQL function private.begin_operation(jsonb,text) line 26 at assignment
+PL/pgSQL function public.expense_record(jsonb) line 16 at assignment

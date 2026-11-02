@@ -1,0 +1,6 @@
+BEGIN
+ERROR:  sprint_3c_c1c7_graph_mismatch
+DETAIL:  69:b9e4bdd6717e5620fd10dec4757f5a0fffda6a0c9bd910fc4e02f0c75278e34b
+CONTEXT:  PL/pgSQL function inline_code_block line 68 at RAISE
+
+psql_exit=3

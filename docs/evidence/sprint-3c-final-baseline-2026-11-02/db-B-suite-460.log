@@ -1,0 +1,227 @@
+BEGIN
+ plan  
+-------
+ 1..37
+(1 row)
+
+                             has_table                              
+--------------------------------------------------------------------
+ ok 1 - credit access decisions are stored in a private audit table
+(1 row)
+
+                                     ok                                      
+-----------------------------------------------------------------------------
+ ok 2 - authenticated clients cannot read or write decision history directly
+(1 row)
+
+                                    ok                                     
+---------------------------------------------------------------------------
+ ok 3 - customer registration is available only through the Owner boundary
+(1 row)
+
+                                    ok                                     
+---------------------------------------------------------------------------
+ ok 4 - Owner customer and credit commands are exposed through narrow RPCs
+(1 row)
+
+                                  ok                                   
+-----------------------------------------------------------------------
+ ok 5 - Owner RPCs are SECURITY DEFINER with pinned empty search paths
+(1 row)
+
+                                          ok                                           
+---------------------------------------------------------------------------------------
+ ok 6 - the canonical credit limit helper enforces explicit access decisions for sales
+(1 row)
+
+                                      ok                                      
+------------------------------------------------------------------------------
+ ok 7 - credit changes serialize with sales and reject stale concurrent edits
+(1 row)
+
+INSERT 0 2
+INSERT 0 1
+INSERT 0 2
+              set_config              
+--------------------------------------
+ 81000000-0000-4000-8000-000000000101
+(1 row)
+
+                                     is                                     
+----------------------------------------------------------------------------
+ ok 8 - Owner registration succeeds through the canonical customer function
+(1 row)
+
+                            is                             
+-----------------------------------------------------------
+ ok 9 - registration gets no shop-default credit authority
+(1 row)
+
+                               is                                
+-----------------------------------------------------------------
+ ok 10 - registration records its initial credit-denied decision
+(1 row)
+
+                                 is                                 
+--------------------------------------------------------------------
+ ok 11 - legacy limit RPC cannot bypass explicit credit eligibility
+(1 row)
+
+                                    is                                     
+---------------------------------------------------------------------------
+ ok 12 - legacy limit RPC rejection leaves new registration without credit
+(1 row)
+
+                                          is                                           
+---------------------------------------------------------------------------------------
+ ok 13 - test fixture creates an existing debt obligation through the canonical ledger
+(1 row)
+
+                     is                     
+--------------------------------------------
+ ok 14 - Owner can explicitly grant a limit
+(1 row)
+
+                            is                             
+-----------------------------------------------------------
+ ok 15 - credit enforcement reads the explicit Owner limit
+(1 row)
+
+                   is                   
+----------------------------------------
+ ok 16 - zero is a valid explicit limit
+(1 row)
+
+                          is                           
+-------------------------------------------------------
+ ok 17 - zero limit is distinct from no Owner decision
+(1 row)
+
+                                        is                                         
+-----------------------------------------------------------------------------------
+ ok 18 - reducing the limit below outstanding debt does not change the debt ledger
+(1 row)
+
+                   is                    
+-----------------------------------------
+ ok 19 - Owner can suspend future credit
+(1 row)
+
+                                    is                                    
+--------------------------------------------------------------------------
+ ok 20 - suspension blocks future credit without deleting prior decisions
+(1 row)
+
+                            is                            
+----------------------------------------------------------
+ ok 21 - suspending credit preserves all outstanding debt
+(1 row)
+
+                    is                    
+------------------------------------------
+ ok 22 - same request retry is idempotent
+(1 row)
+
+                                   is                                    
+-------------------------------------------------------------------------
+ ok 23 - registration, grant, zero limit and suspension remain auditable
+(1 row)
+
+                    throws_ok                    
+-------------------------------------------------
+ ok 24 - credit decision history rejects updates
+(1 row)
+
+                    throws_ok                    
+-------------------------------------------------
+ ok 25 - credit decision history rejects deletes
+(1 row)
+
+                     throws_ok                      
+----------------------------------------------------
+ ok 26 - credit decision history rejects truncation
+(1 row)
+
+                       is                        
+-------------------------------------------------
+ ok 27 - credit limits accept integer cents only
+(1 row)
+
+                         is                          
+-----------------------------------------------------
+ ok 28 - cross-shop credit access updates are denied
+(1 row)
+
+              set_config              
+--------------------------------------
+ 81000000-0000-4000-8000-000000000102
+(1 row)
+
+                                is                                
+------------------------------------------------------------------
+ ok 29 - Worker cannot register a customer through the legacy RPC
+(1 row)
+
+                         is                         
+----------------------------------------------------
+ ok 30 - Worker cannot grant or alter credit access
+(1 row)
+
+                            is                             
+-----------------------------------------------------------
+ ok 31 - Worker cannot read Owner customer management data
+(1 row)
+
+              set_config              
+--------------------------------------
+ 81000000-0000-4000-8000-000000000101
+(1 row)
+
+                                              is                                              
+----------------------------------------------------------------------------------------------
+ ok 32 - a concurrent stale credit update must refresh rather than overwrite a newer decision
+(1 row)
+
+                                         is                                         
+------------------------------------------------------------------------------------
+ ok 33 - customers without a decision retain the pre-existing shop-default behavior
+(1 row)
+
+                                    set_config                                     
+-----------------------------------------------------------------------------------
+ trusted:82000000-0000-4000-8000-000000000101:84000000-0000-4000-8000-000000000199
+(1 row)
+
+INSERT 0 1
+ set_config 
+------------
+ untrusted
+(1 row)
+
+                                            is                                             
+-------------------------------------------------------------------------------------------
+ ok 34 - pre-existing and non-registration customer records are not backfilled or inferred
+(1 row)
+
+                                             is                                              
+---------------------------------------------------------------------------------------------
+ ok 35 - the existing customer keeps the prior shop default until an explicit Owner decision
+(1 row)
+
+                              ok                              
+--------------------------------------------------------------
+ ok 36 - Owner Activity contains real credit access decisions
+(1 row)
+
+                              ok                              
+--------------------------------------------------------------
+ ok 37 - Owner Activity attributes registrations to the Owner
+(1 row)
+
+ finish 
+--------
+(0 rows)
+
+ROLLBACK
+
+process_exit_code=0

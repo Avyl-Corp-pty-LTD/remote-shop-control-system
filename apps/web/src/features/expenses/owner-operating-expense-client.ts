@@ -1,10 +1,16 @@
 import {
+  ownerOffSessionOperatingExpenseEnvelopeSchema,
+  ownerOffSessionOperatingExpenseInputSchema,
+  ownerOffSessionOperatingExpenseOutcomeSchema,
   ownerOperatingExpenseEnvelopeSchema,
   ownerOperatingExpenseInputSchema,
   ownerOperatingExpenseOutcomeSchema,
   type OwnerOperatingExpenseEnvelope,
   type OwnerOperatingExpenseInput,
   type OwnerOperatingExpenseOutcome,
+  type OwnerOffSessionOperatingExpenseEnvelope,
+  type OwnerOffSessionOperatingExpenseInput,
+  type OwnerOffSessionOperatingExpenseOutcome,
 } from '@avyl/sync-contracts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { SafeAccountContext } from '../../startup/startup-coordinator';
@@ -52,4 +58,43 @@ export async function submitOwnerOperatingExpense(
 
 export function parseOwnerOperatingExpenseInput(value: unknown): OwnerOperatingExpenseInput {
   return ownerOperatingExpenseInputSchema.parse(value);
+}
+
+export function createOwnerOffSessionOperatingExpenseEnvelope(input: {
+  account: SafeAccountContext;
+  expense: OwnerOffSessionOperatingExpenseInput;
+  operationId?: string;
+  expenseId?: string;
+  localSequence?: number;
+  now?: Date;
+}): OwnerOffSessionOperatingExpenseEnvelope {
+  const expense = ownerOffSessionOperatingExpenseInputSchema.parse(input.expense);
+  return ownerOffSessionOperatingExpenseEnvelopeSchema.parse({
+    envelopeVersion: 1,
+    operationId: input.operationId ?? crypto.randomUUID(),
+    operationType: 'owner.expense.record_off_session',
+    payloadVersion: 1,
+    shopId: input.account.shopId,
+    actorId: input.account.userId,
+    actorMembershipId: input.account.membershipId,
+    deviceId: input.account.deviceId,
+    localSequence: input.localSequence ?? Date.now(),
+    shopSessionId: null,
+    clientCreatedAt: (input.now ?? new Date()).toISOString(),
+    timezone: 'Africa/Johannesburg',
+    dependencyIds: [],
+    payload: { ...expense, expenseId: input.expenseId ?? crypto.randomUUID() },
+  });
+}
+
+export async function submitOwnerOffSessionOperatingExpense(
+  client: SupabaseClient<Database>,
+  envelope: OwnerOffSessionOperatingExpenseEnvelope,
+): Promise<OwnerOffSessionOperatingExpenseOutcome> {
+  const validated = ownerOffSessionOperatingExpenseEnvelopeSchema.parse(envelope);
+  const { data, error } = await client.rpc('owner_record_off_session_expense_v1', {
+    p_envelope: validated,
+  });
+  if (error) throw new Error(error.code === '42501' ? 'authorization_denied' : error.message);
+  return ownerOffSessionOperatingExpenseOutcomeSchema.parse(data);
 }

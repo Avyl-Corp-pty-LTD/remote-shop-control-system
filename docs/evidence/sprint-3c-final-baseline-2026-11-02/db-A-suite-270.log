@@ -1,0 +1,708 @@
+BEGIN
+ no_plan 
+---------
+(0 rows)
+
+INSERT 0 2
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 5
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+ALTER TABLE
+ALTER TABLE
+INSERT 0 2
+ALTER TABLE
+ALTER TABLE
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+SET
+ act 
+-----
+ 
+(1 row)
+
+                  lives_ok                  
+--------------------------------------------
+ ok 1 - Owner opens the attestation session
+(1 row)
+
+                    lives_ok                    
+------------------------------------------------
+ ok 2 - Owner activates the attestation session
+(1 row)
+
+                              lives_ok                               
+---------------------------------------------------------------------
+ ok 3 - Owner opens the Path B active session before 11.5 activation
+(1 row)
+
+                             lives_ok                             
+------------------------------------------------------------------
+ ok 4 - Owner activates the Path B session before 11.5 activation
+(1 row)
+
+                            lives_ok                             
+-----------------------------------------------------------------
+ ok 5 - Owner opens the Path B closing session before activation
+(1 row)
+
+                              lives_ok                               
+---------------------------------------------------------------------
+ ok 6 - Owner activates the Path B closing session before activation
+(1 row)
+
+                                   lives_ok                                   
+------------------------------------------------------------------------------
+ ok 7 - legacy close starts before the historical stock activation is modeled
+(1 row)
+
+                        lives_ok                        
+--------------------------------------------------------
+ ok 8 - Owner opens a Path B historical-session fixture
+(1 row)
+
+                       lives_ok                       
+------------------------------------------------------
+ ok 9 - Owner activates the Path B historical session
+(1 row)
+
+                           lives_ok                            
+---------------------------------------------------------------
+ ok 10 - legacy close starts for the Path B historical session
+(1 row)
+
+                                       lives_ok                                        
+---------------------------------------------------------------------------------------
+ ok 11 - legacy close creates a real historical CLOSED session before stock activation
+(1 row)
+
+                           lives_ok                            
+---------------------------------------------------------------
+ ok 12 - Path A opens a session without prior stock activation
+(1 row)
+
+                              lives_ok                              
+--------------------------------------------------------------------
+ ok 13 - Path A activates its session before shop-regime enablement
+(1 row)
+
+                          lives_ok                           
+-------------------------------------------------------------
+ ok 14 - Path A enters CLOSING before shop-regime enablement
+(1 row)
+
+RESET
+ALTER TABLE
+ALTER TABLE
+INSERT 0 2
+ALTER TABLE
+ALTER TABLE
+SET
+                set_config                
+------------------------------------------
+ {"role":"service_role","iss":"supabase"}
+(1 row)
+
+                                   throws_ok                                    
+--------------------------------------------------------------------------------
+ ok 15 - Path A: canonical endpoint refuses while the deployment gate is absent
+(1 row)
+
+                               lives_ok                                
+-----------------------------------------------------------------------
+ ok 16 - trusted service enables the fully preflighted deployment gate
+(1 row)
+
+                                      lives_ok                                      
+------------------------------------------------------------------------------------
+ ok 17 - trusted service activates the closing regime separately from stock history
+(1 row)
+
+                                            lives_ok                                             
+-------------------------------------------------------------------------------------------------
+ ok 18 - Path B activation also succeeds for a shop with an old 11.4b row and no current session
+(1 row)
+
+                                      lives_ok                                       
+-------------------------------------------------------------------------------------
+ ok 19 - Path B activation succeeds for a shop with an old row and an ACTIVE session
+(1 row)
+
+                                         lives_ok                                         
+------------------------------------------------------------------------------------------
+ ok 20 - Path B activation succeeds for an old-row shop whose session was already CLOSING
+(1 row)
+
+                                       lives_ok                                       
+--------------------------------------------------------------------------------------
+ ok 21 - Path B activation succeeds when the shop has only historical CLOSED sessions
+(1 row)
+
+                                              lives_ok                                              
+----------------------------------------------------------------------------------------------------
+ ok 22 - Path A activation captures a current CLOSING attempt without fabricating old stock history
+(1 row)
+
+RESET
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+                              is                               
+---------------------------------------------------------------
+ ok 23 - Path B preserves the old stock activation row exactly
+(1 row)
+
+                                             is                                              
+---------------------------------------------------------------------------------------------
+ ok 24 - Path A writes separate stock and closing rows from the same exact captured boundary
+(1 row)
+
+                                    ok                                     
+---------------------------------------------------------------------------
+ ok 25 - Path A creates exactly one row for each distinct activation truth
+(1 row)
+
+                                    is                                     
+---------------------------------------------------------------------------
+ ok 26 - Path A captures the exact current CLOSING attempt at its boundary
+(1 row)
+
+                                                         is                                                         
+--------------------------------------------------------------------------------------------------------------------
+ ok 27 - Path A creates a fresh stock boundary at the same current history row; it does not fabricate older history
+(1 row)
+
+                                            ok                                            
+------------------------------------------------------------------------------------------
+ ok 28 - Path A grandfathering derives from the separate exact-attempt closing activation
+(1 row)
+
+                               is                                
+-----------------------------------------------------------------
+ ok 29 - Path B creates a separate closing-regime activation row
+(1 row)
+
+                               ok                               
+----------------------------------------------------------------
+ ok 30 - idle Path B activation captures no fabricated boundary
+(1 row)
+
+                              ok                               
+---------------------------------------------------------------
+ ok 31 - stock exemption does not derive from the new 11.5 row
+(1 row)
+
+                                     ok                                     
+----------------------------------------------------------------------------
+ ok 32 - ACTIVE Path B activation captures no grandfathered closing attempt
+(1 row)
+
+                             ok                             
+------------------------------------------------------------
+ ok 33 - ACTIVE Path B session attempt is not grandfathered
+(1 row)
+
+                                  is                                  
+----------------------------------------------------------------------
+ ok 34 - CLOSING Path B activation captures the exact current attempt
+(1 row)
+
+                                             is                                              
+---------------------------------------------------------------------------------------------
+ ok 35 - CLOSING Path B preserves the exact pre-existing stock boundary, actor and timestamp
+(1 row)
+
+                                         ok                                         
+------------------------------------------------------------------------------------
+ ok 36 - Path B stock exemption derives from the unchanged old stock activation row
+(1 row)
+
+                                       ok                                       
+--------------------------------------------------------------------------------
+ ok 37 - only the new closing-regime row grandfathers the exact CLOSING attempt
+(1 row)
+
+                              ok                              
+--------------------------------------------------------------
+ ok 38 - historical CLOSED Path B captures no active boundary
+(1 row)
+
+                                ok                                
+------------------------------------------------------------------
+ ok 39 - historical CLOSED Path B grants no grandfathered attempt
+(1 row)
+
+                                       is                                       
+--------------------------------------------------------------------------------
+ ok 40 - historical CLOSED Path B preserves its old stock activation provenance
+(1 row)
+
+                                   is                                   
+------------------------------------------------------------------------
+ ok 41 - ACTIVE Path B preserves historical stock activation provenance
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                 lives_ok                                  
+---------------------------------------------------------------------------
+ ok 42 - Path B ACTIVE boundary begins a non-grandfathered current attempt
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+CREATE TABLE
+INSERT 0 1
+                                is                                
+------------------------------------------------------------------
+ ok 43 - Path B current attempt accepts real Worker cash evidence
+(1 row)
+
+RESET
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                                 is                                                 
+----------------------------------------------------------------------------------------------------
+ ok 44 - close derivation recognizes the valid current cash evidence and reports only stock missing
+(1 row)
+
+                                      throws_ok                                       
+--------------------------------------------------------------------------------------
+ ok 45 - valid cash evidence cannot be forged as missing in exception acknowledgement
+(1 row)
+
+RESET
+                            is                             
+-----------------------------------------------------------
+ ok 46 - stale fabricated missing set creates no close row
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                       lives_ok                       
+------------------------------------------------------
+ ok 47 - Owner begins the first blind closing attempt
+(1 row)
+
+RESET
+SET
+ act 
+-----
+ 
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+CREATE TABLE
+INSERT 0 1
+                                 is                                 
+--------------------------------------------------------------------
+ ok 48 - count with an explicit zero device attestation is accepted
+(1 row)
+
+RESET
+                                is                                
+------------------------------------------------------------------
+ ok 49 - all explicitly attested zero values persist individually
+(1 row)
+
+                                          is                                           
+---------------------------------------------------------------------------------------
+ ok 50 - compatibility summary is derived from the explicit terminal-state attestation
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                     is                                     
+----------------------------------------------------------------------------
+ ok 51 - same operation ID and complete payload replay the canonical result
+(1 row)
+
+                              is                              
+--------------------------------------------------------------
+ ok 52 - same operation ID with changed attestation conflicts
+(1 row)
+
+                               is                                
+-----------------------------------------------------------------
+ ok 53 - same operation ID with changed counted amount conflicts
+(1 row)
+
+                                    is                                     
+---------------------------------------------------------------------------
+ ok 54 - a distinct operation and count ID cannot recount the same attempt
+(1 row)
+
+                           is                            
+---------------------------------------------------------
+ ok 55 - server rejects an unknown attestation state key
+(1 row)
+
+                                      is                                       
+-------------------------------------------------------------------------------
+ ok 56 - missing local attestation is rejected and is never fabricated as zero
+(1 row)
+
+RESET
+                             ok                              
+-------------------------------------------------------------
+ ok 57 - strict attestation accepts explicit all-zero values
+(1 row)
+
+                   ok                    
+-----------------------------------------
+ ok 58 - unknown state keys are rejected
+(1 row)
+
+                    ok                    
+------------------------------------------
+ ok 59 - negative state count is rejected
+(1 row)
+
+                     ok                     
+--------------------------------------------
+ ok 60 - fractional state count is rejected
+(1 row)
+
+                    ok                     
+-------------------------------------------
+ ok 61 - excessive state count is rejected
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                    lives_ok                                    
+--------------------------------------------------------------------------------
+ ok 62 - Owner resume aborts the current attempt without rewriting its evidence
+(1 row)
+
+                  lives_ok                   
+---------------------------------------------
+ ok 63 - Owner opens a fresh closing attempt
+(1 row)
+
+RESET
+SET
+ act 
+-----
+ 
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+CREATE TABLE
+INSERT 0 1
+                             is                              
+-------------------------------------------------------------
+ ok 64 - nonblocking local terminal evidence can be attested
+(1 row)
+
+RESET
+                                       is                                        
+---------------------------------------------------------------------------------
+ ok 65 - terminal and recovery states persist separately without raw outbox data
+(1 row)
+
+                               is                                
+-----------------------------------------------------------------
+ ok 66 - Owner resume leaves the old count attestation immutable
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                      lives_ok                       
+-----------------------------------------------------
+ ok 67 - Owner can resume the second closing attempt
+(1 row)
+
+                                   lives_ok                                    
+-------------------------------------------------------------------------------
+ ok 68 - Owner creates a third attempt for independent server blocker coverage
+(1 row)
+
+RESET
+SET
+ act 
+-----
+ 
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+RESET
+ ?column? 
+----------
+ execute
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+                                             is                                              
+---------------------------------------------------------------------------------------------
+ ok 69 - server-known pending cash operation blocks even with an all-zero device attestation
+(1 row)
+
+RESET
+                       is                       
+------------------------------------------------
+ ok 70 - server blocker creates no count effect
+(1 row)
+
+ finish 
+--------
+ 1..70
+(1 row)
+
+ROLLBACK
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:100: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:100: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:100: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:100: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:100: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:100: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:100: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:100: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:100: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:100: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:100: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:100: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:100: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:100: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:100: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:100: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:100: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:100: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:100: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:100: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:100: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:100: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:100: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:100: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:100: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:100: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:100: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:100: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:100: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:101: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:101: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:101: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:101: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:101: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:101: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:101: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:101: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:101: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:101: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:101: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:101: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:101: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:101: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:101: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:101: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:101: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:101: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:101: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:101: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:101: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:101: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:101: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:101: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:101: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:101: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:101: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:101: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:101: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:102: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:102: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:102: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:102: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:102: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:102: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:102: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:102: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:102: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:102: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:102: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:102: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:102: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:102: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:102: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:102: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:102: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:102: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:102: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:102: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:102: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:102: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:102: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:102: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:102: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:102: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:102: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:102: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:102: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:103: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:103: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:103: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:103: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:103: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:103: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:103: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:103: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:103: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:103: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:103: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:103: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:103: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:103: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:103: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:103: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:103: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:103: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:103: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:103: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:103: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:103: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:103: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:103: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:103: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:103: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:103: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:103: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:103: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:104: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:104: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:104: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:104: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:104: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:104: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:104: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:104: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:104: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:104: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:104: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:104: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:104: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:104: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:104: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:104: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:104: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:104: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:104: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:104: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:104: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:104: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:104: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:104: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:104: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:104: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:104: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:104: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:104: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:105: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:105: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:105: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:105: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:105: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:105: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:105: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:105: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:105: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:105: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:105: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:105: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:105: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:105: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:105: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:105: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:105: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:105: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:105: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:105: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:105: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:105: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:105: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:105: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:105: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:105: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:105: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:105: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:105: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:106: NOTICE:  table "f16_root_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:106: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:106: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:106: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:106: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:106: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:106: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:106: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:106: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:106: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:106: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:106: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:106: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:106: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:106: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:106: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:106: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:106: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:106: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:106: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:106: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:106: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:106: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:106: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:106: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:106: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:106: NOTICE:  table "f16_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:106: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+psql:/tmp/supabase-tests/270_sprint_11_5_attestation.test.sql:106: NOTICE:  table "sprint13_inventory_check_ref" does not exist, skipping
+
+process_exit_code=0

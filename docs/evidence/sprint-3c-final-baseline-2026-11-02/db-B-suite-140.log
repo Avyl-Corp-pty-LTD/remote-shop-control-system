@@ -1,0 +1,1219 @@
+BEGIN
+  plan  
+--------
+ 1..185
+(1 row)
+
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+GRANT
+              has_table               
+--------------------------------------
+ ok 1 - device_actors relation exists
+(1 row)
+
+                                    is                                    
+--------------------------------------------------------------------------
+ ok 2 - device enrollment is unique per shop device, actor and membership
+(1 row)
+
+                      ok                       
+-----------------------------------------------
+ ok 3 - enrollment requires a same-shop device
+(1 row)
+
+                                 ok                                  
+---------------------------------------------------------------------
+ ok 4 - enrollment membership must belong to the same shop and actor
+(1 row)
+
+                       ok                        
+-------------------------------------------------
+ ok 5 - enrollment actor references an auth user
+(1 row)
+
+                 ok                  
+-------------------------------------
+ ok 6 - device_actors RLS is enabled
+(1 row)
+
+                                           ok                                           
+----------------------------------------------------------------------------------------
+ ok 7 - raw device_actors grants nothing to PUBLIC, anon, authenticated or service_role
+(1 row)
+
+                        ok                        
+--------------------------------------------------
+ ok 8 - device_actors has row and truncate guards
+(1 row)
+
+                                     ok                                     
+----------------------------------------------------------------------------
+ ok 9 - register_device_actor is SECURITY DEFINER with an empty search path
+(1 row)
+
+                                ok                                 
+-------------------------------------------------------------------
+ ok 10 - register_device_actor is executable by authenticated only
+(1 row)
+
+                                                      ok                                                       
+---------------------------------------------------------------------------------------------------------------
+ ok 11 - kernel, preservation and eligibility helpers are search-path pinned and unavailable to every API role
+(1 row)
+
+                                  ok                                  
+----------------------------------------------------------------------
+ ok 12 - internal Sprint 10.1 helpers add no SECURITY DEFINER surface
+(1 row)
+
+                              ok                              
+--------------------------------------------------------------
+ ok 13 - no separate public offline ingestion endpoint exists
+(1 row)
+
+                                is                                 
+-------------------------------------------------------------------
+ ok 14 - expense.record registers the offline-eligible v2 contract
+(1 row)
+
+                                      ok                                       
+-------------------------------------------------------------------------------
+ ok 15 - device sequence uniqueness excludes exactly revoked preservation rows
+(1 row)
+
+                                is                                
+------------------------------------------------------------------
+ ok 16 - credit.repayment.record remains a known server operation
+(1 row)
+
+                       is                        
+-------------------------------------------------
+ ok 17 - sale.create registry range is unchanged
+(1 row)
+
+                           is                           
+--------------------------------------------------------
+ ok 18 - revoked preservation is bounded per shop actor
+(1 row)
+
+                    ok                    
+------------------------------------------
+ ok 19 - cash sale v2 is offline-eligible
+(1 row)
+
+                             ok                             
+------------------------------------------------------------
+ ok 20 - terminal-approved card sale v2 is offline-eligible
+(1 row)
+
+                             ok                              
+-------------------------------------------------------------
+ ok 21 - card sale without terminal approval is not eligible
+(1 row)
+
+                           ok                           
+--------------------------------------------------------
+ ok 22 - credit-capable sale v3 is not offline-eligible
+(1 row)
+
+                            ok                             
+-----------------------------------------------------------
+ ok 23 - legacy untendered sale v1 is not offline-eligible
+(1 row)
+
+                        ok                        
+--------------------------------------------------
+ ok 24 - till-cash expense v2 is offline-eligible
+(1 row)
+
+                       ok                        
+-------------------------------------------------
+ ok 25 - non-till expense v2 is offline-eligible
+(1 row)
+
+                        ok                         
+---------------------------------------------------
+ ok 26 - online expense v1 is not offline-eligible
+(1 row)
+
+                            ok                            
+----------------------------------------------------------
+ ok 27 - purchase-payment expense is not offline-eligible
+(1 row)
+
+                           ok                            
+---------------------------------------------------------
+ ok 28 - purchase-linked expense is not offline-eligible
+(1 row)
+
+                           ok                            
+---------------------------------------------------------
+ ok 29 - unknown expense fields are not offline-eligible
+(1 row)
+
+                                 ok                                 
+--------------------------------------------------------------------
+ ok 30 - spaced ID-like expense description is not offline-eligible
+(1 row)
+
+                                    ok                                    
+--------------------------------------------------------------------------
+ ok 31 - every other known operation type and version is offline-disabled
+(1 row)
+
+                         ok                          
+-----------------------------------------------------
+ ok 32 - plain 13-digit ID-like sequence is detected
+(1 row)
+
+                     ok                      
+---------------------------------------------
+ ok 33 - spaced ID-like sequence is detected
+(1 row)
+
+                       ok                        
+-------------------------------------------------
+ ok 34 - hyphenated ID-like sequence is detected
+(1 row)
+
+                         ok                          
+-----------------------------------------------------
+ ok 35 - finely grouped ID-like sequence is detected
+(1 row)
+
+                              ok                              
+--------------------------------------------------------------
+ ok 36 - period, slash and underscore separators are detected
+(1 row)
+
+                             ok                             
+------------------------------------------------------------
+ ok 37 - no-break space and en dash separators are detected
+(1 row)
+
+                   ok                   
+----------------------------------------
+ ok 38 - invoice references are allowed
+(1 row)
+
+                    ok                     
+-------------------------------------------
+ ok 39 - amounts and ISO dates are allowed
+(1 row)
+
+                       ok                       
+------------------------------------------------
+ ok 40 - receipt numbers with dates are allowed
+(1 row)
+
+                     ok                      
+---------------------------------------------
+ ok 41 - ten-digit phone numbers are allowed
+(1 row)
+
+                           ok                           
+--------------------------------------------------------
+ ok 42 - date ranges with spaced separators are allowed
+(1 row)
+
+                     ok                     
+--------------------------------------------
+ ok 43 - twelve digits and null are allowed
+(1 row)
+
+INSERT 0 7
+INSERT 0 2
+INSERT 0 7
+SET
+ act 
+-----
+ 
+(1 row)
+
+                  lives_ok                   
+---------------------------------------------
+ ok 44 - owner creates a fixed-price product
+(1 row)
+
+              lives_ok              
+------------------------------------
+ ok 45 - owner opens shop A session
+(1 row)
+
+             lives_ok             
+----------------------------------
+ ok 46 - shop A session is active
+(1 row)
+
+RESET
+INSERT 0 1
+SET
+                        lives_ok                        
+--------------------------------------------------------
+ ok 47 - owner opens shop A paraffin stock before sales
+(1 row)
+
+CREATE FUNCTION
+ act 
+-----
+ 
+(1 row)
+
+                                   lives_ok                                    
+-------------------------------------------------------------------------------
+ ok 48 - owner creates an uninitialized physical product for offline ingestion
+(1 row)
+
+RESET
+INSERT 0 1
+                 set_config                  
+---------------------------------------------
+ 0,0,0,1,0,0,0,0,1,1,1,0,0,0,0,0,0,0,0,0,0,0
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                         is                                          
+-------------------------------------------------------------------------------------
+ ok 49 - offline physical sale for an uninitialized product is refused by the server
+(1 row)
+
+                                 is                                  
+---------------------------------------------------------------------
+ ok 50 - the refused offline sale is terminal rejected, not awaiting
+(1 row)
+
+RESET
+                                           is                                           
+----------------------------------------------------------------------------------------
+ ok 51 - refused offline sale has zero sale, tender, movement, cash and expense effects
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                            is                                            
+------------------------------------------------------------------------------------------
+ ok 52 - a client-supplied initialization claim is not an authority input and is rejected
+(1 row)
+
+RESET
+                             is                              
+-------------------------------------------------------------
+ ok 53 - the forged-claim offline sale also has zero effects
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                  is                                  
+----------------------------------------------------------------------
+ ok 54 - canonical zero opening initializes the uninitialized product
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+                                      is                                       
+-------------------------------------------------------------------------------
+ ok 55 - the same offline sale is accepted only after canonical initialization
+(1 row)
+
+RESET
+                                           is                                           
+----------------------------------------------------------------------------------------
+ ok 56 - initialized zero stock sold once is exact negative expected stock, not clamped
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+               lives_ok               
+--------------------------------------
+ ok 57 - shop B owner opens a session
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+                    is                     
+-------------------------------------------
+ ok 58 - live member enrolls a shop device
+(1 row)
+
+                    is                     
+-------------------------------------------
+ ok 59 - repeated enrollment is idempotent
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+                                 is                                 
+--------------------------------------------------------------------
+ ok 60 - a different active actor enrolls on the same shared device
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+                      lives_ok                      
+----------------------------------------------------
+ ok 61 - backdated-revocation fixture actor enrolls
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+                        throws_ok                         
+----------------------------------------------------------
+ ok 62 - never-member cannot enroll on an existing device
+(1 row)
+
+                              throws_ok                              
+---------------------------------------------------------------------
+ ok 63 - never-member receives the same denial for an unknown device
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+                     throws_ok                      
+----------------------------------------------------
+ ok 64 - member of shop B cannot enroll into shop A
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+                 throws_ok                  
+--------------------------------------------
+ ok 65 - nil device identities are rejected
+(1 row)
+
+                      throws_ok                      
+-----------------------------------------------------
+ ok 66 - authenticated cannot insert raw enrollments
+(1 row)
+
+                     throws_ok                     
+---------------------------------------------------
+ ok 67 - authenticated cannot read raw enrollments
+(1 row)
+
+RESET
+                          is                          
+------------------------------------------------------
+ ok 68 - shared device holds one enrollment per actor
+(1 row)
+
+                       is                        
+-------------------------------------------------
+ ok 69 - denied enrollment creates no device row
+(1 row)
+
+                             is                             
+------------------------------------------------------------
+ ok 70 - enrollment is bound to the caller's own membership
+(1 row)
+
+                                   throws_ok                                    
+--------------------------------------------------------------------------------
+ ok 71 - owner-level raw insert without the trusted enrollment token is refused
+(1 row)
+
+                    throws_ok                     
+--------------------------------------------------
+ ok 72 - enrollment cannot be backdated by update
+(1 row)
+
+              throws_ok               
+--------------------------------------
+ ok 73 - enrollment cannot be deleted
+(1 row)
+
+               throws_ok                
+----------------------------------------
+ ok 74 - enrollment cannot be truncated
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+                                                   set_config                                                   
+----------------------------------------------------------------------------------------------------------------
+ a0000000-0000-4000-8000-00000000000a:a3000000-0000-4000-8000-000000000002:a1000000-0000-4000-8000-000000000001
+(1 row)
+
+INSERT 0 1
+                          throws_ok                          
+-------------------------------------------------------------
+ ok 75 - another shop's membership cannot back an enrollment
+(1 row)
+
+INSERT 0 1
+                             ok                              
+-------------------------------------------------------------
+ ok 76 - a supplied first_seen_at is replaced by server time
+(1 row)
+
+ set_config 
+------------
+ 
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                       is                       
+------------------------------------------------
+ ok 77 - active member cash sale v2 is accepted
+(1 row)
+
+                                is                                 
+-------------------------------------------------------------------
+ ok 78 - active member expense v2 is accepted on an ACTIVE session
+(1 row)
+
+                             is                             
+------------------------------------------------------------
+ ok 79 - expense v2 rejects hyphenated ID-like descriptions
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+                              is                               
+---------------------------------------------------------------
+ ok 80 - second actor on the shared device records a card sale
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+                                             is                                              
+---------------------------------------------------------------------------------------------
+ ok 81 - eligible operation with a missing prerequisite is durably waiting before revocation
+(1 row)
+
+SELECT 1
+GRANT
+                                        is                                        
+----------------------------------------------------------------------------------
+ ok 82 - eligible sale with unknown product is durably rejected before revocation
+(1 row)
+
+RESET
+                                  ok                                  
+----------------------------------------------------------------------
+ ok 83 - begin_operation enrolls an active member on first device use
+(1 row)
+
+                      is                      
+----------------------------------------------
+ ok 84 - accepted v2 expense owns one expense
+(1 row)
+
+                         is                          
+-----------------------------------------------------
+ ok 85 - till-cash v2 expense owns one cash movement
+(1 row)
+
+                            is                             
+-----------------------------------------------------------
+ ok 86 - rejected ID-like expense persisted no description
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+            lives_ok            
+--------------------------------
+ ok 87 - session enters CLOSING
+(1 row)
+
+RESET
+SELECT 1
+GRANT
+SET
+ act 
+-----
+ 
+(1 row)
+
+                           is                           
+--------------------------------------------------------
+ ok 88 - late sale on a CLOSING session needs attention
+(1 row)
+
+                                    is                                    
+--------------------------------------------------------------------------
+ ok 89 - offline-eligible expense v2 on a CLOSING session needs attention
+(1 row)
+
+                          is                          
+------------------------------------------------------
+ ok 90 - late expense Needs Attention replays durably
+(1 row)
+
+RESET
+                      is                      
+----------------------------------------------
+ ok 91 - late sale is durable Needs Attention
+(1 row)
+
+                       is                        
+-------------------------------------------------
+ ok 92 - late expense is durable Needs Attention
+(1 row)
+
+                            is                             
+-----------------------------------------------------------
+ ok 93 - late sale and expense created zero domain effects
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                              is                              
+--------------------------------------------------------------
+ ok 94 - Owner online expense v1 keeps its CLOSING acceptance
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+            lives_ok            
+--------------------------------
+ ok 95 - session resumes ACTIVE
+(1 row)
+
+RESET
+UPDATE 3
+UPDATE 1
+SELECT 1
+GRANT
+SELECT 1
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                is                                
+------------------------------------------------------------------
+ ok 96 - revoked member cash sale is preserved as Needs Attention
+(1 row)
+
+                                          is                                           
+---------------------------------------------------------------------------------------
+ ok 97 - same revoked actor converts its existing waiting operation to Needs Attention
+(1 row)
+
+                                    is                                    
+--------------------------------------------------------------------------
+ ok 98 - exact retry after waiting conversion replays the terminal result
+(1 row)
+
+                                       is                                       
+--------------------------------------------------------------------------------
+ ok 99 - changed payload after waiting conversion remains an operation conflict
+(1 row)
+
+                               is                               
+----------------------------------------------------------------
+ ok 100 - revoked original actor can replay own accepted result
+(1 row)
+
+                            is                            
+----------------------------------------------------------
+ ok 101 - accepted replay keeps its canonical result code
+(1 row)
+
+                      is                      
+----------------------------------------------
+ ok 102 - accepted terminal retry is a replay
+(1 row)
+
+                                     is                                      
+-----------------------------------------------------------------------------
+ ok 103 - revoked original actor replays the original Needs Attention reason
+(1 row)
+
+                         is                          
+-----------------------------------------------------
+ ok 104 - Needs Attention terminal retry is a replay
+(1 row)
+
+                                  is                                   
+-----------------------------------------------------------------------
+ ok 105 - revoked original actor replays the original rejection reason
+(1 row)
+
+                      is                      
+----------------------------------------------
+ ok 106 - rejected terminal retry is a replay
+(1 row)
+
+                                   is                                    
+-------------------------------------------------------------------------
+ ok 107 - revoked original actor changed payload gets operation conflict
+(1 row)
+
+                            is                             
+-----------------------------------------------------------
+ ok 108 - revoked preservation leaves no execute authority
+(1 row)
+
+                          is                           
+-------------------------------------------------------
+ ok 109 - revoked preservation leaves no claim context
+(1 row)
+
+                           is                           
+--------------------------------------------------------
+ ok 110 - exact revoked retry replays the stored result
+(1 row)
+
+                           is                           
+--------------------------------------------------------
+ ok 111 - replayed revoked result stays Needs Attention
+(1 row)
+
+                              is                               
+---------------------------------------------------------------
+ ok 112 - changed semantic payload under the same ID conflicts
+(1 row)
+
+                            is                             
+-----------------------------------------------------------
+ ok 113 - revoked card sale with dependencies is preserved
+(1 row)
+
+                         is                         
+----------------------------------------------------
+ ok 114 - revoked till-cash expense v2 is preserved
+(1 row)
+
+                                   throws_ok                                    
+--------------------------------------------------------------------------------
+ ok 115 - authenticated cannot reach finish_operation for a preserved operation
+(1 row)
+
+RESET
+                                                                       is                                                                       
+------------------------------------------------------------------------------------------------------------------------------------------------
+ ok 116 - revoked preservation created zero sales, lines, payments, inventory, expense, cash, deposit, count, purchase, receipt or credit facts
+(1 row)
+
+                           is                           
+--------------------------------------------------------
+ ok 117 - prior accepted terminal row remains unchanged
+(1 row)
+
+                                   is                                    
+-------------------------------------------------------------------------
+ ok 118 - prior different Needs Attention terminal row remains unchanged
+(1 row)
+
+                           is                           
+--------------------------------------------------------
+ ok 119 - prior rejected terminal row remains unchanged
+(1 row)
+
+                                         is                                         
+------------------------------------------------------------------------------------
+ ok 120 - terminal replay does not rewrite canonical outcome metadata or timestamps
+(1 row)
+
+                                          is                                           
+---------------------------------------------------------------------------------------
+ ok 121 - the queued, waiting-converted and dependent revoked operations are preserved
+(1 row)
+
+                                                is                                                 
+---------------------------------------------------------------------------------------------------
+ ok 122 - preserved operation keeps original actor role, device, sequence, session and client time
+(1 row)
+
+                             is                              
+-------------------------------------------------------------
+ ok 123 - conflicting retry left the original payload intact
+(1 row)
+
+                      is                      
+----------------------------------------------
+ ok 124 - original semantic hash is unchanged
+(1 row)
+
+                              is                               
+---------------------------------------------------------------
+ ok 125 - changed retry is recorded once as a conflict attempt
+(1 row)
+
+                                  is                                  
+----------------------------------------------------------------------
+ ok 126 - structurally valid dependency edges are preserved for audit
+(1 row)
+
+                                        is                                         
+-----------------------------------------------------------------------------------
+ ok 127 - dependency target of a preserved operation is not re-executed or changed
+(1 row)
+
+                                          is                                          
+--------------------------------------------------------------------------------------
+ ok 128 - waiting conversion preserves canonical operation identity and semantic hash
+(1 row)
+
+                             is                             
+------------------------------------------------------------
+ ok 129 - waiting conversion preserves the original payload
+(1 row)
+
+                           is                           
+--------------------------------------------------------
+ ok 130 - waiting conversion preserves dependency edges
+(1 row)
+
+                               is                                
+-----------------------------------------------------------------
+ ok 131 - waiting operation is durably terminal after revocation
+(1 row)
+
+                             ok                             
+------------------------------------------------------------
+ ok 132 - waiting conversion records server processing time
+(1 row)
+
+SELECT 1
+GRANT
+                                set_config                                 
+---------------------------------------------------------------------------
+ a0000000-0000-4000-8000-00000000000a:a6000000-0000-4000-8000-000000000010
+(1 row)
+
+                                set_config                                 
+---------------------------------------------------------------------------
+ a0000000-0000-4000-8000-00000000000a:a6000000-0000-4000-8000-000000000010
+(1 row)
+
+                                     throws_ok                                      
+------------------------------------------------------------------------------------
+ ok 133 - preserved Needs Attention cannot become accepted even with forged context
+(1 row)
+
+                     throws_ok                     
+---------------------------------------------------
+ ok 134 - preserved actor attribution is immutable
+(1 row)
+
+                         throws_ok                          
+------------------------------------------------------------
+ ok 135 - a terminal preserved operation cannot be finished
+(1 row)
+
+                throws_ok                
+-----------------------------------------
+ ok 136 - preserved payload is immutable
+(1 row)
+
+                       throws_ok                       
+-------------------------------------------------------
+ ok 137 - preserved dependency edges cannot be removed
+(1 row)
+
+                  throws_ok                  
+---------------------------------------------
+ ok 138 - conflict history cannot be removed
+(1 row)
+
+ set_config 
+------------
+ 
+(1 row)
+
+ set_config 
+------------
+ 
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                      throws_ok                      
+-----------------------------------------------------
+ ok 139 - revoked online expense v1 is not preserved
+(1 row)
+
+                 throws_ok                 
+-------------------------------------------
+ ok 140 - revoked sale v3 is not preserved
+(1 row)
+
+                         throws_ok                          
+------------------------------------------------------------
+ ok 141 - revoked purchase-payment expense is not preserved
+(1 row)
+
+                           throws_ok                           
+---------------------------------------------------------------
+ ok 142 - revoked ID-like expense description is not preserved
+(1 row)
+
+                                       is                                        
+---------------------------------------------------------------------------------
+ ok 143 - revoked actor may replay their own previously accepted terminal result
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+                                            is                                             
+-------------------------------------------------------------------------------------------
+ ok 144 - different active actor receives only a stable operation-ID collision disposition
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+                                      throws_ok                                      
+-------------------------------------------------------------------------------------
+ ok 145 - another active actor receives generic denial for a real terminal operation
+(1 row)
+
+                          throws_ok                          
+-------------------------------------------------------------
+ ok 146 - revoked actor on a never-enrolled device is denied
+(1 row)
+
+                          throws_ok                          
+-------------------------------------------------------------
+ ok 147 - revoked caller cannot claim another actor identity
+(1 row)
+
+                        throws_ok                         
+----------------------------------------------------------
+ ok 148 - revoked actor cannot use another shop's session
+(1 row)
+
+                         throws_ok                          
+------------------------------------------------------------
+ ok 149 - revoked actor cannot reference an unknown session
+(1 row)
+
+                                        throws_ok                                         
+------------------------------------------------------------------------------------------
+ ok 150 - shop A enrollment cannot preserve into shop B where the actor was also a member
+(1 row)
+
+                             throws_ok                              
+--------------------------------------------------------------------
+ ok 151 - revoked actor cannot enroll a new device after revocation
+(1 row)
+
+                          throws_ok                           
+--------------------------------------------------------------
+ ok 152 - revoked actor cannot refresh an existing enrollment
+(1 row)
+
+                            throws_ok                             
+------------------------------------------------------------------
+ ok 153 - typed RPC binding still applies to preserved operations
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+                        throws_ok                         
+----------------------------------------------------------
+ ok 154 - revoked member without any enrollment is denied
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+                            throws_ok                             
+------------------------------------------------------------------
+ ok 155 - enrollment later than the recorded revocation is denied
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+                            throws_ok                             
+------------------------------------------------------------------
+ ok 156 - never-member probing an existing operation ID is denied
+(1 row)
+
+                                     throws_ok                                     
+-----------------------------------------------------------------------------------
+ ok 157 - never-member changed payload on an existing ID gets the identical denial
+(1 row)
+
+                                 throws_ok                                 
+---------------------------------------------------------------------------
+ ok 158 - never-member with a fresh operation ID gets the identical denial
+(1 row)
+
+                             throws_ok                             
+-------------------------------------------------------------------
+ ok 159 - never-member claiming a revoked actor identity is denied
+(1 row)
+
+                    throws_ok                     
+--------------------------------------------------
+ ok 160 - never-member eligible expense is denied
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+                          throws_ok                           
+--------------------------------------------------------------
+ ok 161 - active member of shop B is a never-member of shop A
+(1 row)
+
+RESET
+                                                   is                                                    
+---------------------------------------------------------------------------------------------------------
+ ok 162 - denied attempts created no operation, payload, dependency, conflict, device or enrollment rows
+(1 row)
+
+                          is                          
+------------------------------------------------------
+ ok 163 - denied attempts created zero domain effects
+(1 row)
+
+                            is                            
+----------------------------------------------------------
+ ok 164 - preserved result is unchanged by denied replays
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+                         is                         
+----------------------------------------------------
+ ok 165 - revoked claim at sequence 52 is preserved
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+                                    is                                    
+--------------------------------------------------------------------------
+ ok 166 - active operation can use sequence 52 after revoked preservation
+(1 row)
+
+                                   is                                   
+------------------------------------------------------------------------
+ ok 167 - active operation owns sequence 53 before revoked preservation
+(1 row)
+
+ act 
+-----
+ 
+(1 row)
+
+                                    is                                     
+---------------------------------------------------------------------------
+ ok 168 - revoked preservation at an occupied sequence has the same result
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                    is                                     
+---------------------------------------------------------------------------
+ ok 169 - an active operation depending on a preserved one needs attention
+(1 row)
+
+                     is                     
+--------------------------------------------
+ ok 170 - active member replay is unchanged
+(1 row)
+
+                                 is                                  
+---------------------------------------------------------------------
+ ok 171 - active member on the shared device still executes normally
+(1 row)
+
+RESET
+                        is                        
+--------------------------------------------------
+ ok 172 - dependency_failed sale has zero effects
+(1 row)
+
+                     is                     
+--------------------------------------------
+ ok 173 - active sale owns exactly one sale
+(1 row)
+
+SELECT 1
+SELECT 1
+GRANT
+SET
+ act 
+-----
+ 
+(1 row)
+
+                      lives_ok                       
+-----------------------------------------------------
+ ok 174 - revoked actor fills the preservation bound
+(1 row)
+
+RESET
+                         is                          
+-----------------------------------------------------
+ ok 175 - bulk preservation reaches exactly 999 rows
+(1 row)
+
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                     is                                     
+----------------------------------------------------------------------------
+ ok 176 - the 1000th new preservation is accepted from the 999-row boundary
+(1 row)
+
+                              is                              
+--------------------------------------------------------------
+ ok 177 - exact operation replay succeeds at the 1000-row cap
+(1 row)
+
+                                     is                                      
+-----------------------------------------------------------------------------
+ ok 178 - changed-payload conflict succeeds at the cap without another claim
+(1 row)
+
+                    throws_ok                     
+--------------------------------------------------
+ ok 179 - preservation beyond the bound is denied
+(1 row)
+
+RESET
+                               is                               
+----------------------------------------------------------------
+ ok 180 - exactly the bounded number of operations is preserved
+(1 row)
+
+                              is                              
+--------------------------------------------------------------
+ ok 181 - bulk preservation still created zero domain effects
+(1 row)
+
+CREATE TABLE
+INSERT 0 1
+GRANT
+SET
+ act 
+-----
+ 
+(1 row)
+
+                                is                                 
+-------------------------------------------------------------------
+ ok 182 - re-added membership receives its own enrollment evidence
+(1 row)
+
+                             is                              
+-------------------------------------------------------------
+ ok 183 - re-enrollment is idempotent for the new membership
+(1 row)
+
+RESET
+                                      is                                      
+------------------------------------------------------------------------------
+ ok 184 - old and re-added membership enrollment provenance are both retained
+(1 row)
+
+                            is                             
+-----------------------------------------------------------
+ ok 185 - new membership enrollment is stored exactly once
+(1 row)
+
+ finish 
+--------
+(0 rows)
+
+ROLLBACK
+
+process_exit_code=0

@@ -10,8 +10,10 @@ import {
   ownerSalesReportV1Schema,
   ownerCashReportV1Schema,
   ownerCashReportV2Schema,
+  ownerCashReportV3Schema,
   ownerCreditCustomersPageV1Schema,
   ownerExpenseRegisterV1Schema,
+  ownerExpenseRegisterV2Schema,
   ownerLastVerifiedCashV1Schema,
   ownerSessionHistoryV1Schema,
   ownerProcurementReportV1Schema,
@@ -239,6 +241,20 @@ export const ownerDashboardReads = {
       }),
       ownerCashReportV2Schema,
     ),
+  cashReportV3: (
+    client: Client,
+    shopId: string,
+    period: 'DAY' | 'WEEK' | 'MONTH',
+    anchorDate: string,
+  ) =>
+    parseRpc(
+      client.rpc('owner_report_cash_v3', {
+        p_shop_id: shopId,
+        p_period: period,
+        p_anchor_date: anchorDate,
+      }),
+      ownerCashReportV3Schema,
+    ),
   expenseRegisterV1: (
     client: Client,
     shopId: string,
@@ -262,6 +278,30 @@ export const ownerDashboardReads = {
         p_cursor: filters.cursor,
       }),
       ownerExpenseRegisterV1Schema,
+    ),
+  expenseRegisterV2: (
+    client: Client,
+    shopId: string,
+    filters: {
+      fromDate: string | null;
+      toDateExclusive: string | null;
+      category: string | null;
+      paymentSource: 'till_cash' | 'non_till' | null;
+      limit: number;
+      cursor: { recordedAt: string; expenseId: string } | null;
+    },
+  ) =>
+    parseRpc(
+      client.rpc('owner_expense_register_v2', {
+        p_shop_id: shopId,
+        p_from_date: filters.fromDate,
+        p_to_date_exclusive: filters.toDateExclusive,
+        p_category: filters.category,
+        p_payment_source: filters.paymentSource,
+        p_limit: filters.limit,
+        p_cursor: filters.cursor,
+      }),
+      ownerExpenseRegisterV2Schema,
     ),
   sessionHistoryV1: (
     client: Client,

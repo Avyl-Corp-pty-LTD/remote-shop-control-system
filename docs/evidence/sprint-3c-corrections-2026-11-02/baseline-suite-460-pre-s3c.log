@@ -1,0 +1,57 @@
+BEGIN
+ plan  
+-------
+ 1..37
+(1 row)
+
+                             has_table                              
+--------------------------------------------------------------------
+ ok 1 - credit access decisions are stored in a private audit table
+(1 row)
+
+                                     ok                                      
+-----------------------------------------------------------------------------
+ ok 2 - authenticated clients cannot read or write decision history directly
+(1 row)
+
+                                    ok                                     
+---------------------------------------------------------------------------
+ ok 3 - customer registration is available only through the Owner boundary
+(1 row)
+
+                                    ok                                     
+---------------------------------------------------------------------------
+ ok 4 - Owner customer and credit commands are exposed through narrow RPCs
+(1 row)
+
+                                  ok                                   
+-----------------------------------------------------------------------
+ ok 5 - Owner RPCs are SECURITY DEFINER with pinned empty search paths
+(1 row)
+
+                                          ok                                           
+---------------------------------------------------------------------------------------
+ ok 6 - the canonical credit limit helper enforces explicit access decisions for sales
+(1 row)
+
+                                      ok                                      
+------------------------------------------------------------------------------
+ ok 7 - credit changes serialize with sales and reject stale concurrent edits
+(1 row)
+
+INSERT 0 2
+INSERT 0 1
+INSERT 0 2
+              set_config              
+--------------------------------------
+ 81000000-0000-4000-8000-000000000101
+(1 row)
+
+ERROR:  pgsodium_crypto_aead_det_decrypt_by_id: invalid ciphertext
+CONTEXT:  SQL statement "select ds.decrypted_secret        from vault.decrypted_secrets ds where ds.name=secret_name limit 1"
+PL/pgSQL function private.customer_key(text) line 2 at SQL statement
+SQL function "identity_blind" statement 1
+PL/pgSQL function private.register_customer_core(uuid,uuid,text,text,text,text,boolean,uuid) line 12 at assignment
+PL/pgSQL function public.register_customer(uuid,uuid,text,text,text,text,boolean) line 13 at RETURN
+PL/pgSQL function public.owner_register_customer(uuid,uuid,text,text,text,text,boolean) line 8 at assignment
+psql_exit=3

@@ -1,0 +1,1108 @@
+BEGIN
+ no_plan 
+---------
+(0 rows)
+
+                     ok                      
+---------------------------------------------
+ ok 1 - cash movement net guard accepts zero
+(1 row)
+
+                              ok                              
+--------------------------------------------------------------
+ ok 2 - cash movement net guard accepts both bigint endpoints
+(1 row)
+
+                                       ok                                       
+--------------------------------------------------------------------------------
+ ok 3 - till-cash expense net underflow is detected using numeric intermediates
+(1 row)
+
+                                  ok                                   
+-----------------------------------------------------------------------
+ ok 4 - cash-sale net overflow is detected using numeric intermediates
+(1 row)
+
+                                    ok                                     
+---------------------------------------------------------------------------
+ ok 5 - bank-deposit net underflow is detected using numeric intermediates
+(1 row)
+
+                                       ok                                       
+--------------------------------------------------------------------------------
+ ok 6 - an already out-of-range ledger net is rejected before a writer proceeds
+(1 row)
+
+                                     is                                      
+-----------------------------------------------------------------------------
+ ok 7 - operation registry uses the widened, multi-segment lowercase grammar
+(1 row)
+
+                      is                      
+----------------------------------------------
+ ok 8 - sale.create retains v1/v2 and adds v3
+(1 row)
+
+                                      ok                                      
+------------------------------------------------------------------------------
+ ok 9 - cash migration does not fabricate historical tender or cash movements
+(1 row)
+
+                                       ok                                       
+--------------------------------------------------------------------------------
+ ok 10 - seven original and four approved Owner operating categories are seeded
+(1 row)
+
+                        ok                        
+--------------------------------------------------
+ ok 11 - all authoritative cash tables enable RLS
+(1 row)
+
+                                     ok                                     
+----------------------------------------------------------------------------
+ ok 12 - authenticated and service roles have no direct cash mutation grant
+(1 row)
+
+                           ok                            
+---------------------------------------------------------
+ ok 13 - authenticated cannot read raw bigint cash facts
+(1 row)
+
+                                      ok                                       
+-------------------------------------------------------------------------------
+ ok 14 - service role uses API-safe cash read views instead of raw fact tables
+(1 row)
+
+                                  ok                                  
+----------------------------------------------------------------------
+ ok 15 - every public operational view returns monetary cents as text
+(1 row)
+
+                                              ok                                               
+-----------------------------------------------------------------------------------------------
+ ok 16 - read helpers are narrowly scoped SECURITY DEFINER functions with an empty search path
+(1 row)
+
+                                  ok                                   
+-----------------------------------------------------------------------
+ ok 17 - deferred provenance and trusted movement guards are installed
+(1 row)
+
+                        ok                        
+--------------------------------------------------
+ ok 18 - cash position view uses invoker security
+(1 row)
+
+                           ok                           
+--------------------------------------------------------
+ ok 19 - cash reconciliation view uses invoker security
+(1 row)
+
+                                 ok                                 
+--------------------------------------------------------------------
+ ok 20 - all registered canonical names satisfy the widened grammar
+(1 row)
+
+                                      ok                                       
+-------------------------------------------------------------------------------
+ ok 21 - all existing canonical and Sprint 8 operation names remain registered
+(1 row)
+
+                                 lives_ok                                  
+---------------------------------------------------------------------------
+ ok 22 - registry preserves existing multi-segment syntax with underscores
+(1 row)
+
+                                          is                                          
+--------------------------------------------------------------------------------------
+ ok 23 - trusted operation envelope parser accepts the approved underscored namespace
+(1 row)
+
+                                  throws_ok                                   
+------------------------------------------------------------------------------
+ ok 24 - trusted operation envelope parser rejects malformed name punctuation
+(1 row)
+
+                throws_ok                
+-----------------------------------------
+ ok 25 - reject uppercase operation name
+(1 row)
+
+                throws_ok                
+-----------------------------------------
+ ok 26 - reject hyphen in operation name
+(1 row)
+
+             throws_ok             
+-----------------------------------
+ ok 27 - reject leading underscore
+(1 row)
+
+          throws_ok           
+------------------------------
+ ok 28 - reject leading digit
+(1 row)
+
+               throws_ok                
+----------------------------------------
+ ok 29 - reject empty operation segment
+(1 row)
+
+             throws_ok             
+-----------------------------------
+ ok 30 - reject trailing separator
+(1 row)
+
+         throws_ok         
+---------------------------
+ ok 31 - reject whitespace
+(1 row)
+
+                throws_ok                
+-----------------------------------------
+ ok 32 - reject uncontrolled punctuation
+(1 row)
+
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+ set_config 
+------------
+ trusted
+(1 row)
+
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+                                set_config                                 
+---------------------------------------------------------------------------
+ 72000000-0000-4000-8000-000000000010:75000000-0000-4000-8000-000000000010
+(1 row)
+
+                                set_config                                 
+---------------------------------------------------------------------------
+ 72000000-0000-4000-8000-000000000010:75000000-0000-4000-8000-000000000010
+(1 row)
+
+                                set_config                                 
+---------------------------------------------------------------------------
+ 72000000-0000-4000-8000-000000000010:75000000-0000-4000-8000-000000000010
+(1 row)
+
+INSERT 0 1
+INSERT 0 1
+UPDATE 1
+              set_config              
+--------------------------------------
+ 71000000-0000-4000-8000-000000000010
+(1 row)
+
+ set_config 
+------------
+ trusted
+(1 row)
+
+INSERT 0 1
+ set_config 
+------------
+ untrusted
+(1 row)
+
+                                set_config                                 
+---------------------------------------------------------------------------
+ 72000000-0000-4000-8000-000000000010:77000000-0000-4000-8000-000000000010
+(1 row)
+
+INSERT 0 1
+              set_config              
+--------------------------------------
+ 71000000-0000-4000-8000-000000000011
+(1 row)
+
+ set_config 
+------------
+ trusted
+(1 row)
+
+INSERT 0 1
+ set_config 
+------------
+ untrusted
+(1 row)
+
+              set_config              
+--------------------------------------
+ 71000000-0000-4000-8000-000000000010
+(1 row)
+
+                                set_config                                 
+---------------------------------------------------------------------------
+ 72000000-0000-4000-8000-000000000011:77000000-0000-4000-8000-000000000011
+(1 row)
+
+INSERT 0 1
+CREATE FUNCTION
+CREATE FUNCTION
+                                               lives_ok                                               
+------------------------------------------------------------------------------------------------------
+ ok 33 - shop B cash sale, till expense, and bank deposit sources are valid committed golden fixtures
+(1 row)
+
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+                                         lives_ok                                          
+-------------------------------------------------------------------------------------------
+ ok 34 - golden accepted cash sale, payment, and positive movement satisfy deferred guards
+(1 row)
+
+                                     lives_ok                                      
+-----------------------------------------------------------------------------------
+ ok 35 - golden accepted card payment with zero movement satisfies deferred guards
+(1 row)
+
+                                    lives_ok                                    
+--------------------------------------------------------------------------------
+ ok 36 - golden till-cash expense and negative movement satisfy deferred guards
+(1 row)
+
+                                   lives_ok                                   
+------------------------------------------------------------------------------
+ ok 37 - golden non-till expense with zero movement satisfies deferred guards
+(1 row)
+
+                                 lives_ok                                  
+---------------------------------------------------------------------------
+ ok 38 - golden bank deposit and negative movement satisfy deferred guards
+(1 row)
+
+                               throws_ok                                
+------------------------------------------------------------------------
+ ok 39 - shop A movement cannot bind to an existing shop B cash payment
+(1 row)
+
+                                  throws_ok                                  
+-----------------------------------------------------------------------------
+ ok 40 - shop A movement cannot bind to an existing shop B till-cash expense
+(1 row)
+
+                               throws_ok                                
+------------------------------------------------------------------------
+ ok 41 - shop A movement cannot bind to an existing shop B bank deposit
+(1 row)
+
+                                    throws_ok                                     
+----------------------------------------------------------------------------------
+ ok 42 - accepted cash payment without movement is rejected by deferred assertion
+(1 row)
+
+                                       throws_ok                                       
+---------------------------------------------------------------------------------------
+ ok 43 - accepted till-cash expense without movement is rejected by deferred assertion
+(1 row)
+
+                                  throws_ok                                  
+-----------------------------------------------------------------------------
+ ok 44 - accepted deposit without movement is rejected by deferred assertion
+(1 row)
+
+                                throws_ok                                
+-------------------------------------------------------------------------
+ ok 45 - duplicate cash_sale movement is rejected by source unique index
+(1 row)
+
+                                 throws_ok                                  
+----------------------------------------------------------------------------
+ ok 46 - duplicate cash_expense movement is rejected by source unique index
+(1 row)
+
+                                 throws_ok                                  
+----------------------------------------------------------------------------
+ ok 47 - duplicate bank_deposit movement is rejected by source unique index
+(1 row)
+
+                                          throws_ok                                           
+----------------------------------------------------------------------------------------------
+ ok 48 - wrong cash-sale movement amount against existing payment is rejected by composite FK
+(1 row)
+
+                                            throws_ok                                            
+-------------------------------------------------------------------------------------------------
+ ok 49 - wrong cash-expense movement amount against existing expense is rejected by composite FK
+(1 row)
+
+                                            throws_ok                                            
+-------------------------------------------------------------------------------------------------
+ ok 50 - wrong bank-deposit movement amount against existing deposit is rejected by composite FK
+(1 row)
+
+                                   throws_ok                                    
+--------------------------------------------------------------------------------
+ ok 51 - cash-sale source cannot be crossed onto a different accepted operation
+(1 row)
+
+                                     throws_ok                                     
+-----------------------------------------------------------------------------------
+ ok 52 - cash-expense source cannot be crossed onto a different accepted operation
+(1 row)
+
+                                     throws_ok                                     
+-----------------------------------------------------------------------------------
+ ok 53 - bank-deposit source cannot be crossed onto a different accepted operation
+(1 row)
+
+                                              throws_ok                                               
+------------------------------------------------------------------------------------------------------
+ ok 54 - cash-sale movement with wrong actor is rejected by provenance guard against existing payment
+(1 row)
+
+                                                throws_ok                                                
+---------------------------------------------------------------------------------------------------------
+ ok 55 - cash-expense movement with wrong actor is rejected by provenance guard against existing expense
+(1 row)
+
+                                                throws_ok                                                
+---------------------------------------------------------------------------------------------------------
+ ok 56 - bank-deposit movement with wrong actor is rejected by provenance guard against existing deposit
+(1 row)
+
+                                     throws_ok                                      
+------------------------------------------------------------------------------------
+ ok 57 - cash-sale movement with wrong session is rejected against existing payment
+(1 row)
+
+                                       throws_ok                                       
+---------------------------------------------------------------------------------------
+ ok 58 - cash-expense movement with wrong session is rejected against existing expense
+(1 row)
+
+                                       throws_ok                                       
+---------------------------------------------------------------------------------------
+ ok 59 - bank-deposit movement with wrong session is rejected against existing deposit
+(1 row)
+
+                                throws_ok                                
+-------------------------------------------------------------------------
+ ok 60 - cash-sale source from shop A cannot be bound to movement shop B
+(1 row)
+
+                                 throws_ok                                  
+----------------------------------------------------------------------------
+ ok 61 - cash-expense source from shop A cannot be bound to movement shop B
+(1 row)
+
+                                 throws_ok                                  
+----------------------------------------------------------------------------
+ ok 62 - bank-deposit source from shop A cannot be bound to movement shop B
+(1 row)
+
+                                     throws_ok                                     
+-----------------------------------------------------------------------------------
+ ok 63 - cash sale/payment and movement cannot belong to needs_attention operation
+(1 row)
+
+                                  throws_ok                                   
+------------------------------------------------------------------------------
+ ok 64 - cash expense and movement cannot belong to needs_attention operation
+(1 row)
+
+                                  throws_ok                                   
+------------------------------------------------------------------------------
+ ok 65 - bank deposit and movement cannot belong to needs_attention operation
+(1 row)
+
+                                          throws_ok                                          
+---------------------------------------------------------------------------------------------
+ ok 66 - cash movement cannot claim a needs_attention operation for an accepted sale payment
+(1 row)
+
+                                          throws_ok                                          
+---------------------------------------------------------------------------------------------
+ ok 67 - cash movement cannot claim a needs_attention operation for an accepted cash expense
+(1 row)
+
+                                          throws_ok                                          
+---------------------------------------------------------------------------------------------
+ ok 68 - cash movement cannot claim a needs_attention operation for an accepted bank deposit
+(1 row)
+
+                                throws_ok                                
+-------------------------------------------------------------------------
+ ok 69 - card sale payment cannot be bound to cash movement composite FK
+(1 row)
+
+                               throws_ok                                
+------------------------------------------------------------------------
+ ok 70 - non_till expense cannot be bound to cash movement composite FK
+(1 row)
+
+                                set_config                                 
+---------------------------------------------------------------------------
+ 72000000-0000-4000-8000-000000000010:75000000-0000-4000-8000-000000000010
+(1 row)
+
+                                set_config                                 
+---------------------------------------------------------------------------
+ 72000000-0000-4000-8000-000000000010:75000000-0000-4000-8000-000000000010
+(1 row)
+
+                                set_config                                 
+---------------------------------------------------------------------------
+ 72000000-0000-4000-8000-000000000010:75000000-0000-4000-8000-000000000010
+(1 row)
+
+                                    throws_ok                                    
+---------------------------------------------------------------------------------
+ ok 71 - cash_sale with wrong movement type is rejected by movement/source CHECK
+(1 row)
+
+                                    throws_ok                                    
+---------------------------------------------------------------------------------
+ ok 72 - cash_sale with wrong source column is rejected by movement/source CHECK
+(1 row)
+
+                       throws_ok                        
+--------------------------------------------------------
+ ok 73 - cash_sale with zero source columns is rejected
+(1 row)
+
+                         throws_ok                          
+------------------------------------------------------------
+ ok 74 - cash_sale with multiple source columns is rejected
+(1 row)
+
+                     throws_ok                      
+----------------------------------------------------
+ ok 75 - cash_sale with wrong direction is rejected
+(1 row)
+
+                                       throws_ok                                        
+----------------------------------------------------------------------------------------
+ ok 76 - invalid movement type/source shape is first rejected by direction/source CHECK
+(1 row)
+
+                            throws_ok                             
+------------------------------------------------------------------
+ ok 77 - cash_expense source with wrong movement type is rejected
+(1 row)
+
+                       throws_ok                       
+-------------------------------------------------------
+ ok 78 - cash_expense with wrong direction is rejected
+(1 row)
+
+                         throws_ok                         
+-----------------------------------------------------------
+ ok 79 - cash_expense with wrong source column is rejected
+(1 row)
+
+                         throws_ok                         
+-----------------------------------------------------------
+ ok 80 - cash_expense with zero source columns is rejected
+(1 row)
+
+                           throws_ok                           
+---------------------------------------------------------------
+ ok 81 - cash_expense with multiple source columns is rejected
+(1 row)
+
+                         throws_ok                         
+-----------------------------------------------------------
+ ok 82 - cash_expense with bank_deposit source is rejected
+(1 row)
+
+                            throws_ok                             
+------------------------------------------------------------------
+ ok 83 - bank_deposit source with wrong movement type is rejected
+(1 row)
+
+                       throws_ok                       
+-------------------------------------------------------
+ ok 84 - bank_deposit with wrong direction is rejected
+(1 row)
+
+                         throws_ok                         
+-----------------------------------------------------------
+ ok 85 - bank_deposit with wrong source column is rejected
+(1 row)
+
+                         throws_ok                         
+-----------------------------------------------------------
+ ok 86 - bank_deposit with zero source columns is rejected
+(1 row)
+
+                           throws_ok                           
+---------------------------------------------------------------
+ ok 87 - bank_deposit with multiple source columns is rejected
+(1 row)
+
+                             throws_ok                              
+--------------------------------------------------------------------
+ ok 88 - orphan cash_sale source is rejected by composite source FK
+(1 row)
+
+                               throws_ok                               
+-----------------------------------------------------------------------
+ ok 89 - orphan cash_expense source is rejected by composite source FK
+(1 row)
+
+                               throws_ok                               
+-----------------------------------------------------------------------
+ ok 90 - orphan bank_deposit source is rejected by composite source FK
+(1 row)
+
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+                             lives_ok                              
+-------------------------------------------------------------------
+ ok 91 - non-accepted sale.create without facts is durable history
+(1 row)
+
+                           lives_ok                            
+---------------------------------------------------------------
+ ok 92 - rejected sale.create without facts is durable history
+(1 row)
+
+                               lives_ok                               
+----------------------------------------------------------------------
+ ok 93 - non-accepted expense.record without facts is durable history
+(1 row)
+
+                             lives_ok                             
+------------------------------------------------------------------
+ ok 94 - rejected expense.record without facts is durable history
+(1 row)
+
+                                 lives_ok                                  
+---------------------------------------------------------------------------
+ ok 95 - non-accepted bank_deposit.record without facts is durable history
+(1 row)
+
+                               lives_ok                                
+-----------------------------------------------------------------------
+ ok 96 - rejected bank_deposit.record without facts is durable history
+(1 row)
+
+                             lives_ok                             
+------------------------------------------------------------------
+ ok 97 - non-accepted cash.count without facts is durable history
+(1 row)
+
+                           lives_ok                           
+--------------------------------------------------------------
+ ok 98 - rejected cash.count without facts is durable history
+(1 row)
+
+                               throws_ok                                
+------------------------------------------------------------------------
+ ok 99 - needs_attention sale/payment fact without movement is rejected
+(1 row)
+
+                              throws_ok                               
+----------------------------------------------------------------------
+ ok 100 - needs_attention sale/payment plus cash movement is rejected
+(1 row)
+
+                           throws_ok                           
+---------------------------------------------------------------
+ ok 101 - rejected sale/payment plus cash movement is rejected
+(1 row)
+
+                             throws_ok                              
+--------------------------------------------------------------------
+ ok 102 - needs_attention expense fact without movement is rejected
+(1 row)
+
+                            throws_ok                            
+-----------------------------------------------------------------
+ ok 103 - needs_attention expense plus cash movement is rejected
+(1 row)
+
+                        throws_ok                         
+----------------------------------------------------------
+ ok 104 - rejected expense plus cash movement is rejected
+(1 row)
+
+                             throws_ok                              
+--------------------------------------------------------------------
+ ok 105 - needs_attention deposit fact without movement is rejected
+(1 row)
+
+                            throws_ok                            
+-----------------------------------------------------------------
+ ok 106 - needs_attention deposit plus cash movement is rejected
+(1 row)
+
+                        throws_ok                         
+----------------------------------------------------------
+ ok 107 - rejected deposit plus cash movement is rejected
+(1 row)
+
+                                set_config                                 
+---------------------------------------------------------------------------
+ 72000000-0000-4000-8000-000000000010:78000000-0000-4000-8000-000000000010
+(1 row)
+
+                                   lives_ok                                   
+------------------------------------------------------------------------------
+ ok 108 - valid Owner opening-float fact fixture exists for immutability test
+(1 row)
+
+ set_config 
+------------
+ untrusted
+(1 row)
+
+                          lives_ok                           
+-------------------------------------------------------------
+ ok 109 - fixture session enters first valid closing attempt
+(1 row)
+
+                                 throws_ok                                 
+---------------------------------------------------------------------------
+ ok 110 - needs_attention cash.count fact is rejected without any movement
+(1 row)
+
+                           lives_ok                           
+--------------------------------------------------------------
+ ok 111 - fixture session enters second valid closing attempt
+(1 row)
+
+                             throws_ok                              
+--------------------------------------------------------------------
+ ok 112 - rejected cash.count fact is rejected without any movement
+(1 row)
+
+                          lives_ok                           
+-------------------------------------------------------------
+ ok 113 - fixture session enters third valid closing attempt
+(1 row)
+
+                               lives_ok                                
+-----------------------------------------------------------------------
+ ok 114 - accepted count fact exists for trusted immutability attempts
+(1 row)
+
+                                                ok                                                
+--------------------------------------------------------------------------------------------------
+ ok 115 - immutability matrix runs as owner of every table with RLS bypass and TRUNCATE privilege
+(1 row)
+
+                        is                        
+--------------------------------------------------
+ ok 116 - immutability target sale_payment exists
+(1 row)
+
+                        is                         
+---------------------------------------------------
+ ok 117 - immutability target cash_movement exists
+(1 row)
+
+                     is                      
+---------------------------------------------
+ ok 118 - immutability target expense exists
+(1 row)
+
+                        is                        
+--------------------------------------------------
+ ok 119 - immutability target bank_deposit exists
+(1 row)
+
+                       is                       
+------------------------------------------------
+ ok 120 - immutability target cash_count exists
+(1 row)
+
+                        is                         
+---------------------------------------------------
+ ok 121 - immutability target opening float exists
+(1 row)
+
+                       is                        
+-------------------------------------------------
+ ok 122 - immutability target cash policy exists
+(1 row)
+
+                           throws_ok                            
+----------------------------------------------------------------
+ ok 123 - sale_payments UPDATE is rejected by immutable trigger
+(1 row)
+
+                           throws_ok                            
+----------------------------------------------------------------
+ ok 124 - sale_payments DELETE is rejected by immutable trigger
+(1 row)
+
+                                    throws_ok                                     
+----------------------------------------------------------------------------------
+ ok 125 - sale_payments TRUNCATE is rejected by source/movement FK before trigger
+(1 row)
+
+                            throws_ok                            
+-----------------------------------------------------------------
+ ok 126 - cash_movements UPDATE is rejected by immutable trigger
+(1 row)
+
+                            throws_ok                            
+-----------------------------------------------------------------
+ ok 127 - cash_movements DELETE is rejected by immutable trigger
+(1 row)
+
+                             throws_ok                             
+-------------------------------------------------------------------
+ ok 128 - cash_movements TRUNCATE is rejected by immutable trigger
+(1 row)
+
+                         throws_ok                         
+-----------------------------------------------------------
+ ok 129 - expenses UPDATE is rejected by immutable trigger
+(1 row)
+
+                         throws_ok                         
+-----------------------------------------------------------
+ ok 130 - expenses DELETE is rejected by immutable trigger
+(1 row)
+
+                                  throws_ok                                  
+-----------------------------------------------------------------------------
+ ok 131 - expenses TRUNCATE is rejected by source/movement FK before trigger
+(1 row)
+
+                           throws_ok                            
+----------------------------------------------------------------
+ ok 132 - bank_deposits UPDATE is rejected by immutable trigger
+(1 row)
+
+                           throws_ok                            
+----------------------------------------------------------------
+ ok 133 - bank_deposits DELETE is rejected by immutable trigger
+(1 row)
+
+                                    throws_ok                                     
+----------------------------------------------------------------------------------
+ ok 134 - bank_deposits TRUNCATE is rejected by source/movement FK before trigger
+(1 row)
+
+                          throws_ok                           
+--------------------------------------------------------------
+ ok 135 - cash_counts UPDATE is rejected by immutable trigger
+(1 row)
+
+                          throws_ok                           
+--------------------------------------------------------------
+ ok 136 - cash_counts DELETE is rejected by immutable trigger
+(1 row)
+
+                                     throws_ok                                     
+-----------------------------------------------------------------------------------
+ ok 137 - cash_counts TRUNCATE is rejected by its immutable close-result reference
+(1 row)
+
+                              throws_ok                               
+----------------------------------------------------------------------
+ ok 138 - cash_opening_floats UPDATE is rejected by immutable trigger
+(1 row)
+
+                              throws_ok                               
+----------------------------------------------------------------------
+ ok 139 - cash_opening_floats DELETE is rejected by immutable trigger
+(1 row)
+
+                               throws_ok                                
+------------------------------------------------------------------------
+ ok 140 - cash_opening_floats TRUNCATE is rejected by immutable trigger
+(1 row)
+
+                           throws_ok                            
+----------------------------------------------------------------
+ ok 141 - cash_policies UPDATE is rejected by immutable trigger
+(1 row)
+
+                           throws_ok                            
+----------------------------------------------------------------
+ ok 142 - cash_policies DELETE is rejected by immutable trigger
+(1 row)
+
+                                    throws_ok                                    
+---------------------------------------------------------------------------------
+ ok 143 - cash_policies TRUNCATE is rejected by deposit policy FK before trigger
+(1 row)
+
+                                                        lives_ok                                                        
+------------------------------------------------------------------------------------------------------------------------
+ ok 144 - accepted historical sale.create v1 with valid payload and sale line survives all deferred Sprint 8 assertions
+(1 row)
+
+                          is                          
+------------------------------------------------------
+ ok 145 - historical accepted v1 sale remains present
+(1 row)
+
+                          is                           
+-------------------------------------------------------
+ ok 146 - historical v1 sale has no backfilled payment
+(1 row)
+
+                              is                               
+---------------------------------------------------------------
+ ok 147 - historical v1 sale has no sale-derived cash movement
+(1 row)
+
+INSERT 0 1
+              set_config              
+--------------------------------------
+ 71000000-0000-4000-8000-000000000010
+(1 row)
+
+                                     is                                      
+-----------------------------------------------------------------------------
+ ok 148 - sale_tender_view reports no recorded tender for historical v1 sale
+(1 row)
+
+                                       is                                        
+---------------------------------------------------------------------------------
+ ok 149 - sale_tender_view identifies historical v1 as untendered legacy history
+(1 row)
+
+                                               is                                               
+------------------------------------------------------------------------------------------------
+ ok 150 - historical tender view exposes zero recorded allocations rather than inferring tender
+(1 row)
+
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+              set_config              
+--------------------------------------
+ 71000000-0000-4000-8000-000000000120
+(1 row)
+
+ set_config 
+------------
+ trusted
+(1 row)
+
+INSERT 0 1
+INSERT 0 1
+                                set_config                                 
+---------------------------------------------------------------------------
+ 72000000-0000-4000-8000-000000000120:78000000-0000-4000-8000-000000000120
+(1 row)
+
+INSERT 0 1
+ set_config 
+------------
+ untrusted
+(1 row)
+
+UPDATE 1
+INSERT 0 1
+UPDATE 1
+INSERT 0 1
+UPDATE 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+ set_config 
+------------
+ trusted
+(1 row)
+
+INSERT 0 1
+ set_config 
+------------
+ untrusted
+(1 row)
+
+                                  is                                  
+----------------------------------------------------------------------
+ ok 151 - Session A begins from the known carried opening-float basis
+(1 row)
+
+                                set_config                                 
+---------------------------------------------------------------------------
+ 72000000-0000-4000-8000-000000000120:75000000-0000-4000-8000-000000000120
+(1 row)
+
+                                set_config                                 
+---------------------------------------------------------------------------
+ 72000000-0000-4000-8000-000000000120:75000000-0000-4000-8000-000000000120
+(1 row)
+
+INSERT 0 1
+INSERT 0 1
+UPDATE 1
+                                set_config                                 
+---------------------------------------------------------------------------
+ 72000000-0000-4000-8000-000000000120:75000000-0000-4000-8000-000000000120
+(1 row)
+
+                                set_config                                 
+---------------------------------------------------------------------------
+ 72000000-0000-4000-8000-000000000120:75000000-0000-4000-8000-000000000120
+(1 row)
+
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+                                set_config                                 
+---------------------------------------------------------------------------
+ 72000000-0000-4000-8000-000000000120:75000000-0000-4000-8000-000000000121
+(1 row)
+
+                                set_config                                 
+---------------------------------------------------------------------------
+ 72000000-0000-4000-8000-000000000120:75000000-0000-4000-8000-000000000121
+(1 row)
+
+INSERT 0 1
+INSERT 0 1
+UPDATE 1
+                                set_config                                 
+---------------------------------------------------------------------------
+ 72000000-0000-4000-8000-000000000120:75000000-0000-4000-8000-000000000121
+(1 row)
+
+INSERT 0 1
+INSERT 0 1
+                                                   lives_ok                                                   
+--------------------------------------------------------------------------------------------------------------
+ ok 152 - carried-basis sale and expense sources with opposite movement signs satisfy all deferred assertions
+(1 row)
+
+ set_config 
+------------
+ trusted
+(1 row)
+
+UPDATE 1
+INSERT 0 1
+UPDATE 1
+INSERT 0 1
+UPDATE 1
+INSERT 0 1
+ set_config 
+------------
+ untrusted
+(1 row)
+
+ set_config 
+------------
+ trusted
+(1 row)
+
+INSERT 0 1
+INSERT 0 1
+ set_config 
+------------
+ untrusted
+(1 row)
+
+                                   is                                   
+------------------------------------------------------------------------
+ ok 153 - prior cash movement session has no fabricated effective count
+(1 row)
+
+                              is                              
+--------------------------------------------------------------
+ ok 154 - prior cash reconciliation remains visibly uncounted
+(1 row)
+
+                              is                               
+---------------------------------------------------------------
+ ok 155 - next session carries 50,000 + 20,000 - 5,000 exactly
+(1 row)
+
+                                        is                                         
+-----------------------------------------------------------------------------------
+ ok 156 - next session expected cash equals carried basis with no substituted zero
+(1 row)
+
+ set_config 
+------------
+ trusted
+(1 row)
+
+UPDATE 1
+INSERT 0 1
+UPDATE 1
+INSERT 0 1
+UPDATE 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+UPDATE 1
+INSERT 0 1
+UPDATE 1
+INSERT 0 1
+UPDATE 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+UPDATE 1
+INSERT 0 1
+UPDATE 1
+INSERT 0 1
+UPDATE 1
+INSERT 0 1
+ set_config 
+------------
+ untrusted
+(1 row)
+
+                                  is                                   
+-----------------------------------------------------------------------
+ ok 157 - pre-float S0 has no basis after a later float is initialized
+(1 row)
+
+                   is                   
+----------------------------------------
+ ok 158 - pre-float S0 remains no_basis
+(1 row)
+
+                                    is                                     
+---------------------------------------------------------------------------
+ ok 159 - pre-float S1 remains no_basis despite S0 and later opening float
+(1 row)
+
+                            is                             
+-----------------------------------------------------------
+ ok 160 - S2 float session retains its opening-float basis
+(1 row)
+
+                                            is                                             
+-------------------------------------------------------------------------------------------
+ ok 161 - future carried_uncounted basis still works after pre-float sessions are excluded
+(1 row)
+
+                               ok                               
+----------------------------------------------------------------
+ ok 162 - decimal-cent parser is not an application RPC surface
+(1 row)
+
+                           ok                           
+--------------------------------------------------------
+ ok 163 - decimal-cent parser is not executable by anon
+(1 row)
+
+                               ok                               
+----------------------------------------------------------------
+ ok 164 - decimal-cent parser is not executable by service_role
+(1 row)
+
+ finish 
+--------
+ 1..164
+(1 row)
+
+ROLLBACK
+
+process_exit_code=0

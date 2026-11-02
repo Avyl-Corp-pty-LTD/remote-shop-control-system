@@ -1,0 +1,396 @@
+BEGIN
+ no_plan 
+---------
+(0 rows)
+
+                                  is                                  
+----------------------------------------------------------------------
+ ok 1 - off-session expense has a registered canonical operation type
+(1 row)
+
+                             ok                             
+------------------------------------------------------------
+ ok 2 - off-session Owner expenses are not offline eligible
+(1 row)
+
+                                   ok                                   
+------------------------------------------------------------------------
+ ok 3 - C1-C7 operation graph and writer membership shape remain pinned
+(1 row)
+
+                                lives_ok                                
+------------------------------------------------------------------------
+ ok 4 - C1-C7 capability assertions pass after the guarded static repin
+(1 row)
+
+                    lives_ok                     
+-------------------------------------------------
+ ok 5 - CK19 capability assertions remain intact
+(1 row)
+
+                       ok                        
+-------------------------------------------------
+ ok 6 - off-session writer is authenticated-only
+(1 row)
+
+                     ok                      
+---------------------------------------------
+ ok 7 - expense source table remains private
+(1 row)
+
+                         ok                          
+-----------------------------------------------------
+ ok 8 - trusted accounting business date is not null
+(1 row)
+
+                              ok                               
+---------------------------------------------------------------
+ ok 9 - expense business-date provenance remains trigger-owned
+(1 row)
+
+                                                       ok                                                        
+-----------------------------------------------------------------------------------------------------------------
+ ok 10 - session-null constraint is restricted to the new expense type and the established reservation lifecycle
+(1 row)
+
+INSERT 0 3
+INSERT 0 2
+INSERT 0 3
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+                              is                              
+--------------------------------------------------------------
+ ok 11 - new off-session operation parses a JSON null session
+(1 row)
+
+                                throws_ok                                
+-------------------------------------------------------------------------
+ ok 12 - off-session Owner operation requires explicit JSON null session
+(1 row)
+
+                                   is                                    
+-------------------------------------------------------------------------
+ ok 13 - sale.create V3 retains its required session-bound envelope path
+(1 row)
+
+                           throws_ok                           
+---------------------------------------------------------------
+ ok 14 - sale.create V3 rejects a JSON null session at parsing
+(1 row)
+
+                          throws_ok                           
+--------------------------------------------------------------
+ ok 15 - sale.create V3 rejects an omitted session at parsing
+(1 row)
+
+                                throws_ok                                
+-------------------------------------------------------------------------
+ ok 16 - session UUID with formerly rejected version bits stays rejected
+(1 row)
+
+                                throws_ok                                
+-------------------------------------------------------------------------
+ ok 17 - session UUID with formerly rejected variant bits stays rejected
+(1 row)
+
+                         throws_ok                          
+------------------------------------------------------------
+ ok 18 - session-bound expense cannot omit its session UUID
+(1 row)
+
+SET
+              set_config              
+--------------------------------------
+ 99000000-0000-4000-8000-000000000001
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"99000000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                 throws_ok                 
+-------------------------------------------
+ ok 19 - off-session till cash is rejected
+(1 row)
+
+                               throws_ok                               
+-----------------------------------------------------------------------
+ ok 20 - off-session expense cannot carry a purchase payment reference
+(1 row)
+
+                     throws_ok                      
+----------------------------------------------------
+ ok 21 - other operation types remain session-bound
+(1 row)
+
+SELECT 1
+GRANT
+                               is                               
+----------------------------------------------------------------
+ ok 22 - active same-shop Owner records without an open session
+(1 row)
+
+                      is                       
+-----------------------------------------------
+ ok 23 - accepted result has a null session id
+(1 row)
+
+                          is                           
+-------------------------------------------------------
+ ok 24 - accepted result labels off-session provenance
+(1 row)
+
+                                       is                                       
+--------------------------------------------------------------------------------
+ ok 25 - stored business date is the Johannesburg date of server recording time
+(1 row)
+
+SELECT 1
+GRANT
+                             is                             
+------------------------------------------------------------
+ ok 26 - second independent off-session expense is accepted
+(1 row)
+
+                              is                              
+--------------------------------------------------------------
+ ok 27 - exact replay returns the original accepted operation
+(1 row)
+
+                                is                                 
+-------------------------------------------------------------------
+ ok 28 - exact replay preserves the accepted semantic payload hash
+(1 row)
+
+                             is                             
+------------------------------------------------------------
+ ok 29 - changed payload with reused operation ID conflicts
+(1 row)
+
+RESET
+                                         is                                         
+------------------------------------------------------------------------------------
+ ok 30 - one exact-cent expense is linked to the accepted owner operation and actor
+(1 row)
+
+                           is                           
+--------------------------------------------------------
+ ok 31 - accepted operation creates exactly one expense
+(1 row)
+
+                            is                             
+-----------------------------------------------------------
+ ok 32 - off-session expense creates no till cash movement
+(1 row)
+
+                          is                           
+-------------------------------------------------------
+ ok 33 - off-session expense creates no stock movement
+(1 row)
+
+                            is                            
+----------------------------------------------------------
+ ok 34 - off-session expense creates no credit obligation
+(1 row)
+
+                                    is                                    
+--------------------------------------------------------------------------
+ ok 35 - off-session expense creates no credit or sale payment adjustment
+(1 row)
+
+                           is                            
+---------------------------------------------------------
+ ok 36 - off-session expense creates no credit repayment
+(1 row)
+
+                                 is                                  
+---------------------------------------------------------------------
+ ok 37 - off-session expense creates no credit repayment allocations
+(1 row)
+
+                                is                                
+------------------------------------------------------------------
+ ok 38 - second off-session expense also creates no till movement
+(1 row)
+
+                                        lives_ok                                         
+-----------------------------------------------------------------------------------------
+ ok 39 - canonical operation conservation accepts only the approved null-session expense
+(1 row)
+
+                                lives_ok                                
+------------------------------------------------------------------------
+ ok 40 - cash conservation confirms one expense and zero cash movements
+(1 row)
+
+                    throws_ok                    
+-------------------------------------------------
+ ok 41 - accepted expense facts remain immutable
+(1 row)
+
+                         throws_ok                         
+-----------------------------------------------------------
+ ok 42 - server-assigned accounting date remains immutable
+(1 row)
+
+SET
+              set_config              
+--------------------------------------
+ 99000000-0000-4000-8000-000000000001
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"99000000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                               is                               
+----------------------------------------------------------------
+ ok 43 - legacy V1 register keeps its accepted contract version
+(1 row)
+
+                                  is                                   
+-----------------------------------------------------------------------
+ ok 44 - legacy V1 continues to expose only session-bound expense rows
+(1 row)
+
+                                             ok                                              
+---------------------------------------------------------------------------------------------
+ ok 45 - version 2 Owner expense register keyset paging continues with more off-session rows
+(1 row)
+
+                                               is                                               
+------------------------------------------------------------------------------------------------
+ ok 46 - version 2 Owner expense register includes off-session row without a fabricated session
+(1 row)
+
+                                        is                                        
+----------------------------------------------------------------------------------
+ ok 47 - version 2 Owner expense register exposes explicit off-session provenance
+(1 row)
+
+                                        is                                        
+----------------------------------------------------------------------------------
+ ok 48 - next V2 register page follows the stable recordedAt and expenseId cursor
+(1 row)
+
+                                           is                                           
+----------------------------------------------------------------------------------------
+ ok 49 - period report distinguishes session absence from absence of financial activity
+(1 row)
+
+                                    is                                     
+---------------------------------------------------------------------------
+ ok 50 - period report includes off-session Opex by stored accounting date
+(1 row)
+
+                            is                             
+-----------------------------------------------------------
+ ok 51 - period report keeps the actual session list empty
+(1 row)
+
+RESET
+SET
+              set_config              
+--------------------------------------
+ 99000000-0000-4000-8000-000000000002
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"99000000-0000-4000-8000-000000000002","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                      throws_ok                      
+-----------------------------------------------------
+ ok 52 - Worker cannot submit an off-session expense
+(1 row)
+
+RESET
+SET
+              set_config              
+--------------------------------------
+ 99000000-0000-4000-8000-000000000003
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"99000000-0000-4000-8000-000000000003","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                        throws_ok                        
+---------------------------------------------------------
+ ok 53 - cross-shop Owner cannot submit for another shop
+(1 row)
+
+                                               is                                               
+------------------------------------------------------------------------------------------------
+ ok 54 - period with no sessions and no expenses is distinct from the no-session expense period
+(1 row)
+
+RESET
+SET
+             throws_ok              
+------------------------------------
+ ok 55 - anonymous caller is denied
+(1 row)
+
+RESET
+UPDATE 1
+SET
+              set_config              
+--------------------------------------
+ 99000000-0000-4000-8000-000000000001
+(1 row)
+
+                                         set_config                                          
+---------------------------------------------------------------------------------------------
+ {"sub":"99000000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}
+(1 row)
+
+                              throws_ok                              
+---------------------------------------------------------------------
+ ok 56 - revoked Owner cannot replay an accepted off-session expense
+(1 row)
+
+                           throws_ok                            
+----------------------------------------------------------------
+ ok 57 - canonical writer also denies replay by a revoked Owner
+(1 row)
+
+RESET
+SET
+           throws_ok            
+--------------------------------
+ ok 58 - service role is denied
+(1 row)
+
+RESET
+                                             is                                              
+---------------------------------------------------------------------------------------------
+ ok 59 - UTC timestamp before Johannesburg local midnight stays on the prior accounting date
+(1 row)
+
+                                     is                                     
+----------------------------------------------------------------------------
+ ok 60 - UTC rollover at Johannesburg midnight advances the accounting date
+(1 row)
+
+                                         is                                         
+------------------------------------------------------------------------------------
+ ok 61 - server UTC recording date remains distinct from Johannesburg business date
+(1 row)
+
+ finish 
+--------
+ 1..61
+(1 row)
+
+ROLLBACK
+
+process_exit_code=0

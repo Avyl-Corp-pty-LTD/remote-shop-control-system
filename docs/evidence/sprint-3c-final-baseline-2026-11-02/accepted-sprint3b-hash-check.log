@@ -1,0 +1,4 @@
+supabase/migrations/20261106050000_phase_2_sprint_3b_cash_quality_precedence.sql: OK
+supabase/migrations/20261106060000_phase_2_sprint_3b_owner_operating_expenses.sql: OK
+supabase/migrations/20261106070000_phase_2_sprint_3b_owner_expense_payload_categories.sql: OK
+supabase/migrations/20261106080000_phase_2_sprint_3b_c1c7_expense_validator_repin.sql: OK

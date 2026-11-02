@@ -1,0 +1,9 @@
+pg_restore: connecting to database for restore
+pg_restore: creating SCHEMA "_realtime"
+pg_restore: creating SCHEMA "auth"
+pg_restore: while PROCESSING TOC:
+pg_restore: from TOC entry 29; 2615 16457 SCHEMA auth supabase_admin
+pg_restore: error: could not execute query: ERROR:  must be able to SET ROLE "supabase_admin"
+Command was: ALTER SCHEMA auth OWNER TO supabase_admin;
+
+pg_restore_exit=1

@@ -1,0 +1,263 @@
+pg_restore: error: could not execute query: ERROR:  role "supabase_realtime_admin" does not exist
+Command was: ALTER TYPE realtime.action OWNER TO supabase_realtime_admin;
+
+pg_restore: error: could not execute query: ERROR:  role "supabase_realtime_admin" does not exist
+Command was: ALTER TYPE realtime.equality_op OWNER TO supabase_realtime_admin;
+
+pg_restore: error: could not execute query: ERROR:  role "supabase_realtime_admin" does not exist
+Command was: ALTER TYPE realtime.user_defined_filter OWNER TO supabase_realtime_admin;
+
+pg_restore: error: could not execute query: ERROR:  role "supabase_realtime_admin" does not exist
+Command was: ALTER TYPE realtime.wal_column OWNER TO supabase_realtime_admin;
+
+pg_restore: error: could not execute query: ERROR:  role "supabase_realtime_admin" does not exist
+Command was: ALTER TYPE realtime.wal_rls OWNER TO supabase_realtime_admin;
+
+pg_restore: error: could not execute query: ERROR:  role "rcss_resolution_writer" does not exist
+Command was: ALTER FUNCTION public.recovery_claim_submit(p_envelope jsonb) OWNER TO rcss_resolution_writer;
+
+pg_restore: error: could not execute query: ERROR:  role "rcss_resolution_writer" does not exist
+Command was: ALTER FUNCTION public.resolution_acknowledge(p_envelope jsonb) OWNER TO rcss_resolution_writer;
+
+pg_restore: error: could not execute query: ERROR:  role "rcss_resolution_writer" does not exist
+Command was: ALTER FUNCTION public.resolution_verify(p_envelope jsonb) OWNER TO rcss_resolution_writer;
+
+pg_restore: error: could not execute query: ERROR:  role "rcss_resolution_writer" does not exist
+Command was: ALTER FUNCTION public.resolution_withdraw(p_envelope jsonb) OWNER TO rcss_resolution_writer;
+
+pg_restore: error: could not execute query: ERROR:  role "rcss_resolution_writer" does not exist
+Command was: ALTER FUNCTION rcss_resolution.resolution_append(p_record jsonb, p_rows jsonb, p_links uuid[]) OWNER TO rcss_resolution_writer;
+
+pg_restore: error: could not execute query: ERROR:  role "supabase_realtime_admin" does not exist
+Command was: ALTER FUNCTION realtime.apply_rls(wal jsonb, max_record_bytes integer) OWNER TO supabase_realtime_admin;
+
+pg_restore: error: could not execute query: ERROR:  role "supabase_realtime_admin" does not exist
+Command was: ALTER FUNCTION realtime.broadcast_changes(topic_name text, event_name text, operation text, table_name text, table_schema text, new record, old record, level text) OWNER TO supabase_realtime_admin;
+
+pg_restore: error: could not execute query: ERROR:  role "supabase_realtime_admin" does not exist
+Command was: ALTER FUNCTION realtime.build_prepared_statement_sql(prepared_statement_name text, entity regclass, columns realtime.wal_column[]) OWNER TO supabase_realtime_admin;
+
+pg_restore: error: could not execute query: ERROR:  role "supabase_realtime_admin" does not exist
+Command was: ALTER FUNCTION realtime."cast"(val text, type_ regtype) OWNER TO supabase_realtime_admin;
+
+pg_restore: error: could not execute query: ERROR:  role "supabase_realtime_admin" does not exist
+Command was: ALTER FUNCTION realtime.check_equality_op(op realtime.equality_op, type_ regtype, val_1 text, val_2 text) OWNER TO supabase_realtime_admin;
+
+pg_restore: error: could not execute query: ERROR:  role "supabase_realtime_admin" does not exist
+Command was: ALTER FUNCTION realtime.check_equality_op(op realtime.equality_op, type_ regtype, val_1 text, val_2 text, negate boolean) OWNER TO supabase_realtime_admin;
+
+pg_restore: error: could not execute query: ERROR:  role "supabase_realtime_admin" does not exist
+Command was: ALTER FUNCTION realtime.is_visible_through_filters(columns realtime.wal_column[], filters realtime.user_defined_filter[]) OWNER TO supabase_realtime_admin;
+
+pg_restore: error: could not execute query: ERROR:  role "supabase_realtime_admin" does not exist
+Command was: ALTER FUNCTION realtime.list_changes(publication name, slot_name name, max_changes integer, max_record_bytes integer) OWNER TO supabase_realtime_admin;
+
+pg_restore: error: could not execute query: ERROR:  role "supabase_realtime_admin" does not exist
+Command was: ALTER FUNCTION realtime.quote_wal2json(entity regclass) OWNER TO supabase_realtime_admin;
+
+pg_restore: error: could not execute query: ERROR:  role "supabase_realtime_admin" does not exist
+Command was: ALTER FUNCTION realtime.send(payload jsonb, event text, topic text, private boolean) OWNER TO supabase_realtime_admin;
+
+pg_restore: error: could not execute query: ERROR:  role "supabase_realtime_admin" does not exist
+Command was: ALTER FUNCTION realtime.send_binary(payload bytea, event text, topic text, private boolean) OWNER TO supabase_realtime_admin;
+
+pg_restore: error: could not execute query: ERROR:  role "supabase_realtime_admin" does not exist
+Command was: ALTER FUNCTION realtime.subscription_check_filters() OWNER TO supabase_realtime_admin;
+
+pg_restore: error: could not execute query: ERROR:  role "supabase_realtime_admin" does not exist
+Command was: ALTER FUNCTION realtime.to_regrole(role_name text) OWNER TO supabase_realtime_admin;
+
+pg_restore: error: could not execute query: ERROR:  role "supabase_realtime_admin" does not exist
+Command was: ALTER FUNCTION realtime.topic() OWNER TO supabase_realtime_admin;
+
+pg_restore: error: could not execute query: ERROR:  role "supabase_realtime_admin" does not exist
+Command was: ALTER FUNCTION realtime.wal2json_escape_identifier(name text) OWNER TO supabase_realtime_admin;
+
+pg_restore: error: could not execute query: ERROR:  role "supabase_functions_admin" does not exist
+Command was: ALTER FUNCTION supabase_functions.http_request() OWNER TO supabase_functions_admin;
+
+pg_restore: error: could not execute query: ERROR:  role "supabase_realtime_admin" does not exist
+Command was: ALTER TABLE realtime.messages OWNER TO supabase_realtime_admin;
+
+pg_restore: error: could not execute query: ERROR:  role "supabase_realtime_admin" does not exist
+Command was: ALTER TABLE realtime.messages_2026_10_28 OWNER TO supabase_realtime_admin;
+
+pg_restore: error: could not execute query: ERROR:  role "supabase_realtime_admin" does not exist
+Command was: ALTER TABLE realtime.messages_2026_10_29 OWNER TO supabase_realtime_admin;
+
+pg_restore: error: could not execute query: ERROR:  role "supabase_realtime_admin" does not exist
+Command was: ALTER TABLE realtime.messages_2026_10_30 OWNER TO supabase_realtime_admin;
+
+pg_restore: error: could not execute query: ERROR:  role "supabase_realtime_admin" does not exist
+Command was: ALTER TABLE realtime.messages_2026_10_31 OWNER TO supabase_realtime_admin;
+
+pg_restore: error: could not execute query: ERROR:  role "supabase_realtime_admin" does not exist
+Command was: ALTER TABLE realtime.messages_2026_11_01 OWNER TO supabase_realtime_admin;
+
+pg_restore: error: could not execute query: ERROR:  role "supabase_realtime_admin" does not exist
+Command was: ALTER TABLE realtime.messages_2026_11_02 OWNER TO supabase_realtime_admin;
+
+pg_restore: error: could not execute query: ERROR:  role "supabase_realtime_admin" does not exist
+Command was: ALTER TABLE realtime.subscription OWNER TO supabase_realtime_admin;
+
+pg_restore: error: could not execute query: ERROR:  role "supabase_functions_admin" does not exist
+Command was: ALTER TABLE supabase_functions.hooks OWNER TO supabase_functions_admin;
+
+pg_restore: error: could not execute query: ERROR:  role "supabase_functions_admin" does not exist
+Command was: ALTER SEQUENCE supabase_functions.hooks_id_seq OWNER TO supabase_functions_admin;
+
+pg_restore: error: could not execute query: ERROR:  role "supabase_functions_admin" does not exist
+Command was: ALTER TABLE supabase_functions.migrations OWNER TO supabase_functions_admin;
+
+pg_restore: error: could not execute query: ERROR:  role "rcss_resolution_writer" does not exist
+Command was: CREATE POLICY local_recovery_claim_payloads_writer_insert ON rcss_resolution.local_recovery_claim_payloads FOR INSERT TO rcss_resolution_writer WITH CHECK (true);
+
+
+pg_restore: error: could not execute query: ERROR:  role "rcss_resolution_writer" does not exist
+Command was: CREATE POLICY local_recovery_claims_writer_insert ON rcss_resolution.local_recovery_claims FOR INSERT TO rcss_resolution_writer WITH CHECK (true);
+
+
+pg_restore: error: could not execute query: ERROR:  role "rcss_resolution_writer" does not exist
+Command was: CREATE POLICY resolution_dispositions_writer_insert ON rcss_resolution.resolution_dispositions FOR INSERT TO rcss_resolution_writer WITH CHECK (true);
+
+
+pg_restore: error: could not execute query: ERROR:  role "rcss_resolution_writer" does not exist
+Command was: CREATE POLICY resolution_links_writer_insert ON rcss_resolution.resolution_links FOR INSERT TO rcss_resolution_writer WITH CHECK (true);
+
+
+pg_restore: error: could not execute query: ERROR:  role "rcss_resolution_writer" does not exist
+Command was: CREATE POLICY resolution_records_writer_insert ON rcss_resolution.resolution_records FOR INSERT TO rcss_resolution_writer WITH CHECK (true);
+
+
+pg_restore: error: could not execute query: ERROR:  role "supabase_functions_admin" does not exist
+Command was: GRANT USAGE ON SCHEMA net TO supabase_functions_admin;
+GRANT USAGE ON SCHEMA net TO postgres;
+GRANT USAGE ON SCHEMA net TO anon;
+GRANT USAGE ON SCHEMA net TO authenticated;
+GRANT USAGE ON SCHEMA net TO service_role;
+
+
+pg_restore: error: could not execute query: ERROR:  role "rcss_resolution_writer" does not exist
+Command was: GRANT USAGE ON SCHEMA rcss_resolution TO rcss_resolution_writer;
+
+
+pg_restore: error: could not execute query: ERROR:  role "supabase_realtime_admin" does not exist
+Command was: GRANT USAGE ON SCHEMA realtime TO postgres WITH GRANT OPTION;
+GRANT USAGE ON SCHEMA realtime TO anon;
+GRANT USAGE ON SCHEMA realtime TO service_role;
+GRANT ALL ON SCHEMA realtime TO supabase_realtime_admin WITH GRANT OPTION;
+GRANT USAGE ON SCHEMA realtime TO authenticated;
+
+
+pg_restore: error: could not execute query: ERROR:  role "supabase_functions_admin" does not exist
+Command was: GRANT USAGE ON SCHEMA supabase_functions TO postgres;
+GRANT USAGE ON SCHEMA supabase_functions TO anon;
+GRANT USAGE ON SCHEMA supabase_functions TO authenticated;
+GRANT USAGE ON SCHEMA supabase_functions TO service_role;
+GRANT ALL ON SCHEMA supabase_functions TO supabase_functions_admin;
+
+
+pg_restore: error: could not execute query: ERROR:  role "supabase_functions_admin" does not exist
+Command was: REVOKE ALL ON FUNCTION net.http_get(url text, params jsonb, headers jsonb, timeout_milliseconds integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION net.http_get(url text, params jsonb, headers jsonb, timeout_milliseconds integer) TO supabase_functions_admin;
+GRANT ALL ON FUNCTION net.http_get(url text, params jsonb, headers jsonb, timeout_milliseconds integer) TO postgres;
+GRANT ALL ON FUNCTION net.http_get(url text, params jsonb, headers jsonb, timeout_milliseconds integer) TO anon;
+GRANT ALL ON FUNCTION net.http_get(url text, params jsonb, headers jsonb, timeout_milliseconds integer) TO authenticated;
+GRANT ALL ON FUNCTION net.http_get(url text, params jsonb, headers jsonb, timeout_milliseconds integer) TO service_role;
+
+
+pg_restore: error: could not execute query: ERROR:  role "supabase_functions_admin" does not exist
+Command was: REVOKE ALL ON FUNCTION net.http_post(url text, body jsonb, params jsonb, headers jsonb, timeout_milliseconds integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION net.http_post(url text, body jsonb, params jsonb, headers jsonb, timeout_milliseconds integer) TO supabase_functions_admin;
+GRANT ALL ON FUNCTION net.http_post(url text, body jsonb, params jsonb, headers jsonb, timeout_milliseconds integer) TO postgres;
+GRANT ALL ON FUNCTION net.http_post(url text, body jsonb, params jsonb, headers jsonb, timeout_milliseconds integer) TO anon;
+GRANT ALL ON FUNCTION net.http_post(url text, body jsonb, params jsonb, headers jsonb, timeout_milliseconds integer) TO authenticated;
+GRANT ALL ON FUNCTION net.http_post(url text, body jsonb, params jsonb, headers jsonb, timeout_milliseconds integer) TO service_role;
+
+
+pg_restore: error: could not execute query: ERROR:  role "rcss_resolution_writer" does not exist
+Command was: REVOKE ALL ON FUNCTION rcss_resolution.assert_resolution_record(p_shop uuid, p_record uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION rcss_resolution.assert_resolution_record(p_shop uuid, p_record uuid) TO rcss_resolution_writer;
+
+
+pg_restore: error: could not execute query: ERROR:  role "rcss_resolution_writer" does not exist
+Command was: REVOKE ALL ON FUNCTION rcss_resolution.recovery_claim_lock_context(p_shop uuid, p_session uuid, p_memberships uuid[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION rcss_resolution.recovery_claim_lock_context(p_shop uuid, p_session uuid, p_memberships uuid[]) TO rcss_resolution_writer;
+
+
+pg_restore: error: could not execute query: ERROR:  role "rcss_resolution_writer" does not exist
+Command was: REVOKE ALL ON FUNCTION rcss_resolution.recovery_claim_snapshot(p_shop uuid, p_device uuid, p_envelope jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION rcss_resolution.recovery_claim_snapshot(p_shop uuid, p_device uuid, p_envelope jsonb) TO rcss_resolution_writer;
+
+
+pg_restore: error: could not execute query: ERROR:  role "rcss_resolution_writer" does not exist
+Command was: REVOKE ALL ON FUNCTION rcss_resolution.resolution_begin(p_envelope jsonb, p_type text) FROM PUBLIC;
+GRANT ALL ON FUNCTION rcss_resolution.resolution_begin(p_envelope jsonb, p_type text) TO rcss_resolution_writer;
+
+
+pg_restore: error: could not execute query: ERROR:  role "rcss_resolution_writer" does not exist
+Command was: REVOKE ALL ON FUNCTION rcss_resolution.resolution_boundary_intact() FROM PUBLIC;
+GRANT ALL ON FUNCTION rcss_resolution.resolution_boundary_intact() TO rcss_resolution_writer;
+
+
+pg_restore: error: could not execute query: ERROR:  role "rcss_resolution_writer" does not exist
+Command was: REVOKE ALL ON FUNCTION rcss_resolution.resolution_exposure_v1(p_shop uuid, p_type text, p_version integer, p_payload jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION rcss_resolution.resolution_exposure_v1(p_shop uuid, p_type text, p_version integer, p_payload jsonb) TO rcss_resolution_writer;
+
+
+pg_restore: error: could not execute query: ERROR:  role "rcss_resolution_writer" does not exist
+Command was: REVOKE ALL ON FUNCTION rcss_resolution.resolution_finish(p_shop uuid, p_operation uuid, p_state text, p_code text, p_metadata jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION rcss_resolution.resolution_finish(p_shop uuid, p_operation uuid, p_state text, p_code text, p_metadata jsonb) TO rcss_resolution_writer;
+
+
+pg_restore: error: could not execute query: ERROR:  role "rcss_resolution_writer" does not exist
+Command was: REVOKE ALL ON FUNCTION rcss_resolution.resolution_goods_count_disposition(p_shop uuid, p_operation uuid, p_product uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION rcss_resolution.resolution_goods_count_disposition(p_shop uuid, p_operation uuid, p_product uuid) TO rcss_resolution_writer;
+
+
+pg_restore: error: could not execute query: ERROR:  role "rcss_resolution_writer" does not exist
+Command was: REVOKE ALL ON FUNCTION rcss_resolution.resolution_guard_context(p_table text, p_shop uuid, p_row uuid, p_xid xid8) FROM PUBLIC;
+GRANT ALL ON FUNCTION rcss_resolution.resolution_guard_context(p_table text, p_shop uuid, p_row uuid, p_xid xid8) TO rcss_resolution_writer;
+
+
+pg_restore: error: could not execute query: ERROR:  role "rcss_resolution_writer" does not exist
+Command was: REVOKE ALL ON FUNCTION rcss_resolution.resolution_lock_context(p_shop uuid, p_session uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION rcss_resolution.resolution_lock_context(p_shop uuid, p_session uuid) TO rcss_resolution_writer;
+
+
+pg_restore: error: could not execute query: ERROR:  role "rcss_resolution_writer" does not exist
+Command was: REVOKE ALL ON FUNCTION rcss_resolution.resolution_residue_present(p_shop uuid, p_operation uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION rcss_resolution.resolution_residue_present(p_shop uuid, p_operation uuid) TO rcss_resolution_writer;
+
+
+pg_restore: error: could not execute query: ERROR:  role "rcss_resolution_writer" does not exist
+Command was: REVOKE ALL ON FUNCTION rcss_resolution.resolution_snapshot(p_shop uuid, p_kind text, p_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION rcss_resolution.resolution_snapshot(p_shop uuid, p_kind text, p_id uuid) TO rcss_resolution_writer;
+
+
+pg_restore: error: could not execute query: ERROR:  role "rcss_resolution_writer" does not exist
+Command was: REVOKE ALL ON FUNCTION rcss_resolution.resolution_subject_eligible(p_shop uuid, p_kind text, p_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION rcss_resolution.resolution_subject_eligible(p_shop uuid, p_kind text, p_id uuid) TO rcss_resolution_writer;
+
+
+pg_restore: error: could not execute query: ERROR:  role "rcss_resolution_writer" does not exist
+Command was: GRANT INSERT ON TABLE rcss_resolution.local_recovery_claim_payloads TO rcss_resolution_writer;
+
+
+pg_restore: error: could not execute query: ERROR:  role "rcss_resolution_writer" does not exist
+Command was: GRANT INSERT ON TABLE rcss_resolution.local_recovery_claims TO rcss_resolution_writer;
+
+
+pg_restore: error: could not execute query: ERROR:  role "rcss_resolution_writer" does not exist
+Command was: GRANT INSERT ON TABLE rcss_resolution.resolution_dispositions TO rcss_resolution_writer;
+
+
+pg_restore: error: could not execute query: ERROR:  role "rcss_resolution_writer" does not exist
+Command was: GRANT INSERT ON TABLE rcss_resolution.resolution_links TO rcss_resolution_writer;
+
+
+pg_restore: error: could not execute query: ERROR:  role "rcss_resolution_writer" does not exist
+Command was: GRANT INSERT ON TABLE rcss_resolution.resolution_records TO rcss_resolution_writer;
+
+
+pg_restore: warning: errors ignored on restore: 66
