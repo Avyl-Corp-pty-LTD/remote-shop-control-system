@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   creditCustomerPage: undefined as unknown,
   lastVerifiedCash: undefined as unknown,
   sessionHistory: undefined as unknown,
+  expenseRegister: undefined as unknown,
+  cashReport: undefined as unknown,
   rpc: vi.fn(),
 }));
 vi.mock('../../auth/useAccess', () => ({
@@ -51,6 +53,10 @@ vi.mock('./use-owner-read', () => ({
                       ? mocks.lastVerifiedCash
                       : module === 'session-history-v1'
                         ? mocks.sessionHistory
+                        : module === 'expense-register-v3'
+                          ? mocks.expenseRegister
+                          : module === 'reports-cash-v4'
+                            ? mocks.cashReport
                         : undefined,
       dataUpdatedAt: 0,
       isError: false,
@@ -98,6 +104,8 @@ afterEach(() => {
   mocks.creditCustomerPage = undefined;
   mocks.lastVerifiedCash = undefined;
   mocks.sessionHistory = undefined;
+  mocks.expenseRegister = undefined;
+  mocks.cashReport = undefined;
   mocks.rpc.mockReset();
 });
 
@@ -235,7 +243,7 @@ describe('LUNA dashboard views', () => {
     expect(screen.getByRole('button', { name: 'Record off-session expense' })).toBeDisabled();
   });
 
-  it('records from the no-session Owner screen and refreshes the V2 register and cash report', async () => {
+  it('records from the no-session Owner screen and refreshes the V3 register and V4 cash report', async () => {
     const user = userEvent.setup();
     const queryClient = new QueryClient();
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
@@ -259,11 +267,141 @@ describe('LUNA dashboard views', () => {
     expect(envelope.payload.paymentSource).toBe('non_till');
     expect(envelope.payload.amountCents).toBe('1250');
     expect(invalidate).toHaveBeenCalledWith({
-      queryKey: expect.arrayContaining(['expense-register-v2']),
+      queryKey: expect.arrayContaining(['expense-register-v3']),
     });
     expect(invalidate).toHaveBeenCalledWith({
-      queryKey: expect.arrayContaining(['reports-cash-v3']),
+      queryKey: expect.arrayContaining(['reports-cash-v4']),
     });
+  });
+
+  it('renders the correction preview, requires a reason, preserves the operation for exact replay, and refreshes both readers', async () => {
+    const user = userEvent.setup();
+    const queryClient = new QueryClient();
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    mocks.expenseRegister = {
+      contractVersion: 3,
+      asOf: '2026-11-02T08:00:00.000Z',
+      status: 'AVAILABLE',
+      filters: { fromDate: null, toDateExclusive: null, category: null, paymentSource: null },
+      definition: 'Original immutable expenses with separately disclosed Owner bookkeeping corrections.',
+      items: [{
+        expenseId: '71000000-0000-4000-8000-000000000021',
+        sessionId: null,
+        provenance: 'OFF_SESSION_OWNER',
+        businessDate: '2026-11-01',
+        recordedAt: '2026-11-01T10:00:00.000Z',
+        category: 'utilities',
+        categoryLabel: 'Utilities',
+        isOperatingExpense: true,
+        paymentSource: 'non_till',
+        amountCents: '1000',
+        description: 'Electricity bill',
+        actorRole: 'owner',
+        ownerOperatingExpense: true,
+        effectiveAmountCents: '1000',
+        effectiveCategory: 'utilities',
+        correction: null,
+      }],
+      hasMore: false,
+      nextCursor: null,
+    };
+    mocks.rpc
+      .mockResolvedValueOnce({ data: null, error: { code: '57014', message: 'temporary failure' } })
+      .mockResolvedValueOnce({
+        data: {
+          kind: 'result', operationId: '72000000-0000-4000-8000-000000000021', state: 'accepted',
+          code: 'expense_corrected', metadata: { entity_refs: [{ type: 'expense_correction', id: '73000000-0000-4000-8000-000000000021' }] },
+          payloadHash: 'b'.repeat(64), receivedAt: '2026-11-02T08:00:00.000Z',
+          processedAt: '2026-11-02T08:00:00.000Z', replayed: true,
+        }, error: null,
+      });
+    renderAt('/owner/reports', queryClient);
+    await user.click(screen.getByRole('button', { name: 'Correct expense' }));
+    expect(screen.getAllByLabelText('R10.00, South African rand')).toHaveLength(3);
+    await user.selectOptions(screen.getByLabelText('Correction type'), 'amount_correction');
+    await user.type(screen.getByLabelText(/Correct amount/u), '4.00');
+    expect(screen.getByLabelText('R4.00, South African rand').closest('p')).toHaveTextContent(
+      'Proposed effective result:',
+    );
+    const confirm = screen.getByRole('button', { name: 'Confirm bookkeeping correction' });
+    expect(confirm).toBeDisabled();
+    await user.type(screen.getByLabelText('Reason'), 'Invoice was overstated');
+    expect(confirm).toBeEnabled();
+    expect(screen.getByText(/Money received: no/u)).toBeInTheDocument();
+    expect(screen.queryByText(/Money received: yes/u)).not.toBeInTheDocument();
+    await user.click(confirm);
+    expect(await screen.findByText('temporary failure')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Retry same correction' }));
+
+    expect(await screen.findByText(/Correction accepted/u)).toBeInTheDocument();
+    expect(screen.getByText(/Exact replay returned the original result/u)).toBeInTheDocument();
+    const calls = mocks.rpc.mock.calls.filter(([name]) => name === 'owner_correct_expense_v1');
+    expect(calls).toHaveLength(2);
+    const firstEnvelope = calls[0]?.[1]?.p_envelope;
+    const replayEnvelope = calls[1]?.[1]?.p_envelope;
+    if (!firstEnvelope || !replayEnvelope) throw new Error('Correction RPC did not receive both envelopes.');
+    expect(firstEnvelope).toEqual(replayEnvelope);
+    expect(firstEnvelope.payload.correctedAmountCents).toBe('400');
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: expect.arrayContaining(['expense-register-v3']) });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: expect.arrayContaining(['reports-cash-v4']) });
+  });
+
+  it('renders correction conflict and authorization denial outcomes', async () => {
+    const user = userEvent.setup();
+    mocks.expenseRegister = {
+      contractVersion: 3, asOf: '2026-11-02T08:00:00.000Z', status: 'AVAILABLE',
+      filters: { fromDate: null, toDateExclusive: null, category: null, paymentSource: null },
+      definition: 'Original immutable expenses with separately disclosed Owner bookkeeping corrections.',
+      items: [{
+        expenseId: '71000000-0000-4000-8000-000000000022', sessionId: null,
+        provenance: 'OFF_SESSION_OWNER', businessDate: '2026-11-01', recordedAt: '2026-11-01T10:00:00.000Z',
+        category: 'utilities', categoryLabel: 'Utilities', isOperatingExpense: true, paymentSource: 'non_till',
+        amountCents: '1000', description: 'Water', actorRole: 'owner', ownerOperatingExpense: true,
+        effectiveAmountCents: '1000', effectiveCategory: 'utilities', correction: null,
+      }], hasMore: false, nextCursor: null,
+    };
+    mocks.rpc
+      .mockResolvedValueOnce({ data: { kind: 'conflict', operationId: '72000000-0000-4000-8000-000000000022', code: 'operation_id_conflict' }, error: null })
+      .mockResolvedValueOnce({ data: null, error: { code: '42501', message: 'not_authorized' } });
+    renderAt('/owner/reports');
+    await user.click(screen.getByRole('button', { name: 'Correct expense' }));
+    await user.type(screen.getByLabelText('Reason'), 'Conflicting correction');
+    await user.click(screen.getByRole('button', { name: 'Confirm bookkeeping correction' }));
+    expect(await screen.findByText(/Conflict: this operation ID was already used/u)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Close correction' }));
+    await user.click(screen.getByRole('button', { name: 'Correct expense' }));
+    await user.type(screen.getByLabelText('Reason'), 'Denied correction');
+    await user.click(screen.getByRole('button', { name: 'Confirm bookkeeping correction' }));
+    expect(await screen.findByText(/Correction denied\. Active Owner access is required/u)).toBeInTheDocument();
+  });
+
+  it('labels original gross expense, signed adjustment, and net effect without claiming money was received', () => {
+    mocks.cashReport = {
+      definitionVersion: 2, report: 'cash',
+      period: { kind: 'DAY', from: '2026-11-02', toExclusive: '2026-11-03', status: 'NO_SESSIONS_IN_PERIOD', sessionCount: 0, sessions: [] },
+      asOf: '2026-11-02T10:00:00.000Z', assumptions: ['Session opening dates define periods.'],
+      status: 'NO_SESSIONS_IN_PERIOD', quality: 'UNKNOWN', metrics: null, reconciliation: null,
+      qualityDisclosure: {
+        missingCountSessions: 0, exceptionCloses: 0, unreviewedVariances: 0,
+        pendingCashAffectingOperations: 0, needsAttentionOperations: 0, possibleUnsyncedActivity: false,
+      },
+      financialActivity: {
+        status: 'AVAILABLE', offSessionOperatingExpenseCents: '0', offSessionExpenseCount: 0,
+        totalOperatingExpenseCents: '-600',
+        expenseCorrectionActivity: {
+          correctionCount: 1, originalGrossExpenseCents: '0', periodAdjustmentCents: '-600',
+          adjustedOperatingExpenseCents: '-600', categoryDeltas: [{ category: 'utilities', deltaCents: '-600' }],
+        },
+      },
+    };
+    renderAt('/owner/reports');
+
+    expect(screen.getAllByText(/Original operating expenses:/u)).toHaveLength(2);
+    expect(screen.getByText(/Signed bookkeeping adjustments:/u).closest('p')).toHaveTextContent('-R6.00');
+    expect(screen.getByText(/Net adjusted expense effect:/u).closest('p')).toHaveTextContent('-R6.00');
+    expect(screen.queryByText(/Total recorded operating expenses/u)).not.toBeInTheDocument();
+    expect(screen.getByText(/These adjustments do not represent money received/u)).toBeInTheDocument();
   });
 
   it('reuses the same operation envelope after a transient error and displays exact replay', async () => {

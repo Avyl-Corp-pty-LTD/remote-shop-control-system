@@ -3,6 +3,8 @@ import {
   ownerCreditCustomersPageV1Schema,
   ownerExpenseRegisterV1Schema,
   ownerExpenseRegisterV2Schema,
+  ownerExpenseRegisterV3Schema,
+  ownerCashReportV4Schema,
   ownerLastVerifiedCashV1Schema,
   ownerSessionHistoryV1Schema,
 } from './owner-financial-readers';
@@ -74,7 +76,12 @@ describe('Owner financial read contracts', () => {
         contractVersion: 2,
         asOf,
         status: 'AVAILABLE',
-        filters: { fromDate: '2026-11-01', toDateExclusive: '2026-11-02', category: null, paymentSource: 'non_till' },
+        filters: {
+          fromDate: '2026-11-01',
+          toDateExclusive: '2026-11-02',
+          category: null,
+          paymentSource: 'non_till',
+        },
         definition: 'Recorded immutable expenses only; no corrections or reversals are inferred.',
         items: [
           {
@@ -95,7 +102,108 @@ describe('Owner financial read contracts', () => {
         hasMore: false,
         nextCursor: null,
       }).items[0],
-    ).toMatchObject({ sessionId: null, provenance: 'OFF_SESSION_OWNER', businessDate: '2026-11-01' });
+    ).toMatchObject({
+      sessionId: null,
+      provenance: 'OFF_SESSION_OWNER',
+      businessDate: '2026-11-01',
+    });
+  });
+
+  it('strictly parses immutable originals with a separately linked V3 correction', () => {
+    const result = ownerExpenseRegisterV3Schema.parse({
+      contractVersion: 3,
+      asOf,
+      status: 'AVAILABLE',
+      filters: { fromDate: null, toDateExclusive: null, category: null, paymentSource: null },
+      definition:
+        'Original immutable expenses with separately disclosed Owner bookkeeping corrections.',
+      items: [
+        {
+          expenseId: '00000000-0000-4000-8000-000000000001',
+          sessionId: null,
+          provenance: 'OFF_SESSION_OWNER',
+          businessDate: '2026-11-01',
+          recordedAt: asOf,
+          category: 'utilities',
+          categoryLabel: 'Utilities',
+          isOperatingExpense: true,
+          paymentSource: 'non_till',
+          amountCents: '1250',
+          description: 'Electricity',
+          actorRole: 'owner',
+          ownerOperatingExpense: true,
+          effectiveAmountCents: '900',
+          effectiveCategory: 'utilities',
+          correction: {
+            correctionId: '00000000-0000-4000-8000-000000000010',
+            correctionOperationId: '00000000-0000-4000-8000-000000000011',
+            correctionType: 'amount_correction',
+            reason: 'Invoice corrected',
+            originalAmountCents: '1250',
+            originalCategory: 'utilities',
+            originalBusinessDate: '2026-11-01',
+            correctedAmountCents: '900',
+            correctedCategory: null,
+            amountDeltaCents: '-350',
+            accountingDate: '2026-11-02',
+            recordedAt: asOf,
+            actorUserId: '00000000-0000-4000-8000-000000000012',
+            effectiveAmountCents: '900',
+            effectiveCategory: 'utilities',
+          },
+        },
+      ],
+      hasMore: false,
+      nextCursor: null,
+    });
+    expect(result.items[0]?.correction?.amountDeltaCents).toBe('-350');
+    expect(() => ownerExpenseRegisterV3Schema.parse({ ...result, surprise: true })).toThrow();
+  });
+
+  it('strictly parses V4 correction-period totals without implying a cash receipt', () => {
+    const report = ownerCashReportV4Schema.parse({
+      definitionVersion: 2,
+      report: 'cash',
+      period: {
+        kind: 'MONTH',
+        from: '2026-11-01',
+        toExclusive: '2026-12-01',
+        status: 'NO_SESSIONS_IN_PERIOD',
+        sessionCount: 0,
+        sessions: [],
+      },
+      asOf,
+      assumptions: ['CASH_COUNTS_ARE_UNCHANGED_BY_BOOKKEEPING_CORRECTIONS'],
+      status: 'NO_SESSIONS_IN_PERIOD',
+      quality: 'UNKNOWN',
+      metrics: null,
+      reconciliation: null,
+      qualityDisclosure: {
+        missingCountSessions: 0,
+        exceptionCloses: 0,
+        unreviewedVariances: 0,
+        pendingCashAffectingOperations: 0,
+        needsAttentionOperations: 0,
+        possibleUnsyncedActivity: false,
+      },
+      financialActivity: {
+        status: 'NO_FINANCIAL_ACTIVITY',
+        offSessionOperatingExpenseCents: '0',
+        offSessionExpenseCount: 0,
+        totalOperatingExpenseCents: '0',
+        expenseCorrectionActivity: {
+          correctionCount: 1,
+          originalGrossExpenseCents: '1250',
+          periodAdjustmentCents: '-350',
+          adjustedOperatingExpenseCents: '900',
+          categoryDeltas: [{ category: 'utilities', deltaCents: '-350' }],
+        },
+      },
+    });
+    expect(report.financialActivity.expenseCorrectionActivity.adjustedOperatingExpenseCents).toBe(
+      '900',
+    );
+    expect(() => ownerCashReportV4Schema.parse({ ...report, moneyReceivedCents: '350' })).toThrow();
   });
 
   it('distinguishes missing cash count from a counted zero', () => {
@@ -200,7 +308,12 @@ describe('Owner financial read contracts', () => {
         varianceCents: null,
         basisSource: 'none',
       }),
-    ).toMatchObject({ availability: 'AVAILABLE', countedCashCents: '735', expectedCashCents: null, varianceCents: null });
+    ).toMatchObject({
+      availability: 'AVAILABLE',
+      countedCashCents: '735',
+      expectedCashCents: null,
+      varianceCents: null,
+    });
   });
 
   it('accepts paged credit rows without imposing a customer-count ceiling', () => {
@@ -224,5 +337,38 @@ describe('Owner financial read contracts', () => {
       })),
     });
     expect(result.items).toHaveLength(100);
+  });
+
+  it('preserves correction-only periods with negative adjustment totals as financial activity', () => {
+    const result = ownerCashReportV4Schema.parse({
+      definitionVersion: 2,
+      report: 'cash',
+      period: {
+        kind: 'DAY', from: '2026-11-02', toExclusive: '2026-11-03',
+        status: 'NO_SESSIONS_IN_PERIOD', sessionCount: 0, sessions: [],
+      },
+      asOf,
+      assumptions: ['Session opening dates define periods.'],
+      status: 'NO_SESSIONS_IN_PERIOD', quality: 'UNKNOWN', metrics: null, reconciliation: null,
+      qualityDisclosure: {
+        missingCountSessions: 0, exceptionCloses: 0, unreviewedVariances: 0,
+        pendingCashAffectingOperations: 0, needsAttentionOperations: 0, possibleUnsyncedActivity: false,
+      },
+      financialActivity: {
+        status: 'AVAILABLE', offSessionOperatingExpenseCents: '0', offSessionExpenseCount: 0,
+        totalOperatingExpenseCents: '-600',
+        expenseCorrectionActivity: {
+          correctionCount: 1, originalGrossExpenseCents: '0', periodAdjustmentCents: '-600',
+          adjustedOperatingExpenseCents: '-600', categoryDeltas: [{ category: 'utilities', deltaCents: '-600' }],
+        },
+      },
+    });
+    expect(result.financialActivity).toMatchObject({
+      status: 'AVAILABLE',
+      expenseCorrectionActivity: {
+        correctionCount: 1, originalGrossExpenseCents: '0',
+        periodAdjustmentCents: '-600', adjustedOperatingExpenseCents: '-600',
+      },
+    });
   });
 });

@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   createOwnerOffSessionOperatingExpenseEnvelope,
   createOwnerOperatingExpenseEnvelope,
+  createOwnerExpenseCorrectionEnvelope,
   submitOwnerOffSessionOperatingExpense,
+  submitOwnerExpenseCorrection,
 } from './owner-operating-expense-client';
 
 const account = {
@@ -17,6 +19,63 @@ const account = {
 };
 
 describe('Owner expense envelope', () => {
+  it('creates a stable, sessionless correction envelope with the exact correction intent', () => {
+    const input = {
+      account,
+      correction: {
+        originalExpenseId: 'a7000000-0000-4000-8000-000000000010',
+        correctionType: 'amount_correction' as const,
+        reason: 'Supplier invoice was understated',
+        correctedAmountCents: '9223372036854775807',
+      },
+      operationId: 'a6000000-0000-4000-8000-000000000010',
+      localSequence: 110,
+      now: new Date('2026-11-02T10:00:00.000Z'),
+    };
+    const first = createOwnerExpenseCorrectionEnvelope(input);
+    const retry = createOwnerExpenseCorrectionEnvelope(input);
+    expect(retry).toEqual(first);
+    expect(first.operationType).toBe('owner.expense.correct');
+    expect(first.shopSessionId).toBeNull();
+    expect(first.dependencyIds).toEqual([]);
+    expect(
+      'correctedAmountCents' in first.payload ? first.payload.correctedAmountCents : null,
+    ).toBe('9223372036854775807');
+  });
+
+  it('submits a correction through the canonical Owner RPC and validates its operation result', async () => {
+    const envelope = createOwnerExpenseCorrectionEnvelope({
+      account,
+      correction: {
+        originalExpenseId: 'a7000000-0000-4000-8000-000000000011',
+        correctionType: 'category_correction',
+        reason: 'Utilities were classified as rent',
+        correctedCategoryCode: 'utilities',
+      },
+      operationId: 'a6000000-0000-4000-8000-000000000011',
+      localSequence: 111,
+      now: new Date('2026-11-02T10:00:00.000Z'),
+    });
+    const response = {
+      kind: 'result',
+      operationId: envelope.operationId,
+      state: 'accepted',
+      code: 'expense_corrected',
+      metadata: {
+        entity_refs: [{ type: 'expense_correction', id: 'a8000000-0000-4000-8000-000000000011' }],
+      },
+      payloadHash: 'b'.repeat(64),
+      receivedAt: '2026-11-02T10:00:00.000Z',
+      processedAt: '2026-11-02T10:00:00.000Z',
+      replayed: false,
+    };
+    const rpc = vi.fn().mockResolvedValue({ data: response, error: null });
+    await expect(submitOwnerExpenseCorrection({ rpc } as never, envelope)).resolves.toEqual(
+      response,
+    );
+    expect(rpc).toHaveBeenCalledWith('owner_correct_expense_v1', { p_envelope: envelope });
+  });
+
   it('keeps operation, payload, session and actor identifiers stable for replay', () => {
     const input = {
       account,

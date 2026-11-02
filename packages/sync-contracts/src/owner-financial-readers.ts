@@ -88,6 +88,51 @@ export const ownerExpenseRegisterV2Schema = z
   .strict();
 export type OwnerExpenseRegisterV2 = z.infer<typeof ownerExpenseRegisterV2Schema>;
 
+const ownerExpenseCorrectionDisclosureV1 = z
+  .object({
+    correctionId: uuid,
+    correctionOperationId: uuid,
+    correctionType: z.enum([
+      'erroneous_reversal',
+      'duplicate_reversal',
+      'category_correction',
+      'amount_correction',
+    ]),
+    reason: z.string().min(1).max(200),
+    originalAmountCents: cents,
+    originalCategory: z.string().min(1).max(64),
+    originalBusinessDate: localDate,
+    correctedAmountCents: cents.nullable(),
+    correctedCategory: z.string().min(1).max(64).nullable(),
+    amountDeltaCents: cents,
+    accountingDate: localDate,
+    recordedAt: instant,
+    actorUserId: uuid,
+    effectiveAmountCents: cents,
+    effectiveCategory: z.string().min(1).max(64),
+  })
+  .strict();
+
+const ownerExpenseRowV3 = ownerExpenseRowV2
+  .extend({
+    ownerOperatingExpense: z.boolean(),
+    effectiveAmountCents: cents,
+    effectiveCategory: z.string().min(1).max(64),
+    correction: ownerExpenseCorrectionDisclosureV1.nullable(),
+  })
+  .strict();
+
+export const ownerExpenseRegisterV3Schema = ownerExpenseRegisterV2Schema
+  .extend({
+    contractVersion: z.literal(3),
+    definition: z.literal(
+      'Original immutable expenses with separately disclosed Owner bookkeeping corrections.',
+    ),
+    items: z.array(ownerExpenseRowV3).max(100),
+  })
+  .strict();
+export type OwnerExpenseRegisterV3 = z.infer<typeof ownerExpenseRegisterV3Schema>;
+
 const ownerSessionHistoryRowV1 = z
   .object({
     sessionId: uuid,
@@ -214,3 +259,22 @@ export const ownerCashReportV3Schema = ownerCashReportV2Schema
   })
   .strict();
 export type OwnerCashReportV3 = z.infer<typeof ownerCashReportV3Schema>;
+
+export const ownerCashReportV4Schema = ownerCashReportV3Schema
+  .extend({
+    financialActivity: ownerCashReportV3Schema.shape.financialActivity.extend({
+      expenseCorrectionActivity: z
+        .object({
+          correctionCount: z.number().int().nonnegative(),
+          originalGrossExpenseCents: cents,
+          periodAdjustmentCents: cents,
+          adjustedOperatingExpenseCents: cents,
+          categoryDeltas: z
+            .array(z.object({ category: z.string().min(1).max(64), deltaCents: cents }).strict())
+            .max(64),
+        })
+        .strict(),
+    }),
+  })
+  .strict();
+export type OwnerCashReportV4 = z.infer<typeof ownerCashReportV4Schema>;

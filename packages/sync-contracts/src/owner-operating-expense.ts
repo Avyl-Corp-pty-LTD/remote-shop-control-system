@@ -159,3 +159,102 @@ export type OwnerOffSessionOperatingExpenseEnvelope = z.infer<
 export type OwnerOffSessionOperatingExpenseOutcome = z.infer<
   typeof ownerOffSessionOperatingExpenseOutcomeSchema
 >;
+
+export const OWNER_EXPENSE_CORRECTION_TYPES = [
+  'erroneous_reversal',
+  'duplicate_reversal',
+  'category_correction',
+  'amount_correction',
+] as const;
+
+const correctionReasonSchema = z.string().trim().min(1).max(200);
+const correctedAmountSchema = z
+  .string()
+  .regex(/^[1-9]\d{0,18}$/u)
+  .refine((value) => BigInt(value) <= (1n << 63n) - 1n);
+
+export const ownerExpenseCorrectionPayloadSchema = z.discriminatedUnion('correctionType', [
+  z
+    .object({
+      originalExpenseId: z.string().uuid(),
+      correctionType: z.literal('erroneous_reversal'),
+      reason: correctionReasonSchema,
+    })
+    .strict(),
+  z
+    .object({
+      originalExpenseId: z.string().uuid(),
+      correctionType: z.literal('duplicate_reversal'),
+      reason: correctionReasonSchema,
+    })
+    .strict(),
+  z
+    .object({
+      originalExpenseId: z.string().uuid(),
+      correctionType: z.literal('category_correction'),
+      reason: correctionReasonSchema,
+      correctedCategoryCode: z.enum(OWNER_OPERATING_EXPENSE_CATEGORIES),
+    })
+    .strict(),
+  z
+    .object({
+      originalExpenseId: z.string().uuid(),
+      correctionType: z.literal('amount_correction'),
+      reason: correctionReasonSchema,
+      correctedAmountCents: correctedAmountSchema,
+    })
+    .strict(),
+]);
+
+export const ownerExpenseCorrectionEnvelopeSchema = z
+  .object({
+    envelopeVersion: z.literal(1),
+    operationId: z.string().uuid(),
+    operationType: z.literal('owner.expense.correct'),
+    payloadVersion: z.literal(1),
+    shopId: z.string().uuid(),
+    actorId: z.string().uuid(),
+    actorMembershipId: z.string().uuid(),
+    deviceId: z.string().uuid(),
+    localSequence: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+    shopSessionId: z.null(),
+    clientCreatedAt: z.string().datetime({ offset: true }),
+    timezone: z.literal('Africa/Johannesburg'),
+    dependencyIds: z.tuple([]),
+    payload: ownerExpenseCorrectionPayloadSchema,
+    clientAppVersion: z.string().max(128).optional(),
+  })
+  .strict();
+
+export const ownerExpenseCorrectionOutcomeSchema = z
+  .object({
+    kind: z.literal('result'),
+    operationId: z.string().uuid(),
+    state: z.enum(['awaiting_dependencies', 'accepted', 'rejected', 'needs_attention']),
+    code: z.string().min(1),
+    metadata: z
+      .object({
+        entity_refs: z
+          .array(z.object({ type: z.string(), id: z.string().uuid() }).strict())
+          .optional(),
+      })
+      .strict(),
+    payloadHash: z.string().regex(/^[0-9a-f]{64}$/u),
+    receivedAt: z.string().datetime({ offset: true }),
+    processedAt: z.string().datetime({ offset: true }),
+    replayed: z.boolean(),
+  })
+  .strict()
+  .or(
+    z
+      .object({
+        kind: z.literal('conflict'),
+        operationId: z.string().uuid(),
+        code: z.literal('operation_id_conflict'),
+      })
+      .strict(),
+  );
+
+export type OwnerExpenseCorrectionPayload = z.infer<typeof ownerExpenseCorrectionPayloadSchema>;
+export type OwnerExpenseCorrectionEnvelope = z.infer<typeof ownerExpenseCorrectionEnvelopeSchema>;
+export type OwnerExpenseCorrectionOutcome = z.infer<typeof ownerExpenseCorrectionOutcomeSchema>;

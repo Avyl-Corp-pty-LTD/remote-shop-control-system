@@ -5,12 +5,18 @@ import {
   ownerOperatingExpenseEnvelopeSchema,
   ownerOperatingExpenseInputSchema,
   ownerOperatingExpenseOutcomeSchema,
+  ownerExpenseCorrectionEnvelopeSchema,
+  ownerExpenseCorrectionOutcomeSchema,
+  ownerExpenseCorrectionPayloadSchema,
   type OwnerOperatingExpenseEnvelope,
   type OwnerOperatingExpenseInput,
   type OwnerOperatingExpenseOutcome,
   type OwnerOffSessionOperatingExpenseEnvelope,
   type OwnerOffSessionOperatingExpenseInput,
   type OwnerOffSessionOperatingExpenseOutcome,
+  type OwnerExpenseCorrectionEnvelope,
+  type OwnerExpenseCorrectionOutcome,
+  type OwnerExpenseCorrectionPayload,
 } from '@avyl/sync-contracts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { SafeAccountContext } from '../../startup/startup-coordinator';
@@ -97,4 +103,42 @@ export async function submitOwnerOffSessionOperatingExpense(
   });
   if (error) throw new Error(error.code === '42501' ? 'authorization_denied' : error.message);
   return ownerOffSessionOperatingExpenseOutcomeSchema.parse(data);
+}
+
+export function createOwnerExpenseCorrectionEnvelope(input: {
+  account: SafeAccountContext;
+  correction: OwnerExpenseCorrectionPayload;
+  operationId?: string;
+  localSequence?: number;
+  now?: Date;
+}): OwnerExpenseCorrectionEnvelope {
+  const correction = ownerExpenseCorrectionPayloadSchema.parse(input.correction);
+  return ownerExpenseCorrectionEnvelopeSchema.parse({
+    envelopeVersion: 1,
+    operationId: input.operationId ?? crypto.randomUUID(),
+    operationType: 'owner.expense.correct',
+    payloadVersion: 1,
+    shopId: input.account.shopId,
+    actorId: input.account.userId,
+    actorMembershipId: input.account.membershipId,
+    deviceId: input.account.deviceId,
+    localSequence: input.localSequence ?? Date.now(),
+    shopSessionId: null,
+    clientCreatedAt: (input.now ?? new Date()).toISOString(),
+    timezone: 'Africa/Johannesburg',
+    dependencyIds: [],
+    payload: correction,
+  });
+}
+
+export async function submitOwnerExpenseCorrection(
+  client: SupabaseClient<Database>,
+  envelope: OwnerExpenseCorrectionEnvelope,
+): Promise<OwnerExpenseCorrectionOutcome> {
+  const validated = ownerExpenseCorrectionEnvelopeSchema.parse(envelope);
+  const { data, error } = await client.rpc('owner_correct_expense_v1', {
+    p_envelope: validated,
+  });
+  if (error) throw new Error(error.code === '42501' ? 'authorization_denied' : error.message);
+  return ownerExpenseCorrectionOutcomeSchema.parse(data);
 }

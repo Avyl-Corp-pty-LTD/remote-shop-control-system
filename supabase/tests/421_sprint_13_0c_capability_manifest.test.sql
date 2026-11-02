@@ -2,13 +2,13 @@ begin;
 select no_plan();
 
 select is(encode(extensions.digest(pg_get_functiondef('private.operation_execution_policy(text,integer)'::regprocedure),'sha256'),'hex'),
-  '4d1f7fabcbf63aeb86445e1fb38a4a2bd55962cf94cd0b80821150faaeb4540b','operation type policy is exactly pinned including the approved branches and Sprint 3C policy');
+  '38347aea12bfb97130efd9304bec5418f2c7f25c27cf34831c1d443fbbe77470','operation type policy is exactly pinned including the approved branches and Sprint 3D correction policy');
 select is(encode(extensions.digest(pg_get_functiondef('private.cash_session_basis(uuid,uuid)'::regprocedure),'sha256'),'hex'),
   'f7556ac8a905f0d1439d1d172a92b73e00129d02388b284b65837944efa45dd4','activated cash basis requires proven session order and remains exactly pinned');
 select is(encode(extensions.digest(pg_get_functiondef('public.correct_sale(jsonb)'::regprocedure),'sha256'),'hex'),
   '1618d8ff748d897ca3d19be8cd71a4aa8469b6bb2a4bb71895b932497b4e523d','STATIC: correction command includes approved Sprint 1C CS001 handling and retains the pending-refund guard');
 select ok(pg_get_functiondef('private.assert_sprint13c_capabilities()'::regprocedure) like
-  '%''private.operation_execution_policy(text,integer)''::regprocedure,''OPERATION_POLICY'',''4d1f7fabcbf63aeb86445e1fb38a4a2bd55962cf94cd0b80821150faaeb4540b''%'
+  '%''private.operation_execution_policy(text,integer)''::regprocedure,''OPERATION_POLICY'',''38347aea12bfb97130efd9304bec5418f2c7f25c27cf34831c1d443fbbe77470''%'
   and pg_get_functiondef('private.assert_sprint13c_capabilities()'::regprocedure) like
   '%''public.correct_sale(jsonb)''::regprocedure,''CORRECTION_COMMAND'',''1618d8ff748d897ca3d19be8cd71a4aa8469b6bb2a4bb71895b932497b4e523d''%',
   'STATIC: Sprint 13C capability assertion pins the same approved correct_sale fingerprint');

@@ -5798,6 +5798,7 @@ export type Database = {
       expense_record: { Args: { p_envelope: Json }; Returns: Json }
       owner_record_operating_expense_v1: { Args: { p_envelope: Json }; Returns: Json }
       owner_record_off_session_expense_v1: { Args: { p_envelope: Json }; Returns: Json }
+      owner_correct_expense_v1: { Args: { p_envelope: Json }; Returns: Json }
       finalize_evidence: {
         Args: {
           p_declared_content_type: string
@@ -5997,6 +5998,18 @@ export type Database = {
         }
         Returns: Json
       }
+      owner_expense_register_v3: {
+        Args: {
+          p_category?: string | null
+          p_cursor?: Json | null
+          p_from_date?: string | null
+          p_limit?: number
+          p_payment_source?: string | null
+          p_shop_id: string
+          p_to_date_exclusive?: string | null
+        }
+        Returns: Json
+      }
       owner_last_verified_cash_v1: { Args: { p_shop_id: string }; Returns: Json }
       owner_session_history_v1: {
         Args: { p_cursor?: Json | null; p_limit?: number; p_shop_id: string }
@@ -6030,6 +6043,10 @@ export type Database = {
         Returns: Json
       }
       owner_report_cash_v3: {
+        Args: { p_anchor_date?: string; p_period: string; p_shop_id: string }
+        Returns: Json
+      }
+      owner_report_cash_v4: {
         Args: { p_anchor_date?: string; p_period: string; p_shop_id: string }
         Returns: Json
       }

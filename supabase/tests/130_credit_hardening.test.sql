@@ -640,6 +640,11 @@ with baseline(signature) as (values
  'public.owner_record_off_session_expense_v1(jsonb)'::regprocedure,
  'public.owner_report_cash_v3(uuid,text,date)'::regprocedure,
  'public.owner_expense_register_v2(uuid,date,date,text,text,integer,jsonb)'::regprocedure
+]::oid[])), phase2_s3d(oid) as (select unnest(array[
+ 'private.guard_owner_expense_correction_insert()'::regprocedure,
+ 'public.owner_correct_expense_v1(jsonb)'::regprocedure,
+ 'public.owner_expense_register_v3(uuid,date,date,text,text,integer,jsonb)'::regprocedure,
+ 'public.owner_report_cash_v4(uuid,text,date)'::regprocedure
 ]::oid[])), expected(signature) as (
  select signature from baseline
  union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
@@ -692,6 +697,8 @@ with baseline(signature) as (values
  from phase2_s3b s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
  union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
  from phase2_s3c s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
+ union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
+ from phase2_s3d s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
 ), actual(signature) as (
  select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
  from pg_proc p join pg_namespace n on n.oid=p.pronamespace

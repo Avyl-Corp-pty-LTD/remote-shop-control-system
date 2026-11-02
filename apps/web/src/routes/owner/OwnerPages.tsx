@@ -34,7 +34,7 @@ import type {
   OwnerActivityItemsPage as ActivityPageData,
   OwnerActivityFeedV2,
   OwnerCreditSummary,
-  OwnerExpenseRegisterV2,
+  OwnerExpenseRegisterV3,
   OwnerSessionHistoryV1,
 } from '@avyl/sync-contracts';
 import { getSupabaseClient } from '../../data/remote/client';
@@ -61,10 +61,15 @@ import {
 import {
   createOwnerOffSessionOperatingExpenseEnvelope,
   createOwnerOperatingExpenseEnvelope,
+  createOwnerExpenseCorrectionEnvelope,
   submitOwnerOffSessionOperatingExpense,
   submitOwnerOperatingExpense,
+  submitOwnerExpenseCorrection,
 } from '../../features/expenses/owner-operating-expense-client';
-import { OWNER_OPERATING_EXPENSE_CATEGORIES } from '@avyl/sync-contracts';
+import {
+  OWNER_EXPENSE_CORRECTION_TYPES,
+  OWNER_OPERATING_EXPENSE_CATEGORIES,
+} from '@avyl/sync-contracts';
 
 function readClient() {
   const state = getSupabaseClient();
@@ -2235,8 +2240,8 @@ export function OwnerReportsPage() {
   const data = useOwnerRead('reports-sales-v1', { period, anchorDate }, (shop) =>
     ownerDashboardReads.salesReportV1(readClient(), shop, period, anchorDate),
   );
-  const cashData = useOwnerRead('reports-cash-v3', { period, anchorDate }, (shop) =>
-    ownerDashboardReads.cashReportV3(readClient(), shop, period, anchorDate),
+  const cashData = useOwnerRead('reports-cash-v4', { period, anchorDate }, (shop) =>
+    ownerDashboardReads.cashReportV4(readClient(), shop, period, anchorDate),
   );
   const procurementData = useOwnerRead('reports-procurement-v1', { period, anchorDate }, (shop) =>
     ownerDashboardReads.procurementReportV1(readClient(), shop, period, anchorDate),
@@ -2559,9 +2564,40 @@ export function OwnerReportsPage() {
               ? 'No financial activity recorded in this period.'
               : cashData.data.financialActivity.status === 'NO_SESSIONS'
                 ? `${cashData.data.financialActivity.offSessionExpenseCount} off-session operating expense(s) totaling ${formatOwnerMoney(cashData.data.financialActivity.offSessionOperatingExpenseCents)} recorded; there are no trading sessions.`
-                : `Off-session operating expenses: ${formatOwnerMoney(cashData.data.financialActivity.offSessionOperatingExpenseCents)}. Total recorded operating expenses: ${formatOwnerMoney(cashData.data.financialActivity.totalOperatingExpenseCents)}.`}
+                : `Off-session operating expenses: ${formatOwnerMoney(cashData.data.financialActivity.offSessionOperatingExpenseCents)}. Original operating expenses: ${formatOwnerMoney(cashData.data.financialActivity.expenseCorrectionActivity.originalGrossExpenseCents)}.`}
           </p>
         )}
+        {cashData.data && (
+          <p>
+            Original operating expenses:{' '}
+            {formatOwnerMoney(
+              cashData.data.financialActivity.expenseCorrectionActivity.originalGrossExpenseCents,
+            )}. Signed bookkeeping adjustments:{' '}
+            {cashData.data.financialActivity.expenseCorrectionActivity.correctionCount} correction(s),{' '}
+            {formatOwnerMoney(
+              cashData.data.financialActivity.expenseCorrectionActivity.periodAdjustmentCents,
+            )}. Net adjusted expense effect:{' '}
+            {formatOwnerMoney(
+              cashData.data.financialActivity.expenseCorrectionActivity
+                .adjustedOperatingExpenseCents,
+            )}
+            . These adjustments do not represent money received.
+          </p>
+        )}
+        {cashData.data &&
+          cashData.data.financialActivity.expenseCorrectionActivity.categoryDeltas.length > 0 && (
+            <ul aria-label="Expense category correction adjustments">
+              {cashData.data.financialActivity.expenseCorrectionActivity.categoryDeltas.map(
+                (item) => (
+                  <li key={item.category}>
+                    {OWNER_EXPENSE_LABELS[item.category as keyof typeof OWNER_EXPENSE_LABELS] ??
+                      item.category}
+                    : <Money cents={item.deltaCents} /> adjustment
+                  </li>
+                ),
+              )}
+            </ul>
+          )}
         {cashData.data && (
           <dl aria-label="Cash report quality coverage">
             <dt>Sessions missing a cash count</dt>
@@ -3203,11 +3239,11 @@ function OwnerOffSessionOperatingExpenseForm({
             queryKey: ownerModulePrefix(
               account.shopId,
               account.authGeneration,
-              'expense-register-v2',
+              'expense-register-v3',
             ),
           }),
           queryClient.invalidateQueries({
-            queryKey: ownerModulePrefix(account.shopId, account.authGeneration, 'reports-cash-v3'),
+            queryKey: ownerModulePrefix(account.shopId, account.authGeneration, 'reports-cash-v4'),
           }),
         ]);
       }
@@ -3250,9 +3286,8 @@ function OwnerOffSessionOperatingExpenseForm({
               )}
               {result.state === 'accepted' && (
                 <p>
-                  {OWNER_EXPENSE_LABELS[
-                    envelope?.payload.categoryCode ?? category
-                  ]} · <Money cents={envelope?.payload.amountCents ?? amountCents ?? '0'} /> ·{' '}
+                  {OWNER_EXPENSE_LABELS[envelope?.payload.categoryCode ?? category]} ·{' '}
+                  <Money cents={envelope?.payload.amountCents ?? amountCents ?? '0'} /> ·{' '}
                   {envelope?.payload.description ?? description}
                 </p>
               )}
@@ -3390,7 +3425,7 @@ function OwnerOperatingExpenseForm({
           queryKey: ownerModulePrefix(
             account.shopId,
             account.authGeneration,
-            'expense-register-v2',
+            'expense-register-v3',
           ),
         });
       }
@@ -3958,6 +3993,221 @@ function OwnerCreditCustomerPages() {
   );
 }
 
+function OwnerExpenseCorrectionForm({
+  account,
+  expense,
+  onAccepted,
+}: {
+  account: NonNullable<ReturnType<typeof useAccess>['account']>;
+  expense: OwnerExpenseRegisterV3['items'][number];
+  onAccepted: () => Promise<void>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [correctionType, setCorrectionType] =
+    useState<(typeof OWNER_EXPENSE_CORRECTION_TYPES)[number]>('erroneous_reversal');
+  const [correctedAmount, setCorrectedAmount] = useState('');
+  const [correctedCategory, setCorrectedCategory] =
+    useState<(typeof OWNER_OPERATING_EXPENSE_CATEGORIES)[number]>('utilities');
+  const [reason, setReason] = useState('');
+  const [envelope, setEnvelope] = useState<ReturnType<
+    typeof createOwnerExpenseCorrectionEnvelope
+  > | null>(null);
+  const [result, setResult] = useState<Awaited<
+    ReturnType<typeof submitOwnerExpenseCorrection>
+  > | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const correctedAmountCents = centsFromRands(correctedAmount);
+
+  function reset() {
+    setOpen(false);
+    setEnvelope(null);
+    setResult(null);
+    setError(null);
+    setReason('');
+    setCorrectedAmount('');
+    setCorrectionType('erroneous_reversal');
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    setSubmitting(true);
+    try {
+      const payload =
+        correctionType === 'amount_correction'
+          ? {
+              originalExpenseId: expense.expenseId,
+              correctionType,
+              reason,
+              correctedAmountCents: correctedAmountCents ?? '',
+            }
+          : correctionType === 'category_correction'
+            ? {
+                originalExpenseId: expense.expenseId,
+                correctionType,
+                reason,
+                correctedCategoryCode: correctedCategory,
+              }
+            : { originalExpenseId: expense.expenseId, correctionType, reason };
+      const currentEnvelope =
+        envelope ?? createOwnerExpenseCorrectionEnvelope({ account, correction: payload });
+      setEnvelope(currentEnvelope);
+      const next = await submitOwnerExpenseCorrection(readClient(), currentEnvelope);
+      setResult(next);
+      if (next.kind === 'result' && next.state === 'accepted') await onAccepted();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'expense_correction_failed');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  if (!open)
+    return (
+      <button type="button" onClick={() => setOpen(true)}>
+        Correct expense
+      </button>
+    );
+  return (
+    <div>
+      <strong>BOOKKEEPING CORRECTION</strong>
+      <p>This changes the expense record for accounting. It does not mean money was received.</p>
+      <p>Money received: no. Actual refund controls are not available here.</p>
+      <p>
+        Immutable original: {expense.businessDate} · {expense.categoryLabel} ·{' '}
+        <Money cents={expense.amountCents} /> · {expense.description}
+      </p>
+      {result ? (
+        <div role={result.kind === 'result' && result.state === 'accepted' ? 'status' : 'alert'}>
+          {result.kind === 'conflict' ? (
+            <p>Conflict: this operation ID was already used with different correction details.</p>
+          ) : (
+            <>
+              <p>
+                {result.state === 'accepted'
+                  ? 'Correction accepted.'
+                  : `Correction ${result.state}: ${result.code}.`}
+                {result.replayed ? ' Exact replay returned the original result.' : ''}
+              </p>
+              {result.state === 'accepted' && (
+                <p>Bookkeeping correction recorded. No money was received.</p>
+              )}
+            </>
+          )}
+          <button type="button" onClick={reset}>
+            Close correction
+          </button>
+        </div>
+      ) : (
+        <form onSubmit={submit}>
+          <label>
+            Correction type{' '}
+            <select
+              value={correctionType}
+              disabled={envelope !== null}
+              onChange={(event) =>
+                setCorrectionType(
+                  event.target.value as (typeof OWNER_EXPENSE_CORRECTION_TYPES)[number],
+                )
+              }
+            >
+              <option value="erroneous_reversal">Erroneous expense reversal</option>
+              <option value="duplicate_reversal">Duplicate expense reversal</option>
+              <option value="category_correction">Incorrect category</option>
+              <option value="amount_correction">Incorrect amount</option>
+            </select>
+          </label>
+          {correctionType === 'category_correction' && (
+            <label>
+              Correct category{' '}
+              <select
+                value={correctedCategory}
+                disabled={envelope !== null}
+                onChange={(event) =>
+                  setCorrectedCategory(
+                    event.target.value as (typeof OWNER_OPERATING_EXPENSE_CATEGORIES)[number],
+                  )
+                }
+              >
+                {OWNER_OPERATING_EXPENSE_CATEGORIES.map((code) => (
+                  <option key={code} value={code}>
+                    {OWNER_EXPENSE_LABELS[code]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {correctionType === 'amount_correction' && (
+            <label>
+              Correct amount (R){' '}
+              <input
+                inputMode="decimal"
+                value={correctedAmount}
+                readOnly={envelope !== null}
+                onChange={(event) => setCorrectedAmount(event.target.value)}
+                required
+              />
+            </label>
+          )}
+          <label>
+            Reason{' '}
+            <textarea
+              value={reason}
+              readOnly={envelope !== null}
+              onChange={(event) => setReason(event.target.value)}
+              minLength={1}
+              maxLength={200}
+              required
+            />
+          </label>
+          <p>
+            Proposed effective result:{' '}
+            {correctionType === 'erroneous_reversal' || correctionType === 'duplicate_reversal' ? (
+              <>R0.00 · expense reversed</>
+            ) : correctionType === 'category_correction' ? (
+              <>
+                <Money cents={expense.amountCents} /> · {OWNER_EXPENSE_LABELS[correctedCategory]}
+              </>
+            ) : correctedAmountCents ? (
+              <>
+                <Money cents={correctedAmountCents} /> · {expense.categoryLabel}
+              </>
+            ) : (
+              'Enter a positive corrected amount.'
+            )}
+          </p>
+          {error && (
+            <p role="alert">
+              {error === 'authorization_denied'
+                ? 'Correction denied. Active Owner access is required.'
+                : error}
+            </p>
+          )}
+          <button
+            type="submit"
+            disabled={
+              submitting ||
+              (envelope === null &&
+                (reason.trim().length === 0 ||
+                  (correctionType === 'amount_correction' && correctedAmountCents === null)))
+            }
+          >
+            {submitting
+              ? 'Saving…'
+              : envelope
+                ? 'Retry same correction'
+                : 'Confirm bookkeeping correction'}
+          </button>{' '}
+          <button type="button" disabled={submitting} onClick={reset}>
+            Cancel
+          </button>
+        </form>
+      )}
+    </div>
+  );
+}
+
 function OwnerExpenseRegister({
   fromDate,
   toDateExclusive,
@@ -3965,9 +4215,12 @@ function OwnerExpenseRegister({
   fromDate: string;
   toDateExclusive: string;
 }) {
+  const access = useAccess();
+  const queryClient = useQueryClient();
+  const account = access.account;
   const [category, setCategory] = useState('');
   const [paymentSource, setPaymentSource] = useState('');
-  const [cursors, setCursors] = useState<OwnerExpenseRegisterV2['nextCursor'][]>([null]);
+  const [cursors, setCursors] = useState<OwnerExpenseRegisterV3['nextCursor'][]>([null]);
   const cursor = cursors[cursors.length - 1] ?? null;
   const filters = {
     fromDate,
@@ -3978,16 +4231,16 @@ function OwnerExpenseRegister({
     limit: 50,
     cursor,
   } as const;
-  const data = useOwnerRead('expense-register-v2', filters, (shop) =>
-    ownerDashboardReads.expenseRegisterV2(readClient(), shop, filters),
+  const data = useOwnerRead('expense-register-v3', filters, (shop) =>
+    ownerDashboardReads.expenseRegisterV3(readClient(), shop, filters),
   );
   const page = data.data;
   return (
     <section aria-labelledby="expense-register-heading">
       <h3 id="expense-register-heading">Expense register</h3>
       <p>
-        Recorded expenses for {fromDate} through the day before {toDateExclusive}. No corrections or
-        reversals are inferred.
+        Original expense facts remain visible. Accepted bookkeeping corrections appear beside their
+        original and affect the correction accounting period.
       </p>
       <label>
         Category{' '}
@@ -4038,9 +4291,11 @@ function OwnerExpenseRegister({
                 <th>Category</th>
                 <th>Payment source</th>
                 <th>Amount</th>
+                <th>Effective result</th>
                 <th>Actor role</th>
                 <th>Session / status</th>
                 <th>Description</th>
+                <th>Correction history / action</th>
               </tr>
             </thead>
             <tbody>
@@ -4052,11 +4307,60 @@ function OwnerExpenseRegister({
                   <td>
                     <Money cents={item.amountCents} />
                   </td>
+                  <td>
+                    <Money cents={item.effectiveAmountCents} /> · {item.effectiveCategory}
+                  </td>
                   <td>{item.actorRole}</td>
                   <td>
                     {item.businessDate} · {item.sessionId ?? 'Off-session Owner expense'}
                   </td>
                   <td>{item.description}</td>
+                  <td>
+                    {item.correction ? (
+                      <div>
+                        <strong>Bookkeeping correction</strong>
+                        <p>{item.correction.correctionType.replaceAll('_', ' ')}</p>
+                        <p>{item.correction.reason}</p>
+                        <p>Correction operation {item.correction.correctionOperationId}</p>
+                        <p>
+                          Correction period {item.correction.accountingDate} ·{' '}
+                          {formatOwnerTime(item.correction.recordedAt)} · actor{' '}
+                          {item.correction.actorUserId}
+                        </p>
+                        <p>
+                          Original <Money cents={item.correction.originalAmountCents} /> in{' '}
+                          {item.correction.originalCategory}; effective{' '}
+                          <Money cents={item.correction.effectiveAmountCents} /> in{' '}
+                          {item.correction.effectiveCategory}.
+                        </p>
+                      </div>
+                    ) : item.ownerOperatingExpense && account ? (
+                      <OwnerExpenseCorrectionForm
+                        account={account}
+                        expense={item}
+                        onAccepted={async () => {
+                          await Promise.all([
+                            queryClient.invalidateQueries({
+                              queryKey: ownerModulePrefix(
+                                account.shopId,
+                                account.authGeneration,
+                                'expense-register-v3',
+                              ),
+                            }),
+                            queryClient.invalidateQueries({
+                              queryKey: ownerModulePrefix(
+                                account.shopId,
+                                account.authGeneration,
+                                'reports-cash-v4',
+                              ),
+                            }),
+                          ]);
+                        }}
+                      />
+                    ) : (
+                      'Not eligible'
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>

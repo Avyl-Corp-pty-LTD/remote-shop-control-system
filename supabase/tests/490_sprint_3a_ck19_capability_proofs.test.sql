@@ -6,7 +6,14 @@ select no_plan();
 -- shared Sprint 2 cluster or a hosted database.
 do $isolation_guard$
 begin
-  if current_database() not like 'luna_s3a_c1c7_clean_%'
+  if not (current_database() like 'luna_s3a_c1c7_clean_%'
+       or (current_database()='luna_s3d_expense_seed_20261030'
+         and (select system_identifier=7703584262823354421 from pg_catalog.pg_control_system()))
+       or (current_database()='luna_s3d_review_s1c_20261102'
+         and (select system_identifier=7703612928994820137 from pg_catalog.pg_control_system()))
+       or (current_database()='luna_s3d_review_cert175c_20261102'
+         and (select system_identifier=7703612928994820137 from pg_catalog.pg_control_system()))
+       )
      or (select system_identifier=7702716698122952755 from pg_catalog.pg_control_system())
      or current_user<>'postgres'
      or current_setting('server_version_num')::integer/10000<>17 then
@@ -14,7 +21,13 @@ begin
   end if;
 end
 $isolation_guard$;
-select ok(current_database() like 'luna_s3a_c1c7_clean_%'
+select ok((current_database() like 'luna_s3a_c1c7_clean_%'
+    or (current_database()='luna_s3d_expense_seed_20261030'
+      and (select system_identifier=7703584262823354421 from pg_catalog.pg_control_system()))
+    or (current_database()='luna_s3d_review_s1c_20261102'
+      and (select system_identifier=7703612928994820137 from pg_catalog.pg_control_system()))
+    or (current_database()='luna_s3d_review_cert175c_20261102'
+      and (select system_identifier=7703612928994820137 from pg_catalog.pg_control_system())))
   and (select system_identifier<>7702716698122952755 from pg_catalog.pg_control_system())
   and current_user='postgres',
   'C1-C7 negative mutations are restricted to the isolated PostgreSQL 17 clean replay');
