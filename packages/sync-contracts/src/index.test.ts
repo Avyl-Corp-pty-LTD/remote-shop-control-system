@@ -18,6 +18,9 @@ import {
   saleCreatePayloadV3Schema,
   expenseRecordPayloadV1Schema,
   bankDepositRecordPayloadV1Schema,
+  bankDepositRecordPayloadV2Schema,
+  cashDepositRequestPayloadV1Schema,
+  cashDepositDecisionPayloadV1Schema,
   cashCountPayloadV1Schema,
   purchaseRecordPayloadV1Schema,
   purchaseReceivePayloadV1Schema,
@@ -493,10 +496,70 @@ describe('Sprint 8 cash payload contracts', () => {
     expect(cashCountPayloadV1Schema.safeParse({ countId: id, countedCents: '-1' }).success).toBe(
       false,
     );
+    expect(
+      bankDepositRecordPayloadV2Schema.safeParse({
+        depositId: id,
+        requestId: id,
+        custodianUserId: id,
+        amountCents: '125',
+      }).success,
+    ).toBe(true);
+    expect(
+      bankDepositRecordPayloadV2Schema.safeParse({
+        depositId: id,
+        amountCents: '125',
+        bankedOn: '2026-01-01',
+      }).success,
+    ).toBe(false);
+    expect(
+      cashDepositRequestPayloadV1Schema.safeParse({
+        requestId: id,
+        amountCents: '125',
+      }).success,
+    ).toBe(true);
+    expect(
+      cashDepositDecisionPayloadV1Schema.safeParse({
+        requestId: id,
+        decision: 'approve',
+        amountCents: '125',
+        custodianUserId: id,
+      }).success,
+    ).toBe(true);
+    expect(
+      cashDepositDecisionPayloadV1Schema.safeParse({
+        requestId: id,
+        decision: 'approve',
+        amountCents: '126',
+        custodianUserId: id,
+        reason: 'extra',
+      }).success,
+    ).toBe(false);
   });
   it('registers exactly the new operation version ranges', () => {
-    for (const type of ['bank_deposit.record', 'cash.count'])
+    expect(OPERATION_TYPE_REGISTRY['bank_deposit.record']).toEqual({
+      minPayloadVersion: 1,
+      maxPayloadVersion: 2,
+    });
+    for (const type of [
+      'cash_deposit.request',
+      'cash_deposit.decision',
+      'cash_deposit.cancel',
+      'cash_deposit.delivery_report',
+      'cash_deposit.evidence_review',
+    ])
       expect(OPERATION_TYPE_REGISTRY[type]).toEqual({ minPayloadVersion: 1, maxPayloadVersion: 1 });
+    const custodyOperations = [
+      ['cash_deposit.request', 1],
+      ['cash_deposit.decision', 1],
+      ['cash_deposit.cancel', 1],
+      ['cash_deposit.delivery_report', 1],
+      ['cash_deposit.evidence_review', 1],
+      ['bank_deposit.record', 2],
+    ] as const;
+    for (const [operationType, payloadVersion] of custodyOperations)
+      expect(isOfflineEligibleOperation({ operationType, payloadVersion, payload: {} })).toBe(
+        false,
+      );
     expect(OPERATION_TYPE_REGISTRY['expense.record']).toEqual({
       minPayloadVersion: 1,
       maxPayloadVersion: 2,

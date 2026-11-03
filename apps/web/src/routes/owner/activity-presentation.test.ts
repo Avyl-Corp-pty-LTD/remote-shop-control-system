@@ -23,6 +23,15 @@ describe('presentActivity', () => {
     expect(
       presentActivity(item('session.active', 'session_state_changed', 'RECORDED_EVENT')).title,
     ).toBe('Trading started');
+    expect(
+      presentActivity(
+        item('cash.custody_handed_over', 'cash_custody_handed_over', 'BUSINESS_EFFECT_RECORDED'),
+      ).title,
+    ).toBe('Cash handed to custodian');
+    expect(
+      presentActivity(item('deposit.recorded', 'deposit_recorded', 'BUSINESS_EFFECT_RECORDED'))
+        .title,
+    ).toBe('Bank deposit recorded');
   });
 
   it('keeps unknown event types visible with a safe fallback', () => {
@@ -34,6 +43,21 @@ describe('presentActivity', () => {
       status: 'Status unavailable',
       eventTypeLabel: 'future unknown event',
       referenceLabel: 'sale',
+      amountCents: null,
+      actorUserId: null,
+    });
+  });
+
+  it('retains custody amount and actor identity while using the handover label', () => {
+    const event = {
+      ...item('cash.custody_handed_over', 'cash_custody_handed_over', 'BUSINESS_EFFECT_RECORDED'),
+      amountCents: '25000',
+      actorUserId: '60000000-0000-4000-8000-000000000001',
+    } as OwnerActivityFeedV2['items'][number];
+    expect(presentActivity(event)).toMatchObject({
+      title: 'Cash handed to custodian',
+      amountCents: '25000',
+      actorUserId: '60000000-0000-4000-8000-000000000001',
     });
   });
 

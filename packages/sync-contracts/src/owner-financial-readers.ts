@@ -278,3 +278,19 @@ export const ownerCashReportV4Schema = ownerCashReportV3Schema
   })
   .strict();
 export type OwnerCashReportV4 = z.infer<typeof ownerCashReportV4Schema>;
+
+export const ownerCashReportV5Schema = ownerCashReportV4Schema
+  .omit({ definitionVersion: true })
+  .extend({
+    definitionVersion: z.literal(5),
+    custody: z
+      .object({
+        cashRemovedFromTillCents: cents,
+        bankDeliveryReportedCents: cents,
+        ownerReviewedCents: cents,
+        settlementConfirmedCents: z.literal('0'),
+      })
+      .strict(),
+  })
+  .strict();
+export type OwnerCashReportV5 = z.infer<typeof ownerCashReportV5Schema>;

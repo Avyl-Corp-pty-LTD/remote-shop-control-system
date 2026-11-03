@@ -55,9 +55,9 @@ vi.mock('./use-owner-read', () => ({
                         ? mocks.sessionHistory
                         : module === 'expense-register-v3'
                           ? mocks.expenseRegister
-                          : module === 'reports-cash-v4'
+                          : module === 'reports-cash-v5'
                             ? mocks.cashReport
-                        : undefined,
+                            : undefined,
       dataUpdatedAt: 0,
       isError: false,
       isLoading: false,
@@ -243,15 +243,19 @@ describe('LUNA dashboard views', () => {
     expect(screen.getByRole('button', { name: 'Record off-session expense' })).toBeDisabled();
   });
 
-  it('records from the no-session Owner screen and refreshes the V3 register and V4 cash report', async () => {
+  it('records from the no-session Owner screen and refreshes the V3 register and V5 cash report', async () => {
     const user = userEvent.setup();
     const queryClient = new QueryClient();
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
     mocks.rpc.mockResolvedValue({ data: acceptedOffSessionExpense(), error: null });
     renderAt('/owner/cash', queryClient);
 
-    expect(screen.getByRole('heading', { name: 'Record expense without a trading session' })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Record operating expense' })).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Record expense without a trading session' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Record operating expense' }),
+    ).not.toBeInTheDocument();
     await user.type(screen.getByLabelText('Amount'), '12.50');
     await user.type(screen.getByLabelText('Description'), 'Electricity bill');
     await user.click(screen.getByRole('button', { name: 'Record off-session expense' }));
@@ -270,7 +274,7 @@ describe('LUNA dashboard views', () => {
       queryKey: expect.arrayContaining(['expense-register-v3']),
     });
     expect(invalidate).toHaveBeenCalledWith({
-      queryKey: expect.arrayContaining(['reports-cash-v4']),
+      queryKey: expect.arrayContaining(['reports-cash-v5']),
     });
   });
 
@@ -283,25 +287,28 @@ describe('LUNA dashboard views', () => {
       asOf: '2026-11-02T08:00:00.000Z',
       status: 'AVAILABLE',
       filters: { fromDate: null, toDateExclusive: null, category: null, paymentSource: null },
-      definition: 'Original immutable expenses with separately disclosed Owner bookkeeping corrections.',
-      items: [{
-        expenseId: '71000000-0000-4000-8000-000000000021',
-        sessionId: null,
-        provenance: 'OFF_SESSION_OWNER',
-        businessDate: '2026-11-01',
-        recordedAt: '2026-11-01T10:00:00.000Z',
-        category: 'utilities',
-        categoryLabel: 'Utilities',
-        isOperatingExpense: true,
-        paymentSource: 'non_till',
-        amountCents: '1000',
-        description: 'Electricity bill',
-        actorRole: 'owner',
-        ownerOperatingExpense: true,
-        effectiveAmountCents: '1000',
-        effectiveCategory: 'utilities',
-        correction: null,
-      }],
+      definition:
+        'Original immutable expenses with separately disclosed Owner bookkeeping corrections.',
+      items: [
+        {
+          expenseId: '71000000-0000-4000-8000-000000000021',
+          sessionId: null,
+          provenance: 'OFF_SESSION_OWNER',
+          businessDate: '2026-11-01',
+          recordedAt: '2026-11-01T10:00:00.000Z',
+          category: 'utilities',
+          categoryLabel: 'Utilities',
+          isOperatingExpense: true,
+          paymentSource: 'non_till',
+          amountCents: '1000',
+          description: 'Electricity bill',
+          actorRole: 'owner',
+          ownerOperatingExpense: true,
+          effectiveAmountCents: '1000',
+          effectiveCategory: 'utilities',
+          correction: null,
+        },
+      ],
       hasMore: false,
       nextCursor: null,
     };
@@ -309,11 +316,21 @@ describe('LUNA dashboard views', () => {
       .mockResolvedValueOnce({ data: null, error: { code: '57014', message: 'temporary failure' } })
       .mockResolvedValueOnce({
         data: {
-          kind: 'result', operationId: '72000000-0000-4000-8000-000000000021', state: 'accepted',
-          code: 'expense_corrected', metadata: { entity_refs: [{ type: 'expense_correction', id: '73000000-0000-4000-8000-000000000021' }] },
-          payloadHash: 'b'.repeat(64), receivedAt: '2026-11-02T08:00:00.000Z',
-          processedAt: '2026-11-02T08:00:00.000Z', replayed: true,
-        }, error: null,
+          kind: 'result',
+          operationId: '72000000-0000-4000-8000-000000000021',
+          state: 'accepted',
+          code: 'expense_corrected',
+          metadata: {
+            entity_refs: [
+              { type: 'expense_correction', id: '73000000-0000-4000-8000-000000000021' },
+            ],
+          },
+          payloadHash: 'b'.repeat(64),
+          receivedAt: '2026-11-02T08:00:00.000Z',
+          processedAt: '2026-11-02T08:00:00.000Z',
+          replayed: true,
+        },
+        error: null,
       });
     renderAt('/owner/reports', queryClient);
     await user.click(screen.getByRole('button', { name: 'Correct expense' }));
@@ -339,69 +356,136 @@ describe('LUNA dashboard views', () => {
     expect(calls).toHaveLength(2);
     const firstEnvelope = calls[0]?.[1]?.p_envelope;
     const replayEnvelope = calls[1]?.[1]?.p_envelope;
-    if (!firstEnvelope || !replayEnvelope) throw new Error('Correction RPC did not receive both envelopes.');
+    if (!firstEnvelope || !replayEnvelope)
+      throw new Error('Correction RPC did not receive both envelopes.');
     expect(firstEnvelope).toEqual(replayEnvelope);
     expect(firstEnvelope.payload.correctedAmountCents).toBe('400');
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: expect.arrayContaining(['expense-register-v3']) });
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: expect.arrayContaining(['reports-cash-v4']) });
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: expect.arrayContaining(['expense-register-v3']),
+    });
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: expect.arrayContaining(['reports-cash-v5']),
+    });
   });
 
   it('renders correction conflict and authorization denial outcomes', async () => {
     const user = userEvent.setup();
     mocks.expenseRegister = {
-      contractVersion: 3, asOf: '2026-11-02T08:00:00.000Z', status: 'AVAILABLE',
+      contractVersion: 3,
+      asOf: '2026-11-02T08:00:00.000Z',
+      status: 'AVAILABLE',
       filters: { fromDate: null, toDateExclusive: null, category: null, paymentSource: null },
-      definition: 'Original immutable expenses with separately disclosed Owner bookkeeping corrections.',
-      items: [{
-        expenseId: '71000000-0000-4000-8000-000000000022', sessionId: null,
-        provenance: 'OFF_SESSION_OWNER', businessDate: '2026-11-01', recordedAt: '2026-11-01T10:00:00.000Z',
-        category: 'utilities', categoryLabel: 'Utilities', isOperatingExpense: true, paymentSource: 'non_till',
-        amountCents: '1000', description: 'Water', actorRole: 'owner', ownerOperatingExpense: true,
-        effectiveAmountCents: '1000', effectiveCategory: 'utilities', correction: null,
-      }], hasMore: false, nextCursor: null,
+      definition:
+        'Original immutable expenses with separately disclosed Owner bookkeeping corrections.',
+      items: [
+        {
+          expenseId: '71000000-0000-4000-8000-000000000022',
+          sessionId: null,
+          provenance: 'OFF_SESSION_OWNER',
+          businessDate: '2026-11-01',
+          recordedAt: '2026-11-01T10:00:00.000Z',
+          category: 'utilities',
+          categoryLabel: 'Utilities',
+          isOperatingExpense: true,
+          paymentSource: 'non_till',
+          amountCents: '1000',
+          description: 'Water',
+          actorRole: 'owner',
+          ownerOperatingExpense: true,
+          effectiveAmountCents: '1000',
+          effectiveCategory: 'utilities',
+          correction: null,
+        },
+      ],
+      hasMore: false,
+      nextCursor: null,
     };
     mocks.rpc
-      .mockResolvedValueOnce({ data: { kind: 'conflict', operationId: '72000000-0000-4000-8000-000000000022', code: 'operation_id_conflict' }, error: null })
+      .mockResolvedValueOnce({
+        data: {
+          kind: 'conflict',
+          operationId: '72000000-0000-4000-8000-000000000022',
+          code: 'operation_id_conflict',
+        },
+        error: null,
+      })
       .mockResolvedValueOnce({ data: null, error: { code: '42501', message: 'not_authorized' } });
     renderAt('/owner/reports');
     await user.click(screen.getByRole('button', { name: 'Correct expense' }));
     await user.type(screen.getByLabelText('Reason'), 'Conflicting correction');
     await user.click(screen.getByRole('button', { name: 'Confirm bookkeeping correction' }));
-    expect(await screen.findByText(/Conflict: this operation ID was already used/u)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Conflict: this operation ID was already used/u),
+    ).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Close correction' }));
     await user.click(screen.getByRole('button', { name: 'Correct expense' }));
     await user.type(screen.getByLabelText('Reason'), 'Denied correction');
     await user.click(screen.getByRole('button', { name: 'Confirm bookkeeping correction' }));
-    expect(await screen.findByText(/Correction denied\. Active Owner access is required/u)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Correction denied\. Active Owner access is required/u),
+    ).toBeInTheDocument();
   });
 
   it('labels original gross expense, signed adjustment, and net effect without claiming money was received', () => {
     mocks.cashReport = {
-      definitionVersion: 2, report: 'cash',
-      period: { kind: 'DAY', from: '2026-11-02', toExclusive: '2026-11-03', status: 'NO_SESSIONS_IN_PERIOD', sessionCount: 0, sessions: [] },
-      asOf: '2026-11-02T10:00:00.000Z', assumptions: ['Session opening dates define periods.'],
-      status: 'NO_SESSIONS_IN_PERIOD', quality: 'UNKNOWN', metrics: null, reconciliation: null,
+      definitionVersion: 5,
+      report: 'cash',
+      period: {
+        kind: 'DAY',
+        from: '2026-11-02',
+        toExclusive: '2026-11-03',
+        status: 'NO_SESSIONS_IN_PERIOD',
+        sessionCount: 0,
+        sessions: [],
+      },
+      asOf: '2026-11-02T10:00:00.000Z',
+      assumptions: ['Session opening dates define periods.'],
+      status: 'NO_SESSIONS_IN_PERIOD',
+      quality: 'UNKNOWN',
+      metrics: null,
+      reconciliation: null,
       qualityDisclosure: {
-        missingCountSessions: 0, exceptionCloses: 0, unreviewedVariances: 0,
-        pendingCashAffectingOperations: 0, needsAttentionOperations: 0, possibleUnsyncedActivity: false,
+        missingCountSessions: 0,
+        exceptionCloses: 0,
+        unreviewedVariances: 0,
+        pendingCashAffectingOperations: 0,
+        needsAttentionOperations: 0,
+        possibleUnsyncedActivity: false,
       },
       financialActivity: {
-        status: 'AVAILABLE', offSessionOperatingExpenseCents: '0', offSessionExpenseCount: 0,
+        status: 'AVAILABLE',
+        offSessionOperatingExpenseCents: '0',
+        offSessionExpenseCount: 0,
         totalOperatingExpenseCents: '-600',
         expenseCorrectionActivity: {
-          correctionCount: 1, originalGrossExpenseCents: '0', periodAdjustmentCents: '-600',
-          adjustedOperatingExpenseCents: '-600', categoryDeltas: [{ category: 'utilities', deltaCents: '-600' }],
+          correctionCount: 1,
+          originalGrossExpenseCents: '0',
+          periodAdjustmentCents: '-600',
+          adjustedOperatingExpenseCents: '-600',
+          categoryDeltas: [{ category: 'utilities', deltaCents: '-600' }],
         },
+      },
+      custody: {
+        cashRemovedFromTillCents: '0',
+        bankDeliveryReportedCents: '0',
+        ownerReviewedCents: '0',
+        settlementConfirmedCents: '0',
       },
     };
     renderAt('/owner/reports');
 
     expect(screen.getAllByText(/Original operating expenses:/u)).toHaveLength(2);
-    expect(screen.getByText(/Signed bookkeeping adjustments:/u).closest('p')).toHaveTextContent('-R6.00');
-    expect(screen.getByText(/Net adjusted expense effect:/u).closest('p')).toHaveTextContent('-R6.00');
+    expect(screen.getByText(/Signed bookkeeping adjustments:/u).closest('p')).toHaveTextContent(
+      '-R6.00',
+    );
+    expect(screen.getByText(/Net adjusted expense effect:/u).closest('p')).toHaveTextContent(
+      '-R6.00',
+    );
     expect(screen.queryByText(/Total recorded operating expenses/u)).not.toBeInTheDocument();
-    expect(screen.getByText(/These adjustments do not represent money received/u)).toBeInTheDocument();
+    expect(
+      screen.getByText(/These adjustments do not represent money received/u),
+    ).toBeInTheDocument();
   });
 
   it('reuses the same operation envelope after a transient error and displays exact replay', async () => {
@@ -421,13 +505,17 @@ describe('LUNA dashboard views', () => {
     expect(screen.getByLabelText('Operating category')).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Record off-session expense' }));
 
-    expect(await screen.findByText(/Exact replay returned the original result/u)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Exact replay returned the original result/u),
+    ).toBeInTheDocument();
     const acceptedStatus = screen.getByRole('status');
     expect(acceptedStatus).toHaveTextContent(/Utilities/u);
     expect(acceptedStatus).toHaveTextContent(/R5\.00/u);
     expect(acceptedStatus).toHaveTextContent(/Water/u);
     expect(mocks.rpc).toHaveBeenCalledTimes(2);
-    expect(mocks.rpc.mock.calls[1]?.[1]?.p_envelope).toEqual(mocks.rpc.mock.calls[0]?.[1]?.p_envelope);
+    expect(mocks.rpc.mock.calls[1]?.[1]?.p_envelope).toEqual(
+      mocks.rpc.mock.calls[0]?.[1]?.p_envelope,
+    );
   });
 
   it('shows a changed-payload operation conflict without refreshing reports', async () => {
@@ -448,7 +536,9 @@ describe('LUNA dashboard views', () => {
     await user.type(screen.getByLabelText('Description'), 'Replacement filter');
     await user.click(screen.getByRole('button', { name: 'Record off-session expense' }));
 
-    expect(await screen.findByText('Operation ID conflict. This expense was not changed.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Operation ID conflict. This expense was not changed.'),
+    ).toBeInTheDocument();
     expect(invalidate).not.toHaveBeenCalled();
   });
 
@@ -466,7 +556,7 @@ describe('LUNA dashboard views', () => {
     await user.type(screen.getByLabelText('Description'), 'Denied utility');
     await user.click(screen.getByRole('button', { name: 'Record off-session expense' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('authorization_denied');
+    expect(await screen.findByText('authorization_denied')).toHaveAttribute('role', 'alert');
     expect(invalidate).not.toHaveBeenCalled();
   });
 

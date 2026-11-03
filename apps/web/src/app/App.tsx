@@ -18,6 +18,7 @@ const WorkerCreditRepaymentPage = lazy(() => import('../routes/worker/WorkerCred
 const WorkerStockPage = lazy(() => import('../routes/worker/WorkerStockPage'));
 const WorkerStockCountPage = lazy(() => import('../routes/worker/WorkerStockCountPage'));
 const WorkerCashCountPage = lazy(() => import('../routes/worker/WorkerCashCountPage'));
+const WorkerCashDepositPage = lazy(() => import('../routes/worker/WorkerCashDepositPage'));
 const WorkerReceivePage = lazy(() => import('../routes/worker/WorkerReceivePage'));
 const WorkerEmergencyPage = lazy(() => import('../routes/worker/WorkerEmergencyPage'));
 const WorkerSavedItemPage = lazy(() => import('../routes/worker/WorkerSavedItemPage'));
@@ -353,6 +354,10 @@ function AppRoutes() {
             <Route
               path="/worker/cash-count"
               element={<WorkerOnlineInventoryRoute page={WorkerCashCountPage} />}
+            />
+            <Route
+              path="/worker/cash-deposits"
+              element={<WorkerOnlineInventoryRoute page={WorkerCashDepositPage} />}
             />
             <Route
               path="/worker/receive"

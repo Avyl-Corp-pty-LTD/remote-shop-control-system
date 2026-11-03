@@ -1,6 +1,6 @@
 # Sprint 13.5 Activity v2 taxonomy
 
-Activity v2 is an additive Owner reader over canonical source records. It keeps one row per source fact, uses server-recorded time for ordering, uses the stable source identity in `eventId`, and retains source table/id, event session, operation, actor role, and an opaque device reference when one exists. It does not copy free text, customer contact data, addresses, credentials, or evidence payloads.
+Activity v2 is an additive Owner reader over canonical source records. It keeps one row per source fact, uses server-recorded time for ordering, uses the stable source identity in `eventId`, and retains source table/id, event session, operation, actor role, and an opaque device reference when one exists. Deposit facts retain exact amount and actor identity. A custody-linked physical handover is `cash.custody_handed_over`; a historical bank-deposit record remains `deposit.recorded`. Neither event asserts bank settlement. It does not copy free text, customer contact data, addresses, credentials, or evidence payloads.
 
 ## Classification rules
 
@@ -18,7 +18,7 @@ The event's `effectStatus` remains separate from classification. In particular, 
 
 The reader covers session state/close, sales and amendments, refund transitions/attempts/reports/completions/payouts, purchase and receipt, inventory conversion/opening/write-off, stock counts and reconciliation decisions, catalogue price/threshold changes, customer and credit-limit records, credit repayments, expenses/deposits/cash counts/variance reviews, resolution decisions, and local recovery claims. Each row exposes `source.table` and `source.id`; `canonicalRef` and `detailRoute` are independently selected for the supported destination.
 
-Rows sourced from terminal operation state are a current record of the immutable terminal decision. Intermediate command states are not represented as historical events. Stock-count Activity uses the immutable submitted count fact and does not filter it out when later validity changes; validity is shown by the stock report as current integrity context. Other source families are append-only canonical records or immutable after finalization under their existing writer guards. No accepted source writer or Activity v1 reader is changed.
+Rows sourced from terminal operation state are a current record of the immutable terminal decision. Intermediate command states are not represented as historical events. Stock-count Activity uses the immutable submitted count fact and does not filter it out when later validity changes; validity is shown by the stock report as current integrity context. Other source families are append-only canonical records or immutable after finalization under their existing writer guards. The versioned Activity v2 reader now exposes custody handovers separately from historical deposits.
 
 ## Paging and navigation
 

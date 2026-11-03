@@ -723,6 +723,32 @@ describe('Sprint 13.4 Phase 0 F-1 refund contract alignment', () => {
       }).success,
     ).toBe(false);
   });
+
+  it('accepts custody handover Activity with exact amount and actor provenance', () => {
+    const activity = {
+      asOf: '2026-10-22T08:06:00.000Z',
+      status: 'AVAILABLE',
+      items: [
+        {
+          eventType: 'cash.custody_handed_over',
+          actorRole: 'worker',
+          serverTime: '2026-10-22T08:00:00.000Z',
+          canonicalRef: { kind: 'deposit', id: authorizationId },
+          summaryCode: 'cash_custody_handed_over',
+          amountCents: '25000',
+          actorUserId: '2e000000-0000-4000-8000-000000000002',
+        },
+      ],
+      limit: 50,
+      hasMore: false,
+      nextCursor: null,
+    };
+    expect(ownerActivityPageSchema.parse(activity).items[0]).toMatchObject({
+      eventType: 'cash.custody_handed_over',
+      amountCents: '25000',
+      actorUserId: '2e000000-0000-4000-8000-000000000002',
+    });
+  });
 });
 
 describe('DRIFT-T3 fail-visible item parsing and refund readers (design §12.1)', () => {

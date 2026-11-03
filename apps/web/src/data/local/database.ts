@@ -145,7 +145,13 @@ export interface InventoryOperationAttemptRecord {
     | 'inventory.costing.activate'
     | 'stock.count_submit'
     | 'cash.count'
-    | 'stock.reconciliation_decide';
+    | 'stock.reconciliation_decide'
+    | 'cash_deposit.request'
+    | 'cash_deposit.decision'
+    | 'cash_deposit.cancel'
+    | 'cash_deposit.delivery_report'
+    | 'cash_deposit.evidence_review'
+    | 'bank_deposit.record';
   readonly payloadVersion: 1 | 2;
   readonly deviceId: string;
   readonly localSequence: number;
@@ -180,7 +186,13 @@ export interface InventoryAttemptRecoveryRecord {
     | 'inventory.costing.activate'
     | 'stock.count_submit'
     | 'cash.count'
-    | 'stock.reconciliation_decide';
+    | 'stock.reconciliation_decide'
+    | 'cash_deposit.request'
+    | 'cash_deposit.decision'
+    | 'cash_deposit.cancel'
+    | 'cash_deposit.delivery_report'
+    | 'cash_deposit.evidence_review'
+    | 'bank_deposit.record';
   readonly originActorId: string;
   readonly deviceId: string;
   readonly state: 'PREPARED' | 'SUBMITTED' | 'TERMINAL' | 'CANCELLED_NEVER_SENT';

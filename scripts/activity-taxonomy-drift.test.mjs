@@ -13,10 +13,14 @@ const indexes = readFileSync(
   'supabase/migrations/20261103350000_sprint_13_5_activity_source_page_indexes.sql',
   'utf8',
 );
+const reporting = readFileSync(
+  'supabase/migrations/20261106190000_phase_2_sprint_3e_reporting_corrections.sql',
+  'utf8',
+);
 const contract = readFileSync('packages/sync-contracts/src/owner-reports.ts', 'utf8');
 const taxonomy = readFileSync('docs/decisions/SPRINT_13_5_ACTIVITY_TAXONOMY.md', 'utf8');
 const router = readFileSync('apps/web/src/app/App.tsx', 'utf8');
-const allSql = `${base}\n${reader}`;
+const allSql = `${base}\n${reader}\n${reporting}`;
 
 const classes = [
   'BUSINESS_EVENT',
@@ -95,9 +99,11 @@ for (const field of [
   "'clientCreatedAt'",
   "'actorRole'",
   "'actorRef'",
+  "'actorUserId'",
+  "'amountCents'",
   "'definitionVersion'",
 ]) {
-  assert.ok(reader.includes(field), `Activity v2 response preserves ${field}`);
+  assert.ok(allSql.includes(field), `Activity v2 response preserves ${field}`);
 }
 assert.match(reader, /order by x\.server_time desc,x\.event_id desc/);
 assert.match(reader, /scopeKey/);
@@ -105,6 +111,8 @@ assert.match(reader, /p_from is null or e\.server_time>=p_from/);
 assert.match(reader, /p_to is null or e\.server_time<p_to/);
 assert.match(reader, /sale_refund_completions/);
 assert.match(reader, /sale_refund_payouts/);
+assert.match(reporting, /cash\.custody_handed_over/);
+assert.match(reporting, /cash_custody_handed_over/);
 assert.match(allSql, /p_actor_role is null or p_actor_role='unknown'.*'INTEGRITY'/s);
 const stockCountBranchStart = reader.indexOf("'stock_counts',c.id::text");
 const stockCountBranchEnd = reader.indexOf('union all', stockCountBranchStart);

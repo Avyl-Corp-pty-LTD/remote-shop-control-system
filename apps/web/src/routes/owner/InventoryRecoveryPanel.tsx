@@ -19,6 +19,12 @@ const OPERATION_LABEL: Record<InventoryAttemptRecoveryRecord['operationType'], s
   'inventory.costing.checkpoint_attest': 'Costing checkpoint',
   'inventory.costing.declaration_save': 'Opening cost declaration',
   'inventory.costing.activate': 'Costing activation',
+  'cash_deposit.request': 'Cash deposit request',
+  'cash_deposit.decision': 'Cash deposit approval',
+  'cash_deposit.cancel': 'Cash deposit cancellation',
+  'cash_deposit.delivery_report': 'Cash deposit delivery report',
+  'cash_deposit.evidence_review': 'Cash deposit evidence review',
+  'bank_deposit.record': 'Cash deposit handover',
 };
 
 /**

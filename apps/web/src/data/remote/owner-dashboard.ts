@@ -1,5 +1,7 @@
 import {
-  ownerCashSummarySchema,
+  ownerCashSummaryV2Schema,
+  cashDepositCustodyReaderV1Schema,
+  cashDepositEligibleCustodiansV1Schema,
   ownerCreditSummarySchema,
   ownerFreshnessSummarySchema,
   ownerHomeSummaryEnvelopeSchema,
@@ -9,6 +11,7 @@ import {
   ownerSalesSummarySchema,
   ownerSalesReportV1Schema,
   ownerCashReportV1Schema,
+  ownerCashReportV5Schema,
   ownerCashReportV2Schema,
   ownerCashReportV3Schema,
   ownerCashReportV4Schema,
@@ -228,6 +231,20 @@ export const ownerDashboardReads = {
         p_anchor_date: anchorDate,
       }),
       ownerCashReportV1Schema,
+    ),
+  cashReportV5: (
+    client: Client,
+    shopId: string,
+    period: 'DAY' | 'WEEK' | 'MONTH',
+    anchorDate: string,
+  ) =>
+    parseRpc(
+      client.rpc('owner_report_cash_v5', {
+        p_shop_id: shopId,
+        p_period: period,
+        p_anchor_date: anchorDate,
+      }),
+      ownerCashReportV5Schema,
     ),
   cashReportV2: (
     client: Client,
@@ -487,7 +504,17 @@ export const ownerDashboardReads = {
       refundExecutionTasksSchema,
     ),
   cash: (client: Client, shopId: string) =>
-    parseRpc(client.rpc('owner_cash_summary', { p_shop_id: shopId }), ownerCashSummarySchema),
+    parseRpc(client.rpc('owner_cash_summary_v2', { p_shop_id: shopId }), ownerCashSummaryV2Schema),
+  cashDepositCustody: (client: Client, shopId: string) =>
+    parseRpc(
+      client.rpc('cash_deposit_custody_v1', { p_shop_id: shopId }),
+      cashDepositCustodyReaderV1Schema,
+    ),
+  cashDepositEligibleCustodians: (client: Client, shopId: string) =>
+    parseRpc(
+      client.rpc('cash_deposit_eligible_custodians_v1', { p_shop_id: shopId }),
+      cashDepositEligibleCustodiansV1Schema,
+    ),
   stock: (client: Client, shopId: string) =>
     parseRpc(client.rpc('owner_stock_summary', { p_shop_id: shopId }), ownerStockSummarySchema),
   inventoryValuationV1: (client: Client, shopId: string) =>

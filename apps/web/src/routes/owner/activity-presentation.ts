@@ -11,6 +11,7 @@ const eventTitles: Record<string, string> = {
   'sale.refund.completed': 'Refund completed',
   'expense.recorded': 'Expense recorded',
   'deposit.recorded': 'Bank deposit recorded',
+  'cash.custody_handed_over': 'Cash handed to custodian',
   'cash.counted': 'Cash count submitted',
   'stock.count_submitted': 'Stock count submitted',
   'credit.repayment.recorded': 'Credit repayment recorded',
@@ -54,5 +55,7 @@ export function presentActivity(event: OwnerActivityFeedV2['items'][number]) {
     status: statusLabels[event.effectStatus] ?? 'Status unavailable',
     eventTypeLabel: event.eventType.replaceAll('.', ' ').replaceAll('_', ' '),
     referenceLabel: (event.canonicalRef?.kind ?? 'record').replaceAll('_', ' '),
+    amountCents: event.amountCents ?? null,
+    actorUserId: event.actorUserId ?? null,
   };
 }

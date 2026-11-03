@@ -884,6 +884,12 @@ const activityEventV2Schema = z
     clientCreatedAt: instant.nullable(),
     actorRole: z.enum(['owner', 'worker', 'unknown']),
     actorRef: z.string().uuid().nullable(),
+    actorUserId: z.string().uuid().nullable().optional(),
+    amountCents: z
+      .string()
+      .regex(/^-?(0|[1-9][0-9]{0,37})$/)
+      .nullable()
+      .optional(),
     effectStatus: z.enum([
       'RECORDED_EVENT',
       'BUSINESS_EFFECT_RECORDED',

@@ -108,6 +108,8 @@ describe('Owner sales report v1 contract', () => {
           actorRole: 'worker',
           actorRef: '50000000-0000-4000-8000-000000000001',
           effectStatus: 'BUSINESS_EFFECT_RECORDED',
+          amountCents: null,
+          actorUserId: null,
           source: { table: 'sales', id: '20000000-0000-4000-8000-000000000001' },
           sourceId: '20000000-0000-4000-8000-000000000001',
           canonicalRef: { kind: 'sale', id: '20000000-0000-4000-8000-000000000001' },
@@ -121,6 +123,28 @@ describe('Owner sales report v1 contract', () => {
     expect(ownerActivityFeedV2Schema.parse(page).items[0]?.effectStatus).toBe(
       'BUSINESS_EFFECT_RECORDED',
     );
+    const custody = ownerActivityFeedV2Schema.parse({
+      ...page,
+      items: [
+        {
+          ...page.items[0],
+          eventId: 'deposit:20000000-0000-4000-8000-000000000002',
+          eventType: 'cash.custody_handed_over',
+          summaryCode: 'cash_custody_handed_over',
+          sourceClass: 'cash',
+          source: { table: 'bank_deposits', id: '20000000-0000-4000-8000-000000000002' },
+          sourceId: '20000000-0000-4000-8000-000000000002',
+          canonicalRef: { kind: 'deposit', id: '20000000-0000-4000-8000-000000000002' },
+          amountCents: '12500',
+          actorUserId: '60000000-0000-4000-8000-000000000001',
+        },
+      ],
+    });
+    expect(custody.items[0]).toMatchObject({
+      eventType: 'cash.custody_handed_over',
+      amountCents: '12500',
+      actorUserId: '60000000-0000-4000-8000-000000000001',
+    });
     expect(() =>
       ownerActivityFeedV2Schema.parse({
         ...page,

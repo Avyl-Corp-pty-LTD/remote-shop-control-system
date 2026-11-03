@@ -1,5 +1,5 @@
 begin;
-select plan(67);
+select plan(68);
 
 select is((select count(*)::integer from public.operation_types where code='owner.expense.correct' and min_payload_version=1 and max_payload_version=1),1,'correction is a registered canonical operation');
 select ok(not private.offline_operation_eligible('owner.expense.correct',1,'{}'::jsonb),'correction operations cannot be queued offline');
@@ -109,6 +109,18 @@ select n,public.owner_correct_expense_v1(envelope) result from s3d_results;
 grant select on s3d_outcomes,s3d_results to authenticated,anon,service_role;
 select is((select count(*)::integer from s3d_outcomes where result->>'state'='accepted'),6,'four correction cases, amount increase, and amount decrease are accepted');
 reset role;
+-- Anchor the cash report from persisted correction facts. Deriving the period
+-- from a paginated reader response made this regression sensitive to reader
+-- ordering and whether every correction happened to appear on the current page.
+create temporary table s3d_correction_period as
+select min(correction_accounting_date) anchor_date
+from public.owner_expense_corrections
+where shop_id='99100000-0000-4000-8000-000000000011';
+grant select on s3d_correction_period to authenticated;
+select is((select count(*)::integer from public.owner_expense_corrections
+  where shop_id='99100000-0000-4000-8000-000000000011'
+    and correction_accounting_date=(select anchor_date from s3d_correction_period)),6,
+  'cash-report fixture anchor is selected from all six persisted correction dates');
 select is((select count(*)::integer from public.owner_expense_corrections where shop_id='99100000-0000-4000-8000-000000000011'),6,'one immutable correction fact is written per corrected source');
 select is((select sum(amount_cents)::bigint from public.expenses where shop_id='99100000-0000-4000-8000-000000000011'),6000::bigint,'corrections preserve every original gross expense fact');
 select is((select count(*)::integer from public.expenses where shop_id='99100000-0000-4000-8000-000000000011'
@@ -156,23 +168,15 @@ select is((select item->>'effectiveAmountCents' from jsonb_array_elements(public
 select is((select item->>'effectiveAmountCents' from jsonb_array_elements(public.owner_expense_register_v3('99100000-0000-4000-8000-000000000011',null,null,null,null,10)->'items') item
   where item->>'expenseId'=pg_temp.uid('99400000',7)::text),'400','V3 exposes 400 cents as the effective amount after decrease');
 select is(public.owner_report_cash_v4('99100000-0000-4000-8000-000000000011','MONTH',
-  (select min((item->'correction'->>'accountingDate')::date)
-    from jsonb_array_elements(public.owner_expense_register_v3('99100000-0000-4000-8000-000000000011',null,null,null,null,10)->'items') item
-    where item->'correction' is not null))->'financialActivity'
+  (select anchor_date from s3d_correction_period))->'financialActivity'
   ->'expenseCorrectionActivity'->>'correctionCount','6','V4 attributes corrections to the correction period');
 select is(public.owner_report_cash_v4('99100000-0000-4000-8000-000000000011','MONTH',
-  (select min((item->'correction'->>'accountingDate')::date)
-    from jsonb_array_elements(public.owner_expense_register_v3('99100000-0000-4000-8000-000000000011',null,null,null,null,10)->'items') item
-    where item->'correction' is not null))->'financialActivity'
+  (select anchor_date from s3d_correction_period))->'financialActivity'
   ->'expenseCorrectionActivity'->>'periodAdjustmentCents','9223372036854773157','V4 applies signed period delta including the amount decrease without double-counting source amounts');
 select is(public.owner_report_cash_v4('99100000-0000-4000-8000-000000000011','MONTH',
-  (select min((item->'correction'->>'accountingDate')::date)
-    from jsonb_array_elements(public.owner_expense_register_v3('99100000-0000-4000-8000-000000000011',null,null,null,null,10)->'items') item
-    where item->'correction' is not null))->'financialActivity'->>'status','AVAILABLE','correction accounting activity is never labeled as no financial activity');
+  (select anchor_date from s3d_correction_period))->'financialActivity'->>'status','AVAILABLE','correction-only activity selected in-period is AVAILABLE even when no shop sessions exist');
 select is(public.owner_report_cash_v4('99100000-0000-4000-8000-000000000011','MONTH',
-  (select min((item->'correction'->>'accountingDate')::date)
-    from jsonb_array_elements(public.owner_expense_register_v3('99100000-0000-4000-8000-000000000011',null,null,null,null,10)->'items') item
-    where item->'correction' is not null))->'financialActivity'->'expenseCorrectionActivity'->>'originalGrossExpenseCents','6000',
+  (select anchor_date from s3d_correction_period))->'financialActivity'->'expenseCorrectionActivity'->>'originalGrossExpenseCents','6000',
   'V4 separately reports original gross expense facts');
 
 reset role;

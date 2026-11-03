@@ -15,6 +15,11 @@ const resolutionAttentionSource = readFileSync(
   'supabase/migrations/20261102160000_sprint_13_3g_capabilities.sql',
   'utf8',
 );
+const reportingSource = readFileSync(
+  'supabase/migrations/20261106190000_phase_2_sprint_3e_reporting_corrections.sql',
+  'utf8',
+);
+const allAttentionSql = `${attentionSource}\n${reportingSource}`;
 
 function enumValues(exportName) {
   const start = contracts.indexOf(`export const ${exportName} = z.enum([`);
@@ -39,9 +44,9 @@ const documentedTypes = [
 ].sort();
 const emittedTypes = [
   ...new Set(
-    [...attentionSource.matchAll(/'(C1|A1|A2|A3|A4|A6|A7|A8|A9|W1|W2|W3|W4|W5|W6|W7|I1)'/gu)].map(
-      (match) => match[1],
-    ),
+    [
+      ...allAttentionSql.matchAll(/'(C1|A1|A2|A3|A4|A6|A7|A8|A9|W1|W2|W3|W4|W5|W6|W7|W8|I1)'/gu),
+    ].map((match) => match[1]),
   ),
 ].sort();
 const reasonSection = taxonomy.slice(
@@ -51,8 +56,8 @@ const reasonSection = taxonomy.slice(
 const documentedReasons = [...reasonSection.matchAll(/`([a-z][a-z0-9_]+)`/gu)].map(
   (match) => match[1],
 );
-const emittedReasonSource = `${attentionSource}\n${refundSource}\n${resolutionAttentionSource}`;
-const emittedReasons = [...new Set([...reasonValues, 'deposit_variance'])]
+const emittedReasonSource = `${allAttentionSql}\n${refundSource}\n${resolutionAttentionSource}`;
+const emittedReasons = [...new Set([...reasonValues, 'deposit_variance', 'custody_outstanding'])]
   .filter(
     (reason) =>
       emittedReasonSource.includes(`'${reason}'`) ||

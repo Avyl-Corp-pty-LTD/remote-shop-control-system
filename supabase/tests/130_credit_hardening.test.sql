@@ -1,5 +1,5 @@
 begin;
-select plan(30);
+select plan(31);
 
 -- Sprint 9's permanent security and invariant manifest. The API contract is
 -- authenticated RPC/view access only; service_role has no credit reader/writer.
@@ -645,6 +645,21 @@ with baseline(signature) as (values
  'public.owner_correct_expense_v1(jsonb)'::regprocedure,
  'public.owner_expense_register_v3(uuid,date,date,text,text,integer,jsonb)'::regprocedure,
  'public.owner_report_cash_v4(uuid,text,date)'::regprocedure
+]::oid[])), phase2_s3e(oid) as (select unnest(array[
+ 'private.assert_custody_open()'::regprocedure,
+ 'private.cash_deposit_append_event(uuid,uuid,uuid,text,uuid,public.shop_role,bigint,uuid,uuid,text,text,text,text)'::regprocedure,
+ 'private.cash_deposit_current_state(uuid,uuid)'::regprocedure,
+ 'private.guard_cash_deposit_event()'::regprocedure,
+ 'private.guard_cash_deposit_request()'::regprocedure,
+ 'private.guard_cash_custody_deposit()'::regprocedure,
+ 'private.assert_cash_deposit_operation(uuid,uuid)'::regprocedure,
+ 'private.check_cash_deposit_operation()'::regprocedure,
+ 'public.cash_deposit_command(jsonb)'::regprocedure,
+ 'public.bank_deposit_record(jsonb)'::regprocedure,
+ 'public.cash_deposit_custody_v1(uuid)'::regprocedure,
+ 'public.cash_deposit_eligible_custodians_v1(uuid)'::regprocedure,
+ 'public.owner_report_cash_v5(uuid,text,date)'::regprocedure,
+ 'public.owner_cash_summary_v2(uuid)'::regprocedure
 ]::oid[])), expected(signature) as (
  select signature from baseline
  union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
@@ -699,6 +714,8 @@ with baseline(signature) as (values
  from phase2_s3c s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
  union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
  from phase2_s3d s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
+ union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
+ from phase2_s3e s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
 ), actual(signature) as (
  select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
  from pg_proc p join pg_namespace n on n.oid=p.pronamespace
@@ -707,9 +724,32 @@ with baseline(signature) as (values
 )
 select ok(not exists(select signature from expected except select signature from actual)
  and not exists(select signature from actual except select signature from expected),
- 'all public/private SECURITY DEFINER signatures equal frozen baseline UNION explicit Sprint 9 through Sprint 13.5 and Sprint 3A manifests; missing='||
+ 'all public/private SECURITY DEFINER signatures equal frozen baseline UNION explicit Sprint 9 through Sprint 13.5 and Sprint 3A through 3E manifests; missing='||
  coalesce((select string_agg(signature,',') from (select signature from actual except select signature from expected) d),'none')||
  '; stale='||coalesce((select string_agg(signature,',') from (select signature from expected except select signature from actual) d),'none'));
+
+select ok((select count(*)=14 and bool_and(p.proowner='postgres'::regrole::oid and p.prosecdef
+    and p.proconfig @> array['search_path=""']::text[]
+    and case when n.nspname='private'
+      then p.proacl='{postgres=X/postgres}'::aclitem[]
+      else p.proacl='{postgres=X/postgres,authenticated=X/postgres}'::aclitem[] end)
+  from unnest(array[
+    'private.assert_custody_open()'::regprocedure,
+    'private.cash_deposit_append_event(uuid,uuid,uuid,text,uuid,public.shop_role,bigint,uuid,uuid,text,text,text,text)'::regprocedure,
+    'private.cash_deposit_current_state(uuid,uuid)'::regprocedure,
+    'private.guard_cash_deposit_event()'::regprocedure,
+    'private.guard_cash_deposit_request()'::regprocedure,
+    'private.guard_cash_custody_deposit()'::regprocedure,
+    'private.assert_cash_deposit_operation(uuid,uuid)'::regprocedure,
+    'private.check_cash_deposit_operation()'::regprocedure,
+    'public.cash_deposit_command(jsonb)'::regprocedure,
+    'public.bank_deposit_record(jsonb)'::regprocedure,
+    'public.cash_deposit_custody_v1(uuid)'::regprocedure,
+    'public.cash_deposit_eligible_custodians_v1(uuid)'::regprocedure,
+    'public.owner_report_cash_v5(uuid,text,date)'::regprocedure,
+    'public.owner_cash_summary_v2(uuid)'::regprocedure
+  ]::oid[]) x(oid) join pg_proc p on p.oid=x.oid join pg_namespace n on n.oid=p.pronamespace),
+  'Sprint 3E SECURITY DEFINER functions are postgres-owned, search-path pinned and have exact private-only or authenticated-only ACLs');
 
 with expected(oid,authenticated_exec) as (select x.oid,
  (n.nspname='public' and p.proname not in ('owner_sales_summary_sprint12','owner_cash_summary_sprint12'))

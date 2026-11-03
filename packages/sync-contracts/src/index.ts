@@ -438,6 +438,55 @@ export const bankDepositRecordPayloadV1Schema = z
       }),
   })
   .strict();
+/** Approved physical removal from a till. This operation does not assert bank delivery. */
+export const bankDepositRecordPayloadV2Schema = z
+  .object({
+    depositId: inventoryId,
+    requestId: inventoryId,
+    custodianUserId: inventoryId,
+    amountCents: positiveCentsStringSchema,
+  })
+  .strict();
+export const cashDepositRequestPayloadV1Schema = z
+  .object({
+    requestId: inventoryId,
+    amountCents: positiveCentsStringSchema,
+  })
+  .strict();
+export const cashDepositDecisionPayloadV1Schema = z.discriminatedUnion('decision', [
+  z
+    .object({
+      requestId: inventoryId,
+      decision: z.literal('approve'),
+      amountCents: positiveCentsStringSchema,
+      custodianUserId: inventoryId,
+    })
+    .strict(),
+  z
+    .object({
+      requestId: inventoryId,
+      decision: z.literal('reject'),
+      reason: z.string().trim().min(1).max(200),
+    })
+    .strict(),
+]);
+export const cashDepositCancelPayloadV1Schema = z
+  .object({ requestId: inventoryId, reason: z.string().trim().min(1).max(200) })
+  .strict();
+export const cashDepositDeliveryReportPayloadV1Schema = z
+  .object({
+    requestId: inventoryId,
+    bankReference: z.string().trim().min(1).max(120).nullable(),
+    evidenceMetadata: z.string().trim().min(1).max(500).nullable(),
+  })
+  .strict();
+export const cashDepositEvidenceReviewPayloadV1Schema = z
+  .object({
+    requestId: inventoryId,
+    reviewOutcome: z.enum(['ACCEPTED', 'INSUFFICIENT']),
+    reviewNote: z.string().trim().min(1).max(200).nullable(),
+  })
+  .strict();
 export const cashCountPayloadV1Schema = z
   .object({
     countId: inventoryId,
@@ -785,7 +834,12 @@ export function resolvePayloadVersion(
 export const OPERATION_TYPE_REGISTRY = createOperationTypeRegistry({
   'sale.create': { minPayloadVersion: 1, maxPayloadVersion: 3 },
   'expense.record': { minPayloadVersion: 1, maxPayloadVersion: 2 },
-  'bank_deposit.record': { minPayloadVersion: 1, maxPayloadVersion: 1 },
+  'bank_deposit.record': { minPayloadVersion: 1, maxPayloadVersion: 2 },
+  'cash_deposit.request': { minPayloadVersion: 1, maxPayloadVersion: 1 },
+  'cash_deposit.decision': { minPayloadVersion: 1, maxPayloadVersion: 1 },
+  'cash_deposit.cancel': { minPayloadVersion: 1, maxPayloadVersion: 1 },
+  'cash_deposit.delivery_report': { minPayloadVersion: 1, maxPayloadVersion: 1 },
+  'cash_deposit.evidence_review': { minPayloadVersion: 1, maxPayloadVersion: 1 },
   'cash.count': { minPayloadVersion: 1, maxPayloadVersion: 1 },
   'purchase.record': { minPayloadVersion: 1, maxPayloadVersion: 1 },
   'purchase.receive': { minPayloadVersion: 1, maxPayloadVersion: 1 },

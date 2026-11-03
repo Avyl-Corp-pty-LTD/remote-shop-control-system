@@ -24,6 +24,7 @@ import ExistingOwnerHome from './OwnerHomePage';
 import ExistingStock from './OwnerStockPage';
 import { Money } from './OwnerMoney';
 import { CatalogueWorkspace } from '../../features/catalogue/CatalogueWorkspace';
+import { CashDepositCustodyPanel } from '../../features/cash/CashDepositCustodyPanel';
 import type {
   OwnerInventoryValuationV1,
   OwnerProfitabilityReportV1,
@@ -126,6 +127,7 @@ const titleCopy: Record<AttentionEnvelope['type'], string> = {
   I1: 'Stock threshold is missing',
   W5: 'Worker tablet needs attention',
   W6: 'Opening basis is unverified',
+  W8: 'Cash handover is still in custody',
 };
 const reasonCopy = {
   operation_needs_attention: 'Operation needs attention',
@@ -136,6 +138,7 @@ const reasonCopy = {
   cash_variance_unreviewed: 'Cash variance not yet reviewed',
   cash_variance_reopened: 'Cash variance review reopened',
   deposit_variance: 'Deposit difference recorded',
+  custody_outstanding: 'Cash handover is still in custody',
   stock_discrepancy_unresolved: 'Count difference not yet decided',
   stock_discrepancy_blocked: "Can't be decided until unresolved operations finish",
   negative_expected_stock: 'Expected stock is negative',
@@ -1157,6 +1160,7 @@ const activityEventCopy: Record<string, string> = {
   cash_count_recorded: 'Cash count recorded',
   stock_count_recorded: 'Stock count recorded',
   expense_recorded: 'Expense recorded',
+  'cash.custody_handed_over': 'Cash handed to custodian',
   credit_repayment_recorded: 'Credit repayment recorded',
   'operation_resolution.verify': 'Canonical check recorded',
   'operation_resolution.acknowledge': 'Owner acknowledgement recorded (not verification)',
@@ -1184,6 +1188,12 @@ function ActivityRows({ items }: { items: readonly OwnerActivityItem[] }) {
           >
             <span>{activityLabel(item)}</span>
             {actor && <span>{actorLabel(actor)}</span>}
+            {item.kind === 'event' && item.value.actorUserId && (
+              <span>Actor {item.value.actorUserId}</span>
+            )}
+            {item.kind === 'event' && item.value.amountCents && (
+              <span>Amount {formatOwnerMoney(item.value.amountCents)}</span>
+            )}
             {time && <time dateTime={time}>{formatOwnerTime(time)}</time>}
           </li>
         );
@@ -2240,8 +2250,8 @@ export function OwnerReportsPage() {
   const data = useOwnerRead('reports-sales-v1', { period, anchorDate }, (shop) =>
     ownerDashboardReads.salesReportV1(readClient(), shop, period, anchorDate),
   );
-  const cashData = useOwnerRead('reports-cash-v4', { period, anchorDate }, (shop) =>
-    ownerDashboardReads.cashReportV4(readClient(), shop, period, anchorDate),
+  const cashData = useOwnerRead('reports-cash-v5', { period, anchorDate }, (shop) =>
+    ownerDashboardReads.cashReportV5(readClient(), shop, period, anchorDate),
   );
   const procurementData = useOwnerRead('reports-procurement-v1', { period, anchorDate }, (shop) =>
     ownerDashboardReads.procurementReportV1(readClient(), shop, period, anchorDate),
@@ -2559,6 +2569,24 @@ export function OwnerReportsPage() {
           <p role="status">No trading sessions opened in this reporting period.</p>
         )}
         {cashData.data && (
+          <dl aria-label="Bank deposit custody totals">
+            <dt>Cash removed from till at handover</dt>
+            <dd>
+              <Money cents={cashData.data.custody.cashRemovedFromTillCents} />
+            </dd>
+            <dt>Delivery reported by custodian</dt>
+            <dd>
+              <Money cents={cashData.data.custody.bankDeliveryReportedCents} />
+            </dd>
+            <dt>Evidence reviewed by Owner</dt>
+            <dd>
+              <Money cents={cashData.data.custody.ownerReviewedCents} />
+            </dd>
+            <dt>Bank settlement confirmed</dt>
+            <dd>No · Sprint 3E does not confirm settlement</dd>
+          </dl>
+        )}
+        {cashData.data && (
           <p role="status">
             {cashData.data.financialActivity.status === 'NO_FINANCIAL_ACTIVITY'
               ? 'No financial activity recorded in this period.'
@@ -2572,11 +2600,14 @@ export function OwnerReportsPage() {
             Original operating expenses:{' '}
             {formatOwnerMoney(
               cashData.data.financialActivity.expenseCorrectionActivity.originalGrossExpenseCents,
-            )}. Signed bookkeeping adjustments:{' '}
-            {cashData.data.financialActivity.expenseCorrectionActivity.correctionCount} correction(s),{' '}
+            )}
+            . Signed bookkeeping adjustments:{' '}
+            {cashData.data.financialActivity.expenseCorrectionActivity.correctionCount}{' '}
+            correction(s),{' '}
             {formatOwnerMoney(
               cashData.data.financialActivity.expenseCorrectionActivity.periodAdjustmentCents,
-            )}. Net adjusted expense effect:{' '}
+            )}
+            . Net adjusted expense effect:{' '}
             {formatOwnerMoney(
               cashData.data.financialActivity.expenseCorrectionActivity
                 .adjustedOperatingExpenseCents,
@@ -3140,7 +3171,7 @@ export function OwnerCashPage() {
                   Cash expenses: <Money cents={c.movementTotals.cashExpensesCents} />
                 </p>
                 <p>
-                  Deposits: <Money cents={c.movementTotals.depositsCents} />
+                  Cash removed from till: <Money cents={c.movementTotals.depositsCents} />
                 </p>
                 <p>
                   Repayments: <Money cents={c.movementTotals.repaymentsCents} />
@@ -3186,6 +3217,9 @@ export function OwnerCashPage() {
           sessionId={session.data.currentSession.sessionId}
           sessionState={session.data.currentSession.state}
         />
+      )}
+      {account?.role === 'owner' && (
+        <CashDepositCustodyPanel sessionId={session.data?.currentSession?.sessionId ?? null} />
       )}
       {account?.role === 'owner' && <OwnerOffSessionOperatingExpenseForm account={account} />}
       <OwnerLastVerifiedCash />
@@ -3243,7 +3277,7 @@ function OwnerOffSessionOperatingExpenseForm({
             ),
           }),
           queryClient.invalidateQueries({
-            queryKey: ownerModulePrefix(account.shopId, account.authGeneration, 'reports-cash-v4'),
+            queryKey: ownerModulePrefix(account.shopId, account.authGeneration, 'reports-cash-v5'),
           }),
         ]);
       }
@@ -4351,7 +4385,7 @@ function OwnerExpenseRegister({
                               queryKey: ownerModulePrefix(
                                 account.shopId,
                                 account.authGeneration,
-                                'reports-cash-v4',
+                                'reports-cash-v5',
                               ),
                             }),
                           ]);
@@ -5046,6 +5080,10 @@ export function OwnerActivityV2Page() {
                             ? `session ${event.eventSessionId.slice(0, 8)}`
                             : 'no session recorded'}
                         </p>
+                        {event.actorUserId && <p>Actor: {event.actorUserId}</p>}
+                        {event.amountCents !== undefined && event.amountCents !== null && (
+                          <p>Amount: {formatOwnerMoney(event.amountCents)}</p>
+                        )}
                         <p>
                           {presentation.referenceLabel} · Record {event.sourceId.slice(-8)}
                         </p>

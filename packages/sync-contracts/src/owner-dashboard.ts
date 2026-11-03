@@ -126,6 +126,7 @@ export const attentionTypeSchema = z.enum([
   'I1',
   'W5',
   'W6',
+  'W8',
 ]);
 export const attentionSeveritySchema = z.enum([
   'CRITICAL',
@@ -142,6 +143,7 @@ export const attentionReasonCodeSchema = z.enum([
   'cash_variance_unreviewed',
   'cash_variance_reopened',
   'deposit_variance',
+  'custody_outstanding',
   'stock_discrepancy_unresolved',
   'stock_discrepancy_blocked',
   'negative_expected_stock',
@@ -168,6 +170,7 @@ export const attentionCanonicalRefSchema = z
       'shop_session',
       'cash_count',
       'deposit',
+      'cash_deposit_request',
       'stock_count',
       'product',
       'shop',
@@ -544,6 +547,12 @@ export const ownerActivityPageSchema = z
               })
               .strict(),
             summaryCode: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/),
+            amountCents: z
+              .string()
+              .regex(/^-?(0|[1-9][0-9]{0,37})$/)
+              .nullable()
+              .optional(),
+            actorUserId: z.string().uuid().nullable().optional(),
           })
           .strict(),
       )
@@ -626,6 +635,78 @@ export const ownerCashSummarySchema = z
   })
   .strict();
 export type OwnerCashSummary = z.infer<typeof ownerCashSummarySchema>;
+
+export const cashDepositCustodyEventV1Schema = z
+  .object({
+    eventId: z.string().uuid(),
+    eventSeq: z.number().int().positive(),
+    type: z.enum([
+      'REQUESTED',
+      'APPROVED',
+      'REJECTED',
+      'CANCELLED',
+      'HANDED_OVER',
+      'DELIVERY_REPORTED',
+      'OWNER_REVIEWED',
+    ]),
+    actorUserId: z.string().uuid(),
+    actorRole: z.enum(['owner', 'worker']),
+    amountCents: exactCents.nullable(),
+    custodianUserId: z.string().uuid().nullable(),
+    giverUserId: z.string().uuid().nullable(),
+    bankReference: z.string().nullable(),
+    evidenceMetadata: z.string().nullable(),
+    reviewOutcome: z.enum(['ACCEPTED', 'INSUFFICIENT']).nullable(),
+    note: z.string().nullable(),
+    recordedAt: instant,
+  })
+  .strict();
+export const cashDepositCustodyItemV1Schema = z
+  .object({
+    requestId: z.string().uuid(),
+    sessionId: z.string().uuid(),
+    requesterUserId: z.string().uuid(),
+    custodianUserId: z.string().uuid().nullable(),
+    amountCents: exactCents,
+    state: z.enum([
+      'REQUESTED',
+      'APPROVED',
+      'REJECTED',
+      'CANCELLED',
+      'HANDED_OVER',
+      'DELIVERY_REPORTED',
+      'OWNER_REVIEWED',
+    ]),
+    selfReported: z.boolean(),
+    handoverAt: instant.nullable(),
+    timeline: z.array(cashDepositCustodyEventV1Schema),
+  })
+  .strict();
+export const cashDepositCustodyReaderV1Schema = z
+  .object({
+    contractVersion: z.literal(1),
+    asOf: instant,
+    items: z.array(cashDepositCustodyItemV1Schema),
+  })
+  .strict();
+export const cashDepositEligibleCustodiansV1Schema = z
+  .object({
+    contractVersion: z.literal(1),
+    asOf: instant,
+    items: z.array(
+      z.object({ userId: z.string().uuid(), role: z.enum(['owner', 'worker']) }).strict(),
+    ),
+  })
+  .strict();
+export const ownerCashSummaryV2Schema = ownerCashSummarySchema.extend({
+  contractVersion: z.literal(2),
+  custody: z
+    .object({
+      outstandingHandoverCents: exactCents,
+      items: z.array(cashDepositCustodyItemV1Schema),
+    })
+    .strict(),
+});
 
 export const ownerStockSummarySchema = z
   .object({

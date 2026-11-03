@@ -42,6 +42,7 @@
     "supabase:test:sprint-13-5-sales-report-api": "node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs sprint-13-5-sales-report-api",
     "supabase:test:inventory-api": "node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs inventory-api",
     "supabase:test:cash-api": "node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs cash-api",
+    "supabase:test:cash-custody-api": "node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs cash-custody-api",
     "supabase:test:cash-concurrency": "node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs cash-concurrency",
     "supabase:test:customer-concurrency": "node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs customer-concurrency",
     "supabase:test:customer-logs": "node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs customer-logs",

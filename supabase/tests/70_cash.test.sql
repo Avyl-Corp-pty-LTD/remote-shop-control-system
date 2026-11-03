@@ -318,7 +318,7 @@ end $x$ $$,'23514','expense cash effect mismatch','accepted till-cash expense wi
 select throws_ok($$do $x$ begin
  perform pg_temp.cash_matrix_deposit('75000000-0000-4000-8000-000000000027','76000000-0000-4000-8000-000000000027',false);
  set constraints all immediate;
-end $x$ $$,'23514','accepted bank deposit requires one source and movement','accepted deposit without movement is rejected by deferred assertion');
+end $x$ $$,'23514','legacy deposit replay integrity mismatch','accepted deposit without movement is rejected by deferred assertion');
 
 select throws_ok($$do $x$ begin
  perform set_config('avyl.operation_claim','72000000-0000-4000-8000-000000000010:75000000-0000-4000-8000-000000000020',true);
@@ -464,7 +464,7 @@ end $x$ $$,'23514','non-accepted operation owns cash facts','cash expense and mo
 select throws_ok($$do $x$ begin
  perform pg_temp.cash_matrix_deposit('75000000-0000-4000-8000-000000000043','76000000-0000-4000-8000-000000000043',true,'needs_attention');
  set constraints all immediate;
-end $x$ $$,'23514','non-accepted operation owns cash facts','bank deposit and movement cannot belong to needs_attention operation');
+end $x$ $$,'23514','nonaccepted custody operation owns facts','bank deposit and movement cannot belong to needs_attention operation');
 
 select throws_ok($$do $x$ begin
  perform pg_temp.cash_matrix_sale('75000000-0000-4000-8000-000000000051','76000000-0000-4000-8000-000000000051','77000000-0000-4000-8000-000000000051','cash',false);
@@ -626,11 +626,11 @@ end $x$ $$,'23514','non-accepted operation owns cash facts','needs_attention dep
 select throws_ok($$do $x$ begin
  perform pg_temp.cash_matrix_deposit('75000000-0000-4000-8000-000000000087','76000000-0000-4000-8000-000000000087',true,'needs_attention');
  set constraints all immediate;
-end $x$ $$,'23514','non-accepted operation owns cash facts','needs_attention deposit plus cash movement is rejected');
+end $x$ $$,'23514','nonaccepted custody operation owns facts','needs_attention deposit plus cash movement is rejected');
 select throws_ok($$do $x$ begin
  perform pg_temp.cash_matrix_deposit('75000000-0000-4000-8000-000000000088','76000000-0000-4000-8000-000000000088',true,'rejected');
  set constraints all immediate;
-end $x$ $$,'23514','non-accepted operation owns cash facts','rejected deposit plus cash movement is rejected');
+end $x$ $$,'23514','nonaccepted custody operation owns facts','rejected deposit plus cash movement is rejected');
 
 -- Count rows must be tied to a real closing attempt. Cycle this fixture session
 -- through legal lifecycle history, then probe rejected count ownership on two

@@ -350,6 +350,20 @@ function WorkerHomeContent({
                 Count cash
               </Link>
             </section>
+            <section
+              className="worker-expense-secondary-action"
+              aria-labelledby="worker-deposit-title"
+            >
+              <div>
+                <h2 id="worker-deposit-title">Bank deposit custody</h2>
+                <p>
+                  Request Owner approval and record cash only when it is physically handed over.
+                </p>
+              </div>
+              <Link className="worker-button worker-button-secondary" to="/worker/cash-deposits">
+                Manage deposit custody
+              </Link>
+            </section>
           </>
         ) : null}
 

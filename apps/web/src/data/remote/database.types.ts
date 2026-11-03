@@ -5652,6 +5652,9 @@ export type Database = {
         }
       }
       cash_count: { Args: { p_envelope: Json }; Returns: Json }
+      cash_deposit_command: { Args: { p_envelope: Json }; Returns: Json }
+      cash_deposit_custody_v1: { Args: { p_shop_id: string }; Returns: Json }
+      cash_deposit_eligible_custodians_v1: { Args: { p_shop_id: string }; Returns: Json }
       close_shop_session: {
         Args: { p_session_id: string }
         Returns: {
@@ -5957,6 +5960,11 @@ export type Database = {
         Returns: Json
       }
       owner_cash_summary: { Args: { p_shop_id: string }; Returns: Json }
+      owner_cash_summary_v2: { Args: { p_shop_id: string }; Returns: Json }
+      owner_report_cash_v5: {
+        Args: { p_anchor_date?: string; p_period: string; p_shop_id: string }
+        Returns: Json
+      }
       owner_cash_summary_sprint12: {
         Args: { p_shop_id: string }
         Returns: Json
