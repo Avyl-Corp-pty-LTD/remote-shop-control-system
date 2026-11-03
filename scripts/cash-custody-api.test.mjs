@@ -2,13 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { localSupabaseEnvironment, requireLocalUrl } from './local-supabase-env.mjs';
-import {
-  ownerActivityPageSchema,
-  ownerAttentionPageSchema,
-  ownerCashSummarySchema,
-} from '../packages/sync-contracts/src/owner-dashboard.ts';
 import { isResumeRpc, withCurrentClosingAttempt } from './resume-shop-trading.mjs';
-import { withCommittedFixture } from './with-committed-fixture.mjs';
 
 const env = localSupabaseEnvironment();
 const url = requireLocalUrl(env.API_URL);
@@ -82,21 +76,6 @@ async function rows(token, table, query) {
       cash_policies: 'cash_policy_view',
     }[table] ?? table;
   const r = await request(`/rest/v1/${safeTable}?${query}`, { token });
-  assert.equal(r.response.status, 200, JSON.stringify(r.body));
-  return r.body;
-}
-async function serviceRows(table, query) {
-  const safeTable =
-    {
-      sale_payments: 'sale_payment_view',
-      expenses: 'expense_view',
-      bank_deposits: 'bank_deposit_view',
-      cash_counts: 'cash_count_view',
-      cash_opening_floats: 'cash_opening_float_view',
-      cash_movements: 'cash_movement_view',
-      cash_policies: 'cash_policy_view',
-    }[table] ?? table;
-  const r = await admin(`/rest/v1/${safeTable}?${query}`, 'GET');
   assert.equal(r.response.status, 200, JSON.stringify(r.body));
   return r.body;
 }

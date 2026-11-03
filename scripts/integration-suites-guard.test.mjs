@@ -73,6 +73,48 @@ test('rejects a test file or env-gated Vitest file that no script runs', () => {
   assert.match(errors.join('\n'), /orphan\.integration\.test\.ts is env-gated/u);
 });
 
+test('accepts unit tests and standalone concurrency checks through their explicit package runners', () => {
+  const packageScripts = {
+    ...base.packageScripts,
+    test: 'vitest run && node --test scripts/cash-api-poison-fixture.test.mjs scripts/summarize-pgtap-suite.test.mjs',
+    'test:sprint-3b-expense-close-concurrency':
+      'node scripts/owner-expense-close-concurrency.test.mjs',
+    'test:sprint-3c-off-session-expense-concurrency':
+      'node scripts/off-session-expense-concurrency.test.mjs',
+    'test:sprint-3d-expense-correction-concurrency':
+      'node scripts/with-disposable-supabase.mjs node scripts/owner-expense-correction-concurrency.test.mjs',
+    'test:conservation':
+      'node scripts/with-disposable-supabase.mjs node scripts/sprint-13-3-conservation-manifest.test.mjs',
+  };
+  assert.deepEqual(
+    validateIntegrationSuites({
+      ...base,
+      packageScripts,
+      scriptFiles: [
+        'scripts/cash-api-poison-fixture.test.mjs',
+        'scripts/summarize-pgtap-suite.test.mjs',
+        'scripts/owner-expense-close-concurrency.test.mjs',
+        'scripts/off-session-expense-concurrency.test.mjs',
+        'scripts/owner-expense-correction-concurrency.test.mjs',
+        'scripts/sprint-13-3-conservation-manifest.test.mjs',
+      ],
+    }),
+    [],
+  );
+});
+
+test('rejects an alternate test runner that omits its registered test file', () => {
+  const errors = validateIntegrationSuites({
+    ...base,
+    packageScripts: {
+      ...base.packageScripts,
+      'test:sprint-3b-expense-close-concurrency': 'node scripts/other.test.mjs',
+    },
+    scriptFiles: ['scripts/owner-expense-close-concurrency.test.mjs'],
+  });
+  assert.match(errors.join('\n'), /owner-expense-close-concurrency\.test\.mjs is not run by its declared alternate runner/u);
+});
+
 test('rejects duplicates, stale entries and a database-rebuilding suite that is not last', () => {
   const errors = validateIntegrationSuites({
     ...base,

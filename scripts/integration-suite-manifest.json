@@ -851,6 +851,22 @@
     "externalExecutables": ["node", "pnpm"],
     "rebuildsDatabase": false
   },
+  "worker-registration-api": {
+    "command": "node scripts/worker-registration-api.test.mjs",
+    "guardContract": "live-disposable-identity",
+    "mutates": true,
+    "connectionSource": "RCSS_TEST_API_URL and RCSS_TEST_DB_URL injected by scripts/with-disposable-supabase.mjs; direct clients revalidate through scripts/local-supabase-env.mjs",
+    "projectSelection": "explicit Supabase workdir /tmp/rcss-sprint133-replay-20261021-2 and project_id rcss-sprint133-replay-20261021",
+    "target": {
+      "projectId": "rcss-sprint133-replay-20261021",
+      "workdir": "/tmp/rcss-sprint133-replay-20261021-2",
+      "apiUrl": "http://127.0.0.1:54441",
+      "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
+    },
+    "transitiveScripts": ["scripts/worker-registration-api.test.mjs"],
+    "externalExecutables": ["node", "psql"],
+    "rebuildsDatabase": false
+  },
   "migration-stop-paths": {
     "command": "node scripts/migration-stop-paths.test.mjs",
     "guardContract": "live-disposable-identity",

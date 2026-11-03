@@ -30,6 +30,10 @@ export default tseslint.config(
     languageOptions: { globals: globals.node },
   },
   {
+    files: ['docs/evidence/**/*.mjs'],
+    languageOptions: { globals: globals.node },
+  },
+  {
     files: ['packages/domain/**/*.{ts,tsx}', 'packages/sync-contracts/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-imports': [

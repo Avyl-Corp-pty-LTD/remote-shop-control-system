@@ -16,13 +16,25 @@ const PREFIX = 'supabase:test:';
 // Plain unit-style node tests that `pnpm test` runs directly; they are not database suites.
 const UNIT_NODE_TESTS = new Set([
   'scripts/local-supabase-env.test.mjs',
+  'scripts/internal-disposable-target.test.mjs',
+  'scripts/working-supabase-target.test.mjs',
   'scripts/database-types-guard.test.mjs',
   'scripts/sprint-11-6-data-matrix-guard.test.mjs',
-  'scripts/sprint-13-3-conservation-manifest.test.mjs',
+  'scripts/cash-api-poison-fixture.test.mjs',
+  'scripts/summarize-pgtap-suite.test.mjs',
   'scripts/refund-contract-drift.test.mjs',
   'scripts/attention-taxonomy-drift.test.mjs',
   'scripts/activity-taxonomy-drift.test.mjs',
   'scripts/integration-suites-guard.test.mjs',
+]);
+
+// These stateful proofs have explicit, separately invoked Sprint runners. They
+// are intentionally not repeated by the broad disposable integration aggregate.
+const ALTERNATE_TEST_RUNNERS = new Map([
+  ['scripts/sprint-13-3-conservation-manifest.test.mjs', 'test:conservation'],
+  ['scripts/owner-expense-close-concurrency.test.mjs', 'test:sprint-3b-expense-close-concurrency'],
+  ['scripts/off-session-expense-concurrency.test.mjs', 'test:sprint-3c-off-session-expense-concurrency'],
+  ['scripts/owner-expense-correction-concurrency.test.mjs', 'test:sprint-3d-expense-correction-concurrency'],
 ]);
 
 function listFiles(directory, predicate) {
@@ -156,7 +168,19 @@ export function validateIntegrationSuites({
     .map(({ command = '' }) => command)
     .join('\n');
   for (const file of scriptFiles) {
-    if (UNIT_NODE_TESTS.has(file)) continue;
+    if (UNIT_NODE_TESTS.has(file)) {
+      if (!packageScripts.test?.includes(file))
+        errors.push(`${file} is not run by the package test command.`);
+      continue;
+    }
+    const alternateRunner = ALTERNATE_TEST_RUNNERS.get(file);
+    if (alternateRunner) {
+      if (!packageScripts[alternateRunner]?.includes(file))
+        errors.push(`${file} is not run by its declared alternate runner ${alternateRunner}.`);
+      if (wired.includes(file))
+        errors.push(`${file} is duplicated in both the integration aggregate and an alternate runner.`);
+      continue;
+    }
     if (!wired.includes(file))
       errors.push(`${file} is not run by any ${PREFIX}* script, so CI would never execute it.`);
   }
