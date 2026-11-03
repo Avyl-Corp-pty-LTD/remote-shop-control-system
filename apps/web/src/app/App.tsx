@@ -15,6 +15,7 @@ const WorkerCustomerRegistrationPage = lazy(
 );
 const WorkerExpensePage = lazy(() => import('../routes/worker/WorkerExpensePage'));
 const WorkerCreditRepaymentPage = lazy(() => import('../routes/worker/WorkerCreditRepaymentPage'));
+const WorkerRefundPage = lazy(() => import('../routes/worker/WorkerRefundPage'));
 const WorkerStockPage = lazy(() => import('../routes/worker/WorkerStockPage'));
 const WorkerStockCountPage = lazy(() => import('../routes/worker/WorkerStockCountPage'));
 const WorkerCashCountPage = lazy(() => import('../routes/worker/WorkerCashCountPage'));
@@ -35,6 +36,7 @@ const OwnerSalesPage = lazy(() =>
 const OwnerSaleDetailPage = lazy(() =>
   import('../routes/owner/OwnerPages').then((module) => ({ default: module.OwnerSaleDetailPage })),
 );
+const OwnerRefundPage = lazy(() => import('../routes/owner/OwnerRefundPage'));
 const OwnerReportsPage = lazy(() =>
   import('../routes/owner/OwnerPages').then((module) => ({ default: module.OwnerReportsPage })),
 );
@@ -330,6 +332,7 @@ function AppRoutes() {
                 <Route path="attention" element={<OwnerAttentionPage />} />
                 <Route path="sales" element={<OwnerSalesPage />} />
                 <Route path="reports/sale/:saleId" element={<OwnerSaleDetailPage />} />
+                <Route path="refunds" element={<OwnerRefundPage />} />
                 <Route path="reports" element={<OwnerReportsPage />} />
                 <Route path="cash" element={<OwnerCashPage />} />
                 <Route path="stock" element={<OwnerStockDashboardPage />} />
@@ -343,6 +346,10 @@ function AppRoutes() {
             <Route path="/worker/register-customer" element={<WorkerCustomerRegistrationRoute />} />
             <Route path="/worker/expense" element={<WorkerExpenseRoute />} />
             <Route path="/worker/repayment" element={<WorkerCreditRepaymentRoute />} />
+            <Route
+              path="/worker/refunds"
+              element={<WorkerOnlineInventoryRoute page={WorkerRefundPage} />}
+            />
             <Route
               path="/worker/stock"
               element={<WorkerOnlineInventoryRoute page={WorkerStockPage} />}

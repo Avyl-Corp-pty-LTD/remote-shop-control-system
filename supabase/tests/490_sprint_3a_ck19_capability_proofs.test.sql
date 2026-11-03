@@ -87,7 +87,7 @@ revoke all on function pg_temp.ck19_mutant_is_rejected(text,boolean) from public
 
 create temp table ck19_reference (like public.shop_session_close_exceptions);
 alter table pg_temp.ck19_reference add constraint ck19_reference_check check (
-  (note IS NULL OR (length(note) BETWEEN 1 AND 200 AND note !~ '[[:cntrl:]]' AND note !~ '[0-9]{13,}'))
+  (note IS NULL OR (length(note) >= 1 AND length(note) <= 200 AND note !~ '[[:cntrl:]]' AND note !~ '[0-9]{13,}'))
   AND authorizing_role = 'owner'::public.shop_role
 );
 
@@ -98,6 +98,14 @@ select is(
    where conrelid = 'public.shop_session_close_exceptions'::regclass
      and conname = 'shop_session_close_exceptions_ck19'),
   'live CK19 deparse matches the approved manifest expression'
+);
+select is(
+  (select conbin::text from pg_catalog.pg_constraint
+   where conrelid = 'pg_temp.ck19_reference'::regclass and conname = 'ck19_reference_check'),
+  (select conbin::text from pg_catalog.pg_constraint
+   where conrelid = 'public.shop_session_close_exceptions'::regclass
+     and conname = 'shop_session_close_exceptions_ck19'),
+  'live CK19 operator/type/cast tree matches the normalized canonical expression'
 );
 select ok((
   with note_values(note) as (
@@ -134,6 +142,19 @@ select ok(pg_temp.ck19_mutant_is_rejected(
   '(note IS NULL OR (length(note) BETWEEN 1 AND 200 AND note !~ ''[[:cntrl:]]'' AND note !~ ''[0-9]{13,}'')) AND authorizing_role = ''owner''::public.shop_role',
   true),
   'checker rejects an unvalidated CK19');
+
+select ok(pg_temp.ck19_mutant_is_rejected(
+  '(note IS NULL OR (length(note) > 1 AND length(note) <= 200 AND note !~ ''[[:cntrl:]]'' AND note !~ ''[0-9]{13,}'')) AND authorizing_role = ''owner''::public.shop_role'),
+  'checker rejects a changed inclusive lower-bound operator');
+select ok(pg_temp.ck19_mutant_is_rejected(
+  '(note IS NULL OR (length(note) >= 1 AND length(note) <= 200 AND note !~ ''[[:cntrl:]]'' AND note !~ ''[0-9]{12,}'')) AND authorizing_role = ''owner''::public.shop_role'),
+  'checker rejects a changed numeric-redaction threshold');
+select ok(pg_temp.ck19_mutant_is_rejected(
+  '(note IS NULL OR (length(note) >= 1 AND length(note) <= 200 AND note !~ ''[[:cntrl:]]'' AND note !~ ''[0-9]{13,}'')) AND authorizing_role::text = ''owner''::text'),
+  'checker rejects an altered role cast and comparison operator');
+select ok(pg_temp.ck19_mutant_is_rejected(
+  '(note IS NOT NULL AND length(note) >= 1 AND length(note) <= 200 AND note !~ ''[[:cntrl:]]'' AND note !~ ''[0-9]{13,}'') AND authorizing_role = ''owner''::public.shop_role'),
+  'checker rejects changed NULL semantics');
 
 select ok(pg_temp.ck19_mutant_is_rejected(null),
   'checker rejects missing CK19');

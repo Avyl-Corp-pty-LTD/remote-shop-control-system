@@ -29,6 +29,7 @@ import {
   ownerAttentionQualityTotalsV1Schema,
   ownerSaleDetailV1Schema,
   ownerSaleDetailV2Schema,
+  ownerSaleRefundPreviewV1Schema,
   ownerActivityFeedV2Schema,
   ownerSessionWindowsSchema,
   ownerStockSummarySchema,
@@ -444,6 +445,15 @@ export const ownerDashboardReads = {
     parseRpc(
       client.rpc('owner_sale_detail_v2', { p_shop_id: shopId, p_sale_id: saleId }),
       ownerSaleDetailV2Schema,
+    ),
+  saleRefundPreviewV1: (client: Client, shopId: string, saleId: string, plan: unknown = null) =>
+    parseRpc(
+      client.rpc('owner_sale_refund_preview_v1', {
+        p_shop_id: shopId,
+        p_sale_id: saleId,
+        p_plan: plan as never,
+      }),
+      ownerSaleRefundPreviewV1Schema,
     ),
   freshness: (client: Client, shopId: string) =>
     parseRpc(

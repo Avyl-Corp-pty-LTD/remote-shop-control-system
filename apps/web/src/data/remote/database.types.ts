@@ -6098,6 +6098,10 @@ export type Database = {
         Args: { p_sale_id: string; p_shop_id: string }
         Returns: Json
       }
+      owner_sale_refund_preview_v1: {
+        Args: { p_plan?: Json; p_sale_id: string; p_shop_id: string }
+        Returns: Json
+      }
       owner_sales_summary: {
         Args: { p_shop_id: string; p_window?: string }
         Returns: Json

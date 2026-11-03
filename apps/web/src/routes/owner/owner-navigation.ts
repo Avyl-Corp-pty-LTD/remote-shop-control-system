@@ -8,6 +8,7 @@ import {
   House,
   LayoutDashboard,
   PackageCheck,
+  RotateCcw,
   ShoppingCart,
   TrendingUp,
   TriangleAlert,
@@ -38,6 +39,7 @@ export const ownerDestinations: readonly OwnerDestination[] = [
     icon: ShoppingCart,
     keywords: ['transactions', 'gross', 'payment mix', 'average per sale'],
   },
+  { label: 'Refunds', path: '/owner/refunds', icon: RotateCcw, keywords: ['returns', 'refund eligibility', 'authorize refund', 'refund status'] },
   {
     label: 'Activity',
     path: '/owner/activity',

@@ -378,7 +378,11 @@ function AttentionAmount({ item }: { item: AttentionEnvelope }) {
 }
 /** No `/owner/refund` route exists; refund items are already on Attention (F-17). */
 function AttentionDestinationLink({ item }: { item: AttentionEnvelope }) {
-  if (item.actionRoute === 'refund') return null;
+  if (item.actionRoute === 'refund') {
+    return item.canonicalRef.saleId ? (
+      <Link to={`/owner/reports/sale/${item.canonicalRef.saleId}`}>Open original sale and refund history</Link>
+    ) : null;
+  }
   return (
     <Link to={item.actionRoute === 'system' ? '/owner#system' : `/owner/${item.actionRoute}`}>
       {item.actionRoute === 'system'
@@ -2017,6 +2021,7 @@ export function OwnerSaleDetailPage() {
               {detail.data.amendments.some((amendment) => amendment.refundCompleted) ? 'Yes' : 'No'}
             </dd>
           </dl>
+          <Link to={`/owner/refunds?saleId=${detail.data.saleId}`}>Review refund eligibility</Link>
           <h2>Original lines</h2>
           <div className="owner-table-scroll">
             <table>

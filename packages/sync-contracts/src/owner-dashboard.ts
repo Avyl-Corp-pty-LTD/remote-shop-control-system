@@ -1148,6 +1148,67 @@ export const refundExecutionTasksSchema = z
 export type RefundExecutionTasks = z.infer<typeof refundExecutionTasksSchema>;
 export type RefundExecutionTask = RefundExecutionTasks['tasks'][number];
 
+const refundCentsString = z.string().regex(/^(0|[1-9][0-9]*)$/);
+const refundQuantityString = z.string().regex(/^(0|[1-9][0-9]*)$/);
+const refundPreviewLineSchema = z.object({
+  sourceType: z.enum(['sale_line', 'replacement_line']),
+  sourceLineId: z.string().uuid(),
+  productName: z.string().min(1).max(160),
+  productKind: z.enum(['physical', 'digital_service']),
+  unitCode: z.string().min(1).max(32),
+  unitPriceCents: refundCentsString,
+  originalQuantityThousandths: refundQuantityString,
+  refundedQuantityThousandths: refundQuantityString,
+  reservedQuantityThousandths: refundQuantityString,
+  remainingEligibleQuantityThousandths: refundQuantityString,
+  maximumRefundCents: refundCentsString,
+  returnDispositions: z.array(z.enum(['returned_sellable', 'returned_damaged', 'returned_expired', 'not_returned', 'digital'])).min(1).max(4),
+}).strict();
+const refundPreviewAttemptSchema = z.object({
+  attemptId: z.string().uuid(), method: z.enum(['cash', 'card']),
+  outcome: z.enum(['unresolved', 'executed', 'not_executed']),
+  executionSessionId: z.string().uuid(), startedAt: instant,
+}).strict();
+export const ownerSaleRefundPreviewV1Schema = z.object({
+  contractVersion: z.literal(1), asOf: instant, saleId: z.string().uuid().nullable(), saleReference: z.string().min(1).max(64).nullable(),
+  revision: refundQuantityString, eligible: z.boolean(),
+  denialReasonCode: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/).nullable(),
+  maximumRefundCents: refundCentsString, potentialAfterReservationReleaseCents: refundCentsString,
+  lines: z.array(refundPreviewLineSchema).max(400),
+  tenders: z.object({ cashCents: refundCentsString, cardCents: refundCentsString, creditCents: refundCentsString }).strict(),
+  creditConstraints: z.object({
+    obligationExists: z.boolean(), remainingAfterRefundReservationsCents: refundCentsString,
+    reservedReductionCents: refundCentsString, cardReimbursementCapacityCents: refundCentsString,
+    policyCode: z.literal('debt_first_remainder_reimbursement'),
+  }).strict(),
+  authorizationHistory: z.array(z.object({
+    authorizationId: z.string().uuid(), operationId: z.string().uuid(),
+    state: z.enum(['authorized', 'executing', 'executed', 'completed', 'cancelled']),
+    authorizedAt: instant, expiresAt: instant, refundAmountCents: refundCentsString,
+  }).strict()).max(100),
+  existingAuthorization: z.object({
+    authorizationId: z.string().uuid(), state: z.enum(['authorized', 'executing', 'executed']),
+    expiresAt: instant, refundAmountCents: refundCentsString, cashAmountCents: refundCentsString,
+    cardAmountCents: refundCentsString, creditAmountCents: refundCentsString,
+    cancelPermitted: z.boolean(), finalizePermitted: z.boolean(),
+    legs: z.array(z.object({ method: z.enum(['cash', 'card']), amountCents: refundCentsString,
+      tenderCents: refundCentsString, reimbursementCents: refundCentsString }).strict()).max(2),
+    attempts: z.array(refundPreviewAttemptSchema).max(20),
+    reservedLines: z.array(z.object({ sourceType: z.enum(['sale_line', 'replacement_line']),
+      sourceLineId: z.string().uuid(), quantityThousandths: refundQuantityString,
+      amountCents: refundCentsString }).strict()).max(200),
+  }).strict().nullable(),
+  planPreview: z.object({ eligible: z.boolean(),
+    denialReasonCode: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/).nullable(),
+    refundAmountCents: refundCentsString, expectedRevision: refundQuantityString.nullable() }).strict().nullable(),
+}).strict().superRefine((preview, ctx) => {
+  if (preview.eligible !== (preview.denialReasonCode === null))
+    ctx.addIssue({ code: 'custom', path: ['eligible'], message: 'Eligibility and denial code must agree.' });
+  if (preview.planPreview && preview.planPreview.eligible !== (preview.planPreview.denialReasonCode === null))
+    ctx.addIssue({ code: 'custom', path: ['planPreview'], message: 'Plan eligibility and denial code must agree.' });
+});
+export type OwnerSaleRefundPreviewV1 = z.infer<typeof ownerSaleRefundPreviewV1Schema>;
+
 const inventoryQuantity = z.string().regex(/^-?\d+(?:\.\d{1,3})?$/);
 const signedIntegerString = z.string().regex(/^-?\d+$/);
 const inventoryValuationProductSchema = z

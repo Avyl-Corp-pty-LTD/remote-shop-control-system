@@ -3358,6 +3358,71 @@ a {
   margin: 0.35rem 0 0;
   color: #53645c;
 }
+.worker-refund-list {
+  display: grid;
+  gap: 0.9rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.worker-refund-card {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--worker-line);
+  border-radius: 0.7rem;
+  background: #fff;
+}
+.worker-refund-card h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.05rem;
+}
+.worker-refund-card dl {
+  display: grid;
+  grid-template-columns: minmax(8rem, 0.75fr) minmax(0, 1.25fr);
+  gap: 0.45rem 0.8rem;
+  margin: 0;
+}
+.worker-refund-card dt {
+  color: #53645c;
+}
+.worker-refund-card dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.worker-refund-card section {
+  margin-top: 0.8rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--worker-line);
+}
+.worker-refund-card fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.worker-refund-card legend {
+  width: 100%;
+  margin-bottom: 0.55rem;
+  font-weight: 600;
+}
+.worker-refund-card button {
+  min-height: 2.75rem;
+}
+@media (max-width: 34rem) {
+  .worker-refund-card dl {
+    grid-template-columns: 1fr;
+    gap: 0.2rem;
+  }
+  .worker-refund-card dd + dt {
+    margin-top: 0.35rem;
+  }
+  .worker-refund-card fieldset button {
+    flex: 1 1 100%;
+  }
+}
 .worker-repayment-search,
 .worker-repayment-amount {
   display: grid;

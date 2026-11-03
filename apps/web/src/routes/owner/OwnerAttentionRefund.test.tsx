@@ -170,7 +170,7 @@ describe('Owner Attention with live 13.2B refund records (Phase 0 / O-5)', () =>
     vi.unstubAllGlobals();
   });
 
-  it('F-1/F-17: refund row has refund copy, an authorised amount, no payout claim and no dead link', () => {
+  it('F-1/F-17: refund row links to the original sale without claiming a payout', () => {
     renderAt('/owner/attention', <OwnerAttentionPage />);
     const list = screen.getByRole('region', { name: 'Open attention items' });
     const rows = within(list).getAllByRole('listitem');
@@ -182,7 +182,10 @@ describe('Owner Attention with live 13.2B refund records (Phase 0 / O-5)', () =>
     )!;
     expect(within(refundRow).getByText('Approving Owner no longer has access')).toBeInTheDocument();
     expect(within(refundRow).getByText(/Authorised amount:/)).toBeInTheDocument();
-    expect(within(refundRow).queryByRole('link')).toBeNull();
+    expect(within(refundRow).getByRole('link', { name: 'Open original sale and refund history' })).toHaveAttribute(
+      'href',
+      `/owner/reports/sale/${saleId}`,
+    );
     expect(within(refundRow).queryByText(/refunded|paid out/i)).toBeNull();
     expect(within(operationRow).getByRole('link', { name: 'Open Attention' })).toHaveAttribute(
       'href',
