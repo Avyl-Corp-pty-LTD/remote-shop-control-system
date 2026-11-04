@@ -112,7 +112,55 @@ test('rejects an alternate test runner that omits its registered test file', () 
     },
     scriptFiles: ['scripts/owner-expense-close-concurrency.test.mjs'],
   });
-  assert.match(errors.join('\n'), /owner-expense-close-concurrency\.test\.mjs is not run by its declared alternate runner/u);
+  assert.match(
+    errors.join('\n'),
+    /owner-expense-close-concurrency\.test\.mjs is not run by its declared alternate runner/u,
+  );
+});
+
+test('rejects a database-mutating alternate runner without a registered identity mechanism', () => {
+  const errors = validateIntegrationSuites({
+    ...base,
+    scriptFiles: ['scripts/owner-expense-close-concurrency.test.mjs'],
+    alternateTestRunners: new Map([
+      [
+        'scripts/owner-expense-close-concurrency.test.mjs',
+        {
+          packageScript: 'test:sprint-3b-expense-close-concurrency',
+          mutates: true,
+          contract: null,
+        },
+      ],
+    ]),
+  });
+  assert.match(errors.join('\n'), /without a trusted registered identity contract/u);
+});
+
+test('alternate runner cannot pass by declaring an identity mechanism without importing it', () => {
+  const file = 'scripts/off-session-expense-concurrency.test.mjs';
+  const errors = validateIntegrationSuites({
+    ...base,
+    packageScripts: {
+      ...base.packageScripts,
+      'test:sprint-3c-off-session-expense-concurrency': `node ${file}`,
+    },
+    scriptFiles: [file],
+    sourceFiles: new Map([
+      [file, 'const targetIdentityMechanism = "runner-self-verified-sprint4-manifest";'],
+    ]),
+  });
+  assert.match(errors.join('\n'), /does not use the real Sprint 4 identity module/u);
+});
+
+test('unknown database runner defaults to mutating and must be explicitly registered', () => {
+  const errors = validateIntegrationSuites({
+    ...base,
+    scriptFiles: ['scripts/unregistered-db-runner.test.mjs'],
+    sourceFiles: new Map([
+      ['scripts/unregistered-db-runner.test.mjs', 'await database.exec(sql);'],
+    ]),
+  });
+  assert.match(errors.join('\n'), /is not run by any supabase:test/u);
 });
 
 test('rejects duplicates, stale entries and a database-rebuilding suite that is not last', () => {

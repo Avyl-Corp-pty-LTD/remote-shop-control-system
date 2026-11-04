@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
+import * as ts from 'typescript';
 import {
   DATABASE_REBUILDING_SUITE,
   INTEGRATION_SUITES,
@@ -26,15 +27,46 @@ const UNIT_NODE_TESTS = new Set([
   'scripts/attention-taxonomy-drift.test.mjs',
   'scripts/activity-taxonomy-drift.test.mjs',
   'scripts/integration-suites-guard.test.mjs',
+  'scripts/sprint4-test-target-identity.test.mjs',
+  'scripts/off-session-expense-runner-contract.test.mjs',
 ]);
 
-// These stateful proofs have explicit, separately invoked Sprint runners. They
-// are intentionally not repeated by the broad disposable integration aggregate.
+// These stateful proofs have explicit, separately invoked Sprint runners. The
+// 3B and 3D fingerprints are incomplete and remain restricted legacy gates;
+// neither is approved for the Sprint 4 shared-cluster clone.
 const ALTERNATE_TEST_RUNNERS = new Map([
-  ['scripts/sprint-13-3-conservation-manifest.test.mjs', 'test:conservation'],
-  ['scripts/owner-expense-close-concurrency.test.mjs', 'test:sprint-3b-expense-close-concurrency'],
-  ['scripts/off-session-expense-concurrency.test.mjs', 'test:sprint-3c-off-session-expense-concurrency'],
-  ['scripts/owner-expense-correction-concurrency.test.mjs', 'test:sprint-3d-expense-correction-concurrency'],
+  [
+    'scripts/sprint-13-3-conservation-manifest.test.mjs',
+    {
+      packageScript: 'test:conservation',
+      mutates: false,
+      contract: 'read-only-wrapper',
+    },
+  ],
+  [
+    'scripts/owner-expense-close-concurrency.test.mjs',
+    {
+      packageScript: 'test:sprint-3b-expense-close-concurrency',
+      mutates: true,
+      contract: 'restricted-legacy-3b',
+    },
+  ],
+  [
+    'scripts/off-session-expense-concurrency.test.mjs',
+    {
+      packageScript: 'test:sprint-3c-off-session-expense-concurrency',
+      mutates: true,
+      contract: 'sprint4-session-bound',
+    },
+  ],
+  [
+    'scripts/owner-expense-correction-concurrency.test.mjs',
+    {
+      packageScript: 'test:sprint-3d-expense-correction-concurrency',
+      mutates: true,
+      contract: 'restricted-legacy-3d',
+    },
+  ],
 ]);
 
 function listFiles(directory, predicate) {
@@ -93,12 +125,77 @@ function readFileExists(path) {
   }
 }
 
+function usesSprint4IdentityModule(source) {
+  const ast = ts.createSourceFile(
+    'runner.mjs',
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.JS,
+  );
+  const imports = ast.statements.filter(ts.isImportDeclaration);
+  const identityImport = imports.find(
+    (declaration) =>
+      ts.isStringLiteral(declaration.moduleSpecifier) &&
+      declaration.moduleSpecifier.text === './sprint4-test-target-identity.mjs',
+  );
+  const importedNames = new Set(
+    identityImport &&
+      ts.isImportDeclaration(identityImport) &&
+      identityImport.importClause?.namedBindings &&
+      ts.isNamedImports(identityImport.importClause.namedBindings)
+      ? identityImport.importClause.namedBindings.elements.map((element) => element.name.text)
+      : [],
+  );
+  const guardedFunctions = new Map();
+  const calls = new Set();
+  const visit = (node) => {
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression))
+      calls.add(node.expression.text);
+    if (
+      ts.isFunctionDeclaration(node) &&
+      node.name &&
+      ['executePsqlBatch', 'interpretPsqlOutcome'].includes(node.name.text)
+    ) {
+      const expectedCall =
+        node.name.text === 'executePsqlBatch' ? 'guardSprint4Sql' : 'parseOperationResponse';
+      let callsExpected = false;
+      const inspect = (child) => {
+        if (
+          ts.isCallExpression(child) &&
+          ts.isIdentifier(child.expression) &&
+          child.expression.text === expectedCall
+        )
+          callsExpected = true;
+        ts.forEachChild(child, inspect);
+      };
+      if (node.body) inspect(node.body);
+      guardedFunctions.set(node.name.text, callsExpected);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(ast);
+  return (
+    importedNames.has('guardSprint4Sql') &&
+    importedNames.has('requireSprint4TargetInContainer') &&
+    importedNames.has('buildOffSessionConcurrencyBatch') &&
+    guardedFunctions.get('executePsqlBatch') === true &&
+    guardedFunctions.get('interpretPsqlOutcome') === true &&
+    calls.has('buildOffSessionConcurrencyBatch') &&
+    calls.has('requireSprint4TargetInContainer') &&
+    calls.has('runConcurrentOperations') &&
+    calls.has('executePsqlBatch')
+  );
+}
+
 export function validateIntegrationSuites({
   packageScripts,
   suites = INTEGRATION_SUITES,
   suiteManifest = INTEGRATION_SUITE_MANIFEST,
   scriptFiles,
   gatedVitestFiles,
+  alternateTestRunners = ALTERNATE_TEST_RUNNERS,
+  sourceFiles = new Map(),
 }) {
   const errors = [];
   const declared = Object.keys(packageScripts)
@@ -173,12 +270,47 @@ export function validateIntegrationSuites({
         errors.push(`${file} is not run by the package test command.`);
       continue;
     }
-    const alternateRunner = ALTERNATE_TEST_RUNNERS.get(file);
+    const alternateRunner = alternateTestRunners.get(file);
     if (alternateRunner) {
-      if (!packageScripts[alternateRunner]?.includes(file))
-        errors.push(`${file} is not run by its declared alternate runner ${alternateRunner}.`);
+      const command = packageScripts[alternateRunner.packageScript] ?? '';
+      if (!command.includes(file))
+        errors.push(
+          `${file} is not run by its declared alternate runner ${alternateRunner.packageScript}.`,
+        );
+      const source =
+        sourceFiles.get(file) ??
+        (readFileExists(resolve(root, file)) ? readFileSync(resolve(root, file), 'utf8') : '');
+      const mutates = alternateRunner.mutates !== false;
+      if (mutates && !source)
+        errors.push(`${file} is an unknown mutating runner without inspectable registered code.`);
+      if (mutates && alternateRunner.contract === 'sprint4-session-bound') {
+        if (!usesSprint4IdentityModule(source) || !command.includes(file))
+          errors.push(
+            `${file} does not use the real Sprint 4 identity module for every SQL helper.`,
+          );
+      } else if (mutates && alternateRunner.contract === 'restricted-legacy-3b') {
+        if (command !== 'node scripts/owner-expense-close-concurrency.test.mjs')
+          errors.push(`${file} restricted legacy entry command changed and requires review.`);
+      } else if (mutates && alternateRunner.contract === 'restricted-legacy-3d') {
+        if (
+          !command.startsWith(
+            'node scripts/with-disposable-supabase.mjs node scripts/owner-expense-correction-concurrency.test.mjs',
+          )
+        )
+          errors.push(`${file} restricted legacy entry command changed and requires review.`);
+      } else if (
+        mutates &&
+        alternateRunner.contract !== 'restricted-legacy-3b' &&
+        alternateRunner.contract !== 'restricted-legacy-3d'
+      ) {
+        errors.push(
+          `${file} mutates database state without a trusted registered identity contract.`,
+        );
+      }
       if (wired.includes(file))
-        errors.push(`${file} is duplicated in both the integration aggregate and an alternate runner.`);
+        errors.push(
+          `${file} is duplicated in both the integration aggregate and an alternate runner.`,
+        );
       continue;
     }
     if (!wired.includes(file))
