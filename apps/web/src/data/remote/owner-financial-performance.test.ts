@@ -165,3 +165,65 @@ describe('Owner financial performance application reader', () => {
     ).rejects.toMatchObject({ code: 'UNAVAILABLE' });
   });
 });
+
+describe('Owner financial performance reader failure classification (Sprint 4D)', () => {
+  it('classifies a resolved postgrest-js network failure (status 0, empty code) as transient', async () => {
+    // postgrest-js never rejects on a failed fetch; it resolves with status 0 and code ''.
+    const rpc = vi.fn().mockResolvedValue({
+      data: null,
+      error: { code: '', message: 'TypeError: Failed to fetch', details: '', hint: '' },
+      status: 0,
+    });
+    await expect(
+      ownerDashboardReads.financialPerformanceV1({ rpc } as never, shopId, period),
+    ).rejects.toMatchObject({ code: 'TRANSIENT_READ_FAILURE', diagnostic: 'rpc:none:0' });
+  });
+
+  it('classifies an expired or rejected access token as an authentication problem', async () => {
+    for (const failure of [
+      { error: { code: 'PGRST301' }, status: 401 },
+      { error: { code: 'PGRST303' }, status: 401 },
+      { error: { code: '' }, status: 401 },
+    ]) {
+      const rpc = vi.fn().mockResolvedValue({ data: null, ...failure });
+      await expect(
+        ownerDashboardReads.financialPerformanceV1({ rpc } as never, shopId, period),
+      ).rejects.toMatchObject({ code: 'AUTHENTICATION_EXPIRED' });
+    }
+  });
+
+  it('keeps an Owner authorization denial distinct from authentication expiry', async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: null, error: { code: '42501' }, status: 403 });
+    await expect(
+      ownerDashboardReads.financialPerformanceV1({ rpc } as never, shopId, period),
+    ).rejects.toMatchObject({ code: 'NOT_AUTHORIZED', diagnostic: 'rpc:42501:403' });
+  });
+
+  it('treats gateway unavailability as transient and other server errors as unavailable', async () => {
+    const gateway = vi.fn().mockResolvedValue({ data: null, error: { code: '' }, status: 503 });
+    await expect(
+      ownerDashboardReads.financialPerformanceV1({ rpc: gateway } as never, shopId, period),
+    ).rejects.toMatchObject({ code: 'TRANSIENT_READ_FAILURE' });
+    const server = vi.fn().mockResolvedValue({ data: null, error: { code: 'XX000' }, status: 500 });
+    await expect(
+      ownerDashboardReads.financialPerformanceV1({ rpc: server } as never, shopId, period),
+    ).rejects.toMatchObject({ code: 'UNAVAILABLE', diagnostic: 'rpc:XX000:500' });
+  });
+
+  it('records schema issue paths, never values, for a response that fails validation', async () => {
+    const rpc = vi.fn().mockResolvedValue({
+      data: {
+        ...report,
+        physicalCogs: { ...report.physicalCogs, availability: 'PARTIAL', amountCents: '400' },
+      },
+      error: null,
+    });
+    const failure = await ownerDashboardReads
+      .financialPerformanceV1({ rpc } as never, shopId, period)
+      .catch((error: unknown) => error);
+    expect(failure).toMatchObject({ code: 'UNAVAILABLE' });
+    const diagnostic = (failure as { diagnostic: string }).diagnostic;
+    expect(diagnostic).toMatch(/^response_schema:/u);
+    expect(diagnostic).not.toContain('400');
+  });
+});

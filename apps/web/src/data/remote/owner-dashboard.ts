@@ -110,18 +110,40 @@ async function parseRpc<T>(
 
 export type OwnerFinancialPerformanceReadErrorCode =
   | 'NOT_AUTHORIZED'
+  | 'AUTHENTICATION_EXPIRED'
   | 'INVALID_PERIOD'
   | 'UNAVAILABLE'
   | 'TRANSIENT_READ_FAILURE';
 
 export class OwnerFinancialPerformanceReadError extends Error {
   readonly code: OwnerFinancialPerformanceReadErrorCode;
+  /**
+   * A short technical token for application logs only (a PostgreSQL/PostgREST code, a transport
+   * marker, or response-schema issue paths). It never carries shop data and is never shown.
+   */
+  readonly diagnostic: string | null;
 
-  constructor(code: OwnerFinancialPerformanceReadErrorCode) {
+  constructor(code: OwnerFinancialPerformanceReadErrorCode, diagnostic: string | null = null) {
     super(code);
     this.name = 'OwnerFinancialPerformanceReadError';
     this.code = code;
+    this.diagnostic = diagnostic;
   }
+}
+
+/** Diagnostic prefix for a response that failed the accepted Sprint 4B contract schema. */
+export const FINANCIAL_PERFORMANCE_SCHEMA_DIAGNOSTIC = 'response_schema';
+
+function schemaIssuePaths(error: unknown): string {
+  const issues =
+    error && typeof error === 'object' && 'issues' in error && Array.isArray(error.issues)
+      ? (error.issues as { path?: unknown }[])
+      : [];
+  const paths = issues
+    .slice(0, 5)
+    .map((issue) => (Array.isArray(issue.path) ? issue.path.join('.') : ''))
+    .map((path) => path || '(root)');
+  return `${FINANCIAL_PERFORMANCE_SCHEMA_DIAGNOSTIC}:${paths.join(',') || 'unknown'}`;
 }
 
 function johannesburgToday(): string {
@@ -144,7 +166,7 @@ async function readOwnerFinancialPerformance(
   try {
     validated = validateOwnerFinancialPerformancePeriod(period, johannesburgToday());
   } catch {
-    throw new OwnerFinancialPerformanceReadError('INVALID_PERIOD');
+    throw new OwnerFinancialPerformanceReadError('INVALID_PERIOD', 'client_period_validation');
   }
   let result: Awaited<ReturnType<typeof client.rpc<'owner_financial_performance_v1'>>>;
   try {
@@ -154,20 +176,36 @@ async function readOwnerFinancialPerformance(
       p_to_date_exclusive: validated.toDateExclusive,
     });
   } catch {
-    throw new OwnerFinancialPerformanceReadError('TRANSIENT_READ_FAILURE');
+    throw new OwnerFinancialPerformanceReadError('TRANSIENT_READ_FAILURE', 'transport_rejected');
   }
   const { data, error } = result;
   if (error) {
-    if (error.code === '42501') throw new OwnerFinancialPerformanceReadError('NOT_AUTHORIZED');
-    if (error.code === '22023') throw new OwnerFinancialPerformanceReadError('INVALID_PERIOD');
-    if (error.code === '57014' || error.code?.startsWith('08') || error.code === 'PGRST000')
-      throw new OwnerFinancialPerformanceReadError('TRANSIENT_READ_FAILURE');
-    throw new OwnerFinancialPerformanceReadError('UNAVAILABLE');
+    const code = error.code ?? '';
+    const diagnostic = `rpc:${code || 'none'}:${result.status ?? 'unknown'}`;
+    if (code === '42501')
+      throw new OwnerFinancialPerformanceReadError('NOT_AUTHORIZED', diagnostic);
+    // An expired or rejected access token is a sign-in problem, not missing data.
+    if (code === 'PGRST301' || code === 'PGRST303' || result.status === 401)
+      throw new OwnerFinancialPerformanceReadError('AUTHENTICATION_EXPIRED', diagnostic);
+    if (code === '22023')
+      throw new OwnerFinancialPerformanceReadError('INVALID_PERIOD', diagnostic);
+    // postgrest-js resolves (never rejects) a failed fetch as status 0 with an empty code.
+    if (
+      code === '57014' ||
+      code.startsWith('08') ||
+      code === 'PGRST000' ||
+      result.status === 0 ||
+      result.status === 502 ||
+      result.status === 503 ||
+      result.status === 504
+    )
+      throw new OwnerFinancialPerformanceReadError('TRANSIENT_READ_FAILURE', diagnostic);
+    throw new OwnerFinancialPerformanceReadError('UNAVAILABLE', diagnostic);
   }
   try {
     return ownerFinancialPerformanceV1Schema.parse(data);
-  } catch {
-    throw new OwnerFinancialPerformanceReadError('UNAVAILABLE');
+  } catch (parseError) {
+    throw new OwnerFinancialPerformanceReadError('UNAVAILABLE', schemaIssuePaths(parseError));
   }
 }
 

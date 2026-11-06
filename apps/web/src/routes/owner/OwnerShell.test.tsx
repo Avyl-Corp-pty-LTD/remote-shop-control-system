@@ -124,7 +124,7 @@ describe('Owner session Realtime invalidation', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(300);
     });
-    expect(invalidate).toHaveBeenCalledTimes(9);
+    expect(invalidate).toHaveBeenCalledTimes(10);
     expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toEqual([
       ['owner', '10000000-0000-4000-8000-000000000001', 3, 'session'],
       ['owner', '10000000-0000-4000-8000-000000000001', 3, 'home'],
@@ -133,6 +133,7 @@ describe('Owner session Realtime invalidation', () => {
       ['owner', '10000000-0000-4000-8000-000000000001', 3, 'stock'],
       ['owner', '10000000-0000-4000-8000-000000000001', 3, 'sales'],
       ['owner', '10000000-0000-4000-8000-000000000001', 3, 'reports-sales-v1'],
+      ['owner', '10000000-0000-4000-8000-000000000001', 3, 'financial-performance'],
       ['owner', '10000000-0000-4000-8000-000000000001', 3, 'credit'],
       ['owner', '10000000-0000-4000-8000-000000000001', 3, 'activity'],
     ]);
@@ -177,7 +178,7 @@ describe('Owner session Realtime invalidation', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(300);
     });
-    expect(invalidate).toHaveBeenCalledTimes(9);
+    expect(invalidate).toHaveBeenCalledTimes(10);
     unmount();
     expect(mocks.removeChannel).toHaveBeenCalledWith(channel);
     const countAfterUnmount = invalidate.mock.calls.length;
@@ -224,14 +225,20 @@ describe('LUNA Owner shell', () => {
       '/owner',
       '/owner/attention',
       '/owner/sales',
+      '/owner/refunds',
       '/owner/activity',
       '/owner/cash',
       '/owner/stock',
       '/owner/customers',
       '/owner/credit',
+      '/owner/financial-performance',
       '/owner/reports',
       '/owner/catalogue',
     ]);
+    expect(within(rail).getByRole('link', { name: 'Financials' })).toHaveAttribute(
+      'href',
+      '/owner/financial-performance',
+    );
     expect(within(rail).getByRole('link', { name: 'Home' })).toHaveAttribute(
       'aria-current',
       'page',
