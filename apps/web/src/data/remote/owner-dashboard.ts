@@ -27,9 +27,11 @@ import {
   ownerRefundSettlementReportV1Schema,
   ownerProfitabilityReportV1Schema,
   ownerFinancialPerformanceV1Schema,
+  ownerFinancialPositionV1Schema,
   validateOwnerFinancialPerformancePeriod,
   type OwnerFinancialPerformancePeriodInput,
   type OwnerFinancialPerformanceV1,
+  type OwnerFinancialPositionV1,
   ownerAttentionQualityTotalsV1Schema,
   ownerSaleDetailV1Schema,
   ownerSaleDetailV2Schema,
@@ -169,6 +171,59 @@ async function readOwnerFinancialPerformance(
   }
 }
 
+export class OwnerFinancialPositionReadError extends Error {
+  readonly code: 'INVALID_AS_OF_DATE' | 'NOT_AUTHORIZED' | 'TRANSIENT_READ_FAILURE' | 'UNAVAILABLE';
+
+  constructor(code: OwnerFinancialPositionReadError['code']) {
+    super(code);
+    this.name = 'OwnerFinancialPositionReadError';
+    this.code = code;
+  }
+}
+
+async function readOwnerFinancialPosition(
+  client: Client,
+  shopId: string,
+  asOfBusinessDate: string,
+): Promise<OwnerFinancialPositionV1> {
+  const parsedDate = /^\d{4}-\d{2}-\d{2}$/u.test(asOfBusinessDate)
+    ? new Date(`${asOfBusinessDate}T00:00:00.000Z`)
+    : null;
+  if (
+    !parsedDate ||
+    Number.isNaN(parsedDate.valueOf()) ||
+    parsedDate.toISOString().slice(0, 10) !== asOfBusinessDate ||
+    asOfBusinessDate > johannesburgToday()
+  )
+    throw new OwnerFinancialPositionReadError('INVALID_AS_OF_DATE');
+  let result: Awaited<ReturnType<typeof client.rpc<'owner_financial_position_v1'>>>;
+  try {
+    result = await client.rpc('owner_financial_position_v1', {
+      p_shop_id: shopId,
+      p_as_of_business_date: asOfBusinessDate,
+    });
+  } catch {
+    throw new OwnerFinancialPositionReadError('TRANSIENT_READ_FAILURE');
+  }
+  if (result.error) {
+    if (result.error.code === '42501') throw new OwnerFinancialPositionReadError('NOT_AUTHORIZED');
+    if (result.error.code === '22023')
+      throw new OwnerFinancialPositionReadError('INVALID_AS_OF_DATE');
+    if (
+      result.error.code === '57014' ||
+      result.error.code?.startsWith('08') ||
+      result.error.code === 'PGRST000'
+    )
+      throw new OwnerFinancialPositionReadError('TRANSIENT_READ_FAILURE');
+    throw new OwnerFinancialPositionReadError('UNAVAILABLE');
+  }
+  try {
+    return ownerFinancialPositionV1Schema.parse(result.data);
+  } catch {
+    throw new OwnerFinancialPositionReadError('UNAVAILABLE');
+  }
+}
+
 export const ownerDashboardReads = {
   home: (client: Client, shopId: string) =>
     parseRpc(
@@ -287,6 +342,7 @@ export const ownerDashboardReads = {
       ownerProfitabilityReportV1Schema,
     ),
   financialPerformanceV1: readOwnerFinancialPerformance,
+  financialPositionV1: readOwnerFinancialPosition,
   cashReportV1: (
     client: Client,
     shopId: string,

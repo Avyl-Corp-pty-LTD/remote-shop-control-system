@@ -6078,6 +6078,10 @@ export type Database = {
         }
         Returns: Json
       }
+      owner_financial_position_v1: {
+        Args: { p_as_of_business_date: string; p_shop_id: string }
+        Returns: Json
+      }
       owner_report_refund_settlement_v1: {
         Args: { p_anchor_date?: string; p_period: string; p_shop_id: string }
         Returns: Json

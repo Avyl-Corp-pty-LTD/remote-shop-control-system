@@ -531,6 +531,67 @@ select is((select value->'revenue'->>'completedRefundPrincipalCents' from s4b_pe
 select is((select value->'revenue'->>'physicalNetRecognizedSalesCents' from s4b_pending_refund_report),'4167',
   'pending refund leaves physical net recognised sales unchanged');
 
+-- Complete the accepted credit refund after the existing performance suite's
+-- source and revenue assertions. The 2,500-cent obligation was repaid by 2,000
+-- cents, so the 2,500-cent reversal reduces the remaining 500 and reimburses
+-- 2,000 cents.
+set local role authenticated;
+select pg_temp.refund_preview_act('49400000-0000-4000-8000-000000000001');
+create temporary table s4c_credit_refund_auth(result jsonb);
+insert into s4c_credit_refund_auth select public.sale_refund_authorize(pg_temp.refund_preview_env(12,
+  '49460000-0000-4000-8000-000000000020','sale.refund.authorize',
+  jsonb_build_object('saleId','49450000-0000-4000-8000-000000000002','expectedRevision',0,
+    'lines',jsonb_build_array(jsonb_build_object('sourceType','sale_line','sourceLineId','49530000-0000-4000-8000-000000000002',
+      'reverseQuantityThousandths','1000','returnDisposition','not_returned')),
+    'tenderInstruction',jsonb_build_object('cashReversalCents','0','cardReversalCents','0','creditReversalCents','2500'),
+    'reimbursementInstruction',jsonb_build_object('cashCents','0','cardCents','2000'),
+    'stockEffectAck','none','reasonCode','customer_return')));
+select is((select result->>'code' from s4c_credit_refund_auth),'refund_authorized',
+  'canonical refund writer authorizes the exact credit-reversal plan');
+select set_config('test.s4c_credit_refund_authorization_id',
+  (select result->'metadata'->'entity_refs'->0->>'id' from s4c_credit_refund_auth),true);
+create temporary table s4c_credit_refund_attempt(result jsonb);
+insert into s4c_credit_refund_attempt select public.sale_refund_attempt_start(pg_temp.refund_preview_env(13,
+  '49460000-0000-4000-8000-000000000021','sale.refund.attempt_start',
+  jsonb_build_object('authorizationId',current_setting('test.s4c_credit_refund_authorization_id'),
+    'method','card','expectedAmountCents','2000')));
+select is((select result->>'code' from s4c_credit_refund_attempt),'refund_attempt_started',
+  'canonical refund lifecycle starts the exact 2,000-cent reimbursement');
+select is((public.sale_refund_attempt_report(pg_temp.refund_preview_env(14,'49460000-0000-4000-8000-000000000022',
+  'sale.refund.attempt_report',jsonb_build_object('attemptId',
+    (select result->'metadata'->'entity_refs'->1->>'id' from s4c_credit_refund_attempt),'outcome','executed')))->>'code'),
+  'refund_attempt_reported','canonical refund lifecycle records the executed reimbursement');
+select is((public.sale_refund_finalize(pg_temp.refund_preview_env(15,'49460000-0000-4000-8000-000000000023',
+  'sale.refund.finalize',jsonb_build_object('authorizationId',current_setting('test.s4c_credit_refund_authorization_id'))))->>'code'),
+  'refund_completed','canonical refund finalizer posts the credit obligation reduction');
+reset role;
+create temporary table s4c_credit_refund_oracle on commit drop as
+select o.original_cents::numeric
+  -coalesce((select sum(a.amount_cents::numeric) from public.credit_repayment_allocations a
+    where a.shop_id=o.shop_id and a.obligation_id=o.id),0)
+  -coalesce((select sum(r.amount_cents::numeric) from private.credit_obligation_reductions r
+    where r.shop_id=o.shop_id and r.obligation_id=o.id),0) outstanding_cents
+from public.credit_obligations o where o.shop_id='49410000-0000-4000-8000-000000000001'
+  and o.sale_id='49450000-0000-4000-8000-000000000002';
+grant select on s4c_credit_refund_oracle to authenticated;
+select is((select outstanding_cents::text from s4c_credit_refund_oracle),'0',
+  'independent obligation, allocation and reduction source rows net to zero exactly');
+set local role authenticated;
+select pg_temp.refund_preview_act('49400000-0000-4000-8000-000000000001');
+select is(public.owner_financial_position_v1('49410000-0000-4000-8000-000000000001',
+  (select business_date from public.shop_sessions where id='49440000-0000-4000-8000-000000000001'))
+  ->'customerReceivables'->>'classification','CONFIRMED',
+  'canonical repayment and refund-reduction lifecycle yields a confirmed receivable report');
+select is(public.owner_financial_position_v1('49410000-0000-4000-8000-000000000001',
+  (select business_date from public.shop_sessions where id='49440000-0000-4000-8000-000000000001'))
+  ->'customerReceivables'->>'outstandingCents',(select outstanding_cents::text from s4c_credit_refund_oracle),
+  'reader applies the repayment and refund reduction exactly once using the independent exact-cent oracle');
+select is(public.owner_financial_position_v1('49410000-0000-4000-8000-000000000001',
+  (select business_date-1 from public.shop_sessions where id='49440000-0000-4000-8000-000000000001'))
+  ->'customerReceivables'->>'outstandingCents','0',
+  'credit sale, repayment and refund recorded on the session date are excluded before that date');
+reset role;
+
 select pg_temp.refund_preview_act('49400000-0000-4000-8000-000000000002');
 select throws_ok($$select public.owner_sale_refund_preview_v1('49410000-0000-4000-8000-000000000001','49450000-0000-4000-8000-000000000001')$$,
   '42501','not_authorized','revoked Owner cannot read the refund preview');

@@ -1,5 +1,5 @@
 begin;
-select plan(70);
+select no_plan();
 select throws_ok($$truncate private.credit_obligation_reductions$$,'23514',null,'reduction truncate is rejected');
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data)
  values('44200000-0000-4000-8000-000000000001','authenticated','authenticated','credit-probe@example.test','',now(),'{}','{}'),
@@ -44,6 +44,16 @@ select is(public.record_digital_sale(pg_temp.env((select (result->>'operationId'
  jsonb_build_object('lineId','442b0000-0000-4000-8000-000000000002','productId','44260000-0000-4000-8000-000000000003',
  'pricingMode','fixed','quantityThousandths','1000','priceId','44270000-0000-4000-8000-000000000003','expectedLineTotalCents','5000'))),3))->>'code','sale_recorded','canonical credit sale created');
 select is((select count(*)::int from public.credit_obligations where sale_id='44290000-0000-4000-8000-000000000001'),1,'sale owns one obligation');
+select set_config('request.jwt.claim.sub','44200000-0000-4000-8000-000000000001',true);
+select set_config('request.jwt.claims','{"sub":"44200000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}',true);
+select is(public.owner_financial_position_v1('44210000-0000-4000-8000-000000000001',
+  (select business_date from public.shop_sessions where id='44250000-0000-4000-8000-000000000001'))
+  ->'customerReceivables'->>'outstandingCents','10000',
+  'initial canonical credit sale is a 10,000-cent Owner receivable');
+select is(public.owner_financial_position_v1('44210000-0000-4000-8000-000000000001',
+  (select business_date-1 from public.shop_sessions where id='44250000-0000-4000-8000-000000000001'))
+  ->'customerReceivables'->>'outstandingCents','0',
+  'credit obligation effective on the session date is excluded before that date');
 select is((select count(*)::int from private.credit_obligation_reductions where shop_id='44210000-0000-4000-8000-000000000001'),0,'correction workflow has no fixture-shop production reduction before the explicit rollback-only reduction');
 select set_config('request.jwt.claim.sub','44200000-0000-4000-8000-000000000001',true);
 select is(public.correct_sale(pg_temp.env('44280000-0000-4000-8000-000000000002','sale.correct',2,
@@ -62,6 +72,24 @@ select '442d0000-0000-4000-8000-000000000001','44210000-0000-4000-8000-000000000
  where o.sale_id='44290000-0000-4000-8000-000000000001';
 set constraints public.credit_settlement_conservation_guard, private.credit_settlement_conservation_guard immediate;
 select is((select reduced_cents::text||':'||remaining_cents::text||':'||ledger_valid::text from private.credit_obligation_ledger('44210000-0000-4000-8000-000000000001','44240000-0000-4000-8000-000000000001')),'1500:8500:true','ledger includes trusted rollback-only reduction');
+select is(public.owner_financial_position_v1('44210000-0000-4000-8000-000000000001',
+  (select business_date from public.shop_sessions where id='44250000-0000-4000-8000-000000000001'))
+  ->'customerReceivables'->>'classification','CONFIRMED',
+  'line correction with unchanged credit tender preserves a reconstructable receivable');
+select is(public.owner_financial_position_v1('44210000-0000-4000-8000-000000000001',
+  (select business_date from public.shop_sessions where id='44250000-0000-4000-8000-000000000001'))
+  ->'customerReceivables'->>'outstandingCents',
+  (select (o.original_cents::numeric
+    -coalesce((select sum(a.amount_cents::numeric) from public.credit_repayment_allocations a
+       where a.shop_id=o.shop_id and a.obligation_id=o.id),0)
+    -coalesce((select sum(r.amount_cents::numeric) from private.credit_obligation_reductions r
+       where r.shop_id=o.shop_id and r.obligation_id=o.id),0))::text
+    from public.credit_obligations o where o.sale_id='44290000-0000-4000-8000-000000000001'),
+  'reader agrees with independent original less repayment allocations and reduction source oracle');
+select is(public.owner_financial_position_v1('44210000-0000-4000-8000-000000000001',
+  (select business_date from public.shop_sessions where id='44250000-0000-4000-8000-000000000001'))
+  ->'customerReceivables'->>'outstandingCents','8500',
+  'the supported 1,500-cent obligation reduction is applied exactly once');
 select ok((select recorded_at > '2026-01-01'::timestamptz from private.credit_obligation_reductions where id='442d0000-0000-4000-8000-000000000001'),'caller-supplied past recorded_at is overwritten after lock');
 select is((select d.event_at from private.credit_decrement_events('44210000-0000-4000-8000-000000000001','44240000-0000-4000-8000-000000000001') d where d.event_kind='reduction' and d.tiebreak_id='reduction:442d0000-0000-4000-8000-000000000001'),(select x.recorded_at from private.credit_obligation_reductions x where x.id='442d0000-0000-4000-8000-000000000001'),'decrement event time is reduction time');
 select is((select d.event_session_id from private.credit_decrement_events('44210000-0000-4000-8000-000000000001','44240000-0000-4000-8000-000000000001') d where d.event_kind='reduction' and d.tiebreak_id='reduction:442d0000-0000-4000-8000-000000000001'),(select a.event_session_id from public.sale_amendments a where a.sale_id='44290000-0000-4000-8000-000000000001' and a.seq=1),'decrement reporting session is amendment event session');
