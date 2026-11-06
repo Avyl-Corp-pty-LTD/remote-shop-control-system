@@ -1,5 +1,5 @@
 begin;
-select plan(68);
+select plan(78);
 
 select is((select count(*)::integer from public.operation_types where code='owner.expense.correct' and min_payload_version=1 and max_payload_version=1),1,'correction is a registered canonical operation');
 select ok(not private.offline_operation_eligible('owner.expense.correct',1,'{}'::jsonb),'correction operations cannot be queued offline');
@@ -178,6 +178,37 @@ select is(public.owner_report_cash_v4('99100000-0000-4000-8000-000000000011','MO
 select is(public.owner_report_cash_v4('99100000-0000-4000-8000-000000000011','MONTH',
   (select anchor_date from s3d_correction_period))->'financialActivity'->'expenseCorrectionActivity'->>'originalGrossExpenseCents','6000',
   'V4 separately reports original gross expense facts');
+create temporary table s4b_expense_report on commit drop as
+select public.owner_financial_performance_v1('99100000-0000-4000-8000-000000000011',
+  (select anchor_date from s3d_correction_period),(select anchor_date+1 from s3d_correction_period)) value;
+select is((select (value->'period'->>'sessionCount')::integer from s4b_expense_report),0,
+  'Sprint 4B expense period has no sessions');
+select is((select value->'operatingExpenses'->>'originalCents' from s4b_expense_report),'6000',
+  'Sprint 4B includes eligible off-session originals without any session rows');
+select is((select value->'operatingExpenses'->>'correctionDeltaCents' from s4b_expense_report),'9223372036854773157',
+  'Sprint 4B applies the accepted append-only correction delta once on its accounting date');
+select is((select value->'operatingExpenses'->>'totalCents' from s4b_expense_report),'9223372036854779157',
+  'Sprint 4B total equals independent original plus correction amounts');
+select is((select value->'operatingExpenses'->>'correctionReconciliation' from s4b_expense_report),'PASS',
+  'expense correction provenance reconciles');
+select is((select value->'operatingExpenses'->>'availability' from s4b_expense_report),'AVAILABLE',
+  'eligible no-session operating expenses remain available');
+create temporary table s4b_expense_two_dates on commit drop as
+select public.owner_financial_performance_v1('99100000-0000-4000-8000-000000000011',
+  (select anchor_date-1 from s3d_correction_period),(select anchor_date+1 from s3d_correction_period)) value;
+create temporary table s4b_expense_zero_date on commit drop as
+select public.owner_financial_performance_v1('99100000-0000-4000-8000-000000000011',
+  (select anchor_date-1 from s3d_correction_period),(select anchor_date from s3d_correction_period)) value;
+select is((select value->'operatingExpenses'->>'totalCents' from s4b_expense_two_dates),
+  (select value->'operatingExpenses'->>'totalCents' from s4b_expense_report),
+  'multi-date aggregation preserves the real off-session original and correction totals');
+select is((select value->'operatingExpenses'->>'correctionDeltaCents' from s4b_expense_two_dates),
+  (select value->'operatingExpenses'->>'correctionDeltaCents' from s4b_expense_report),
+  'multi-date aggregation applies the append-only correction once across a zero-activity date');
+select is((select value->'operatingExpenses'->>'totalCents' from s4b_expense_zero_date),'0',
+  'the preceding zero-activity date contributes no expense amount');
+select is((select value->'operatingExpenses'->>'correctionDeltaCents' from s4b_expense_zero_date),'0',
+  'the preceding zero-activity date contributes no correction amount');
 
 reset role;
 select throws_ok($$update public.owner_expense_corrections set reason='changed' where original_expense_id='99400000-0000-4000-8000-000000000001'$$,'23514',null,'privileged mutation still fails the append-only trigger');

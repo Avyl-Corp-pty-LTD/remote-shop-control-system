@@ -1,17 +1,26 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, chmodSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
 import {
   APPROVED_SPRINT4_CLUSTER,
+  APPROVED_FINANCIAL_READER_CATEGORY,
   APPROVED_SPRINT4_TARGET,
   APPROVED_TEST_CATEGORY,
   PROHIBITED_TEST_CATEGORIES,
   assertSprint4SqlSafety,
   buildOffSessionConcurrencyBatch,
+  buildSprint4IdentityAssertion,
+  renderSprint4IdentityAssertion,
   guardSprint4Sql,
+  observeSprint4CapabilityDigest,
+  observeSprint4BSourceState,
+  buildSprint4BSourceStateObservationSql,
+  parseSprint4BSourceStateObservation,
+  SPRINT4B_SOURCE_OBSERVATION_MARKER,
   observeSprint4TargetInContainer,
   parseDatabaseObservation,
   roleValidationQuery,
@@ -97,6 +106,62 @@ test('accepts only the independent PG17.11 target with its exact ledger count an
   );
 });
 
+test('financial-reader identity is a separate post-migration rehearsal target, never the baseline', () => {
+  const readerManifest = {
+    ...manifest,
+    database: 'luna_s4_independent_ledger185_4b_rehearsal1',
+    databaseOid: 17701,
+    ledgerCount: 186,
+    ledgerHead: '20261107010000',
+    disposableMarker:
+      'RCSS-DISPOSABLE:LUNA-SPRINT4-REHEARSAL:luna_s4_independent_ledger185_4b_rehearsal1',
+    allowedTestCategories: [APPROVED_FINANCIAL_READER_CATEGORY],
+  };
+  const readerObservation = {
+    ...observation,
+    database: readerManifest.database,
+    databaseOid: readerManifest.databaseOid,
+    ledgerCount: readerManifest.ledgerCount,
+    ledgerHead: readerManifest.ledgerHead,
+    disposableMarker: readerManifest.disposableMarker,
+  };
+  assert.equal(
+    verifySprint4TargetIdentity(
+      readerManifest,
+      readerObservation,
+      APPROVED_FINANCIAL_READER_CATEGORY,
+    ),
+    readerObservation,
+  );
+  const assertion = buildSprint4IdentityAssertion(readerManifest);
+  const assertionSql = renderSprint4IdentityAssertion(assertion);
+  assert.match(assertionSql, /luna_s4_independent_ledger185_4b_rehearsal1/u);
+  assert.match(assertionSql, /'17701'/u);
+  assert.throws(() => renderSprint4IdentityAssertion({ sql: 'select 1' }), /trusted module/u);
+  assert.throws(
+    () => verifySprint4TargetIdentity(manifest, observation, APPROVED_FINANCIAL_READER_CATEGORY),
+    /not approved/u,
+  );
+  assert.throws(
+    () =>
+      verifySprint4TargetIdentity(
+        { ...readerManifest, database: 'luna_s4_independent_ledger185_4b_rehearsal2' },
+        { ...readerObservation, database: 'luna_s4_independent_ledger185_4b_rehearsal2' },
+        APPROVED_FINANCIAL_READER_CATEGORY,
+      ),
+    /exact approved Sprint 4B rehearsal target/u,
+  );
+  assert.throws(
+    () =>
+      verifySprint4TargetIdentity(
+        { ...readerManifest, database: manifest.database },
+        observation,
+        APPROVED_FINANCIAL_READER_CATEGORY,
+      ),
+    /exact approved Sprint 4B rehearsal target/u,
+  );
+});
+
 test('live identity observation matches the independently reviewed 14-field golden result', () => {
   const golden =
     '17.11|7704190557767204898|luna_s4_independent_ledger185_20261104|16675|185|20261106220000|' +
@@ -120,6 +185,100 @@ test('live identity observation matches the independently reviewed 14-field gold
     authenticatedRoleSafe: true,
     roleGraphSafe: true,
   });
+});
+
+test('trusted authentication observation proves the exact pre-migration rehearsal name applies', () => {
+  const calls = [];
+  const docker = fakeDocker();
+  const result = observeSprint4TargetInContainer('manifest', {
+    readFile: () => JSON.stringify(manifest),
+    execFile: (file, args, options) => {
+      calls.push({ args, options });
+      return docker(file, args, options);
+    },
+    category: APPROVED_TEST_CATEGORY,
+    additionalDatabaseNames: ['luna_s4_independent_ledger185_4b_rehearsal1'],
+  });
+  assert.deepEqual(result.observed.authentication.localPeerDatabaseApplicability, [
+    T.database,
+    'luna_s4_independent_ledger185_4b_rehearsal1',
+  ]);
+  assert.equal(result.observed.authentication.peerMappingVerified, true);
+  assert.equal(result.observed.authentication.networkConnectionsRejected, true);
+  assert.ok(calls.some(({ args }) => args.includes('sha256sum')));
+  assert.ok(
+    calls.some(
+      ({ args, options }) =>
+        args.includes('supabase_admin') && options.input.includes('pg_hba_file_rules'),
+    ),
+  );
+  assert.throws(
+    () =>
+      observeSprint4TargetInContainer('manifest', {
+        readFile: () => JSON.stringify(manifest),
+        execFile: fakeDocker(),
+        category: APPROVED_TEST_CATEGORY,
+        additionalDatabaseNames: ['luna_s4_independent_ledger185_4b_rehearsal2'],
+      }),
+    /restricted to the one pre-migration rehearsal name/u,
+  );
+  assert.throws(
+    () =>
+      observeSprint4TargetInContainer('manifest', {
+        readFile: () => JSON.stringify(manifest),
+        execFile: fakeDocker(),
+        category: APPROVED_FINANCIAL_READER_CATEGORY,
+        additionalDatabaseNames: ['luna_s4_independent_ledger185_4b_rehearsal1'],
+      }),
+    /restricted to the one pre-migration rehearsal name/u,
+  );
+  for (const overrides of [
+    { hashOutput: `${T.hbaSha256}  ${T.hbaFile}\n${'0'.repeat(64)}  ${T.identFile}\n` },
+    {
+      authentication: authObservation({
+        identMappings: [
+          { map: T.peerMap, systemUser: 'postgres', databaseUser: 'supabase_admin', error: null },
+          {
+            map: T.peerMap,
+            systemUser: T.executorRole,
+            databaseUser: 'wrong_executor',
+            error: null,
+          },
+        ],
+      }),
+    },
+    {
+      authentication: authObservation({
+        hbaRules: [
+          {
+            type: 'local',
+            database: [T.database],
+            user: ['all'],
+            auth: 'peer',
+            options: [`map=${T.peerMap}`],
+            error: null,
+          },
+          {
+            type: 'host',
+            database: ['all'],
+            user: ['all'],
+            auth: 'reject',
+            address: '0.0.0.0',
+            options: null,
+            error: null,
+          },
+        ],
+      }),
+    },
+  ])
+    assert.throws(() =>
+      observeSprint4TargetInContainer('manifest', {
+        readFile: () => JSON.stringify(manifest),
+        execFile: fakeDocker(overrides),
+        category: APPROVED_TEST_CATEGORY,
+        additionalDatabaseNames: ['luna_s4_independent_ledger185_4b_rehearsal1'],
+      }),
+    );
 });
 
 test('live identity parser rejects missing, extra, malformed, absent and multiple observation rows', () => {
@@ -415,6 +574,99 @@ test('container and DB observation are injectable and pin container, image, netw
   );
   assert.ok(calls[3].includes('--user') && calls[3].includes('postgres'));
   assert.ok(calls[5].includes('--user') && calls[5].includes(T.executorRole));
+});
+
+test('capability digest probe uses the pinned read-only identity transaction and the accepted digest convention', () => {
+  const marker = 'RCSS_S4_CAPABILITY_DIGEST:';
+  const definition =
+    'CREATE OR REPLACE FUNCTION private.assert_sprint13_2a_capabilities() RETURNS void';
+  const digest = createHash('sha256').update(definition, 'utf8').digest('hex');
+  let query = '';
+  const result = observeSprint4CapabilityDigest('/restricted/manifest.json', {
+    readFile: () => JSON.stringify(manifest),
+    execFile: (file, args, options = {}) => {
+      const output = fakeDocker({
+        databaseOutput: `${marker}${JSON.stringify({
+          signature: 'private.assert_sprint13_2a_capabilities()',
+          definition,
+        })}`,
+      })(file, args);
+      if (args[0] === 'exec' && args.includes(T.executorRole)) query = options.input;
+      return output;
+    },
+  });
+  assert.equal(result.fingerprint, digest);
+  assert.match(query, /BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY/u);
+  assert.match(query, /pg_catalog\.pg_get_functiondef\(p\.oid\)/u);
+  assert.match(query, /n\.nspname='private'[\s\S]*?p\.proname='assert_sprint13_2a_capabilities'/u);
+  assert.match(query, /pg_catalog\.pg_get_functiondef\(p\.oid\)/u);
+  assert.doesNotMatch(query, /extensions\.digest/u);
+  assert.equal((query.match(/Sprint 4 target identity assertion failed/gu) ?? []).length, 2);
+  assert.match(query, /ACCESS SHARE MODE/u);
+  assert.doesNotMatch(query, /\b(insert|update|delete|create|alter|drop)\b/iu);
+  assert.match(query, /ROLLBACK;\s*$/u);
+});
+
+test('supplemental source state uses the trusted executor in a fixed read-only transaction', () => {
+  const definition =
+    'CREATE OR REPLACE FUNCTION private.assert_sprint13_2a_capabilities() RETURNS void';
+  const state = {
+    systemIdentifier: T.systemIdentifier,
+    sourceDatabase: T.database,
+    sourceOid: String(T.databaseOid),
+    sourceComment: T.disposableMarker,
+    rehearsalTargetExists: true,
+    serverReady: true,
+    ledgerCount: 185,
+    ledgerHead: APPROVED_SPRINT4_CLUSTER.ledgerHead,
+    databaseIsTemplate: false,
+    databaseSizeBytes: 26_580_659,
+    executorExists: true,
+    executorCanConnect: true,
+    financialCapabilityDefinition: definition,
+    databaseSettings: [],
+    extensions: ['pgcrypto', 'plpgsql'],
+  };
+  const line = `${SPRINT4B_SOURCE_OBSERVATION_MARKER}${JSON.stringify(state)}`;
+  assert.equal(
+    parseSprint4BSourceStateObservation(line, manifest).financialCapabilityDigest,
+    createHash('sha256').update(definition).digest('hex'),
+  );
+  const sql = buildSprint4BSourceStateObservationSql(manifest);
+  assert.match(sql, /BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY/u);
+  assert.match(sql, /Sprint 4 target identity assertion failed/u);
+  assert.match(sql, /pg_database_size\(current_database\(\)\)/u);
+  assert.match(sql, /pg_catalog\.pg_get_functiondef\(p\.oid\)/u);
+  assert.match(sql, /n\.nspname='private'[\s\S]*?p\.proname='assert_sprint13_2a_capabilities'/u);
+  assert.doesNotMatch(sql, /'private\.assert_sprint13_2a_capabilities\(\)'::regprocedure/u);
+  assert.match(sql, /\)::text;\s*[\s\S]*?Sprint 4 target identity assertion failed/u);
+  assert.match(sql, /ROLLBACK;\s*$/u);
+  assert.doesNotMatch(sql, /\b(insert|update|delete|create|alter|drop|grant|revoke|truncate)\b/iu);
+  let sourceCommand;
+  let sourceSql;
+  const result = observeSprint4BSourceState('/restricted/manifest.json', {
+    readFile: () => JSON.stringify(manifest),
+    execFile: (file, args, options = {}) => {
+      if (options.input?.includes(SPRINT4B_SOURCE_OBSERVATION_MARKER)) {
+        sourceCommand = args;
+        sourceSql = options.input;
+        return line;
+      }
+      return fakeDocker()(file, args);
+    },
+  });
+  assert.equal(result.observed.sourceDatabase, T.database);
+  assert.ok(sourceCommand.includes(T.executorRole));
+  assert.ok(!sourceCommand.includes('postgres'));
+  assert.match(sourceSql, /BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY/u);
+  assert.throws(
+    () =>
+      parseSprint4BSourceStateObservation(
+        `${SPRINT4B_SOURCE_OBSERVATION_MARKER}${JSON.stringify({ ...state, ledgerCount: 186 })}`,
+        manifest,
+      ),
+    /ledger-185 baseline/u,
+  );
 });
 
 test('rejects missing/unreadable manifests and all injected container, image, network, DB and role mismatches', () => {

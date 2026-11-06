@@ -26,6 +26,10 @@ import {
   ownerStockReportV1Schema,
   ownerRefundSettlementReportV1Schema,
   ownerProfitabilityReportV1Schema,
+  ownerFinancialPerformanceV1Schema,
+  validateOwnerFinancialPerformancePeriod,
+  type OwnerFinancialPerformancePeriodInput,
+  type OwnerFinancialPerformanceV1,
   ownerAttentionQualityTotalsV1Schema,
   ownerSaleDetailV1Schema,
   ownerSaleDetailV2Schema,
@@ -100,6 +104,69 @@ async function parseRpc<T>(
   const { data, error } = await result;
   if (error) throw new Error('Owner information is unavailable.');
   return schema.parse(data);
+}
+
+export type OwnerFinancialPerformanceReadErrorCode =
+  | 'NOT_AUTHORIZED'
+  | 'INVALID_PERIOD'
+  | 'UNAVAILABLE'
+  | 'TRANSIENT_READ_FAILURE';
+
+export class OwnerFinancialPerformanceReadError extends Error {
+  readonly code: OwnerFinancialPerformanceReadErrorCode;
+
+  constructor(code: OwnerFinancialPerformanceReadErrorCode) {
+    super(code);
+    this.name = 'OwnerFinancialPerformanceReadError';
+    this.code = code;
+  }
+}
+
+function johannesburgToday(): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Johannesburg',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const fields = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${fields.year}-${fields.month}-${fields.day}`;
+}
+
+async function readOwnerFinancialPerformance(
+  client: Client,
+  shopId: string,
+  period: OwnerFinancialPerformancePeriodInput,
+): Promise<OwnerFinancialPerformanceV1> {
+  let validated: OwnerFinancialPerformancePeriodInput;
+  try {
+    validated = validateOwnerFinancialPerformancePeriod(period, johannesburgToday());
+  } catch {
+    throw new OwnerFinancialPerformanceReadError('INVALID_PERIOD');
+  }
+  let result: Awaited<ReturnType<typeof client.rpc<'owner_financial_performance_v1'>>>;
+  try {
+    result = await client.rpc('owner_financial_performance_v1', {
+      p_shop_id: shopId,
+      p_from_date: validated.fromDate,
+      p_to_date_exclusive: validated.toDateExclusive,
+    });
+  } catch {
+    throw new OwnerFinancialPerformanceReadError('TRANSIENT_READ_FAILURE');
+  }
+  const { data, error } = result;
+  if (error) {
+    if (error.code === '42501') throw new OwnerFinancialPerformanceReadError('NOT_AUTHORIZED');
+    if (error.code === '22023') throw new OwnerFinancialPerformanceReadError('INVALID_PERIOD');
+    if (error.code === '57014' || error.code?.startsWith('08') || error.code === 'PGRST000')
+      throw new OwnerFinancialPerformanceReadError('TRANSIENT_READ_FAILURE');
+    throw new OwnerFinancialPerformanceReadError('UNAVAILABLE');
+  }
+  try {
+    return ownerFinancialPerformanceV1Schema.parse(data);
+  } catch {
+    throw new OwnerFinancialPerformanceReadError('UNAVAILABLE');
+  }
 }
 
 export const ownerDashboardReads = {
@@ -219,6 +286,7 @@ export const ownerDashboardReads = {
       }),
       ownerProfitabilityReportV1Schema,
     ),
+  financialPerformanceV1: readOwnerFinancialPerformance,
   cashReportV1: (
     client: Client,
     shopId: string,

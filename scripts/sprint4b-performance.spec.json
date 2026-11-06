@@ -1,0 +1,32 @@
+{
+  "suite": "sprint4b-bounded-reader-performance-v1",
+  "execution": "node scripts/sprint4b-performance.run.mjs --run-local-disposable; exact local disposable target only",
+  "statementTimeoutMs": 10000,
+  "clientTimeoutMs": 15000,
+  "lockTimeoutMs": 1000,
+  "repetitions": 3,
+  "measurements": [
+    "wall_ms",
+    "postgres_execution_ms",
+    "shared_hit_blocks",
+    "shared_read_blocks",
+    "temp_read_blocks",
+    "temp_written_blocks",
+    "container_cpu_delta",
+    "container_memory_bytes"
+  ],
+  "cases": [
+    { "id": "short-period", "calendarDays": 1, "sessionCount": 1 },
+    { "id": "30-day-period", "calendarDays": 30, "sessionCount": 30 },
+    { "id": "366-day-period", "calendarDays": 366, "sessionCount": 366 },
+    { "id": "400-session-maximum", "calendarDays": 366, "sessionCount": 400 },
+    {
+      "id": "statement-timeout",
+      "calendarDays": 366,
+      "sessionCount": 400,
+      "expected": "bounded timeout or completion within 10 seconds; no timeout relaxation"
+    }
+  ],
+  "explain": "EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) around the fixed stable reader call, in READ ONLY transaction",
+  "resourceCapture": "docker stats --no-stream --format '{{.CPUPerc}}|{{.MemUsage}}' <pinned-container-id> before and after each repetition; never restart or alter the container"
+}

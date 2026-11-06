@@ -308,6 +308,182 @@ select is((public.owner_sale_refund_preview_v1('49410000-0000-4000-8000-00000000
   '333','preview reports the completed partial refund quantity');
 select is((public.owner_sale_refund_preview_v1('49410000-0000-4000-8000-000000000001','49450000-0000-4000-8000-000000000001')->'lines'->0->>'remainingEligibleQuantityThousandths'),
   '667','preview reports the remaining refundable quantity after partial completion');
+
+-- Sprint 4B digital events use the canonical digital-sale, correction and
+-- refund writers. These fixtures remain inside this rollback-only pgTAP
+-- transaction; transaction dates are assigned by the writers from their
+-- real execution time and Africa/Johannesburg session business date.
+select pg_temp.refund_preview_act('49400000-0000-4000-8000-000000000001');
+select is(public.set_digital_sale_policy('49410000-0000-4000-8000-000000000001',true,'1000000',0)->>'code',
+  'policy_recorded','Owner enables the accepted online digital sale path');
+select lives_ok($$select public.create_product('49470000-0000-4000-8000-000000000002','49410000-0000-4000-8000-000000000001',
+  'Digital source for correction','digital_service','each','entered_at_sale',null,null)$$,
+  'canonical product writer creates the digital correction source');
+select lives_ok($$select public.create_product('49470000-0000-4000-8000-000000000004','49410000-0000-4000-8000-000000000001',
+  'Digital refund source','digital_service','each','entered_at_sale',null,null)$$,
+  'canonical product writer creates the completed-refund source');
+select lives_ok($$select public.create_product('49470000-0000-4000-8000-000000000005','49410000-0000-4000-8000-000000000001',
+  'Digital pending-refund source','digital_service','each','entered_at_sale',null,null)$$,
+  'canonical product writer creates the pending-refund source');
+select is(public.record_digital_sale(pg_temp.refund_preview_env(20,'49460000-0000-4000-8000-000000000010','sale.create',
+  jsonb_build_object('saleId','49450000-0000-4000-8000-000000000003',
+    'payments',jsonb_build_array(jsonb_build_object('paymentId','49520000-0000-4000-8000-000000000003','method','cash','amountCents','1000')),
+    'lines',jsonb_build_array(jsonb_build_object('lineId','49530000-0000-4000-8000-000000000003',
+      'productId','49470000-0000-4000-8000-000000000002','pricingMode','entered_at_sale',
+      'quantityThousandths','1000','unitPriceCents','500'),
+      jsonb_build_object('lineId','49530000-0000-4000-8000-000000000006',
+      'productId','49470000-0000-4000-8000-000000000002','pricingMode','entered_at_sale',
+      'quantityThousandths','1000','unitPriceCents','500'))),2))->>'code',
+  'sale_recorded','canonical digital writer records two 500-cent source lines');
+select is(public.correct_sale(pg_temp.refund_preview_env(21,'49460000-0000-4000-8000-000000000011','sale.correct',
+  jsonb_build_object('saleId','49450000-0000-4000-8000-000000000003','expectedRevision',0,
+    'lineCorrections',jsonb_build_array(
+      jsonb_build_object('sourceType','sale_line','sourceLineId','49530000-0000-4000-8000-000000000003',
+        'reverseQuantityThousandths','1000','replacement',jsonb_build_object('productId','49470000-0000-4000-8000-000000000002',
+          'quantityThousandths','1000','pricingMode','entered_at_sale','unitPriceCents','200')),
+      jsonb_build_object('sourceType','sale_line','sourceLineId','49530000-0000-4000-8000-000000000006',
+        'reverseQuantityThousandths','1000','replacement',jsonb_build_object('productId','49470000-0000-4000-8000-000000000002',
+          'quantityThousandths','1000','pricingMode','entered_at_sale','unitPriceCents','800'))),
+    'effectiveTenderCents',jsonb_build_object('cash','1000','card','0','credit','0'),'stockEffectAck','none')))->>'code',
+  'sale_corrected','canonical correction records offsetting signed digital line effects without changing sale principal');
+select is(public.record_digital_sale(pg_temp.refund_preview_env(22,'49460000-0000-4000-8000-000000000012','sale.create',
+  jsonb_build_object('saleId','49450000-0000-4000-8000-000000000004',
+    'payments',jsonb_build_array(jsonb_build_object('paymentId','49520000-0000-4000-8000-000000000004','method','cash','amountCents','500')),
+    'lines',jsonb_build_array(jsonb_build_object('lineId','49530000-0000-4000-8000-000000000004',
+      'productId','49470000-0000-4000-8000-000000000004','pricingMode','entered_at_sale',
+      'quantityThousandths','1000','unitPriceCents','500'))),2))->>'code',
+  'sale_recorded','canonical digital writer records a 500-cent refund scenario');
+create temporary table s4b_digital_refund_auth(result jsonb);
+insert into s4b_digital_refund_auth select public.sale_refund_authorize(pg_temp.refund_preview_env(23,
+  '49460000-0000-4000-8000-000000000013','sale.refund.authorize',
+  jsonb_build_object('saleId','49450000-0000-4000-8000-000000000004','expectedRevision',0,
+    'lines',jsonb_build_array(jsonb_build_object('sourceType','sale_line','sourceLineId','49530000-0000-4000-8000-000000000004',
+      'reverseQuantityThousandths','1000','returnDisposition','digital')),
+    'tenderInstruction',jsonb_build_object('cashReversalCents','500','cardReversalCents','0','creditReversalCents','0'),
+    'reimbursementInstruction',jsonb_build_object('cashCents','0','cardCents','0'),
+    'stockEffectAck','none','reasonCode','customer_return')));
+select is((select result->>'code' from s4b_digital_refund_auth),'refund_authorized',
+  'canonical refund writer authorizes the digital refund principal');
+select set_config('test.s4b_digital_refund_authorization_id',
+  (select result->'metadata'->'entity_refs'->0->>'id' from s4b_digital_refund_auth),true);
+create temporary table s4b_digital_refund_attempt(result jsonb);
+insert into s4b_digital_refund_attempt select public.sale_refund_attempt_start(pg_temp.refund_preview_env(24,
+  '49460000-0000-4000-8000-000000000014','sale.refund.attempt_start',
+  jsonb_build_object('authorizationId',current_setting('test.s4b_digital_refund_authorization_id'),
+    'method','cash','expectedAmountCents','500')));
+select is((select result->>'code' from s4b_digital_refund_attempt),'refund_attempt_started',
+  'cash attempt starts against the canonical digital refund authorization');
+select is((public.sale_refund_attempt_report(pg_temp.refund_preview_env(25,'49460000-0000-4000-8000-000000000015',
+  'sale.refund.attempt_report',jsonb_build_object('attemptId',
+    (select result->'metadata'->'entity_refs'->1->>'id' from s4b_digital_refund_attempt),'outcome','executed')))->>'code'),
+  'refund_attempt_reported','canonical writer records the executed digital refund leg');
+select is((public.sale_refund_finalize(pg_temp.refund_preview_env(26,'49460000-0000-4000-8000-000000000016',
+  'sale.refund.finalize',jsonb_build_object('authorizationId',current_setting('test.s4b_digital_refund_authorization_id'))))->>'code'),
+  'refund_completed','canonical finalizer completes the digital refund');
+select is(public.record_digital_sale(pg_temp.refund_preview_env(27,'49460000-0000-4000-8000-000000000017','sale.create',
+  jsonb_build_object('saleId','49450000-0000-4000-8000-000000000005',
+    'payments',jsonb_build_array(jsonb_build_object('paymentId','49520000-0000-4000-8000-000000000005','method','cash','amountCents','400')),
+    'lines',jsonb_build_array(jsonb_build_object('lineId','49530000-0000-4000-8000-000000000005',
+      'productId','49470000-0000-4000-8000-000000000005','pricingMode','entered_at_sale',
+      'quantityThousandths','1000','unitPriceCents','400'))),2))->>'code',
+  'sale_recorded','canonical digital writer records the pending-refund sale');
+create temporary table s4b_digital_pending_auth(result jsonb);
+insert into s4b_digital_pending_auth select public.sale_refund_authorize(pg_temp.refund_preview_env(28,
+  '49460000-0000-4000-8000-000000000018','sale.refund.authorize',
+  jsonb_build_object('saleId','49450000-0000-4000-8000-000000000005','expectedRevision',0,
+    'lines',jsonb_build_array(jsonb_build_object('sourceType','sale_line','sourceLineId','49530000-0000-4000-8000-000000000005',
+      'reverseQuantityThousandths','1000','returnDisposition','digital')),
+    'tenderInstruction',jsonb_build_object('cashReversalCents','400','cardReversalCents','0','creditReversalCents','0'),
+    'reimbursementInstruction',jsonb_build_object('cashCents','0','cardCents','0'),
+    'stockEffectAck','none','reasonCode','customer_return')));
+select is((select result->>'code' from s4b_digital_pending_auth),'refund_authorized',
+  'second digital refund remains in authorized pending state');
+
+-- Sprint 4B composes the canonical completed refund and credit repayment readers.
+create temporary table s4b_refund_report on commit drop as
+select public.owner_financial_performance_v1('49410000-0000-4000-8000-000000000001',
+  (select business_date from public.shop_sessions where id='49440000-0000-4000-8000-000000000001'),
+  (select business_date+1 from public.shop_sessions where id='49440000-0000-4000-8000-000000000001')) value;
+create temporary table s4b_period_day on commit drop as
+select public.owner_financial_performance_v1('49410000-0000-4000-8000-000000000001',
+  (select business_date from public.shop_sessions where id='49440000-0000-4000-8000-000000000001'),
+  (select business_date+1 from public.shop_sessions where id='49440000-0000-4000-8000-000000000001')) value;
+create temporary table s4b_period_two_dates on commit drop as
+select public.owner_financial_performance_v1('49410000-0000-4000-8000-000000000001',
+  (select business_date-1 from public.shop_sessions where id='49440000-0000-4000-8000-000000000001'),
+  (select business_date+1 from public.shop_sessions where id='49440000-0000-4000-8000-000000000001')) value;
+create temporary table s4b_period_empty_date on commit drop as
+select public.owner_financial_performance_v1('49410000-0000-4000-8000-000000000001',
+  (select business_date-1 from public.shop_sessions where id='49440000-0000-4000-8000-000000000001'),
+  (select business_date from public.shop_sessions where id='49440000-0000-4000-8000-000000000001')) value;
+select is((select value->'revenue'->>'physicalNetRecognizedSalesCents' from s4b_period_two_dates),
+  (select value->'revenue'->>'physicalNetRecognizedSalesCents' from s4b_period_day),
+  'multi-date range includes the activity date and adds zero from the preceding zero-activity date');
+select is((select value->'revenue'->>'digitalTransactionValueCents' from s4b_period_two_dates),
+  (select value->'revenue'->>'digitalTransactionValueCents' from s4b_period_day),
+  'multi-date aggregation preserves digital transaction value across a zero-activity date');
+select is((select value->'operatingExpenses'->>'totalCents' from s4b_period_two_dates),
+  (select value->'operatingExpenses'->>'totalCents' from s4b_period_day),
+  'multi-date aggregation preserves operating-expense totals across a zero-activity date');
+select is((select value->'revenue'->>'physicalNetRecognizedSalesCents' from s4b_period_empty_date),'0',
+  'zero-activity reporting date is represented with exact zero sales');
+select is((select value->'revenue'->>'digitalTransactionValueCents' from s4b_period_empty_date),'0',
+  'zero-activity reporting date is represented with exact zero digital value');
+select is((select value->'period'->>'from' from s4b_period_day),
+  (select business_date::text from public.shop_sessions where id='49440000-0000-4000-8000-000000000001'),
+  'start date is inclusive and returned unchanged in the contract');
+select is((select value->'period'->>'toExclusive' from s4b_period_day),
+  ((select business_date+1 from public.shop_sessions where id='49440000-0000-4000-8000-000000000001')::text),
+  'end date is an exclusive boundary in the contract');
+select is((select value->'revenue'->>'physicalNetRecognizedSalesCents' from s4b_period_day),'4167',
+  'inclusive business date contains canonical physical sale less completed refund');
+select is((select value->'revenue'->>'digitalTransactionValueCents' from s4b_period_day),'1400',
+  'inclusive business date contains canonical digital gross, correction and refund effects');
+select is((select value->'revenue'->>'physicalOriginalGrossCents' from s4b_refund_report),'5000',
+  'Sprint 4B preserves both original physical sale principals');
+select is((select value->'revenue'->>'completedRefundPrincipalCents' from s4b_refund_report),'833',
+  'Sprint 4B subtracts only the canonically completed refund principal');
+select is((select value->'revenue'->>'physicalNetRecognizedSalesCents' from s4b_refund_report),'4167',
+  'Sprint 4B physical net sales equal gross sale principal less completed refund');
+select is((select value->'revenue'->>'digitalOriginalGrossCents' from s4b_refund_report),'1900',
+  'digital source-table oracle retains all three original transaction principals');
+select is((select value->'revenue'->>'digitalSignedCorrectionEffectsCents' from s4b_refund_report),'0',
+  'digital correction contributes offsetting signed line effects exactly once');
+select is((select value->'revenue'->>'digitalCompletedRefundPrincipalCents' from s4b_refund_report),'500',
+  'only the completed digital refund principal reverses digital transaction value');
+select is((select value->'revenue'->>'digitalTransactionValueCents' from s4b_refund_report),'1400',
+  'digital transaction value conserves original gross plus correction less completed refund');
+select is((select value->'revenue'->>'digitalDisclosure' from s4b_refund_report),
+  'Digital transaction value is original gross plus signed corrections less completed refund principal. It is shown separately; cost, commission, and principal-versus-agent treatment are unresolved.',
+  'digital revenue disclosure keeps the unresolved accounting treatment explicit');
+select ok((select value->'physicalCogs'->>'grossProfitCents' is null from s4b_refund_report),
+  'digital transactions do not manufacture physical gross profit');
+select is((select sum(l.line_total_cents)::text from public.sales s join public.sale_lines l
+    on l.shop_id=s.shop_id and l.sale_id=s.id where s.shop_id='49410000-0000-4000-8000-000000000001'
+      and l.product_kind='digital_service'),'1900','independent source oracle sums original digital sale lines');
+select is((select sum(case when l.line_role='reversed' then -l.line_total_cents else l.line_total_cents end)::text
+    from public.sale_amendments a join public.sale_amendment_lines l
+      on l.shop_id=a.shop_id and l.amendment_id=a.id
+    where a.shop_id='49410000-0000-4000-8000-000000000001' and a.amendment_kind='correction'
+      and l.product_kind='digital_service'),'0','independent source oracle sums signed digital correction lines');
+reset role;
+select is((select sum(l.line_total_cents)::text from private.sale_refund_completions f
+    join public.sale_amendment_lines l on l.shop_id=f.shop_id and l.amendment_id=f.amendment_id
+    where f.shop_id='49410000-0000-4000-8000-000000000001'
+      and f.sale_id='49450000-0000-4000-8000-000000000004'
+      and l.product_kind='digital_service' and l.line_role='reversed'),'500',
+  'independent completion and amendment source oracle derives the digital refund principal');
+select is((select count(*)::text from private.sale_refund_completions f
+    where f.shop_id='49410000-0000-4000-8000-000000000001'
+      and f.sale_id='49450000-0000-4000-8000-000000000005'),'0',
+  'independent completion source oracle excludes the pending digital refund');
+set local role authenticated;
+select is((select value->'collections'->>'creditRepaymentsCollectedCents' from s4b_refund_report),'2000',
+  'Sprint 4B reports the canonical card credit repayment as a collection');
+select is((select value->'collections'->>'repaymentsAreRevenue' from s4b_refund_report),'false',
+  'credit repayment is excluded from recognised revenue');
+select is((select value->'collections'->>'cardRepaymentsCreateCashMovement' from s4b_refund_report),'false',
+  'card credit repayment does not create a fictitious cash movement');
 select is((public.owner_sale_refund_preview_v1('49410000-0000-4000-8000-000000000001','49450000-0000-4000-8000-000000000001',
   jsonb_build_object('saleId','49450000-0000-4000-8000-000000000001','expectedRevision',current_setting('test.refund_preview_initial_revision')::bigint,
     'lines',jsonb_build_array(jsonb_build_object('sourceType','sale_line','sourceLineId','49530000-0000-4000-8000-000000000001',
@@ -333,6 +509,27 @@ insert into refund_preview_auth_capture select public.sale_refund_authorize(pg_t
     'reimbursementInstruction',jsonb_build_object('cashCents','0','cardCents','0'),'stockEffectAck','none','reasonCode','partial_return')));
 select is((select result->>'code' from refund_preview_auth_capture where result->>'code'='sale_revision_conflict'),'sale_revision_conflict',
   'canonical authorization independently rejects the stale pre-finalization revision');
+
+insert into refund_preview_auth_capture select public.sale_refund_authorize(pg_temp.refund_preview_env(11,
+  '49460000-0000-4000-8000-000000000008','sale.refund.authorize',
+  jsonb_build_object('saleId','49450000-0000-4000-8000-000000000001',
+    'expectedRevision',(public.owner_sale_refund_preview_v1('49410000-0000-4000-8000-000000000001',
+      '49450000-0000-4000-8000-000000000001')->>'revision')::bigint,
+    'lines',jsonb_build_array(jsonb_build_object('sourceType','sale_line','sourceLineId','49530000-0000-4000-8000-000000000001',
+      'reverseQuantityThousandths','200','returnDisposition','not_returned')),
+    'tenderInstruction',jsonb_build_object('cashReversalCents','500','cardReversalCents','0','creditReversalCents','0'),
+    'reimbursementInstruction',jsonb_build_object('cashCents','0','cardCents','0'),
+    'stockEffectAck','none','reasonCode','customer_return')));
+select is((select count(*)::integer from refund_preview_auth_capture where result->>'code'='refund_authorized'),
+  2,'a second valid refund remains pending without a completed event');
+create temporary table s4b_pending_refund_report on commit drop as
+select public.owner_financial_performance_v1('49410000-0000-4000-8000-000000000001',
+  (select business_date from public.shop_sessions where id='49440000-0000-4000-8000-000000000001'),
+  (select business_date+1 from public.shop_sessions where id='49440000-0000-4000-8000-000000000001')) value;
+select is((select value->'revenue'->>'completedRefundPrincipalCents' from s4b_pending_refund_report),'833',
+  'pending refund authorization does not reduce recognised sales');
+select is((select value->'revenue'->>'physicalNetRecognizedSalesCents' from s4b_pending_refund_report),'4167',
+  'pending refund leaves physical net recognised sales unchanged');
 
 select pg_temp.refund_preview_act('49400000-0000-4000-8000-000000000002');
 select throws_ok($$select public.owner_sale_refund_preview_v1('49410000-0000-4000-8000-000000000001','49450000-0000-4000-8000-000000000001')$$,

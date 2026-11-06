@@ -1,6 +1,6 @@
--- CK19 was originally declared with BETWEEN, as recorded in the approved
--- closing-regime capability manifest. Recreate only that constraint with the
--- same approved expression so PostgreSQL's deparser produces the same tree.
+-- CK19 was originally declared with BETWEEN. PostgreSQL deparses that
+-- bound as a nested AND expression; pin that exact installed predecessor
+-- before replacing it with the equivalent explicit-bound expression.
 -- The prior expression is checked exactly before replacement; this migration
 -- cannot silently replace a missing, weakened, or otherwise changed check.
 begin;
@@ -26,7 +26,7 @@ begin
     and c.contype = 'c';
 
   if actual_expression is distinct from
-      '(((note IS NULL) OR ((length(note) >= 1) AND (length(note) <= 200) AND (note !~ ''[[:cntrl:]]''::text) AND (note !~ ''[0-9]{13,}''::text))) AND (authorizing_role = ''owner''::shop_role))'
+      '(((note IS NULL) OR (((length(note) >= 1) AND (length(note) <= 200)) AND (note !~ ''[[:cntrl:]]''::text) AND (note !~ ''[0-9]{13,}''::text))) AND (authorizing_role = ''owner''::shop_role))'
      or actual_columns is distinct from array['note', 'authorizing_role']::text[]
      or not exists (
        select 1 from pg_catalog.pg_constraint c
