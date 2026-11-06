@@ -14,6 +14,7 @@ const required = [
   'latestMigration',
   'dbContainer',
   'dbHostname',
+  'databaseVolume',
   'containers',
 ];
 
@@ -53,6 +54,11 @@ export function validateInternalProfile(profile, expectedWorkdir = profile?.work
     typeof profile.requireLoopbackBindings !== 'boolean'
   )
     fail('loopback host-binding requirement must be an explicit boolean');
+  if (
+    profile.requireHostLoopbackBindings !== undefined &&
+    typeof profile.requireHostLoopbackBindings !== 'boolean'
+  )
+    fail('host loopback-binding requirement must be an explicit boolean');
   if (profile.requireLoopbackBindings) {
     if (profile.networkInternal !== false)
       fail('loopback-published Supabase targets require an explicitly identified bridge network');
@@ -77,15 +83,27 @@ export function validateInternalProfile(profile, expectedWorkdir = profile?.work
   )
     fail('container label mode is not recognized');
   if (profile.networkInternal === false) {
-    if (profile.platformLabelMode !== 'supabase' || !profile.apiContainer)
+    if (
+      profile.platformLabelMode !== 'supabase' ||
+      !profile.apiContainer ||
+      profile.requireHostLoopbackBindings !== true
+    )
       fail('non-internal networks require the separately identified Supabase platform profile');
     const exposed = profile.containers.filter((entry) => (entry.publishedPorts ?? []).length > 0);
     if (
-      exposed.length !== 2 ||
+      exposed.some(
+        (entry) =>
+          ![
+            profile.dbContainer,
+            profile.apiContainer,
+            `supabase_studio_${profile.projectId}`,
+            `supabase_inbucket_${profile.projectId}`,
+          ].includes(entry.name),
+      ) ||
       !exposed.some((entry) => entry.name === profile.dbContainer) ||
       !exposed.some((entry) => entry.name === profile.apiContainer)
     )
-      fail('Supabase platform profile must expose only its database and API containers');
+      fail('Supabase platform profile has an unexpected or missing published service');
   }
   if (resolve(profile.workdir) !== resolve(expectedWorkdir))
     fail('workdir differs from the operator-supplied expected workdir');
@@ -140,6 +158,11 @@ export function validateInternalProfile(profile, expectedWorkdir = profile?.work
     fail('combined per-container resource limits exceed the approved stack budget');
   if (!profile.containers.some((entry) => entry.name === profile.dbContainer))
     fail('database container is not included in the explicit container inventory');
+  if (
+    profile.readerSignature !== undefined &&
+    profile.readerSignature !== 'public.owner_financial_position_v1(uuid,date)'
+  )
+    fail('financial position reader signature is not the accepted Sprint 4C reader');
   return profile;
 }
 
@@ -213,7 +236,7 @@ export function verifyInternalTarget(profile, { run = execFileSync, expectedWork
       a.containerPort.localeCompare(b.containerPort),
     );
     if (
-      profile.requireLoopbackBindings &&
+      (profile.requireLoopbackBindings || profile.requireHostLoopbackBindings) &&
       [...actualBindings, ...expectedBindings].some((binding) => binding.hostIp !== '127.0.0.1')
     )
       fail(`public or non-loopback port binding detected for ${expected.name}`);
@@ -239,6 +262,27 @@ export function verifyInternalTarget(profile, { run = execFileSync, expectedWork
   }
 
   const databaseContainer = inspected.get(profile.dbContainer);
+  const databaseMounts = (databaseContainer.Mounts ?? []).filter(
+    (mount) => mount.Destination === '/var/lib/postgresql/data',
+  );
+  if (
+    databaseMounts.length !== 1 ||
+    databaseMounts[0].Type !== 'volume' ||
+    databaseMounts[0].Name !== profile.databaseVolume
+  )
+    fail('database storage volume does not match the explicitly owned volume');
+  let databaseVolume;
+  try {
+    databaseVolume = JSON.parse(docker(['volume', 'inspect', profile.databaseVolume], run))[0];
+  } catch (cause) {
+    fail(`unable to inspect database volume (${cause.message})`);
+  }
+  if (
+    databaseVolume.Name !== profile.databaseVolume ||
+    databaseVolume.Labels?.['com.docker.compose.project'] !== profile.projectId ||
+    databaseVolume.Labels?.['com.supabase.cli.project'] !== profile.projectId
+  )
+    fail('database storage volume ownership labels do not match the explicit project');
   const prefixQuery =
     "select current_database() || '|' || (select system_identifier::text from pg_control_system()) || '|' || current_setting('server_version_num')";
   const execPsql = (query) =>
@@ -275,10 +319,17 @@ export function verifyInternalTarget(profile, { run = execFileSync, expectedWork
   const wanted = `${profile.database}|${profile.systemIdentifier}|${profile.serverVersionNum}|${profile.migrationCount}|${profile.latestMigration}`;
   if (actual !== wanted)
     fail(`database identity/version/migration state mismatch (expected ${wanted}, got ${actual})`);
+  let readerInstalled = false;
+  if (profile.readerSignature) {
+    readerInstalled =
+      execPsql(`select to_regprocedure('${profile.readerSignature}') is not null`) === 't';
+    if (!readerInstalled) fail('accepted Sprint 4C financial position reader is not installed');
+  }
   return {
     projectId: profile.projectId,
     networkId: network.Id,
     databaseIdentity: wanted,
+    ...(profile.readerSignature ? { readerInstalled } : {}),
     containers: [...inspected.values()].map((entry) => entry.Id),
   };
 }

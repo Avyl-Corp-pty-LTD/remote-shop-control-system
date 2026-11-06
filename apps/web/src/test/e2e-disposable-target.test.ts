@@ -10,6 +10,17 @@ import {
 
 const DISPOSABLE_DB = 'postgresql://postgres:postgres@127.0.0.1:54442/postgres';
 const SYSID = '7699522281859637286';
+const internalIdentity = {
+  targetKind: 'internal' as const,
+  apiPort: '56541',
+  dbPort: '56542',
+  apiHostIp: '127.0.0.1',
+  dbHostIp: '127.0.0.1',
+  database: 'postgres',
+  projectId: 'rcss-s14-internal-luna-s4e-20261106',
+  workdir: '/Users/siyazingcaqithi/Documents/rcss-disposables/rcss-s14-internal-luna-s4e-20261106',
+  systemIdentifier: '7705074590826975270',
+};
 const approvedEnv: Record<string, string> = {
   RCSS_TEST_WORKDIR: '/tmp/rcss-sprint133-replay-20261021-2',
   RCSS_TEST_PROJECT_ID: 'rcss-sprint133-replay-20261021',
@@ -35,6 +46,7 @@ const TEST_KEYS = [
   'RCSS_TEST_DB_SYSTEM_IDENTIFIER',
   'RCSS_TEST_API_PORT',
   'RCSS_TEST_DB_PORT',
+  'RCSS_INTERNAL_TEST_PROFILE',
 ];
 const saved = Object.fromEntries(TEST_KEYS.map((key) => [key, process.env[key]]));
 afterEach(() => {
@@ -48,6 +60,22 @@ describe('E2E disposable target guard (INC-13.4-1)', () => {
     expect(() =>
       assertDisposableTargetShape('http://127.0.0.1:54441', DISPOSABLE_DB),
     ).not.toThrow();
+  });
+
+  it('accepts the internal target endpoint only with verified profile identity metadata', () => {
+    expect(() =>
+      assertDisposableTargetShape(
+        'http://127.0.0.1:56541',
+        'postgresql://postgres:postgres@127.0.0.1:56542/postgres',
+        internalIdentity,
+      ),
+    ).not.toThrow();
+    expect(() =>
+      assertDisposableTargetShape(
+        'http://127.0.0.1:56541',
+        'postgresql://postgres:postgres@127.0.0.1:56542/postgres',
+      ),
+    ).toThrow(/approved disposable/u);
   });
 
   it('rejects the preserved working RCSS stack', () => {
@@ -96,6 +124,61 @@ describe('E2E disposable target guard (INC-13.4-1)', () => {
         'postgresql://postgres:postgres@127.0.0.1:5432/postgres',
       ),
     ).toThrow(/not the approved disposable/u);
+    expect(() =>
+      assertDisposableTargetShape(
+        'http://127.0.0.1:56541',
+        'postgresql://postgres:postgres@127.0.0.1:56542/postgres',
+        { ...internalIdentity, apiPort: '56543' },
+      ),
+    ).toThrow(/not the approved disposable/u);
+    expect(() =>
+      assertDisposableTargetShape(
+        'http://127.0.0.1:56541',
+        'postgresql://postgres:postgres@127.0.0.1:56543/postgres',
+        internalIdentity,
+      ),
+    ).toThrow(/not the approved disposable/u);
+  });
+
+  it('rejects internal profile bindings published on wildcard interfaces', () => {
+    expect(() =>
+      assertDisposableTargetShape(
+        'http://127.0.0.1:56541',
+        'postgresql://postgres:postgres@127.0.0.1:56542/postgres',
+        { ...internalIdentity, apiHostIp: '', dbHostIp: '' },
+      ),
+    ).toThrow(/not the approved disposable/u);
+  });
+
+  it('rejects malformed paths, credentials, query strings, and incomplete profile metadata', () => {
+    expect(() =>
+      assertDisposableTargetShape(
+        'http://127.0.0.1:56541/unrelated',
+        'postgresql://postgres:postgres@127.0.0.1:56542/postgres',
+        internalIdentity,
+      ),
+    ).toThrow(/not the approved disposable/u);
+    expect(() =>
+      assertDisposableTargetShape(
+        'http://127.0.0.1:56541',
+        'postgresql://postgres:postgres@127.0.0.1:56542/other',
+        internalIdentity,
+      ),
+    ).toThrow(/not the approved disposable/u);
+    expect(() =>
+      assertDisposableTargetShape(
+        'http://127.0.0.1:56541',
+        'postgresql://postgres:postgres@127.0.0.1:56542/postgres?sslmode=disable',
+        internalIdentity,
+      ),
+    ).toThrow(/not the approved disposable/u);
+    expect(() =>
+      assertDisposableTargetShape(
+        'http://127.0.0.1:56541',
+        'postgresql://postgres:postgres@127.0.0.1:56542/postgres',
+        { ...internalIdentity, systemIdentifier: '' },
+      ),
+    ).toThrow(/not the approved disposable/u);
   });
 
   it('rejects a hosted API URL passed through the environment', () => {
@@ -107,6 +190,23 @@ describe('E2E disposable target guard (INC-13.4-1)', () => {
   it('rejects missing disposable identity before touching anything', () => {
     for (const key of TEST_KEYS) delete process.env[key];
     expect(() => requireDisposableE2ETarget()).toThrow(/not explicit; missing/u);
+  });
+
+  it('rejects internal endpoints when the internal profile is missing', () => {
+    const values = { ...approvedEnv };
+    values.RCSS_TEST_API_URL = 'http://127.0.0.1:56541';
+    values.RCSS_TEST_DB_URL = 'postgresql://postgres:postgres@127.0.0.1:56542/postgres';
+    values.RCSS_TEST_API_PORT = '56541';
+    values.RCSS_TEST_DB_PORT = '56542';
+    for (const [key, value] of Object.entries(values)) process.env[key] = value;
+    delete process.env.RCSS_INTERNAL_TEST_PROFILE;
+    expect(() => requireDisposableE2ETarget()).toThrow(/not the approved disposable/u);
+  });
+
+  it('does not fall back to the approved shared target when internal verification fails', () => {
+    for (const [key, value] of Object.entries(approvedEnv)) process.env[key] = value;
+    process.env.RCSS_INTERNAL_TEST_PROFILE = '/nonexistent/4e-internal-target.json';
+    expect(() => requireDisposableE2ETarget()).toThrow();
   });
 
   it('rejects an incorrect project or workdir', () => {

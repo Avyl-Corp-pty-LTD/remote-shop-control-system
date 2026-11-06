@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   PackageCheck,
   RotateCcw,
+  Scale,
   ShoppingCart,
   TrendingUp,
   TriangleAlert,
@@ -99,6 +100,12 @@ export const ownerDestinations: readonly OwnerDestination[] = [
     path: '/owner/reports',
     icon: ChartColumn,
     keywords: ['sales report', 'summary', 'performance'],
+  },
+  {
+    label: 'Financial Position',
+    path: '/owner/financial-position',
+    icon: Scale,
+    keywords: ['position', 'as of', 'cash custody', 'receivables', 'carrying value', 'obligations'],
   },
   {
     label: 'Catalogue',

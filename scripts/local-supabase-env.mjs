@@ -39,6 +39,12 @@ function verifiedInternalEnvironment(env) {
   const dbPort = profile.containers
     .find((entry) => entry.name === profile.dbContainer)
     ?.publishedPorts?.find((entry) => entry.containerPort === '5432/tcp')?.hostPort;
+  const apiBinding = profile.containers
+    .find((entry) => entry.name === profile.apiContainer)
+    ?.publishedPorts?.find((entry) => entry.containerPort === '8000/tcp');
+  const dbBinding = profile.containers
+    .find((entry) => entry.name === profile.dbContainer)
+    ?.publishedPorts?.find((entry) => entry.containerPort === '5432/tcp');
   const api = new URL(values.API_URL ?? '');
   const db = new URL(values.DB_URL ?? '');
   if (
@@ -62,6 +68,15 @@ function verifiedInternalEnvironment(env) {
     JWT_SECRET: values.JWT_SECRET,
     FUNCTIONS_URL: `${api.origin}/functions/v1`,
     REST_URL: `${api.origin}/rest/v1`,
+    E2E_TARGET_KIND: 'internal',
+    E2E_API_PORT: String(apiPort),
+    E2E_DB_PORT: String(dbPort),
+    E2E_API_HOST_IP: String(apiBinding?.hostIp ?? ''),
+    E2E_DB_HOST_IP: String(dbBinding?.hostIp ?? ''),
+    E2E_DATABASE: profile.database,
+    E2E_PROJECT_ID: profile.projectId,
+    E2E_WORKDIR: profile.workdir,
+    E2E_SYSTEM_IDENTIFIER: profile.systemIdentifier,
   };
 }
 
@@ -83,6 +98,7 @@ export function localSupabaseEnvironment() {
     JWT_SECRET: env.RCSS_TEST_JWT_SECRET,
     FUNCTIONS_URL: `${approved.apiUrl}/functions/v1`,
     REST_URL: `${approved.apiUrl}/rest/v1`,
+    E2E_TARGET_KIND: 'shared',
   };
 }
 

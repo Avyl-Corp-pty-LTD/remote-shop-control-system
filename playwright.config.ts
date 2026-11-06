@@ -13,17 +13,17 @@ export default defineConfig({
     {
       name: 'android-chrome',
       testMatch:
-        '**/{browser-hardening,worker-sale,worker-expense,inventory-stock,owner-stock,owner-dashboard,inventory-recovery}.spec.ts',
+        '**/{browser-hardening,worker-sale,worker-expense,inventory-stock,owner-stock,owner-dashboard,inventory-recovery,sprint-4e-owner-financial-position}.spec.ts',
       use: { ...devices['Pixel 7'] },
     },
     {
       name: 'tablet-chromium',
-      testMatch: '**/owner-dashboard.spec.ts',
+      testMatch: ['**/owner-dashboard.spec.ts', '**/sprint-4e-owner-financial-position.spec.ts'],
       use: { ...devices['Desktop Chrome'], viewport: { width: 900, height: 1024 } },
     },
     {
       name: 'tablet-768-chromium',
-      testMatch: '**/owner-dashboard.spec.ts',
+      testMatch: ['**/owner-dashboard.spec.ts', '**/sprint-4e-owner-financial-position.spec.ts'],
       use: { ...devices['Desktop Chrome'], viewport: { width: 768, height: 1024 } },
     },
   ],

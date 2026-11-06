@@ -131,6 +131,7 @@ export function OwnerShell() {
             'sales',
             'reports-sales-v1',
             'financial-performance',
+            'financial-position',
             'credit',
             'activity',
           ].map((module) =>

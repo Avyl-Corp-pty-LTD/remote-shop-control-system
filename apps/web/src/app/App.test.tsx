@@ -203,6 +203,30 @@ describe('authentication and access routes', () => {
     expect(screen.queryByRole('heading', { name: 'Shop Overview' })).not.toBeInTheDocument();
   });
 
+  it('protects Financial Position as an Owner-only route', async () => {
+    mocks.access = {
+      kind: 'owner_ready',
+      membership: { id: 'm1', shopId: 's1', shopName: 'Test Shop', role: 'owner', revokedAt: null },
+    };
+    const owner = renderAt('/owner/financial-position');
+    expect(await screen.findByRole('heading', { name: 'Financial Position' })).toBeInTheDocument();
+    owner.unmount();
+
+    mocks.access = {
+      kind: 'worker_ready',
+      membership: {
+        id: 'm2',
+        shopId: 's1',
+        shopName: 'Test Shop',
+        role: 'worker',
+        revokedAt: null,
+      },
+    };
+    renderAt('/owner/financial-position');
+    expect(await screen.findByRole('heading', { name: 'Today at Test Shop' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Financial Position' })).not.toBeInTheDocument();
+  });
+
   it('selects the prior verified shell offline and blocks fresh offline sign-in', async () => {
     mocks.access = {
       kind: 'offline_unverified',

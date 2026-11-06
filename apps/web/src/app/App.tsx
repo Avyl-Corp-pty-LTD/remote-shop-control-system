@@ -40,6 +40,7 @@ const OwnerRefundPage = lazy(() => import('../routes/owner/OwnerRefundPage'));
 const OwnerFinancialPerformancePage = lazy(
   () => import('../routes/owner/OwnerFinancialPerformancePage'),
 );
+const OwnerFinancialPositionPage = lazy(() => import('../routes/owner/OwnerFinancialPositionPage'));
 const OwnerReportsPage = lazy(() =>
   import('../routes/owner/OwnerPages').then((module) => ({ default: module.OwnerReportsPage })),
 );
@@ -338,6 +339,7 @@ function AppRoutes() {
                 <Route path="refunds" element={<OwnerRefundPage />} />
                 <Route path="reports" element={<OwnerReportsPage />} />
                 <Route path="financial-performance" element={<OwnerFinancialPerformancePage />} />
+                <Route path="financial-position" element={<OwnerFinancialPositionPage />} />
                 <Route path="cash" element={<OwnerCashPage />} />
                 <Route path="stock" element={<OwnerStockDashboardPage />} />
                 <Route path="credit" element={<OwnerCreditPage />} />

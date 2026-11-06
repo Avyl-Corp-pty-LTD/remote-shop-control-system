@@ -209,13 +209,23 @@ async function readOwnerFinancialPerformance(
   }
 }
 
-export class OwnerFinancialPositionReadError extends Error {
-  readonly code: 'INVALID_AS_OF_DATE' | 'NOT_AUTHORIZED' | 'TRANSIENT_READ_FAILURE' | 'UNAVAILABLE';
+export type OwnerFinancialPositionReadErrorCode =
+  | 'INVALID_AS_OF_DATE'
+  | 'NOT_AUTHORIZED'
+  | 'AUTHENTICATION_EXPIRED'
+  | 'TRANSIENT_READ_FAILURE'
+  | 'UNAVAILABLE';
 
-  constructor(code: OwnerFinancialPositionReadError['code']) {
+export class OwnerFinancialPositionReadError extends Error {
+  readonly code: OwnerFinancialPositionReadErrorCode;
+  /** Log-only technical token (RPC code/status, transport marker or schema issue paths). */
+  readonly diagnostic: string | null;
+
+  constructor(code: OwnerFinancialPositionReadErrorCode, diagnostic: string | null = null) {
     super(code);
     this.name = 'OwnerFinancialPositionReadError';
     this.code = code;
+    this.diagnostic = diagnostic;
   }
 }
 
@@ -233,7 +243,7 @@ async function readOwnerFinancialPosition(
     parsedDate.toISOString().slice(0, 10) !== asOfBusinessDate ||
     asOfBusinessDate > johannesburgToday()
   )
-    throw new OwnerFinancialPositionReadError('INVALID_AS_OF_DATE');
+    throw new OwnerFinancialPositionReadError('INVALID_AS_OF_DATE', 'client_date_validation');
   let result: Awaited<ReturnType<typeof client.rpc<'owner_financial_position_v1'>>>;
   try {
     result = await client.rpc('owner_financial_position_v1', {
@@ -241,25 +251,40 @@ async function readOwnerFinancialPosition(
       p_as_of_business_date: asOfBusinessDate,
     });
   } catch {
-    throw new OwnerFinancialPositionReadError('TRANSIENT_READ_FAILURE');
+    throw new OwnerFinancialPositionReadError('TRANSIENT_READ_FAILURE', 'transport_rejected');
   }
   if (result.error) {
-    if (result.error.code === '42501') throw new OwnerFinancialPositionReadError('NOT_AUTHORIZED');
-    if (result.error.code === '22023')
-      throw new OwnerFinancialPositionReadError('INVALID_AS_OF_DATE');
+    const code = result.error.code ?? '';
+    const diagnostic = `rpc:${code || 'none'}:${result.status ?? 'unknown'}`;
+    if (code === '42501') throw new OwnerFinancialPositionReadError('NOT_AUTHORIZED', diagnostic);
+    // An expired or rejected access token is a sign-in problem, not missing data.
+    if (code === 'PGRST301' || code === 'PGRST303' || result.status === 401)
+      throw new OwnerFinancialPositionReadError('AUTHENTICATION_EXPIRED', diagnostic);
+    if (code === '22023')
+      throw new OwnerFinancialPositionReadError('INVALID_AS_OF_DATE', diagnostic);
+    // postgrest-js resolves (never rejects) a failed fetch as status 0 with an empty code.
     if (
-      result.error.code === '57014' ||
-      result.error.code?.startsWith('08') ||
-      result.error.code === 'PGRST000'
+      code === '57014' ||
+      code.startsWith('08') ||
+      code === 'PGRST000' ||
+      result.status === 0 ||
+      result.status === 502 ||
+      result.status === 503 ||
+      result.status === 504
     )
-      throw new OwnerFinancialPositionReadError('TRANSIENT_READ_FAILURE');
-    throw new OwnerFinancialPositionReadError('UNAVAILABLE');
+      throw new OwnerFinancialPositionReadError('TRANSIENT_READ_FAILURE', diagnostic);
+    throw new OwnerFinancialPositionReadError('UNAVAILABLE', diagnostic);
   }
+  let report: OwnerFinancialPositionV1;
   try {
-    return ownerFinancialPositionV1Schema.parse(result.data);
-  } catch {
-    throw new OwnerFinancialPositionReadError('UNAVAILABLE');
+    report = ownerFinancialPositionV1Schema.parse(result.data);
+  } catch (parseError) {
+    throw new OwnerFinancialPositionReadError('UNAVAILABLE', schemaIssuePaths(parseError));
   }
+  // A response for another shop or business date must never be shown for this request.
+  if (report.shopId !== shopId || report.asOfBusinessDate !== asOfBusinessDate)
+    throw new OwnerFinancialPositionReadError('UNAVAILABLE', 'response_request_mismatch');
+  return report;
 }
 
 export const ownerDashboardReads = {

@@ -10,6 +10,7 @@ const networkName = `${projectId}-net`;
 const networkId = 'a'.repeat(64);
 const dbId = 'b'.repeat(64);
 const dbContainer = `${projectId}-db`;
+const databaseVolume = `${projectId}-db-data`;
 const image = 'public.ecr.aws/supabase/postgres:17.11.0.003';
 
 function fixture() {
@@ -29,6 +30,7 @@ function fixture() {
     latestMigration: '20261102220000',
     dbContainer,
     dbHostname: 'db',
+    databaseVolume,
     containers: [{ name: dbContainer, id: dbId, image }],
   };
   profile.containers[0].imageId = `sha256:${'d'.repeat(64)}`;
@@ -45,6 +47,7 @@ function fixture() {
       },
     },
     HostConfig: { PortBindings: {} },
+    Mounts: [{ Type: 'volume', Name: databaseVolume, Destination: '/var/lib/postgresql/data' }],
     Image: profile.containers[0].imageId,
     NetworkSettings: {
       Ports: { '5432/tcp': null },
@@ -66,10 +69,23 @@ function fixture() {
     if (args[0] === 'inspect' && args[1] === dbId) return JSON.stringify([container]);
     if (args[0] === 'network' && args[1] === 'inspect' && args[2] === networkName)
       return JSON.stringify([network]);
+    if (args[0] === 'volume' && args[1] === 'inspect' && args[2] === databaseVolume)
+      return JSON.stringify([
+        {
+          Name: databaseVolume,
+          Labels: {
+            'com.docker.compose.project': projectId,
+            'com.supabase.cli.project': projectId,
+          },
+        },
+      ]);
     if (args[0] === 'exec' && args[1] === dbId) {
-      return args.at(-1).includes('current_database()')
-        ? 'rcss_working_rehearsal|7699522281859637286|170011'
-        : '111|20261102220000';
+      const query = args.at(-1);
+      if (query.includes('current_database()'))
+        return 'rcss_working_rehearsal|7699522281859637286|170011';
+      if (query.includes('to_regclass')) return 'f';
+      if (query.includes('to_regprocedure')) return 't';
+      return '111|20261102220000';
     }
     throw new Error(`unexpected docker invocation ${args.join(' ')}`);
   };
@@ -116,6 +132,32 @@ test('internal target accepts only exact internal network, containers and DB ide
   }
 });
 
+test('internal target verifies the installed Sprint 4C financial position reader', () => {
+  const { root, profile, run } = fixture();
+  profile.readerSignature = 'public.owner_financial_position_v1(uuid,date)';
+  try {
+    const result = verifyInternalTarget(profile, { run, expectedWorkdir: profile.workdir });
+    assert.equal(result.readerInstalled, true);
+    assert.throws(
+      () => validateInternalProfile({ ...profile, readerSignature: 'public.other_reader(uuid)' }),
+      /accepted Sprint 4C reader/u,
+    );
+    assert.throws(
+      () =>
+        verifyInternalTarget(profile, {
+          run: (_command, args) =>
+            args[0] === 'exec' && args.at(-1).includes('to_regprocedure')
+              ? 'f'
+              : run(_command, args),
+          expectedWorkdir: profile.workdir,
+        }),
+      /not installed/u,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('internal target verifies an explicit empty database before restore', () => {
   const { root, profile, run } = fixture();
   profile.migrationCount = 0;
@@ -144,6 +186,38 @@ test('internal target fails closed on any published port', () => {
     assert.throws(
       () => verifyInternalTarget(profile, { run, expectedWorkdir: profile.workdir }),
       /published port bindings differ/u,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('internal target verifies exact database volume identity and project ownership labels', () => {
+  const { root, profile, container, run } = fixture();
+  try {
+    assert.equal(
+      verifyInternalTarget(profile, {
+        run,
+        expectedWorkdir: profile.workdir,
+      }).databaseIdentity.startsWith(profile.database),
+      true,
+    );
+    container.Mounts[0].Name = 'unrelated-volume';
+    assert.throws(
+      () => verifyInternalTarget(profile, { run, expectedWorkdir: profile.workdir }),
+      /storage volume/u,
+    );
+    container.Mounts[0].Name = databaseVolume;
+    assert.throws(
+      () =>
+        verifyInternalTarget(profile, {
+          run: (_command, args) =>
+            args[0] === 'volume'
+              ? JSON.stringify([{ Name: databaseVolume, Labels: {} }])
+              : run(_command, args),
+          expectedWorkdir: profile.workdir,
+        }),
+      /volume ownership labels/u,
     );
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -207,6 +281,7 @@ test('Supabase target verifies a distinct bridge and only explicitly profiled lo
   };
   profile.networkInternal = false;
   profile.platformLabelMode = 'supabase';
+  profile.requireHostLoopbackBindings = true;
   profile.requireLoopbackBindings = true;
   profile.networkOptions = {
     'com.docker.network.bridge.host_binding_ipv4': '127.0.0.1',
@@ -285,6 +360,7 @@ test('Supabase target rejects any port beyond its exact database and API profile
   };
   profile.networkInternal = false;
   profile.platformLabelMode = 'supabase';
+  profile.requireHostLoopbackBindings = true;
   profile.requireLoopbackBindings = true;
   profile.networkOptions = {
     'com.docker.network.bridge.host_binding_ipv4': '127.0.0.1',
