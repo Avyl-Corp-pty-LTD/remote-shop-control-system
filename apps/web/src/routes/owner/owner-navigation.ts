@@ -133,8 +133,8 @@ export interface OwnerDashboardView {
 }
 
 /**
- * The LUNA dashboard views in the header tabs, addressed as `/owner?view=`. Only Overview has an
- * approved dashboard; the others are acknowledged as in development and show no shop data.
+ * The Home header tabs route to the canonical screens for completed functionality. The legacy
+ * `?view=` URLs are redirected by OwnerHomePage so bookmarks cannot reach obsolete placeholders.
  */
 export const ownerDashboardViews: readonly OwnerDashboardView[] = [
   {
@@ -147,7 +147,7 @@ export const ownerDashboardViews: readonly OwnerDashboardView[] = [
   {
     id: 'analytics',
     label: 'Analytics',
-    path: '/owner?view=analytics',
+    path: '/owner/analytics',
     icon: ChartBarBig,
     purpose: 'Exploring shop data across trading sessions.',
   },
@@ -161,7 +161,7 @@ export const ownerDashboardViews: readonly OwnerDashboardView[] = [
   {
     id: 'performance',
     label: 'Performance',
-    path: '/owner?view=performance',
+    path: '/owner/financial-performance',
     icon: TrendingUp,
     purpose: 'Evaluating shop performance over time.',
   },

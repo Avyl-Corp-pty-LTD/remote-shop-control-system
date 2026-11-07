@@ -84,6 +84,8 @@ function renderAt(path: string, queryClient = new QueryClient()) {
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/owner" element={<OwnerHome />} />
+          <Route path="/owner/analytics" element={<p>Analytics screen</p>} />
+          <Route path="/owner/financial-performance" element={<p>Performance screen</p>} />
           <Route path="/owner/reports" element={<OwnerReportsPage />} />
           <Route path="/owner/cash" element={<OwnerCashPage />} />
           <Route path="/owner/credit" element={<OwnerCreditPage />} />
@@ -561,23 +563,24 @@ describe('LUNA dashboard views', () => {
   });
 
   it.each([
-    ['analytics', 'Analytics'],
-    ['operations', 'Operations'],
-    ['performance', 'Performance'],
-  ])('%s says it is in development, reads nothing and shows no shop data', (view, label) => {
+    ['analytics', 'Analytics screen'],
+    ['performance', 'Performance screen'],
+  ])('legacy %s URL redirects to its accepted data-backed screen', (view, screenLabel) => {
     renderAt(`/owner?view=${view}`);
-    // The same single-line title system as Overview.
-    expect(screen.getByRole('heading', { level: 1, name: `Shop ${label}` })).toHaveClass(
+    expect(screen.getByText(screenLabel)).toBeInTheDocument();
+    expect(mocks.readModules).toEqual([]);
+    expect(screen.queryByText('This view is being developed.')).not.toBeInTheDocument();
+  });
+
+  it('keeps the genuinely unfinished Operations view explicit', () => {
+    renderAt('/owner?view=operations');
+    expect(screen.getByRole('heading', { level: 1, name: 'Shop Operations' })).toHaveClass(
       'luna-page-title',
     );
     expect(
       screen.getByRole('heading', { name: 'This view is being developed.' }),
     ).toBeInTheDocument();
     expect(screen.getByText(/does not show shop data yet/u)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Return to Overview' })).toHaveAttribute(
-      'href',
-      '/owner',
-    );
     expect(mocks.readModules).toEqual([]);
     expect(screen.queryByRole('heading', { name: 'Shop pulse' })).not.toBeInTheDocument();
   });

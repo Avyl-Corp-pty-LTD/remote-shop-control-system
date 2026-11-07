@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, CircleHelp, Info, ShieldAlert } from 'lucide-react';
 import {
   acceptOwnerSnapshot,
@@ -380,7 +380,9 @@ function AttentionAmount({ item }: { item: AttentionEnvelope }) {
 function AttentionDestinationLink({ item }: { item: AttentionEnvelope }) {
   if (item.actionRoute === 'refund') {
     return item.canonicalRef.saleId ? (
-      <Link to={`/owner/reports/sale/${item.canonicalRef.saleId}`}>Open original sale and refund history</Link>
+      <Link to={`/owner/reports/sale/${item.canonicalRef.saleId}`}>
+        Open original sale and refund history
+      </Link>
     ) : null;
   }
   return (
@@ -715,10 +717,13 @@ function AttentionEnvelopeDetail({
   );
 }
 
-/** `/owner?view=` selects a LUNA dashboard view; only Overview has an approved dashboard. */
+/** `/owner?view=` retains Overview and redirects completed legacy views to their canonical pages. */
 export default function OwnerHomePage() {
   const [search] = useSearchParams();
   const view = ownerDashboardViewFor(search);
+  if (view.id === 'analytics' || view.id === 'performance') {
+    return <Navigate to={view.path} replace />;
+  }
   return view.id === 'overview' ? (
     <OwnerOverviewDashboard />
   ) : (

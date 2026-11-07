@@ -1,0 +1,379 @@
+import { randomUUID } from 'node:crypto';
+import { expect, test, type Page, type Request } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import { ownerFinancialPerformanceV1Schema } from '../../packages/sync-contracts/src/owner-financial-performance';
+import { ownerShopAnalyticsV1Schema } from '../../packages/sync-contracts/src/owner-shop-analytics';
+import { requireDisposableE2ETarget } from './support/disposable-target';
+
+const uid = () => randomUUID();
+const shopId = 'd36b097f-aed0-424c-9abf-a2cf2c460794';
+const analyticsReader = 'owner_shop_analytics_v1';
+
+type Target = ReturnType<typeof requireDisposableE2ETarget>;
+let cleanupTarget: Target | undefined;
+let cleanupMembershipIds: string[] = [];
+
+async function request(
+  target: Target,
+  path: string,
+  {
+    token = target.anonKey,
+    method = 'GET',
+    body,
+  }: { token?: string; method?: string; body?: unknown } = {},
+) {
+  const response = await fetch(`${target.apiUrl}${path}`, {
+    method,
+    headers: {
+      apikey: target.anonKey,
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      ...(method === 'GET' ? {} : { Prefer: 'return=representation' }),
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  return { response, value: (await response.json().catch(() => null)) as unknown };
+}
+
+async function admin(target: Target, path: string, method: string, body: unknown) {
+  const response = await fetch(`${target.apiUrl}${path}`, {
+    method,
+    headers: {
+      apikey: target.serviceRoleKey,
+      Authorization: `Bearer ${target.serviceRoleKey}`,
+      'Content-Type': 'application/json',
+      Prefer: 'return=representation',
+    },
+    body: JSON.stringify(body),
+  });
+  return { response, value: (await response.json().catch(() => null)) as unknown };
+}
+
+function johannesburgDate(offset: number) {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Johannesburg' }).format(
+    new Date(),
+  );
+  const date = new Date(`${today}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + offset);
+  return date.toISOString().slice(0, 10);
+}
+
+function money(cents: string | null) {
+  if (cents === null) return 'Unavailable';
+  const amount = BigInt(cents);
+  const whole = new Intl.NumberFormat('en-ZA', { maximumFractionDigits: 0 }).format(
+    (amount < 0n ? -amount : amount) / 100n,
+  );
+  return `${amount < 0n ? '−' : ''}R\u00a0${whole}.${String((amount < 0n ? -amount : amount) % 100n).padStart(2, '0')}`;
+}
+
+function quantity(value: string | null) {
+  if (value === null) return 'Unavailable';
+  return new Intl.NumberFormat('en-ZA', { maximumFractionDigits: 3 }).format(Number(value));
+}
+
+function isRpcRequest(request: Request, reader: string, fromDate?: string, toDate?: string) {
+  if (!request.url().includes(`/rest/v1/rpc/${reader}`) || request.method() !== 'POST')
+    return false;
+  if (!fromDate) return true;
+  const body = request.postDataJSON() as {
+    p_from_date?: string;
+    p_to_date_exclusive?: string;
+  };
+  return body.p_from_date === fromDate && body.p_to_date_exclusive === toDate;
+}
+
+async function noHorizontalOverflow(page: Page) {
+  const width = await page.evaluate(() => ({
+    scroll: document.documentElement.scrollWidth,
+    client: document.documentElement.clientWidth,
+  }));
+  expect(width.scroll, JSON.stringify(width)).toBeLessThanOrEqual(width.client + 1);
+}
+
+test.afterEach(async () => {
+  if (cleanupTarget) {
+    for (const membershipId of cleanupMembershipIds) {
+      await admin(cleanupTarget, `/rest/v1/shop_memberships?id=eq.${membershipId}`, 'PATCH', {
+        revoked_at: new Date().toISOString(),
+      });
+    }
+  }
+  cleanupTarget = undefined;
+  cleanupMembershipIds = [];
+});
+
+test('Owner navigation opens accepted financial screens with validated live reader responses', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium', 'One live integration session per run');
+  test.setTimeout(180_000);
+  const target = requireDisposableE2ETarget();
+  cleanupTarget = target;
+
+  const email = `owner-integration-${uid()}@example.test`;
+  const password = `LunaIntegration-${uid()}-Aa9!`;
+  const created = await admin(target, '/auth/v1/admin/users', 'POST', {
+    email,
+    password,
+    email_confirm: true,
+  });
+  expect(created.response.status).toBe(200);
+  const ownerId = (created.value as { id: string }).id;
+  const membership = await admin(target, '/rest/v1/shop_memberships', 'POST', {
+    shop_id: shopId,
+    user_id: ownerId,
+    role: 'owner',
+  });
+  expect(membership.response.status).toBe(201);
+  const membershipId = (membership.value as Array<{ id: string }>)[0]!.id;
+  cleanupMembershipIds.push(membershipId);
+
+  const login = await request(target, '/auth/v1/token?grant_type=password', {
+    method: 'POST',
+    body: { email, password },
+  });
+  expect(login.response.status).toBe(200);
+  const accessToken = (login.value as { access_token: string }).access_token;
+  const fromDate = johannesburgDate(0);
+  const toDateExclusive = johannesburgDate(1);
+  const direct = await request(target, `/rest/v1/rpc/${analyticsReader}`, {
+    token: accessToken,
+    method: 'POST',
+    body: {
+      p_shop_id: shopId,
+      p_from_date: fromDate,
+      p_to_date_exclusive: toDateExclusive,
+      p_granularity: 'DAY',
+    },
+  });
+  expect(direct.response.status).toBe(200);
+  const oracle = ownerShopAnalyticsV1Schema.parse(direct.value);
+  expect(oracle.shop.id).toBe(shopId);
+  expect(oracle.period.sessionCount).toBeGreaterThan(0);
+  const foreignOwner = await admin(target, '/auth/v1/admin/users', 'POST', {
+    email: `foreign-owner-${uid()}@example.test`,
+    password: `LunaForeign-${uid()}-Aa9!`,
+    email_confirm: true,
+  });
+  expect(foreignOwner.response.status).toBe(200);
+  const foreignShopId = uid();
+  const foreignShop = await admin(target, '/rest/v1/shops', 'POST', {
+    id: foreignShopId,
+    name: `Foreign test shop ${uid().slice(0, 8)}`,
+  });
+  expect(foreignShop.response.status).toBe(201);
+  const foreignMembership = await admin(target, '/rest/v1/shop_memberships', 'POST', {
+    shop_id: foreignShopId,
+    user_id: (foreignOwner.value as { id: string }).id,
+    role: 'owner',
+  });
+  expect(foreignMembership.response.status).toBe(201);
+  const foreignMembershipId = (foreignMembership.value as Array<{ id: string }>)[0]!.id;
+  cleanupMembershipIds.push(foreignMembershipId);
+  const crossShop = await request(target, `/rest/v1/rpc/${analyticsReader}`, {
+    token: accessToken,
+    method: 'POST',
+    body: {
+      p_shop_id: foreignShopId,
+      p_from_date: fromDate,
+      p_to_date_exclusive: toDateExclusive,
+      p_granularity: 'DAY',
+    },
+  });
+  expect(crossShop.response.status).toBe(403);
+
+  const ownerCalls: Request[] = [];
+  page.on('request', (candidate) => {
+    if (isRpcRequest(candidate, analyticsReader)) ownerCalls.push(candidate);
+  });
+  await page.goto('/sign-in');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { name: 'Shop Overview' })).toBeVisible({
+    timeout: 60_000,
+  });
+
+  const analyticsLink = page
+    .getByRole('navigation', { name: 'Dashboard views' })
+    .getByRole('link', { name: 'Analytics' });
+  await analyticsLink.focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/owner\/analytics$/u);
+  await expect(page.getByRole('heading', { name: 'Shop analytics' })).toBeVisible();
+  const analyticsResponse = page.waitForResponse((candidate) =>
+    isRpcRequest(candidate.request(), analyticsReader, fromDate, toDateExclusive),
+  );
+  await page.getByLabel('From business date').fill(fromDate);
+  await page.getByLabel('Through business date').fill(fromDate);
+  const liveResponse = await analyticsResponse;
+  expect(liveResponse.status()).toBe(200);
+  const liveReport = ownerShopAnalyticsV1Schema.parse(await liveResponse.json());
+  expect({ ...liveReport, asOf: oracle.asOf }).toEqual(oracle);
+  await expect(page.getByText('This view is being developed.')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Selected period summary' })).toContainText(
+    money(oracle.sales.salesCents),
+  );
+  await expect(
+    page.getByRole('table', { name: 'Products ranked by net sales value' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('table', { name: 'Inventory movements and ledger-derived remaining quantity' }),
+  ).toBeVisible();
+  const firstProduct = oracle.products.items[0];
+  expect(firstProduct).toBeTruthy();
+  const productRow = page
+    .getByRole('table', { name: 'Products ranked by net sales value' })
+    .locator('tbody tr')
+    .first();
+  await expect(productRow).toContainText(firstProduct!.name);
+  await expect(productRow).toContainText(money(firstProduct!.salesCents));
+  const firstInventoryItem = oracle.inventory.items[0];
+  if (firstInventoryItem) {
+    const inventoryRow = page
+      .getByRole('table', { name: 'Inventory movements and ledger-derived remaining quantity' })
+      .locator('tbody tr')
+      .filter({ has: page.getByRole('rowheader', { name: firstInventoryItem.name, exact: true }) });
+    await expect(inventoryRow).toBeVisible();
+    for (const amount of [
+      firstInventoryItem.received,
+      firstInventoryItem.sold,
+      firstInventoryItem.writtenOff,
+      firstInventoryItem.countAdjustment,
+      firstInventoryItem.otherAdjustment,
+      firstInventoryItem.remainingQuantity,
+    ]) {
+      await expect(inventoryRow).toContainText(quantity(amount));
+    }
+  }
+  for (const tender of oracle.payments.tenders) {
+    await expect(page.getByText(tender.method, { exact: true })).toBeVisible();
+    await expect(
+      page
+        .locator('.luna-analytics-payment-list')
+        .getByRole('listitem')
+        .filter({ hasText: tender.method }),
+    ).toContainText(money(tender.amountCents));
+  }
+  const axe = await new AxeBuilder({ page }).analyze();
+  expect(
+    axe.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? '')),
+  ).toEqual([]);
+  const browserAnalyticsRequest = ownerCalls.find((candidate) =>
+    isRpcRequest(candidate, analyticsReader),
+  );
+  expect(browserAnalyticsRequest).toBeTruthy();
+  expect(new URL(browserAnalyticsRequest!.url()).origin).toBe(target.apiUrl);
+  for (const [name, viewport] of [
+    ['mobile', { width: 390, height: 844 }],
+    ['tablet', { width: 768, height: 1024 }],
+    ['desktop', { width: 1280, height: 900 }],
+  ] as const) {
+    await page.setViewportSize(viewport);
+    await noHorizontalOverflow(page);
+    await page.screenshot({ path: testInfo.outputPath(`analytics-${name}.png`), fullPage: true });
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
+
+  const performanceResponse = page.waitForResponse((candidate) =>
+    isRpcRequest(candidate.request(), 'owner_financial_performance_v1'),
+  );
+  await page
+    .getByRole('navigation', { name: 'Owner' })
+    .first()
+    .getByRole('link', { name: 'Financials' })
+    .click();
+  await expect(page).toHaveURL(/\/owner\/financial-performance$/u);
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Financial Performance' }),
+  ).toBeVisible();
+  const performance = await performanceResponse;
+  expect(performance.status()).toBe(200);
+  ownerFinancialPerformanceV1Schema.parse(await performance.json());
+
+  await page
+    .getByRole('navigation', { name: 'Owner' })
+    .first()
+    .getByRole('link', { name: 'Home' })
+    .click();
+  await expect(page.getByRole('heading', { name: 'Shop Overview' })).toBeVisible();
+  const performanceTabResponse = page.waitForResponse((candidate) =>
+    isRpcRequest(candidate.request(), 'owner_financial_performance_v1'),
+  );
+  await page
+    .getByRole('navigation', { name: 'Dashboard views' })
+    .getByRole('link', { name: 'Performance' })
+    .click();
+  await expect(page).toHaveURL(/\/owner\/financial-performance$/u);
+  expect((await performanceTabResponse).status()).toBe(200);
+
+  const positionResponse = page.waitForResponse((candidate) =>
+    isRpcRequest(candidate.request(), 'owner_financial_position_v1'),
+  );
+  await page
+    .getByRole('navigation', { name: 'Owner' })
+    .first()
+    .getByRole('link', { name: 'Financial Position' })
+    .click();
+  await expect(page).toHaveURL(/\/owner\/financial-position$/u);
+  await expect(page.getByRole('heading', { level: 1, name: 'Financial Position' })).toBeVisible();
+  expect((await positionResponse).status()).toBe(200);
+
+  await page
+    .getByRole('navigation', { name: 'Owner' })
+    .first()
+    .getByRole('link', { name: 'Analytics' })
+    .click();
+  await expect(page).toHaveURL(/\/owner\/analytics$/u);
+  const filters = page.getByRole('region', { name: 'Reporting period controls' });
+  await expect(filters.getByRole('button', { name: 'Refresh' })).toBeEnabled();
+  const revoke = await admin(target, `/rest/v1/shop_memberships?id=eq.${membershipId}`, 'PATCH', {
+    revoked_at: new Date().toISOString(),
+  });
+  expect(revoke.response.status).toBe(200);
+  cleanupMembershipIds = cleanupMembershipIds.filter((id) => id !== membershipId);
+  const denied = page.waitForResponse(
+    (candidate) =>
+      isRpcRequest(candidate.request(), analyticsReader) && [401, 403].includes(candidate.status()),
+    { timeout: 30_000 },
+  );
+  await filters.getByRole('button', { name: 'Refresh' }).click();
+  await denied;
+  await expect(page.getByRole('heading', { name: 'Shop access changed' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Selected period summary' })).toHaveCount(0);
+  await expect(page.getByText(money(oracle.sales.salesCents), { exact: true })).toHaveCount(0);
+
+  const workerEmail = `worker-integration-${uid()}@example.test`;
+  const workerPassword = `LunaWorker-${uid()}-Aa9!`;
+  const worker = await admin(target, '/auth/v1/admin/users', 'POST', {
+    email: workerEmail,
+    password: workerPassword,
+    email_confirm: true,
+  });
+  expect(worker.response.status).toBe(200);
+  const workerMembership = await admin(target, '/rest/v1/shop_memberships', 'POST', {
+    shop_id: shopId,
+    user_id: (worker.value as { id: string }).id,
+    role: 'worker',
+  });
+  expect(workerMembership.response.status).toBe(201);
+  const workerMembershipId = (workerMembership.value as Array<{ id: string }>)[0]!.id;
+  cleanupMembershipIds.push(workerMembershipId);
+  const workerContext = await page.context().browser()!.newContext();
+  const workerPage = await workerContext.newPage();
+  const workerReaderCalls: Request[] = [];
+  workerPage.on('request', (candidate) => {
+    if (isRpcRequest(candidate, analyticsReader)) workerReaderCalls.push(candidate);
+  });
+  await workerPage.goto('/sign-in');
+  await workerPage.getByLabel('Email').fill(workerEmail);
+  await workerPage.getByLabel('Password').fill(workerPassword);
+  await workerPage.getByRole('button', { name: 'Sign in' }).click();
+  await expect(workerPage).not.toHaveURL(/\/sign-in$/u, { timeout: 60_000 });
+  await workerPage.goto('/owner/analytics');
+  await expect(workerPage).not.toHaveURL(/\/owner\/analytics$/u);
+  await expect(workerPage.getByRole('heading', { name: 'Shop analytics' })).toHaveCount(0);
+  expect(workerReaderCalls).toHaveLength(0);
+  await workerContext.close();
+});

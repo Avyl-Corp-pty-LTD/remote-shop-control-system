@@ -321,15 +321,15 @@ describe('LUNA Owner shell', () => {
     expect(screen.getByText(/not individual records/u)).toBeInTheDocument();
   });
 
-  it('switches Home dashboard views from the header tabs without leaving Home', () => {
+  it('routes completed Home tabs to the canonical analytics and performance pages', () => {
     renderShellAt();
     const tabs = screen.getByRole('navigation', { name: 'Dashboard views' });
     const links = within(tabs).getAllByRole('link');
     expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
       ['Overview', '/owner'],
-      ['Analytics', '/owner?view=analytics'],
+      ['Analytics', '/owner/analytics'],
       ['Operations', '/owner?view=operations'],
-      ['Performance', '/owner?view=performance'],
+      ['Performance', '/owner/financial-performance'],
     ]);
     // Each icon is decorative: the accessible name is the label alone.
     for (const link of links) {
@@ -342,21 +342,15 @@ describe('LUNA Owner shell', () => {
     );
 
     fireEvent.click(within(tabs).getByRole('link', { name: 'Analytics' }));
-    expect(screen.getByTestId('location')).toHaveTextContent('/owner?view=analytics');
-    expect(within(tabs).getByRole('link', { name: 'Analytics' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
-    expect(within(tabs).getByRole('link', { name: 'Overview' })).not.toHaveAttribute(
-      'aria-current',
-    );
+    expect(screen.getByTestId('location')).toHaveTextContent('/owner/analytics');
+    expect(screen.queryByRole('navigation', { name: 'Dashboard views' })).not.toBeInTheDocument();
     const rail = screen.getAllByRole('navigation', { name: 'Owner' })[0]!;
-    expect(within(rail).getByRole('link', { name: 'Home' })).toHaveAttribute(
+    expect(within(rail).getByRole('link', { name: 'Analytics' })).toHaveAttribute(
       'aria-current',
       'page',
     );
 
-    fireEvent.click(within(tabs).getByRole('link', { name: 'Overview' }));
+    fireEvent.click(within(rail).getByRole('link', { name: 'Home' }));
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/owner$/u);
   });
 
