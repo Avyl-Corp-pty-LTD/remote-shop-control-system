@@ -2,10 +2,12 @@ import { createHmac, randomUUID } from 'node:crypto';
 import { expect, test, type Page, type Request } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { ownerFinancialPositionV1Schema } from '../../packages/sync-contracts/src/owner-financial-position';
+import { ownerFinancialPerformanceV1Schema } from '../../packages/sync-contracts/src/owner-financial-performance';
 import { localSupabaseEnvironment } from '../../scripts/local-supabase-env.mjs';
 import { requireDisposableE2ETarget } from './support/disposable-target';
 
 const READER = 'owner_financial_position_v1';
+const PERFORMANCE_READER = 'owner_financial_performance_v1';
 const uid = () => randomUUID();
 type Target = ReturnType<typeof requireDisposableE2ETarget>;
 
@@ -117,6 +119,24 @@ async function waitForReader(page: Page, date: string) {
   );
   expect(response.status(), `${READER} for ${date}`).toBe(200);
   return ownerFinancialPositionV1Schema.parse(await response.json());
+}
+
+async function waitForPerformance(page: Page, from: string, to: string) {
+  const response = await page.waitForResponse((candidate) => {
+    const request = candidate.request();
+    if (
+      !request.url().includes(`/rest/v1/rpc/${PERFORMANCE_READER}`) ||
+      request.method() !== 'POST'
+    )
+      return false;
+    const body = request.postDataJSON() as {
+      p_from_date: string;
+      p_to_date_exclusive: string;
+    };
+    return body.p_from_date === from && body.p_to_date_exclusive === to;
+  });
+  expect(response.status(), `${PERFORMANCE_READER} for ${from}..${to}`).toBe(200);
+  return ownerFinancialPerformanceV1Schema.parse(await response.json());
 }
 
 function money(cents: string) {
@@ -280,6 +300,18 @@ test('Sprint 4E Owner Financial Position uses the live reader and remains access
   const direct = ownerFinancialPositionV1Schema.parse(directResult.value);
   expect(direct.cash.recordedReceiptsCents).toBe('1800');
   expect(direct.customerReceivables.outstandingCents).toBe('1200');
+  const performanceResult = await request(target, `/rest/v1/rpc/${PERFORMANCE_READER}`, {
+    token: ownerToken,
+    method: 'POST',
+    body: {
+      p_shop_id: ownerMembership.shopId,
+      p_from_date: businessDate,
+      p_to_date_exclusive: johannesburgDate(1),
+    },
+  });
+  expect(performanceResult.response.status).toBe(200);
+  const performance = ownerFinancialPerformanceV1Schema.parse(performanceResult.value);
+  expect(performance.revenue.physicalOriginalGrossCents).toBe('3000');
 
   const seenOrigins = new Set<string>();
   page.on('request', (browserRequest) => {
@@ -327,6 +359,42 @@ test('Sprint 4E Owner Financial Position uses the live reader and remains access
   expect(direct.inventory.carryingValueCents).toBeNull();
   expect(direct.recordedObligations.totalCents).toBeNull();
   await expect(page.getByText(/complete balance sheet/u).first()).toBeVisible();
+
+  // Reconcile the exact same canonical sale through the Performance UI before returning to
+  // Position. Cash and credit are each represented once in physical sales; the credit portion
+  // remains a receivable and does not inflate physical cash receipts.
+  if (
+    testInfo.project.name === 'android-chrome' ||
+    testInfo.project.name === 'tablet-768-chromium'
+  ) {
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await page
+      .getByRole('dialog', { name: 'Owner navigation' })
+      .getByRole('link', { name: 'Financials' })
+      .click();
+  } else {
+    await page.getByRole('link', { name: 'Financials' }).click();
+  }
+  await expect(page.getByRole('heading', { name: 'Financial Performance' })).toBeVisible();
+  const performanceRead = waitForPerformance(page, businessDate, johannesburgDate(1));
+  await page.getByRole('radio', { name: 'Today' }).check();
+  const renderedPerformance = await performanceRead;
+  expect(renderedPerformance.revenue.physicalOriginalGrossCents).toBe('3000');
+  await expect(page.getByText('R30.00').first()).toBeVisible();
+  if (
+    testInfo.project.name === 'android-chrome' ||
+    testInfo.project.name === 'tablet-768-chromium'
+  ) {
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await page
+      .getByRole('dialog', { name: 'Owner navigation' })
+      .getByRole('link', { name: 'Financial Position' })
+      .click();
+  } else {
+    await page.getByRole('link', { name: 'Financial Position' }).click();
+  }
+  await waitForReader(page, businessDate);
+  await expect(page.getByRole('heading', { name: 'Financial Position' })).toBeVisible();
 
   const dateInput = page.getByLabel('As-of business date');
   const refreshButton = page.locator('.luna-position-toolbar .luna-position-refresh');

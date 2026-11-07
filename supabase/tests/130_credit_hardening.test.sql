@@ -1,5 +1,5 @@
 begin;
-select plan(31);
+select plan(32);
 
 -- Sprint 9's permanent security and invariant manifest. The API contract is
 -- authenticated RPC/view access only; service_role has no credit reader/writer.
@@ -660,6 +660,12 @@ with baseline(signature) as (values
  'public.cash_deposit_eligible_custodians_v1(uuid)'::regprocedure,
  'public.owner_report_cash_v5(uuid,text,date)'::regprocedure,
  'public.owner_cash_summary_v2(uuid)'::regprocedure
+]::oid[])), phase2_s3f(oid) as (select unnest(array[
+ 'public.owner_sale_refund_preview_v1(uuid,uuid,jsonb)'::regprocedure
+]::oid[])), phase2_s4b(oid) as (select unnest(array[
+ 'public.owner_financial_performance_v1(uuid,date,date)'::regprocedure
+]::oid[])), phase2_s4c(oid) as (select unnest(array[
+ 'public.owner_financial_position_v1(uuid,date)'::regprocedure
 ]::oid[])), expected(signature) as (
  select signature from baseline
  union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
@@ -716,6 +722,12 @@ with baseline(signature) as (values
  from phase2_s3d s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
  union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
  from phase2_s3e s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
+ union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
+ from phase2_s3f s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
+ union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
+ from phase2_s4b s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
+ union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
+ from phase2_s4c s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
 ), actual(signature) as (
  select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
  from pg_proc p join pg_namespace n on n.oid=p.pronamespace
@@ -724,9 +736,18 @@ with baseline(signature) as (values
 )
 select ok(not exists(select signature from expected except select signature from actual)
  and not exists(select signature from actual except select signature from expected),
- 'all public/private SECURITY DEFINER signatures equal frozen baseline UNION explicit Sprint 9 through Sprint 13.5 and Sprint 3A through 3E manifests; missing='||
+ 'all public/private SECURITY DEFINER signatures equal frozen baseline UNION explicit Sprint 9 through Sprint 13.5 and Sprint 3A through Sprint 4C manifests; missing='||
  coalesce((select string_agg(signature,',') from (select signature from actual except select signature from expected) d),'none')||
  '; stale='||coalesce((select string_agg(signature,',') from (select signature from expected except select signature from actual) d),'none'));
+
+select ok((select count(*)=3 and bool_and(p.proowner='postgres'::regrole::oid and p.prosecdef
+    and p.proconfig @> array['search_path=""']::text[]
+    and p.proacl='{postgres=X/postgres,authenticated=X/postgres}'::aclitem[])
+  from pg_proc p where p.oid in (
+    'public.owner_sale_refund_preview_v1(uuid,uuid,jsonb)'::regprocedure,
+    'public.owner_financial_performance_v1(uuid,date,date)'::regprocedure,
+    'public.owner_financial_position_v1(uuid,date)'::regprocedure)),
+  'Sprint 3F/4B/4C financial read RPCs are fixed-search-path postgres-owned SECURITY DEFINER functions with authenticated-only EXECUTE');
 
 select ok((select count(*)=14 and bool_and(p.proowner='postgres'::regrole::oid and p.prosecdef
     and p.proconfig @> array['search_path=""']::text[]

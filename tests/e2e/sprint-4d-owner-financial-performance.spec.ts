@@ -468,10 +468,51 @@ test('Owner Financial Performance uses the live Sprint 4B reader end to end', as
   await expect(card(page, 'Physical net sales')).toHaveCount(0);
   await page.unroute(`**/rest/v1/rpc/${READER}`);
   const last30 = { from: johannesburgDate(-30), to: today };
+  const beforeLast30Requests = readerRequests.length;
+  const last30StartedAt = Date.now();
   const retried = readerResponse(page, last30.from, last30.to);
   await failure.getByRole('button', { name: 'Try again' }).click();
   expect((await retried).period.from).toBe(last30.from);
   await expect(card(page, 'Physical net sales')).toBeVisible();
+  const dailyTrend = page.getByRole('region', { name: 'Daily trend' });
+  await dailyTrend.getByText('Show the figure for each day').click();
+  const trendRows = dailyTrend.getByRole('table').locator('tbody tr');
+  await expect(trendRows).toHaveCount(30);
+  await expect(dailyTrend.getByText('Loading…')).toHaveCount(0, { timeout: 60_000 });
+  await expect(dailyTrend.getByText('Could not be loaded')).toHaveCount(0);
+  const last30Requests = readerRequests.slice(beforeLast30Requests);
+  expect(last30Requests.length).toBeGreaterThan(0);
+  expect(last30Requests.length).toBeLessThanOrEqual(32);
+  const last30Responses = await Promise.all(
+    last30Requests.map(async (request) => {
+      const response = await request.response();
+      if (!response) throw new Error('Last 30 Days reader request did not receive a response.');
+      await response.finished();
+      const timing = request.timing();
+      return {
+        status: response.status(),
+        payloadBytes: (await response.body()).byteLength,
+        durationMs: timing.responseEnd,
+      };
+    }),
+  );
+  expect(last30Responses.every((response) => response.status === 200)).toBe(true);
+  const rpcDurations = last30Responses.map((response) => response.durationMs).sort((a, b) => a - b);
+  process.stdout.write(
+    `Last 30 Days reader benchmark: ${JSON.stringify({
+      range: last30,
+      rpcCalls: last30Responses.length,
+      payloadBytes: last30Responses.reduce((total, response) => total + response.payloadBytes, 0),
+      elapsedMs: Date.now() - last30StartedAt,
+      medianRpcDurationMsRounded: Math.round(rpcDurations[Math.floor(rpcDurations.length / 2)]!),
+      p95RpcDurationMsRounded: Math.round(rpcDurations[Math.ceil(rpcDurations.length * 0.95) - 1]!),
+      maxRpcDurationMsRounded: Math.round(rpcDurations.at(-1)!),
+      responseCountByStatus: last30Responses.reduce<Record<number, number>>((counts, response) => {
+        counts[response.status] = (counts[response.status] ?? 0) + 1;
+        return counts;
+      }, {}),
+    })}\n`,
+  );
 
   // --- A late response for an earlier selection never replaces the newer period. ---
   const monthStart = `${today.slice(0, 7)}-01`;
