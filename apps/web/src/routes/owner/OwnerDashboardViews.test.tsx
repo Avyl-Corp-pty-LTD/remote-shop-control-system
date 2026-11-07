@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -750,7 +750,7 @@ describe('LUNA dashboard views', () => {
     };
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <MemoryRouter initialEntries={['/owner/stock']}>
+        <MemoryRouter initialEntries={['/owner/stock?view=costing']}>
           <Routes>
             <Route path="/owner/stock" element={<OwnerStockRoutePage />} />
           </Routes>
@@ -774,5 +774,30 @@ describe('LUNA dashboard views', () => {
       'Excluded products (2): 0 negative stock, 1 inactive, 1 not for sale, 0 without fixed pricing, and 0 without a current price.',
     );
     expect(screen.getByRole('table')).toBeInTheDocument();
+  });
+
+  it('keeps Stock sections in one route shell and follows the URL selection', async () => {
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/owner/stock?view=overview']}>
+          <Routes>
+            <Route path="/owner/stock" element={<OwnerStockRoutePage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const nav = screen.getByRole('navigation', { name: 'Stock sections' });
+    const products = within(nav).getByRole('link', { name: 'Products' });
+    expect(within(nav).getAllByRole('link')).toHaveLength(5);
+    expect(within(nav).getByRole('link', { name: 'Overview' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await user.click(products);
+    expect(products).toHaveAttribute('aria-current', 'page');
+    expect(products).toHaveAttribute('href', '/owner/stock?view=products');
+    expect(screen.getByRole('heading', { level: 1, name: 'Shop Stock' })).toBeInTheDocument();
+    expect(screen.getByText('Stock controls')).toBeInTheDocument();
   });
 });

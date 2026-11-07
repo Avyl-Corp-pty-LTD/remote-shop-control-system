@@ -50,6 +50,7 @@ type PurchaseHistory = {
     readonly lines: readonly string[];
   }[];
 };
+const PURCHASE_HISTORY_PAGE_SIZE = 20;
 
 function formatRecordedUnitCost(value: string): string {
   if (!/^\d+(?:\.\d{1,3})?$/u.test(value)) return value;
@@ -71,131 +72,153 @@ export function OwnerProcurementPanel(props: Props) {
   const [knownCost, setKnownCost] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [historyState, setHistoryState] = useState<'loading' | 'loaded' | 'failed'>('loading');
+  const [historyPage, setHistoryPage] = useState(0);
+  const [historyCount, setHistoryCount] = useState(0);
   const products = useMemo(() => props.products.filter((row) => row.isActive), [props.products]);
 
   const reload = useCallback(async () => {
-    const [
-      supplierResult,
-      purchaseResult,
-      lineResult,
-      fulfillmentResult,
-      statusResult,
-      receiptResult,
-      receiptLineResult,
-    ] = await Promise.all([
-      props.client
-        .from('suppliers')
-        .select('id,name,is_active')
-        .eq('shop_id', props.shopId)
-        .order('name'),
-      props.client
-        .from('purchases')
-        .select('id,supplier_name,purchase_date,recorded_at')
-        .eq('shop_id', props.shopId)
-        .order('recorded_at', { ascending: false }),
-      props.client
-        .from('purchase_line_cost_view')
-        .select(
-          'purchase_id,purchase_line_id,product_id,product_name,unit_code,quantity_thousandths,line_cost_cents,derived_unit_cost_micros',
-        )
-        .eq('shop_id', props.shopId),
-      props.client
-        .from('purchase_line_fulfilment_view')
-        .select('purchase_id,purchase_line_id,received_thousandths,outstanding_thousandths')
-        .eq('shop_id', props.shopId),
-      props.client
-        .from('purchase_fulfilment_view')
-        .select('purchase_id,derived_state')
-        .eq('shop_id', props.shopId),
-      props.client
-        .from('receipts')
-        .select('id,purchase_id,recorded_at')
-        .eq('shop_id', props.shopId)
-        .order('recorded_at', { ascending: false }),
-      props.client
-        .from('receipt_lines')
-        .select('receipt_id,purchase_line_id,quantity')
-        .eq('shop_id', props.shopId),
-    ]);
-    for (const result of [
-      supplierResult,
-      purchaseResult,
-      lineResult,
-      fulfillmentResult,
-      statusResult,
-      receiptResult,
-      receiptLineResult,
-    ])
-      if (result.error) throw result.error;
-    const suppliersData = (supplierResult.data ?? []) as Supplier[];
-    setSuppliers(suppliersData);
-    if (!selectedSupplier && suppliersData.some((item) => item.is_active))
-      setSelectedSupplier(suppliersData.find((item) => item.is_active)!.id);
-    const costLines = lineResult.data ?? [];
-    const fulfillment = new Map(
-      (fulfillmentResult.data ?? []).map((row) => [row.purchase_line_id, row]),
-    );
-    const states = new Map(
-      (statusResult.data ?? []).map((row) => [row.purchase_id, row.derived_state ?? 'in_transit']),
-    );
-    const receiptLines = new Map<string, string[]>();
-    for (const row of receiptLineResult.data ?? [])
-      receiptLines.set(row.receipt_id, [
-        ...(receiptLines.get(row.receipt_id) ?? []),
-        row.purchase_line_id,
+    setHistoryState('loading');
+    try {
+      const [supplierResult, purchaseResult] = await Promise.all([
+        props.client
+          .from('suppliers')
+          .select('id,name,is_active')
+          .eq('shop_id', props.shopId)
+          .order('name'),
+        props.client
+          .from('purchases')
+          .select('id,supplier_name,purchase_date,recorded_at', { count: 'exact' })
+          .eq('shop_id', props.shopId)
+          .order('recorded_at', { ascending: false })
+          .order('id', { ascending: false })
+          .range(
+            historyPage * PURCHASE_HISTORY_PAGE_SIZE,
+            (historyPage + 1) * PURCHASE_HISTORY_PAGE_SIZE - 1,
+          ),
       ]);
-    const byPurchase = new Map<string, PurchaseLine[]>();
-    for (const row of costLines) {
-      const fill = fulfillment.get(row.purchase_line_id);
-      const line: PurchaseLine = {
-        purchase_id: row.purchase_id ?? '',
-        purchase_line_id: row.purchase_line_id ?? '',
-        product_id: row.product_id ?? '',
-        product_name: row.product_name ?? 'Product',
-        unit_code: row.unit_code ?? '',
-        quantity_thousandths: row.quantity_thousandths ?? '0',
-        line_cost_cents: row.line_cost_cents,
-        derived_unit_cost_micros: row.derived_unit_cost_micros,
-        outstanding_thousandths: fill?.outstanding_thousandths ?? '0',
-        received_thousandths: fill?.received_thousandths ?? '0',
-      };
-      byPurchase.set(line.purchase_id, [...(byPurchase.get(line.purchase_id) ?? []), line]);
-    }
-    setHistory(
-      (purchaseResult.data ?? []).map((purchase) => ({
-        purchase_id: purchase.id,
-        supplier_name: purchase.supplier_name,
-        purchase_date: purchase.purchase_date,
-        recorded_at: purchase.recorded_at,
-        status: states.get(purchase.id) ?? 'in_transit',
-        receipts: (receiptResult.data ?? [])
-          .filter((receipt) => receipt.purchase_id === purchase.id)
-          .map((receipt) => ({
-            id: receipt.id,
-            recorded_at: receipt.recorded_at,
-            lines: (receiptLines.get(receipt.id) ?? []).map((lineId) => {
-              const line = costLines.find((item) => item.purchase_line_id === lineId);
-              const unit = line?.unit_code ?? '';
-              const quantity =
-                (receiptLineResult.data ?? []).find(
-                  (item) => item.receipt_id === receipt.id && item.purchase_line_id === lineId,
-                )?.quantity ?? 0;
-              return `${line?.product_name ?? 'Product'} ${formatOwnerQuantity(String(quantity * 1000), unit) ?? 'quantity unavailable'}`;
-            }),
+      if (supplierResult.error) throw supplierResult.error;
+      if (purchaseResult.error) throw purchaseResult.error;
+      const purchaseIds = (purchaseResult.data ?? []).map((purchase) => purchase.id);
+      const relevantIds = purchaseIds.length
+        ? purchaseIds
+        : ['00000000-0000-0000-0000-000000000000'];
+      const [lineResult, fulfillmentResult, statusResult, receiptResult] = await Promise.all([
+        props.client
+          .from('purchase_line_cost_view')
+          .select(
+            'purchase_id,purchase_line_id,product_id,product_name,unit_code,quantity_thousandths,line_cost_cents,derived_unit_cost_micros',
+          )
+          .eq('shop_id', props.shopId)
+          .in('purchase_id', relevantIds),
+        props.client
+          .from('purchase_line_fulfilment_view')
+          .select('purchase_id,purchase_line_id,received_thousandths,outstanding_thousandths')
+          .eq('shop_id', props.shopId)
+          .in('purchase_id', relevantIds),
+        props.client
+          .from('purchase_fulfilment_view')
+          .select('purchase_id,derived_state')
+          .eq('shop_id', props.shopId)
+          .in('purchase_id', relevantIds),
+        props.client
+          .from('receipts')
+          .select('id,purchase_id,recorded_at')
+          .eq('shop_id', props.shopId)
+          .in('purchase_id', relevantIds)
+          .order('recorded_at', { ascending: false }),
+      ]);
+      for (const result of [lineResult, fulfillmentResult, statusResult, receiptResult])
+        if (result.error) throw result.error;
+      const receiptIds = (receiptResult.data ?? []).map((receipt) => receipt.id);
+      const receiptLineResult = receiptIds.length
+        ? await props.client
+            .from('receipt_lines')
+            .select('receipt_id,purchase_line_id,quantity')
+            .eq('shop_id', props.shopId)
+            .in('receipt_id', receiptIds)
+        : { data: [], error: null };
+      if (receiptLineResult.error) throw receiptLineResult.error;
+      const suppliersData = (supplierResult.data ?? []) as Supplier[];
+      setSuppliers(suppliersData);
+      setHistoryCount(purchaseResult.count ?? 0);
+      if (!selectedSupplier && suppliersData.some((item) => item.is_active))
+        setSelectedSupplier(suppliersData.find((item) => item.is_active)!.id);
+      const costLines = lineResult.data ?? [];
+      const fulfillment = new Map(
+        (fulfillmentResult.data ?? []).map((row) => [row.purchase_line_id, row]),
+      );
+      const states = new Map(
+        (statusResult.data ?? []).map((row) => [
+          row.purchase_id,
+          row.derived_state ?? 'in_transit',
+        ]),
+      );
+      const receiptLines = new Map<string, string[]>();
+      for (const row of receiptLineResult.data ?? [])
+        receiptLines.set(row.receipt_id, [
+          ...(receiptLines.get(row.receipt_id) ?? []),
+          row.purchase_line_id,
+        ]);
+      const byPurchase = new Map<string, PurchaseLine[]>();
+      for (const row of costLines) {
+        const fill = fulfillment.get(row.purchase_line_id);
+        const line: PurchaseLine = {
+          purchase_id: row.purchase_id ?? '',
+          purchase_line_id: row.purchase_line_id ?? '',
+          product_id: row.product_id ?? '',
+          product_name: row.product_name ?? 'Product',
+          unit_code: row.unit_code ?? '',
+          quantity_thousandths: row.quantity_thousandths ?? '0',
+          line_cost_cents: row.line_cost_cents,
+          derived_unit_cost_micros: row.derived_unit_cost_micros,
+          outstanding_thousandths: fill?.outstanding_thousandths ?? '0',
+          received_thousandths: fill?.received_thousandths ?? '0',
+        };
+        byPurchase.set(line.purchase_id, [...(byPurchase.get(line.purchase_id) ?? []), line]);
+      }
+      setHistory(
+        (purchaseResult.data ?? []).map((purchase) => ({
+          purchase_id: purchase.id,
+          supplier_name: purchase.supplier_name,
+          purchase_date: purchase.purchase_date,
+          recorded_at: purchase.recorded_at,
+          status: states.get(purchase.id) ?? 'in_transit',
+          receipts: (receiptResult.data ?? [])
+            .filter((receipt) => receipt.purchase_id === purchase.id)
+            .map((receipt) => ({
+              id: receipt.id,
+              recorded_at: receipt.recorded_at,
+              lines: (receiptLines.get(receipt.id) ?? []).map((lineId) => {
+                const line = costLines.find((item) => item.purchase_line_id === lineId);
+                const unit = line?.unit_code ?? '';
+                const quantity =
+                  (receiptLineResult.data ?? []).find(
+                    (item) => item.receipt_id === receipt.id && item.purchase_line_id === lineId,
+                  )?.quantity ?? 0;
+                return `${line?.product_name ?? 'Product'} ${formatOwnerQuantity(String(quantity * 1000), unit) ?? 'quantity unavailable'}`;
+              }),
+            })),
+          lines: (byPurchase.get(purchase.id) ?? []).map((line) => ({
+            ...line,
+            // Keep receipt timing visible while preserving the individual receipt quantities above.
+            received_thousandths: line.received_thousandths,
           })),
-        lines: (byPurchase.get(purchase.id) ?? []).map((line) => ({
-          ...line,
-          // Keep receipt timing visible while preserving the individual receipt quantities above.
-          received_thousandths: line.received_thousandths,
         })),
-      })),
-    );
-  }, [props.client, props.shopId, selectedSupplier]);
+      );
+      setHistoryState('loaded');
+    } catch (error) {
+      setHistoryState('failed');
+      throw error;
+    }
+  }, [props.client, props.shopId, selectedSupplier, historyPage]);
 
   useEffect(() => {
     // This only updates state after the procurement reads resolve asynchronously.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    void reload().catch(() => setNotice('Procurement history could not be loaded.'));
+    void reload().catch(() =>
+      setNotice('Procurement history could not be loaded. Retry when connected.'),
+    );
   }, [reload]);
 
   async function manageSupplier(action: 'create' | 'rename' | 'toggle', supplier?: Supplier) {
@@ -353,105 +376,115 @@ export function OwnerProcurementPanel(props: Props) {
           Add supplier
         </button>
       </fieldset>
-      <fieldset disabled={busy || !props.canSync || !props.sessionActive}>
-        <legend>New purchase order</legend>
-        <label className="inventory-field">
-          Supplier
-          <select
-            value={selectedSupplier}
-            onChange={(event) => setSelectedSupplier(event.target.value)}
-          >
-            <option value="">Choose supplier</option>
-            {suppliers
-              .filter((item) => item.is_active)
-              .map((item) => (
-                <option value={item.id} key={item.id}>
-                  {item.name}
-                </option>
-              ))}
-          </select>
-        </label>
-        <ul className="inventory-list">
-          {products.map((product) => {
-            const lastCost = history
-              .flatMap((purchase) =>
-                purchase.lines.map((line) => ({ ...line, recorded_at: purchase.recorded_at })),
-              )
-              .filter(
-                (line) => line.product_id === product.productId && line.line_cost_cents !== null,
-              )
-              .sort((a, b) => b.recorded_at.localeCompare(a.recorded_at))[0];
-            return (
-              <li key={product.productId} className="inventory-item">
-                <strong>{product.name}</strong> · {product.unitCode}
-                {lastCost ? (
-                  <p>
-                    Last recorded purchase unit-cost reference:{' '}
-                    {formatRecordedUnitCost(lastCost.derived_unit_cost_micros ?? '0')} cents per{' '}
-                    {product.unitCode} ({lastCost.recorded_at}). This reference is not copied into
-                    this purchase.
-                  </p>
-                ) : null}
-                <label className="inventory-field">
-                  Quantity ordered
-                  <input
-                    inputMode="decimal"
-                    value={quantities[product.productId] ?? ''}
-                    onChange={(event) =>
-                      setQuantities({ ...quantities, [product.productId]: event.target.value })
-                    }
-                  />
-                </label>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={knownCost[product.productId] ?? false}
-                    onChange={(event) =>
-                      setKnownCost({ ...knownCost, [product.productId]: event.target.checked })
-                    }
-                  />{' '}
-                  Cost basis known
-                </label>
-                {knownCost[product.productId] ? (
+      <details>
+        <summary>Plan a new purchase order</summary>
+        <fieldset disabled={busy || !props.canSync || !props.sessionActive}>
+          <legend>New purchase order</legend>
+          <label className="inventory-field">
+            Supplier
+            <select
+              value={selectedSupplier}
+              onChange={(event) => setSelectedSupplier(event.target.value)}
+            >
+              <option value="">Choose supplier</option>
+              {suppliers
+                .filter((item) => item.is_active)
+                .map((item) => (
+                  <option value={item.id} key={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+            </select>
+          </label>
+          <ul className="inventory-list">
+            {products.map((product) => {
+              const lastCost = history
+                .flatMap((purchase) =>
+                  purchase.lines.map((line) => ({ ...line, recorded_at: purchase.recorded_at })),
+                )
+                .filter(
+                  (line) => line.product_id === product.productId && line.line_cost_cents !== null,
+                )
+                .sort((a, b) => b.recorded_at.localeCompare(a.recorded_at))[0];
+              return (
+                <li key={product.productId} className="inventory-item">
+                  <strong>{product.name}</strong> · {product.unitCode}
+                  {lastCost ? (
+                    <p>
+                      Last recorded purchase unit-cost reference:{' '}
+                      {formatRecordedUnitCost(lastCost.derived_unit_cost_micros ?? '0')} cents per{' '}
+                      {product.unitCode} ({lastCost.recorded_at}). This reference is not copied into
+                      this purchase.
+                    </p>
+                  ) : null}
                   <label className="inventory-field">
-                    Total acquisition cost for this line (cents)
+                    Quantity ordered
                     <input
-                      inputMode="numeric"
-                      value={costs[product.productId] ?? ''}
+                      inputMode="decimal"
+                      value={quantities[product.productId] ?? ''}
                       onChange={(event) =>
-                        setCosts({ ...costs, [product.productId]: event.target.value })
+                        setQuantities({ ...quantities, [product.productId]: event.target.value })
                       }
                     />
                   </label>
-                ) : (
-                  <p>Cost unknown. No amount will be inferred.</p>
-                )}
-                {knownCost[product.productId] &&
-                Number(quantities[product.productId]) > 0 &&
-                Number(costs[product.productId]) > 0 ? (
-                  <p>
-                    Calculated unit-cost reference:{' '}
-                    {(
-                      Number(costs[product.productId]) / Number(quantities[product.productId])
-                    ).toFixed(2)}{' '}
-                    cents per {product.unitCode}.
-                  </p>
-                ) : null}
-              </li>
-            );
-          })}
-        </ul>
-        <button
-          type="button"
-          className="inventory-touch"
-          disabled={busy || !selectedSupplier}
-          onClick={() => void createPurchase()}
-        >
-          Record purchase order
-        </button>
-      </fieldset>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={knownCost[product.productId] ?? false}
+                      onChange={(event) =>
+                        setKnownCost({ ...knownCost, [product.productId]: event.target.checked })
+                      }
+                    />{' '}
+                    Cost basis known
+                  </label>
+                  {knownCost[product.productId] ? (
+                    <label className="inventory-field">
+                      Total acquisition cost for this line (cents)
+                      <input
+                        inputMode="numeric"
+                        value={costs[product.productId] ?? ''}
+                        onChange={(event) =>
+                          setCosts({ ...costs, [product.productId]: event.target.value })
+                        }
+                      />
+                    </label>
+                  ) : (
+                    <p>Cost unknown. No amount will be inferred.</p>
+                  )}
+                  {knownCost[product.productId] &&
+                  Number(quantities[product.productId]) > 0 &&
+                  Number(costs[product.productId]) > 0 ? (
+                    <p>
+                      Calculated unit-cost reference:{' '}
+                      {(
+                        Number(costs[product.productId]) / Number(quantities[product.productId])
+                      ).toFixed(2)}{' '}
+                      cents per {product.unitCode}.
+                    </p>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+          <button
+            type="button"
+            className="inventory-touch"
+            disabled={busy || !selectedSupplier}
+            onClick={() => void createPurchase()}
+          >
+            Record purchase order
+          </button>
+        </fieldset>
+      </details>
       <h3>Purchase history and outstanding receipts</h3>
-      {history.length ? (
+      {historyState === 'loading' ? <p role="status">Loading purchase history…</p> : null}
+      {historyState === 'failed' ? (
+        <p role="alert">
+          Purchase history could not be loaded. The list below is not confirmed. Retry to check
+          again.
+        </p>
+      ) : null}
+      {historyState === 'loaded' && history.length > 0 ? (
         <ul className="inventory-list">
           {history.map((purchase) => (
             <li key={purchase.purchase_id} className="inventory-item">
@@ -491,9 +524,30 @@ export function OwnerProcurementPanel(props: Props) {
             </li>
           ))}
         </ul>
-      ) : (
+      ) : historyState === 'loaded' ? (
         <p>No purchase orders yet.</p>
-      )}
+      ) : null}
+      {historyState === 'loaded' && historyCount > PURCHASE_HISTORY_PAGE_SIZE ? (
+        <nav aria-label="Purchase history pages" className="procurement-pagination">
+          <button
+            type="button"
+            disabled={historyPage === 0}
+            onClick={() => setHistoryPage((page) => Math.max(0, page - 1))}
+          >
+            Previous
+          </button>
+          <span>
+            Page {historyPage + 1} of {Math.ceil(historyCount / PURCHASE_HISTORY_PAGE_SIZE)}
+          </span>
+          <button
+            type="button"
+            disabled={(historyPage + 1) * PURCHASE_HISTORY_PAGE_SIZE >= historyCount}
+            onClick={() => setHistoryPage((page) => page + 1)}
+          >
+            Next
+          </button>
+        </nav>
+      ) : null}
       {notice ? <p role="status">{notice}</p> : null}
       <button
         type="button"

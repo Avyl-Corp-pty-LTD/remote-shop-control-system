@@ -179,7 +179,10 @@ select is((select count(*)::int from public.receipts where shop_id='a9000000-000
 -- ---------------------------------------------------------------------------
 create function pg_temp.table_md5(t text) returns text language plpgsql stable as $fn$
 declare h text; begin
-  execute format('select coalesce(md5(string_agg(x::text,''|'' order by x::text)),''empty'') from public.%I x', t) into h;
+  -- Keep the before/after oracle inside this test shop. The database may contain other
+  -- shops, and the snapshot is taken once as authenticated Owner and once as postgres.
+  execute format('select coalesce(md5(string_agg(x::text,''|'' order by x::text)),''empty'') from public.%I x where x.shop_id=$1', t)
+    into h using 'a9000000-0000-4000-8000-000000000001'::uuid;
   return h; end $fn$;
 create function pg_temp.receipt_state() returns text language sql stable as $$
   select concat_ws('/', pg_temp.table_md5('receipts'), pg_temp.table_md5('receipt_lines'), pg_temp.table_md5('inventory_movements'))

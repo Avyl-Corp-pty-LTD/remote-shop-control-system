@@ -262,6 +262,12 @@ export function OwnerCostSetup(props: Props) {
       {status?.lastRefusalCode ? (
         <p>Last activation refusal: {status.lastRefusalCode.replaceAll('_', ' ')}.</p>
       ) : null}
+      {status?.state === 'NOT_RELEASED' && (
+        <p role="status">
+          Costing activation is unavailable until the costing contract is released. No checkpoint or
+          activation attestation is needed as a routine Stock task.
+        </p>
+      )}
       {status?.negativePositions ? (
         <p role="alert">
           {status.negativePositions} negative stock position(s) must be reconciled before costing
@@ -290,14 +296,15 @@ export function OwnerCostSetup(props: Props) {
           Owner session, then resolve operations and reconcile stock before attesting.
         </p>
       ) : null}
-      {status?.offlineCompleteness === 'OWNER_ATTESTATION_REQUIRED' && (
-        <p role="alert">
-          LUNA cannot confirm that every offline device has synced. Check each known device and
-          reconcile stock before you attest. The server does not know about disconnected devices.
-        </p>
-      )}
+      {status?.state !== 'NOT_RELEASED' &&
+        status?.offlineCompleteness === 'OWNER_ATTESTATION_REQUIRED' && (
+          <p role="alert">
+            LUNA cannot confirm that every offline device has synced. Check each known device and
+            reconcile stock before you attest. The server does not know about disconnected devices.
+          </p>
+        )}
 
-      {status?.state !== 'ACTIVE' && currentRows.length > 0 && (
+      {status?.state !== 'ACTIVE' && status?.state !== 'NOT_RELEASED' && currentRows.length > 0 && (
         <>
           <h3>Opening-stock cost declarations</h3>
           <p>
@@ -396,7 +403,7 @@ export function OwnerCostSetup(props: Props) {
         </>
       )}
 
-      {status?.state !== 'ACTIVE' && (
+      {status?.state !== 'ACTIVE' && status?.state !== 'NOT_RELEASED' && (
         <fieldset disabled={busy || !props.canSync || !props.sessionActive}>
           <legend>Operational checkpoint</legend>
           <p>

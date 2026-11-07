@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
 import { ownerQueryKey } from '../../data/remote/owner-dashboard';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -125,7 +126,9 @@ function renderPage() {
   const queryClient = new QueryClient();
   const view = render(
     <QueryClientProvider client={queryClient}>
-      <OwnerStockPage />
+      <MemoryRouter>
+        <OwnerStockPage />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
   return { ...view, queryClient };
@@ -331,8 +334,9 @@ describe('Owner stock page', () => {
       target: { value: '4' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Select Soap or clear its opening quantity.',
+    expect(await screen.findByText('Select Soap or clear its opening quantity.')).toHaveAttribute(
+      'role',
+      'alert',
     );
     expect(mocks.submitOpening).not.toHaveBeenCalled();
   });

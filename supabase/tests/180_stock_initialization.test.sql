@@ -8,10 +8,15 @@ select no_plan();
 insert into auth.users (id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data) values
 ('c1000000-0000-4000-8000-000000000001','authenticated','authenticated','init-owner@example.test','',now(),'{}','{}'),
 ('c1000000-0000-4000-8000-000000000002','authenticated','authenticated','init-worker@example.test','',now(),'{}','{}');
-insert into public.shops(id,name) values ('c0000000-0000-4000-8000-000000000001','Initialization fixture');
+insert into auth.users (id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data) values
+('c1000000-0000-4000-8000-000000000003','authenticated','authenticated','init-foreign-owner@example.test','',now(),'{}','{}');
+insert into public.shops(id,name) values
+ ('c0000000-0000-4000-8000-000000000001','Initialization fixture'),
+ ('c0000000-0000-4000-8000-000000000002','Foreign initialization fixture');
 insert into public.shop_memberships(shop_id,user_id,role) values
 ('c0000000-0000-4000-8000-000000000001','c1000000-0000-4000-8000-000000000001','owner'),
-('c0000000-0000-4000-8000-000000000001','c1000000-0000-4000-8000-000000000002','worker');
+('c0000000-0000-4000-8000-000000000001','c1000000-0000-4000-8000-000000000002','worker'),
+('c0000000-0000-4000-8000-000000000002','c1000000-0000-4000-8000-000000000003','owner');
 insert into public.devices(shop_id,id,first_seen_by) values
 ('c0000000-0000-4000-8000-000000000001','c3000000-0000-4000-8000-000000000001','c1000000-0000-4000-8000-000000000001');
 
@@ -73,6 +78,12 @@ select is(public.inventory_opening_balance(pg_temp.env(pg_temp.op(3),'inventory.
   jsonb_build_object('lineId',pg_temp.uid('cc000000',1),'productId','c4000000-0000-4000-8000-000000000002','quantityThousandths','0')))))->>'code','opening_recorded','explicit zero opening is accepted');
 select is((select count(*)::int from public.inventory_opening_lines where shop_id='c0000000-0000-4000-8000-000000000001' and product_id='c4000000-0000-4000-8000-000000000002' and quantity=0),1,'zero opening records one immutable zero line');
 select is((select count(*)::int from public.inventory_movements where shop_id='c0000000-0000-4000-8000-000000000001' and product_id='c4000000-0000-4000-8000-000000000002'),0,'zero opening inserts no zero-valued movement');
+select is((select is_initialized from public.inventory_balance_view where shop_id='c0000000-0000-4000-8000-000000000001' and product_id='c4000000-0000-4000-8000-000000000002'),true,'balance projection treats an immutable zero opening line as initialized');
+select is((public.owner_stock_summary('c0000000-0000-4000-8000-000000000001')->'counts'->>'notInitialized')::integer,3,'Owner summary excludes the zero-opened product from uninitialized count');
+select is((public.owner_stock_summary('c0000000-0000-4000-8000-000000000001')->'counts'->>'outOfStock')::integer,1,'Owner summary counts zero-opened sellable stock as out of stock');
+select is(public.owner_stock_summary('c0000000-0000-4000-8000-000000000001')->>'quality','UNKNOWN','quality remains unknown while other active products are genuinely uninitialized');
+select is((select count(*)::integer from public.inventory_balance_view where shop_id='c0000000-0000-4000-8000-000000000002'),0,'security-invoker balance view does not expose another shop to this Owner');
+select throws_ok($$select public.owner_stock_summary('c0000000-0000-4000-8000-000000000002')$$,'42501',null,'Owner summary rejects a different shop');
 select is(public.inventory_opening_balance(pg_temp.env(pg_temp.op(4),'inventory.opening_balance',1,4,jsonb_build_object('openingId',pg_temp.uid('cb000000',2),'lines',jsonb_build_array(
   jsonb_build_object('lineId',pg_temp.uid('cc000000',2),'productId','c4000000-0000-4000-8000-000000000002','quantityThousandths','2000')))))->>'code','opening_already_initialized','zero-initialized product cannot be opened again (no mutable shortcut)');
 
@@ -215,6 +226,32 @@ select is(pg_temp.effects(pg_temp.op(28)),jsonb_build_object('sales',0,'payments
 reset role;
 
 select is((select count(*)::int from public.inventory_movements m join public.products p on p.id=m.product_id and p.shop_id=m.shop_id where m.shop_id='c0000000-0000-4000-8000-000000000001' and p.kind='physical' and m.opening_line_id is null and not exists(select 1 from public.inventory_opening_lines l where l.shop_id=m.shop_id and l.product_id=m.product_id)),0,'no physical movement exists without a canonical opening');
+
+-- Projection regression cases run after the original suite has proved all rejection semantics.
+set local role authenticated;
+select pg_temp.act('c1000000-0000-4000-8000-000000000001');
+select is(public.set_product_low_stock_threshold('c0000000-0000-4000-8000-000000000001','c4000000-0000-4000-8000-000000000001','2')->>'code','threshold_set','Owner sets threshold for the projection regression');
+select is(public.purchase_record(pg_temp.env(pg_temp.op(81),'purchase.record',1,81,jsonb_build_object('purchaseId',pg_temp.uid('cd000000',81),'supplierId','c7000000-0000-4000-8000-000000000001','purchaseDate','2026-10-12','lines',jsonb_build_array(
+  jsonb_build_object('lineId',pg_temp.uid('ce000000',81),'productId','c4000000-0000-4000-8000-000000000001','quantityThousandths','4000','lineCostCents','4000')))))->>'code','purchase_recorded','Owner records procurement without adding stock');
+select is(public.purchase_receive(pg_temp.env(pg_temp.op(82),'purchase.receive',1,82,jsonb_build_object('receiptId',pg_temp.uid('cf000000',81),'purchaseId',pg_temp.uid('cd000000',81),'lines',jsonb_build_array(
+  jsonb_build_object('receiptLineId',pg_temp.uid('d0000000',81),'purchaseLineId',pg_temp.uid('ce000000',81),'quantityThousandths','4000')))))->>'code','receipt_recorded','canonical receipt adds four units to the existing negative balance');
+select is((select expected_quantity_thousandths::numeric from public.inventory_balance_view where shop_id='c0000000-0000-4000-8000-000000000001' and product_id='c4000000-0000-4000-8000-000000000001'),2000::numeric,'receipt projection reconciles exact movement sum to two units');
+select is(public.create_sale(pg_temp.env(pg_temp.op(83),'sale.create',2,83,jsonb_build_object('saleId',pg_temp.uid('c8000000',83),
+  'payments',jsonb_build_array(jsonb_build_object('paymentId',pg_temp.uid('c9000000',83),'method','cash','amountCents','1000')),
+  'lines',jsonb_build_array(jsonb_build_object('lineId',pg_temp.uid('ca000000',83),'productId','c4000000-0000-4000-8000-000000000001','pricingMode','fixed','quantityThousandths','1000','priceId','c5000000-0000-4000-8000-000000000001','expectedLineTotalCents','1000')))))->>'code','sale_recorded','canonical sale consumes one unit from received stock');
+select is(public.owner_stock_summary('c0000000-0000-4000-8000-000000000001')->'counts'->>'lowStock','1','one unit remaining at a two-unit threshold is low stock');
+select is(public.create_sale(pg_temp.env(pg_temp.op(84),'sale.create',2,84,jsonb_build_object('saleId',pg_temp.uid('c8000000',84),
+  'payments',jsonb_build_array(jsonb_build_object('paymentId',pg_temp.uid('c9000000',84),'method','cash','amountCents','1000')),
+  'lines',jsonb_build_array(jsonb_build_object('lineId',pg_temp.uid('ca000000',84),'productId','c4000000-0000-4000-8000-000000000001','pricingMode','fixed','quantityThousandths','1000','priceId','c5000000-0000-4000-8000-000000000001','expectedLineTotalCents','1000')))))->>'code','sale_recorded','canonical sale consumes the final expected unit');
+select is((select is_initialized from public.inventory_balance_view where shop_id='c0000000-0000-4000-8000-000000000001' and product_id='c4000000-0000-4000-8000-000000000001'),true,'initialized status survives movement balance returning to zero');
+select is(public.inventory_opening_balance(pg_temp.env(pg_temp.op(85),'inventory.opening_balance',1,85,jsonb_build_object('openingId',pg_temp.uid('cb000000',85),'lines',jsonb_build_array(
+  jsonb_build_object('lineId',pg_temp.uid('cc000000',85),'productId','c4000000-0000-4000-8000-000000000003','quantityThousandths','0')))))->>'code','opening_recorded','a valid zero opening is accepted for another physical product');
+select is((select is_initialized from public.inventory_balance_view where shop_id='c0000000-0000-4000-8000-000000000001' and product_id='c4000000-0000-4000-8000-000000000003'),true,'zero opening initializes without any movement');
+select is((select count(*)::int from public.inventory_movements where shop_id='c0000000-0000-4000-8000-000000000001' and product_id='c4000000-0000-4000-8000-000000000003'),0,'explicit zero opening creates no movement');
+select is(public.owner_stock_summary('c0000000-0000-4000-8000-000000000001')->'counts'->>'outOfStock','2','zero expected quantity counts both initialized sellable products as out of stock while negative stock is separate');
+select is(public.owner_stock_summary('c0000000-0000-4000-8000-000000000001')->'counts'->>'notInitialized','0','all products with a valid opening are initialized even when expected quantity is zero');
+select is((select count(*)::integer from public.inventory_balance_view where shop_id='c0000000-0000-4000-8000-000000000002'),0,'security-invoker balance view does not expose a foreign shop');
+select is((select p.provolatile::text from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='list_excess_delivery_attention' and pg_catalog.oidvectortypes(p.proargtypes)='uuid, integer, jsonb'), 'v', 'delivery attention reader permits its membership lock under PostgREST read invocation');
 
 select * from finish();
 rollback;

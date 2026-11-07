@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import { InventoryRecoveryPanel } from './InventoryRecoveryPanel';
 import { OwnerStockReconciliation } from './OwnerStockReconciliation';
 import { OwnerCostSetup } from './OwnerCostSetup';
@@ -43,7 +44,11 @@ function openingNoticeRole(notice: string | null): 'alert' | 'status' {
 
 export default function OwnerStockPage({
   showTitle = true,
-}: { readonly showTitle?: boolean } = {}) {
+  section = 'all',
+}: {
+  readonly showTitle?: boolean;
+  readonly section?: 'overview' | 'products' | 'procurement' | 'reconciliation' | 'costing' | 'all';
+} = {}) {
   const { account, capabilities } = useAccess();
   const assertOnline = useOwnerOnlineGuard();
   const shopSession = useShopSession();
@@ -68,6 +73,8 @@ export default function OwnerStockPage({
   const [openingSelected, setOpeningSelected] = useState<Record<string, boolean>>({});
   const [openingBusy, setOpeningBusy] = useState(false);
   const [openingOutcomeUnknown, setOpeningOutcomeUnknown] = useState(false);
+  const [productSearch, setProductSearch] = useState('');
+  const [productFilter, setProductFilter] = useState<'all' | 'attention' | 'uninitialized'>('all');
   const openingSubmitLock = useRef(false);
   const stockLoadState = stockStateShopId === account?.shopId ? stockReaderState : 'loading';
   const rows =
@@ -134,40 +141,65 @@ export default function OwnerStockPage({
         setStockReaderState('failed');
       });
 
-    void loadExcessAttention(state.client, account.shopId)
-      .then((attention) => {
+    if (section === 'reconciliation' || section === 'all') {
+      void Promise.resolve().then(() => {
         if (!current) return;
         setExcessStateShopId(account.shopId);
-        setExcess(attention);
-        setExcessItems(attention.items);
-        setExcessReaderState('loaded');
-      })
-      .catch(() => {
+        setExcessReaderState('loading');
+      });
+      void loadExcessAttention(state.client, account.shopId)
+        .then((attention) => {
+          if (!current) return;
+          setExcess(attention);
+          setExcessItems(attention.items);
+          setExcessReaderState('loaded');
+        })
+        .catch(() => {
+          if (!current) return;
+          setExcess(null);
+          setExcessItems([]);
+          setExcessReaderState('failed');
+        });
+    } else {
+      void Promise.resolve().then(() => {
         if (!current) return;
         setExcessStateShopId(account.shopId);
         setExcess(null);
         setExcessItems([]);
-        setExcessReaderState('failed');
+        setExcessReaderState('loading');
       });
+    }
 
-    void loadEmergencyCostAttention(state.client, account.shopId)
-      .then((cost) => {
+    if (section === 'costing' || section === 'all') {
+      void Promise.resolve().then(() => {
         if (!current) return;
         setCostsStateShopId(account.shopId);
-        setCosts(cost);
-        setCostsReaderState('loaded');
-      })
-      .catch(() => {
+        setCostsReaderState('loading');
+      });
+      void loadEmergencyCostAttention(state.client, account.shopId)
+        .then((cost) => {
+          if (!current) return;
+          setCosts(cost);
+          setCostsReaderState('loaded');
+        })
+        .catch(() => {
+          if (!current) return;
+          setCosts(null);
+          setCostsReaderState('failed');
+        });
+    } else {
+      void Promise.resolve().then(() => {
         if (!current) return;
         setCostsStateShopId(account.shopId);
         setCosts(null);
-        setCostsReaderState('failed');
+        setCostsReaderState('loading');
       });
+    }
 
     return () => {
       current = false;
     };
-  }, [account]);
+  }, [account, section]);
 
   async function reloadExcessAttention() {
     const state = getSupabaseClient();
@@ -387,6 +419,11 @@ export default function OwnerStockPage({
   }
 
   const ownerCostClient = getSupabaseClient();
+  const latestReceiptAt =
+    rows
+      ?.map((row) => row.lastReceiptAt)
+      .filter((value): value is string => value !== null)
+      .sort((a, b) => b.localeCompare(a))[0] ?? null;
   return (
     <main className="inventory-page" aria-labelledby="owner-stock-title">
       {showTitle && <h1 id="owner-stock-title">Stock</h1>}
@@ -420,7 +457,54 @@ export default function OwnerStockPage({
         </p>
       ) : null}
 
-      {account?.role === 'owner' &&
+      {section === 'overview' && stockLoadState === 'loaded' && rows && (
+        <section aria-labelledby="owner-stock-attention">
+          <h2 id="owner-stock-attention">Products needing attention</h2>
+          {rows.length === 0 ? <p>No physical products are in the catalogue.</p> : null}
+          {rows.length > 0 &&
+          rows.filter((row) => row.isActive && stockStateFor(row) !== 'in_stock').length === 0 ? (
+            <p>No active products currently need stock attention.</p>
+          ) : null}
+          <ul className="inventory-list">
+            {rows
+              .filter((row) => row.isActive && stockStateFor(row) !== 'in_stock')
+              .slice(0, 6)
+              .map((row) => {
+                const state = stockStateFor(row);
+                const label =
+                  state === 'not_initialized'
+                    ? 'Opening stock not recorded'
+                    : state === 'negative_expected'
+                      ? 'Expected stock is below zero'
+                      : STOCK_STATE_LABEL[state];
+                return (
+                  <li className="inventory-item" key={row.productId}>
+                    <strong>{row.name}</strong> · {label} ·{' '}
+                    {row.isInitialized
+                      ? `${formatThousandths(row.expectedQuantityThousandths, row.unitMaxDecimals)} ${row.unitCode}`
+                      : 'Opening quantity needed'}
+                  </li>
+                );
+              })}
+          </ul>
+          <p>
+            <Link to="/owner/stock?view=products">View all products and thresholds</Link>
+          </p>
+          {latestReceiptAt && (
+            <p>
+              Latest recorded receipt:{' '}
+              {new Intl.DateTimeFormat('en-ZA', {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+                timeZone: 'Africa/Johannesburg',
+              }).format(new Date(latestReceiptAt))}
+            </p>
+          )}
+        </section>
+      )}
+
+      {(section === 'costing' || section === 'all') &&
+      account?.role === 'owner' &&
       rows !== null &&
       rows !== undefined &&
       ownerCostClient.kind === 'ready' ? (
@@ -439,7 +523,8 @@ export default function OwnerStockPage({
         />
       ) : null}
 
-      {account?.role === 'owner' &&
+      {(section === 'procurement' || section === 'all') &&
+      account?.role === 'owner' &&
       rows !== null &&
       rows !== undefined &&
       ownerCostClient.kind === 'ready' ? (
@@ -460,232 +545,296 @@ export default function OwnerStockPage({
         />
       ) : null}
 
-      {account?.role === 'owner' &&
+      {(section === 'procurement' || section === 'all') &&
+      account?.role === 'owner' &&
       rows !== null &&
       rows !== undefined &&
       ownerCostClient.kind === 'ready' ? (
-        <OwnerEmergencyPurchasePanel
-          shopId={account.shopId}
-          actorId={account.userId}
-          deviceId={account.deviceId}
-          membershipId={account.membershipId}
-          shopSessionId={shopSession.session?.id ?? null}
-          sessionActive={shopSession.session?.state === 'active' && !shopSession.stale}
-          canSync={capabilities.canSync}
-          client={ownerCostClient.client}
-          db={localDatabase}
-          products={rows}
-          onValuationChange={invalidateStockReads}
-        />
+        <details>
+          <summary>Record an emergency purchase</summary>
+          <OwnerEmergencyPurchasePanel
+            shopId={account.shopId}
+            actorId={account.userId}
+            deviceId={account.deviceId}
+            membershipId={account.membershipId}
+            shopSessionId={shopSession.session?.id ?? null}
+            sessionActive={shopSession.session?.state === 'active' && !shopSession.stale}
+            canSync={capabilities.canSync}
+            client={ownerCostClient.client}
+            db={localDatabase}
+            products={rows}
+            onValuationChange={invalidateStockReads}
+          />
+        </details>
       ) : null}
 
-      {stockLoadState === 'loaded' && rows !== null ? (
+      {(section === 'products' || section === 'all') &&
+      stockLoadState === 'loaded' &&
+      rows !== null ? (
         <>
           <section aria-labelledby="owner-opening-stock">
             <h2 id="owner-opening-stock">Set opening stock</h2>
             <p>
-              Opening stock records what is already on hand when you begin using stock tracking.
-              Purchases received later are recorded separately as deliveries.
+              Record what is on hand when stock tracking begins. A zero quantity is a valid,
+              permanent opening record.
             </p>
             <p>
-              Opening balances are initial records and cannot be edited as ordinary stock values.
+              Opening balances cannot be edited as ordinary stock values; later changes use stock
+              movements.
             </p>
             {rows.filter((row) => !row.isInitialized && row.isActive).length === 0 ? (
               <p>All active physical products have an opening stock record.</p>
             ) : (
-              <>
-                <ul className="inventory-list">
-                  {rows
-                    .filter((row) => !row.isInitialized && row.isActive)
-                    .map((row) => (
-                      <li
-                        className="inventory-item inventory-item-not_initialized"
-                        key={row.productId}
-                      >
-                        <label>
-                          <input
-                            type="checkbox"
-                            checked={openingSelected[row.productId] ?? false}
-                            onChange={(event) =>
-                              setOpeningSelected({
-                                ...openingSelected,
-                                [row.productId]: event.target.checked,
-                              })
-                            }
-                          />{' '}
-                          <strong>{row.name}</strong> · {row.unitCode} (up to {row.unitMaxDecimals}{' '}
-                          decimal places)
-                        </label>
-                        <label className="inventory-field">
-                          Opening quantity
-                          <input
-                            inputMode="decimal"
-                            value={openingQuantities[row.productId] ?? ''}
-                            onChange={(event) =>
-                              setOpeningQuantities({
-                                ...openingQuantities,
-                                [row.productId]: event.target.value,
-                              })
-                            }
-                            placeholder="Enter 0 if none is on hand"
-                          />
-                        </label>
-                      </li>
-                    ))}
-                </ul>
-                <button
-                  className="inventory-touch"
-                  type="button"
-                  disabled={
-                    openingBusy ||
-                    openingOutcomeUnknown ||
-                    !capabilities.canSync ||
-                    account?.role !== 'owner'
-                  }
-                  onClick={() => void saveOpeningStock()}
-                >
-                  {openingBusy ? 'Recording opening stock…' : 'Record opening stock'}
-                </button>
-                {openingOutcomeUnknown && (
-                  <p role="alert">
-                    This opening request is still being checked. Do not make another opening entry
-                    until its status is confirmed below.
-                  </p>
-                )}
-              </>
+              <details open>
+                <summary>
+                  Set opening quantities for{' '}
+                  {rows.filter((row) => !row.isInitialized && row.isActive).length} products
+                </summary>
+                <>
+                  <ul className="inventory-list">
+                    {rows
+                      .filter((row) => !row.isInitialized && row.isActive)
+                      .map((row) => (
+                        <li
+                          className="inventory-item inventory-item-not_initialized"
+                          key={row.productId}
+                        >
+                          <label>
+                            <input
+                              type="checkbox"
+                              checked={openingSelected[row.productId] ?? false}
+                              onChange={(event) =>
+                                setOpeningSelected({
+                                  ...openingSelected,
+                                  [row.productId]: event.target.checked,
+                                })
+                              }
+                            />{' '}
+                            <strong>{row.name}</strong> · {row.unitCode} (up to{' '}
+                            {row.unitMaxDecimals} decimal places)
+                          </label>
+                          <label className="inventory-field">
+                            Opening quantity
+                            <input
+                              inputMode="decimal"
+                              value={openingQuantities[row.productId] ?? ''}
+                              onChange={(event) =>
+                                setOpeningQuantities({
+                                  ...openingQuantities,
+                                  [row.productId]: event.target.value,
+                                })
+                              }
+                              placeholder="Enter 0 if none is on hand"
+                            />
+                          </label>
+                        </li>
+                      ))}
+                  </ul>
+                  <button
+                    className="inventory-touch"
+                    type="button"
+                    disabled={
+                      openingBusy ||
+                      openingOutcomeUnknown ||
+                      !capabilities.canSync ||
+                      account?.role !== 'owner'
+                    }
+                    onClick={() => void saveOpeningStock()}
+                  >
+                    {openingBusy ? 'Recording opening stock…' : 'Record opening stock'}
+                  </button>
+                  {openingOutcomeUnknown && (
+                    <p role="alert">
+                      This opening request is still being checked. Do not make another opening entry
+                      until its status is confirmed below.
+                    </p>
+                  )}
+                </>
+              </details>
             )}
           </section>
 
           <section aria-labelledby="owner-products">
             <h2 id="owner-products">Products</h2>
-            {rows.length === 0 ? <p>No physical products were returned.</p> : null}
+            <p>
+              <Link to="/owner/catalogue">Manage product catalogue</Link>
+            </p>
+            <div className="stock-product-controls">
+              <label>
+                Search products{' '}
+                <input
+                  type="search"
+                  value={productSearch}
+                  onChange={(event) => setProductSearch(event.target.value)}
+                />
+              </label>
+              <label>
+                Show{' '}
+                <select
+                  value={productFilter}
+                  onChange={(event) => setProductFilter(event.target.value as typeof productFilter)}
+                >
+                  <option value="all">All products</option>
+                  <option value="attention">Stock needs attention</option>
+                  <option value="uninitialized">Opening stock needed</option>
+                </select>
+              </label>
+            </div>
+            {rows.length === 0 ? <p>No physical products are available in the catalogue.</p> : null}
             <ul className="inventory-list">
-              {rows.map((row) => {
-                const state = stockStateFor(row);
-                return (
-                  <li key={row.productId} className={`inventory-item inventory-item-${state}`}>
-                    <strong>{row.name}</strong> · {STOCK_STATE_LABEL[state]} ·{' '}
-                    {row.isInitialized
-                      ? `${formatThousandths(row.expectedQuantityThousandths, row.unitMaxDecimals)} ${row.unitCode}`
-                      : 'No opening stock yet'}
-                    {row.lowStockThresholdThousandths !== null ? (
+              {rows
+                .filter((row) =>
+                  row.name.toLocaleLowerCase().includes(productSearch.trim().toLocaleLowerCase()),
+                )
+                .filter(
+                  (row) =>
+                    productFilter === 'all' ||
+                    (productFilter === 'uninitialized'
+                      ? !row.isInitialized
+                      : stockStateFor(row) !== 'in_stock'),
+                )
+                .map((row) => {
+                  const state = stockStateFor(row);
+                  return (
+                    <li key={row.productId} className={`inventory-item inventory-item-${state}`}>
+                      <strong>{row.name}</strong> · {STOCK_STATE_LABEL[state]} ·{' '}
+                      {row.isInitialized
+                        ? `${formatThousandths(row.expectedQuantityThousandths, row.unitMaxDecimals)} ${row.unitCode}`
+                        : 'No opening stock yet'}
+                      {row.lowStockThresholdThousandths !== null ? (
+                        <span>
+                          {' '}
+                          · threshold{' '}
+                          {formatThousandths(row.lowStockThresholdThousandths, row.unitMaxDecimals)}
+                        </span>
+                      ) : (
+                        <span> · no threshold</span>
+                      )}
                       <span>
                         {' '}
-                        · threshold{' '}
-                        {formatThousandths(row.lowStockThresholdThousandths, row.unitMaxDecimals)}
+                        · {row.isActive ? 'Active' : 'Inactive'}
+                        {row.lastReceiptAt
+                          ? ` · Last receipt ${row.lastReceiptAt.slice(0, 10)}`
+                          : ''}
                       </span>
-                    ) : (
-                      <span> · no threshold</span>
-                    )}
-                    <div className="inventory-threshold">
-                      <label className="inventory-field">
-                        Low-stock threshold
-                        <input
-                          inputMode="decimal"
-                          value={thresholds[row.productId] ?? ''}
-                          onChange={(event) =>
-                            setThresholds({ ...thresholds, [row.productId]: event.target.value })
-                          }
-                        />
-                      </label>
-                      <button
-                        type="button"
-                        className="inventory-touch"
-                        disabled={!account || !capabilities.canSync}
-                        onClick={() => saveThreshold(row, false)}
-                      >
-                        Save threshold
-                      </button>
-                      <button
-                        type="button"
-                        className="inventory-touch"
-                        disabled={!account || !capabilities.canSync}
-                        onClick={() => saveThreshold(row, true)}
-                      >
-                        Clear threshold
-                      </button>
-                    </div>
-                  </li>
-                );
-              })}
+                      <div className="inventory-threshold">
+                        <label className="inventory-field">
+                          Low-stock threshold
+                          <input
+                            inputMode="decimal"
+                            value={thresholds[row.productId] ?? ''}
+                            onChange={(event) =>
+                              setThresholds({ ...thresholds, [row.productId]: event.target.value })
+                            }
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          className="inventory-touch"
+                          disabled={!account || !capabilities.canSync}
+                          onClick={() => saveThreshold(row, false)}
+                        >
+                          Save threshold
+                        </button>
+                        <button
+                          type="button"
+                          className="inventory-touch"
+                          disabled={!account || !capabilities.canSync}
+                          onClick={() => saveThreshold(row, true)}
+                        >
+                          Clear threshold
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
             </ul>
           </section>
         </>
       ) : null}
 
-      <section aria-labelledby="owner-excess">
-        <h2 id="owner-excess">Unconfirmed delivery reports</h2>
-        <p className="inventory-caption">
-          Delivery quantity exceeded the amount still expected. Not recorded as stock.
-        </p>
-        {excessLoadState === 'loading' ? <p role="status">Loading delivery reports…</p> : null}
-        {excessLoadState === 'failed' ? (
-          <p role="alert">
-            Delivery reports could not be loaded.{' '}
-            <button type="button" onClick={() => void reloadExcessAttention()}>
-              Retry delivery reports
-            </button>
-          </p>
-        ) : null}
-        {excessLoadState === 'loaded' && currentExcessItems.length === 0 ? (
-          <p>No reports.</p>
-        ) : null}
-        <ul className="inventory-list">
-          {currentExcessItems.map((item) => (
-            <li
-              key={item.operationId + item.purchaseLineId}
-              className="inventory-item inventory-item-attention"
-            >
-              <strong>UNCONFIRMED DELIVERY REPORT</strong> · {item.productName} ·{' '}
-              {item.supplierName}
-              <div>
-                Submitted {formatThousandths(item.submittedThousandths, 3)} · still expected{' '}
-                {formatThousandths(item.remainingThousandths, 3)} · Not recorded as stock.
-              </div>
-            </li>
-          ))}
-        </ul>
-        {currentExcess?.hasMore ? (
-          <button type="button" className="inventory-touch" onClick={loadMore}>
-            Load more reports
-          </button>
-        ) : null}
-        {currentExcess ? (
+      {(section === 'reconciliation' || section === 'all') && (
+        <section aria-labelledby="owner-excess">
+          <h2 id="owner-excess">Unconfirmed delivery reports</h2>
           <p className="inventory-caption">
-            {currentExcess.totalCount} report{currentExcess.totalCount === '1' ? '' : 's'} in total.
+            Delivery quantity exceeded the amount still expected. Not recorded as stock.
           </p>
-        ) : null}
-      </section>
-
-      <InventoryRecoveryPanel />
-      {account?.role === 'owner' ? <OwnerStockReconciliation /> : null}
-
-      <section aria-labelledby="owner-costs">
-        <h2 id="owner-costs">Emergency purchases with unknown recorded cost</h2>
-        <p className="inventory-caption">
-          Stock is recorded; no acquisition cost was available for these lines.
-        </p>
-        {costsLoadState === 'loading' ? (
-          <p role="status">Loading emergency cost attention…</p>
-        ) : null}
-        {costsLoadState === 'failed' ? (
-          <p role="alert">
-            Emergency cost attention could not be loaded.{' '}
-            <button type="button" onClick={() => void reloadEmergencyCostAttention()}>
-              Retry emergency cost attention
+          {excessLoadState === 'loading' ? <p role="status">Loading delivery reports…</p> : null}
+          {excessLoadState === 'failed' ? (
+            <p role="alert">
+              Delivery reports could not be loaded.{' '}
+              <button type="button" onClick={() => void reloadExcessAttention()}>
+                Retry delivery reports
+              </button>
+            </p>
+          ) : null}
+          {excessLoadState === 'loaded' && currentExcessItems.length === 0 ? (
+            <p>No reports.</p>
+          ) : null}
+          <ul className="inventory-list">
+            {currentExcessItems.map((item) => (
+              <li
+                key={item.operationId + item.purchaseLineId}
+                className="inventory-item inventory-item-attention"
+              >
+                <strong>UNCONFIRMED DELIVERY REPORT</strong> · {item.productName} ·{' '}
+                {item.supplierName}
+                <div>
+                  Submitted {formatThousandths(item.submittedThousandths, 3)} · still expected{' '}
+                  {formatThousandths(item.remainingThousandths, 3)} · Not recorded as stock.
+                </div>
+              </li>
+            ))}
+          </ul>
+          {currentExcess?.hasMore ? (
+            <button type="button" className="inventory-touch" onClick={loadMore}>
+              Load more reports
             </button>
+          ) : null}
+          {currentExcess ? (
+            <p className="inventory-caption">
+              {currentExcess.totalCount} report{currentExcess.totalCount === '1' ? '' : 's'} in
+              total.
+            </p>
+          ) : null}
+        </section>
+      )}
+
+      {(section === 'reconciliation' || section === 'all') && (
+        <>
+          <InventoryRecoveryPanel />
+          {account?.role === 'owner' ? <OwnerStockReconciliation /> : null}
+        </>
+      )}
+
+      {(section === 'costing' || section === 'all') && (
+        <section aria-labelledby="owner-costs">
+          <h2 id="owner-costs">Emergency purchases with unknown recorded cost</h2>
+          <p className="inventory-caption">
+            Stock is recorded; no acquisition cost was available for these lines.
           </p>
-        ) : null}
-        {costsLoadState === 'loaded' && currentCosts?.length === 0 ? <p>None.</p> : null}
-        <ul className="inventory-list">
-          {(currentCosts ?? []).map((item) => (
-            <li key={item.purchaseLineId} className="inventory-item">
-              {item.productName} · {item.supplierName} · {item.recordedAt.slice(0, 10)} · Cost
-              unknown
-            </li>
-          ))}
-        </ul>
-      </section>
+          {costsLoadState === 'loading' ? (
+            <p role="status">Loading emergency cost attention…</p>
+          ) : null}
+          {costsLoadState === 'failed' ? (
+            <p role="alert">
+              Emergency cost attention could not be loaded.{' '}
+              <button type="button" onClick={() => void reloadEmergencyCostAttention()}>
+                Retry emergency cost attention
+              </button>
+            </p>
+          ) : null}
+          {costsLoadState === 'loaded' && currentCosts?.length === 0 ? <p>None.</p> : null}
+          <ul className="inventory-list">
+            {(currentCosts ?? []).map((item) => (
+              <li key={item.purchaseLineId} className="inventory-item">
+                {item.productName} · {item.supplierName} · {item.recordedAt.slice(0, 10)} · Cost
+                unknown
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </main>
   );
 }

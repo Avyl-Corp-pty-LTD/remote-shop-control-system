@@ -3585,15 +3585,38 @@ function OwnerOperatingExpenseForm({
 }
 
 export function OwnerStockRoutePage() {
+  const [searchParams] = useSearchParams();
+  const stockViews = ['overview', 'products', 'procurement', 'reconciliation', 'costing'] as const;
+  const requested = searchParams.get('view');
+  const view = stockViews.find((item) => item === requested) ?? 'overview';
   return (
     <div className="owner-page">
       <OwnerPageTitle>Shop Stock</OwnerPageTitle>
-      <ExistingStock showTitle={false} />
-      <OwnerStockSummary />
+      <nav className="owner-stock-navigation" aria-label="Stock sections">
+        {stockViews.map((item) => (
+          <Link
+            key={item}
+            to={`/owner/stock?view=${item}`}
+            aria-current={view === item ? 'page' : undefined}
+            className={view === item ? 'owner-stock-navigation-active' : ''}
+          >
+            {item[0]!.toUpperCase() + item.slice(1)}
+          </Link>
+        ))}
+      </nav>
+      <p className="owner-stock-context">
+        {view === 'overview' && 'Current stock position, selling risk and integrity.'}
+        {view === 'products' && 'Manage stock visibility, thresholds and opening quantities.'}
+        {view === 'procurement' && 'Track suppliers, purchase orders and recorded receipts.'}
+        {view === 'reconciliation' && 'Review submitted differences and inventory exceptions.'}
+        {view === 'costing' && 'Review stock valuation and guided acquisition-cost setup.'}
+      </p>
+      {view === 'overview' || view === 'costing' ? <OwnerStockSummary view={view} /> : null}
+      <ExistingStock showTitle={false} section={view} />
     </div>
   );
 }
-function OwnerStockSummary() {
+function OwnerStockSummary({ view }: { readonly view: 'overview' | 'costing' }) {
   const data = useOwnerRead('stock', null, (shop) => ownerDashboardReads.stock(readClient(), shop));
   const valuation = useOwnerRead('stock', 'valuation', (shop) =>
     ownerDashboardReads.inventoryValuationV1(readClient(), shop),
@@ -3601,34 +3624,95 @@ function OwnerStockSummary() {
   const d = data.data;
   return (
     <>
-      <Section title="Selling risk and inventory integrity">
-        <ReadState loading={data.isLoading} failed={data.isError} />
-        {d?.status === 'UNAVAILABLE' && <p role="alert">Stock summary unavailable.</p>}
-        {d?.status === 'AVAILABLE' && d.counts && (
-          <>
-            <h3>Selling risk</h3>
-            <p>Out of stock: {d.counts.outOfStock}</p>
-            <p>Low stock: {d.counts.lowStock}</p>
-            <p>In stock with threshold: {d.counts.inStockWithThreshold}</p>
-            <p>In stock without threshold: {d.counts.missingThreshold}</p>
-            <p>Not initialised: {d.counts.notInitialized}</p>
-            <h3>Inventory integrity</h3>
-            <p>Count state: {d.countState ? stockCountCopy[d.countState] : 'Unknown'}</p>
-            <p>Negative expected: {d.counts.negative}</p>
-            <p>Reconciliation required: {d.reconciliationRequiredCount}</p>
-            <p>Unresolved discrepancies: {d.unresolvedDiscrepancyCount}</p>
-            <p>Receiving exceptions: {d.receivingExceptionCount}</p>
-            {d.inTransitThousandths !== '0' && <p>Stock in transit</p>}
-            <Quality value={d.quality} />
-          </>
-        )}
-      </Section>
-      <OwnerStockValuation
-        data={valuation.data}
-        loading={valuation.isLoading}
-        failed={valuation.isError}
-        retry={() => void valuation.refresh()}
-      />
+      {view === 'overview' && (
+        <Section title="Stock at a glance">
+          <ReadState loading={data.isLoading} failed={data.isError} />
+          {d?.status === 'UNAVAILABLE' && (
+            <p role="alert">Stock summary is unavailable. Retry when the connection is restored.</p>
+          )}
+          {d?.status === 'AVAILABLE' && d.counts && (
+            <div className="owner-stock-summary-grid">
+              <p>
+                <strong>{d.counts.physical}</strong>
+                <span>Physical products</span>
+              </p>
+              <p>
+                <strong>{d.counts.outOfStock}</strong>
+                <span>Out of stock</span>
+              </p>
+              <p>
+                <strong>{d.counts.lowStock}</strong>
+                <span>Low stock</span>
+              </p>
+              <p>
+                <strong>{d.counts.notInitialized}</strong>
+                <span>Opening stock needed</span>
+              </p>
+              <p>
+                <strong>{d.inTransitThousandths === '0' ? 'None' : 'Expected'}</strong>
+                <span>Stock still due from orders</span>
+              </p>
+              <p>
+                <strong>{d.reconciliationRequiredCount}</strong>
+                <span>Count decisions</span>
+              </p>
+              <p>
+                <strong>{d.unresolvedDiscrepancyCount}</strong>
+                <span>Unresolved differences</span>
+              </p>
+              <p>
+                <strong>{d.receivingExceptionCount}</strong>
+                <span>Receiving exceptions</span>
+              </p>
+            </div>
+          )}
+          {d?.status === 'AVAILABLE' && (
+            <>
+              <p>
+                Integrity: <Quality value={d.quality} />
+              </p>
+              <p>Count state: {d.countState ? stockCountCopy[d.countState] : 'Not confirmed'}</p>
+              <p>
+                Updated {formatOwnerTime(d.sourceAsOf)}. Unsynced device activity:{' '}
+                {d.possibleUnsynced ? 'possible' : 'none reported'}.
+              </p>
+            </>
+          )}
+          <Link to="/owner/stock?view=products">Review products</Link>
+          {' · '}
+          <Link to="/owner/stock?view=reconciliation">Review stock exceptions</Link>
+        </Section>
+      )}
+      {view === 'costing' && (
+        <Section title="Selling risk and inventory integrity">
+          {view === 'costing' && <ReadState loading={data.isLoading} failed={data.isError} />}
+          {view === 'costing' && d?.status === 'UNAVAILABLE' && (
+            <p role="alert">Stock summary unavailable.</p>
+          )}
+          {view === 'costing' && d?.status === 'AVAILABLE' && d.counts && (
+            <>
+              <p>Out of stock: {d.counts.outOfStock}</p>
+              <p>Low stock: {d.counts.lowStock}</p>
+              <p>Not initialised: {d.counts.notInitialized}</p>
+              <Quality value={d.quality} />
+            </>
+          )}
+          {view === 'costing' && d?.status === 'AVAILABLE' && d.counts && (
+            <p>
+              In stock with threshold: {d.counts.inStockWithThreshold} · without threshold:{' '}
+              {d.counts.missingThreshold}
+            </p>
+          )}
+        </Section>
+      )}
+      {view === 'costing' && (
+        <OwnerStockValuation
+          data={valuation.data}
+          loading={valuation.isLoading}
+          failed={valuation.isError}
+          retry={() => void valuation.refresh()}
+        />
+      )}
     </>
   );
 }

@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '../../data/remote/database.types';
 import type { ShopLocalDatabase } from '../../data/local/database';
 import { OwnerProcurementPanel } from './OwnerProcurementPanel';
+import { fireEvent } from '@testing-library/react';
 
 const shopId = '10000000-0000-4000-8000-000000000001';
 const purchaseId = '20000000-0000-4000-8000-000000000001';
@@ -12,6 +13,7 @@ const receiptId = '40000000-0000-4000-8000-000000000001';
 const productId = '50000000-0000-4000-8000-000000000001';
 
 it('renders purchase history in product units and uses Owner money formatting', async () => {
+  const purchaseRanges: Array<[number, number]> = [];
   const rows: Record<string, unknown[]> = {
     suppliers: [{ id: 'supplier-1', name: 'Corner Supply', is_active: true }],
     purchases: [
@@ -51,8 +53,17 @@ it('renders purchase history in product units and uses Owner money formatting', 
         select: () => builder,
         eq: () => builder,
         order: () => builder,
+        in: () => builder,
+        range: (from: number, to: number) => {
+          if (table === 'purchases') purchaseRanges.push([from, to]);
+          return builder;
+        },
         then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) =>
-          Promise.resolve({ data: rows[table] ?? [], error: null }).then(resolve, reject),
+          Promise.resolve({
+            data: rows[table] ?? [],
+            error: null,
+            count: rows[table]?.length ?? 0,
+          }).then(resolve, reject),
       };
       return builder;
     },
@@ -96,4 +107,50 @@ it('renders purchase history in product units and uses Owner money formatting', 
   ).not.toMatch(/10000|4000|6000/);
   expect(screen.getByLabelText('R250.00, South African rand')).toBeTruthy();
   expect(screen.queryByText(/line total 25000 cents/)).toBeNull();
+  expect(purchaseRanges.length).toBeGreaterThan(0);
+  expect(purchaseRanges.every(([from, to]) => from === 0 && to === 19)).toBe(true);
+});
+
+it('keeps failed purchase history distinct from a confirmed empty list and allows retry', async () => {
+  const client = {
+    from(table: string) {
+      const builder: Record<string, unknown> = {
+        select: () => builder,
+        eq: () => builder,
+        order: () => builder,
+        range: () => builder,
+        in: () => builder,
+        then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) =>
+          Promise.resolve(
+            table === 'purchases'
+              ? { data: null, error: new Error('read failed'), count: null }
+              : { data: [], error: null, count: 0 },
+          ).then(resolve, reject),
+      };
+      return builder;
+    },
+  } as unknown as SupabaseClient<Database>;
+  render(
+    <OwnerProcurementPanel
+      shopId={shopId}
+      actorId="60000000-0000-4000-8000-000000000001"
+      deviceId="70000000-0000-4000-8000-000000000001"
+      membershipId="80000000-0000-4000-8000-000000000001"
+      shopSessionId="90000000-0000-4000-8000-000000000001"
+      sessionActive
+      canSync
+      client={client}
+      db={{} as ShopLocalDatabase}
+      products={[]}
+    />,
+  );
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Purchase history could not be loaded',
+  );
+  expect(screen.queryByText('No purchase orders yet.')).toBeNull();
+  fireEvent.click(screen.getAllByRole('button', { name: 'Refresh procurement' })[0]!);
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Purchase history could not be loaded',
+  );
+  expect(screen.queryByText('No purchase orders yet.')).toBeNull();
 });
