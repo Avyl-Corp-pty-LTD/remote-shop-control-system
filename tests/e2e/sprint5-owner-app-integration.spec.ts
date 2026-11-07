@@ -276,6 +276,36 @@ test('Owner navigation opens accepted financial screens with validated live read
   }
   await page.setViewportSize({ width: 1280, height: 900 });
 
+  const emptyDate = johannesburgDate(-1);
+  const emptyResponse = page.waitForResponse((candidate) =>
+    isRpcRequest(candidate.request(), analyticsReader, emptyDate, fromDate),
+  );
+  await page.getByLabel('From business date').fill(emptyDate);
+  await page.getByLabel('Through business date').fill(emptyDate);
+  const emptyReport = ownerShopAnalyticsV1Schema.parse(await (await emptyResponse).json());
+  expect(emptyReport.period.sessionCount).toBe(0);
+  expect(emptyReport.sales.status).toBe('UNAVAILABLE');
+  expect(emptyReport.sales.salesCents).toBeNull();
+  expect(emptyReport.products.status).toBe('UNAVAILABLE');
+  expect(emptyReport.payments.status).toBe('UNAVAILABLE');
+  expect(emptyReport.inventory.status).toBe('UNAVAILABLE');
+  expect(emptyReport.completeness.classification).toBe('UNAVAILABLE');
+  await expect(page.getByRole('region', { name: 'Selected period summary' })).toContainText(
+    'Unavailable',
+  );
+  await expect(page.getByText('No product sales are available for this period.')).toBeVisible();
+  await expect(
+    page.getByText('No recorded inventory movements are available for this period.'),
+  ).toBeVisible();
+
+  const restoredResponse = page.waitForResponse((candidate) =>
+    isRpcRequest(candidate.request(), analyticsReader, fromDate, toDateExclusive),
+  );
+  await page.getByLabel('From business date').fill(fromDate);
+  await page.getByLabel('Through business date').fill(fromDate);
+  const restoredReport = ownerShopAnalyticsV1Schema.parse(await (await restoredResponse).json());
+  expect({ ...restoredReport, asOf: oracle.asOf }).toEqual(oracle);
+
   const performanceResponse = page.waitForResponse((candidate) =>
     isRpcRequest(candidate.request(), 'owner_financial_performance_v1'),
   );
