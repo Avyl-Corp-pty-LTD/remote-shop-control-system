@@ -642,6 +642,20 @@ export const ownerDashboardReads = {
       }),
       ownerSaleRefundPreviewV1Schema,
     ),
+  workerSaleRefundPreviewV1: (
+    client: Client,
+    shopId: string,
+    saleId: string,
+    plan: unknown = null,
+  ) =>
+    parseRpc(
+      client.rpc('worker_sale_refund_preview_v1', {
+        p_shop_id: shopId,
+        p_sale_id: saleId,
+        p_plan: plan as never,
+      }),
+      ownerSaleRefundPreviewV1Schema,
+    ),
   freshness: (client: Client, shopId: string) =>
     parseRpc(
       client.rpc('owner_freshness_summary', { p_shop_id: shopId }),

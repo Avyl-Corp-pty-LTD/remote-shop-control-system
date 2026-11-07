@@ -173,6 +173,9 @@ select lives_ok($$select public.activate_shop_session('b1b20000-0000-4000-8000-0
 select lives_ok($$select public.begin_shop_closing('b1b20000-0000-4000-8000-000000000002')$$,'historical session enters closing');
 select lives_ok($$select public.close_shop_session('b1b20000-0000-4000-8000-000000000002')$$,'historical session is closed through the lifecycle');
 select lives_ok($$select public.open_shop_session('b1b20000-0000-4000-8000-000000000001','b1b00000-0000-4000-8000-000000000001')$$,'owner opens the session');
+select is(public.record_opening_cash_float('b1b00000-0000-4000-8000-000000000001',
+  'b1b20000-0000-4000-8000-000000000003','b1b20000-0000-4000-8000-000000000001','100000')
+  ->>'amount_cents','100000','refund profitability fixture establishes its cash basis through the canonical float writer');
 select lives_ok($$select public.activate_shop_session('b1b20000-0000-4000-8000-000000000001')$$,'session is active');
 select lives_ok($$select public.create_product(pg_temp.p(n),'b1b00000-0000-4000-8000-000000000001','Cost product '||n,'physical','each','fixed',pg_temp.u('b1b50000',n),1000)
   from generate_series(1,9) n$$,'nine physical products created through the catalogue RPC');

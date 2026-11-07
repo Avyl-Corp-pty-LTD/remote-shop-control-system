@@ -3365,6 +3365,150 @@ a {
   padding: 0;
   list-style: none;
 }
+.owner-refund-control {
+  display: grid;
+  gap: 1rem;
+  margin: 1.25rem 0 2rem;
+  padding: clamp(1rem, 2vw, 1.5rem);
+  border: 1px solid var(--owner-border, #d8d5e5);
+  border-radius: 1rem;
+  background: var(--surface, #fff);
+  box-shadow: 0 12px 30px rgb(43 31 71 / 5%);
+}
+.owner-refund-control > h2 {
+  margin: 0;
+}
+.owner-refund-policy-form,
+.owner-refund-delegation-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 0.9rem;
+  align-items: end;
+}
+.owner-refund-policy-form label,
+.owner-refund-delegation-form label,
+.worker-refund-cash-inputs label {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+  font-weight: 600;
+}
+.owner-refund-policy-form input:not([type='checkbox']),
+.owner-refund-delegation-form input,
+.worker-refund-cash-inputs input {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid #c8c4d5;
+  border-radius: 0.6rem;
+  background: #fff;
+  color: #211b31;
+}
+.owner-refund-policy-form label:has(input[type='checkbox']) {
+  display: flex;
+  align-items: flex-start;
+  grid-column: 1 / -1;
+  font-weight: 500;
+}
+.owner-refund-policy-form button,
+.owner-refund-delegation-form button,
+.owner-refund-approval-list button,
+.worker-refund-card > button,
+.worker-refund-card form button {
+  min-height: 2.75rem;
+  padding: 0.6rem 1rem;
+  border: 0;
+  border-radius: 0.65rem;
+  background: #6b4ce6;
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+.owner-refund-control details,
+.owner-refund-approval-list > li {
+  padding: 1rem;
+  border: 1px solid #e3e0ec;
+  border-radius: 0.75rem;
+  background: #fcfbff;
+}
+.owner-refund-approval-list {
+  display: grid;
+  gap: 0.8rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.owner-refund-approval-list h3 {
+  margin-top: 0;
+}
+.owner-refund-approval-list dl {
+  display: grid;
+  grid-template-columns: minmax(8rem, 0.55fr) minmax(0, 1.45fr);
+  gap: 0.45rem 0.8rem;
+}
+.owner-refund-approval-list dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.owner-refund-approval-list pre {
+  max-width: 100%;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.worker-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.worker-table-scroll table {
+  width: 100%;
+  min-width: 42rem;
+  border-collapse: collapse;
+}
+.worker-table-scroll th,
+.worker-table-scroll td {
+  padding: 0.65rem;
+  border-bottom: 1px solid #e5e2ec;
+  text-align: start;
+}
+.worker-table-scroll input,
+.worker-table-scroll select {
+  max-width: 12rem;
+  min-height: 2.5rem;
+}
+.worker-refund-cash-inputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.8rem;
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid #e1deea;
+  border-radius: 0.75rem;
+}
+.worker-refund-cash-inputs legend,
+.worker-refund-cash-inputs p {
+  grid-column: 1 / -1;
+}
+.worker-refund-cash-inputs p {
+  margin: 0;
+}
+@media (max-width: 42rem) {
+  .owner-refund-approval-list dl {
+    grid-template-columns: 1fr;
+    gap: 0.2rem;
+  }
+  .owner-refund-approval-list dd + dt {
+    margin-top: 0.4rem;
+  }
+  .owner-refund-policy-form > button,
+  .owner-refund-delegation-form > button {
+    width: 100%;
+  }
+  .worker-refund-cash-inputs {
+    grid-template-columns: 1fr;
+  }
+}
 .worker-refund-card {
   min-width: 0;
   padding: 1rem;

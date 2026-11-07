@@ -544,7 +544,7 @@ insert into s4c_credit_refund_auth select public.sale_refund_authorize(pg_temp.r
     'lines',jsonb_build_array(jsonb_build_object('sourceType','sale_line','sourceLineId','49530000-0000-4000-8000-000000000002',
       'reverseQuantityThousandths','1000','returnDisposition','not_returned')),
     'tenderInstruction',jsonb_build_object('cashReversalCents','0','cardReversalCents','0','creditReversalCents','2500'),
-    'reimbursementInstruction',jsonb_build_object('cashCents','0','cardCents','2000'),
+    'reimbursementInstruction',jsonb_build_object('cashCents','2000','cardCents','0'),
     'stockEffectAck','none','reasonCode','customer_return')));
 select is((select result->>'code' from s4c_credit_refund_auth),'refund_authorized',
   'canonical refund writer authorizes the exact credit-reversal plan');
@@ -554,16 +554,16 @@ create temporary table s4c_credit_refund_attempt(result jsonb);
 insert into s4c_credit_refund_attempt select public.sale_refund_attempt_start(pg_temp.refund_preview_env(13,
   '49460000-0000-4000-8000-000000000021','sale.refund.attempt_start',
   jsonb_build_object('authorizationId',current_setting('test.s4c_credit_refund_authorization_id'),
-    'method','card','expectedAmountCents','2000')));
+    'method','cash','expectedAmountCents','2000')));
 select is((select result->>'code' from s4c_credit_refund_attempt),'refund_attempt_started',
-  'canonical refund lifecycle starts the exact 2,000-cent reimbursement');
+  'canonical refund lifecycle starts the exact 2,000-cent shop-cash reimbursement');
 select is((public.sale_refund_attempt_report(pg_temp.refund_preview_env(14,'49460000-0000-4000-8000-000000000022',
   'sale.refund.attempt_report',jsonb_build_object('attemptId',
     (select result->'metadata'->'entity_refs'->1->>'id' from s4c_credit_refund_attempt),'outcome','executed')))->>'code'),
-  'refund_attempt_reported','canonical refund lifecycle records the executed reimbursement');
+  'refund_attempt_reported','canonical refund lifecycle records the executed cash reimbursement');
 select is((public.sale_refund_finalize(pg_temp.refund_preview_env(15,'49460000-0000-4000-8000-000000000023',
   'sale.refund.finalize',jsonb_build_object('authorizationId',current_setting('test.s4c_credit_refund_authorization_id'))))->>'code'),
-  'refund_completed','canonical refund finalizer posts the credit obligation reduction');
+  'refund_completed','canonical refund finalizer posts the credit obligation reduction after cash reimbursement');
 reset role;
 create temporary table s4c_credit_refund_oracle on commit drop as
 select o.original_cents::numeric
@@ -597,6 +597,279 @@ select throws_ok($$select public.owner_sale_refund_preview_v1('49410000-0000-400
   '42501','not_authorized','revoked Owner cannot read the refund preview');
 
 reset role;
+
+-- Policy-based Worker cash refund regression. The Worker uses the same
+-- canonical sale amendment, attempt, completion and cash movement writers.
+select pg_temp.refund_preview_act('49400000-0000-4000-8000-000000000001');
+select is(public.owner_set_refund_policy_v1('49410000-0000-4000-8000-000000000001',30,'10000','20000','50000',
+  array['customer_return'],array['returned_sellable','returned_damaged','returned_expired','not_returned'],false,false,
+  array['outside_policy'],array['fraud'],2)->>'code','refund_policy_saved',
+  'Owner creates the first shop-scoped refund policy version');
+select is(public.owner_set_refund_worker_authority_v1('49410000-0000-4000-8000-000000000001',
+  '49400000-0000-4000-8000-000000000003','10000','20000',true)->>'code','worker_refund_authority_saved',
+  'Owner delegates bounded cash refund authority to the active Worker');
+select is(public.owner_set_refund_policy_v2('49410000-0000-4000-8000-000000000001',30,'10000','20000','50000',
+  array['customer_return'],array['returned_sellable','returned_damaged','returned_expired','not_returned'],false,true,
+  array['outside_policy'],array['fraud'],2,false)->>'code','invalid_policy',
+  'card-funded cash refunds require an explicit Owner confirmation of applicable card rules');
+select lives_ok($$select public.create_product('49470000-0000-4000-8000-000000000050','49410000-0000-4000-8000-000000000001',
+  'Policy refund source','physical','each','fixed','49480000-0000-4000-8000-000000000050',1000)$$,
+  'canonical catalogue writer creates a physical refund source product');
+select is(public.inventory_opening_balance(pg_temp.refund_preview_env(50,'49490000-0000-4000-8000-000000000050','inventory.opening_balance',
+  jsonb_build_object('openingId','49500000-0000-4000-8000-000000000050','lines',jsonb_build_array(jsonb_build_object(
+    'lineId','49510000-0000-4000-8000-000000000050','productId','49470000-0000-4000-8000-000000000050','quantityThousandths','1000')))))->>'code',
+  'opening_recorded','canonical inventory writer establishes the refundable physical unit');
+select is(public.create_sale(pg_temp.refund_preview_env(51,'49460000-0000-4000-8000-000000000050','sale.create',
+  jsonb_build_object('saleId','49450000-0000-4000-8000-000000000050',
+    'payments',jsonb_build_array(jsonb_build_object('paymentId','49520000-0000-4000-8000-000000000050','method','cash','amountCents','1000')),
+    'lines',jsonb_build_array(jsonb_build_object('lineId','49530000-0000-4000-8000-000000000050',
+      'productId','49470000-0000-4000-8000-000000000050','pricingMode','fixed','quantityThousandths','1000',
+      'priceId','49480000-0000-4000-8000-000000000050','expectedLineTotalCents','1000'))),2))->>'code',
+  'sale_recorded','canonical cash sale establishes original cash tender and refundable line');
+create temporary table policy_worker_refund_auth(result jsonb);
+grant insert,select on policy_worker_refund_auth to authenticated;
+set local role authenticated;
+select pg_temp.refund_preview_act('49400000-0000-4000-8000-000000000003');
+select is(public.worker_sale_refund_preview_v1('49410000-0000-4000-8000-000000000001',
+  '49450000-0000-4000-8000-000000000050')->>'eligible','true',
+  'same-shop Worker can read the canonical sale eligibility preview');
+insert into policy_worker_refund_auth select public.sale_refund_authorize(pg_temp.refund_preview_env(50,
+  '49460000-0000-4000-8000-000000000051','sale.refund.authorize',
+  jsonb_build_object('saleId','49450000-0000-4000-8000-000000000050','expectedRevision',0,
+    'lines',jsonb_build_array(jsonb_build_object('sourceType','sale_line','sourceLineId','49530000-0000-4000-8000-000000000050',
+      'reverseQuantityThousandths','1000','returnDisposition','not_returned')),
+    'tenderInstruction',jsonb_build_object('cashReversalCents','1000','cardReversalCents','0','creditReversalCents','0'),
+    'reimbursementInstruction',jsonb_build_object('cashCents','0','cardCents','0'),
+    'stockEffectAck','none','reasonCode','customer_return'),1,
+  '49400000-0000-4000-8000-000000000003','49420000-0000-4000-8000-000000000004'));
+select is((select result->>'code' from policy_worker_refund_auth),'refund_authorized',
+  'within-policy Worker authorizes the refund without an Owner approval operation');
+select set_config('test.policy_worker_authorization_id',(select result->'metadata'->'entity_refs'->0->>'id' from policy_worker_refund_auth),true);
+reset role;
+select is((select a.authorized_role::text from private.sale_refund_authorizations a
+  where a.id=current_setting('test.policy_worker_authorization_id')::uuid),'worker',
+  'authorization provenance identifies the actual delegated Worker');
+select is((select count(*)::integer from private.sale_refund_authorization_legs l
+  where l.authorization_id=current_setting('test.policy_worker_authorization_id')::uuid and l.method='cash'),1,
+  'policy authorization creates exactly one physical cash payout leg');
+set local role authenticated;
+select pg_temp.refund_preview_act('49400000-0000-4000-8000-000000000003');
+create temporary table policy_worker_refund_attempt(result jsonb);
+grant insert,select on policy_worker_refund_attempt to authenticated;
+insert into policy_worker_refund_attempt select public.sale_refund_attempt_start(pg_temp.refund_preview_env(51,'49460000-0000-4000-8000-000000000052',
+  'sale.refund.attempt_start',jsonb_build_object('authorizationId',current_setting('test.policy_worker_authorization_id'),
+    'method','cash','expectedAmountCents','1000'),1,'49400000-0000-4000-8000-000000000003',
+  '49420000-0000-4000-8000-000000000004'));
+select is((select result->>'code' from policy_worker_refund_attempt),'refund_attempt_started',
+  'Worker starts the exact authorized physical cash amount');
+reset role;
+select set_config('test.policy_worker_attempt_id',
+  (select result->'metadata'->'entity_refs'->1->>'id' from policy_worker_refund_attempt),true);
+set local role authenticated;
+select pg_temp.refund_preview_act('49400000-0000-4000-8000-000000000003');
+select is((public.sale_refund_attempt_report(pg_temp.refund_preview_env(52,'49460000-0000-4000-8000-000000000053',
+  'sale.refund.attempt_report',jsonb_build_object('attemptId',current_setting('test.policy_worker_attempt_id'),'outcome','executed'),1,
+  '49400000-0000-4000-8000-000000000003','49420000-0000-4000-8000-000000000004'))->>'code'),
+  'refund_attempt_reported','Worker reports the physical handover outcome through the canonical attempt reporter');
+select is((select t->>'action' from jsonb_array_elements(public.refund_execution_tasks(
+  '49410000-0000-4000-8000-000000000001')->'tasks') t
+  where t->>'authorizationId'=current_setting('test.policy_worker_authorization_id')),'finalize',
+  'the Worker task reader exposes canonical finalization after an executed payout report');
+select is((public.sale_refund_finalize(pg_temp.refund_preview_env(53,'49460000-0000-4000-8000-000000000054',
+  'sale.refund.finalize',jsonb_build_object('authorizationId',current_setting('test.policy_worker_authorization_id')),1,
+  '49400000-0000-4000-8000-000000000003','49420000-0000-4000-8000-000000000004'))->>'code'),
+  'refund_completed','Worker finalization creates the canonical completed refund amendment');
+select is((select count(*)::integer from jsonb_array_elements(public.refund_execution_tasks(
+  '49410000-0000-4000-8000-000000000001')->'tasks') t
+  where t->>'authorizationId'=current_setting('test.policy_worker_authorization_id')),'0',
+  'completed Worker refund disappears from the unfinished payout/finalization queue');
+reset role;
+select is((select count(*)::integer from public.cash_movements m join private.sale_refund_payouts p
+  on p.shop_id=m.shop_id and p.id=m.sale_refund_payout_id where p.authorization_id=current_setting('test.policy_worker_authorization_id')::uuid
+    and m.movement_type='cash_refund' and m.delta_cents=-1000),1,
+  'completed cash refund creates exactly one 1,000-cent till outflow');
+select is((select count(*)::integer from private.sale_refund_payouts p
+  where p.authorization_id=current_setting('test.policy_worker_authorization_id')::uuid and p.method='cash'),1,
+  'completed Worker refund has one cash payout record and no digital payout');
+select is((select count(*)::integer from public.sale_amendment_tenders t join public.sale_amendments a
+  on a.shop_id=t.shop_id and a.id=t.amendment_id where a.sale_id='49450000-0000-4000-8000-000000000050'
+    and t.tender_type='cash' and t.amount_cents=1000),1,
+  'sale amendment preserves the original cash tender reversal as a separate fact');
+
+select pg_temp.refund_preview_act('49400000-0000-4000-8000-000000000001');
+select is(public.owner_set_refund_policy_v1('49410000-0000-4000-8000-000000000001',30,'10000','20000','50000',
+  array['customer_return'],array['returned_sellable','returned_damaged','returned_expired','not_returned','digital'],false,false,
+  array['customer_return'],array['fraud'],2)->>'code','refund_policy_saved',
+  'Owner changes policy prospectively and configures an approval reason');
+select lives_ok($$select public.create_product('49470000-0000-4000-8000-000000000052','49410000-0000-4000-8000-000000000001',
+  'Exception refund source','digital_service','each','entered_at_sale',null,null)$$,
+  'canonical catalogue writer creates a new digital refund source');
+select is(public.record_digital_sale(pg_temp.refund_preview_env(55,'49460000-0000-4000-8000-000000000055','sale.create',
+  jsonb_build_object('saleId','49450000-0000-4000-8000-000000000052',
+    'payments',jsonb_build_array(jsonb_build_object('paymentId','49520000-0000-4000-8000-000000000052','method','cash','amountCents','500')),
+    'lines',jsonb_build_array(jsonb_build_object('lineId','49530000-0000-4000-8000-000000000052',
+      'productId','49470000-0000-4000-8000-000000000052','pricingMode','entered_at_sale',
+      'quantityThousandths','1000','unitPriceCents','500'))),2))->>'code','sale_recorded',
+  'canonical digital sale writer creates the Owner-exception scenario');
+create temporary table policy_worker_exception(result jsonb);
+grant insert,select on policy_worker_exception to authenticated;
+set local role authenticated;
+select pg_temp.refund_preview_act('49400000-0000-4000-8000-000000000003');
+insert into policy_worker_exception select public.sale_refund_authorize(pg_temp.refund_preview_env(54,
+  '49460000-0000-4000-8000-000000000056','sale.refund.authorize',
+  jsonb_build_object('saleId','49450000-0000-4000-8000-000000000052','expectedRevision',0,
+    'lines',jsonb_build_array(jsonb_build_object('sourceType','sale_line','sourceLineId','49530000-0000-4000-8000-000000000052',
+      'reverseQuantityThousandths','1000','returnDisposition','digital')),
+    'tenderInstruction',jsonb_build_object('cashReversalCents','500','cardReversalCents','0','creditReversalCents','0'),
+    'reimbursementInstruction',jsonb_build_object('cashCents','0','cardCents','0'),
+    'stockEffectAck','none','reasonCode','customer_return'),1,
+  '49400000-0000-4000-8000-000000000003','49420000-0000-4000-8000-000000000004'));
+select is((select result->>'code' from policy_worker_exception),'refund_approval_pending',
+  'policy escalation creates a genuine pending exception request instead of an authorization');
+select set_config('test.policy_worker_request_id',
+  (select result->'metadata'->'entity_refs'->0->>'id' from policy_worker_exception),true);
+reset role;
+set local role authenticated;
+select pg_temp.refund_preview_act('49400000-0000-4000-8000-000000000001');
+select is((select request->'items'->0->>'productName'
+  from jsonb_array_elements(public.owner_refund_approval_queue_v1('49410000-0000-4000-8000-000000000001')) request
+  where request->>'requestId'=current_setting('test.policy_worker_request_id')),'Exception refund source',
+  'Owner approval queue resolves requested item identity from the canonical sale line');
+reset role;
+select is((select count(*)::integer from private.sale_refund_authorizations a where a.sale_id='49450000-0000-4000-8000-000000000052'),0,
+  'pending Owner approval creates no authorization, payout leg, or completed refund');
+set local role authenticated;
+select pg_temp.refund_preview_act('49400000-0000-4000-8000-000000000003');
+select is(public.owner_set_refund_policy_v1('49410000-0000-4000-8000-000000000001',30,'10000','20000','50000',
+  array['customer_return'],array['digital'],false,false,array[]::text[],array[]::text[],2)->>'code','not_authorized',
+  'Worker cannot edit Owner refund policy');
+reset role;
+set local role authenticated;
+select pg_temp.refund_preview_act('49400000-0000-4000-8000-000000000001');
+select is(public.owner_decide_refund_approval_v1('49410000-0000-4000-8000-000000000001',
+  current_setting('test.policy_worker_request_id')::uuid,'approved','reviewed exception')->>'code','refund_approval_granted',
+  'Owner approves the specific eligible exception request');
+select is(public.owner_refund_approval_queue_v1('49410000-0000-4000-8000-000000000001') @> jsonb_build_array(
+  jsonb_build_object('requestId',current_setting('test.policy_worker_request_id')::uuid,'state','approved')),true,
+  'Owner queue exposes the approved request until the Worker submits it');
+set local role authenticated;
+select pg_temp.refund_preview_act('49400000-0000-4000-8000-000000000003');
+insert into policy_worker_exception select public.sale_refund_authorize(pg_temp.refund_preview_env(55,
+  '49460000-0000-4000-8000-000000000057','sale.refund.authorize',
+  jsonb_build_object('saleId','49450000-0000-4000-8000-000000000052','expectedRevision',0,
+    'lines',jsonb_build_array(jsonb_build_object('sourceType','sale_line','sourceLineId','49530000-0000-4000-8000-000000000052',
+      'reverseQuantityThousandths','1000','returnDisposition','digital')),
+    'tenderInstruction',jsonb_build_object('cashReversalCents','500','cardReversalCents','0','creditReversalCents','0'),
+    'reimbursementInstruction',jsonb_build_object('cashCents','0','cardCents','0'),
+    'stockEffectAck','none','reasonCode','customer_return'),1,
+  '49400000-0000-4000-8000-000000000003','49420000-0000-4000-8000-000000000004'));
+select is((select result->>'code' from policy_worker_exception where result->>'code'='refund_authorized'),
+  'refund_authorized','approved Worker exception authorizes only after canonical revalidation');
+reset role;
+select is((select state from private.sale_refund_approval_requests where id=current_setting('test.policy_worker_request_id')::uuid),
+  'used','approved request is consumed once by the canonical Worker authorization');
+
+-- Owner-approved exceptions expire after 24 hours. Expiry is recorded,
+-- releases the reservation, and does not create a refund authorization.
+select pg_temp.refund_preview_act('49400000-0000-4000-8000-000000000001');
+select is(public.record_digital_sale(pg_temp.refund_preview_env(60,'49460000-0000-4000-8000-000000000060','sale.create',
+  jsonb_build_object('saleId','49450000-0000-4000-8000-000000000060',
+    'payments',jsonb_build_array(jsonb_build_object('paymentId','49520000-0000-4000-8000-000000000060','method','cash','amountCents','500')),
+    'lines',jsonb_build_array(jsonb_build_object('lineId','49530000-0000-4000-8000-000000000060',
+      'productId','49470000-0000-4000-8000-000000000052','pricingMode','entered_at_sale',
+      'quantityThousandths','1000','unitPriceCents','500'))),2))->>'code','sale_recorded',
+  'canonical digital sale supplies a separate expiring-approval scenario');
+create temporary table policy_worker_expiry_exception(result jsonb);
+grant insert,select on policy_worker_expiry_exception to authenticated;
+set local role authenticated;
+select pg_temp.refund_preview_act('49400000-0000-4000-8000-000000000003');
+insert into policy_worker_expiry_exception select public.sale_refund_authorize(pg_temp.refund_preview_env(56,
+  '49460000-0000-4000-8000-000000000061','sale.refund.authorize',
+  jsonb_build_object('saleId','49450000-0000-4000-8000-000000000060','expectedRevision',0,
+    'lines',jsonb_build_array(jsonb_build_object('sourceType','sale_line','sourceLineId','49530000-0000-4000-8000-000000000060',
+      'reverseQuantityThousandths','1000','returnDisposition','digital')),
+    'tenderInstruction',jsonb_build_object('cashReversalCents','500','cardReversalCents','0','creditReversalCents','0'),
+    'reimbursementInstruction',jsonb_build_object('cashCents','0','cardCents','0'),
+    'stockEffectAck','none','reasonCode','customer_return'),1,
+  '49400000-0000-4000-8000-000000000003','49420000-0000-4000-8000-000000000004'));
+select is((select result->>'code' from policy_worker_expiry_exception),'refund_approval_pending',
+  'Worker exception reserves the exact cash authority while awaiting Owner review');
+select set_config('test.policy_worker_expiry_request_id',
+  (select result->'metadata'->'entity_refs'->0->>'id' from policy_worker_expiry_exception),true);
+reset role;
+set local role authenticated;
+select pg_temp.refund_preview_act('49400000-0000-4000-8000-000000000001');
+select is(public.owner_decide_refund_approval_v1('49410000-0000-4000-8000-000000000001',
+  current_setting('test.policy_worker_expiry_request_id')::uuid,'approved','bounded test approval')->>'code',
+  'refund_approval_granted','Owner approves the second exception without authorizing payout');
+reset role;
+update private.sale_refund_approval_requests
+  set created_at=clock_timestamp()-interval '25 hours',expires_at=clock_timestamp()-interval '1 hour'
+  where id=current_setting('test.policy_worker_expiry_request_id')::uuid;
+set local role authenticated;
+select pg_temp.refund_preview_act('49400000-0000-4000-8000-000000000001');
+select is(public.owner_refund_approval_queue_v1('49410000-0000-4000-8000-000000000001') @> jsonb_build_array(
+  jsonb_build_object('requestId',current_setting('test.policy_worker_expiry_request_id')::uuid,'state','expired')),
+  true,'Owner queue stamps and reports expired approval state');
+reset role;
+select is((select count(*)::integer from private.sale_refund_approval_expirations
+  where request_id=current_setting('test.policy_worker_expiry_request_id')::uuid),1,
+  'expiry creates one immutable audit event');
+select is((select count(*)::integer from private.sale_refund_approval_requests
+  where id=current_setting('test.policy_worker_expiry_request_id')::uuid and state='expired'),1,
+  'expired exception releases its pending/approved reservation state');
+set local role authenticated;
+select pg_temp.refund_preview_act('49400000-0000-4000-8000-000000000001');
+select is(public.owner_decide_refund_approval_v1('49410000-0000-4000-8000-000000000001',
+  current_setting('test.policy_worker_expiry_request_id')::uuid,'approved','too late')->>'code',
+  'refund_approval_expired','Owner cannot approve an expired reservation');
+reset role;
+
+-- A card-funded sale remains card tender in its original facts while any
+-- permitted customer reimbursement is physically paid from shop cash.
+reset role;
+select pg_temp.refund_preview_act('49400000-0000-4000-8000-000000000001');
+select is(public.owner_set_refund_policy_v2('49410000-0000-4000-8000-000000000001',30,'10000','20000','50000',
+  array['customer_return'],array['returned_sellable','returned_damaged','returned_expired','not_returned','digital'],true,true,
+  array['outside_policy'],array['fraud'],2,true)->>'code','refund_policy_saved',
+  'Owner enables card-sale cash reimbursement only after explicit card-rule confirmation');
+select lives_ok($$select public.create_product('49470000-0000-4000-8000-000000000053','49410000-0000-4000-8000-000000000001',
+  'Card refund test service','digital_service','each','entered_at_sale',null,null)$$,
+  'canonical catalogue writer creates a digital service for card-sale refund testing');
+select is(public.record_digital_sale(pg_temp.refund_preview_env(56,'49460000-0000-4000-8000-000000000058','sale.create',
+  jsonb_build_object('saleId','49450000-0000-4000-8000-000000000053',
+    'payments',jsonb_build_array(jsonb_build_object('paymentId','49520000-0000-4000-8000-000000000053','method','card','amountCents','500','terminalApproved',true)),
+    'lines',jsonb_build_array(jsonb_build_object('lineId','49530000-0000-4000-8000-000000000053',
+      'productId','49470000-0000-4000-8000-000000000053','pricingMode','entered_at_sale',
+      'quantityThousandths','1000','unitPriceCents','500'))),2))->>'code','sale_recorded',
+  'canonical digital sale writer creates the original card-tender source sale');
+create temporary table policy_card_cash_auth(result jsonb);
+grant insert,select on policy_card_cash_auth to authenticated;
+set local role authenticated;
+select pg_temp.refund_preview_act('49400000-0000-4000-8000-000000000003');
+select is(public.worker_sale_refund_preview_v1('49410000-0000-4000-8000-000000000001',
+  '49450000-0000-4000-8000-000000000053')->>'eligible','true',
+  'Worker preview reads the original card-funded sale through the scoped reader');
+insert into policy_card_cash_auth select public.sale_refund_authorize(pg_temp.refund_preview_env(57,
+  '49460000-0000-4000-8000-000000000059','sale.refund.authorize',
+  jsonb_build_object('saleId','49450000-0000-4000-8000-000000000053','expectedRevision',0,
+    'lines',jsonb_build_array(jsonb_build_object('sourceType','sale_line','sourceLineId','49530000-0000-4000-8000-000000000053',
+      'reverseQuantityThousandths','1000','returnDisposition','digital')),
+    'tenderInstruction',jsonb_build_object('cashReversalCents','0','cardReversalCents','500','creditReversalCents','0'),
+    'reimbursementInstruction',jsonb_build_object('cashCents','0','cardCents','0'),
+    'stockEffectAck','none','reasonCode','customer_return'),1,
+  '49400000-0000-4000-8000-000000000003','49420000-0000-4000-8000-000000000004'));
+select is((select result->>'code' from policy_card_cash_auth),'refund_authorized',
+  'policy-authorized Worker can refund a card-funded sale through a cash-only payout leg');
+select set_config('test.policy_card_cash_auth_id',(select result->'metadata'->'entity_refs'->0->>'id' from policy_card_cash_auth),true);
+reset role;
+select is((select card_reversal_cents::text from private.sale_refund_authorizations where id=current_setting('test.policy_card_cash_auth_id')::uuid),'500',
+  'authorization preserves the original card tender reversal as a distinct accounting fact');
+select is((select count(*)::integer from private.sale_refund_authorization_legs where authorization_id=current_setting('test.policy_card_cash_auth_id')::uuid
+  and method='cash' and tender_reversal_cents=500),1,'card-funded refund produces exactly one physical cash payout leg');
+select is((select count(*)::integer from private.sale_refund_authorization_legs where authorization_id=current_setting('test.policy_card_cash_auth_id')::uuid
+  and method='card'),0,'new refund authorizations never create a card payout leg');
+
 -- Force all deferred conservation and provenance constraints while the
 -- successful refund facts still exist; the enclosing fixture then rolls back.
 set constraints all immediate;

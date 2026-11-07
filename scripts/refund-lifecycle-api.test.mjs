@@ -22,17 +22,22 @@ const { ANON_KEY: anonKey, SERVICE_ROLE_KEY: serviceKey } = env;
 assert.ok(anonKey && serviceKey, 'local Supabase keys are required');
 
 async function request(path, { token = anonKey, key = anonKey, method = 'GET', body } = {}) {
-  const response = await fetch(`${apiUrl}${path}`, {
-    method,
-    headers: {
-      apikey: key,
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-      ...(method !== 'GET' ? { Prefer: 'return=representation' } : {}),
-    },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    signal: AbortSignal.timeout(30000),
-  });
+  let response;
+  try {
+    response = await fetch(`${apiUrl}${path}`, {
+      method,
+      headers: {
+        apikey: key,
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        ...(method !== 'GET' ? { Prefer: 'return=representation' } : {}),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      signal: AbortSignal.timeout(30000),
+    });
+  } catch (error) {
+    throw new Error(`Refund lifecycle API request failed for ${method} ${path}`, { cause: error });
+  }
   return { response, body: await response.json().catch(() => null) };
 }
 const admin = (path, method, body) =>
@@ -323,10 +328,88 @@ await mustRpc(owner.token, 'open_shop_session', { p_session_id: sessionId, p_sho
 await mustRpc(owner.token, 'record_opening_cash_float', {
   p_shop_id: shopId,
   p_float_id: uuid(),
-  p_amount_cents: '10000',
+  p_amount_cents: '1000000',
   p_shop_session_id: sessionId,
 });
 await mustRpc(owner.token, 'activate_shop_session', { p_session_id: sessionId });
+// This legacy lifecycle suite exercises older refund integrity probes, so its
+// explicit fixture policy admits those test reason codes. Dedicated policy
+// behavior is covered by rollback-only test 494 and the live Worker flows.
+const lifecycleTestReasons = [
+  'customer_return',
+  'partial_return',
+  'remaining_return',
+  'imm1_mixed_same_transaction_savepoint',
+  'imm1_mixed_full_rollback_variant',
+  'foreign_tenant_probe',
+  'correction_race',
+  'correction_lost_race',
+  'imm8_reimbursement_mutation',
+  'unpaid_credit_zero_leg',
+  'changed_zero_leg',
+  'same_transaction_immutable_plan',
+  'imm10_mutation',
+  'foreign_attempt_provenance',
+  'same_transaction_finalization_immutability',
+  'imm6_unique_mutation',
+  'imm7_unique_mutation',
+  'uncertain_cash_test',
+  'changed_reason',
+  'attempt_unresolved',
+  'operator_cancelled',
+  'cancelled_plan_immutability',
+  'imm4_cancelled_attempt',
+  'repayment_fifo_race',
+  'finalize_repayment_race',
+  'repaid_credit_return',
+  'invalid_card_source',
+  'card_reimbursement_one_cent_over_cap',
+  'cash_repaid_credit_return',
+  'm15_settlement_acceptance',
+  'debt_first_check',
+  'revoke_wins_race',
+  'operation_wins_race',
+  'revoked_before_start',
+  'authoriser_revoked',
+  'recover_after_start',
+  'expiry_recovery',
+  'expired_credit_reservation',
+  'm2_distinct_obligation',
+  'm2_distinct_obligation_control',
+  'expired_replacement',
+  'stock_ack_probe',
+  'unknown_count_overlap',
+  'closing_wins_race',
+  's3a_unexpired_authorized',
+  's3a_expired_authorized',
+];
+const configuredRefundPolicy = await mustRpc(owner.token, 'owner_set_refund_policy_v2', {
+  p_shop_id: shopId,
+  p_return_window_days: 30,
+  p_worker_per_refund_cents: '10000',
+  p_worker_daily_cents: '20000',
+  p_shop_daily_cents: '1000000000',
+  p_allowed_reasons: lifecycleTestReasons.slice(0, 32),
+  p_allowed_conditions: [
+    'returned_sellable',
+    'returned_damaged',
+    'returned_expired',
+    'not_returned',
+  ],
+  p_require_return: false,
+  p_allow_card_funded_cash: true,
+  p_owner_approval_reasons: [...lifecycleTestReasons.slice(32), 'outside_policy'],
+  p_blocked_reasons: ['fraud'],
+  p_repeat_refund_threshold: 2,
+  p_card_rules_confirmed: true,
+});
+assert.equal(configuredRefundPolicy.code, 'refund_policy_saved');
+const configuredCreditPolicy = await mustRpc(owner.token, 'set_credit_policy', {
+  p_shop_id: shopId,
+  p_request_id: uuid(),
+  p_default_limit_cents: '1000000',
+});
+assert.equal(configuredCreditPolicy.code, 'credit_policy_set');
 for (const [user, device] of [
   [owner, ownerDevice],
   [worker, workerDevice],
@@ -378,7 +461,7 @@ await mustRpc(owner.token, 'create_product', {
 const opened = await mustRpc(owner.token, 'inventory_opening_balance', {
   p_envelope: envelope(owner, ownerDevice, 'inventory.opening_balance', {
     openingId: uuid(),
-    lines: [{ lineId: uuid(), productId, quantityThousandths: '10000' }],
+    lines: [{ lineId: uuid(), productId, quantityThousandths: '5000000' }],
   }),
 });
 assert.equal(opened.code, 'opening_recorded', JSON.stringify(opened));
@@ -606,8 +689,15 @@ assert.equal(ownerRefundTasks.status, 'AVAILABLE');
 assert.ok(
   ownerRefundTasks.tasks.some(
     (task) =>
-      task.authorizationId === authorizationId && task.method === 'card' && task.action === 'start',
+      task.authorizationId === authorizationId && task.method === 'cash' && task.action === 'start',
   ),
+);
+assert.equal(
+  ownerRefundTasks.tasks.some(
+    (task) => task.authorizationId === authorizationId && task.method === 'card',
+  ),
+  false,
+  'cash-only refund policy never creates a card payout task',
 );
 const workerRefundTasks = await mustRpc(worker.token, 'refund_execution_tasks', {
   p_shop_id: shopId,
@@ -628,58 +718,46 @@ const deniedWorkerAuthorization = envelope(
 assert.equal(
   (await mustRpc(worker.token, 'sale_refund_authorize', { p_envelope: deniedWorkerAuthorization }))
     .code,
-  'not_authorized',
-  'Worker cannot authorize a refund',
+  'refund_authorization_open',
+  'the sale-level authorization guard prevents a second authorization before policy eligibility is considered',
 );
 
-const cardStartEnvelope = envelope(worker, workerDevice, 'sale.refund.attempt_start', {
-  authorizationId,
-  method: 'card',
-  expectedAmountCents: '500',
-});
 assert.equal(
   (
     await mustRpc(worker.token, 'sale_refund_attempt_start', {
       p_envelope: envelope(worker, workerDevice, 'sale.refund.attempt_start', {
         authorizationId,
         method: 'card',
-        expectedAmountCents: '501',
+        expectedAmountCents: '1200',
       }),
     })
   ).code,
   'refund_leg_mismatch',
-  'attempt amount must match the exact authorized card leg',
+  'cash-only authorization rejects card payout attempts',
 );
-const cashBeforeCard = await mustRpc(worker.token, 'sale_refund_attempt_start', {
-  p_envelope: envelope(worker, workerDevice, 'sale.refund.attempt_start', {
-    authorizationId,
-    method: 'cash',
-    expectedAmountCents: '700',
-  }),
-});
-assert.equal(
-  cashBeforeCard.code,
-  'refund_card_leg_first',
-  'mixed refund rejects cash execution until its card leg is confirmed',
-);
-const competingCardStartEnvelope = envelope(worker, workerDevice, 'sale.refund.attempt_start', {
+const cashStartEnvelope = envelope(worker, workerDevice, 'sale.refund.attempt_start', {
   authorizationId,
-  method: 'card',
-  expectedAmountCents: '500',
+  method: 'cash',
+  expectedAmountCents: '1200',
+});
+const competingCashStartEnvelope = envelope(worker, workerDevice, 'sale.refund.attempt_start', {
+  authorizationId,
+  method: 'cash',
+  expectedAmountCents: '1200',
 });
 const attemptGate = refundSessionGate(shopId, sessionId);
-let cardStartResults;
+let cashStartResults;
 try {
   const gatePid = await attemptGate.ready();
   const firstStart = mustRpc(worker.token, 'sale_refund_attempt_start', {
-    p_envelope: cardStartEnvelope,
+    p_envelope: cashStartEnvelope,
   });
   await waitFor(
     () => refundWaiterSnapshot('sale_refund_attempt_start').length >= 1,
     'the first refund attempt start to wait on the held active-session row',
   );
   const competingStart = mustRpc(worker.token, 'sale_refund_attempt_start', {
-    p_envelope: competingCardStartEnvelope,
+    p_envelope: competingCashStartEnvelope,
   });
   await waitFor(
     () => refundWaiterSnapshot('sale_refund_attempt_start').length >= 2,
@@ -696,27 +774,27 @@ try {
     'pg_blocking_pids identifies the held session gate in the attempt-start wait chain',
   );
   await attemptGate.release();
-  cardStartResults = await Promise.all([firstStart, competingStart]);
+  cashStartResults = await Promise.all([firstStart, competingStart]);
 } finally {
   attemptGate.close();
 }
-const cardStart = cardStartResults.find((result) => result.code === 'refund_attempt_started');
-const duplicateCardStart = cardStartResults.find(
+const cashStart = cashStartResults.find((result) => result.code === 'refund_attempt_started');
+const duplicateCashStart = cashStartResults.find(
   (result) => result.code === 'refund_attempt_active',
 );
-assert.ok(cardStart, JSON.stringify(cardStartResults));
-assert.ok(duplicateCardStart, JSON.stringify(cardStartResults));
+assert.ok(cashStart, JSON.stringify(cashStartResults));
+assert.ok(duplicateCashStart, JSON.stringify(cashStartResults));
 assert.equal(
-  cardStartResults.filter((result) => result.code === 'refund_attempt_started').length,
+  cashStartResults.filter((result) => result.code === 'refund_attempt_started').length,
   1,
-  'only one of two lock-contending starts can create the live card attempt',
+  'only one of two lock-contending starts can create the live cash attempt',
 );
 assert.equal(
-  cardStartResults.filter((result) => result.code === 'refund_attempt_active').length,
+  cashStartResults.filter((result) => result.code === 'refund_attempt_active').length,
   1,
   'the losing concurrent start observes the durable live attempt',
 );
-const cardAttemptId = cardStart.metadata.entity_refs.find(
+const cashAttemptId = cashStart.metadata.entity_refs.find(
   (ref) => ref.type === 'refund_attempt',
 )?.id;
 const foreignRefundFactsBeforeReport = sql(`select concat_ws(':',
@@ -724,7 +802,7 @@ const foreignRefundFactsBeforeReport = sql(`select concat_ws(':',
   (select count(*) from private.sale_refund_attempt_reports where shop_id=${q(shopId)}::uuid and authorization_id=${q(authorizationId)}::uuid))`);
 const foreignAttemptReport = await mustRpc(owner.token, 'sale_refund_attempt_report', {
   p_envelope: foreignOwnerEnvelope('sale.refund.attempt_report', {
-    attemptId: cardAttemptId,
+    attemptId: cashAttemptId,
     outcome: 'executed',
   }),
 });
@@ -751,43 +829,13 @@ assert.ok(
       item.attentionId === `refund:${authorizationId}` &&
       item.params.reasonCode === 'refund_attempt_unresolved',
   ),
-  'attention reports an unresolved external refund attempt',
+  'attention reports an unresolved physical cash refund attempt',
 );
-const cardReportEnvelope = envelope(worker, workerDevice, 'sale.refund.attempt_report', {
-  attemptId: cardAttemptId,
+const cashReportEnvelope = envelope(worker, workerDevice, 'sale.refund.attempt_report', {
+  attemptId: cashAttemptId,
   outcome: 'executed',
-  externalReference: `card-${nonce}`,
 });
-assert.equal(
-  (await mustRpc(worker.token, 'sale_refund_attempt_report', { p_envelope: cardReportEnvelope }))
-    .code,
-  'refund_attempt_reported',
-);
-assert.equal(
-  (
-    await mustRpc(worker.token, 'sale_refund_attempt_report', {
-      p_envelope: envelope(worker, workerDevice, 'sale.refund.attempt_report', {
-        attemptId: cardAttemptId,
-        outcome: 'executed',
-        externalReference: `duplicate-${nonce}`,
-      }),
-    })
-  ).code,
-  'refund_attempt_already_resolved',
-  'a resolved external attempt cannot be reported again',
-);
 
-const cashStart = await mustRpc(worker.token, 'sale_refund_attempt_start', {
-  p_envelope: envelope(worker, workerDevice, 'sale.refund.attempt_start', {
-    authorizationId,
-    method: 'cash',
-    expectedAmountCents: '700',
-  }),
-});
-assert.equal(cashStart.code, 'refund_attempt_started', JSON.stringify(cashStart));
-const cashAttemptId = cashStart.metadata.entity_refs.find(
-  (ref) => ref.type === 'refund_attempt',
-)?.id;
 const mismatchedCashReportEnvelope = envelope(worker, workerDevice, 'sale.refund.attempt_report', {
   attemptId: cashAttemptId,
   outcome: 'executed',
@@ -817,14 +865,22 @@ assert.equal(
   cashReportFactsBeforeMismatch,
   'session-mismatched report leaves attempts, reports, payouts, cash movements, and other canonical facts unchanged',
 );
-const cashReportEnvelope = envelope(worker, workerDevice, 'sale.refund.attempt_report', {
-  attemptId: cashAttemptId,
-  outcome: 'executed',
-});
 assert.equal(
   (await mustRpc(worker.token, 'sale_refund_attempt_report', { p_envelope: cashReportEnvelope }))
     .code,
   'refund_attempt_reported',
+);
+assert.equal(
+  (
+    await mustRpc(worker.token, 'sale_refund_attempt_report', {
+      p_envelope: envelope(worker, workerDevice, 'sale.refund.attempt_report', {
+        attemptId: cashAttemptId,
+        outcome: 'executed',
+      }),
+    })
+  ).code,
+  'refund_attempt_already_resolved',
+  'a resolved cash attempt cannot be reported again',
 );
 const foreignFinalize = await mustRpc(owner.token, 'sale_refund_finalize', {
   p_envelope: foreignOwnerEnvelope('sale.refund.finalize', { authorizationId }),
@@ -913,7 +969,7 @@ const facts = JSON.parse(
 assert.deepEqual(facts, {
   state: 'completed',
   completions: 1,
-  payouts: 2,
+  payouts: 1,
   cashMovements: 1,
   amendments: 1,
   restores: 1,
@@ -930,8 +986,8 @@ assert.equal(
 const ownerCashSummary = await mustRpc(owner.token, 'owner_cash_summary', { p_shop_id: shopId });
 assert.equal(
   ownerCashSummary.movementTotals.cashRefundsNetCents,
-  '700',
-  'cash summary counts the completed till payout',
+  '1200',
+  'cash summary counts the full cash-only payout for the mixed-tender original sale',
 );
 assert.equal(
   ownerCashSummary.openRefundLifecycleItems,
@@ -1020,8 +1076,8 @@ const payoutEvidenceEvents = activityRefundEvents.items.filter(
 );
 assert.equal(
   payoutEvidenceEvents.length,
-  2,
-  'each canonical payout is represented as distinct consequence evidence',
+  1,
+  'the single canonical cash payout is represented as consequence evidence',
 );
 assert.ok(payoutEvidenceEvents.every((item) => item.eventClass === 'BUSINESS_EVENT'));
 
@@ -1312,7 +1368,7 @@ assert.equal(
           {
             lineId: uuid(),
             productId: correctionReplacementProductId,
-            quantityThousandths: '5000',
+            quantityThousandths: '5000000',
           },
         ],
       }),
@@ -1475,6 +1531,15 @@ async function creditSale(
       p_identity_inspected: true,
     });
     assert.equal(registration.code, 'registered', JSON.stringify(registration));
+    const creditAccess = await mustRpc(registrationActor.token, 'set_customer_credit_access', {
+      p_shop_id: shopId,
+      p_customer_id: customerId,
+      p_request_id: uuid(),
+      p_credit_enabled: true,
+      p_limit_cents: '1000000',
+      p_expected_version: 1,
+    });
+    assert.equal(creditAccess.code, 'credit_access_recorded', JSON.stringify(creditAccess));
   }
   const saleId = uuid();
   const saleLineId = uuid();
@@ -2663,7 +2728,7 @@ begin
       new.event_session_id,new.actor_user_id,new.actor_role,'illegal_edge_probe',clock_timestamp(),pg_catalog.pg_current_xact_id()));
   perform set_config('avyl.cash_write',new.shop_id::text||':'||new.completion_operation_id::text,true);
   perform private.refund_matrix_expect_rejection('sch15','23514','',
-    pg_catalog.format('insert into public.cash_movements(id,shop_id,operation_id,shop_session_id,actor_user_id,movement_type,amount_cents,direction,sale_refund_payout_id,sale_refund_payout_method) select pg_catalog.gen_random_uuid(),p.shop_id,%L,%L,%L,''cash_refund'',p.amount_cents,''out'',p.id,''card'' from private.sale_refund_payouts p where p.shop_id=%L and p.authorization_id=%L and p.method=''card'' limit 1',
+    pg_catalog.format('insert into public.cash_movements(id,shop_id,operation_id,shop_session_id,actor_user_id,movement_type,amount_cents,direction,sale_refund_payout_id,sale_refund_payout_method) select pg_catalog.gen_random_uuid(),p.shop_id,%L,%L,%L,''cash_refund'',p.amount_cents,''out'',p.id,''card'' from private.sale_refund_payouts p where p.shop_id=%L and p.authorization_id=%L and p.method=''cash'' limit 1',
       new.completion_operation_id,new.event_session_id,new.actor_user_id,new.shop_id,${q(authorizationId)}));
   return null;
 end
@@ -4187,7 +4252,7 @@ const sameCustomerDifferentObligationSale = await creditSale(
   [{ paymentId: uuid(), method: 'credit', amountCents: '1200' }],
   cardRepaidSale.customerId,
 );
-const cardReimbursementAuth = await mustRpc(owner.token, 'sale_refund_authorize', {
+const cashOnlyCreditRefundAuth = await mustRpc(owner.token, 'sale_refund_authorize', {
   p_envelope: envelope(owner, ownerDevice, 'sale.refund.authorize', {
     saleId: cardRepaidSale.saleId,
     expectedRevision: 0,
@@ -4204,73 +4269,50 @@ const cardReimbursementAuth = await mustRpc(owner.token, 'sale_refund_authorize'
       cardReversalCents: '0',
       creditReversalCents: '1200',
     },
-    reimbursementInstruction: { cashCents: '600', cardCents: '600' },
+    reimbursementInstruction: { cashCents: '1200', cardCents: '0' },
     stockEffectAck: 'none',
     reasonCode: 'repaid_credit_return',
   }),
 });
 assert.equal(
-  cardReimbursementAuth.code,
+  cashOnlyCreditRefundAuth.code,
   'refund_authorized',
-  JSON.stringify(cardReimbursementAuth),
+  JSON.stringify(cashOnlyCreditRefundAuth),
 );
-const cardAuthorizationId = cardReimbursementAuth.metadata.entity_refs.find(
+const cashOnlyCreditAuthorizationId = cashOnlyCreditRefundAuth.metadata.entity_refs.find(
   (ref) => ref.type === 'refund_authorization',
 )?.id;
-const cardStartResult = await mustRpc(worker.token, 'sale_refund_attempt_start', {
+const cashOnlyCreditStart = await mustRpc(worker.token, 'sale_refund_attempt_start', {
   p_envelope: envelope(worker, workerDevice, 'sale.refund.attempt_start', {
-    authorizationId: cardAuthorizationId,
-    method: 'card',
-    expectedAmountCents: '600',
-  }),
-});
-assert.equal(cardStartResult.code, 'refund_attempt_started');
-const cardReimbursementAttemptId = cardStartResult.metadata.entity_refs.find(
-  (ref) => ref.type === 'refund_attempt',
-)?.id;
-assert.equal(
-  (
-    await mustRpc(worker.token, 'sale_refund_attempt_report', {
-      p_envelope: envelope(worker, workerDevice, 'sale.refund.attempt_report', {
-        attemptId: cardReimbursementAttemptId,
-        outcome: 'executed',
-        externalReference: `card-reimbursement-${nonce}`,
-      }),
-    })
-  ).code,
-  'refund_attempt_reported',
-);
-const splitReimbursementCashStart = await mustRpc(worker.token, 'sale_refund_attempt_start', {
-  p_envelope: envelope(worker, workerDevice, 'sale.refund.attempt_start', {
-    authorizationId: cardAuthorizationId,
+    authorizationId: cashOnlyCreditAuthorizationId,
     method: 'cash',
-    expectedAmountCents: '600',
+    expectedAmountCents: '1200',
   }),
 });
-assert.equal(splitReimbursementCashStart.code, 'refund_attempt_started');
-const splitReimbursementCashAttemptId = splitReimbursementCashStart.metadata.entity_refs.find(
+assert.equal(cashOnlyCreditStart.code, 'refund_attempt_started');
+const cashOnlyCreditAttemptId = cashOnlyCreditStart.metadata.entity_refs.find(
   (ref) => ref.type === 'refund_attempt',
 )?.id;
 assert.equal(
   (
     await mustRpc(worker.token, 'sale_refund_attempt_report', {
       p_envelope: envelope(worker, workerDevice, 'sale.refund.attempt_report', {
-        attemptId: splitReimbursementCashAttemptId,
+        attemptId: cashOnlyCreditAttemptId,
         outcome: 'executed',
       }),
     })
   ).code,
   'refund_attempt_reported',
 );
-const cardCompletionEnvelope = envelope(worker, workerDevice, 'sale.refund.finalize', {
-  authorizationId: cardAuthorizationId,
+const cashOnlyCreditCompletionEnvelope = envelope(worker, workerDevice, 'sale.refund.finalize', {
+  authorizationId: cashOnlyCreditAuthorizationId,
 });
 const sch7WrongObligationProbe = `create function private.refund_sch7_wrong_obligation_probe()
 returns trigger language plpgsql security definer set search_path=''
 as $sch7$
 declare wrong_obligation uuid; failed_state text; failed_constraint text; failed_message text;
 begin
-  if new.authorization_id<>${q(cardAuthorizationId)}::uuid or new.reimbursement_cents=0
+  if new.authorization_id<>${q(cashOnlyCreditAuthorizationId)}::uuid or new.reimbursement_cents=0
     or current_setting('test.refund.sch7',true)='PASS' then return null; end if;
   select o.id into wrong_obligation from public.credit_obligations o
     where o.shop_id=new.shop_id and o.customer_id=(select c.customer_id from private.sale_refund_authorization_credit c
@@ -4301,8 +4343,11 @@ for each row execute function private.refund_sch7_wrong_obligation_probe();`;
 sql(sch7WrongObligationProbe);
 try {
   assert.equal(
-    (await mustRpc(worker.token, 'sale_refund_finalize', { p_envelope: cardCompletionEnvelope }))
-      .code,
+    (
+      await mustRpc(worker.token, 'sale_refund_finalize', {
+        p_envelope: cashOnlyCreditCompletionEnvelope,
+      })
+    ).code,
     'refund_completed',
   );
 } finally {
@@ -4310,18 +4355,19 @@ try {
 drop function private.refund_sch7_wrong_obligation_probe();`);
 }
 securityMatrixResults.push('SCH-7:PASS');
-const cardReimbursementFacts = JSON.parse(
+const cashOnlyCreditRefundFacts = JSON.parse(
   sql(`select jsonb_build_object(
-  'reimbursements',(select count(*) from private.sale_refund_payout_reimbursements r where r.shop_id=${q(shopId)}::uuid and r.authorization_id=${q(cardAuthorizationId)}::uuid and r.reimbursement_cents=600),
-  'payouts',(select count(*) from private.sale_refund_payouts p where p.shop_id=${q(shopId)}::uuid and p.authorization_id=${q(cardAuthorizationId)}::uuid),
-  'cashMovements',(select count(*) from public.cash_movements where shop_id=${q(shopId)}::uuid and movement_type='cash_refund' and operation_id=${q(cardCompletionEnvelope.operationId)}::uuid),
-  'reductions',(select count(*) from private.credit_obligation_reductions where shop_id=${q(shopId)}::uuid and sale_amendment_id=(select amendment_id from private.sale_refund_completions where shop_id=${q(shopId)}::uuid and authorization_id=${q(cardAuthorizationId)}::uuid))
+  'reimbursements',(select count(*) from private.sale_refund_payout_reimbursements r where r.shop_id=${q(shopId)}::uuid and r.authorization_id=${q(cashOnlyCreditAuthorizationId)}::uuid and r.method='cash' and r.reimbursement_cents=1200),
+  'payouts',(select count(*) from private.sale_refund_payouts p where p.shop_id=${q(shopId)}::uuid and p.authorization_id=${q(cashOnlyCreditAuthorizationId)}::uuid and p.method='cash'),
+  'cardPayouts',(select count(*) from private.sale_refund_payouts p where p.shop_id=${q(shopId)}::uuid and p.authorization_id=${q(cashOnlyCreditAuthorizationId)}::uuid and p.method='card'),
+  'cashMovements',(select count(*) from public.cash_movements where shop_id=${q(shopId)}::uuid and movement_type='cash_refund' and operation_id=${q(cashOnlyCreditCompletionEnvelope.operationId)}::uuid),
+  'reductions',(select coalesce(sum(amount_cents),0)::integer from private.credit_obligation_reductions where shop_id=${q(shopId)}::uuid and sale_amendment_id=(select amendment_id from private.sale_refund_completions where shop_id=${q(shopId)}::uuid and authorization_id=${q(cashOnlyCreditAuthorizationId)}::uuid))
 )::text`),
 );
 assert.deepEqual(
-  cardReimbursementFacts,
-  { reimbursements: 2, payouts: 2, cashMovements: 1, reductions: 0 },
-  'card and cash reimbursements remain bound to the same credit obligation; cash has one till movement and card has none',
+  cashOnlyCreditRefundFacts,
+  { reimbursements: 1, payouts: 1, cardPayouts: 0, cashMovements: 1, reductions: 0 },
+  'fully repaid credit principal is reimbursed only in cash and creates one till movement without a card payout or duplicate debt reduction',
 );
 rejectRefundMutation(
   'IMM-3-reimbursement',
@@ -4329,7 +4375,7 @@ rejectRefundMutation(
   `insert into private.sale_refund_payout_reimbursements
   select shop_id,payout_id,authorization_id,sale_id,customer_id,obligation_id,method,reimbursement_cents,pg_catalog.pg_current_xact_id()
   from private.sale_refund_payout_reimbursements where shop_id=${q(shopId)}::uuid
-    and authorization_id=${q(cardAuthorizationId)}::uuid limit 1;`,
+    and authorization_id=${q(cashOnlyCreditAuthorizationId)}::uuid limit 1;`,
   '42501',
   'refund financial child requires an open canonical phase',
   immutabilityMatrixResults,
@@ -4365,7 +4411,7 @@ assert.equal(
   forbiddenCardReimbursement.code,
   'credit_reimbursement_invalid',
   JSON.stringify(forbiddenCardReimbursement),
-  'card reimbursement cannot exceed card repayments allocated to the refunded obligation',
+  'a card reimbursement unsupported by the credit repayment source is rejected without creating a payout',
 );
 
 const oneCentOverCardCapSale = await creditSale('one cent above card repayment cap', [
@@ -4398,7 +4444,7 @@ const oneCentOverCardCapEnvelope = envelope(owner, ownerDevice, 'sale.refund.aut
     cardReversalCents: '0',
     creditReversalCents: '1200',
   },
-  reimbursementInstruction: { cashCents: '599', cardCents: '201' },
+  reimbursementInstruction: { cashCents: '801', cardCents: '0' },
   stockEffectAck: 'none',
   reasonCode: 'card_reimbursement_one_cent_over_cap',
 });
@@ -4408,7 +4454,7 @@ const oneCentOverCardCap = await mustRpc(owner.token, 'sale_refund_authorize', {
 assert.equal(
   oneCentOverCardCap.code,
   'credit_reimbursement_invalid',
-  'card reimbursement exceeding the obligation-specific 200-cent card repayment allocation by exactly one cent is rejected',
+  'cash reimbursement exceeding the 800-cent amount actually repaid by one cent is rejected',
 );
 const oneCentOverCardCapAfter = sql(`select jsonb_build_object(
   'repayments',(select jsonb_agg(jsonb_build_object('method',method,'amount',amount_cents::text) order by id)
@@ -4577,9 +4623,9 @@ assert.equal(
   `R7-linked payout corruption is independently detected and rolled back: ${JSON.stringify(payoutMutationResult)}`,
 );
 
-// M-15 acceptance fixture: one credit refund uses two payout rows and one
-// independent obligation reduction. The period also contains an independently
-// completed cash/card tender refund; raw source sums verify each method.
+// M-15 acceptance fixture: one credit refund uses a single cash payout row and
+// one independent obligation reduction. Original tender and payout method
+// remain separate facts; no card payout is supported.
 const m15Sale = await creditSale('M15 mixed settlement', [
   { paymentId: uuid(), method: 'credit', amountCents: '1200' },
 ]);
@@ -4607,7 +4653,7 @@ const m15Authorization = await mustRpc(owner.token, 'sale_refund_authorize', {
       cardReversalCents: '0',
       creditReversalCents: '1200',
     },
-    reimbursementInstruction: { cashCents: '300', cardCents: '400' },
+    reimbursementInstruction: { cashCents: '700', cardCents: '0' },
     stockEffectAck: 'defer_to_count',
     reasonCode: 'm15_settlement_acceptance',
   }),
@@ -4626,10 +4672,7 @@ assert.deepEqual(
   m15BeforeAuthorization.metrics,
   'refund authorization without completion does not enter settlement reporting',
 );
-for (const [method, amountCents] of [
-  ['card', '400'],
-  ['cash', '300'],
-]) {
+for (const [method, amountCents] of [['cash', '700']]) {
   const attempt = await mustRpc(worker.token, 'sale_refund_attempt_start', {
     p_envelope: envelope(worker, workerDevice, 'sale.refund.attempt_start', {
       authorizationId: m15AuthorizationId,
@@ -4708,8 +4751,8 @@ assert.ok(
   'M-15 period membership follows the canonical refund completion event session',
 );
 assert.ok(
-  BigInt(m15Report.metrics.cardPayoutCents) > 0n,
-  'the period fixture retains an independent card payout alongside cash payout and credit reduction',
+  BigInt(m15Report.metrics.cardPayoutCents) === 0n,
+  'cash-only refund completion records no card payout',
 );
 assert.equal(
   m15Report.metrics.totalSettlementEvidenceCents,
@@ -4734,12 +4777,12 @@ assert.deepEqual(
     card: m15Amendment.refundSettlement.cardPayoutCents,
     credit: m15Amendment.refundSettlement.creditReductionCents,
   },
-  { principal: '1200', cash: '300', card: '400', credit: '500' },
+  { principal: '1200', cash: '700', card: '0', credit: '500' },
 );
 assert.equal(
   m15Amendment.refundSettlement.payoutRows.length,
-  2,
-  'per-amendment detail preserves both independently recorded payout rows without fanout',
+  1,
+  'per-amendment detail preserves the single cash payout row without fanout',
 );
 assert.equal(m15Amendment.refundSettlement.creditReductionRows.length, 1);
 assert.equal(m15Amendment.lines[0].returnDisposition, 'returned_sellable');
@@ -5009,8 +5052,8 @@ const operationWinsAttemptEnvelope = envelope(
   'sale.refund.attempt_start',
   {
     authorizationId: operationWinsAuthorizationId,
-    method: 'card',
-    expectedAmountCents: '600',
+    method: 'cash',
+    expectedAmountCents: '1200',
   },
 );
 const operationWinsGate = authenticatedRefundAttemptGate(
@@ -5072,29 +5115,7 @@ assert.equal(
     })
   ).code,
   'refund_attempt_reported',
-  'another active Worker reports the already-started card effect after revocation',
-);
-const operationWinsCashStart = await mustRpc(worker.token, 'sale_refund_attempt_start', {
-  p_envelope: envelope(worker, workerDevice, 'sale.refund.attempt_start', {
-    authorizationId: operationWinsAuthorizationId,
-    method: 'cash',
-    expectedAmountCents: '600',
-  }),
-});
-const operationWinsCashAttemptId = operationWinsCashStart.metadata.entity_refs.find(
-  (ref) => ref.type === 'refund_attempt',
-)?.id;
-assert.equal(operationWinsCashStart.code, 'refund_attempt_started');
-assert.equal(
-  (
-    await mustRpc(worker.token, 'sale_refund_attempt_report', {
-      p_envelope: envelope(worker, workerDevice, 'sale.refund.attempt_report', {
-        attemptId: operationWinsCashAttemptId,
-        outcome: 'executed',
-      }),
-    })
-  ).code,
-  'refund_attempt_reported',
+  'another active Worker reports the already-started cash refund after revocation',
 );
 assert.equal(
   (
@@ -5105,7 +5126,7 @@ assert.equal(
     })
   ).code,
   'refund_completed',
-  'the started external effect survives revocation and is recovered by another active Worker',
+  'the started cash refund survives revocation and is recovered by another active Worker',
 );
 
 const recoveryOwner = await newUser('refund-recovery-owner');
@@ -5322,17 +5343,14 @@ async function mixedImmutabilityRefund(reasonCode) {
         cardReversalCents: '0',
         creditReversalCents: '800',
       },
-      reimbursementInstruction: { cashCents: '200', cardCents: '200' },
+      reimbursementInstruction: { cashCents: '400', cardCents: '0' },
       stockEffectAck: 'defer_to_count',
       reasonCode,
     }),
   });
   assert.equal(authorized.code, 'refund_authorized', JSON.stringify(authorized));
   const id = authorized.metadata.entity_refs.find((ref) => ref.type === 'refund_authorization')?.id;
-  for (const [method, cents] of [
-    ['card', '200'],
-    ['cash', '600'],
-  ]) {
+  for (const [method, cents] of [['cash', '800']]) {
     const started = await mustRpc(imm1Worker.token, 'sale_refund_attempt_start', {
       p_envelope: envelope(imm1Worker, imm1WorkerDevice, 'sale.refund.attempt_start', {
         authorizationId: id,
@@ -5466,20 +5484,20 @@ assert.deepEqual(
   {
     authorizations: 1,
     lines: 1,
-    legs: 2,
+    legs: 1,
     creditBindings: 1,
-    attempts: 2,
-    reports: 2,
+    attempts: 1,
+    reports: 1,
     phases: 1,
     completions: 1,
-    payouts: 2,
-    reimbursements: 2,
+    payouts: 1,
+    reimbursements: 1,
     amendments: 1,
     reductions: 1,
     cashRefunds: 1,
     restores: 1,
   },
-  'IMM-1 mixed-leg savepoint attacks preserve one canonical reduction, two obligation-bound reimbursements, and both payouts',
+  'IMM-1 cash-only savepoint attacks preserve one canonical reduction, one obligation-bound reimbursement, and one payout',
 );
 immutabilityMatrixResults.push('IMM-1-MIXED-SAVEPOINT-MATRIX:PASS');
 
@@ -5614,13 +5632,19 @@ function cashRefundPayload(sale, reasonCode) {
   return {
     saleId: sale.saleId,
     expectedRevision: 0,
-    lines: [{
-      sourceType: 'sale_line',
-      sourceLineId: sale.saleLineId,
-      reverseQuantityThousandths: '1000',
-      returnDisposition: 'not_returned',
-    }],
-    tenderInstruction: { cashReversalCents: '1200', cardReversalCents: '0', creditReversalCents: '0' },
+    lines: [
+      {
+        sourceType: 'sale_line',
+        sourceLineId: sale.saleLineId,
+        reverseQuantityThousandths: '1000',
+        returnDisposition: 'not_returned',
+      },
+    ],
+    tenderInstruction: {
+      cashReversalCents: '1200',
+      cardReversalCents: '0',
+      creditReversalCents: '0',
+    },
     reimbursementInstruction: { cashCents: '0', cardCents: '0' },
     stockEffectAck: 'none',
     reasonCode,
@@ -5630,17 +5654,19 @@ function saleCorrectionPayload(sale) {
   return {
     saleId: sale.saleId,
     expectedRevision: 0,
-    lineCorrections: [{
-      sourceType: 'sale_line',
-      sourceLineId: sale.saleLineId,
-      reverseQuantityThousandths: '1000',
-      replacement: {
-        productId: correctionReplacementProductId,
-        quantityThousandths: '1000',
-        pricingMode: 'fixed',
-        priceId: correctionReplacementPriceId,
+    lineCorrections: [
+      {
+        sourceType: 'sale_line',
+        sourceLineId: sale.saleLineId,
+        reverseQuantityThousandths: '1000',
+        replacement: {
+          productId: correctionReplacementProductId,
+          quantityThousandths: '1000',
+          pricingMode: 'fixed',
+          priceId: correctionReplacementPriceId,
+        },
       },
-    }],
+    ],
     effectiveTenderCents: { cash: '1200', card: '0', credit: '0' },
     stockEffectAck: 'none',
   };
@@ -5670,7 +5696,6 @@ async function executeAttempt(actor, method, authorizationId, cents, outcome = '
         {
           attemptId,
           outcome,
-          externalReference: `review-${uuid()}`,
         },
       ),
     }),
@@ -6069,40 +6094,79 @@ assert.deepEqual(
 
 const unexpiredAuthorizedSale = await cashSale(closingRaceOwner, closingRaceDevice);
 const unexpiredAuthorized = await mustRpc(closingRaceOwner.token, 'sale_refund_authorize', {
-  p_envelope: envelope(closingRaceOwner, closingRaceDevice, 'sale.refund.authorize',
-    cashRefundPayload(unexpiredAuthorizedSale, 's3a_unexpired_authorized')),
+  p_envelope: envelope(
+    closingRaceOwner,
+    closingRaceDevice,
+    'sale.refund.authorize',
+    cashRefundPayload(unexpiredAuthorizedSale, 's3a_unexpired_authorized'),
+  ),
 });
+assert.equal(unexpiredAuthorized.code, 'refund_authorized', JSON.stringify(unexpiredAuthorized));
 const unexpiredAuthorizedId = unexpiredAuthorized.metadata.entity_refs.find(
   (ref) => ref.type === 'refund_authorization',
 )?.id;
-assert.equal(unexpiredAuthorized.code, 'refund_authorized');
-assert.equal(sql(`select current_state from private.sale_refund_authorizations where shop_id=${q(shopId)}::uuid and id=${q(unexpiredAuthorizedId)}::uuid`),
-  'authorized', 'unexpired authorization fixture is live and still authorized');
+assert.equal(
+  sql(
+    `select current_state from private.sale_refund_authorizations where shop_id=${q(shopId)}::uuid and id=${q(unexpiredAuthorizedId)}::uuid`,
+  ),
+  'authorized',
+  'unexpired authorization fixture is live and still authorized',
+);
 const unexpiredAuthorizedCorrection = await mustRpc(closingRaceOwner.token, 'correct_sale', {
-  p_envelope: envelope(closingRaceOwner, closingRaceDevice, 'sale.correct', saleCorrectionPayload(unexpiredAuthorizedSale)),
+  p_envelope: envelope(
+    closingRaceOwner,
+    closingRaceDevice,
+    'sale.correct',
+    saleCorrectionPayload(unexpiredAuthorizedSale),
+  ),
 });
-assert.equal(unexpiredAuthorizedCorrection.code, 'sale_refund_pending',
-  'live unexpired authorized refund prevents sale correction');
-assert.equal(sql(`select count(*) from public.sale_amendments where shop_id=${q(shopId)}::uuid and sale_id=${q(unexpiredAuthorizedSale.saleId)}::uuid`),
-  '0', 'pending-refund rejection creates no sale amendment');
+assert.equal(
+  unexpiredAuthorizedCorrection.code,
+  'sale_refund_pending',
+  'live unexpired authorized refund prevents sale correction',
+);
+assert.equal(
+  sql(
+    `select count(*) from public.sale_amendments where shop_id=${q(shopId)}::uuid and sale_id=${q(unexpiredAuthorizedSale.saleId)}::uuid`,
+  ),
+  '0',
+  'pending-refund rejection creates no sale amendment',
+);
 
 const expiredAuthorizedSale = await cashSale(closingRaceOwner, closingRaceDevice);
 const expiredAuthorized = await mustRpc(closingRaceOwner.token, 'sale_refund_authorize', {
-  p_envelope: envelope(closingRaceOwner, closingRaceDevice, 'sale.refund.authorize',
-    cashRefundPayload(expiredAuthorizedSale, 's3a_expired_authorized')),
+  p_envelope: envelope(
+    closingRaceOwner,
+    closingRaceDevice,
+    'sale.refund.authorize',
+    cashRefundPayload(expiredAuthorizedSale, 's3a_expired_authorized'),
+  ),
 });
+assert.equal(expiredAuthorized.code, 'refund_authorized', JSON.stringify(expiredAuthorized));
 const expiredAuthorizedId = expiredAuthorized.metadata.entity_refs.find(
   (ref) => ref.type === 'refund_authorization',
 )?.id;
-assert.equal(expiredAuthorized.code, 'refund_authorized');
 forceRefundExpiry(expiredAuthorizedId);
-assert.equal(sql(`select current_state from private.sale_refund_authorizations where shop_id=${q(shopId)}::uuid and id=${q(expiredAuthorizedId)}::uuid`),
-  'authorized', 'expiry changes the deadline without changing the canonical authorization state');
+assert.equal(
+  sql(
+    `select current_state from private.sale_refund_authorizations where shop_id=${q(shopId)}::uuid and id=${q(expiredAuthorizedId)}::uuid`,
+  ),
+  'authorized',
+  'expiry changes the deadline without changing the canonical authorization state',
+);
 const expiredAuthorizedCorrection = await mustRpc(closingRaceOwner.token, 'correct_sale', {
-  p_envelope: envelope(closingRaceOwner, closingRaceDevice, 'sale.correct', saleCorrectionPayload(expiredAuthorizedSale)),
+  p_envelope: envelope(
+    closingRaceOwner,
+    closingRaceDevice,
+    'sale.correct',
+    saleCorrectionPayload(expiredAuthorizedSale),
+  ),
 });
-assert.equal(expiredAuthorizedCorrection.code, 'sale_corrected',
-  'expired untouched authorized refund no longer blocks a valid sale correction');
+assert.equal(
+  expiredAuthorizedCorrection.code,
+  'sale_corrected',
+  'expired untouched authorized refund no longer blocks a valid sale correction',
+);
 
 const expiryMixedSale = await mixedCardCashSale();
 const expiryMixedAuth = await mustRpc(closingRaceOwner.token, 'sale_refund_authorize', {
@@ -6117,10 +6181,15 @@ assert.equal(expiryMixedAuth.code, 'refund_authorized');
 const expiryMixedAuthId = expiryMixedAuth.metadata.entity_refs.find(
   (ref) => ref.type === 'refund_authorization',
 )?.id;
-const expiryCard = await executeAttempt(worker, 'card', expiryMixedAuthId, '600');
-assert.equal(expiryCard.report.code, 'refund_attempt_reported');
-assert.equal(sql(`select current_state from private.sale_refund_authorizations where shop_id=${q(shopId)}::uuid and id=${q(expiryMixedAuthId)}::uuid`),
-  'executed', 'expired executed case retains its canonical executed state before correction');
+const expiryCash = await executeAttempt(worker, 'cash', expiryMixedAuthId, '1200');
+assert.equal(expiryCash.report.code, 'refund_attempt_reported');
+assert.equal(
+  sql(
+    `select current_state from private.sale_refund_authorizations where shop_id=${q(shopId)}::uuid and id=${q(expiryMixedAuthId)}::uuid`,
+  ),
+  'executed',
+  'expired executed case retains its canonical executed state before correction',
+);
 forceRefundExpiry(expiryMixedAuthId);
 const expiryCorrection = await mustRpc(closingRaceOwner.token, 'correct_sale', {
   p_envelope: envelope(
@@ -6153,7 +6222,7 @@ const expiryCorrection = await mustRpc(closingRaceOwner.token, 'correct_sale', {
 assert.equal(
   expiryCorrection.code,
   'sale_refund_pending',
-  'executed card leg retains sale protection after expiration',
+  'executed cash refund retains sale protection after expiration',
 );
 const executedReplacement = await mustRpc(closingRaceOwner.token, 'sale_refund_authorize', {
   p_envelope: envelope(
@@ -6166,7 +6235,7 @@ const executedReplacement = await mustRpc(closingRaceOwner.token, 'sale_refund_a
 assert.equal(
   executedReplacement.code,
   'refund_authorization_open',
-  'an executed external leg is never lazily cancelled after expiry',
+  'an executed cash refund is never lazily cancelled after expiry',
 );
 const directAmendmentsBefore = sql(
   `select count(*) from public.sale_amendments where shop_id=${q(shopId)}::uuid and sale_id=${q(expiryMixedSale.saleId)}::uuid`,
@@ -6187,7 +6256,7 @@ assert.equal(
   'direct correction-amendment insert after expiry leaves amendment facts unchanged',
 );
 const expiryFinancialBefore = refundAuthorizationFactSnapshot(shopId, expiryMixedAuthId);
-const expiryCashStart = await mustRpc(worker.token, 'sale_refund_attempt_start', {
+const expiryCashDuplicate = await mustRpc(worker.token, 'sale_refund_attempt_start', {
   p_envelope: envelope(worker, workerDevice, 'sale.refund.attempt_start', {
     authorizationId: expiryMixedAuthId,
     method: 'cash',
@@ -6195,37 +6264,9 @@ const expiryCashStart = await mustRpc(worker.token, 'sale_refund_attempt_start',
   }),
 });
 assert.equal(
-  expiryCashStart.code,
-  'refund_attempt_started',
-  'remaining cash leg remains startable after nominal expiry',
-);
-const expiryCashAttemptId = expiryCashStart.metadata.entity_refs.find(
-  (ref) => ref.type === 'refund_attempt',
-)?.id;
-assert.equal(
-  (
-    await mustRpc(worker.token, 'sale_refund_attempt_start', {
-      p_envelope: envelope(worker, workerDevice, 'sale.refund.attempt_start', {
-        authorizationId: expiryMixedAuthId,
-        method: 'cash',
-        expectedAmountCents: '600',
-      }),
-    })
-  ).code,
-  'refund_attempt_active',
-  'an executed cash attempt cannot be duplicated',
-);
-assert.equal(
-  (
-    await mustRpc(worker.token, 'sale_refund_attempt_report', {
-      p_envelope: envelope(worker, workerDevice, 'sale.refund.attempt_report', {
-        attemptId: expiryCashAttemptId,
-        outcome: 'executed',
-        externalReference: 'expiry-cash',
-      }),
-    })
-  ).code,
-  'refund_attempt_reported',
+  expiryCashDuplicate.code,
+  'refund_state_invalid',
+  'one executed cash payout cannot be split into a second leg after expiry',
 );
 const expiryFinalize = await mustRpc(worker.token, 'sale_refund_finalize', {
   p_envelope: envelope(worker, workerDevice, 'sale.refund.finalize', {
@@ -6249,8 +6290,8 @@ assert.equal(
   sql(
     `select count(*) from private.sale_refund_payouts where shop_id=${q(shopId)}::uuid and authorization_id=${q(expiryMixedAuthId)}::uuid`,
   ),
-  '2',
-  'exactly one payout is recorded per executed mixed leg',
+  '1',
+  'one cash payout is recorded for the full refund while original tender allocation remains separate',
 );
 const expiryTenderSnapshot = () =>
   sql(`select coalesce(jsonb_agg(jsonb_build_object('type',tender_type,'cents',amount_cents::text,'direction',direction)
@@ -6308,14 +6349,19 @@ const expiryUnresolvedId = expiryUnresolvedAuth.metadata.entity_refs.find(
 const expiryUnresolvedStart = await mustRpc(worker.token, 'sale_refund_attempt_start', {
   p_envelope: envelope(worker, workerDevice, 'sale.refund.attempt_start', {
     authorizationId: expiryUnresolvedId,
-    method: 'card',
-    expectedAmountCents: '600',
+    method: 'cash',
+    expectedAmountCents: '1200',
   }),
 });
 assert.equal(expiryUnresolvedStart.code, 'refund_attempt_started');
 forceRefundExpiry(expiryUnresolvedId);
-assert.equal(sql(`select current_state from private.sale_refund_authorizations where shop_id=${q(shopId)}::uuid and id=${q(expiryUnresolvedId)}::uuid`),
-  'executing', 'expired unresolved case retains its canonical executing state before correction');
+assert.equal(
+  sql(
+    `select current_state from private.sale_refund_authorizations where shop_id=${q(shopId)}::uuid and id=${q(expiryUnresolvedId)}::uuid`,
+  ),
+  'executing',
+  'expired unresolved case retains its canonical executing state before correction',
+);
 const unresolvedCorrection = await mustRpc(closingRaceOwner.token, 'correct_sale', {
   p_envelope: envelope(
     closingRaceOwner,
@@ -6347,7 +6393,7 @@ const unresolvedCorrection = await mustRpc(closingRaceOwner.token, 'correct_sale
 assert.equal(
   unresolvedCorrection.code,
   'sale_refund_pending',
-  'unresolved card effect keeps the sale protected after expiry',
+  'unresolved cash effect keeps the sale protected after expiry',
 );
 const unresolvedReplacement = await mustRpc(closingRaceOwner.token, 'sale_refund_authorize', {
   p_envelope: envelope(
@@ -6360,7 +6406,7 @@ const unresolvedReplacement = await mustRpc(closingRaceOwner.token, 'sale_refund
 assert.equal(
   unresolvedReplacement.code,
   'refund_authorization_open',
-  'an unresolved external leg cannot be replaced after expiry',
+  'an unresolved cash refund cannot be replaced after expiry',
 );
 assert.equal(
   sql(
@@ -6368,6 +6414,31 @@ assert.equal(
   ),
   'executing',
   'an unresolved refund is not silently cancelled by expiry',
+);
+const expiryUnresolvedAttemptId = expiryUnresolvedStart.metadata.entity_refs.find(
+  (ref) => ref.type === 'refund_attempt',
+)?.id;
+const expiryUnresolvedReport = await mustRpc(worker.token, 'sale_refund_attempt_report', {
+  p_envelope: envelope(worker, workerDevice, 'sale.refund.attempt_report', {
+    attemptId: expiryUnresolvedAttemptId,
+    outcome: 'not_executed',
+  }),
+});
+assert.equal(
+  expiryUnresolvedReport.code,
+  'refund_attempt_reported',
+  'an expired unresolved attempt can be truthfully reported after checking the physical outcome',
+);
+const expiryUnresolvedCancel = await mustRpc(closingRaceOwner.token, 'sale_refund_cancel', {
+  p_envelope: envelope(closingRaceOwner, closingRaceDevice, 'sale.refund.cancel', {
+    authorizationId: expiryUnresolvedId,
+    reasonCode: 'operator_cancelled',
+  }),
+});
+assert.equal(
+  expiryUnresolvedCancel.code,
+  'refund_cancelled',
+  'the Owner cancels only after the Worker confirms no cash was handed over',
 );
 
 const expiredUntouchedSale = await cashSale(closingRaceOwner, closingRaceDevice);

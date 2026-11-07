@@ -1,6 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { formatCents } from '@avyl/domain';
+import {
+  ownerSaleRefundPreviewV1Schema,
+  type OwnerSaleRefundPreviewV1,
+} from '@avyl/sync-contracts';
 import { useAccess } from '../../auth/useAccess';
 import { getSupabaseClient } from '../../data/remote/client';
 import { ownerDashboardReads } from '../../data/remote/owner-dashboard';
@@ -10,6 +14,8 @@ import {
   prepareWorkerRefundAction,
   readWorkerRefundAction,
   submitWorkerRefundAction,
+  prepareWorkerRefundAuthorization,
+  submitWorkerRefundAuthorization,
   type WorkerRefundActionDraft,
   type WorkerRefundActionResult,
 } from '../../features/refunds/worker-refund-client';
@@ -24,7 +30,7 @@ function money(cents: string): string {
 }
 
 function methodLabel(method: RefundExecutionTask['method']): string {
-  return method === 'cash' ? 'Cash' : 'Card terminal';
+  return method === 'cash' ? 'Cash' : 'Legacy card payout';
 }
 
 function taskOutcome(task: RefundExecutionTask): string {
@@ -35,20 +41,86 @@ function taskOutcome(task: RefundExecutionTask): string {
 
 function resultMessage(result: WorkerRefundActionResult | null): string | null {
   if (!result) return null;
-  if (result.kind === 'accepted' && result.recovered) return 'Saved action recovered. Do not pay again; check the canonical task and report what already happened.';
-  if (result.kind === 'accepted') return 'Refund update recorded. Refreshing the canonical refund state.';
-  if (result.kind === 'rejected') return `The refund action was rejected (${result.code}). Refresh the task before trying again.`;
-  if (result.kind === 'uncertain') return 'The server response is uncertain. Do not hand money over again. Check the same saved action.';
+  if (result.kind === 'accepted' && result.recovered)
+    return 'Saved action recovered. Do not pay again; check the canonical task and report what already happened.';
+  if (result.kind === 'accepted')
+    return 'Refund update recorded. Refreshing the canonical refund state.';
+  if (result.kind === 'rejected')
+    return `The refund action was rejected (${result.code}). Refresh the task before trying again.`;
+  if (result.kind === 'uncertain')
+    return 'The server response is uncertain. Do not hand money over again. Check the same saved action.';
   return result.message;
+}
+
+type WorkerRefundPlan = {
+  saleId: string;
+  expectedRevision: number;
+  lines: Array<{
+    sourceType: 'sale_line' | 'replacement_line';
+    sourceLineId: string;
+    reverseQuantityThousandths: string;
+    returnDisposition:
+      | 'returned_sellable'
+      | 'returned_damaged'
+      | 'returned_expired'
+      | 'not_returned'
+      | 'digital';
+  }>;
+  tenderInstruction: {
+    cashReversalCents: string;
+    cardReversalCents: string;
+    creditReversalCents: string;
+  };
+  reimbursementInstruction: { cashCents: string; cardCents: string };
+  stockEffectAck: 'none' | 'defer_to_count';
+  reasonCode: string;
+};
+
+function workerCents(value: string): string {
+  const trimmed = value.trim();
+  if (!/^(0|[1-9][0-9]*)(?:\.[0-9]{1,2})?$/u.test(trimmed))
+    throw new Error('Enter a non-negative cash amount with at most two decimals.');
+  const [whole, fraction = ''] = trimmed.split('.');
+  return (BigInt(whole!) * 100n + BigInt(fraction.padEnd(2, '0'))).toString();
+}
+
+function refundCodeMessage(code: string): string {
+  const messages: Record<string, string> = {
+    refund_authorized:
+      'Refund authorized under the current policy. Start the cash handover only from the authorized task below.',
+    refund_approval_pending:
+      'This request is waiting for Owner review. No refund is authorized and no cash should be handed over. If the Owner approves it, submit this same request again for final server checks.',
+    card_cash_refund_not_permitted:
+      'This sale cannot be reimbursed in cash under the current shop policy. Ask the Owner to review external card rules.',
+    worker_refund_limit_exceeded: 'This request exceeds your delegated refund authority.',
+    shop_refund_limit_exceeded: 'The shop refund limit for today has been reached.',
+    cash_basis_unavailable:
+      'The system cannot establish an available cash basis. Ask the Owner to follow the shop cash-control procedure.',
+    expected_till_cash_insufficient:
+      'The recorded expected till balance is below this payout. Do not assume cash is available.',
+    refund_authorization_open:
+      'This sale already has an unresolved refund. Refresh tasks before doing anything else.',
+    refund_approval_no_longer_valid:
+      'The approval is no longer usable. Refresh the sale and ask the Owner to review it again.',
+    session_not_active: 'Refunds require an active shop session.',
+  };
+  return (
+    messages[code] ??
+    `The refund was not authorized (${code}). Refresh the sale and review the current policy.`
+  );
 }
 
 export default function WorkerRefundPage() {
   const { account, startupState, capabilities } = useAccess();
   const sessionState = useShopSession({ includeClosed: true });
   const session = sessionState.session;
+  const [searchParams] = useSearchParams();
   const onlineActive = Boolean(
-    account?.role === 'worker' && startupState === 'ONLINE_READY' &&
-    capabilities.canCreateOfflineOperation && session?.state === 'active' && !sessionState.stale,
+    account?.role === 'worker' &&
+    startupState === 'ONLINE_READY' &&
+    capabilities.canCreateOfflineOperation &&
+    session?.state === 'active' &&
+    !sessionState.stale,
   );
   const [tasks, setTasks] = useState<readonly RefundExecutionTask[]>([]);
   const [loading, setLoading] = useState(true);
@@ -57,7 +129,210 @@ export default function WorkerRefundPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [confirmedStartKey, setConfirmedStartKey] = useState<string | null>(null);
-  const [savedDrafts, setSavedDrafts] = useState<Record<string, WorkerRefundActionDraft | null>>({});
+  const [savedDrafts, setSavedDrafts] = useState<Record<string, WorkerRefundActionDraft | null>>(
+    {},
+  );
+  const [saleInput, setSaleInput] = useState(searchParams.get('saleId') ?? '');
+  const [saleId, setSaleId] = useState(searchParams.get('saleId') ?? '');
+  const [salePreview, setSalePreview] = useState<OwnerSaleRefundPreviewV1 | null>(null);
+  const [refundQuantities, setRefundQuantities] = useState<Record<string, string>>({});
+  const [refundDispositions, setRefundDispositions] = useState<
+    Record<string, WorkerRefundPlan['lines'][number]['returnDisposition']>
+  >({});
+  const [reasonCode, setReasonCode] = useState('customer_return');
+  const [cashReversal, setCashReversal] = useState('0.00');
+  const [cardReversal, setCardReversal] = useState('0.00');
+  const [creditReversal, setCreditReversal] = useState('0.00');
+  const [cashReimbursement, setCashReimbursement] = useState('0.00');
+  const [planPreview, setPlanPreview] = useState<OwnerSaleRefundPreviewV1 | null>(null);
+  const [candidate, setCandidate] = useState<{
+    payload: WorkerRefundPlan;
+    signature: string;
+  } | null>(null);
+  const [policyGuidance, setPolicyGuidance] = useState<string | null>(null);
+  const [authorizationBusy, setAuthorizationBusy] = useState(false);
+
+  const currentPlan = useMemo((): WorkerRefundPlan | null => {
+    if (!salePreview || !saleId || !Number.isSafeInteger(Number(salePreview.revision))) return null;
+    try {
+      const lines = salePreview.lines.flatMap((line) => {
+        const value = refundQuantities[line.sourceLineId] ?? '';
+        if (!value || Number(value) <= 0) return [];
+        const match = /^(0|[1-9][0-9]*)(?:\.([0-9]{1,3}))?$/u.exec(value.trim());
+        if (!match) throw new Error('Enter item quantities to three decimal places.');
+        const quantity = (
+          BigInt(match[1]!) * 1000n +
+          BigInt((match[2] ?? '').padEnd(3, '0') || '0')
+        ).toString();
+        return [
+          {
+            sourceType: line.sourceType,
+            sourceLineId: line.sourceLineId,
+            reverseQuantityThousandths: quantity,
+            returnDisposition:
+              refundDispositions[line.sourceLineId] ??
+              (line.productKind === 'physical' ? 'not_returned' : 'digital'),
+          },
+        ];
+      });
+      if (!lines.length) return null;
+      return {
+        saleId,
+        expectedRevision: Number(salePreview.revision),
+        lines,
+        tenderInstruction: {
+          cashReversalCents: workerCents(cashReversal),
+          cardReversalCents: workerCents(cardReversal),
+          creditReversalCents: workerCents(creditReversal),
+        },
+        reimbursementInstruction: { cashCents: workerCents(cashReimbursement), cardCents: '0' },
+        stockEffectAck: 'defer_to_count',
+        reasonCode: reasonCode.trim(),
+      };
+    } catch {
+      return null;
+    }
+  }, [
+    salePreview,
+    saleId,
+    refundQuantities,
+    refundDispositions,
+    cashReversal,
+    cardReversal,
+    creditReversal,
+    cashReimbursement,
+    reasonCode,
+  ]);
+
+  async function loadRefundSale(id = saleInput.trim()) {
+    if (!account || account.role !== 'worker') return;
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(id)) {
+      setError('Enter the sale reference from the customer receipt.');
+      return;
+    }
+    const clientState = getSupabaseClient();
+    if (clientState.kind !== 'ready') {
+      setError('Refund sale lookup requires an internet connection.');
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    setMessage(null);
+    setPlanPreview(null);
+    setCandidate(null);
+    try {
+      const data = await ownerDashboardReads.workerSaleRefundPreviewV1(
+        clientState.client,
+        account.shopId,
+        id,
+      );
+      const parsed = ownerSaleRefundPreviewV1Schema.parse(data);
+      setSaleId(id);
+      setSalePreview(parsed);
+      setSaleInput(id);
+      setRefundQuantities({});
+      setRefundDispositions(
+        Object.fromEntries(
+          parsed.lines.map((line) => [
+            line.sourceLineId,
+            line.productKind === 'physical' ? 'not_returned' : 'digital',
+          ]),
+        ) as typeof refundDispositions,
+      );
+      setCashReversal('0.00');
+      setCardReversal('0.00');
+      setCreditReversal('0.00');
+      setCashReimbursement('0.00');
+    } catch {
+      setSalePreview(null);
+      setError(
+        'The sale could not be checked. Confirm the receipt reference and connection, then retry.',
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function previewWorkerPlan() {
+    if (!account || account.role !== 'worker' || !currentPlan) {
+      setError(
+        'Select an item quantity and enter its original tender allocation before previewing.',
+      );
+      return;
+    }
+    const clientState = getSupabaseClient();
+    if (clientState.kind !== 'ready') {
+      setError('Refund preview requires an internet connection.');
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const result = await ownerDashboardReads.workerSaleRefundPreviewV1(
+        clientState.client,
+        account.shopId,
+        saleId,
+        currentPlan,
+      );
+      const parsed = ownerSaleRefundPreviewV1Schema.parse(result);
+      setPlanPreview(parsed);
+      setCandidate({ payload: currentPlan, signature: JSON.stringify(currentPlan) });
+      if (parsed.planPreview?.denialReasonCode)
+        setMessage(refundCodeMessage(parsed.planPreview.denialReasonCode));
+    } catch {
+      setPlanPreview(null);
+      setCandidate(null);
+      setError('The server could not validate this refund plan. Refresh the sale before retrying.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function authorizeWorkerPlan() {
+    if (
+      !account ||
+      account.role !== 'worker' ||
+      !session ||
+      !onlineActive ||
+      !candidate ||
+      !planPreview?.planPreview?.eligible ||
+      !currentPlan ||
+      JSON.stringify(currentPlan) !== candidate.signature ||
+      authorizationBusy
+    )
+      return;
+    setAuthorizationBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const draft = await prepareWorkerRefundAuthorization({
+        account,
+        startupState,
+        capabilities,
+        session: { id: session.id, state: session.state, stale: sessionState.stale },
+        saleId,
+        payload: candidate.payload,
+      });
+      const result = await submitWorkerRefundAuthorization({ account, startupState, draft });
+      if (result.kind === 'accepted') setMessage(refundCodeMessage(result.code));
+      else if (result.kind === 'rejected') setError(refundCodeMessage(result.code));
+      else if (result.kind === 'uncertain')
+        setError(
+          'The result is uncertain. Do not pay the customer. Retry the same saved request after reconnecting.',
+        );
+      else setError(result.message);
+      if (result.kind === 'accepted' || result.kind === 'rejected') await refresh();
+    } catch (cause) {
+      setError(
+        cause instanceof Error && cause.message === 'refund_recovery_exists'
+          ? 'A saved refund request has an unresolved result. Reconnect and submit that same request before creating another.'
+          : 'The refund request could not be prepared safely. No payment should be made.',
+      );
+    } finally {
+      setAuthorizationBusy(false);
+    }
+  }
 
   const refresh = useCallback(async () => {
     if (!account || account.role !== 'worker') return;
@@ -73,10 +348,17 @@ export default function WorkerRefundPage() {
     try {
       const result = await ownerDashboardReads.refundTasks(clientState.client, account.shopId);
       setTasks(result.tasks);
-      const draftEntries = await Promise.all(result.tasks.map(async (task) => {
-        const draft = await readWorkerRefundAction(account, task.authorizationId, task.method);
-        return [`${task.authorizationId}:${task.method}`, draft] as const;
-      }));
+      const draftEntries = await Promise.all(
+        result.tasks.map(async (task) => {
+          const draft = await readWorkerRefundAction(
+            account,
+            task.authorizationId,
+            task.method,
+            task.action === 'finalize' ? 'sale.refund.finalize' : undefined,
+          );
+          return [`${task.authorizationId}:${task.method}`, draft] as const;
+        }),
+      );
       setSavedDrafts(Object.fromEntries(draftEntries));
     } catch {
       setError('Refund tasks could not be checked. Do not make a payment based on an old screen.');
@@ -87,12 +369,85 @@ export default function WorkerRefundPage() {
   }, [account]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => { void refresh(); }, 0);
+    const timer = window.setTimeout(() => {
+      void refresh();
+    }, 0);
     return () => window.clearTimeout(timer);
   }, [refresh]);
 
-  async function act(task: RefundExecutionTask, outcome?: 'executed' | 'not_executed' | 'uncertain') {
-    if (!account || account.role !== 'worker' || !session || !onlineActive || busyKey) return;
+  useEffect(() => {
+    if (!account || account.role !== 'worker') return;
+    const clientState = getSupabaseClient();
+    if (clientState.kind !== 'ready') return;
+    let cancelled = false;
+    void clientState.client.rpc('worker_refund_policy_v1', { p_shop_id: account.shopId }).then(
+      ({ data, error }) => {
+        if (cancelled) return;
+        if (error || !data) {
+          setPolicyGuidance(
+            'Refund policy guidance is unavailable. Ask the Owner before promising a refund.',
+          );
+          return;
+        }
+        const value = data as {
+          available?: boolean;
+          delegated?: boolean;
+          returnWindowDays?: number;
+          allowedReasons?: string[];
+          perRefundCents?: string;
+          dailyCents?: string;
+          allowCardFundedCash?: boolean;
+          code?: string;
+        };
+        if (value.code === 'policy_not_configured' || value.available === false) {
+          setPolicyGuidance('The Owner has not configured the refund policy.');
+          return;
+        }
+        if (!value.delegated) {
+          setPolicyGuidance(
+            'The Owner has configured policy but has not delegated refund authority to your account.',
+          );
+          return;
+        }
+        const reasons = value.allowedReasons?.join(', ') || 'as instructed by the Owner';
+        setPolicyGuidance(
+          `Owner policy · per refund up to ${money(value.perRefundCents ?? '0')}; daily limit ${money(value.dailyCents ?? '0')}; return review window ${value.returnWindowDays} days; permitted reasons: ${reasons}; cash for card-funded sales ${value.allowCardFundedCash ? 'requires shop policy conditions' : 'not permitted'}. Final authorization checks current limits and sale evidence.`,
+        );
+      },
+      () => {
+        if (!cancelled)
+          setPolicyGuidance(
+            'Refund policy guidance could not be loaded. Ask the Owner before promising a refund.',
+          );
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [account]);
+
+  useEffect(() => {
+    const id = searchParams.get('saleId');
+    if (id && account?.role === 'worker') {
+      queueMicrotask(() => void loadRefundSale(id));
+    }
+    // URL changes intentionally trigger a fresh server preview.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams, account]);
+
+  async function act(
+    task: RefundExecutionTask,
+    outcome?: 'executed' | 'not_executed' | 'uncertain',
+  ) {
+    if (
+      !account ||
+      account.role !== 'worker' ||
+      task.method !== 'cash' ||
+      !session ||
+      !onlineActive ||
+      busyKey
+    )
+      return;
     const key = `${task.authorizationId}:${task.method}`;
     setBusyKey(key);
     setMessage(null);
@@ -106,6 +461,7 @@ export default function WorkerRefundPage() {
         authorizationId: task.authorizationId,
         method: task.method,
         amountCents: task.amountToExecuteCents,
+        taskAction: task.action,
         ...(task.action === 'report' && task.attemptId && outcome !== undefined
           ? { attemptId: task.attemptId, outcome }
           : {}),
@@ -120,35 +476,63 @@ export default function WorkerRefundPage() {
       });
       setMessage(resultMessage(result));
       if (
-        result.kind === 'accepted' && result.code === 'refund_attempt_started' &&
-        result.attemptId && !result.recovered
-      ) setConfirmedStartKey(`${task.authorizationId}:${task.method}:${result.attemptId}`);
+        result.kind === 'accepted' &&
+        result.code === 'refund_attempt_started' &&
+        result.attemptId &&
+        !result.recovered
+      )
+        setConfirmedStartKey(`${task.authorizationId}:${task.method}:${result.attemptId}`);
       if (result.kind === 'accepted' && draft.command === 'sale.refund.attempt_report')
         setConfirmedStartKey(null);
       if (result.kind === 'accepted' || result.kind === 'rejected') await refresh();
       else if (result.kind === 'uncertain') {
-        const saved = await readWorkerRefundAction(account, task.authorizationId, task.method).catch(() => null);
+        const saved = await readWorkerRefundAction(
+          account,
+          task.authorizationId,
+          task.method,
+          task.action === 'finalize' ? 'sale.refund.finalize' : undefined,
+        ).catch(() => null);
         setSavedDrafts((current) => ({ ...current, [key]: saved }));
       }
     } catch (caught) {
-      const saved = await readWorkerRefundAction(account, task.authorizationId, task.method).catch(() => null);
+      const saved = await readWorkerRefundAction(
+        account,
+        task.authorizationId,
+        task.method,
+        task.action === 'finalize' ? 'sale.refund.finalize' : undefined,
+      ).catch(() => null);
       setSavedDrafts((current) => ({ ...current, [key]: saved }));
-      setError(caught instanceof Error && caught.message === 'refund_recovery_exists'
-        ? 'A saved refund action needs recovery. Do not start another attempt.'
-        : 'The refund action could not be prepared safely. No new payout instruction was created.');
+      setError(
+        caught instanceof Error && caught.message === 'refund_recovery_exists'
+          ? 'A saved refund action needs recovery. Do not start another attempt.'
+          : 'The refund action could not be prepared safely. No new payout instruction was created.',
+      );
     } finally {
       setBusyKey(null);
     }
   }
 
   async function recover(task: RefundExecutionTask) {
-    if (!account || account.role !== 'worker' || !session || !onlineActive || busyKey) return;
+    if (
+      !account ||
+      account.role !== 'worker' ||
+      task.method !== 'cash' ||
+      !session ||
+      !onlineActive ||
+      busyKey
+    )
+      return;
     const key = `${task.authorizationId}:${task.method}`;
     setBusyKey(key);
     setError(null);
     setMessage(null);
     try {
-      const saved = await readWorkerRefundAction(account, task.authorizationId, task.method);
+      const saved = await readWorkerRefundAction(
+        account,
+        task.authorizationId,
+        task.method,
+        task.action === 'finalize' ? 'sale.refund.finalize' : undefined,
+      );
       if (!saved) {
         setError('No saved action was found. Refresh the canonical task before continuing.');
         return;
@@ -164,7 +548,12 @@ export default function WorkerRefundPage() {
       if (result.kind === 'accepted' && saved.command === 'sale.refund.attempt_start')
         setConfirmedStartKey(null);
       if (result.kind === 'accepted' || result.kind === 'rejected') await refresh();
-      const current = await readWorkerRefundAction(account, task.authorizationId, task.method).catch(() => null);
+      const current = await readWorkerRefundAction(
+        account,
+        task.authorizationId,
+        task.method,
+        task.action === 'finalize' ? 'sale.refund.finalize' : undefined,
+      ).catch(() => null);
       setSavedDrafts((items) => ({ ...items, [key]: current }));
     } catch {
       setError('The saved refund action could not be recovered. Do not hand money over again.');
@@ -177,70 +566,392 @@ export default function WorkerRefundPage() {
   return (
     <WorkerShell
       shopName={account?.shopName ?? 'Shop'}
-      sessionLabel={session?.state === 'active' ? 'Shop open' : session?.state === 'closing' ? 'Closing in progress' : 'Shop closed'}
+      sessionLabel={
+        session?.state === 'active'
+          ? 'Shop open'
+          : session?.state === 'closing'
+            ? 'Closing in progress'
+            : 'Shop closed'
+      }
       connection={connection}
     >
       <div className="worker-page worker-refund-page">
-        <p><Link to="/worker">Back to home</Link></p>
-        <h1>Authorized refunds</h1>
-        <p>Only work from a current Owner authorization. Refund attempts require an internet connection.</p>
-        {!onlineActive && <p role="status">Refund execution is unavailable offline or outside an active shop session.</p>}
+        <p>
+          <Link to="/worker">Back to home</Link>
+        </p>
+        <h1>Refunds</h1>
+        <p>
+          Check the original sale and submit requests under the Owner’s current policy. Any payout
+          is physical cash from the till, and the server must authorize it first.
+        </p>
+        {!onlineActive && (
+          <p role="status">
+            Refund execution is unavailable offline or outside an active shop session.
+          </p>
+        )}
+        {policyGuidance && <p role="status">{policyGuidance}</p>}
         {error && <p role="alert">{error}</p>}
         {message && <p role="status">{message}</p>}
+        <section className="worker-refund-card" aria-labelledby="worker-refund-new-heading">
+          <h2 id="worker-refund-new-heading">Start a refund request</h2>
+          <p>
+            Find the original sale, select returned items and record how the sale was originally
+            paid. Any payout is shop cash only. Preview is informational; the server checks the
+            current policy again when you submit.
+          </p>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void loadRefundSale();
+            }}
+          >
+            <label htmlFor="worker-refund-sale">Original sale reference</label>{' '}
+            <input
+              id="worker-refund-sale"
+              value={saleInput}
+              onChange={(event) => setSaleInput(event.target.value)}
+              autoComplete="off"
+            />{' '}
+            <button type="submit" disabled={loading}>
+              Find sale
+            </button>
+          </form>
+          {loading && !salePreview && <p role="status">Checking sale and refund evidence…</p>}
+          {salePreview && (
+            <>
+              <h3>Sale {salePreview.saleReference}</h3>
+              <p>
+                Server eligibility:{' '}
+                {salePreview.eligible ? 'sale can be reviewed' : 'not currently eligible'}; maximum
+                refundable value {money(salePreview.maximumRefundCents)}.
+              </p>
+              {salePreview.denialReasonCode && (
+                <p role="status">{refundCodeMessage(salePreview.denialReasonCode)}</p>
+              )}
+              <div className="worker-table-scroll">
+                <table>
+                  <caption>Items and quantities currently eligible for review</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Item</th>
+                      <th scope="col">Remaining quantity</th>
+                      <th scope="col">Maximum value</th>
+                      <th scope="col">Return quantity</th>
+                      <th scope="col">Condition</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {salePreview.lines.map((line) => (
+                      <tr key={line.sourceLineId}>
+                        <th scope="row">
+                          {line.productName} ({line.unitCode})
+                        </th>
+                        <td>
+                          {(Number(line.remainingEligibleQuantityThousandths) / 1000).toFixed(3)}
+                        </td>
+                        <td>{money(line.maximumRefundCents)}</td>
+                        <td>
+                          <input
+                            aria-label={`Return quantity for ${line.productName}`}
+                            inputMode="decimal"
+                            type="number"
+                            min="0"
+                            max={Number(line.remainingEligibleQuantityThousandths) / 1000}
+                            step="0.001"
+                            value={refundQuantities[line.sourceLineId] ?? ''}
+                            onChange={(event) => {
+                              setRefundQuantities((current) => ({
+                                ...current,
+                                [line.sourceLineId]: event.target.value,
+                              }));
+                              setCandidate(null);
+                              setPlanPreview(null);
+                            }}
+                          />
+                        </td>
+                        <td>
+                          <select
+                            aria-label={`Return condition for ${line.productName}`}
+                            value={
+                              refundDispositions[line.sourceLineId] ??
+                              (line.productKind === 'physical' ? 'not_returned' : 'digital')
+                            }
+                            onChange={(event) => {
+                              setRefundDispositions((current) => ({
+                                ...current,
+                                [line.sourceLineId]: event.target
+                                  .value as WorkerRefundPlan['lines'][number]['returnDisposition'],
+                              }));
+                              setCandidate(null);
+                              setPlanPreview(null);
+                            }}
+                          >
+                            {line.returnDispositions.map((condition) => (
+                              <option key={condition} value={condition}>
+                                {condition.replaceAll('_', ' ')}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <fieldset className="worker-refund-cash-inputs">
+                <legend>Original sale allocation (amounts in rands)</legend>
+                <p>
+                  These fields describe the sale being reversed. The payout to the customer remains
+                  physical cash from the till.
+                </p>
+                <label>
+                  Original cash portion reversed{' '}
+                  <input
+                    inputMode="decimal"
+                    value={cashReversal}
+                    onChange={(event) => {
+                      setCashReversal(event.target.value);
+                      setCandidate(null);
+                      setPlanPreview(null);
+                    }}
+                  />
+                </label>
+                <label>
+                  Original card portion reversed{' '}
+                  <input
+                    inputMode="decimal"
+                    value={cardReversal}
+                    onChange={(event) => {
+                      setCardReversal(event.target.value);
+                      setCandidate(null);
+                      setPlanPreview(null);
+                    }}
+                  />
+                </label>
+                <label>
+                  Original customer-credit portion reversed{' '}
+                  <input
+                    inputMode="decimal"
+                    value={creditReversal}
+                    onChange={(event) => {
+                      setCreditReversal(event.target.value);
+                      setCandidate(null);
+                      setPlanPreview(null);
+                    }}
+                  />
+                </label>
+                <label>
+                  Cash reimbursement for already-paid credit only{' '}
+                  <input
+                    inputMode="decimal"
+                    value={cashReimbursement}
+                    onChange={(event) => {
+                      setCashReimbursement(event.target.value);
+                      setCandidate(null);
+                      setPlanPreview(null);
+                    }}
+                  />
+                </label>
+                <label>
+                  Reason code{' '}
+                  <input
+                    value={reasonCode}
+                    onChange={(event) => {
+                      setReasonCode(event.target.value);
+                      setCandidate(null);
+                      setPlanPreview(null);
+                    }}
+                  />
+                </label>
+              </fieldset>
+              <button
+                type="button"
+                disabled={loading || !onlineActive || !currentPlan}
+                onClick={() => void previewWorkerPlan()}
+              >
+                Check this refund with LUNA
+              </button>
+              {planPreview?.planPreview && (
+                <section aria-label="Refund decision preview">
+                  <h3>Server review</h3>
+                  <p>
+                    {planPreview.planPreview.eligible
+                      ? 'Eligible under current canonical checks'
+                      : refundCodeMessage(
+                          planPreview.planPreview.denialReasonCode ?? 'not_eligible',
+                        )}
+                  </p>
+                  <p>
+                    Refund value {money(planPreview.planPreview.refundAmountCents)}. This preview
+                    does not reserve authority or guarantee approval.
+                  </p>
+                  <p>
+                    Cash payout requested{' '}
+                    {money(
+                      (
+                        BigInt(workerCents(cashReversal)) +
+                        BigInt(workerCents(cardReversal)) +
+                        BigInt(workerCents(cashReimbursement))
+                      ).toString(),
+                    )}
+                    .
+                  </p>
+                  <p>
+                    Returned sellable goods are deferred to the shop count process. Cash is not paid
+                    until the server authorizes the request and a cash attempt is reported.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={
+                      !onlineActive ||
+                      authorizationBusy ||
+                      !candidate ||
+                      !currentPlan ||
+                      JSON.stringify(currentPlan) !== candidate.signature ||
+                      !planPreview.planPreview.eligible
+                    }
+                    onClick={() => void authorizeWorkerPlan()}
+                  >
+                    {authorizationBusy ? 'Submitting…' : 'Submit refund request'}
+                  </button>
+                </section>
+              )}
+            </>
+          )}
+        </section>
         <p>
-          {refreshing ? 'Checking current refund tasks…' : 'Refund task status is checked from AVYL.'}{' '}
-          <button type="button" onClick={() => void refresh()} disabled={refreshing}>Refresh tasks</button>
+          {refreshing
+            ? 'Checking current refund tasks…'
+            : 'Refund task status is checked from AVYL.'}{' '}
+          <button type="button" onClick={() => void refresh()} disabled={refreshing}>
+            Refresh tasks
+          </button>
         </p>
-        {loading ? <p role="status">Loading refund tasks…</p> : tasks.length === 0 ? (
+        {loading ? (
+          <p role="status">Loading refund tasks…</p>
+        ) : tasks.length === 0 ? (
           <p role="status">No authorized refund steps need Worker action.</p>
         ) : (
           <ul className="worker-refund-list">
             {tasks.map((task) => {
               const key = `${task.authorizationId}:${task.method}`;
               const saved = savedDrafts[key];
-              const activeStart = confirmedStartKey?.startsWith(`${task.authorizationId}:${task.method}:`) && task.action === 'report';
+              const activeStart =
+                confirmedStartKey?.startsWith(`${task.authorizationId}:${task.method}:`) &&
+                task.action === 'report';
               const uncertain = task.action === 'report' && task.attemptOutcome === 'unresolved';
-              const canStart = task.action === 'start' || (task.action === 'report' && task.attemptOutcome === 'not_executed');
-              const cardMustGoFirst = task.method === 'cash' && !task.cardLegExecuted &&
-                tasks.some((candidate) => candidate.authorizationId === task.authorizationId && candidate.method === 'card');
+              const canStart =
+                task.method === 'cash' &&
+                (task.action === 'start' ||
+                  (task.action === 'report' && task.attemptOutcome === 'not_executed'));
               return (
-                <li key={`${task.authorizationId}:${task.method}:${task.attemptId ?? 'start'}`} className="worker-refund-card">
+                <li
+                  key={`${task.authorizationId}:${task.method}:${task.attemptId ?? 'start'}`}
+                  className="worker-refund-card"
+                >
                   <h2>{methodLabel(task.method)} refund</h2>
                   <dl>
-                    <dt>Original transaction</dt><dd>{task.saleId}</dd>
-                    <dt>Authorization</dt><dd>{task.state === 'authorized' ? 'Authorized' : task.state === 'executing' ? 'Attempt in progress' : 'Execution reported'}</dd>
-                    <dt>Refund amount</dt><dd>{money(task.amountToExecuteCents)}</dd>
-                    <dt>Refund total</dt><dd>{money(task.amountCents)}</dd>
-                    <dt>Attempt status</dt><dd>{taskOutcome(task)}</dd>
-                    <dt>Authorization expires</dt><dd><time dateTime={task.expiresAt}>{new Date(task.expiresAt).toLocaleString()}</time></dd>
+                    <dt>Original transaction</dt>
+                    <dd>{task.saleId}</dd>
+                    <dt>Authorization</dt>
+                    <dd>
+                      {task.state === 'authorized'
+                        ? 'Authorized'
+                        : task.state === 'executing'
+                          ? 'Attempt in progress'
+                          : 'Execution reported'}
+                    </dd>
+                    <dt>Next cash action</dt>
+                    <dd>
+                      {task.action === 'finalize'
+                        ? 'No additional payout'
+                        : money(task.amountToExecuteCents)}
+                    </dd>
+                    <dt>Refund total</dt>
+                    <dd>{money(task.amountCents)}</dd>
+                    <dt>Attempt status</dt>
+                    <dd>{taskOutcome(task)}</dd>
+                    <dt>Authorization expires</dt>
+                    <dd>
+                      <time dateTime={task.expiresAt}>
+                        {new Date(task.expiresAt).toLocaleString()}
+                      </time>
+                    </dd>
                   </dl>
-                  <p>Customer details are not included in the Worker refund task record. Confirm the transaction with the customer using the shop’s existing process.</p>
+                  <p>
+                    Customer details are not included in the Worker refund task record. Confirm the
+                    transaction with the customer using the shop’s existing process.
+                  </p>
                   {task.method === 'cash' ? (
-                    <p>Cash leaves the till only when physically handed over. A saved or started attempt does not prove that happened.</p>
+                    <p>
+                      Cash leaves the till only when physically handed over. A saved or started
+                      attempt does not prove that happened.
+                    </p>
                   ) : (
-                    <p>Use the payment terminal only for the authorized card refund. AVYL does not independently confirm the terminal.</p>
+                    <p role="alert">
+                      This is an older card payout authorization. The current refund workflow
+                      permits till cash only. Do not initiate or report a card or digital payout;
+                      contact the Owner to resolve this authorization from its existing history.
+                    </p>
                   )}
-                  {cardMustGoFirst && <p role="status">Complete and report the card refund step before starting the cash step.</p>}
-                  {activeStart ? (
+                  {task.method !== 'cash' ? null : task.action === 'finalize' ? (
+                    <section aria-label="Finalize completed cash handover">
+                      <p role="status">
+                        You reported that the exact cash amount was handed to the customer.
+                        Finalization records the refund and till outflow once. The report is your
+                        statement; LUNA does not independently verify the handover.
+                      </p>
+                      <button
+                        type="button"
+                        disabled={!onlineActive || busyKey === key}
+                        onClick={() => void act(task)}
+                      >
+                        {busyKey === key ? 'Finalizing…' : 'Finalize refund'}
+                      </button>
+                    </section>
+                  ) : activeStart ? (
                     <section aria-label="New refund attempt instructions">
-                      <p role="alert">Attempt started. Complete this exact refund once, then report what actually happened. Do not start another payout.</p>
-                      <RefundOutcomeButtons disabled={!onlineActive || busyKey === key} onChoose={(outcome) => void act(task, outcome)} />
+                      <p role="alert">
+                        Attempt started. Complete this exact refund once, then report what actually
+                        happened. Do not start another payout.
+                      </p>
+                      <RefundOutcomeButtons
+                        disabled={!onlineActive || busyKey === key}
+                        onChoose={(outcome) => void act(task, outcome)}
+                      />
                     </section>
                   ) : task.action === 'report' && task.attemptId ? (
                     <section aria-label="Report refund attempt outcome">
                       {uncertain ? (
-                        <p role="alert">The physical outcome is uncertain. Do not hand over money again. Check what happened and report the actual outcome for this same attempt.</p>
+                        <p role="alert">
+                          The physical outcome is uncertain. Do not hand over money again. Check
+                          what happened and report the actual outcome for this same attempt.
+                        </p>
                       ) : (
-                        <p role="status">This attempt was reported not executed. Start a new attempt only if no money was handed over.</p>
+                        <p role="status">
+                          This attempt was reported not executed. Start a new attempt only if no
+                          money was handed over.
+                        </p>
                       )}
                       {saved && ['submitted', 'uncertain'].includes(saved.state) && (
-                        <button type="button" disabled={!onlineActive || busyKey === key} onClick={() => void recover(task)}>
+                        <button
+                          type="button"
+                          disabled={!onlineActive || busyKey === key}
+                          onClick={() => void recover(task)}
+                        >
                           Check the same saved action
                         </button>
                       )}
-                      <RefundOutcomeButtons disabled={!onlineActive || busyKey === key} onChoose={(outcome) => void act(task, outcome)} />
-                      {canStart && !cardMustGoFirst && (
-                        <button type="button" disabled={!onlineActive || busyKey === key} onClick={() => void act({ ...task, action: 'start' })}>
+                      <RefundOutcomeButtons
+                        disabled={!onlineActive || busyKey === key}
+                        onChoose={(outcome) => void act(task, outcome)}
+                      />
+                      {canStart && (
+                        <button
+                          type="button"
+                          disabled={!onlineActive || busyKey === key}
+                          onClick={() => void act({ ...task, action: 'start' })}
+                        >
                           Start a new {task.method} attempt
                         </button>
                       )}
@@ -248,16 +959,23 @@ export default function WorkerRefundPage() {
                   ) : (
                     <>
                       {saved && ['submitted', 'uncertain'].includes(saved.state) && (
-                        <p role="alert">A saved start may have reached AVYL. Do not hand over money. Check the same saved action or refresh tasks.</p>
+                        <p role="alert">
+                          A saved start may have reached AVYL. Do not hand over money. Check the
+                          same saved action or refresh tasks.
+                        </p>
                       )}
                       <button
                         type="button"
-                        disabled={!onlineActive || busyKey === key || cardMustGoFirst}
-                        onClick={() => saved && ['submitted', 'uncertain'].includes(saved.state)
-                          ? void recover(task)
-                          : void act(task)}
+                        disabled={!onlineActive || busyKey === key}
+                        onClick={() =>
+                          saved && ['submitted', 'uncertain'].includes(saved.state)
+                            ? void recover(task)
+                            : void act(task)
+                        }
                       >
-                        {saved && ['submitted', 'uncertain'].includes(saved.state) ? 'Check the same saved start' : `Start ${task.method} refund attempt`}
+                        {saved && ['submitted', 'uncertain'].includes(saved.state)
+                          ? 'Check the same saved start'
+                          : 'Start cash refund attempt'}
                       </button>
                     </>
                   )}
@@ -281,9 +999,15 @@ function RefundOutcomeButtons({
   return (
     <fieldset>
       <legend>What happened with this refund step?</legend>
-      <button type="button" disabled={disabled} onClick={() => onChoose('executed')}>Refund was executed</button>{' '}
-      <button type="button" disabled={disabled} onClick={() => onChoose('not_executed')}>Refund was not executed</button>{' '}
-      <button type="button" disabled={disabled} onClick={() => onChoose('uncertain')}>Outcome is uncertain</button>
+      <button type="button" disabled={disabled} onClick={() => onChoose('executed')}>
+        Refund was executed
+      </button>{' '}
+      <button type="button" disabled={disabled} onClick={() => onChoose('not_executed')}>
+        Refund was not executed
+      </button>{' '}
+      <button type="button" disabled={disabled} onClick={() => onChoose('uncertain')}>
+        Outcome is uncertain
+      </button>
     </fieldset>
   );
 }

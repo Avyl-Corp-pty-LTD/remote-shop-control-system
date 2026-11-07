@@ -6123,6 +6123,39 @@ export type Database = {
         Args: { p_plan?: Json; p_sale_id: string; p_shop_id: string }
         Returns: Json
       }
+      worker_sale_refund_preview_v1: {
+        Args: { p_plan?: Json; p_sale_id: string; p_shop_id: string }
+        Returns: Json
+      }
+      owner_set_refund_policy_v2: {
+        Args: {
+          p_shop_id: string
+          p_return_window_days: number
+          p_worker_per_refund_cents: string
+          p_worker_daily_cents: string
+          p_shop_daily_cents: string
+          p_allowed_reasons: string[]
+          p_allowed_conditions: string[]
+          p_require_return: boolean
+          p_allow_card_funded_cash: boolean
+          p_owner_approval_reasons: string[]
+          p_blocked_reasons: string[]
+          p_repeat_refund_threshold: number
+          p_card_rules_confirmed: boolean
+        }
+        Returns: Json
+      }
+      owner_set_refund_worker_authority_v1: {
+        Args: { p_shop_id: string; p_worker_user_id: string; p_per_refund_cents: string; p_daily_cents: string; p_enabled: boolean }
+        Returns: Json
+      }
+      owner_refund_policy_v1: { Args: { p_shop_id: string }; Returns: Json }
+      worker_refund_policy_v1: { Args: { p_shop_id: string }; Returns: Json }
+      owner_refund_approval_queue_v1: { Args: { p_shop_id: string }; Returns: Json }
+      owner_decide_refund_approval_v1: {
+        Args: { p_shop_id: string; p_request_id: string; p_decision: string; p_note: string }
+        Returns: Json
+      }
       owner_sales_summary: {
         Args: { p_shop_id: string; p_window?: string }
         Returns: Json

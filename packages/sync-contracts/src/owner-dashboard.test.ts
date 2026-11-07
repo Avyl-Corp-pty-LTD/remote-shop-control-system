@@ -939,6 +939,12 @@ describe('DRIFT-T3 fail-visible item parsing and refund readers (design §12.1)'
     const parsed = refundExecutionTasksSchema.parse(value);
     expect(parsed.tasks[0]).not.toHaveProperty('authorizedBy');
     expect(
+      refundExecutionTasksSchema.safeParse({
+        ...value,
+        tasks: [{ ...task, authorizedRole: 'worker' }],
+      }).success,
+    ).toBe(true);
+    expect(
       refundExecutionTasksSchema.safeParse({ ...value, tasks: [{ ...task, surprise: 1 }] }).success,
     ).toBe(false);
     expect(
