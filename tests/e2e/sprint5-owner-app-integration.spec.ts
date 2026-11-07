@@ -200,8 +200,29 @@ test('Owner navigation opens accepted financial screens with validated live read
     .getByRole('link', { name: 'Analytics' });
   await analyticsLink.focus();
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/owner\/analytics$/u);
+  await expect(page).toHaveURL(/\/owner\?view=analytics$/u);
+  await expect(page.getByRole('navigation', { name: 'Dashboard views' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Shop analytics' })).toBeVisible();
+  // Let the dashboard's default 30-day snapshot finish before changing the range.
+  // The isolated database uses a deliberately bounded PostgREST statement timeout.
+  await expect(page.getByRole('region', { name: 'Selected period summary' })).toBeVisible({
+    timeout: 60_000,
+  });
+  const dashboardViews = page.getByRole('navigation', { name: 'Dashboard views' });
+  const assertSelectedPurple = async (name: string) => {
+    const links = dashboardViews.getByRole('link');
+    const selected = dashboardViews.getByRole('link', { name });
+    await expect(selected).toHaveAttribute('aria-current', 'page');
+    await expect(selected).toHaveCSS('background-color', 'rgb(123, 63, 152)');
+    for (let index = 0; index < (await links.count()); index += 1) {
+      const link = links.nth(index);
+      if ((await link.getAttribute('aria-current')) !== 'page') {
+        await expect(link).not.toHaveAttribute('aria-current', 'page');
+        await expect(link).not.toHaveCSS('background-color', 'rgb(123, 63, 152)');
+      }
+    }
+  };
+  await assertSelectedPurple('Analytics');
   const analyticsResponse = page.waitForResponse((candidate) =>
     isRpcRequest(candidate.request(), analyticsReader, fromDate, toDateExclusive),
   );
@@ -309,34 +330,66 @@ test('Owner navigation opens accepted financial screens with validated live read
   const performanceResponse = page.waitForResponse((candidate) =>
     isRpcRequest(candidate.request(), 'owner_financial_performance_v1'),
   );
-  await page
-    .getByRole('navigation', { name: 'Owner' })
-    .first()
-    .getByRole('link', { name: 'Financials' })
-    .click();
-  await expect(page).toHaveURL(/\/owner\/financial-performance$/u);
+  await dashboardViews.getByRole('link', { name: 'Performance' }).click();
+  await expect(page).toHaveURL(/\/owner\?view=performance$/u);
+  await expect(dashboardViews).toBeVisible();
   await expect(
     page.getByRole('heading', { level: 1, name: 'Financial Performance' }),
   ).toBeVisible();
   const performance = await performanceResponse;
   expect(performance.status()).toBe(200);
   ownerFinancialPerformanceV1Schema.parse(await performance.json());
+  await assertSelectedPurple('Performance');
 
-  await page
-    .getByRole('navigation', { name: 'Owner' })
-    .first()
-    .getByRole('link', { name: 'Home' })
-    .click();
+  await dashboardViews.getByRole('link', { name: 'Operations' }).click();
+  await expect(page).toHaveURL(/\/owner\?view=operations$/u);
+  await expect(page.getByText('This view is being developed.')).toBeVisible();
+  await assertSelectedPurple('Operations');
+  await expect(page.getByRole('navigation', { name: 'Dashboard views' })).toHaveCount(1);
+  await expect(page.getByRole('heading', { name: 'Shop analytics' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Financial Performance' })).toHaveCount(0);
+
+  await dashboardViews.getByRole('link', { name: 'Overview' }).click();
+  await expect(page).toHaveURL(/\/owner$/u);
   await expect(page.getByRole('heading', { name: 'Shop Overview' })).toBeVisible();
-  const performanceTabResponse = page.waitForResponse((candidate) =>
-    isRpcRequest(candidate.request(), 'owner_financial_performance_v1'),
-  );
-  await page
-    .getByRole('navigation', { name: 'Dashboard views' })
-    .getByRole('link', { name: 'Performance' })
-    .click();
-  await expect(page).toHaveURL(/\/owner\/financial-performance$/u);
-  expect((await performanceTabResponse).status()).toBe(200);
+  await assertSelectedPurple('Overview');
+  await page.goBack();
+  await expect(page).toHaveURL(/\/owner\?view=operations$/u);
+  await assertSelectedPurple('Operations');
+  await page.goForward();
+  await expect(page).toHaveURL(/\/owner$/u);
+  await assertSelectedPurple('Overview');
+
+  await page.goto('/owner?view=performance');
+  await expect(page).toHaveURL(/\/owner\?view=performance$/u);
+  await expect(dashboardViews).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Financial Performance' }),
+  ).toBeVisible();
+  await assertSelectedPurple('Performance');
+  await page.reload();
+  await expect(page).toHaveURL(/\/owner\?view=performance$/u);
+  await expect(dashboardViews).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Financial Performance' }),
+  ).toBeVisible();
+
+  await page.goto('/owner/financial-performance');
+  await expect(page).toHaveURL(/\/owner\?view=performance$/u);
+  await expect(dashboardViews).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Financial Performance' }),
+  ).toBeVisible();
+
+  await page.goto('/owner?view=analytics');
+  await expect(page).toHaveURL(/\/owner\?view=analytics$/u);
+  await expect(dashboardViews).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Shop analytics' })).toBeVisible();
+  await assertSelectedPurple('Analytics');
+  await page.goto('/owner/analytics');
+  await expect(page).toHaveURL(/\/owner\?view=analytics$/u);
+  await expect(dashboardViews).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Shop analytics' })).toBeVisible();
 
   const positionResponse = page.waitForResponse((candidate) =>
     isRpcRequest(candidate.request(), 'owner_financial_position_v1'),
@@ -353,9 +406,11 @@ test('Owner navigation opens accepted financial screens with validated live read
   await page
     .getByRole('navigation', { name: 'Owner' })
     .first()
-    .getByRole('link', { name: 'Analytics' })
+    .getByRole('link', { name: 'Home' })
     .click();
-  await expect(page).toHaveURL(/\/owner\/analytics$/u);
+  await expect(page.getByRole('heading', { name: 'Shop Overview' })).toBeVisible();
+  await dashboardViews.getByRole('link', { name: 'Analytics' }).click();
+  await expect(page).toHaveURL(/\/owner\?view=analytics$/u);
   const filters = page.getByRole('region', { name: 'Reporting period controls' });
   await expect(filters.getByRole('button', { name: 'Refresh' })).toBeEnabled();
   const revoke = await admin(target, `/rest/v1/shop_memberships?id=eq.${membershipId}`, 'PATCH', {
@@ -401,8 +456,8 @@ test('Owner navigation opens accepted financial screens with validated live read
   await workerPage.getByLabel('Password').fill(workerPassword);
   await workerPage.getByRole('button', { name: 'Sign in' }).click();
   await expect(workerPage).not.toHaveURL(/\/sign-in$/u, { timeout: 60_000 });
-  await workerPage.goto('/owner/analytics');
-  await expect(workerPage).not.toHaveURL(/\/owner\/analytics$/u);
+  await workerPage.goto('/owner?view=analytics');
+  await expect(workerPage).not.toHaveURL(/\/owner\?view=analytics$/u);
   await expect(workerPage.getByRole('heading', { name: 'Shop analytics' })).toHaveCount(0);
   expect(workerReaderCalls).toHaveLength(0);
   await workerContext.close();

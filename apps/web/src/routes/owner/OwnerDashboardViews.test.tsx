@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -70,6 +71,10 @@ vi.mock('../../data/remote/client', () => ({
 }));
 vi.mock('./OwnerHomePage', () => ({ default: () => <p>Closing support</p> }));
 vi.mock('./OwnerStockPage', () => ({ default: () => <p>Stock controls</p> }));
+vi.mock('./OwnerShopAnalyticsPage', () => ({ default: () => <p>Analytics dashboard content</p> }));
+vi.mock('./OwnerFinancialPerformancePage', () => ({
+  default: () => <p>Financial performance dashboard content</p>,
+}));
 
 import OwnerHome, {
   OwnerCashPage,
@@ -82,14 +87,14 @@ function renderAt(path: string, queryClient = new QueryClient()) {
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route path="/owner" element={<OwnerHome />} />
-          <Route path="/owner/analytics" element={<p>Analytics screen</p>} />
-          <Route path="/owner/financial-performance" element={<p>Performance screen</p>} />
-          <Route path="/owner/reports" element={<OwnerReportsPage />} />
-          <Route path="/owner/cash" element={<OwnerCashPage />} />
-          <Route path="/owner/credit" element={<OwnerCreditPage />} />
-        </Routes>
+        <Suspense fallback={<p>Loading Owner view</p>}>
+          <Routes>
+            <Route path="/owner" element={<OwnerHome />} />
+            <Route path="/owner/reports" element={<OwnerReportsPage />} />
+            <Route path="/owner/cash" element={<OwnerCashPage />} />
+            <Route path="/owner/credit" element={<OwnerCreditPage />} />
+          </Routes>
+        </Suspense>
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -563,11 +568,11 @@ describe('LUNA dashboard views', () => {
   });
 
   it.each([
-    ['analytics', 'Analytics screen'],
-    ['performance', 'Performance screen'],
-  ])('legacy %s URL redirects to its accepted data-backed screen', (view, screenLabel) => {
+    ['analytics', 'Analytics dashboard content'],
+    ['performance', 'Financial performance dashboard content'],
+  ])('%s renders its accepted dashboard within Home', async (view, screenLabel) => {
     renderAt(`/owner?view=${view}`);
-    expect(screen.getByText(screenLabel)).toBeInTheDocument();
+    expect(await screen.findByText(screenLabel)).toBeInTheDocument();
     expect(mocks.readModules).toEqual([]);
     expect(screen.queryByText('This view is being developed.')).not.toBeInTheDocument();
   });

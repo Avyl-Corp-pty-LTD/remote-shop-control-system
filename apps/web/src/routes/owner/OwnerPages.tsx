@@ -1,6 +1,6 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { lazy, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, CircleHelp, Info, ShieldAlert } from 'lucide-react';
 import {
   acceptOwnerSnapshot,
@@ -71,6 +71,9 @@ import {
   OWNER_EXPENSE_CORRECTION_TYPES,
   OWNER_OPERATING_EXPENSE_CATEGORIES,
 } from '@avyl/sync-contracts';
+
+const OwnerFinancialPerformancePage = lazy(() => import('./OwnerFinancialPerformancePage'));
+const OwnerShopAnalyticsPage = lazy(() => import('./OwnerShopAnalyticsPage'));
 
 function readClient() {
   const state = getSupabaseClient();
@@ -717,18 +720,20 @@ function AttentionEnvelopeDetail({
   );
 }
 
-/** `/owner?view=` retains Overview and redirects completed legacy views to their canonical pages. */
+/** `/owner?view=` keeps the four dashboard tabs inside the same Home shell. */
 export default function OwnerHomePage() {
   const [search] = useSearchParams();
   const view = ownerDashboardViewFor(search);
-  if (view.id === 'analytics' || view.id === 'performance') {
-    return <Navigate to={view.path} replace />;
+  switch (view.id) {
+    case 'overview':
+      return <OwnerOverviewDashboard />;
+    case 'analytics':
+      return <OwnerShopAnalyticsPage />;
+    case 'performance':
+      return <OwnerFinancialPerformancePage />;
+    case 'operations':
+      return <OwnerViewInDevelopment view={view} />;
   }
-  return view.id === 'overview' ? (
-    <OwnerOverviewDashboard />
-  ) : (
-    <OwnerViewInDevelopment view={view} />
-  );
 }
 
 /** A future dashboard view: says so plainly, makes no reads and shows no shop data. */

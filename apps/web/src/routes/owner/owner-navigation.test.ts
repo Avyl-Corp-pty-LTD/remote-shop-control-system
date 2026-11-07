@@ -1,14 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { ownerDestinations, searchOwnerEntries } from './owner-navigation';
+import { ownerDashboardViews, ownerDestinations, searchOwnerEntries } from './owner-navigation';
 
-describe('Owner navigation: Financial reports', () => {
-  it('is an Owner destination placed before Reports', () => {
+describe('Owner navigation: Home tabs and financial position', () => {
+  it('keeps Analytics and Performance in Home tabs, not as duplicate sidebar destinations', () => {
     const paths = ownerDestinations.map((destination) => destination.path);
-    expect(paths).toContain('/owner/financial-performance');
-    expect(paths.indexOf('/owner/financial-performance')).toBe(
-      paths.indexOf('/owner/analytics') - 1,
-    );
-    expect(paths.indexOf('/owner/analytics')).toBe(paths.indexOf('/owner/reports') - 1);
+    expect(paths).not.toContain('/owner/analytics');
+    expect(paths).not.toContain('/owner/financial-performance');
+  });
+
+  it('keeps the existing four Home tabs on the Home URL', () => {
+    expect(ownerDashboardViews.map(({ id, path }) => [id, path])).toEqual([
+      ['overview', '/owner'],
+      ['analytics', '/owner?view=analytics'],
+      ['operations', '/owner?view=operations'],
+      ['performance', '/owner?view=performance'],
+    ]);
   });
 
   it('includes Owner Financial Position as a separate destination before Reports', () => {
@@ -20,9 +26,9 @@ describe('Owner navigation: Financial reports', () => {
   it('is found by Owner search for financial terms', () => {
     for (const query of ['financial performance', 'gross profit', 'cogs', 'compare periods'])
       expect(searchOwnerEntries(query)[0]).toMatchObject({
-        label: 'Financials',
-        path: '/owner/financial-performance',
-        kind: 'Page',
+        label: 'Performance',
+        path: '/owner?view=performance',
+        kind: 'Home section',
       });
   });
 

@@ -37,11 +37,7 @@ const OwnerSaleDetailPage = lazy(() =>
   import('../routes/owner/OwnerPages').then((module) => ({ default: module.OwnerSaleDetailPage })),
 );
 const OwnerRefundPage = lazy(() => import('../routes/owner/OwnerRefundPage'));
-const OwnerFinancialPerformancePage = lazy(
-  () => import('../routes/owner/OwnerFinancialPerformancePage'),
-);
 const OwnerFinancialPositionPage = lazy(() => import('../routes/owner/OwnerFinancialPositionPage'));
-const OwnerShopAnalyticsPage = lazy(() => import('../routes/owner/OwnerShopAnalyticsPage'));
 const OwnerReportsPage = lazy(() =>
   import('../routes/owner/OwnerPages').then((module) => ({ default: module.OwnerReportsPage })),
 );
@@ -332,6 +328,11 @@ function AppRoutes() {
             <Route path="/" element={<HomeRedirect />} />
             <Route path="/sign-in" element={<SignInPage />} />
             <Route path="/owner" element={<OwnerRoute />}>
+              <Route
+                path="financial-performance"
+                element={<Navigate to="/owner?view=performance" replace />}
+              />
+              <Route path="analytics" element={<Navigate to="/owner?view=analytics" replace />} />
               <Route element={<OwnerShell />}>
                 <Route index element={<OwnerHomePage />} />
                 <Route path="attention" element={<OwnerAttentionPage />} />
@@ -339,9 +340,7 @@ function AppRoutes() {
                 <Route path="reports/sale/:saleId" element={<OwnerSaleDetailPage />} />
                 <Route path="refunds" element={<OwnerRefundPage />} />
                 <Route path="reports" element={<OwnerReportsPage />} />
-                <Route path="financial-performance" element={<OwnerFinancialPerformancePage />} />
                 <Route path="financial-position" element={<OwnerFinancialPositionPage />} />
-                <Route path="analytics" element={<OwnerShopAnalyticsPage />} />
                 <Route path="cash" element={<OwnerCashPage />} />
                 <Route path="stock" element={<OwnerStockDashboardPage />} />
                 <Route path="credit" element={<OwnerCreditPage />} />

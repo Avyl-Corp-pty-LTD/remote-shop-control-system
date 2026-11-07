@@ -596,12 +596,8 @@ body:has(.owner-shell) {
   height: 0.9375rem;
   stroke-width: 2;
 }
-/*
- * The deeper run of the official ribbon (logo blue, purple, magenta). White text keeps at least
- * 4.5:1 across it; the logo's teal, orange and yellow are too light for white text.
- */
 .luna-view-tab[aria-current='page'] {
-  background: linear-gradient(105deg, #2f5bd3, var(--luna-purple) 55%, #d72f7f);
+  background: var(--luna-purple);
   box-shadow: 0 3px 10px -5px rgb(123 63 152 / 60%);
   color: #fff;
 }

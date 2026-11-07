@@ -233,16 +233,12 @@ describe('LUNA Owner shell', () => {
       '/owner/stock',
       '/owner/customers',
       '/owner/credit',
-      '/owner/financial-performance',
-      '/owner/analytics',
       '/owner/reports',
       '/owner/financial-position',
       '/owner/catalogue',
     ]);
-    expect(within(rail).getByRole('link', { name: 'Financials' })).toHaveAttribute(
-      'href',
-      '/owner/financial-performance',
-    );
+    expect(within(rail).queryByRole('link', { name: 'Analytics' })).not.toBeInTheDocument();
+    expect(within(rail).queryByRole('link', { name: 'Financials' })).not.toBeInTheDocument();
     expect(within(rail).getByRole('link', { name: 'Home' })).toHaveAttribute(
       'aria-current',
       'page',
@@ -321,15 +317,15 @@ describe('LUNA Owner shell', () => {
     expect(screen.getByText(/not individual records/u)).toBeInTheDocument();
   });
 
-  it('routes completed Home tabs to the canonical analytics and performance pages', () => {
+  it('keeps all four dashboard tabs in the Home shell and selects them from the URL', () => {
     renderShellAt();
     const tabs = screen.getByRole('navigation', { name: 'Dashboard views' });
     const links = within(tabs).getAllByRole('link');
     expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
       ['Overview', '/owner'],
-      ['Analytics', '/owner/analytics'],
+      ['Analytics', '/owner?view=analytics'],
       ['Operations', '/owner?view=operations'],
-      ['Performance', '/owner/financial-performance'],
+      ['Performance', '/owner?view=performance'],
     ]);
     // Each icon is decorative: the accessible name is the label alone.
     for (const link of links) {
@@ -342,16 +338,39 @@ describe('LUNA Owner shell', () => {
     );
 
     fireEvent.click(within(tabs).getByRole('link', { name: 'Analytics' }));
-    expect(screen.getByTestId('location')).toHaveTextContent('/owner/analytics');
-    expect(screen.queryByRole('navigation', { name: 'Dashboard views' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent('/owner?view=analytics');
+    expect(screen.getByRole('navigation', { name: 'Dashboard views' })).toBeInTheDocument();
+    expect(within(tabs).getByRole('link', { name: 'Analytics' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(within(tabs).getByRole('link', { name: 'Overview' })).not.toHaveAttribute(
+      'aria-current',
+    );
     const rail = screen.getAllByRole('navigation', { name: 'Owner' })[0]!;
-    expect(within(rail).getByRole('link', { name: 'Analytics' })).toHaveAttribute(
+    expect(within(rail).getByRole('link', { name: 'Home' })).toHaveAttribute(
       'aria-current',
       'page',
     );
 
-    fireEvent.click(within(rail).getByRole('link', { name: 'Home' }));
+    fireEvent.click(within(tabs).getByRole('link', { name: 'Performance' }));
+    expect(screen.getByTestId('location')).toHaveTextContent('/owner?view=performance');
+    expect(within(tabs).getByRole('link', { name: 'Performance' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    fireEvent.click(within(tabs).getByRole('link', { name: 'Operations' }));
+    expect(screen.getByTestId('location')).toHaveTextContent('/owner?view=operations');
+    expect(within(tabs).getByRole('link', { name: 'Operations' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    fireEvent.click(within(tabs).getByRole('link', { name: 'Overview' }));
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/owner$/u);
+    expect(within(tabs).getByRole('link', { name: 'Overview' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
   });
 
   it('shows the view tabs only on Home and keeps search before the header utilities', () => {
