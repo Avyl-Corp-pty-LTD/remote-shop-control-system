@@ -124,7 +124,7 @@ describe('Owner session Realtime invalidation', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(300);
     });
-    expect(invalidate).toHaveBeenCalledTimes(11);
+    expect(invalidate).toHaveBeenCalledTimes(12);
     expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toEqual([
       ['owner', '10000000-0000-4000-8000-000000000001', 3, 'session'],
       ['owner', '10000000-0000-4000-8000-000000000001', 3, 'home'],
@@ -135,6 +135,7 @@ describe('Owner session Realtime invalidation', () => {
       ['owner', '10000000-0000-4000-8000-000000000001', 3, 'reports-sales-v1'],
       ['owner', '10000000-0000-4000-8000-000000000001', 3, 'financial-performance'],
       ['owner', '10000000-0000-4000-8000-000000000001', 3, 'financial-position'],
+      ['owner', '10000000-0000-4000-8000-000000000001', 3, 'shop-analytics'],
       ['owner', '10000000-0000-4000-8000-000000000001', 3, 'credit'],
       ['owner', '10000000-0000-4000-8000-000000000001', 3, 'activity'],
     ]);
@@ -179,7 +180,7 @@ describe('Owner session Realtime invalidation', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(300);
     });
-    expect(invalidate).toHaveBeenCalledTimes(11);
+    expect(invalidate).toHaveBeenCalledTimes(12);
     unmount();
     expect(mocks.removeChannel).toHaveBeenCalledWith(channel);
     const countAfterUnmount = invalidate.mock.calls.length;
@@ -233,6 +234,7 @@ describe('LUNA Owner shell', () => {
       '/owner/customers',
       '/owner/credit',
       '/owner/financial-performance',
+      '/owner/analytics',
       '/owner/reports',
       '/owner/financial-position',
       '/owner/catalogue',

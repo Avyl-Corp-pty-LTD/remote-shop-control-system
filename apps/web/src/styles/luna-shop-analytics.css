@@ -1,0 +1,271 @@
+.luna-shop-analytics {
+  --analytics-good: #17603a;
+  --analytics-incomplete: #744500;
+  --analytics-unavailable: #8a1c2b;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  min-width: 0;
+  color: var(--luna-ink, #121212);
+}
+.luna-analytics-intro,
+.luna-analytics-note,
+.luna-analytics-footnote {
+  margin: 0;
+  color: var(--luna-muted, #55555c);
+}
+.luna-analytics-filters,
+.luna-analytics-panel,
+.luna-analytics-completeness,
+.luna-analytics-error,
+.luna-analytics-loading,
+.luna-analytics-refreshing,
+.luna-analytics-alert {
+  padding: 1rem;
+  border: 1px solid rgb(18 18 18 / 12%);
+  border-radius: 0.75rem;
+  background: rgb(255 255 255 / 91%);
+}
+.luna-analytics-filters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  align-items: end;
+}
+.luna-analytics-filters label {
+  display: grid;
+  gap: 0.35rem;
+  font-weight: 600;
+}
+.luna-analytics-filters input,
+.luna-analytics-filters select,
+.luna-analytics-filters button,
+.luna-analytics-error button {
+  min-height: 2.75rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid rgb(18 18 18 / 30%);
+  border-radius: 0.4rem;
+  background: white;
+  color: inherit;
+  font: inherit;
+}
+.luna-analytics-filters button,
+.luna-analytics-error button {
+  cursor: pointer;
+  font-weight: 700;
+}
+.luna-analytics-filters button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+.luna-analytics-completeness,
+.luna-analytics-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: start;
+}
+.luna-analytics-completeness h2,
+.luna-analytics-heading h2,
+.luna-analytics-error h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.luna-analytics-completeness ul {
+  min-width: 0;
+  margin: 0;
+  padding-left: 1.25rem;
+  overflow-wrap: anywhere;
+}
+.luna-analytics-eyebrow {
+  margin: 0 0 0.25rem;
+  color: var(--luna-muted, #55555c);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.luna-analytics-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+.luna-analytics-summary article {
+  display: grid;
+  gap: 0.45rem;
+  min-width: 0;
+  padding: 1rem;
+  border-radius: 0.75rem;
+  background: #f0efed;
+}
+.luna-analytics-summary article > span {
+  color: var(--luna-muted, #55555c);
+  font-size: 0.85rem;
+}
+.luna-analytics-summary strong {
+  overflow-wrap: anywhere;
+  font-size: clamp(1.1rem, 2.2vw, 1.6rem);
+  font-variant-numeric: tabular-nums;
+}
+.luna-analytics-summary small {
+  color: var(--luna-muted, #55555c);
+}
+.luna-analytics-status {
+  display: inline-flex;
+  width: fit-content;
+  padding: 0.16rem 0.45rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.73rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.luna-analytics-status-confirmed {
+  color: var(--analytics-good);
+}
+.luna-analytics-status-incomplete {
+  color: var(--analytics-incomplete);
+}
+.luna-analytics-status-unavailable {
+  color: var(--analytics-unavailable);
+}
+.luna-analytics-chart {
+  display: grid;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+.luna-analytics-chart-row {
+  display: grid;
+  grid-template-columns: minmax(6rem, 10rem) minmax(2rem, 1fr) minmax(5.5rem, auto);
+  gap: 0.6rem;
+  align-items: center;
+  font-size: 0.84rem;
+}
+.luna-analytics-chart-row strong {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.luna-analytics-bar-track {
+  height: 0.7rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e5e5e7;
+}
+.luna-analytics-bar {
+  height: 100%;
+  min-width: 0.08rem;
+  border-radius: inherit;
+  background: #7b3f98;
+}
+.luna-analytics-table-wrap {
+  max-width: 100%;
+  margin-top: 0.75rem;
+  overflow-x: auto;
+}
+.luna-analytics-table-wrap table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  text-align: left;
+}
+.luna-analytics-table-wrap caption {
+  padding: 0.55rem 0;
+  color: var(--luna-muted, #55555c);
+  text-align: left;
+}
+.luna-analytics-table-wrap th,
+.luna-analytics-table-wrap td {
+  padding: 0.65rem 0.55rem;
+  border-bottom: 1px solid rgb(18 18 18 / 12%);
+  vertical-align: top;
+}
+.luna-analytics-table-wrap :is(th, td):not(:first-child) {
+  white-space: nowrap;
+}
+.luna-analytics-comparison {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 1rem 0 0;
+}
+.luna-analytics-comparison div {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.8rem;
+  background: #f0efed;
+  border-radius: 0.5rem;
+}
+.luna-analytics-comparison dt {
+  color: var(--luna-muted, #55555c);
+}
+.luna-analytics-comparison dd {
+  margin: 0;
+  font-weight: 700;
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+.luna-analytics-comparison small {
+  color: var(--luna-muted, #55555c);
+}
+.luna-analytics-payment-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.luna-analytics-payment-list li {
+  display: grid;
+  grid-template-columns: minmax(5rem, 9rem) minmax(3rem, 1fr) minmax(6rem, auto);
+  gap: 0.7rem;
+  align-items: center;
+}
+.luna-analytics-payment-list strong {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.luna-analytics-note {
+  margin-top: 0.65rem;
+}
+.luna-analytics-footnote {
+  font-size: 0.82rem;
+}
+.luna-analytics-error {
+  border-color: #8a1c2b;
+}
+.luna-analytics-error p {
+  margin: 0.5rem 0;
+}
+.luna-analytics-alert {
+  color: #744500;
+}
+@media (max-width: 760px) {
+  .luna-analytics-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .luna-analytics-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .luna-analytics-comparison {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 420px) {
+  .luna-analytics-filters {
+    grid-template-columns: 1fr;
+  }
+  .luna-analytics-chart-row {
+    grid-template-columns: minmax(4rem, 6rem) minmax(1rem, 1fr) minmax(4.5rem, auto);
+    gap: 0.35rem;
+    font-size: 0.75rem;
+  }
+  .luna-analytics-panel,
+  .luna-analytics-completeness,
+  .luna-analytics-filters {
+    padding: 0.75rem;
+  }
+  .luna-analytics-payment-list li {
+    grid-template-columns: minmax(4rem, 6rem) minmax(1rem, 1fr) minmax(5rem, auto);
+    gap: 0.4rem;
+    font-size: 0.84rem;
+  }
+}

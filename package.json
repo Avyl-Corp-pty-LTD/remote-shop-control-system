@@ -36,6 +36,7 @@
     "supabase:test:local-recovery-claim-api": "node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs local-recovery-claim-api",
     "supabase:test:evidence-resolution-kinds": "node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs evidence-resolution-kinds",
     "supabase:test:sales-api": "node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs sales-api",
+    "test:sprint5-rollback-reader": "node scripts/sprint5-local-rollback-reader.test.mjs",
     "supabase:test:sale-correction-api": "node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs sale-correction-api",
     "supabase:test:refund-lifecycle-api": "node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs refund-lifecycle-api",
     "supabase:test:refund-security-matrix": "node scripts/with-disposable-supabase.mjs node scripts/run-integration-suite.mjs refund-security-matrix",

@@ -5,7 +5,10 @@ describe('Owner navigation: Financial reports', () => {
   it('is an Owner destination placed before Reports', () => {
     const paths = ownerDestinations.map((destination) => destination.path);
     expect(paths).toContain('/owner/financial-performance');
-    expect(paths.indexOf('/owner/financial-performance')).toBe(paths.indexOf('/owner/reports') - 1);
+    expect(paths.indexOf('/owner/financial-performance')).toBe(
+      paths.indexOf('/owner/analytics') - 1,
+    );
+    expect(paths.indexOf('/owner/analytics')).toBe(paths.indexOf('/owner/reports') - 1);
   });
 
   it('includes Owner Financial Position as a separate destination before Reports', () => {

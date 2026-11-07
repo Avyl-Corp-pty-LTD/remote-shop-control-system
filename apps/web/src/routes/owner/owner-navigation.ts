@@ -96,6 +96,12 @@ export const ownerDestinations: readonly OwnerDestination[] = [
     ],
   },
   {
+    label: 'Analytics',
+    path: '/owner/analytics',
+    icon: ChartBarBig,
+    keywords: ['sales trend', 'products', 'payment mix', 'inventory movement', 'comparison'],
+  },
+  {
     label: 'Reports',
     path: '/owner/reports',
     icon: ChartColumn,

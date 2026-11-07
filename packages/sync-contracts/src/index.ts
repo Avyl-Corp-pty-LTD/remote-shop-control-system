@@ -8,6 +8,7 @@ export * from './owner-dashboard';
 export * from './owner-reports';
 export * from './owner-financial-readers';
 export * from './owner-financial-position';
+export * from './owner-shop-analytics';
 export * from './owner-refund-compat';
 
 export * from './expense-policy';

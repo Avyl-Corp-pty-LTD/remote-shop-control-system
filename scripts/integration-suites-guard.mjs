@@ -36,6 +36,14 @@ const UNIT_NODE_TESTS = new Set([
 // neither is approved for the Sprint 4 shared-cluster clone.
 const ALTERNATE_TEST_RUNNERS = new Map([
   [
+    'scripts/sprint5-local-rollback-reader.test.mjs',
+    {
+      packageScript: 'test:sprint5-rollback-reader',
+      mutates: false,
+      contract: 'rollback-only-local-disposable',
+    },
+  ],
+  [
     'scripts/sprint-13-3-conservation-manifest.test.mjs',
     {
       packageScript: 'test:conservation',
