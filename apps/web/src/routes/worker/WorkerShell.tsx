@@ -162,7 +162,7 @@ export function WorkerShell({
             to="/worker/refunds"
           >
             <RotateCcw aria-hidden="true" size={20} />
-            <span>Authorized refunds</span>
+            <span>Refunds</span>
           </Link>
           <Link
             aria-current={customerRegistrationActive ? 'page' : undefined}

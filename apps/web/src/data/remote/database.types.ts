@@ -6152,6 +6152,7 @@ export type Database = {
       owner_refund_policy_v1: { Args: { p_shop_id: string }; Returns: Json }
       worker_refund_policy_v1: { Args: { p_shop_id: string }; Returns: Json }
       owner_refund_approval_queue_v1: { Args: { p_shop_id: string }; Returns: Json }
+      worker_refund_request_status_v1: { Args: { p_shop_id: string }; Returns: Json }
       owner_decide_refund_approval_v1: {
         Args: { p_shop_id: string; p_request_id: string; p_decision: string; p_note: string }
         Returns: Json

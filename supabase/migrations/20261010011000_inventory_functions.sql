@@ -404,3 +404,5 @@ begin
  exception when unique_violation then get stacked diagnostics v_constraint_name=CONSTRAINT_NAME; if v_constraint_name in ('inventory_conversions_pkey','conversion_lines_pkey','inventory_movement_conversion_source_uidx') then return private.inventory_result(shop,oid,'rejected','entity_id_conflict'); elsif v_constraint_name='conversion_lines_shop_id_conversion_id_role_product_id_key' then return private.inventory_result(shop,oid,'rejected','conversion_invalid'); else raise; end if; end;
  return private.inventory_result(shop,oid,'accepted','conversion_recorded','conversion',cid);
 end; $function$;
+
+commit;

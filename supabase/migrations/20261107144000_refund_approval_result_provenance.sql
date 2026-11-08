@@ -9,7 +9,7 @@ begin
   if position('''refund_approval_request''' in source)=0 then raise exception 'refund_approval_result_provenance_patch_failed'; end if;
   execute source;
   new_fingerprint:=encode(extensions.digest(pg_catalog.pg_get_functiondef('public.sale_refund_authorize(jsonb)'::regprocedure),'sha256'),'hex');
-  old_fingerprint:='55616601fd9051da7d982fe01eafb56e49937c3ba537f8358677175653648e3a';
+  old_fingerprint:='8abcfa8955c854b2a22a7010464a0ec7f6ea31b77a39597840a0829c059d3f2b';
   capabilities:=pg_catalog.pg_get_functiondef('private.assert_sprint13_2b_capabilities()'::regprocedure);
   if position(old_fingerprint in capabilities)=0 then raise exception 'refund_approval_capability_pin_missing'; end if;
   capabilities:=replace(capabilities,old_fingerprint,new_fingerprint);

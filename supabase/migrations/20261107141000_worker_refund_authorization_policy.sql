@@ -252,7 +252,7 @@ do $repin$
 declare source text;
 begin
   source:=pg_catalog.pg_get_functiondef('private.assert_sprint13_2b_capabilities()'::regprocedure);
-  source:=replace(source,'a1482670214d4cef06560b288f389a425f8a3d15371736d834959b82b01212ca','55616601fd9051da7d982fe01eafb56e49937c3ba537f8358677175653648e3a');
+  source:=replace(source,'a1482670214d4cef06560b288f389a425f8a3d15371736d834959b82b01212ca','8abcfa8955c854b2a22a7010464a0ec7f6ea31b77a39597840a0829c059d3f2b');
   source:=replace(source,'727fc8f89ea80106004ad236bed00fc8a6fe02a31aa9773b634aacef64278f05','d478f6e3248faefb05b695f3e9c1fdca313469c1e7dc4da895eea2d7d8d08951');
   source:=replace(source,'4954b541e969567d5ba460c9d2973b02ea0a3164b625430656a5d4f3a2f610b6','38d012e35a1f8bdd498de969aa860e9023277b208a4cb8adefb65625f017ff35');
   execute source;

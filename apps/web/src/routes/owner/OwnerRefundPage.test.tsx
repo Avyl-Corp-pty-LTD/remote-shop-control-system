@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   submit: vi.fn(),
   access: vi.fn(),
   rpc: vi.fn(),
+  activityFeed: vi.fn(),
 }));
 vi.mock('../../auth/useAccess', () => ({ useAccess: () => mocks.access() }));
 vi.mock('../../features/sessions/useShopSession', () => ({
@@ -27,8 +28,24 @@ vi.mock('../../data/remote/client', () => ({
 vi.mock('../../data/remote/owner-dashboard', () => ({
   ownerDashboardReads: {
     saleRefundPreviewV1: mocks.preview,
+    activityFeedV2: () => mocks.activityFeed(),
     refundTasks: async () => ({ tasks: [] }),
   },
+}));
+vi.mock('../../features/refunds/refund-management-readers', () => ({
+  refundManagementReaders: {
+    ownerPolicy: async (_client: unknown, shopId: string) => {
+      const result = await mocks.rpc('owner_refund_policy_v1', { p_shop_id: shopId });
+      if (result.error) throw result.error;
+      return result.data;
+    },
+    ownerApprovals: async (_client: unknown, shopId: string) => {
+      const result = await mocks.rpc('owner_refund_approval_queue_v1', { p_shop_id: shopId });
+      if (result.error) throw result.error;
+      return result.data;
+    },
+  },
+  refundReaderMessage: () => 'Refund information could not be loaded.',
 }));
 vi.mock('../../features/refunds/owner-refund-client', () => ({
   readOwnerRefundAction: mocks.recover,
@@ -129,6 +146,16 @@ function renderPage() {
 
 function renderSearchPage() {
   return render(
+    <MemoryRouter initialEntries={['/owner/refunds?view=search']}>
+      <Routes>
+        <Route path="/owner/refunds" element={<OwnerRefundPage />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+function renderOverviewPage() {
+  return render(
     <MemoryRouter initialEntries={['/owner/refunds']}>
       <Routes>
         <Route path="/owner/refunds" element={<OwnerRefundPage />} />
@@ -215,6 +242,20 @@ describe('Owner refund authorization review', () => {
           : { data: { available: false, code: 'policy_not_configured' }, error: null },
       ),
     );
+    mocks.activityFeed.mockResolvedValue({
+      definitionVersion: 2,
+      asOf: '2026-11-08T07:00:00.000Z',
+      status: 'AVAILABLE',
+      quality: 'COMPLETE',
+      eventClassFilter: 'ALL',
+      sessionFilter: null,
+      from: null,
+      toExclusive: null,
+      items: [],
+      count: 0,
+      hasMore: false,
+      nextCursor: null,
+    });
     mocks.preview.mockResolvedValue(preview('executing', false, false));
     mocks.recover.mockResolvedValue(null);
     mocks.reconcile.mockResolvedValue(null);
@@ -236,6 +277,35 @@ describe('Owner refund authorization review', () => {
     expect(
       screen.queryByRole('button', { name: 'Finalize reported refund' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('does not label unrelated shop activity as recent refunds', async () => {
+    mocks.activityFeed.mockResolvedValue({
+      definitionVersion: 2,
+      asOf: '2026-11-08T07:00:00.000Z',
+      status: 'AVAILABLE',
+      quality: 'COMPLETE',
+      eventClassFilter: 'ALL',
+      sessionFilter: null,
+      from: null,
+      toExclusive: null,
+      items: [
+        {
+          eventId: 'sale-recorded-event',
+          eventType: 'sale.recorded',
+          summaryCode: 'sale_recorded',
+          source: { table: 'sales' },
+        },
+      ],
+      count: 1,
+      hasMore: false,
+      nextCursor: null,
+    });
+    renderOverviewPage();
+    expect(
+      await screen.findByText('No refund activity has been recorded for this shop.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('sale recorded')).not.toBeInTheDocument();
   });
 
   it('shows expired exception authority as released and offers no decision action', async () => {
@@ -264,10 +334,63 @@ describe('Owner refund authorization review', () => {
           : { data: { available: false, code: 'policy_not_configured' }, error: null },
       ),
     );
-    renderSearchPage();
+    render(
+      <MemoryRouter initialEntries={['/owner/refunds?view=exceptions']}>
+        <Routes>
+          <Route path="/owner/refunds" element={<OwnerRefundPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
 
     expect(await screen.findByRole('heading', { name: 'Approval expired' })).toBeInTheDocument();
     expect(screen.getByText(/allowance has been released/i)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Approve eligible exception' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Decline request' })).not.toBeInTheDocument();
+  });
+
+  it('shows declined requests as history without offering another decision', async () => {
+    mocks.rpc.mockImplementation((name: string) =>
+      Promise.resolve(
+        name === 'owner_refund_approval_queue_v1'
+          ? {
+              data: [
+                {
+                  requestId: '61000000-0000-4000-8000-000000000002',
+                  saleId,
+                  workerUserId: '62000000-0000-4000-8000-000000000002',
+                  workerDisplayName: 'Amina Mokoena',
+                  policyVersion: 2,
+                  businessDate: '2026-11-03',
+                  payload: { lines: [], reasonCode: 'outside_policy' },
+                  cashAmountCents: '1200',
+                  escalationCode: 'outside_voluntary_return_window',
+                  createdAt: '2026-11-02T07:00:00.000Z',
+                  expiresAt: '2026-11-03T07:00:00.000Z',
+                  decidedAt: '2026-11-02T08:00:00.000Z',
+                  state: 'declined',
+                  decisionNote: 'Please discuss this consumer-rights concern with me first.',
+                },
+              ],
+              error: null,
+            }
+          : { data: { available: false, code: 'policy_not_configured' }, error: null },
+      ),
+    );
+    render(
+      <MemoryRouter initialEntries={['/owner/refunds?view=exceptions']}>
+        <Routes>
+          <Route path="/owner/refunds" element={<OwnerRefundPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByRole('heading', { name: 'Request declined' })).toBeInTheDocument();
+    expect(screen.getByText('Amina Mokoena')).toBeInTheDocument();
+    expect(
+      screen.getByText('Owner’s note: Please discuss this consumer-rights concern with me first.'),
+    ).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Approve eligible exception' }),
     ).not.toBeInTheDocument();

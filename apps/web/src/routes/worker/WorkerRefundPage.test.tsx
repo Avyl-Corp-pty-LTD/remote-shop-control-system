@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   authorize: vi.fn(),
   submitAuthorization: vi.fn(),
   readWorkerPreview: vi.fn(),
+  readRequests: vi.fn(),
   access: vi.fn(),
 }));
 
@@ -46,6 +47,17 @@ vi.mock('../../data/remote/owner-dashboard', () => ({
     refundTasks: mocks.readTasks,
     workerSaleRefundPreviewV1: mocks.readWorkerPreview,
   },
+}));
+vi.mock('../../features/refunds/refund-management-readers', () => ({
+  refundManagementReaders: {
+    workerPolicy: async (_client: unknown, shopId: string) => {
+      const result = await mocks.rpc('worker_refund_policy_v1', { p_shop_id: shopId });
+      if (result.error) throw result.error;
+      return result.data;
+    },
+    workerRequests: () => mocks.readRequests(),
+  },
+  refundReaderMessage: () => 'Refund information could not be loaded.',
 }));
 vi.mock('../../features/refunds/worker-refund-client', () => ({
   prepareWorkerRefundAction: mocks.prepare,
@@ -98,6 +110,7 @@ describe('Worker refund execution', () => {
       error: null,
     });
     mocks.readWorkerPreview.mockResolvedValue(null);
+    mocks.readRequests.mockResolvedValue([]);
     mocks.prepare.mockResolvedValue({ command: 'sale.refund.attempt_report' });
     mocks.submit.mockResolvedValue({
       kind: 'accepted',
@@ -190,6 +203,118 @@ describe('Worker refund execution', () => {
     });
     renderPage();
     expect(await screen.findByRole('button', { name: 'Start cash refund attempt' })).toBeDisabled();
+  });
+
+  it('restores an approved return and rechecks it through the canonical preview', async () => {
+    const user = userEvent.setup();
+    const lineId = '81000000-0000-4000-8000-000000000001';
+    const saleId = '70000000-0000-4000-8000-000000000001';
+    const payload = {
+      saleId,
+      expectedRevision: 3,
+      lines: [
+        {
+          sourceType: 'sale_line' as const,
+          sourceLineId: lineId,
+          reverseQuantityThousandths: '1000',
+          returnDisposition: 'returned_sellable' as const,
+        },
+      ],
+      tenderInstruction: {
+        cashReversalCents: '1000',
+        cardReversalCents: '0',
+        creditReversalCents: '0',
+      },
+      reimbursementInstruction: { cashCents: '0', cardCents: '0' },
+      stockEffectAck: 'defer_to_count' as const,
+      reasonCode: 'customer_return',
+    };
+    const salePreview = {
+      contractVersion: 1,
+      asOf: '2026-11-08T07:00:00.000Z',
+      saleId,
+      saleReference: saleId,
+      revision: '3',
+      eligible: true,
+      denialReasonCode: null,
+      maximumRefundCents: '1000',
+      potentialAfterReservationReleaseCents: '1000',
+      lines: [
+        {
+          sourceType: 'sale_line',
+          sourceLineId: lineId,
+          productName: 'Maize meal',
+          productKind: 'physical',
+          unitCode: 'each',
+          unitPriceCents: '1000',
+          originalQuantityThousandths: '1000',
+          refundedQuantityThousandths: '0',
+          reservedQuantityThousandths: '0',
+          remainingEligibleQuantityThousandths: '1000',
+          maximumRefundCents: '1000',
+          returnDispositions: ['not_returned', 'returned_sellable'],
+        },
+      ],
+      tenders: { cashCents: '1000', cardCents: '0', creditCents: '0' },
+      creditConstraints: {
+        obligationExists: false,
+        remainingAfterRefundReservationsCents: '0',
+        reservedReductionCents: '0',
+        cardReimbursementCapacityCents: '0',
+        policyCode: 'debt_first_remainder_reimbursement',
+      },
+      authorizationHistory: [],
+      existingAuthorization: null,
+      planPreview: null,
+    };
+    mocks.readRequests.mockResolvedValue([
+      {
+        requestId: '61000000-0000-4000-8000-000000000001',
+        saleId,
+        workerUserId: onlineAccess.account.userId,
+        policyVersion: 1,
+        businessDate: '2026-11-08',
+        payload,
+        cashAmountCents: '1000',
+        escalationCode: 'owner_approval_required',
+        createdAt: '2026-11-08T07:00:00.000Z',
+        expiresAt: '2026-11-09T07:00:00.000Z',
+        state: 'approved',
+        decisionNote: null,
+      },
+    ]);
+    mocks.readWorkerPreview.mockImplementation(async (_client, _shopId, _sale, plan) =>
+      plan
+        ? {
+            ...salePreview,
+            planPreview: {
+              eligible: true,
+              denialReasonCode: null,
+              refundAmountCents: '1000',
+              expectedRevision: '3',
+            },
+          }
+        : salePreview,
+    );
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Review this approved return' }));
+    expect(await screen.findByDisplayValue('1')).toBeInTheDocument();
+    expect(screen.getByLabelText('Return condition for Maize meal')).toHaveValue(
+      'returned_sellable',
+    );
+    expect(screen.getByLabelText('Refund reason')).toHaveValue('customer_return');
+    expect(
+      screen.getByText(/Approval does not authorize a refund or cash payout/),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Check this refund with LUNA' }));
+    await waitFor(() =>
+      expect(mocks.readWorkerPreview).toHaveBeenLastCalledWith(
+        expect.anything(),
+        onlineAccess.account.shopId,
+        saleId,
+        payload,
+      ),
+    );
   });
 
   it('lets the Worker finalize an executed cash refund without requesting another payout', async () => {

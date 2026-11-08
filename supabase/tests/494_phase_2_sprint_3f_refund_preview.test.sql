@@ -807,10 +807,16 @@ update private.sale_refund_approval_requests
   set created_at=clock_timestamp()-interval '25 hours',expires_at=clock_timestamp()-interval '1 hour'
   where id=current_setting('test.policy_worker_expiry_request_id')::uuid;
 set local role authenticated;
+select pg_temp.refund_preview_act('49400000-0000-4000-8000-000000000003');
+select is(public.worker_refund_request_status_v1('49410000-0000-4000-8000-000000000001') @> jsonb_build_array(
+  jsonb_build_object('requestId',current_setting('test.policy_worker_expiry_request_id')::uuid,'state','expired')),
+  true,'Worker status reader stamps and reports expiry instead of showing an elapsed request as active');
+reset role;
+set local role authenticated;
 select pg_temp.refund_preview_act('49400000-0000-4000-8000-000000000001');
 select is(public.owner_refund_approval_queue_v1('49410000-0000-4000-8000-000000000001') @> jsonb_build_array(
   jsonb_build_object('requestId',current_setting('test.policy_worker_expiry_request_id')::uuid,'state','expired')),
-  true,'Owner queue stamps and reports expired approval state');
+  true,'Owner queue and Worker status reader report the same expired approval state');
 reset role;
 select is((select count(*)::integer from private.sale_refund_approval_expirations
   where request_id=current_setting('test.policy_worker_expiry_request_id')::uuid),1,
@@ -823,6 +829,46 @@ select pg_temp.refund_preview_act('49400000-0000-4000-8000-000000000001');
 select is(public.owner_decide_refund_approval_v1('49410000-0000-4000-8000-000000000001',
   current_setting('test.policy_worker_expiry_request_id')::uuid,'approved','too late')->>'code',
   'refund_approval_expired','Owner cannot approve an expired reservation');
+reset role;
+
+-- Historical reader stress fixtures: duplicate the valid sale/policy/request
+-- relationship but use direct inserts only to exercise bounded queue reads.
+-- They are not workflow evidence and roll back with this entire pgTAP file.
+insert into private.sale_refund_approval_requests(
+  shop_id,id,sale_id,worker_user_id,policy_version,business_date,request_payload,
+  payload_fingerprint,requested_cash_cents,escalation_code,state,created_at,
+  decided_by,decided_at,expires_at
+)
+select '49410000-0000-4000-8000-000000000001',
+  md5('owner-queue-fixture-'||i::text)::uuid,
+  '49450000-0000-4000-8000-000000000052',
+  '49400000-0000-4000-8000-000000000003',1,current_date,
+  (select request_payload from private.sale_refund_approval_requests
+    where id=current_setting('test.policy_worker_request_id')::uuid),
+  md5('owner-queue-a-'||i::text)||md5('owner-queue-b-'||i::text),100,
+  case when i<=125 then 'test_queue_open' else 'test_queue_terminal' end,
+  case when i<=125 then 'pending' else 'declined' end,
+  clock_timestamp()+interval '1 day'-make_interval(secs=>case when i<=125 then i else i-125 end),
+  case when i<=125 then null else '49400000-0000-4000-8000-000000000001'::uuid end,
+  case when i<=125 then null else clock_timestamp()+interval '1 day'-make_interval(secs=>case when i<=125 then i else i-125 end)+interval '1 second' end,
+  clock_timestamp()+interval '2 days'
+from generate_series(1,250) i;
+set local role authenticated;
+select pg_temp.refund_preview_act('49400000-0000-4000-8000-000000000001');
+select is((select count(*)::integer from jsonb_array_elements(
+  public.owner_refund_approval_queue_v1('49410000-0000-4000-8000-000000000001')) r
+  where r->>'escalationCode'='test_queue_open'),125,
+  'Owner queue retains every open request when more than 100 are present');
+select is((select count(*)::integer from jsonb_array_elements(
+  public.owner_refund_approval_queue_v1('49410000-0000-4000-8000-000000000001')) r
+  where r->>'escalationCode'='test_queue_terminal'),100,
+  'Owner queue returns only the latest 100 terminal requests');
+select ok(public.owner_refund_approval_queue_v1('49410000-0000-4000-8000-000000000001') @>
+  jsonb_build_array(jsonb_build_object('requestId',md5('owner-queue-fixture-126')::uuid)),
+  'Owner queue includes newest terminal history item');
+select ok(not (public.owner_refund_approval_queue_v1('49410000-0000-4000-8000-000000000001') @>
+  jsonb_build_array(jsonb_build_object('requestId',md5('owner-queue-fixture-250')::uuid))),
+  'Owner queue excludes terminal history older than the latest 100');
 reset role;
 
 -- A card-funded sale remains card tender in its original facts while any
@@ -869,6 +915,40 @@ select is((select count(*)::integer from private.sale_refund_authorization_legs 
   and method='cash' and tender_reversal_cents=500),1,'card-funded refund produces exactly one physical cash payout leg');
 select is((select count(*)::integer from private.sale_refund_authorization_legs where authorization_id=current_setting('test.policy_card_cash_auth_id')::uuid
   and method='card'),0,'new refund authorizations never create a card payout leg');
+
+-- The status reader is SECURITY DEFINER. A Worker from another shop must be
+-- rejected before the expiry helper can update/lock the requested shop's rows.
+insert into private.sale_refund_approval_requests(
+  shop_id,id,sale_id,worker_user_id,policy_version,business_date,request_payload,
+  payload_fingerprint,requested_cash_cents,escalation_code,state,created_at,
+  decided_by,decided_at,expires_at
+)
+select '49410000-0000-4000-8000-000000000001',
+  md5('foreign-reader-expiry-request')::uuid,
+  '49450000-0000-4000-8000-000000000052',
+  '49400000-0000-4000-8000-000000000003',1,current_date,
+  (select request_payload from private.sale_refund_approval_requests
+    where id=current_setting('test.policy_worker_request_id')::uuid),
+  md5('foreign-reader-expiry-a')||md5('foreign-reader-expiry-b'),100,
+  'test_foreign_reader_expiry','approved',clock_timestamp()-interval '25 hours',
+  '49400000-0000-4000-8000-000000000001',clock_timestamp()-interval '25 hours'+interval '1 second',
+  clock_timestamp()-interval '1 hour';
+update public.shop_memberships set revoked_at=clock_timestamp()
+  where id='49420000-0000-4000-8000-000000000004';
+insert into public.shop_memberships(id,shop_id,user_id,role,revoked_at) values
+  ('49420000-0000-4000-8000-000000000005','49410000-0000-4000-8000-000000000002',
+   '49400000-0000-4000-8000-000000000003','worker',null);
+set local role authenticated;
+select pg_temp.refund_preview_act('49400000-0000-4000-8000-000000000003');
+select throws_ok($$select public.worker_refund_request_status_v1('49410000-0000-4000-8000-000000000001')$$,
+  '42501','not_authorized','Worker from another shop cannot read the target shop request status');
+reset role;
+select is((select state from private.sale_refund_approval_requests
+  where id=md5('foreign-reader-expiry-request')::uuid),'approved',
+  'denied cross-shop status read does not expire a request in the target shop');
+select is((select count(*)::integer from private.sale_refund_approval_expirations
+  where request_id=md5('foreign-reader-expiry-request')::uuid),0,
+  'denied cross-shop status read creates no expiry audit side effect');
 
 -- Force all deferred conservation and provenance constraints while the
 -- successful refund facts still exist; the enclosing fixture then rolls back.

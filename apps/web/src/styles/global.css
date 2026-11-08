@@ -3509,6 +3509,179 @@ a {
     grid-template-columns: 1fr;
   }
 }
+
+.owner-refund-page {
+  max-width: 76rem;
+}
+.owner-refund-eyebrow {
+  margin: 0 0 0.25rem;
+  color: var(--owner-muted, #625d70);
+  font-size: 0.75rem;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.owner-refund-intro {
+  max-width: 48rem;
+  color: var(--owner-muted, #625d70);
+}
+.owner-refund-sections {
+  display: flex;
+  gap: 0.35rem;
+  max-width: 100%;
+  margin: 1.25rem 0 0.5rem;
+  padding: 0.3rem;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--owner-border, #d8d5e5);
+  scrollbar-width: thin;
+}
+.owner-refund-sections a {
+  flex: 0 0 auto;
+  min-height: 2.75rem;
+  padding: 0.7rem 1rem;
+  border-radius: 0.55rem 0.55rem 0 0;
+  color: var(--owner-text, #211b31);
+  font-weight: 650;
+  text-decoration: none;
+}
+.owner-refund-sections a:hover,
+.owner-refund-sections a:focus-visible {
+  background: #f3f0ff;
+  outline-color: #6b4ce6;
+}
+.owner-refund-sections a.is-active {
+  color: #fff;
+  background: #6b4ce6;
+}
+.owner-refund-search-panel,
+.owner-refund-activity {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1rem;
+  padding: clamp(1rem, 2vw, 1.5rem);
+  border: 1px solid var(--owner-border, #d8d5e5);
+  border-radius: 0.9rem;
+  background: var(--surface, #fff);
+}
+.owner-refund-search-panel > h2,
+.owner-refund-activity h2 {
+  margin: 0;
+}
+.owner-refund-panel-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.owner-refund-panel-heading h2 {
+  margin: 0;
+}
+.owner-refund-metric-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+.owner-refund-metric-grid article {
+  display: grid;
+  gap: 0.45rem;
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid #e3e0ec;
+  border-radius: 0.75rem;
+  background: #fcfbff;
+}
+.owner-refund-metric-grid article span {
+  color: var(--owner-muted, #625d70);
+  font-size: 0.875rem;
+}
+.owner-refund-metric-grid article strong {
+  overflow-wrap: anywhere;
+  font-size: 1.2rem;
+}
+.owner-refund-overview-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+.owner-refund-overview-grid > section {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid #e3e0ec;
+  border-radius: 0.75rem;
+}
+.owner-refund-overview-grid h3 {
+  margin-top: 0;
+}
+.owner-refund-compact-list {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+.owner-refund-compact-list li {
+  display: grid;
+  gap: 0.2rem;
+  overflow-wrap: anywhere;
+}
+.owner-refund-compact-list span,
+.owner-refund-compact-list time {
+  color: var(--owner-muted, #625d70);
+  font-size: 0.875rem;
+}
+.owner-refund-text-link,
+.owner-refund-policy-summary a {
+  font-weight: 700;
+}
+.owner-refund-policy-summary,
+.owner-refund-note {
+  padding: 0.9rem 1rem;
+  border-radius: 0.65rem;
+  background: #f5f3fa;
+}
+.owner-refund-secondary-button,
+.owner-refund-inline-button {
+  min-height: 2.5rem;
+  padding: 0.5rem 0.85rem;
+  border: 1px solid #6b4ce6;
+  border-radius: 0.55rem;
+  background: #fff;
+  color: #4930b8;
+  font-weight: 700;
+  cursor: pointer;
+}
+.owner-refund-inline-button {
+  margin-inline-start: 0.5rem;
+}
+.owner-refund-policy-form label:not(:has(input[type='checkbox'])) {
+  align-content: start;
+}
+.owner-refund-activity table {
+  width: 100%;
+  min-width: 38rem;
+  border-collapse: collapse;
+}
+.owner-refund-activity th,
+.owner-refund-activity td {
+  padding: 0.7rem;
+  border-bottom: 1px solid #e5e2ec;
+  text-align: start;
+  vertical-align: top;
+}
+@media (max-width: 55rem) {
+  .owner-refund-metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 42rem) {
+  .owner-refund-sections a {
+    padding-inline: 0.75rem;
+  }
+  .owner-refund-metric-grid,
+  .owner-refund-overview-grid {
+    grid-template-columns: 1fr;
+  }
+}
 .worker-refund-card {
   min-width: 0;
   padding: 1rem;
@@ -3554,6 +3727,26 @@ a {
 }
 .worker-refund-card button {
   min-height: 2.75rem;
+}
+.worker-refund-original-tender dl {
+  margin-top: 0.65rem;
+}
+.worker-refund-reason {
+  display: grid;
+  gap: 0.4rem;
+  max-width: 32rem;
+  margin: 1rem 0;
+  font-weight: 600;
+}
+.worker-refund-reason select {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid #c8c4d5;
+  border-radius: 0.6rem;
+  background: #fff;
+  color: #211b31;
+  font: inherit;
 }
 @media (max-width: 34rem) {
   .worker-refund-card dl {

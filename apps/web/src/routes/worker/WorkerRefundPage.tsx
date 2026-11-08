@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { formatCents } from '@avyl/domain';
 import {
@@ -19,6 +19,12 @@ import {
   type WorkerRefundActionDraft,
   type WorkerRefundActionResult,
 } from '../../features/refunds/worker-refund-client';
+import {
+  refundManagementReaders,
+  refundReaderMessage,
+  type WorkerRefundPolicyReader,
+  type WorkerRefundRequest,
+} from '../../features/refunds/refund-management-readers';
 import { WorkerShell } from './WorkerShell';
 
 function money(cents: string): string {
@@ -37,6 +43,21 @@ function taskOutcome(task: RefundExecutionTask): string {
   if (task.action === 'start') return 'Authorized; attempt not started';
   if (task.attemptOutcome === 'unresolved') return 'Started; outcome has not been reported';
   return 'Previous attempt reported not executed';
+}
+
+function requestStateLabel(state: WorkerRefundRequest['state']): string {
+  switch (state) {
+    case 'pending':
+      return 'Waiting for Owner review';
+    case 'approved':
+      return 'Owner approved; submit again for final checks';
+    case 'declined':
+      return 'Owner declined this request';
+    case 'expired':
+      return 'Owner review period expired';
+    case 'used':
+      return 'Request used by the final authorization check';
+  }
 }
 
 function resultMessage(result: WorkerRefundActionResult | null): string | null {
@@ -84,6 +105,47 @@ function workerCents(value: string): string {
   return (BigInt(whole!) * 100n + BigInt(fraction.padEnd(2, '0'))).toString();
 }
 
+function centsToRands(cents: string): string {
+  if (!/^(0|[1-9][0-9]*)$/u.test(cents)) throw new Error('Invalid server amount.');
+  const value = BigInt(cents);
+  return `${value / 100n}.${String(value % 100n).padStart(2, '0')}`;
+}
+
+function thousandthsToQuantity(thousandths: string): string {
+  const value = BigInt(thousandths);
+  const whole = value / 1000n;
+  const fraction = String(value % 1000n)
+    .padStart(3, '0')
+    .replace(/0+$/u, '');
+  return fraction ? `${whole}.${fraction}` : String(whole);
+}
+
+const refundReasonLabels: Record<string, string> = {
+  customer_return: 'Customer changed their mind',
+  faulty_product: 'Faulty or damaged item',
+  wrong_item: 'Wrong item supplied',
+  duplicate_payment: 'Duplicate payment',
+  service_not_provided: 'Service was not provided',
+  consumer_rights: 'Possible consumer rights issue',
+  fraud: 'Suspected fraud',
+};
+
+const refundConditionLabels: Record<string, string> = {
+  returned_sellable: 'Returned and suitable to sell',
+  returned_damaged: 'Returned and damaged',
+  returned_expired: 'Returned and expired',
+  not_returned: 'Item not returned',
+  digital: 'Digital or service item',
+};
+
+function reasonLabel(code: string): string {
+  return refundReasonLabels[code] ?? code.replaceAll('_', ' ');
+}
+
+function conditionLabel(code: string): string {
+  return refundConditionLabels[code] ?? code.replaceAll('_', ' ');
+}
+
 function refundCodeMessage(code: string): string {
   const messages: Record<string, string> = {
     refund_authorized:
@@ -123,6 +185,9 @@ export default function WorkerRefundPage() {
     !sessionState.stale,
   );
   const [tasks, setTasks] = useState<readonly RefundExecutionTask[]>([]);
+  const [approvalRequests, setApprovalRequests] = useState<WorkerRefundRequest[]>([]);
+  const [approvalRequestsError, setApprovalRequestsError] = useState<string | null>(null);
+  const [approvalRequestsLoading, setApprovalRequestsLoading] = useState(true);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -150,7 +215,9 @@ export default function WorkerRefundPage() {
     signature: string;
   } | null>(null);
   const [policyGuidance, setPolicyGuidance] = useState<string | null>(null);
+  const [policyData, setPolicyData] = useState<WorkerRefundPolicyReader | null>(null);
   const [authorizationBusy, setAuthorizationBusy] = useState(false);
+  const refreshSequence = useRef(0);
 
   const currentPlan = useMemo((): WorkerRefundPlan | null => {
     if (!salePreview || !saleId || !Number.isSafeInteger(Number(salePreview.revision))) return null;
@@ -253,6 +320,79 @@ export default function WorkerRefundPage() {
     }
   }
 
+  async function resumeApprovedRequest(request: WorkerRefundRequest) {
+    if (!account || account.role !== 'worker' || request.state !== 'approved') return;
+    if (request.payload.saleId !== request.saleId) {
+      setError(
+        'This approved request does not match its original sale. Ask the Owner to review it.',
+      );
+      return;
+    }
+    const clientState = getSupabaseClient();
+    if (clientState.kind !== 'ready') {
+      setError('Connect to the internet before reopening an approved refund request.');
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const data = await ownerDashboardReads.workerSaleRefundPreviewV1(
+        clientState.client,
+        account.shopId,
+        request.saleId,
+      );
+      const parsed = ownerSaleRefundPreviewV1Schema.parse(data);
+      if (
+        !parsed.saleId ||
+        parsed.revision !== String(request.payload.expectedRevision) ||
+        request.payload.lines.some(
+          (requested) => !parsed.lines.some((line) => line.sourceLineId === requested.sourceLineId),
+        )
+      ) {
+        setSalePreview(parsed);
+        setSaleId(request.saleId);
+        setSaleInput(request.saleId);
+        setError(
+          'The original sale has changed since the Owner reviewed this request. Ask the Owner to review the current sale before continuing.',
+        );
+        return;
+      }
+      setSaleId(request.saleId);
+      setSaleInput(request.saleId);
+      setSalePreview(parsed);
+      setRefundQuantities(
+        Object.fromEntries(
+          request.payload.lines.map((line) => [
+            line.sourceLineId,
+            thousandthsToQuantity(line.reverseQuantityThousandths),
+          ]),
+        ),
+      );
+      setRefundDispositions(
+        Object.fromEntries(
+          request.payload.lines.map((line) => [line.sourceLineId, line.returnDisposition]),
+        ) as typeof refundDispositions,
+      );
+      setCashReversal(centsToRands(request.payload.tenderInstruction.cashReversalCents));
+      setCardReversal(centsToRands(request.payload.tenderInstruction.cardReversalCents));
+      setCreditReversal(centsToRands(request.payload.tenderInstruction.creditReversalCents));
+      setCashReimbursement(centsToRands(request.payload.reimbursementInstruction.cashCents));
+      setReasonCode(request.payload.reasonCode);
+      setPlanPreview(null);
+      setCandidate(null);
+      setMessage(
+        'The Owner approved this exception. Review the saved return, then check it with LUNA again. Approval does not authorize a refund or cash payout.',
+      );
+    } catch {
+      setError(
+        'The approved request could not be matched to the current sale. Retry or contact the Owner.',
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
   async function previewWorkerPlan() {
     if (!account || account.role !== 'worker' || !currentPlan) {
       setError(
@@ -269,15 +409,42 @@ export default function WorkerRefundPage() {
     setError(null);
     setMessage(null);
     try {
-      const result = await ownerDashboardReads.workerSaleRefundPreviewV1(
+      let plan = currentPlan;
+      let result = await ownerDashboardReads.workerSaleRefundPreviewV1(
         clientState.client,
         account.shopId,
         saleId,
-        currentPlan,
+        plan,
       );
-      const parsed = ownerSaleRefundPreviewV1Schema.parse(result);
+      let parsed = ownerSaleRefundPreviewV1Schema.parse(result);
+      const cashOnlyOriginal =
+        salePreview?.tenders.cashCents !== '0' &&
+        salePreview?.tenders.cardCents === '0' &&
+        salePreview?.tenders.creditCents === '0';
+      if (
+        cashOnlyOriginal &&
+        parsed.planPreview?.denialReasonCode === 'refund_tender_allocation_invalid' &&
+        BigInt(parsed.planPreview.refundAmountCents) > 0n
+      ) {
+        const cashReversalCents = parsed.planPreview.refundAmountCents;
+        setCashReversal(centsToRands(cashReversalCents));
+        plan = {
+          ...plan,
+          tenderInstruction: {
+            ...plan.tenderInstruction,
+            cashReversalCents,
+          },
+        };
+        result = await ownerDashboardReads.workerSaleRefundPreviewV1(
+          clientState.client,
+          account.shopId,
+          saleId,
+          plan,
+        );
+        parsed = ownerSaleRefundPreviewV1Schema.parse(result);
+      }
       setPlanPreview(parsed);
-      setCandidate({ payload: currentPlan, signature: JSON.stringify(currentPlan) });
+      setCandidate({ payload: plan, signature: JSON.stringify(plan) });
       if (parsed.planPreview?.denialReasonCode)
         setMessage(refundCodeMessage(parsed.planPreview.denialReasonCode));
     } catch {
@@ -336,20 +503,27 @@ export default function WorkerRefundPage() {
 
   const refresh = useCallback(async () => {
     if (!account || account.role !== 'worker') return;
+    const sequence = ++refreshSequence.current;
     setRefreshing(true);
+    setApprovalRequestsLoading(true);
     setError(null);
     const clientState = getSupabaseClient();
     if (clientState.kind !== 'ready') {
       setError('Refund tasks require an internet connection. No refund action was sent.');
       setLoading(false);
       setRefreshing(false);
+      setApprovalRequestsLoading(false);
       return;
     }
-    try {
-      const result = await ownerDashboardReads.refundTasks(clientState.client, account.shopId);
-      setTasks(result.tasks);
+    const [taskResult, requestResult] = await Promise.allSettled([
+      ownerDashboardReads.refundTasks(clientState.client, account.shopId),
+      refundManagementReaders.workerRequests(clientState.client, account.shopId),
+    ]);
+    if (sequence !== refreshSequence.current) return;
+    if (taskResult.status === 'fulfilled') {
+      setTasks(taskResult.value.tasks);
       const draftEntries = await Promise.all(
-        result.tasks.map(async (task) => {
+        taskResult.value.tasks.map(async (task) => {
           const draft = await readWorkerRefundAction(
             account,
             task.authorizationId,
@@ -360,65 +534,72 @@ export default function WorkerRefundPage() {
         }),
       );
       setSavedDrafts(Object.fromEntries(draftEntries));
-    } catch {
+    } else {
+      setTasks([]);
       setError('Refund tasks could not be checked. Do not make a payment based on an old screen.');
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
     }
+    if (requestResult.status === 'fulfilled') {
+      setApprovalRequests(requestResult.value);
+      setApprovalRequestsError(null);
+    } else {
+      setApprovalRequests([]);
+      setApprovalRequestsError(refundReaderMessage(requestResult.reason, 'requests'));
+    }
+    setLoading(false);
+    setRefreshing(false);
+    setApprovalRequestsLoading(false);
   }, [account]);
 
+  /* eslint-disable react-hooks/set-state-in-effect -- Remove previous account's refund tasks and requests before fetching current Worker data. */
   useEffect(() => {
+    setApprovalRequests([]);
+    setApprovalRequestsError(null);
+    setTasks([]);
+    setSavedDrafts({});
     const timer = window.setTimeout(() => {
       void refresh();
     }, 0);
-    return () => window.clearTimeout(timer);
+    return () => {
+      refreshSequence.current += 1;
+      window.clearTimeout(timer);
+    };
   }, [refresh]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   useEffect(() => {
     if (!account || account.role !== 'worker') return;
     const clientState = getSupabaseClient();
     if (clientState.kind !== 'ready') return;
     let cancelled = false;
-    void clientState.client.rpc('worker_refund_policy_v1', { p_shop_id: account.shopId }).then(
-      ({ data, error }) => {
+    void refundManagementReaders.workerPolicy(clientState.client, account.shopId).then(
+      (value) => {
         if (cancelled) return;
-        if (error || !data) {
+        setPolicyData(value);
+        if (!value.available) {
           setPolicyGuidance(
-            'Refund policy guidance is unavailable. Ask the Owner before promising a refund.',
+            'The Owner has not configured a refund policy. Ask them before promising a refund.',
           );
-          return;
-        }
-        const value = data as {
-          available?: boolean;
-          delegated?: boolean;
-          returnWindowDays?: number;
-          allowedReasons?: string[];
-          perRefundCents?: string;
-          dailyCents?: string;
-          allowCardFundedCash?: boolean;
-          code?: string;
-        };
-        if (value.code === 'policy_not_configured' || value.available === false) {
-          setPolicyGuidance('The Owner has not configured the refund policy.');
           return;
         }
         if (!value.delegated) {
           setPolicyGuidance(
-            'The Owner has configured policy but has not delegated refund authority to your account.',
+            'The Owner has configured a policy but has not delegated refund authority to your account.',
           );
           return;
         }
-        const reasons = value.allowedReasons?.join(', ') || 'as instructed by the Owner';
+        const reasons =
+          value.allowedReasons.map(reasonLabel).join(', ') || 'as directed by the Owner';
         setPolicyGuidance(
-          `Owner policy · per refund up to ${money(value.perRefundCents ?? '0')}; daily limit ${money(value.dailyCents ?? '0')}; return review window ${value.returnWindowDays} days; permitted reasons: ${reasons}; cash for card-funded sales ${value.allowCardFundedCash ? 'requires shop policy conditions' : 'not permitted'}. Final authorization checks current limits and sale evidence.`,
+          `Owner policy · up to ${money(value.perRefundCents)} per refund and ${money(value.dailyCents)} per day. Voluntary return window: ${value.returnWindowDays} days. Reasons Workers may handle: ${reasons}. Cash refund for a card-paid sale is ${value.allowCardFundedCash ? 'subject to this shop’s policy and external rules' : 'not allowed by this shop’s policy'}. LUNA checks the current rules again when submitted.`,
         );
       },
-      () => {
-        if (!cancelled)
+      (error: unknown) => {
+        if (!cancelled) {
+          setPolicyData(null);
           setPolicyGuidance(
-            'Refund policy guidance could not be loaded. Ask the Owner before promising a refund.',
+            `${refundReaderMessage(error, 'policy')} Ask the Owner before promising a refund.`,
           );
+        }
       },
     );
     return () => {
@@ -595,9 +776,9 @@ export default function WorkerRefundPage() {
         <section className="worker-refund-card" aria-labelledby="worker-refund-new-heading">
           <h2 id="worker-refund-new-heading">Start a refund request</h2>
           <p>
-            Find the original sale, select returned items and record how the sale was originally
-            paid. Any payout is shop cash only. Preview is informational; the server checks the
-            current policy again when you submit.
+            Find the original sale, choose what is being returned and tell LUNA why. Any payout is
+            physical shop cash. The server checks current policy and sale evidence again before
+            authorization.
           </p>
           <form
             onSubmit={(event) => {
@@ -688,7 +869,7 @@ export default function WorkerRefundPage() {
                           >
                             {line.returnDispositions.map((condition) => (
                               <option key={condition} value={condition}>
-                                {condition.replaceAll('_', ' ')}
+                                {conditionLabel(condition)}
                               </option>
                             ))}
                           </select>
@@ -698,72 +879,127 @@ export default function WorkerRefundPage() {
                   </tbody>
                 </table>
               </div>
-              <fieldset className="worker-refund-cash-inputs">
-                <legend>Original sale allocation (amounts in rands)</legend>
+              <section className="worker-refund-original-tender" aria-label="Original payment">
+                <h3>How the sale was paid</h3>
                 <p>
-                  These fields describe the sale being reversed. The payout to the customer remains
-                  physical cash from the till.
+                  These are the original payments recorded on the sale. A refund payout, if
+                  authorized, is always physical cash from the till.
                 </p>
-                <label>
-                  Original cash portion reversed{' '}
-                  <input
-                    inputMode="decimal"
-                    value={cashReversal}
-                    onChange={(event) => {
-                      setCashReversal(event.target.value);
-                      setCandidate(null);
-                      setPlanPreview(null);
-                    }}
-                  />
-                </label>
-                <label>
-                  Original card portion reversed{' '}
-                  <input
-                    inputMode="decimal"
-                    value={cardReversal}
-                    onChange={(event) => {
-                      setCardReversal(event.target.value);
-                      setCandidate(null);
-                      setPlanPreview(null);
-                    }}
-                  />
-                </label>
-                <label>
-                  Original customer-credit portion reversed{' '}
-                  <input
-                    inputMode="decimal"
-                    value={creditReversal}
-                    onChange={(event) => {
-                      setCreditReversal(event.target.value);
-                      setCandidate(null);
-                      setPlanPreview(null);
-                    }}
-                  />
-                </label>
-                <label>
-                  Cash reimbursement for already-paid credit only{' '}
-                  <input
-                    inputMode="decimal"
-                    value={cashReimbursement}
-                    onChange={(event) => {
-                      setCashReimbursement(event.target.value);
-                      setCandidate(null);
-                      setPlanPreview(null);
-                    }}
-                  />
-                </label>
-                <label>
-                  Reason code{' '}
-                  <input
-                    value={reasonCode}
-                    onChange={(event) => {
-                      setReasonCode(event.target.value);
-                      setCandidate(null);
-                      setPlanPreview(null);
-                    }}
-                  />
-                </label>
-              </fieldset>
+                <dl>
+                  <dt>Cash paid</dt>
+                  <dd>{money(salePreview.tenders.cashCents)}</dd>
+                  <dt>Card paid</dt>
+                  <dd>{money(salePreview.tenders.cardCents)}</dd>
+                  <dt>Customer credit</dt>
+                  <dd>{money(salePreview.tenders.creditCents)}</dd>
+                  {salePreview.creditConstraints.obligationExists && (
+                    <>
+                      <dt>Credit still owed</dt>
+                      <dd>
+                        {money(salePreview.creditConstraints.remainingAfterRefundReservationsCents)}
+                      </dd>
+                    </>
+                  )}
+                </dl>
+              </section>
+              {salePreview.tenders.cardCents === '0' && salePreview.tenders.creditCents === '0' ? (
+                <p role="status">
+                  LUNA will use its server-calculated refundable amount against the original cash
+                  payment. You do not need to allocate the cash yourself.
+                </p>
+              ) : (
+                <fieldset className="worker-refund-cash-inputs">
+                  <legend>How much of each original payment is being reversed?</legend>
+                  <p>
+                    For a mixed payment or customer-credit sale, these amounts must match the
+                    original tender and credit records. The server checks the exact total. This does
+                    not choose the payout method: any authorized refund is paid in shop cash only.
+                  </p>
+                  <label>
+                    Original cash portion reversed{' '}
+                    <input
+                      inputMode="decimal"
+                      value={cashReversal}
+                      onChange={(event) => {
+                        setCashReversal(event.target.value);
+                        setCandidate(null);
+                        setPlanPreview(null);
+                      }}
+                    />
+                  </label>
+                  <label>
+                    Original card portion reversed{' '}
+                    <input
+                      inputMode="decimal"
+                      value={cardReversal}
+                      onChange={(event) => {
+                        setCardReversal(event.target.value);
+                        setCandidate(null);
+                        setPlanPreview(null);
+                      }}
+                    />
+                  </label>
+                  <label>
+                    Original customer-credit portion reversed{' '}
+                    <input
+                      inputMode="decimal"
+                      value={creditReversal}
+                      onChange={(event) => {
+                        setCreditReversal(event.target.value);
+                        setCandidate(null);
+                        setPlanPreview(null);
+                      }}
+                    />
+                  </label>
+                  <label>
+                    Cash reimbursement for already-paid credit only{' '}
+                    <input
+                      inputMode="decimal"
+                      value={cashReimbursement}
+                      onChange={(event) => {
+                        setCashReimbursement(event.target.value);
+                        setCandidate(null);
+                        setPlanPreview(null);
+                      }}
+                    />
+                  </label>
+                </fieldset>
+              )}
+              <label className="worker-refund-reason">
+                Why is the customer asking for a refund?
+                <select
+                  value={reasonCode}
+                  required
+                  aria-label="Refund reason"
+                  onChange={(event) => {
+                    setReasonCode(event.target.value);
+                    setCandidate(null);
+                    setPlanPreview(null);
+                  }}
+                >
+                  {[
+                    ...new Set([
+                      ...(policyData?.available
+                        ? [
+                            ...policyData.allowedReasons,
+                            ...policyData.ownerApprovalReasons,
+                            ...policyData.blockedReasons,
+                          ]
+                        : []),
+                      reasonCode,
+                    ]),
+                  ].map((code) => (
+                    <option key={code} value={code}>
+                      {reasonLabel(code)}
+                      {policyData?.available && policyData.ownerApprovalReasons.includes(code)
+                        ? ' · Owner review may be needed'
+                        : policyData?.available && policyData.blockedReasons.includes(code)
+                          ? ' · Not accepted'
+                          : ''}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <button
                 type="button"
                 disabled={loading || !onlineActive || !currentPlan}
@@ -817,6 +1053,67 @@ export default function WorkerRefundPage() {
                 </section>
               )}
             </>
+          )}
+        </section>
+        <section
+          aria-labelledby="worker-refund-requests-heading"
+          className="worker-refund-request-status"
+        >
+          <h2 id="worker-refund-requests-heading">Your refund requests</h2>
+          <p>
+            These statuses follow you across devices. A request waiting for review is not approval
+            to hand over cash.
+          </p>
+          {approvalRequestsLoading || refreshing ? (
+            <p role="status">Checking your refund requests…</p>
+          ) : approvalRequestsError ? (
+            <p role="alert">
+              {approvalRequestsError}{' '}
+              <button type="button" onClick={() => void refresh()} disabled={refreshing}>
+                Retry
+              </button>
+            </p>
+          ) : approvalRequests.length === 0 ? (
+            <p role="status">No refund requests have been submitted from this Worker account.</p>
+          ) : (
+            <ul className="worker-refund-list">
+              {approvalRequests.map((request) => (
+                <li key={request.requestId}>
+                  <h3>{requestStateLabel(request.state)}</h3>
+                  <p>
+                    Cash requested: {money(request.cashAmountCents)} · shop date{' '}
+                    {request.businessDate}
+                  </p>
+                  <p>Owner review reason: {request.escalationCode.replaceAll('_', ' ')}</p>
+                  <p>
+                    Review by:{' '}
+                    <time dateTime={request.expiresAt}>
+                      {new Date(request.expiresAt).toLocaleString()}
+                    </time>
+                  </p>
+                  {request.state === 'pending' && (
+                    <p>Do not hand over cash while the Owner is reviewing this request.</p>
+                  )}
+                  {request.state === 'approved' && (
+                    <p>
+                      The Owner’s decision is not payout authorization. Reopen the sale, submit the
+                      same return again, and wait for the server’s final decision.
+                    </p>
+                  )}
+                  {request.state === 'approved' ? (
+                    <button
+                      type="button"
+                      disabled={loading || !onlineActive}
+                      onClick={() => void resumeApprovedRequest(request)}
+                    >
+                      Review this approved return
+                    </button>
+                  ) : (
+                    <Link to={`/worker/refunds?saleId=${request.saleId}`}>Open this sale</Link>
+                  )}
+                </li>
+              ))}
+            </ul>
           )}
         </section>
         <p>
