@@ -127,7 +127,9 @@ export const ownerRefundApprovalRequestSchema = z
 
 const ownerRefundApprovalsSchema = z.array(ownerRefundApprovalRequestSchema);
 const workerRefundRequestsSchema = z.array(
-  ownerRefundApprovalRequestSchema.extend({ payload: workerRequestPayloadSchema }),
+  ownerRefundApprovalRequestSchema
+    .omit({ workerUserId: true })
+    .extend({ payload: workerRequestPayloadSchema }),
 );
 
 export type OwnerRefundPolicyReader = z.infer<typeof ownerRefundPolicyReaderSchema>;

@@ -61,4 +61,46 @@ describe('refund management readers', () => {
       ),
     ).rejects.toMatchObject({ code: 'INVALID_RESPONSE' });
   });
+
+  it('accepts the privacy-scoped Worker request shape returned by the live status RPC', async () => {
+    const request = {
+      requestId: '61000000-0000-4000-8000-000000000001',
+      saleId: '61000000-0000-4000-8000-000000000002',
+      policyVersion: 2,
+      businessDate: '2026-11-10',
+      payload: {
+        saleId: '61000000-0000-4000-8000-000000000002',
+        expectedRevision: 1,
+        lines: [
+          {
+            sourceType: 'sale_line',
+            sourceLineId: '61000000-0000-4000-8000-000000000003',
+            reverseQuantityThousandths: '1000',
+            returnDisposition: 'returned_sellable',
+          },
+        ],
+        tenderInstruction: {
+          cashReversalCents: '1000',
+          cardReversalCents: '0',
+          creditReversalCents: '0',
+        },
+        reimbursementInstruction: { cashCents: '0', cardCents: '0' },
+        stockEffectAck: 'defer_to_count',
+        reasonCode: 'customer_return',
+      },
+      cashAmountCents: '1000',
+      escalationCode: 'owner_approval_reason',
+      createdAt: '2026-11-10T07:00:00.000Z',
+      expiresAt: '2026-11-11T07:00:00.000Z',
+      state: 'approved',
+    };
+    const { client } = clientResult([request]);
+
+    await expect(
+      refundManagementReaders.workerRequests(
+        client,
+        '10000000-0000-4000-8000-000000000001',
+      ),
+    ).resolves.toEqual([request]);
+  });
 });
