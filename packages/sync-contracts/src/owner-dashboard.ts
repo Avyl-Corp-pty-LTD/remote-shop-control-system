@@ -399,6 +399,36 @@ export const ownerFreshnessSummarySchema = z
   .strict();
 export type OwnerFreshnessSummary = z.infer<typeof ownerFreshnessSummarySchema>;
 
+/** Shop-scoped Worker freshness facts. Sign-in, sessions and activity never imply presence. */
+export const ownerOperationsWorkforceV1Schema = z
+  .object({
+    asOf: instant,
+    status: z.literal('AVAILABLE'),
+    shopId: z.string().uuid(),
+    workers: z
+      .array(
+        z
+          .object({
+            workerUserId: z.string().uuid(),
+            displayName: z.string().min(1).max(80),
+            lastSignedInAt: instant.nullable(),
+            latestSession: z
+              .object({
+                sessionId: z.string().uuid(),
+                state: z.enum(['OPEN', 'ACTIVE', 'CLOSING', 'CLOSED']),
+                openedAt: instant,
+              })
+              .strict()
+              .nullable(),
+            lastActivityAt: instant.nullable(),
+          })
+          .strict(),
+      )
+      .max(100),
+  })
+  .strict();
+export type OwnerOperationsWorkforceV1 = z.infer<typeof ownerOperationsWorkforceV1Schema>;
+
 export const ownerAttentionPageSchema = z
   .object({
     asOf: instant,

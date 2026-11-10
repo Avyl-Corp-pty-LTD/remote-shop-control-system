@@ -141,11 +141,11 @@ const sourceMigrations = readdirSync(join(sourceRoot, 'supabase/migrations'))
   .sort();
 const sourceVersions = sourceMigrations.map((name) => name.slice(0, 14));
 if (
-  sourceVersions.length !== 209 ||
+  sourceVersions.length < 209 ||
   new Set(sourceVersions).size !== sourceVersions.length ||
   sourceMigrations.some((name, index) => index > 0 && sourceMigrations[index - 1] >= name)
 )
-  fail('source migration sequence is not a unique 209-entry ordered set');
+  fail('source migration sequence is not a unique, ordered set with all accepted migrations');
 
 const psql = (query) => docker([
   'exec', dbName, 'psql', '-U', 'supabase_admin', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-Atc', query,
@@ -160,7 +160,7 @@ if (
   ledger.length !== sourceVersions.length ||
   ledger.some((version, index) => version !== sourceVersions[index])
 )
-  fail('database migration ledger does not exactly match the 209 source migrations');
+  fail(`database migration ledger does not exactly match the ${sourceVersions.length} source migrations`);
 
 const profile = {
   projectId,

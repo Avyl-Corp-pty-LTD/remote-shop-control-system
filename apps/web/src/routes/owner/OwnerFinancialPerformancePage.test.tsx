@@ -1,6 +1,13 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import {
+  MemoryRouter,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OwnerFinancialPerformanceV1 } from '@avyl/sync-contracts';
 import {
@@ -85,6 +92,37 @@ function renderPage(url = '/owner/financial-performance') {
   );
 }
 
+function TestOwnerHome() {
+  const [search] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  return search.get('view') === 'performance' ? (
+    <>
+      <button onClick={() => navigate(-1)}>Browser back</button>
+      <button onClick={() => navigate(1)}>Browser forward</button>
+      <output data-testid="owner-url">{location.pathname + location.search}</output>
+      <OwnerFinancialPerformancePage />
+    </>
+  ) : (
+    <p>Overview test view</p>
+  );
+}
+
+function renderHomePerformance(url = '/owner?view=performance') {
+  generation += 1;
+  account.authGeneration = generation;
+  queryClient = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[url]}>
+        <Routes>
+          <Route path="/owner" element={<TestOwnerHome />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
 function card(name: string) {
   return screen.getByRole('article', { name });
 }
@@ -110,6 +148,46 @@ afterEach(() => {
 });
 
 describe('Owner Financial Performance screen', () => {
+  it('keeps the Performance Home section selected across presets, custom ranges, refresh and history', async () => {
+    serve(() => undefined);
+    renderHomePerformance('/owner?view=performance&keep=1');
+    await loaded();
+
+    for (const label of [
+      'Today',
+      'Previous business day',
+      'Last 7 days',
+      'Last 30 days',
+      'This month',
+      'Previous month',
+    ]) {
+      fireEvent.click(screen.getByRole('radio', { name: label }));
+      expect(screen.getByRole('radio', { name: label })).toBeChecked();
+      expect(screen.queryByText('Overview test view')).not.toBeInTheDocument();
+      expect(screen.getByTestId('owner-url')).toHaveTextContent('view=performance');
+      expect(
+        screen.getByRole('heading', { level: 1, name: 'Financial Performance' }),
+      ).toBeVisible();
+    }
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Custom range' }));
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-11-01' } });
+    fireEvent.change(screen.getByLabelText('To (included)'), { target: { value: '2026-11-05' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Show period' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Financial Performance' })).toBeVisible();
+    expect(screen.getByRole('radio', { name: 'Custom range' })).toBeChecked();
+    expect(screen.getByTestId('owner-url')).toHaveTextContent('from=2026-11-01');
+    expect(screen.getByTestId('owner-url')).toHaveTextContent('to=2026-11-05');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Browser back' }));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Financial Performance' }),
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Browser forward' }));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Financial Performance' }),
+    ).toBeVisible();
+  });
   it('requests the selected period, its preceding period and daily trend periods from the Sprint 4B reader', async () => {
     serve(() => undefined);
     renderPage();

@@ -11,6 +11,7 @@ import {
   ownerResponseAge,
   recordOwnerReceipt,
   reviewCashVariance,
+  ownerDashboardReads,
 } from './owner-dashboard';
 
 describe('Owner query safety', () => {
@@ -277,5 +278,53 @@ describe('Owner query safety', () => {
     expect(ownerResponseAge(key, 70_000)).toBe('CURRENT');
     expect(ownerResponseAge(key, 70_001)).toBe('RECENT');
     expect(ownerResponseAge(key, 310_001)).toBe('STALE');
+  });
+});
+
+describe('Owner Operations workforce reader', () => {
+  it('calls the shop-scoped RPC and validates display-safe recorded facts', async () => {
+    const payload = {
+      asOf: '2026-11-10T08:00:00.000Z',
+      status: 'AVAILABLE',
+      shopId: '10000000-0000-4000-8000-000000000001',
+      workers: [
+        {
+          workerUserId: '20000000-0000-4000-8000-000000000001',
+          displayName: 'Local Worker',
+          lastSignedInAt: null,
+          latestSession: null,
+          lastActivityAt: null,
+        },
+      ],
+    };
+    const rpc = vi.fn().mockResolvedValue({ data: payload, error: null });
+    await expect(
+      ownerDashboardReads.operationsWorkforceV1({ rpc } as never, payload.shopId),
+    ).resolves.toEqual(payload);
+    expect(rpc).toHaveBeenCalledWith('owner_operations_workforce_v1', {
+      p_shop_id: payload.shopId,
+    });
+  });
+
+  it('rejects a workforce response that contains unapproved Auth metadata', async () => {
+    const payload = {
+      asOf: '2026-11-10T08:00:00.000Z',
+      status: 'AVAILABLE',
+      shopId: '10000000-0000-4000-8000-000000000001',
+      workers: [
+        {
+          workerUserId: '20000000-0000-4000-8000-000000000001',
+          displayName: 'Local Worker',
+          lastSignedInAt: null,
+          latestSession: null,
+          lastActivityAt: null,
+          email: 'worker@example.test',
+        },
+      ],
+    };
+    const rpc = vi.fn().mockResolvedValue({ data: payload, error: null });
+    await expect(
+      ownerDashboardReads.operationsWorkforceV1({ rpc } as never, payload.shopId),
+    ).rejects.toThrow();
   });
 });

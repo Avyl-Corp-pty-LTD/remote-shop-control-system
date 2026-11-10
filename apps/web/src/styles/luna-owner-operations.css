@@ -1,0 +1,318 @@
+.luna-operations {
+  display: grid;
+  gap: 1rem;
+}
+
+.ops-intro {
+  max-width: 62rem;
+  padding: 0.25rem 0.1rem;
+}
+
+.ops-intro > p:first-child,
+.ops-eyebrow {
+  margin: 0 0 0.3rem;
+  color: var(--luna-muted, #667085);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ops-intro h2,
+.ops-card h2,
+.ops-action-group h3 {
+  margin: 0;
+  color: var(--luna-ink, #17212f);
+}
+
+.ops-intro > p:last-child {
+  margin: 0.5rem 0 0;
+  color: var(--luna-muted, #667085);
+  max-width: 68ch;
+}
+
+.ops-condition {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.1rem 1.25rem;
+  border: 1px solid var(--luna-border, #d8dee8);
+  border-radius: 1rem;
+  background: var(--luna-surface, #fff);
+}
+
+.ops-condition > svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.ops-condition.is-trading {
+  border-color: #99c9b3;
+  background: #f2faf6;
+}
+.ops-condition.is-attention {
+  border-color: #efc278;
+  background: #fff8eb;
+}
+.ops-condition.is-unknown {
+  border-color: #dda09c;
+  background: #fff5f4;
+}
+.ops-condition.is-neutral {
+  background: #f7f8fa;
+}
+.ops-condition p {
+  margin: 0.25rem 0 0;
+  color: var(--luna-muted, #667085);
+}
+.ops-condition h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.ops-condition > a,
+.ops-card-heading > a,
+.ops-action-group li > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 650;
+  color: var(--luna-link, #315e91);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.15em;
+}
+.ops-condition > a svg,
+.ops-action-group li > a svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.ops-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.ops-card {
+  min-width: 0;
+  padding: 1.15rem;
+  border: 1px solid var(--luna-border, #d8dee8);
+  border-radius: 1rem;
+  background: var(--luna-surface, #fff);
+  box-shadow: 0 0.25rem 1rem rgb(24 39 75 / 4%);
+}
+
+.ops-card-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-bottom: 0.25rem;
+}
+.ops-card-heading h2 {
+  font-size: 1.1rem;
+}
+.ops-card-heading > a {
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+.ops-updated,
+.ops-read-state,
+.ops-note,
+.ops-scope {
+  margin: 0.55rem 0 0;
+  color: var(--luna-muted, #667085);
+  font-size: 0.84rem;
+}
+.ops-read-error {
+  padding: 0.75rem;
+  border-radius: 0.65rem;
+  background: #fff2f0;
+  color: #812a26;
+}
+.ops-read-error p {
+  margin: 0 0 0.6rem;
+}
+.ops-read-error button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.ops-read-error button svg {
+  width: 1rem;
+  height: 1rem;
+}
+.ops-empty {
+  margin: 0.75rem 0 0;
+  padding: 0.8rem;
+  border-radius: 0.65rem;
+  background: #f7f8fa;
+  color: var(--luna-muted, #667085);
+}
+.ops-unknown {
+  padding: 0.8rem;
+  border-radius: 0.65rem;
+  background: #fff2f0;
+  color: #812a26;
+}
+.ops-good {
+  padding: 0.75rem;
+  border-radius: 0.65rem;
+  background: #f1f8f3;
+  color: #285c3e;
+}
+.ops-exception {
+  margin: 0.7rem 0;
+  padding: 0.85rem;
+  border-left: 0.25rem solid #b5473c;
+  border-radius: 0.4rem;
+  background: #fff5f4;
+}
+.ops-exception p {
+  margin: 0.35rem 0;
+  color: #55413f;
+}
+.ops-exception span {
+  display: inline-block;
+  margin-top: 0.3rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #812a26;
+}
+
+.ops-facts,
+.ops-worker-list dl {
+  display: grid;
+  gap: 0;
+  margin: 0.75rem 0 0;
+}
+.ops-facts > div,
+.ops-worker-list dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--luna-border, #e4e8ef);
+}
+.ops-facts dt,
+.ops-worker-list dt {
+  color: var(--luna-muted, #667085);
+}
+.ops-facts dd,
+.ops-worker-list dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+.ops-worker-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ops-worker-list li {
+  padding: 0.85rem 0;
+  border-top: 1px solid var(--luna-border, #e4e8ef);
+}
+.ops-worker-list li:first-child {
+  border-top: 0;
+}
+.ops-worker-list li > div:first-child {
+  display: grid;
+  gap: 0.15rem;
+}
+.ops-worker-list li > div:first-child span {
+  color: var(--luna-muted, #667085);
+  font-size: 0.84rem;
+}
+
+.ops-actions {
+  display: grid;
+  gap: 0.8rem;
+}
+.ops-action-group {
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--luna-border, #e4e8ef);
+}
+.ops-action-group h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.95rem;
+}
+.ops-action-group h3 span {
+  min-width: 1.5rem;
+  padding: 0.1rem 0.35rem;
+  border-radius: 99px;
+  background: #eef1f5;
+  text-align: center;
+  font-size: 0.78rem;
+}
+.ops-action-group ul {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ops-action-group li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.8rem;
+  border-radius: 0.7rem;
+  background: #f7f8fa;
+}
+.ops-action-group li[data-severity='critical'] {
+  background: #fff2f0;
+}
+.ops-action-group li[data-severity='action_required'] {
+  background: #fff8eb;
+}
+.ops-action-group li p {
+  margin: 0.2rem 0;
+  color: var(--luna-muted, #667085);
+  font-size: 0.84rem;
+}
+.ops-action-group li small {
+  color: var(--luna-muted, #667085);
+}
+.ops-action-group > .ops-empty {
+  background: transparent;
+  padding-left: 0;
+}
+.ops-scope {
+  text-align: right;
+}
+
+@media (max-width: 850px) {
+  .ops-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .ops-condition {
+    grid-template-columns: auto 1fr;
+  }
+  .ops-condition > a {
+    grid-column: 2;
+  }
+  .ops-card {
+    padding: 0.9rem;
+  }
+  .ops-card-heading {
+    flex-wrap: wrap;
+  }
+  .ops-worker-list dl > div,
+  .ops-facts > div {
+    align-items: flex-start;
+  }
+  .ops-action-group li {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .ops-scope {
+    text-align: left;
+  }
+}

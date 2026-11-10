@@ -18,7 +18,7 @@ import {
   formatOwnerTime,
 } from './owner-formatters';
 import { useOwnerRead } from './use-owner-read';
-import { ownerDashboardViewFor, type OwnerDashboardView } from './owner-navigation';
+import { ownerDashboardViewFor } from './owner-navigation';
 import { OwnerPageTitle } from './OwnerPageTitle';
 import ExistingOwnerHome from './OwnerHomePage';
 import ExistingStock from './OwnerStockPage';
@@ -74,6 +74,7 @@ import {
 
 const OwnerFinancialPerformancePage = lazy(() => import('./OwnerFinancialPerformancePage'));
 const OwnerShopAnalyticsPage = lazy(() => import('./OwnerShopAnalyticsPage'));
+const OwnerOperationsPage = lazy(() => import('./OwnerOperationsPage'));
 
 function readClient() {
   const state = getSupabaseClient();
@@ -732,27 +733,8 @@ export default function OwnerHomePage() {
     case 'performance':
       return <OwnerFinancialPerformancePage />;
     case 'operations':
-      return <OwnerViewInDevelopment view={view} />;
+      return <OwnerOperationsPage />;
   }
-}
-
-/** A future dashboard view: says so plainly, makes no reads and shows no shop data. */
-function OwnerViewInDevelopment({ view }: { readonly view: OwnerDashboardView }) {
-  const titleId = useId();
-  return (
-    <div className="owner-page luna-home">
-      <OwnerPageTitle>Shop {view.label}</OwnerPageTitle>
-      <section className="owner-card luna-panel luna-view-pending" aria-labelledby={titleId}>
-        <h2 id={titleId}>This view is being developed.</h2>
-        <p>
-          {view.label}: {view.purpose} It does not show shop data yet.
-        </p>
-        <p>
-          <Link to="/owner">Return to Overview</Link>
-        </p>
-      </section>
-    </div>
-  );
 }
 
 function OwnerOverviewDashboard() {

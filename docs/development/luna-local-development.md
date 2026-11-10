@@ -1,20 +1,20 @@
 # LUNA local development
 
-**Status: backend and integrated app established; full live refund acceptance
-is still required before Sprint 6.** Use this environment for local
-development only.
+**Status: Sprint 6 Owner Operations and Performance period navigation are
+integrated.** SEC-14, refund conservation acceptance, and historical full-suite
+regression gates remain open. Use this environment for local development only.
 
 ## Canonical application
 
 - URL: <http://127.0.0.1:5173>
 - Source worktree: `/Users/siyazingcaqithi/Documents/luna-pre-sprint6-environment-reconciliation`
-- Branch: `integration/luna-pre-sprint6-environment-reconciliation`
-- Accepted app commit: `8492d5210d542475c1916ca9c0a5dabed224c1e1`
+- Branch: `feature/luna-sprint6-owner-operations-performance`
+- Accepted app commit: current feature-branch HEAD (`git rev-parse HEAD`)
 - Backend API: `http://127.0.0.1:57331`
 - Backend project: `rcss-s14-internal-luna-dev-persistent-20`
 - PostgreSQL system ID: `7706421165863301156`
-- Migration ledger: all 209 accepted source migrations, through
-  `20261108105000`
+- Migration ledger: all 210 source migrations, through
+  `20261110120000` (`sprint_6_owner_operations_workforce`)
 - Database host port: `127.0.0.1:57332`
 
 The app's ignored `apps/web/.env.local` targets this backend. Keep it private;
@@ -105,12 +105,9 @@ volume. Starting again reuses the same system ID and migrations.
   project/system identifier before any test write.
 - Never reset, migrate, prune, or delete unrelated/shared resources.
 - Studio, Mailpit, Storage, Analytics, and Edge Runtime are not part of this
-  app's local stack. pg-meta is not used by the app and currently reports
-  unhealthy. Realtime is required for live app channels; its health is unstable
-  (11 restarts, recent health-check timeouts and port-4000 startup failures).
-  `VERIFY BACKEND` requires DB, Kong, Auth, and Realtime all report healthy and
-  must fail while Realtime is starting or unhealthy. Browser WebSocket errors
-  have been observed during this repair.
+  app's local stack. pg-meta is not used by the app. Realtime serves live app
+  channels; `VERIFY BACKEND` checks its health and fails while it is starting
+  or unhealthy. Do not infer subscription health from the rendered UI alone.
 - Existing unrelated stacks still have services published on all interfaces.
   Do not alter them as part of LUNA startup. SEC-14 remains open.
 - Sign-in and some live readers have timed out under high CPU use by other

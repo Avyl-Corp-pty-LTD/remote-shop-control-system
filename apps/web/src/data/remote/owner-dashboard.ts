@@ -4,6 +4,7 @@ import {
   cashDepositEligibleCustodiansV1Schema,
   ownerCreditSummarySchema,
   ownerFreshnessSummarySchema,
+  ownerOperationsWorkforceV1Schema,
   ownerHomeSummaryEnvelopeSchema,
   parseOwnerActivityItemsPage,
   parseOwnerAttentionItemsPage,
@@ -46,6 +47,7 @@ import {
   type OwnerActivityItemsPage,
   type OwnerAttentionItemsPage,
   type OwnerActivityFeedV2,
+  type OwnerOperationsWorkforceV1,
 } from '@avyl/sync-contracts';
 import { z } from 'zod';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -660,6 +662,11 @@ export const ownerDashboardReads = {
     parseRpc(
       client.rpc('owner_freshness_summary', { p_shop_id: shopId }),
       ownerFreshnessSummarySchema,
+    ),
+  operationsWorkforceV1: (client: Client, shopId: string): Promise<OwnerOperationsWorkforceV1> =>
+    parseRpc(
+      client.rpc('owner_operations_workforce_v1', { p_shop_id: shopId }),
+      ownerOperationsWorkforceV1Schema,
     ),
   attention: (
     client: Client,

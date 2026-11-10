@@ -1235,8 +1235,22 @@ export default function OwnerFinancialPerformancePage() {
   const current = useFinancialPerformance(period);
   const prior = useFinancialPerformance(priorPeriod);
   const periodText = period ? formatPeriod(period) : null;
-  const choosePreset = (id: string) => setSearch({ period: id });
-  const chooseCustom = (from: string, to: string) => setSearch({ period: 'custom', from, to });
+  const choosePreset = (id: string) => {
+    const next = new URLSearchParams(search);
+    next.set('view', 'performance');
+    next.set('period', id);
+    next.delete('from');
+    next.delete('to');
+    setSearch(next);
+  };
+  const chooseCustom = (from: string, to: string) => {
+    const next = new URLSearchParams(search);
+    next.set('view', 'performance');
+    next.set('period', 'custom');
+    next.set('from', from);
+    next.set('to', to);
+    setSearch(next);
+  };
   const retry = () => {
     void current.refetch();
     if (prior.isError) void prior.refetch();

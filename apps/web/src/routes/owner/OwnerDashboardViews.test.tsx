@@ -75,6 +75,11 @@ vi.mock('./OwnerShopAnalyticsPage', () => ({ default: () => <p>Analytics dashboa
 vi.mock('./OwnerFinancialPerformancePage', () => ({
   default: () => <p>Financial performance dashboard content</p>,
 }));
+vi.mock('./OwnerOperationsPage', () => ({
+  default: () => (
+    <section aria-label="Owner Operations dashboard">Operations dashboard content</section>
+  ),
+}));
 
 import OwnerHome, {
   OwnerCashPage,
@@ -577,17 +582,11 @@ describe('LUNA dashboard views', () => {
     expect(screen.queryByText('This view is being developed.')).not.toBeInTheDocument();
   });
 
-  it('keeps the genuinely unfinished Operations view explicit', () => {
+  it('renders the integrated Operations view within Home', async () => {
     renderAt('/owner?view=operations');
-    expect(screen.getByRole('heading', { level: 1, name: 'Shop Operations' })).toHaveClass(
-      'luna-page-title',
-    );
-    expect(
-      screen.getByRole('heading', { name: 'This view is being developed.' }),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/does not show shop data yet/u)).toBeInTheDocument();
+    expect(await screen.findByText('Operations dashboard content')).toBeInTheDocument();
     expect(mocks.readModules).toEqual([]);
-    expect(screen.queryByRole('heading', { name: 'Shop pulse' })).not.toBeInTheDocument();
+    expect(screen.queryByText('This view is being developed.')).not.toBeInTheDocument();
   });
 
   it('renders the approved Overview dashboard for /owner and unknown views', () => {
