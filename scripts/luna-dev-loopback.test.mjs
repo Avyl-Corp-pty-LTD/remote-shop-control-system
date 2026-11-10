@@ -58,6 +58,40 @@ test('rewrites only owned Supabase database clients to the private address and p
   assert.equal(env[1], 'DB_HOST=10.245.0.2');
 });
 
+test('limits only owned LUNA Realtime schedulers and gives its measured startup a bounded health grace', () => {
+  const name = `supabase_realtime_${projectId}`;
+  const request = JSON.parse(payload(name, ['ERL_AFLAGS=-proto_dist inet_tcp']).toString('utf8'));
+  request.Config.Healthcheck = {
+    Test: [
+      'CMD-SHELL',
+      'curl -sSfL --head -o /dev/null -H Host:realtime-dev http://127.0.0.1:4000/api/ping',
+    ],
+    Interval: 10_000_000_000,
+    Timeout: 2_000_000_000,
+    Retries: 3,
+  };
+
+  const result = pinLunaPortBindings(
+    `/v1.55/containers/create?name=${name}`,
+    Buffer.from(JSON.stringify(request)),
+  );
+  const config = JSON.parse(result.body);
+  assert.equal(config.Config.Env[0], 'ERL_AFLAGS=-proto_dist inet_tcp +S 2:2 +SDcpu 1:1 +SDio 2');
+  assert.equal(config.Config.Healthcheck.Timeout, 5_000_000_000);
+  assert.equal(config.Config.Healthcheck.StartPeriod, 90_000_000_000);
+  assert.deepEqual(result.bindings, []);
+});
+
+test('refuses to override an unexpected owned Realtime runtime configuration', () => {
+  const name = `supabase_realtime_${projectId}`;
+  const request = JSON.parse(payload(name, ['ERL_AFLAGS=-proto_dist inet_udp']).toString('utf8'));
+  request.Config.Healthcheck = { Test: ['CMD-SHELL', 'curl /api/ping'] };
+  assert.throws(() => pinLunaPortBindings(
+    `/v1.55/containers/create?name=${name}`,
+    Buffer.from(JSON.stringify(request)),
+  ), /unexpected Erlang runtime configuration/u);
+});
+
 test('rejects an unexpected public database publication', () => {
   assert.throws(() => pinLunaPortBindings(
     `/v1.55/containers/create?name=supabase_db_${projectId}`,

@@ -78,6 +78,33 @@ export function pinLunaPortBindings(
         );
       });
   }
+  if (name === `supabase_realtime_${projectId}`) {
+    if (!Array.isArray(dockerConfig.Env))
+      throw new Error('Refusing LUNA Realtime without an explicit runtime environment.');
+    const flags = dockerConfig.Env.filter((entry) => entry.startsWith('ERL_AFLAGS='));
+    if (flags.length !== 1)
+      throw new Error('Refusing LUNA Realtime without one explicit Erlang runtime flag entry.');
+    const currentFlags = flags[0].slice('ERL_AFLAGS='.length);
+    const schedulerFlags = '+S 2:2 +SDcpu 1:1 +SDio 2';
+    if (!currentFlags.includes(schedulerFlags)) {
+      if (!currentFlags.includes('-proto_dist inet_tcp'))
+        throw new Error('Refusing LUNA Realtime with an unexpected Erlang runtime configuration.');
+      dockerConfig.Env = dockerConfig.Env.map((entry) =>
+        entry.startsWith('ERL_AFLAGS=') ? `${entry} ${schedulerFlags}` : entry,
+      );
+    }
+    const healthcheck = dockerConfig.Healthcheck;
+    if (!healthcheck || !Array.isArray(healthcheck.Test) ||
+        !healthcheck.Test.join(' ').includes('/api/ping'))
+      throw new Error('Refusing LUNA Realtime without its expected health check.');
+    // Docker VM scheduling repeatedly exceeded the original 2-second probe
+    // timeout. Keep a bounded probe and require an actual successful response.
+    healthcheck.Timeout = Math.max(healthcheck.Timeout ?? 0, 5_000_000_000);
+    // Measured endpoint startup reached 86 seconds under current host load. Give
+    // the owned service 90 seconds to initialize; post-start health failures
+    // remain visible and continue to gate backend verification.
+    healthcheck.StartPeriod = Math.max(healthcheck.StartPeriod ?? 0, 90_000_000_000);
+  }
   if (name === `supabase_db_${projectId}`) {
     // Keep the database endpoint stable across service restarts. Other owned
     // Supabase services receive this private network address in their DB URLs,
