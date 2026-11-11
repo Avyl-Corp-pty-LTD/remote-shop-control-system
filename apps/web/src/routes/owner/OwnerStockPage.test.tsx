@@ -122,12 +122,14 @@ const recoveryEntry = (state: 'PREPARED' | 'SUBMITTED') => ({
   safeStatusCode: null,
 });
 
-function renderPage() {
+function renderPage(
+  section: 'overview' | 'products' | 'procurement' | 'reconciliation' | 'costing' | 'all' = 'all',
+) {
   const queryClient = new QueryClient();
   const view = render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
-        <OwnerStockPage />
+        <OwnerStockPage section={section} />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -161,7 +163,7 @@ describe('Owner stock page', () => {
     expect((await screen.findAllByText('Paraffin', { exact: false })).length).toBeGreaterThan(0);
     expect(screen.getByText('Expected stock (system record, not counted)')).toBeTruthy();
     expect(document.body.textContent ?? '').not.toMatch(/actual stock/i);
-    expect(screen.getByText(/No opening stock yet/)).toBeTruthy();
+    expect(screen.getAllByText('Opening stock needed').length).toBeGreaterThan(0);
   });
 
   it('puts the opening-stock action before the product report and allows a newly created product to be submitted', async () => {
@@ -179,11 +181,12 @@ describe('Owner stock page', () => {
     renderPage();
 
     const openingSection = await screen.findByRole('region', { name: 'Set opening stock' });
-    const productsSection = screen.getByRole('region', { name: 'Products' });
+    const productsSection = screen.getByRole('region', { name: 'Product inventory' });
     expect(
       openingSection.compareDocumentPosition(productsSection) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
 
+    fireEvent.click(screen.getByText('Enter opening quantities'));
     fireEvent.click(screen.getByLabelText(/Bread/));
     fireEvent.change(screen.getByLabelText('Opening quantity'), { target: { value: '8' } });
     fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
@@ -208,19 +211,26 @@ describe('Owner stock page', () => {
 
     renderPage();
 
+    fireEvent.click(await screen.findByText('Enter opening quantities'));
     for (const name of ['Bread', 'Milk', 'Soap', 'Rice', 'Tea']) {
       expect(await screen.findByLabelText(new RegExp(name))).toBeInTheDocument();
     }
   });
 
-  it('shows the completed message only after a successful empty stock response', async () => {
-    mocks.loadStock.mockResolvedValue([]);
+  it('shows compact completion after every active physical product is initialized', async () => {
+    mocks.loadStock.mockResolvedValue([{ ...product, expectedQuantityThousandths: '0' }]);
     renderPage();
 
-    expect(
-      await screen.findByText('All active physical products have an opening stock record.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Opening stock complete')).toBeInTheDocument();
     expect(mocks.loadStock).toHaveBeenCalledOnce();
+  });
+
+  it('shows a dedicated catalogue path when the physical product reader is empty', async () => {
+    mocks.loadStock.mockResolvedValue([]);
+    renderPage();
+    const link = await screen.findByRole('link', { name: 'Open Product Catalogue' });
+    expect(link).toHaveAttribute('href', '/owner/catalogue');
+    expect(screen.getByText('No physical products yet.')).toBeInTheDocument();
   });
 
   it('does not turn a stock-reader failure into an empty result and retries successfully', async () => {
@@ -237,10 +247,8 @@ describe('Owner stock page', () => {
       .mockResolvedValueOnce([bread]);
     renderPage();
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/Stock could not be loaded/);
-    expect(
-      screen.queryByText('All active physical products have an opening stock record.'),
-    ).not.toBeInTheDocument();
+    expect(await screen.findByText(/Stock could not be loaded/)).toHaveAttribute('role', 'alert');
+    expect(screen.queryByText('Opening stock complete')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Retry stock loading' }));
 
     expect(await screen.findByLabelText(/Bread/)).toBeInTheDocument();
@@ -262,6 +270,7 @@ describe('Owner stock page', () => {
 
     renderPage();
 
+    fireEvent.click(await screen.findByText('Enter opening quantities'));
     fireEvent.click(await screen.findByLabelText(/Bread/));
     fireEvent.change(screen.getByLabelText('Opening quantity'), { target: { value: '8' } });
     fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
@@ -289,6 +298,7 @@ describe('Owner stock page', () => {
     );
     view.queryClient.setQueryData(stockKey, { asOf: 'before' });
     view.queryClient.setQueryData(valuationKey, { asOf: 'before' });
+    fireEvent.click(await screen.findByText('Enter opening quantities'));
     fireEvent.click(await screen.findByLabelText(/Paraffin/));
     fireEvent.change(screen.getByLabelText('Opening quantity'), { target: { value: '3' } });
     fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
@@ -310,6 +320,7 @@ describe('Owner stock page', () => {
       },
     ]);
     renderPage();
+    fireEvent.click(await screen.findByText('Enter opening quantities'));
     fireEvent.click(await screen.findByLabelText(/New item/));
     fireEvent.change(screen.getByLabelText('Opening quantity'), { target: { value: '0' } });
     fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
@@ -359,6 +370,7 @@ describe('Owner stock page', () => {
       { ...product, productId: 'g2', name: 'Soap', isInitialized: false },
     ]);
     renderPage();
+    fireEvent.click(await screen.findByText('Enter opening quantities'));
     fireEvent.click(await screen.findByLabelText(/Soap/));
     fireEvent.change(screen.getByLabelText('Opening quantity'), { target: { value: '1' } });
     fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
@@ -366,11 +378,13 @@ describe('Owner stock page', () => {
   });
 
   it('sets a threshold as an exact value and clears it with an explicit null', async () => {
+    mocks.loadStock.mockResolvedValue([{ ...product, lowStockThresholdThousandths: '3500' }]);
     renderPage();
     await screen.findAllByText('Paraffin', { exact: false });
-    const inputs = screen.getAllByLabelText('Low-stock threshold');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Edit low-stock alert' })[0]!);
+    const inputs = screen.getAllByLabelText(/Low-stock alert quantity/);
     fireEvent.change(inputs[0]!, { target: { value: '3.5' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save threshold' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save alert' }));
     await waitFor(() =>
       expect(mocks.setThreshold).toHaveBeenCalledWith(
         expect.anything(),
@@ -379,7 +393,8 @@ describe('Owner stock page', () => {
         '3.5',
       ),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Clear threshold' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Edit low-stock alert' })[0]!);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear alert' }));
     await waitFor(() =>
       expect(mocks.setThreshold).toHaveBeenLastCalledWith(
         expect.anything(),
@@ -391,6 +406,37 @@ describe('Owner stock page', () => {
     expect(await screen.findByText(/threshold saved/)).toBeTruthy();
   });
 
+  it('offers a same-app button-style catalogue link and filters stock products by name', async () => {
+    mocks.loadStock.mockResolvedValue([
+      product,
+      { ...product, productId: 'g2', name: 'Bread', isInitialized: false },
+    ]);
+    renderPage();
+    const catalogueLink = await screen.findByRole('link', { name: 'Manage Product Catalogue' });
+    expect(catalogueLink).toHaveAttribute('href', '/owner/catalogue');
+    expect(catalogueLink.className).toContain('inventory-action-primary');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search products' }), {
+      target: { value: 'bread' },
+    });
+    expect(screen.getByRole('heading', { name: 'Bread' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Paraffin' })).not.toBeInTheDocument();
+  });
+
+  it('prefills a compact threshold editor from its saved value and only offers clear when set', async () => {
+    mocks.loadStock.mockResolvedValue([{ ...product, lowStockThresholdThousandths: '3500' }]);
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit low-stock alert' }));
+    expect(screen.getByLabelText(/Low-stock alert quantity/)).toHaveValue('3.500');
+    expect(screen.getByRole('button', { name: 'Clear alert' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    mocks.loadStock.mockResolvedValue([product]);
+    // The second test render starts from an unset threshold and must not expose Clear.
+    cleanup();
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit low-stock alert' }));
+    expect(screen.queryByRole('button', { name: 'Clear alert' })).not.toBeInTheDocument();
+  });
+
   it('does not repeat a saved threshold when the local list reload fails', async () => {
     mocks.loadStock
       .mockResolvedValueOnce([product])
@@ -398,10 +444,11 @@ describe('Owner stock page', () => {
       .mockResolvedValueOnce([product]);
     renderPage();
     await screen.findAllByText('Paraffin', { exact: false });
-    fireEvent.change(screen.getAllByLabelText('Low-stock threshold')[0]!, {
+    fireEvent.click(screen.getAllByRole('button', { name: 'Edit low-stock alert' })[0]!);
+    fireEvent.change(screen.getAllByLabelText(/Low-stock alert quantity/)[0]!, {
       target: { value: '2' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Save threshold' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save alert' }));
 
     expect(
       await screen.findByText("Threshold saved, but the stock list couldn't refresh."),
@@ -416,8 +463,10 @@ describe('Owner stock page', () => {
   it('rejects a threshold click after connectivity drops without calling the server', async () => {
     renderPage();
     await screen.findAllByText('Paraffin', { exact: false });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Edit low-stock alert' })[0]!);
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
-    fireEvent.click(screen.getByRole('button', { name: 'Save threshold' }));
+    fireEvent.change(screen.getByLabelText(/Low-stock alert quantity/), { target: { value: '2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save alert' }));
     expect(await screen.findByText('Connect to make this change.')).toBeInTheDocument();
     expect(mocks.setThreshold).not.toHaveBeenCalled();
   });
@@ -426,10 +475,11 @@ describe('Owner stock page', () => {
     mocks.setThreshold.mockRejectedValueOnce(new Error('threshold_product_inactive'));
     renderPage();
     await screen.findAllByText('Paraffin', { exact: false });
-    fireEvent.change(screen.getAllByLabelText('Low-stock threshold')[0]!, {
+    fireEvent.click(screen.getAllByRole('button', { name: 'Edit low-stock alert' })[0]!);
+    fireEvent.change(screen.getAllByLabelText(/Low-stock alert quantity/)[0]!, {
       target: { value: '2' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Save threshold' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save alert' }));
     expect(await screen.findByText(/was not saved/)).toBeTruthy();
   });
 
@@ -440,6 +490,16 @@ describe('Owner stock page', () => {
     for (const forbidden of [/approve/i, /add to stock/i, /convert/i, /post /i, /accept/i]) {
       expect(screen.queryByRole('button', { name: forbidden })).toBeNull();
     }
+  });
+
+  it('places unconfirmed delivery attention in Procurement, not stock-count Reconciliation', async () => {
+    const procurement = renderPage('procurement');
+    expect(await screen.findByText('UNCONFIRMED DELIVERY REPORT')).toBeInTheDocument();
+    procurement.unmount();
+    cleanup();
+    renderPage('reconciliation');
+    await screen.findByRole('heading', { name: 'Stock count reconciliation' });
+    expect(screen.queryByText('UNCONFIRMED DELIVERY REPORT')).not.toBeInTheDocument();
   });
 
   it('pages the excess reports with the server cursor and no duplicates', async () => {
@@ -493,9 +553,7 @@ describe('Owner stock page', () => {
     const loading = renderPage();
     expect(loading.container.textContent).not.toContain('Paraffin');
     expect(screen.getByText('Loading stock products…')).toBeInTheDocument();
-    expect(
-      screen.queryByText('All active physical products have an opening stock record.'),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText('Opening stock complete')).not.toBeInTheDocument();
     loading.unmount();
 
     let fail!: (error: unknown) => void;
@@ -506,10 +564,8 @@ describe('Owner stock page', () => {
     );
     renderPage();
     await act(async () => fail(new Error('network')));
-    expect(await screen.findByRole('alert')).toBeTruthy();
-    expect(
-      screen.queryByText('All active physical products have an opening stock record.'),
-    ).not.toBeInTheDocument();
+    expect(await screen.findByText(/Stock could not be loaded/)).toHaveAttribute('role', 'alert');
+    expect(screen.queryByText('Opening stock complete')).not.toBeInTheDocument();
   });
 
   it('recovery: a PREPARED entry can be closed as never sent; a SUBMITTED entry cannot be closed or resent', async () => {

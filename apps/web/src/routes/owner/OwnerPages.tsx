@@ -3666,28 +3666,6 @@ function OwnerStockSummary({ view }: { readonly view: 'overview' | 'costing' }) 
         </Section>
       )}
       {view === 'costing' && (
-        <Section title="Selling risk and inventory integrity">
-          {view === 'costing' && <ReadState loading={data.isLoading} failed={data.isError} />}
-          {view === 'costing' && d?.status === 'UNAVAILABLE' && (
-            <p role="alert">Stock summary unavailable.</p>
-          )}
-          {view === 'costing' && d?.status === 'AVAILABLE' && d.counts && (
-            <>
-              <p>Out of stock: {d.counts.outOfStock}</p>
-              <p>Low stock: {d.counts.lowStock}</p>
-              <p>Not initialised: {d.counts.notInitialized}</p>
-              <Quality value={d.quality} />
-            </>
-          )}
-          {view === 'costing' && d?.status === 'AVAILABLE' && d.counts && (
-            <p>
-              In stock with threshold: {d.counts.inStockWithThreshold} · without threshold:{' '}
-              {d.counts.missingThreshold}
-            </p>
-          )}
-        </Section>
-      )}
-      {view === 'costing' && (
         <OwnerStockValuation
           data={valuation.data}
           loading={valuation.isLoading}

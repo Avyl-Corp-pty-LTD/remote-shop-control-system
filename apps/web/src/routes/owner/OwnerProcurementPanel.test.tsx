@@ -102,6 +102,8 @@ it('renders purchase history in product units and uses Owner money formatting', 
   await waitFor(() =>
     expect(screen.getByText(/ordered 10 pack, received 4 pack, outstanding 6 pack/)).toBeTruthy(),
   );
+  fireEvent.click(screen.getByText('Manage suppliers'));
+  expect(screen.getByLabelText('Supplier name')).toHaveValue('Corner Supply');
   expect(
     screen.getByText(/ordered 10 pack, received 4 pack, outstanding 6 pack/).textContent,
   ).not.toMatch(/10000|4000|6000/);

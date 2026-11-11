@@ -52,27 +52,42 @@ export function OwnerStockReconciliation() {
   const queryClient = useQueryClient();
   const shopId = account?.shopId ?? null;
   const [counts, setCounts] = useState<StockReconciliationCount[] | null>(null);
+  const [loadState, setLoadState] = useState<'loading' | 'loaded' | 'failed'>('loading');
   const [message, setMessage] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [recoveryCount, setRecoveryCount] = useState(0);
 
   const refresh = useCallback(async () => {
     const supabase = getSupabaseClient();
-    if (!shopId || supabase.kind !== 'ready') return;
-    const [nextCounts, recoveries] = await Promise.all([
-      loadStockReconciliation(supabase.client, shopId),
-      listOpenInventoryAttemptRecovery(localDatabase, shopId),
-    ]);
-    setCounts(nextCounts);
-    setRecoveryCount(
-      recoveries.filter((item) => item.operationType === 'stock.reconciliation_decide').length,
-    );
+    setLoadState('loading');
+    setCounts(null);
+    if (!shopId || supabase.kind !== 'ready') {
+      setLoadState('failed');
+      throw new Error('Reconciliation is unavailable.');
+    }
+    try {
+      const [nextCounts, recoveries] = await Promise.all([
+        loadStockReconciliation(supabase.client, shopId),
+        listOpenInventoryAttemptRecovery(localDatabase, shopId),
+      ]);
+      setCounts(nextCounts);
+      setRecoveryCount(
+        recoveries.filter((item) => item.operationType === 'stock.reconciliation_decide').length,
+      );
+      setLoadState('loaded');
+    } catch (error) {
+      setLoadState('failed');
+      throw error;
+    }
   }, [shopId]);
 
   useEffect(() => {
     void Promise.resolve()
       .then(refresh)
-      .catch(() => setMessage('Reconciliation could not be loaded. Reconnect and try again.'));
+      .catch(() => {
+        setLoadState('failed');
+        setMessage('Reconciliation could not be loaded. Reconnect and try again.');
+      });
   }, [refresh]);
 
   async function decide(
@@ -212,7 +227,19 @@ export function OwnerStockReconciliation() {
         </button>
       ) : null}
       {counts === null ? (
-        <p>Loading count results…</p>
+        loadState === 'failed' ? (
+          <p role="alert">
+            Count results are unavailable. No count decision can be made until the reader succeeds.{' '}
+            <button
+              type="button"
+              onClick={() => void refresh().catch(() => setLoadState('failed'))}
+            >
+              Retry count results
+            </button>
+          </p>
+        ) : (
+          <p role="status">Loading count results…</p>
+        )
       ) : counts.length === 0 ? (
         <p>No submitted counts.</p>
       ) : null}

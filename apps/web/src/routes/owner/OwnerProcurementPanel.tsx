@@ -331,51 +331,54 @@ export function OwnerProcurementPanel(props: Props) {
         freight if you choose. It is not the selling price. General transport stays an operating
         expense.
       </p>
-      <fieldset disabled={busy || !props.canSync || !props.sessionActive}>
-        <legend>Suppliers</legend>
-        <ul className="inventory-list">
-          {suppliers.map((supplier) => (
-            <li key={supplier.id} className="inventory-item">
-              <strong>{supplier.name}</strong> · {supplier.is_active ? 'active' : 'inactive'}
-              <label className="inventory-field">
-                Supplier name
-                <input
-                  value={renaming[supplier.id] ?? supplier.name}
-                  onChange={(event) =>
-                    setRenaming({ ...renaming, [supplier.id]: event.target.value })
-                  }
-                />
-              </label>
-              <button
-                type="button"
-                className="inventory-touch"
-                onClick={() => void manageSupplier('rename', supplier)}
-              >
-                Save name
-              </button>
-              <button
-                type="button"
-                className="inventory-touch"
-                onClick={() => void manageSupplier('toggle', supplier)}
-              >
-                {supplier.is_active ? 'Deactivate supplier' : 'Reactivate supplier'}
-              </button>
-            </li>
-          ))}
-        </ul>
-        <label className="inventory-field">
-          New supplier
-          <input value={supplierName} onChange={(event) => setSupplierName(event.target.value)} />
-        </label>
-        <button
-          type="button"
-          className="inventory-touch"
-          disabled={!supplierName.trim()}
-          onClick={() => void manageSupplier('create')}
-        >
-          Add supplier
-        </button>
-      </fieldset>
+      <details className="procurement-supplier-disclosure">
+        <summary>Manage suppliers</summary>
+        <fieldset disabled={busy || !props.canSync || !props.sessionActive}>
+          <legend>Suppliers</legend>
+          <ul className="inventory-list">
+            {suppliers.map((supplier) => (
+              <li key={supplier.id} className="inventory-item">
+                <strong>{supplier.name}</strong> · {supplier.is_active ? 'active' : 'inactive'}
+                <label className="inventory-field">
+                  Supplier name
+                  <input
+                    value={renaming[supplier.id] ?? supplier.name}
+                    onChange={(event) =>
+                      setRenaming({ ...renaming, [supplier.id]: event.target.value })
+                    }
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="inventory-touch"
+                  onClick={() => void manageSupplier('rename', supplier)}
+                >
+                  Save name
+                </button>
+                <button
+                  type="button"
+                  className="inventory-touch"
+                  onClick={() => void manageSupplier('toggle', supplier)}
+                >
+                  {supplier.is_active ? 'Deactivate supplier' : 'Reactivate supplier'}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <label className="inventory-field">
+            New supplier
+            <input value={supplierName} onChange={(event) => setSupplierName(event.target.value)} />
+          </label>
+          <button
+            type="button"
+            className="inventory-touch"
+            disabled={!supplierName.trim()}
+            onClick={() => void manageSupplier('create')}
+          >
+            Add supplier
+          </button>
+        </fieldset>
+      </details>
       <details>
         <summary>Plan a new purchase order</summary>
         <fieldset disabled={busy || !props.canSync || !props.sessionActive}>

@@ -38,6 +38,9 @@ export function CatalogueWorkspace({ owner, showTitle = true }: Props) {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [newPhysicalProductName, setNewPhysicalProductName] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [kindFilter, setKindFilter] = useState<'all' | 'physical' | 'digital_service'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const online = capabilities.canSync;
   const canWrite = owner && capabilities.canAccessOwnerOnlineRoutes;
   const [loading, setLoading] = useState(true);
@@ -115,7 +118,18 @@ export function CatalogueWorkspace({ owner, showTitle = true }: Props) {
     return () => window.clearTimeout(timer);
   }, [refresh]);
 
-  const visibleRows = useMemo(() => rows.filter((row) => owner || row.isActive), [rows, owner]);
+  const visibleRows = useMemo(
+    () =>
+      rows
+        .filter((row) => owner || row.isActive)
+        .filter((row) => row.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()))
+        .filter((row) => kindFilter === 'all' || row.kind === kindFilter)
+        .filter(
+          (row) =>
+            statusFilter === 'all' || (statusFilter === 'active' ? row.isActive : !row.isActive),
+        ),
+    [rows, owner, search, kindFilter, statusFilter],
+  );
   const lastFetched = rows.length ? new Date(rows[0]!.fetchedAt).toLocaleString() : null;
 
   async function mutate(
@@ -229,6 +243,11 @@ export function CatalogueWorkspace({ owner, showTitle = true }: Props) {
   return (
     <section className="catalogue">
       <header>
+        {owner && (
+          <Link className="catalogue-back-link" to="/owner/stock?view=products">
+            ← Back to Stock
+          </Link>
+        )}
         <p className="eyebrow">{owner ? 'OWNER CATALOGUE' : 'SHOP CATALOGUE'}</p>
         {showTitle && <h1>{owner ? 'Products and prices' : 'Catalogue'}</h1>}
         <p role="status">
@@ -262,84 +281,120 @@ export function CatalogueWorkspace({ owner, showTitle = true }: Props) {
       {newPhysicalProductName && (
         <p role="status">
           {newPhysicalProductName} is ready for an opening balance.{' '}
-          <Link to="/owner/stock">Set its opening stock</Link>.
+          <Link to="/owner/stock?view=products">Set its opening stock</Link>.
         </p>
       )}
       {owner && !capabilities.canAccessOwnerOnlineRoutes && (
         <p role="status">Reconnect and verify Owner access to edit products.</p>
       )}
-      {owner && canWrite && (
-        <form className="catalogue-form" onSubmit={(event) => void createProduct(event)}>
-          <h2>Add a product</h2>
+      <div className="catalogue-controls" aria-label="Catalogue filters">
+        <label>
+          Search products
+          <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
+        </label>
+        <label>
+          Product type
+          <select
+            value={kindFilter}
+            onChange={(event) => setKindFilter(event.target.value as typeof kindFilter)}
+          >
+            <option value="all">All types</option>
+            <option value="physical">Physical</option>
+            <option value="digital_service">Digital service</option>
+          </select>
+        </label>
+        {owner && (
           <label>
-            Name
-            <input
-              required
-              maxLength={120}
-              value={form.name}
-              onChange={(event) => setForm({ ...form, name: event.target.value })}
-            />
-          </label>
-          <label>
-            Kind
+            Status
             <select
-              value={form.kind}
-              onChange={(event) =>
-                setForm({
-                  ...form,
-                  kind: event.target.value as typeof form.kind,
-                  unit_code: 'each',
-                  pricing_mode: event.target.value === 'physical' ? 'fixed' : form.pricing_mode,
-                })
-              }
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)}
             >
-              <option value="physical">Physical</option>
-              <option value="digital_service">Digital service</option>
+              <option value="all">All statuses</option>
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
             </select>
           </label>
-          {form.kind === 'physical' && (
+        )}
+      </div>
+      {owner && canWrite && (
+        <details className="catalogue-create">
+          <summary>Add product or service</summary>
+          <form className="catalogue-form" onSubmit={(event) => void createProduct(event)}>
+            <h2>Add a product</h2>
             <label>
-              Unit
-              <select
-                value={form.unit_code}
-                onChange={(event) => setForm({ ...form, unit_code: event.target.value })}
-              >
-                <option value="each">Each</option>
-                <option value="litre">Litre</option>
-                <option value="pack">Pack</option>
-                <option value="tray">Tray</option>
-                <option value="bag">Bag</option>
-              </select>
-            </label>
-          )}
-          {form.kind === 'digital_service' && (
-            <label>
-              Pricing
-              <select
-                value={form.pricing_mode}
-                onChange={(event) =>
-                  setForm({ ...form, pricing_mode: event.target.value as typeof form.pricing_mode })
-                }
-              >
-                <option value="fixed">Fixed</option>
-                <option value="entered_at_sale">Entered at sale</option>
-              </select>
-            </label>
-          )}
-          {form.pricing_mode === 'fixed' && (
-            <label>
-              Price (rand)
+              Name
               <input
-                inputMode="decimal"
-                placeholder="14.50"
                 required
-                value={form.price}
-                onChange={(event) => setForm({ ...form, price: event.target.value })}
+                maxLength={120}
+                value={form.name}
+                onChange={(event) => setForm({ ...form, name: event.target.value })}
               />
             </label>
-          )}
-          <button disabled={busy || !online}>Add product</button>
-        </form>
+            <label>
+              Kind
+              <select
+                value={form.kind}
+                onChange={(event) =>
+                  setForm({
+                    ...form,
+                    kind: event.target.value as typeof form.kind,
+                    unit_code: 'each',
+                    pricing_mode: event.target.value === 'physical' ? 'fixed' : form.pricing_mode,
+                  })
+                }
+              >
+                <option value="physical">Physical</option>
+                <option value="digital_service">Digital service</option>
+              </select>
+            </label>
+            {form.kind === 'physical' && (
+              <label>
+                Unit
+                <select
+                  value={form.unit_code}
+                  onChange={(event) => setForm({ ...form, unit_code: event.target.value })}
+                >
+                  <option value="each">Each</option>
+                  <option value="litre">Litre</option>
+                  <option value="pack">Pack</option>
+                  <option value="tray">Tray</option>
+                  <option value="bag">Bag</option>
+                </select>
+              </label>
+            )}
+            {form.kind === 'digital_service' && (
+              <label>
+                Pricing
+                <select
+                  value={form.pricing_mode}
+                  onChange={(event) =>
+                    setForm({
+                      ...form,
+                      pricing_mode: event.target.value as typeof form.pricing_mode,
+                    })
+                  }
+                >
+                  <option value="fixed">Fixed</option>
+                  <option value="entered_at_sale">Entered at sale</option>
+                </select>
+              </label>
+            )}
+            {form.pricing_mode === 'fixed' && (
+              <label>
+                Price (rand)
+                <input
+                  inputMode="decimal"
+                  placeholder="14.50"
+                  required
+                  value={form.price}
+                  onChange={(event) => setForm({ ...form, price: event.target.value })}
+                />
+              </label>
+            )}
+            <button disabled={busy || !online}>Add product</button>
+          </form>
+        </details>
       )}
       {loading && rows.length === 0 ? (
         <p role="status">Loading catalogue…</p>
@@ -363,81 +418,84 @@ export function CatalogueWorkspace({ owner, showTitle = true }: Props) {
                 {owner && <p>{row.isActive ? 'Active' : 'Inactive'}</p>}
               </div>
               {canWrite && (
-                <div className="catalogue-actions">
-                  <label className="sr-only" htmlFor={`rename-${row.id}`}>
-                    Rename {row.name}
-                  </label>
-                  <input
-                    id={`rename-${row.id}`}
-                    value={rename[row.id] ?? row.name}
-                    onChange={(event) => setRename({ ...rename, [row.id]: event.target.value })}
-                  />
-                  <button
-                    disabled={busy || !online}
-                    onClick={() =>
-                      void mutate(
-                        () =>
-                          runRpc('rename_product', {
-                            p_product_id: row.id,
-                            p_name: rename[row.id] ?? row.name,
-                          }),
-                        ['attention', 'sales'],
-                      )
-                    }
-                  >
-                    Rename
-                  </button>
-                  {row.pricingMode === 'fixed' && (
-                    <>
-                      <label className="sr-only" htmlFor={`price-${row.id}`}>
-                        New price for {row.name}
-                      </label>
-                      <input
-                        id={`price-${row.id}`}
-                        inputMode="decimal"
-                        placeholder="New price"
-                        onChange={(event) =>
-                          setRename({ ...rename, [`price:${row.id}`]: event.target.value })
-                        }
-                      />
-                      <button
-                        disabled={busy || !online}
-                        onClick={() =>
-                          void mutate(
-                            async () =>
-                              runRpc('set_product_price', {
-                                p_product_id: row.id,
-                                p_price_id: crypto.randomUUID(),
-                                p_price_cents: parseRandsToCents(
-                                  rename[`price:${row.id}`] ?? '',
-                                ).toString(),
-                              }),
-                            [],
-                            row.id,
-                          )
-                        }
-                      >
-                        Set price
-                      </button>
-                    </>
-                  )}
-                  <button
-                    disabled={busy || !online}
-                    onClick={() =>
-                      void mutate(
-                        () =>
-                          runRpc('set_product_active', {
-                            p_product_id: row.id,
-                            p_is_active: !row.isActive,
-                          }),
-                        ['stock', 'attention', 'home'],
-                      )
-                    }
-                  >
-                    {row.isActive ? 'Deactivate' : 'Reactivate'}
-                  </button>
-                  <button onClick={() => void showHistory(row.id)}>Price history</button>
-                </div>
+                <details className="catalogue-product-actions">
+                  <summary>Manage {row.name}</summary>
+                  <div className="catalogue-actions">
+                    <label className="sr-only" htmlFor={`rename-${row.id}`}>
+                      Rename {row.name}
+                    </label>
+                    <input
+                      id={`rename-${row.id}`}
+                      value={rename[row.id] ?? row.name}
+                      onChange={(event) => setRename({ ...rename, [row.id]: event.target.value })}
+                    />
+                    <button
+                      disabled={busy || !online}
+                      onClick={() =>
+                        void mutate(
+                          () =>
+                            runRpc('rename_product', {
+                              p_product_id: row.id,
+                              p_name: rename[row.id] ?? row.name,
+                            }),
+                          ['attention', 'sales'],
+                        )
+                      }
+                    >
+                      Rename
+                    </button>
+                    {row.pricingMode === 'fixed' && (
+                      <>
+                        <label className="sr-only" htmlFor={`price-${row.id}`}>
+                          New price for {row.name}
+                        </label>
+                        <input
+                          id={`price-${row.id}`}
+                          inputMode="decimal"
+                          placeholder="New price"
+                          onChange={(event) =>
+                            setRename({ ...rename, [`price:${row.id}`]: event.target.value })
+                          }
+                        />
+                        <button
+                          disabled={busy || !online}
+                          onClick={() =>
+                            void mutate(
+                              async () =>
+                                runRpc('set_product_price', {
+                                  p_product_id: row.id,
+                                  p_price_id: crypto.randomUUID(),
+                                  p_price_cents: parseRandsToCents(
+                                    rename[`price:${row.id}`] ?? '',
+                                  ).toString(),
+                                }),
+                              [],
+                              row.id,
+                            )
+                          }
+                        >
+                          Set price
+                        </button>
+                      </>
+                    )}
+                    <button
+                      disabled={busy || !online}
+                      onClick={() =>
+                        void mutate(
+                          () =>
+                            runRpc('set_product_active', {
+                              p_product_id: row.id,
+                              p_is_active: !row.isActive,
+                            }),
+                          ['stock', 'attention', 'home'],
+                        )
+                      }
+                    >
+                      {row.isActive ? 'Deactivate' : 'Reactivate'}
+                    </button>
+                    <button onClick={() => void showHistory(row.id)}>Price history</button>
+                  </div>
+                </details>
               )}
               {selected === row.id && (
                 <ol aria-label={`Price history for ${row.name}`}>
@@ -454,7 +512,10 @@ export function CatalogueWorkspace({ owner, showTitle = true }: Props) {
           ))}
         </div>
       )}
-      {!loading && visibleRows.length === 0 && <p>No catalogue products are available yet.</p>}
+      {!loading && rows.length === 0 && <p>No catalogue products are available yet.</p>}
+      {!loading && rows.length > 0 && visibleRows.length === 0 && (
+        <p>No products match these filters. Change the search or filters.</p>
+      )}
     </section>
   );
 }

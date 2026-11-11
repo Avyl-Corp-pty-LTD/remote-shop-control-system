@@ -164,6 +164,16 @@ describe('Owner stock reconciliation', () => {
     expect(document.body.textContent).not.toMatch(/theft|shrinkage|loss|damage/i);
   });
 
+  it('shows a retryable reader error instead of remaining on a loading state', async () => {
+    mocks.load.mockRejectedValueOnce(new Error('reader unavailable'));
+    renderPage();
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Count results are unavailable/);
+    expect(screen.queryByText('Loading count results…')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry count results' }));
+    expect(await screen.findByText('Tea tins')).toBeInTheDocument();
+    expect(mocks.load).toHaveBeenCalledTimes(2);
+  });
+
   it('submits only the displayed line reference and refreshes after a canonical approval', async () => {
     renderPage();
     await screen.findByText('Tea tins');

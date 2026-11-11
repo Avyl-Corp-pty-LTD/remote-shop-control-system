@@ -163,6 +163,10 @@ describe('catalogue surfaces', () => {
 
   it('loads the owner catalogue, fixed and variable products, and price history', async () => {
     renderWorkspace();
+    expect(screen.getByRole('link', { name: '← Back to Stock' })).toHaveAttribute(
+      'href',
+      '/owner/stock?view=products',
+    );
     expect(await screen.findByText('Paraffin')).toBeInTheDocument();
     expect(screen.getByText('R14.50')).toBeInTheDocument();
     expect(screen.getByText('Variable price')).toBeInTheDocument();
@@ -170,9 +174,22 @@ describe('catalogue surfaces', () => {
     expect(await screen.findByText(/R14.50/)).toBeInTheDocument();
   });
 
+  it('filters the existing catalogue by supported product type, status and name', async () => {
+    renderWorkspace();
+    await screen.findByText('Paraffin');
+    fireEvent.change(screen.getByLabelText('Product type'), {
+      target: { value: 'digital_service' },
+    });
+    expect(screen.getByText('Airtime')).toBeInTheDocument();
+    expect(screen.queryByText('Paraffin')).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Search products'), { target: { value: 'not found' } });
+    expect(screen.getByText(/No products match these filters/)).toBeInTheDocument();
+  });
+
   it('creates fixed products with exact cents and rejects malformed price precision', async () => {
     renderWorkspace();
     await screen.findByText('Paraffin');
+    fireEvent.click(screen.getByText('Add product or service'));
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Tea' } });
     fireEvent.change(screen.getByLabelText('Price (rand)'), { target: { value: '2.999' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add product' }));
@@ -192,13 +209,14 @@ describe('catalogue surfaces', () => {
     );
     expect(await screen.findByRole('link', { name: 'Set its opening stock' })).toHaveAttribute(
       'href',
-      '/owner/stock',
+      '/owner/stock?view=products',
     );
   });
 
   it('supports variable digital product creation, rename, price change and activation controls', async () => {
     renderWorkspace();
     await screen.findByText('Paraffin');
+    fireEvent.click(screen.getByText('Add product or service'));
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Voucher' } });
     fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'digital_service' } });
     fireEvent.change(screen.getByLabelText('Pricing'), { target: { value: 'entered_at_sale' } });

@@ -74,7 +74,11 @@ export default function OwnerStockPage({
   const [openingBusy, setOpeningBusy] = useState(false);
   const [openingOutcomeUnknown, setOpeningOutcomeUnknown] = useState(false);
   const [productSearch, setProductSearch] = useState('');
-  const [productFilter, setProductFilter] = useState<'all' | 'attention' | 'uninitialized'>('all');
+  const [productFilter, setProductFilter] = useState<
+    'all' | 'attention' | 'low' | 'out' | 'uninitialized' | 'active' | 'inactive'
+  >('all');
+  const [editingThreshold, setEditingThreshold] = useState<string | null>(null);
+  const [thresholdBusy, setThresholdBusy] = useState<string | null>(null);
   const openingSubmitLock = useRef(false);
   const stockLoadState = stockStateShopId === account?.shopId ? stockReaderState : 'loading';
   const rows =
@@ -141,7 +145,7 @@ export default function OwnerStockPage({
         setStockReaderState('failed');
       });
 
-    if (section === 'reconciliation' || section === 'all') {
+    if (section === 'procurement' || section === 'all') {
       void Promise.resolve().then(() => {
         if (!current) return;
         setExcessStateShopId(account.shopId);
@@ -258,9 +262,15 @@ export default function OwnerStockPage({
   }, [account]);
 
   async function saveThreshold(row: StockProductRow, clear: boolean) {
+    if (thresholdBusy === row.productId) return;
     const state = getSupabaseClient();
     if (!account || state.kind !== 'ready') return;
     const text = clear ? null : (thresholds[row.productId] ?? '');
+    if (!clear && (text === null || text.trim() === '')) {
+      setNotice('Enter a low-stock alert quantity or cancel.');
+      return;
+    }
+    setThresholdBusy(row.productId);
     try {
       assertOnline();
       const outcome = await setLowStockThreshold(state.client, account.shopId, row.productId, text);
@@ -269,6 +279,7 @@ export default function OwnerStockPage({
         return;
       }
       setNotice(`${row.name}: threshold saved.`);
+      setEditingThreshold(null);
       void invalidateOwnerModules(queryClient, account.shopId, account.authGeneration, [
         'stock',
         'attention',
@@ -286,6 +297,8 @@ export default function OwnerStockPage({
           ? 'Connect to make this change.'
           : 'The threshold was not saved. Check the value; inactive products cannot get a new threshold.',
       );
+    } finally {
+      setThresholdBusy(null);
     }
   }
 
@@ -433,7 +446,7 @@ export default function OwnerStockPage({
       ) : null}
       {stockLoadState === 'failed' ? (
         <p role="alert" className="inventory-alert">
-          Stock could not be loaded. Check the connection and try again.{' '}
+          Stock could not be loaded. We can’t confirm opening stock status.{' '}
           <button type="button" onClick={() => void reloadProducts().catch(() => undefined)}>
             Retry stock loading
           </button>
@@ -442,6 +455,13 @@ export default function OwnerStockPage({
       {notice ? (
         <p role={openingNoticeRole(notice)}>
           {notice}
+          {openingOutcomeUnknown && (
+            <>
+              {' '}
+              Do not submit it again.{' '}
+              <Link to="/owner/stock?view=reconciliation">Check saved operation status</Link>.
+            </>
+          )}
           {notice.includes("couldn't refresh") && (
             <button
               type="button"
@@ -572,25 +592,82 @@ export default function OwnerStockPage({
       stockLoadState === 'loaded' &&
       rows !== null ? (
         <>
-          <section aria-labelledby="owner-opening-stock">
-            <h2 id="owner-opening-stock">Set opening stock</h2>
+          <header className="inventory-products-header">
+            <div>
+              <h2>Products &amp; Inventory</h2>
+              <p>Manage stock levels, opening quantities and low-stock alerts.</p>
+            </div>
+            {account?.role === 'owner' && (
+              <Link
+                className="inventory-action-link inventory-action-primary"
+                to="/owner/catalogue"
+              >
+                Manage Product Catalogue
+              </Link>
+            )}
+          </header>
+          <div className="owner-stock-summary-grid" aria-label="Inventory summary">
             <p>
-              Record what is on hand when stock tracking begins. A zero quantity is a valid,
-              permanent opening record.
+              <strong>{rows.length}</strong>
+              <span>Tracked physical products</span>
             </p>
             <p>
-              Opening balances cannot be edited as ordinary stock values; later changes use stock
-              movements.
+              <strong>{rows.filter((row) => row.isActive && !row.isInitialized).length}</strong>
+              <span>Opening stock needed</span>
             </p>
-            {rows.filter((row) => !row.isInitialized && row.isActive).length === 0 ? (
-              <p>All active physical products have an opening stock record.</p>
+            <p>
+              <strong>
+                {rows.filter((row) => row.isActive && stockStateFor(row) === 'low_stock').length}
+              </strong>
+              <span>Low stock</span>
+            </p>
+            <p>
+              <strong>
+                {rows.filter((row) => row.isActive && stockStateFor(row) === 'out_of_stock').length}
+              </strong>
+              <span>Out of stock</span>
+            </p>
+          </div>
+
+          <section aria-labelledby="owner-opening-stock" className="inventory-opening-panel">
+            {rows.length === 0 ? (
+              <>
+                <h2 id="owner-opening-stock">No physical products yet.</h2>
+                <p>Add a physical product in the catalogue to begin tracking expected stock.</p>
+                {account?.role === 'owner' && (
+                  <Link className="inventory-action-link" to="/owner/catalogue">
+                    Open Product Catalogue
+                  </Link>
+                )}
+              </>
+            ) : rows.filter((row) => row.isActive && !row.isInitialized).length === 0 ? (
+              <div className="inventory-opening-complete">
+                <span aria-hidden="true">✓</span>
+                <div>
+                  <h2 id="owner-opening-stock">Opening stock complete</h2>
+                  <p>
+                    All active physical products have an opening stock record. Future quantity
+                    changes use normal stock movements.
+                  </p>
+                </div>
+              </div>
             ) : (
-              <details open>
-                <summary>
-                  Set opening quantities for{' '}
-                  {rows.filter((row) => !row.isInitialized && row.isActive).length} products
-                </summary>
-                <>
+              <>
+                <div className="inventory-opening-heading">
+                  <div>
+                    <h2 id="owner-opening-stock">Set opening stock</h2>
+                    <p>
+                      {rows.filter((row) => row.isActive && row.isInitialized).length} of{' '}
+                      {rows.filter((row) => row.isActive).length} products initialized. This is a
+                      one-time starting record; zero is valid.
+                    </p>
+                  </div>
+                  <span className="inventory-status-badge">
+                    {rows.filter((row) => row.isActive && !row.isInitialized).length} remaining
+                  </span>
+                </div>
+                <details>
+                  <summary>Enter opening quantities</summary>
                   <ul className="inventory-list">
                     {rows
                       .filter((row) => !row.isInitialized && row.isActive)
@@ -649,19 +726,32 @@ export default function OwnerStockPage({
                       until its status is confirmed below.
                     </p>
                   )}
-                </>
-              </details>
+                </details>
+              </>
             )}
           </section>
 
           <section aria-labelledby="owner-products">
-            <h2 id="owner-products">Products</h2>
-            <p>
-              <Link to="/owner/catalogue">Manage product catalogue</Link>
-            </p>
+            <div className="inventory-section-heading">
+              <div>
+                <h2 id="owner-products">Product inventory</h2>
+                <p className="inventory-caption">
+                  Expected stock is calculated from recorded movements; it is not a physical count.
+                </p>
+              </div>
+              {latestReceiptAt && (
+                <p className="inventory-caption">
+                  Latest receipt{' '}
+                  {new Intl.DateTimeFormat('en-ZA', {
+                    dateStyle: 'medium',
+                    timeZone: 'Africa/Johannesburg',
+                  }).format(new Date(latestReceiptAt))}
+                </p>
+              )}
+            </div>
             <div className="stock-product-controls">
               <label>
-                Search products{' '}
+                Search products
                 <input
                   type="search"
                   value={productSearch}
@@ -669,82 +759,185 @@ export default function OwnerStockPage({
                 />
               </label>
               <label>
-                Show{' '}
+                Filter products
                 <select
                   value={productFilter}
                   onChange={(event) => setProductFilter(event.target.value as typeof productFilter)}
                 >
-                  <option value="all">All products</option>
+                  <option value="all">All stock</option>
                   <option value="attention">Stock needs attention</option>
+                  <option value="active">Active products</option>
+                  <option value="inactive">Inactive products</option>
+                  <option value="low">Low stock</option>
+                  <option value="out">Out of stock</option>
                   <option value="uninitialized">Opening stock needed</option>
                 </select>
               </label>
             </div>
-            {rows.length === 0 ? <p>No physical products are available in the catalogue.</p> : null}
-            <ul className="inventory-list">
+            {rows.length === 0 && <p>No physical products are available in the catalogue.</p>}
+            {rows.length > 0 &&
+              rows
+                .filter((row) =>
+                  row.name.toLocaleLowerCase().includes(productSearch.trim().toLocaleLowerCase()),
+                )
+                .filter((row) => {
+                  const state = stockStateFor(row);
+                  return (
+                    productFilter === 'all' ||
+                    (productFilter === 'attention' && row.isActive && state !== 'in_stock') ||
+                    (productFilter === 'active' && row.isActive) ||
+                    (productFilter === 'inactive' && !row.isActive) ||
+                    (productFilter === 'low' && row.isActive && state === 'low_stock') ||
+                    (productFilter === 'out' && row.isActive && state === 'out_of_stock') ||
+                    (productFilter === 'uninitialized' && row.isActive && !row.isInitialized)
+                  );
+                }).length === 0 && (
+                <p>No products match these filters. Change the search or filter.</p>
+              )}
+            <ul className="inventory-list inventory-product-list">
               {rows
                 .filter((row) =>
                   row.name.toLocaleLowerCase().includes(productSearch.trim().toLocaleLowerCase()),
                 )
-                .filter(
-                  (row) =>
+                .filter((row) => {
+                  const state = stockStateFor(row);
+                  return (
                     productFilter === 'all' ||
-                    (productFilter === 'uninitialized'
-                      ? !row.isInitialized
-                      : stockStateFor(row) !== 'in_stock'),
-                )
+                    (productFilter === 'attention' && row.isActive && state !== 'in_stock') ||
+                    (productFilter === 'active' && row.isActive) ||
+                    (productFilter === 'inactive' && !row.isActive) ||
+                    (productFilter === 'low' && row.isActive && state === 'low_stock') ||
+                    (productFilter === 'out' && row.isActive && state === 'out_of_stock') ||
+                    (productFilter === 'uninitialized' && row.isActive && !row.isInitialized)
+                  );
+                })
                 .map((row) => {
                   const state = stockStateFor(row);
                   return (
-                    <li key={row.productId} className={`inventory-item inventory-item-${state}`}>
-                      <strong>{row.name}</strong> · {STOCK_STATE_LABEL[state]} ·{' '}
-                      {row.isInitialized
-                        ? `${formatThousandths(row.expectedQuantityThousandths, row.unitMaxDecimals)} ${row.unitCode}`
-                        : 'No opening stock yet'}
-                      {row.lowStockThresholdThousandths !== null ? (
-                        <span>
-                          {' '}
-                          · threshold{' '}
-                          {formatThousandths(row.lowStockThresholdThousandths, row.unitMaxDecimals)}
-                        </span>
-                      ) : (
-                        <span> · no threshold</span>
-                      )}
-                      <span>
-                        {' '}
-                        · {row.isActive ? 'Active' : 'Inactive'}
-                        {row.lastReceiptAt
-                          ? ` · Last receipt ${row.lastReceiptAt.slice(0, 10)}`
-                          : ''}
-                      </span>
-                      <div className="inventory-threshold">
-                        <label className="inventory-field">
-                          Low-stock threshold
-                          <input
-                            inputMode="decimal"
-                            value={thresholds[row.productId] ?? ''}
-                            onChange={(event) =>
-                              setThresholds({ ...thresholds, [row.productId]: event.target.value })
-                            }
-                          />
-                        </label>
-                        <button
-                          type="button"
-                          className="inventory-touch"
-                          disabled={!account || !capabilities.canSync}
-                          onClick={() => saveThreshold(row, false)}
-                        >
-                          Save threshold
-                        </button>
-                        <button
-                          type="button"
-                          className="inventory-touch"
-                          disabled={!account || !capabilities.canSync}
-                          onClick={() => saveThreshold(row, true)}
-                        >
-                          Clear threshold
-                        </button>
+                    <li
+                      key={row.productId}
+                      className={`inventory-product-card inventory-item-${state}`}
+                    >
+                      <div className="inventory-product-main">
+                        <div className="inventory-product-title">
+                          <h3>{row.name}</h3>
+                          <span
+                            className={`inventory-status-badge ${row.isActive ? '' : 'inventory-status-muted'}`}
+                          >
+                            {row.isActive ? 'Active' : 'Inactive'}
+                          </span>
+                        </div>
+                        <div className="inventory-expected-quantity">
+                          <span>Expected stock</span>
+                          <strong>
+                            {row.isInitialized
+                              ? `${formatThousandths(row.expectedQuantityThousandths, row.unitMaxDecimals)} ${row.unitCode}`
+                              : 'Opening stock needed'}
+                          </strong>
+                          <span className="inventory-stock-state">{STOCK_STATE_LABEL[state]}</span>
+                        </div>
+                        <div className="inventory-threshold-summary">
+                          <span>Low-stock alert</span>
+                          <strong>
+                            {row.lowStockThresholdThousandths !== null
+                              ? `${formatThousandths(row.lowStockThresholdThousandths, row.unitMaxDecimals)} ${row.unitCode}`
+                              : 'No threshold configured'}
+                          </strong>
+                        </div>
+                        {row.lastReceiptAt && (
+                          <p className="inventory-caption">
+                            Last recorded receipt{' '}
+                            {new Intl.DateTimeFormat('en-ZA', {
+                              dateStyle: 'medium',
+                              timeZone: 'Africa/Johannesburg',
+                            }).format(new Date(row.lastReceiptAt))}
+                          </p>
+                        )}
                       </div>
+                      {account?.role === 'owner' && (
+                        <div className="inventory-threshold-actions">
+                          {editingThreshold === row.productId ? (
+                            <div className="inventory-threshold-editor">
+                              <label className="inventory-field">
+                                Low-stock alert quantity ({row.unitCode})
+                                <input
+                                  inputMode="decimal"
+                                  value={
+                                    thresholds[row.productId] ??
+                                    (row.lowStockThresholdThousandths === null
+                                      ? ''
+                                      : formatThousandths(
+                                          row.lowStockThresholdThousandths,
+                                          row.unitMaxDecimals,
+                                        ))
+                                  }
+                                  onChange={(event) =>
+                                    setThresholds({
+                                      ...thresholds,
+                                      [row.productId]: event.target.value,
+                                    })
+                                  }
+                                />
+                              </label>
+                              <div className="inventory-button-row">
+                                <button
+                                  type="button"
+                                  className="inventory-touch inventory-button-primary"
+                                  disabled={
+                                    !capabilities.canSync || thresholdBusy === row.productId
+                                  }
+                                  onClick={() => void saveThreshold(row, false)}
+                                >
+                                  {thresholdBusy === row.productId ? 'Saving…' : 'Save alert'}
+                                </button>
+                                {row.lowStockThresholdThousandths !== null && (
+                                  <button
+                                    type="button"
+                                    className="inventory-touch"
+                                    disabled={
+                                      !capabilities.canSync || thresholdBusy === row.productId
+                                    }
+                                    onClick={() => void saveThreshold(row, true)}
+                                  >
+                                    Clear alert
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  className="inventory-touch"
+                                  onClick={() => {
+                                    setEditingThreshold(null);
+                                    setNotice(null);
+                                  }}
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              className="inventory-touch"
+                              disabled={!capabilities.canSync}
+                              onClick={() => {
+                                setThresholds({
+                                  ...thresholds,
+                                  [row.productId]:
+                                    row.lowStockThresholdThousandths === null
+                                      ? ''
+                                      : formatThousandths(
+                                          row.lowStockThresholdThousandths,
+                                          row.unitMaxDecimals,
+                                        ),
+                                });
+                                setEditingThreshold(row.productId);
+                              }}
+                            >
+                              Edit low-stock alert
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </li>
                   );
                 })}
@@ -753,7 +946,7 @@ export default function OwnerStockPage({
         </>
       ) : null}
 
-      {(section === 'reconciliation' || section === 'all') && (
+      {(section === 'procurement' || section === 'all') && (
         <section aria-labelledby="owner-excess">
           <h2 id="owner-excess">Unconfirmed delivery reports</h2>
           <p className="inventory-caption">
@@ -786,17 +979,17 @@ export default function OwnerStockPage({
               </li>
             ))}
           </ul>
-          {currentExcess?.hasMore ? (
+          {currentExcess?.hasMore && (
             <button type="button" className="inventory-touch" onClick={loadMore}>
               Load more reports
             </button>
-          ) : null}
-          {currentExcess ? (
+          )}
+          {currentExcess && (
             <p className="inventory-caption">
               {currentExcess.totalCount} report{currentExcess.totalCount === '1' ? '' : 's'} in
               total.
             </p>
-          ) : null}
+          )}
         </section>
       )}
 
