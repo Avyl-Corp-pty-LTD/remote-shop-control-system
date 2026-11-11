@@ -61,6 +61,7 @@ function renderPage() {
 }
 
 async function fillLine(options: { paid?: string; source?: 'till' | 'non_till' } = {}) {
+  await screen.findByRole('button', { name: 'Add Paraffin' });
   fireEvent.change(screen.getByLabelText('Supplier name'), { target: { value: 'Corner  Supply' } });
   fireEvent.click(screen.getByRole('button', { name: 'Urgent restock' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Add Paraffin' }));
@@ -95,6 +96,24 @@ describe('Worker emergency purchase page', () => {
     renderPage();
     expect(await screen.findByRole('button', { name: 'Add Paraffin' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Add Uninitialized item' })).toBeNull();
+  });
+
+  it('distinguishes a product reader failure from a confirmed empty product list', async () => {
+    mocks.loadStock
+      .mockRejectedValueOnce(new Error('reader unavailable'))
+      .mockResolvedValueOnce([]);
+    renderPage();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Eligible products could not be loaded. The list is not confirmed.',
+    );
+    expect(screen.queryByText(/No active initialized physical products/)).toBeNull();
+    expect(screen.queryByLabelText('Supplier name')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry products' }));
+    expect(
+      await screen.findByText(
+        'No active initialized physical products are available for an emergency purchase.',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('shows the controlled reasons and the payment choices as labelled controls', async () => {
@@ -176,7 +195,7 @@ describe('Worker emergency purchase page', () => {
     ).toBe(true);
   });
 
-  it('shows success, a plain deterministic rejection, and an unresolved state with a retry', async () => {
+  it('shows success, a deterministic rejection, and freezes an uncertain submission for recovery', async () => {
     mocks.submitEmergency.mockResolvedValueOnce({
       kind: 'rejected',
       code: 'purchase_payment_amount_mismatch',
@@ -194,18 +213,9 @@ describe('Worker emergency purchase page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Record emergency purchase' }));
     expect(await screen.findByText(/Checking whether this was recorded/)).toBeTruthy();
 
-    mocks.submitEmergency.mockResolvedValueOnce({
-      kind: 'recorded',
-      code: 'emergency_purchase_recorded',
-      operationId: 'e4',
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Record emergency purchase' }));
-    await waitFor(() => expect(mocks.submitEmergency).toHaveBeenCalledTimes(3));
-    const [first, , third] = mocks.submitEmergency.mock.calls.map((call) => call[1]);
-    expect(third.attemptId).toBe(first.attemptId);
-    expect(third.purchaseId).toBe(first.purchaseId);
-    expect(third.receiptId).toBe(first.receiptId);
-    expect(third.lineIds).toEqual(first.lineIds);
-    expect(await screen.findByText('Emergency purchase recorded.')).toBeTruthy();
+    await waitFor(() => expect(mocks.submitEmergency).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole('button', { name: 'Submission pending' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Change details' })).toBeDisabled();
+    expect(screen.getByText(/unfinished inventory entry in Stock → Reconciliation/)).toBeTruthy();
   });
 });

@@ -136,8 +136,34 @@ describe('Worker receiving page', () => {
     fireEvent.change(input, { target: { value: '5' } });
     fireEvent.click(screen.getByRole('button', { name: 'Review receipt' }));
     expect(
-      await screen.findByText('More than the amount still expected. Check the delivery.'),
+      await screen.findByText(
+        'More than the amount still expected. Extra quantities cannot be recorded here yet; contact the Owner. Nothing was added to stock.',
+      ),
     ).toBeTruthy();
+  });
+
+  it('explains that zero leaves the line outstanding and cannot be recorded as no delivery', async () => {
+    renderPage();
+    await openDelivery();
+    fireEvent.click(screen.getByRole('button', { name: 'Short' }));
+    fireEvent.change(screen.getByLabelText('Quantity received'), { target: { value: '0' } });
+    expect(
+      await screen.findByText('No quantity recorded. This item remains outstanding.'),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Review receipt' }));
+    expect(await screen.findByText(/No received quantities to record/)).toBeTruthy();
+    expect(mocks.submitReceive).not.toHaveBeenCalled();
+  });
+
+  it('distinguishes a failed delivery read from an empty list and retries it', async () => {
+    mocks.loadReceiving.mockRejectedValueOnce(new Error('read failed')).mockResolvedValueOnce([]);
+    renderPage();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Deliveries could not be loaded');
+    expect(screen.getByRole('button', { name: 'Retry deliveries' })).toBeInTheDocument();
+    expect(screen.queryByText('No expected deliveries are waiting.')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry deliveries' }));
+    expect(await screen.findByText('No expected deliveries are waiting.')).toBeInTheDocument();
+    expect(mocks.loadReceiving).toHaveBeenCalledTimes(2);
   });
 
   it('shows the authoritative refusal copy for over-receipt and for an uninitialized product', async () => {
@@ -165,7 +191,7 @@ describe('Worker receiving page', () => {
     expect(document.body.textContent ?? '').not.toContain('inventory_not_initialized');
   });
 
-  it('says a send is still being confirmed, and a retry resends the same identity and payload', async () => {
+  it('freezes an uncertain receipt and prevents duplicate submission', async () => {
     mocks.submitReceive.mockResolvedValue({ kind: 'unresolved', operationId: 'o4' });
     renderPage();
     await openDelivery();
@@ -173,12 +199,11 @@ describe('Worker receiving page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Review receipt' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Record receipt' }));
     expect(await screen.findByText(/Checking whether this was recorded/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Record receipt' }));
-    await waitFor(() => expect(mocks.submitReceive).toHaveBeenCalledTimes(2));
-    const [first, second] = mocks.submitReceive.mock.calls.map((call) => call[1]);
-    expect(second.attemptId).toBe(first.attemptId);
-    expect(second.receiptId).toBe(first.receiptId);
-    expect(second.receiptLineIds).toEqual(first.receiptLineIds);
+    expect(screen.getByRole('button', { name: 'Submission pending' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Change' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Back to deliveries' })).toBeDisabled();
+    expect(screen.getByText(/unfinished inventory entry in Stock → Reconciliation/)).toBeTruthy();
+    expect(mocks.submitReceive).toHaveBeenCalledTimes(1);
   });
 
   it('is online-only: offline shows the reason and cannot record', async () => {
@@ -211,7 +236,7 @@ describe('Worker receiving page', () => {
     });
     expect(await screen.findByText('Receipt recorded. Expected stock is updating.')).toBeTruthy();
     expect(
-      await screen.findByText('Deliveries could not be loaded. Check the connection.'),
+      await screen.findByText('Deliveries could not be loaded. The list is not confirmed.'),
     ).toBeTruthy();
     expect(document.body.textContent ?? '').not.toMatch(/Expected stock: \d/);
   });

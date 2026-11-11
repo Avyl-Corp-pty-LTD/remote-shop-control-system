@@ -100,7 +100,8 @@ export function planReceiveLine(
     return {
       kind: 'problem',
       purchaseLineId: line.purchaseLineId,
-      message: 'More than the amount still expected. Check the delivery.',
+      message:
+        'More than the amount still expected. Extra quantities cannot be recorded here yet; contact the Owner. Nothing was added to stock.',
     };
   if (value === 0n) return { kind: 'omit', purchaseLineId: line.purchaseLineId };
   return { kind: 'include', purchaseLineId: line.purchaseLineId, thousandths: value.toString() };

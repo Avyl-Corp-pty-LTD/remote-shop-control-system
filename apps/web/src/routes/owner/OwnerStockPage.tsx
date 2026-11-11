@@ -4,7 +4,6 @@ import { Link } from 'react-router-dom';
 import { InventoryRecoveryPanel } from './InventoryRecoveryPanel';
 import { OwnerStockReconciliation } from './OwnerStockReconciliation';
 import { OwnerCostSetup } from './OwnerCostSetup';
-import { OwnerEmergencyPurchasePanel } from './OwnerEmergencyPurchasePanel';
 import { OwnerProcurementPanel } from './OwnerProcurementPanel';
 import { useAccess } from '../../auth/useAccess';
 import { localDatabase } from '../../data/local/database';
@@ -15,12 +14,10 @@ import { useShopSession } from '../../features/sessions/useShopSession';
 import { listOpenInventoryAttemptRecovery } from '../../data/local/inventory-attempts';
 import {
   loadEmergencyCostAttention,
-  loadExcessAttention,
   loadStockProducts,
   setLowStockThreshold,
   createRecordContext,
   submitOpeningStock,
-  type ExcessAttentionPage,
   type StockProductRow,
 } from '../../features/inventory/inventory-client';
 import {
@@ -60,10 +57,6 @@ export default function OwnerStockPage({
   const [stockRows, setStockRows] = useState<StockProductRow[] | null>(null);
   const [stockReaderState, setStockReaderState] = useState<ReaderLoadState>('loading');
   const [stockStateShopId, setStockStateShopId] = useState<string | null>(null);
-  const [excess, setExcess] = useState<ExcessAttentionPage | null>(null);
-  const [excessItems, setExcessItems] = useState<ExcessAttentionPage['items']>([]);
-  const [excessReaderState, setExcessReaderState] = useState<ReaderLoadState>('loading');
-  const [excessStateShopId, setExcessStateShopId] = useState<string | null>(null);
   const [costs, setCosts] = useState<CostAttention | null>(null);
   const [costsReaderState, setCostsReaderState] = useState<ReaderLoadState>('loading');
   const [costsStateShopId, setCostsStateShopId] = useState<string | null>(null);
@@ -83,9 +76,6 @@ export default function OwnerStockPage({
   const stockLoadState = stockStateShopId === account?.shopId ? stockReaderState : 'loading';
   const rows =
     stockStateShopId === account?.shopId && stockReaderState === 'loaded' ? stockRows : null;
-  const excessLoadState = excessStateShopId === account?.shopId ? excessReaderState : 'loading';
-  const currentExcess = excessStateShopId === account?.shopId ? excess : null;
-  const currentExcessItems = excessStateShopId === account?.shopId ? excessItems : [];
   const costsLoadState = costsStateShopId === account?.shopId ? costsReaderState : 'loading';
   const currentCosts = costsStateShopId === account?.shopId ? costs : null;
 
@@ -118,10 +108,6 @@ export default function OwnerStockPage({
         setStockStateShopId(account?.shopId ?? null);
         setStockRows(null);
         setStockReaderState('failed');
-        setExcessStateShopId(account?.shopId ?? null);
-        setExcess(null);
-        setExcessItems([]);
-        setExcessReaderState('failed');
         setCostsStateShopId(account?.shopId ?? null);
         setCosts(null);
         setCostsReaderState('failed');
@@ -144,35 +130,6 @@ export default function OwnerStockPage({
         setStockRows(null);
         setStockReaderState('failed');
       });
-
-    if (section === 'procurement' || section === 'all') {
-      void Promise.resolve().then(() => {
-        if (!current) return;
-        setExcessStateShopId(account.shopId);
-        setExcessReaderState('loading');
-      });
-      void loadExcessAttention(state.client, account.shopId)
-        .then((attention) => {
-          if (!current) return;
-          setExcess(attention);
-          setExcessItems(attention.items);
-          setExcessReaderState('loaded');
-        })
-        .catch(() => {
-          if (!current) return;
-          setExcess(null);
-          setExcessItems([]);
-          setExcessReaderState('failed');
-        });
-    } else {
-      void Promise.resolve().then(() => {
-        if (!current) return;
-        setExcessStateShopId(account.shopId);
-        setExcess(null);
-        setExcessItems([]);
-        setExcessReaderState('loading');
-      });
-    }
 
     if (section === 'costing' || section === 'all') {
       void Promise.resolve().then(() => {
@@ -204,27 +161,6 @@ export default function OwnerStockPage({
       current = false;
     };
   }, [account, section]);
-
-  async function reloadExcessAttention() {
-    const state = getSupabaseClient();
-    if (!account || state.kind !== 'ready') {
-      setExcessStateShopId(account?.shopId ?? null);
-      setExcessReaderState('failed');
-      return;
-    }
-    setExcessStateShopId(account.shopId);
-    setExcessReaderState('loading');
-    try {
-      const attention = await loadExcessAttention(state.client, account.shopId);
-      setExcess(attention);
-      setExcessItems(attention.items);
-      setExcessReaderState('loaded');
-    } catch {
-      setExcess(null);
-      setExcessItems([]);
-      setExcessReaderState('failed');
-    }
-  }
 
   async function reloadEmergencyCostAttention() {
     const state = getSupabaseClient();
@@ -299,24 +235,6 @@ export default function OwnerStockPage({
       );
     } finally {
       setThresholdBusy(null);
-    }
-  }
-
-  async function loadMore() {
-    const state = getSupabaseClient();
-    if (!account || state.kind !== 'ready' || !currentExcess?.nextCursor) return;
-    setExcessReaderState('loading');
-    try {
-      const page = await loadExcessAttention(
-        state.client,
-        account.shopId,
-        currentExcess.nextCursor,
-      );
-      setExcess(page);
-      setExcessItems([...currentExcessItems, ...page.items]);
-      setExcessReaderState('loaded');
-    } catch {
-      setExcessReaderState('failed');
     }
   }
 
@@ -563,29 +481,6 @@ export default function OwnerStockPage({
           products={rows}
           onValuationChange={invalidateStockReads}
         />
-      ) : null}
-
-      {(section === 'procurement' || section === 'all') &&
-      account?.role === 'owner' &&
-      rows !== null &&
-      rows !== undefined &&
-      ownerCostClient.kind === 'ready' ? (
-        <details>
-          <summary>Record an emergency purchase</summary>
-          <OwnerEmergencyPurchasePanel
-            shopId={account.shopId}
-            actorId={account.userId}
-            deviceId={account.deviceId}
-            membershipId={account.membershipId}
-            shopSessionId={shopSession.session?.id ?? null}
-            sessionActive={shopSession.session?.state === 'active' && !shopSession.stale}
-            canSync={capabilities.canSync}
-            client={ownerCostClient.client}
-            db={localDatabase}
-            products={rows}
-            onValuationChange={invalidateStockReads}
-          />
-        </details>
       ) : null}
 
       {(section === 'products' || section === 'all') &&
@@ -945,53 +840,6 @@ export default function OwnerStockPage({
           </section>
         </>
       ) : null}
-
-      {(section === 'procurement' || section === 'all') && (
-        <section aria-labelledby="owner-excess">
-          <h2 id="owner-excess">Unconfirmed delivery reports</h2>
-          <p className="inventory-caption">
-            Delivery quantity exceeded the amount still expected. Not recorded as stock.
-          </p>
-          {excessLoadState === 'loading' ? <p role="status">Loading delivery reports…</p> : null}
-          {excessLoadState === 'failed' ? (
-            <p role="alert">
-              Delivery reports could not be loaded.{' '}
-              <button type="button" onClick={() => void reloadExcessAttention()}>
-                Retry delivery reports
-              </button>
-            </p>
-          ) : null}
-          {excessLoadState === 'loaded' && currentExcessItems.length === 0 ? (
-            <p>No reports.</p>
-          ) : null}
-          <ul className="inventory-list">
-            {currentExcessItems.map((item) => (
-              <li
-                key={item.operationId + item.purchaseLineId}
-                className="inventory-item inventory-item-attention"
-              >
-                <strong>UNCONFIRMED DELIVERY REPORT</strong> · {item.productName} ·{' '}
-                {item.supplierName}
-                <div>
-                  Submitted {formatThousandths(item.submittedThousandths, 3)} · still expected{' '}
-                  {formatThousandths(item.remainingThousandths, 3)} · Not recorded as stock.
-                </div>
-              </li>
-            ))}
-          </ul>
-          {currentExcess?.hasMore && (
-            <button type="button" className="inventory-touch" onClick={loadMore}>
-              Load more reports
-            </button>
-          )}
-          {currentExcess && (
-            <p className="inventory-caption">
-              {currentExcess.totalCount} report{currentExcess.totalCount === '1' ? '' : 's'} in
-              total.
-            </p>
-          )}
-        </section>
-      )}
 
       {(section === 'reconciliation' || section === 'all') && (
         <>

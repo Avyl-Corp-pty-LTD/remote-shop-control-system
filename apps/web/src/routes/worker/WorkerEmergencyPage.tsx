@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { formatCents } from '@avyl/domain';
 import { useAccess } from '../../auth/useAccess';
 import { localDatabase } from '../../data/local/database';
@@ -29,8 +30,10 @@ export default function WorkerEmergencyPage() {
   const { account } = useAccess();
   const sessionState = useShopSession({ includeClosed: false });
   const session = sessionState.session;
+  const accountShopId = account?.shopId;
   const online = useOnline();
   const [products, setProducts] = useState<StockProductRow[] | null>(null);
+  const [productState, setProductState] = useState<'loading' | 'loaded' | 'failed'>('loading');
   const [lines, setLines] = useState<EmergencyLineInput[]>([]);
   const [supplierName, setSupplierName] = useState('');
   const [reason, setReason] = useState<EmergencyReason | null>(null);
@@ -47,13 +50,29 @@ export default function WorkerEmergencyPage() {
     lineIds: Record<string, { purchaseLineId: string; receiptLineId: string }>;
   } | null>(null);
 
-  useEffect(() => {
+  const refreshProducts = useCallback(() => {
     const state = getSupabaseClient();
-    if (!account || state.kind !== 'ready') return;
-    loadStockProducts(state.client, account.shopId)
-      .then(setProducts)
-      .catch(() => setProducts([]));
-  }, [account]);
+    setProductState('loading');
+    setProducts(null);
+    if (!accountShopId || state.kind !== 'ready') {
+      setProductState('failed');
+      return;
+    }
+    loadStockProducts(state.client, accountShopId)
+      .then((rows) => {
+        setProducts(rows);
+        setProductState('loaded');
+      })
+      .catch(() => {
+        setProducts(null);
+        setProductState('failed');
+      });
+  }, [accountShopId]);
+  useEffect(() => {
+    // Explicit loading state is shown before the asynchronous product read begins.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    refreshProducts();
+  }, [refreshProducts]);
 
   const review = reviewEmergency({ supplierName, reason, paymentSource, paymentText, lines });
 
@@ -128,7 +147,7 @@ export default function WorkerEmergencyPage() {
     }
   }
 
-  const initialized = (products ?? []).filter((row) => row.isInitialized);
+  const initialized = (products ?? []).filter((row) => row.isInitialized && row.isActive);
 
   return (
     <WorkerShell
@@ -146,6 +165,21 @@ export default function WorkerEmergencyPage() {
             Emergency purchases need a connection. Nothing is saved while offline.
           </p>
         ) : null}
+        {!session || session.state !== 'active' ? (
+          <p role="alert" className="inventory-alert">
+            An active shop session is required. Open the shop from{' '}
+            <Link to="/worker">Worker Home</Link> when trading is ready.
+          </p>
+        ) : null}
+        {productState === 'loading' ? <p role="status">Loading eligible products…</p> : null}
+        {productState === 'failed' ? (
+          <p role="alert" className="inventory-alert">
+            Eligible products could not be loaded. The list is not confirmed.{' '}
+            <button type="button" className="inventory-touch" onClick={refreshProducts}>
+              Retry products
+            </button>
+          </p>
+        ) : null}
         {result?.kind === 'recorded' ? (
           <p role="status" className="inventory-success">
             Emergency purchase recorded.
@@ -161,7 +195,11 @@ export default function WorkerEmergencyPage() {
           </p>
         ) : null}
 
-        {!reviewing ? (
+        {productState === 'loaded' &&
+        products?.filter((row) => row.isInitialized && row.isActive).length === 0 ? (
+          <p>No active initialized physical products are available for an emergency purchase.</p>
+        ) : null}
+        {productState === 'loaded' && !reviewing ? (
           <form
             className="inventory-form"
             onSubmit={(event) => {
@@ -246,11 +284,15 @@ export default function WorkerEmergencyPage() {
                 onChange={(e) => setPaymentText(e.target.value)}
               />
             </label>
-            <button type="submit" className="inventory-touch inventory-primary">
+            <button
+              type="submit"
+              className="inventory-touch inventory-primary"
+              disabled={session?.state !== 'active' || initialized.length === 0}
+            >
               Review purchase
             </button>
           </form>
-        ) : (
+        ) : productState === 'loaded' && reviewing ? (
           <section aria-label="Review emergency purchase">
             {!review.ok ? (
               <ul role="alert" className="inventory-alert">
@@ -272,18 +314,38 @@ export default function WorkerEmergencyPage() {
                 <button
                   type="button"
                   className="inventory-touch inventory-primary"
-                  disabled={submitting || !online || !session}
+                  disabled={
+                    submitting ||
+                    !online ||
+                    session?.state !== 'active' ||
+                    result?.kind === 'unresolved'
+                  }
                   onClick={confirm}
                 >
-                  {submitting ? 'Recording…' : 'Record emergency purchase'}
+                  {submitting
+                    ? 'Recording…'
+                    : result?.kind === 'unresolved'
+                      ? 'Submission pending'
+                      : 'Record emergency purchase'}
                 </button>
               </div>
             )}
-            <button type="button" className="inventory-touch" onClick={() => setReviewing(false)}>
+            {result?.kind === 'unresolved' ? (
+              <p role="alert" className="inventory-alert">
+                The outcome is uncertain. Do not change or submit these details again. Ask the Owner
+                to check this device’s unfinished inventory entry in Stock → Reconciliation.
+              </p>
+            ) : null}
+            <button
+              type="button"
+              className="inventory-touch"
+              disabled={result?.kind === 'unresolved'}
+              onClick={() => setReviewing(false)}
+            >
               Change details
             </button>
           </section>
-        )}
+        ) : null}
       </main>
     </WorkerShell>
   );

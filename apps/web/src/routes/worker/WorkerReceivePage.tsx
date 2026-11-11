@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAccess } from '../../auth/useAccess';
 import { localDatabase } from '../../data/local/database';
 import { getSupabaseClient } from '../../data/remote/client';
@@ -32,9 +33,10 @@ export default function WorkerReceivePage() {
   const { account } = useAccess();
   const sessionState = useShopSession({ includeClosed: false });
   const session = sessionState.session;
+  const accountShopId = account?.shopId;
   const online = useOnline();
   const [lines, setLines] = useState<ReceivingLine[] | null>(null);
-  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadState, setLoadState] = useState<'loading' | 'loaded' | 'failed'>('loading');
   const [choices, setChoices] = useState<Record<string, LineChoice>>({});
   const [purchaseId, setPurchaseId] = useState<string | null>(null);
   const [reviewing, setReviewing] = useState(false);
@@ -43,20 +45,29 @@ export default function WorkerReceivePage() {
   const [notice, setNotice] = useState<string | null>(null);
   const draft = useRef<Draft | null>(null);
 
-  const refresh = () => {
+  const refresh = useCallback(() => {
     const state = getSupabaseClient();
+    setLoadState('loading');
+    setLines(null);
     const task =
-      account && state.kind === 'ready'
-        ? loadReceivingLines(state.client, account.shopId)
+      accountShopId && state.kind === 'ready'
+        ? loadReceivingLines(state.client, accountShopId)
         : Promise.reject(new Error('Deliveries are unavailable.'));
     task
       .then((rows) => {
-        setLoadFailed(false);
+        setLoadState('loaded');
         setLines(rows);
       })
-      .catch(() => setLoadFailed(true));
-  };
-  useEffect(refresh, [account]);
+      .catch(() => {
+        setLoadState('failed');
+        setLines(null);
+      });
+  }, [accountShopId]);
+  useEffect(() => {
+    // Explicit loading state is shown before the asynchronous delivery read begins.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    refresh();
+  }, [refresh]);
 
   const deliveries = useMemo(() => {
     const groups = new Map<
@@ -144,9 +155,19 @@ export default function WorkerReceivePage() {
             Receiving needs a connection. Nothing is saved while offline.
           </p>
         ) : null}
-        {loadFailed ? (
+        {!session || session.state !== 'active' ? (
           <p role="alert" className="inventory-alert">
-            Deliveries could not be loaded. Check the connection.
+            An active shop session is required to record a receipt. Open the shop from{' '}
+            <Link to="/worker">Worker Home</Link> when trading is ready.
+          </p>
+        ) : null}
+        {loadState === 'loading' ? <p role="status">Loading expected deliveries…</p> : null}
+        {loadState === 'failed' ? (
+          <p role="alert" className="inventory-alert">
+            Deliveries could not be loaded. The list is not confirmed.{' '}
+            <button type="button" className="inventory-touch" onClick={refresh}>
+              Retry deliveries
+            </button>
           </p>
         ) : null}
         {result?.kind === 'recorded' ? (
@@ -165,23 +186,25 @@ export default function WorkerReceivePage() {
         ) : null}
 
         {delivery === null ? (
-          <ul className="inventory-list">
-            {deliveries.length === 0 && lines !== null ? (
-              <li>No expected deliveries are waiting.</li>
-            ) : null}
-            {deliveries.map((d) => (
-              <li key={d.purchaseId}>
-                <button
-                  type="button"
-                  className="inventory-touch"
-                  onClick={() => setPurchaseId(d.purchaseId)}
-                >
-                  <strong>{d.supplierName}</strong> · {d.purchaseDate} · {d.lines.length} line
-                  {d.lines.length === 1 ? '' : 's'}
-                </button>
-              </li>
-            ))}
-          </ul>
+          loadState === 'loaded' ? (
+            <ul className="inventory-list">
+              {deliveries.length === 0 && lines !== null ? (
+                <li>No expected deliveries are waiting.</li>
+              ) : null}
+              {deliveries.map((d) => (
+                <li key={d.purchaseId}>
+                  <button
+                    type="button"
+                    className="inventory-touch"
+                    onClick={() => setPurchaseId(d.purchaseId)}
+                  >
+                    <strong>{d.supplierName}</strong> · {d.purchaseDate} · {d.lines.length} line
+                    {d.lines.length === 1 ? '' : 's'}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null
         ) : (
           <section aria-label={`Delivery from ${delivery.supplierName}`}>
             <p>
@@ -206,6 +229,7 @@ export default function WorkerReceivePage() {
                         type="button"
                         className="inventory-touch"
                         aria-pressed={choice?.kind === 'received'}
+                        disabled={result?.kind === 'unresolved'}
                         onClick={() =>
                           setChoices({ ...choices, [line.purchaseLineId]: { kind: 'received' } })
                         }
@@ -216,6 +240,7 @@ export default function WorkerReceivePage() {
                         type="button"
                         className="inventory-touch"
                         aria-pressed={choice?.kind === 'short'}
+                        disabled={result?.kind === 'unresolved'}
                         onClick={() =>
                           setChoices({
                             ...choices,
@@ -232,6 +257,7 @@ export default function WorkerReceivePage() {
                         <input
                           inputMode="decimal"
                           value={choice.text}
+                          disabled={result?.kind === 'unresolved'}
                           onChange={(event) =>
                             setChoices({
                               ...choices,
@@ -241,16 +267,29 @@ export default function WorkerReceivePage() {
                         />
                       </label>
                     ) : null}
+                    {choice?.kind === 'short' && choice.text.trim() === '0' ? (
+                      <p className="inventory-caption">
+                        No quantity recorded. This item remains outstanding.
+                      </p>
+                    ) : null}
                   </li>
                 );
               })}
             </ul>
             {reviewing && review && !review.ok ? (
-              <ul role="alert" className="inventory-alert">
-                {review.problems.map((p) => (
-                  <li key={p.purchaseLineId + p.message}>{p.message}</li>
-                ))}
-              </ul>
+              review.problems.some(
+                (problem) => problem.message === 'No quantity was marked as received.',
+              ) ? (
+                <p role="alert" className="inventory-alert">
+                  No received quantities to record. Nothing was saved; this delivery remains open.
+                </p>
+              ) : (
+                <ul role="alert" className="inventory-alert">
+                  {review.problems.map((p) => (
+                    <li key={p.purchaseLineId + p.message}>{p.message}</li>
+                  ))}
+                </ul>
+              )
             ) : null}
             {!reviewing ? (
               <button
@@ -269,23 +308,40 @@ export default function WorkerReceivePage() {
                 <button
                   type="button"
                   className="inventory-touch inventory-primary"
-                  disabled={submitting || !online || !session}
+                  disabled={
+                    submitting ||
+                    !online ||
+                    session?.state !== 'active' ||
+                    result?.kind === 'unresolved'
+                  }
                   onClick={confirm}
                 >
-                  {submitting ? 'Recording…' : 'Record receipt'}
+                  {submitting
+                    ? 'Recording…'
+                    : result?.kind === 'unresolved'
+                      ? 'Submission pending'
+                      : 'Record receipt'}
                 </button>
                 <button
                   type="button"
                   className="inventory-touch"
+                  disabled={result?.kind === 'unresolved'}
                   onClick={() => setReviewing(false)}
                 >
                   Change
                 </button>
               </div>
             ) : null}
+            {result?.kind === 'unresolved' ? (
+              <p role="alert" className="inventory-alert">
+                The outcome is uncertain. Do not change or submit these quantities again. Ask the
+                Owner to check this device’s unfinished inventory entry in Stock → Reconciliation.
+              </p>
+            ) : null}
             <button
               type="button"
               className="inventory-touch"
+              disabled={result?.kind === 'unresolved'}
               onClick={() => {
                 setPurchaseId(null);
                 setReviewing(false);

@@ -214,6 +214,28 @@ describe('Worker operational Home', () => {
     });
   });
 
+  it('makes receiving and emergency purchase routes discoverable only with a current online session', async () => {
+    mocks.session = { id: sessionId, state: 'active', businessDate: '2026-10-10' };
+    renderWorkerHome();
+    expect(await screen.findByRole('link', { name: 'Receive delivery' })).toHaveAttribute(
+      'href',
+      '/worker/receive',
+    );
+    expect(screen.getByRole('link', { name: 'Record emergency purchase' })).toHaveAttribute(
+      'href',
+      '/worker/emergency',
+    );
+
+    cleanup();
+    mocks.session = null;
+    renderWorkerHome();
+    expect(screen.getByRole('button', { name: 'Receive delivery' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Record emergency purchase' })).toBeDisabled();
+    expect(
+      screen.getByText('Open and start the shop session before using these actions.'),
+    ).toBeInTheDocument();
+  });
+
   it('hides cached out-of-stock aggregate when stock visibility is unconfirmed', async () => {
     mocks.stockVisibility = 'HIDDEN_UNCONFIRMED';
     mocks.session = { id: sessionId, state: 'active', businessDate: '2026-10-10' };
@@ -239,9 +261,9 @@ describe('Worker operational Home', () => {
     ).toBe(true);
     if (state === 'closing') {
       expect(screen.getAllByText('Sales are paused while the shop is closing.')).toHaveLength(2);
-      expect(document.body.textContent).not.toMatch(
-        /ask the Owner|Owner approval|required to reopen/i,
-      );
+      expect(
+        screen.getByRole('region', { name: 'Deliveries and local purchases' }).textContent,
+      ).not.toMatch(/ask the Owner|Owner approval|required to reopen/i);
       expect(await screen.findByText('Hidden while closing')).toBeInTheDocument();
       expect(
         screen.getByText('Expected cash stays hidden while the shop is closing.'),

@@ -1,16 +1,57 @@
-import { render, screen, waitFor } from '@testing-library/react';
-import { expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '../../data/remote/database.types';
 import type { ShopLocalDatabase } from '../../data/local/database';
 import { OwnerProcurementPanel } from './OwnerProcurementPanel';
-import { fireEvent } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+
+afterEach(() => cleanup());
+
+const recoveryMocks = vi.hoisted(() => ({ listOpen: vi.fn() }));
+vi.mock('../../data/local/inventory-attempts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../data/local/inventory-attempts')>()),
+  listOpenInventoryAttemptRecovery: (...args: unknown[]) => recoveryMocks.listOpen(...args),
+}));
+
+beforeEach(() => {
+  recoveryMocks.listOpen.mockReset().mockResolvedValue([]);
+});
 
 const shopId = '10000000-0000-4000-8000-000000000001';
 const purchaseId = '20000000-0000-4000-8000-000000000001';
 const lineId = '30000000-0000-4000-8000-000000000001';
 const receiptId = '40000000-0000-4000-8000-000000000001';
 const productId = '50000000-0000-4000-8000-000000000001';
+
+function LocationProbe() {
+  const location = useLocation();
+  return <output aria-label="Current location">{location.pathname + location.search}</output>;
+}
+
+function emptyProcurementClient() {
+  return {
+    rpc: async (name: string) => ({
+      data:
+        name === 'list_excess_delivery_attention'
+          ? { items: [], hasMore: false, totalCount: '0' }
+          : [],
+      error: null,
+    }),
+    from() {
+      const builder: Record<string, unknown> = {
+        select: () => builder,
+        eq: () => builder,
+        order: () => builder,
+        in: () => builder,
+        range: () => builder,
+        then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) =>
+          Promise.resolve({ data: [], error: null, count: 0 }).then(resolve, reject),
+      };
+      return builder;
+    },
+  } as unknown as SupabaseClient<Database>;
+}
 
 it('renders purchase history in product units and uses Owner money formatting', async () => {
   const purchaseRanges: Array<[number, number]> = [];
@@ -70,47 +111,130 @@ it('renders purchase history in product units and uses Owner money formatting', 
   } as unknown as SupabaseClient<Database>;
 
   render(
-    <OwnerProcurementPanel
-      shopId={shopId}
-      actorId="60000000-0000-4000-8000-000000000001"
-      deviceId="70000000-0000-4000-8000-000000000001"
-      membershipId="80000000-0000-4000-8000-000000000001"
-      shopSessionId="90000000-0000-4000-8000-000000000001"
-      sessionActive
-      canSync
-      client={client}
-      db={{} as ShopLocalDatabase}
-      products={[
-        {
-          productId,
-          name: 'Tea',
-          unitCode: 'pack',
-          unitMaxDecimals: 0,
-          isActive: true,
-          isSellable: true,
-          isInitialized: true,
-          expectedQuantityThousandths: '0',
-          lowStockThresholdThousandths: null,
-          thresholdVersion: null,
-          inTransitThousandths: '0',
-          lastReceiptAt: null,
-        },
-      ]}
-    />,
+    <MemoryRouter initialEntries={['/owner/stock?view=procurement&procurement=orders']}>
+      <OwnerProcurementPanel
+        shopId={shopId}
+        actorId="60000000-0000-4000-8000-000000000001"
+        deviceId="70000000-0000-4000-8000-000000000001"
+        membershipId="80000000-0000-4000-8000-000000000001"
+        shopSessionId="90000000-0000-4000-8000-000000000001"
+        sessionActive
+        canSync
+        client={client}
+        db={{} as ShopLocalDatabase}
+        products={[
+          {
+            productId,
+            name: 'Tea',
+            unitCode: 'pack',
+            unitMaxDecimals: 0,
+            isActive: true,
+            isSellable: true,
+            isInitialized: true,
+            expectedQuantityThousandths: '0',
+            lowStockThresholdThousandths: null,
+            thresholdVersion: null,
+            inTransitThousandths: '0',
+            lastReceiptAt: null,
+          },
+        ]}
+      />
+    </MemoryRouter>,
   );
 
-  await waitFor(() =>
-    expect(screen.getByText(/ordered 10 pack, received 4 pack, outstanding 6 pack/)).toBeTruthy(),
-  );
-  fireEvent.click(screen.getByText('Manage suppliers'));
-  expect(screen.getByLabelText('Supplier name')).toHaveValue('Corner Supply');
+  await waitFor(() => expect(screen.getByText(/Purchase Orders/)).toBeTruthy());
+  fireEvent.click(screen.getByText(/Order details/));
   expect(
-    screen.getByText(/ordered 10 pack, received 4 pack, outstanding 6 pack/).textContent,
+    screen.getByText(/ordered 10 pack, received 4 pack, still expected 6 pack/).textContent,
   ).not.toMatch(/10000|4000|6000/);
   expect(screen.getByLabelText('R250.00, South African rand')).toBeTruthy();
   expect(screen.queryByText(/line total 25000 cents/)).toBeNull();
   expect(purchaseRanges.length).toBeGreaterThan(0);
   expect(purchaseRanges.every(([from, to]) => from === 0 && to === 19)).toBe(true);
+});
+
+it('preserves the selected local Procurement section in the URL and active navigation', async () => {
+  render(
+    <MemoryRouter initialEntries={['/owner/stock?view=procurement&procurement=overview']}>
+      <OwnerProcurementPanel
+        shopId={shopId}
+        actorId="60000000-0000-4000-8000-000000000001"
+        deviceId="70000000-0000-4000-8000-000000000001"
+        membershipId="80000000-0000-4000-8000-000000000001"
+        shopSessionId="90000000-0000-4000-8000-000000000001"
+        sessionActive
+        canSync
+        client={emptyProcurementClient()}
+        db={{} as ShopLocalDatabase}
+        products={[]}
+      />
+      <LocationProbe />
+    </MemoryRouter>,
+  );
+  await screen.findByRole('heading', { name: 'Procurement' });
+  expect(screen.getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page');
+  fireEvent.click(screen.getByRole('link', { name: 'Suppliers' }));
+  await screen.findByRole('heading', { name: 'Suppliers' });
+  expect(screen.getByLabelText('Current location')).toHaveTextContent(
+    '/owner/stock?view=procurement&procurement=suppliers',
+  );
+  expect(screen.getByRole('link', { name: 'Suppliers' })).toHaveAttribute('aria-current', 'page');
+});
+
+it('explains the supplier prerequisite before opening a planned-order composer', async () => {
+  render(
+    <MemoryRouter initialEntries={['/owner/stock?view=procurement&procurement=orders']}>
+      <OwnerProcurementPanel
+        shopId={shopId}
+        actorId="60000000-0000-4000-8000-000000000001"
+        deviceId="70000000-0000-4000-8000-000000000001"
+        membershipId="80000000-0000-4000-8000-000000000001"
+        shopSessionId="90000000-0000-4000-8000-000000000001"
+        sessionActive
+        canSync
+        client={emptyProcurementClient()}
+        db={{} as ShopLocalDatabase}
+        products={[]}
+      />
+    </MemoryRouter>,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Create purchase order' }));
+  expect(await screen.findByText(/No active suppliers/)).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Add a supplier' })).toHaveAttribute(
+    'href',
+    '/owner/stock?view=procurement&procurement=suppliers',
+  );
+  expect(screen.getByText('Recording an order does not add stock or record payment.')).toBeTruthy();
+});
+
+it('fails closed when the local order-recovery index cannot be checked', async () => {
+  recoveryMocks.listOpen
+    .mockReset()
+    .mockRejectedValueOnce(new Error('local read failed'))
+    .mockResolvedValueOnce([]);
+  render(
+    <MemoryRouter initialEntries={['/owner/stock?view=procurement&procurement=orders']}>
+      <OwnerProcurementPanel
+        shopId={shopId}
+        actorId="60000000-0000-4000-8000-000000000001"
+        deviceId="70000000-0000-4000-8000-000000000001"
+        membershipId="80000000-0000-4000-8000-000000000001"
+        shopSessionId="90000000-0000-4000-8000-000000000001"
+        sessionActive
+        canSync
+        client={emptyProcurementClient()}
+        db={{} as ShopLocalDatabase}
+        products={[]}
+      />
+    </MemoryRouter>,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Create purchase order' }));
+  expect(
+    await screen.findByText(/Order creation is paused to prevent a duplicate/),
+  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry recovery check' }));
+  await waitFor(() => expect(recoveryMocks.listOpen).toHaveBeenCalledTimes(2));
+  expect(screen.queryByText('Order creation is paused to prevent a duplicate.')).toBeNull();
 });
 
 it('keeps failed purchase history distinct from a confirmed empty list and allows retry', async () => {
@@ -133,26 +257,24 @@ it('keeps failed purchase history distinct from a confirmed empty list and allow
     },
   } as unknown as SupabaseClient<Database>;
   render(
-    <OwnerProcurementPanel
-      shopId={shopId}
-      actorId="60000000-0000-4000-8000-000000000001"
-      deviceId="70000000-0000-4000-8000-000000000001"
-      membershipId="80000000-0000-4000-8000-000000000001"
-      shopSessionId="90000000-0000-4000-8000-000000000001"
-      sessionActive
-      canSync
-      client={client}
-      db={{} as ShopLocalDatabase}
-      products={[]}
-    />,
+    <MemoryRouter initialEntries={['/owner/stock?view=procurement&procurement=orders']}>
+      <OwnerProcurementPanel
+        shopId={shopId}
+        actorId="60000000-0000-4000-8000-000000000001"
+        deviceId="70000000-0000-4000-8000-000000000001"
+        membershipId="80000000-0000-4000-8000-000000000001"
+        shopSessionId="90000000-0000-4000-8000-000000000001"
+        sessionActive
+        canSync
+        client={client}
+        db={{} as ShopLocalDatabase}
+        products={[]}
+      />
+    </MemoryRouter>,
   );
-  expect(await screen.findByRole('alert')).toHaveTextContent(
-    'Purchase history could not be loaded',
-  );
+  expect(await screen.findByRole('alert')).toHaveTextContent('Purchase orders could not be loaded');
   expect(screen.queryByText('No purchase orders yet.')).toBeNull();
-  fireEvent.click(screen.getAllByRole('button', { name: 'Refresh procurement' })[0]!);
-  expect(await screen.findByRole('alert')).toHaveTextContent(
-    'Purchase history could not be loaded',
-  );
+  fireEvent.click(screen.getByRole('button', { name: 'Retry orders' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Purchase orders could not be loaded');
   expect(screen.queryByText('No purchase orders yet.')).toBeNull();
 });

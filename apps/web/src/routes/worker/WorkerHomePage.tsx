@@ -223,6 +223,21 @@ function WorkerHomeContent({
           session.session?.state === 'closing'
         ? session.session.state
         : 'closed';
+  const procurementAvailable =
+    startupState === 'ONLINE_READY' &&
+    !session.loading &&
+    !session.stale &&
+    session.session?.state === 'active';
+  const procurementUnavailableReason =
+    startupState !== 'ONLINE_READY'
+      ? 'Connect to receive stock or record an emergency purchase.'
+      : session.loading || session.stale
+        ? 'Shop session status is unavailable. Check the shop status first.'
+        : session.session?.state === 'closing'
+          ? 'Receiving and local purchases are unavailable while the shop is closing.'
+          : session.session?.state === 'open'
+            ? 'Start trading before receiving stock or recording an emergency purchase.'
+            : 'Open and start the shop session before using these actions.';
 
   async function openShopSession() {
     try {
@@ -318,6 +333,40 @@ function WorkerHomeContent({
             onActivate={() => void startShopTrading()}
           />
         )}
+
+        {account?.role === 'worker' ? (
+          <section
+            className="worker-procurement-actions"
+            aria-labelledby="worker-procurement-title"
+          >
+            <div>
+              <p className="worker-eyebrow">STOCK TASKS</p>
+              <h2 id="worker-procurement-title">Deliveries and local purchases</h2>
+              {!procurementAvailable ? <p role="status">{procurementUnavailableReason}</p> : null}
+            </div>
+            <div className="worker-procurement-actions-list">
+              {procurementAvailable ? (
+                <>
+                  <Link className="worker-button worker-button-secondary" to="/worker/receive">
+                    Receive delivery
+                  </Link>
+                  <Link className="worker-button worker-button-secondary" to="/worker/emergency">
+                    Record emergency purchase
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <button className="worker-button worker-button-secondary" disabled type="button">
+                    Receive delivery
+                  </button>
+                  <button className="worker-button worker-button-secondary" disabled type="button">
+                    Record emergency purchase
+                  </button>
+                </>
+              )}
+            </div>
+          </section>
+        ) : null}
 
         {session.session?.state === 'closing' &&
         !session.stale &&

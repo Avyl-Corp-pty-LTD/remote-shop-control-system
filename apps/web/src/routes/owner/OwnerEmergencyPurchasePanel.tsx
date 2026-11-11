@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { formatCents } from '@avyl/domain';
+import { Link } from 'react-router-dom';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '../../data/remote/database.types';
 import type { ShopLocalDatabase } from '../../data/local/database';
@@ -324,6 +325,7 @@ export function OwnerEmergencyPurchasePanel(props: Props) {
                 className="inventory-touch inventory-primary"
                 disabled={
                   submitting ||
+                  result?.kind === 'unresolved' ||
                   !props.canSync ||
                   !props.sessionActive ||
                   (suggestPaidAmount && review.lines.length === 1 && !confirmedSuggestion)
@@ -334,7 +336,19 @@ export function OwnerEmergencyPurchasePanel(props: Props) {
               </button>
             </div>
           )}
-          <button type="button" className="inventory-touch" onClick={() => setReviewing(false)}>
+          {result?.kind === 'unresolved' ? (
+            <p role="alert" className="inventory-alert">
+              Do not change or submit this purchase again. Resolve its existing attempt in Stock →
+              Reconciliation.{' '}
+              <Link to="/owner/stock?view=reconciliation">Open inventory recovery</Link>
+            </p>
+          ) : null}
+          <button
+            type="button"
+            className="inventory-touch"
+            disabled={result?.kind === 'unresolved'}
+            onClick={() => setReviewing(false)}
+          >
             Change details
           </button>
         </section>
