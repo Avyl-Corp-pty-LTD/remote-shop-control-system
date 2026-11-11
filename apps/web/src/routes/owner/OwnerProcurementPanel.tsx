@@ -3,13 +3,14 @@ import { Link, useSearchParams } from 'react-router-dom';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '../../data/remote/database.types';
 import type { InventoryAttemptRecoveryRecord, ShopLocalDatabase } from '../../data/local/database';
+import { ownerDashboardReads } from '../../data/remote/owner-dashboard';
+import type { OwnerProcurementReportV1 } from '@avyl/sync-contracts';
 import { OwnerEmergencyPurchasePanel } from './OwnerEmergencyPurchasePanel';
 import { parseQuantityThousandths } from '../../features/inventory/inventory-domain';
 import { formatOwnerQuantity } from './owner-formatters';
 import { Money } from './OwnerMoney';
 import {
   createRecordContext,
-  loadEmergencyCostAttention,
   loadExcessAttention,
   loadReceivingLines,
   submitOwnerPurchaseOrder,
@@ -55,7 +56,6 @@ type PurchaseHistory = {
   readonly recorded_at: string;
   readonly status: string;
   readonly origin: 'owner_procurement' | 'emergency_local';
-  readonly payments: readonly { readonly amount_cents: string; readonly payment_source: string }[];
   readonly lines: readonly PurchaseLine[];
   readonly receipts: readonly {
     readonly id: string;
@@ -64,6 +64,13 @@ type PurchaseHistory = {
   }[];
 };
 const PURCHASE_HISTORY_PAGE_SIZE = 20;
+type EmergencyCostAttention = {
+  readonly purchaseId: string;
+  readonly purchaseLineId: string;
+  readonly supplierName: string;
+  readonly productName: string;
+  readonly purchaseDate: string;
+};
 const PROCUREMENT_SECTIONS = [
   'overview',
   'orders',
@@ -95,9 +102,8 @@ export function OwnerProcurementPanel(props: Props) {
   const [receivingState, setReceivingState] = useState<'loading' | 'loaded' | 'failed'>('loading');
   const [excessPage, setExcessPage] = useState<ExcessAttentionPage | null>(null);
   const [excessState, setExcessState] = useState<'loading' | 'loaded' | 'failed'>('loading');
-  const [unknownCostItems, setUnknownCostItems] = useState<Awaited<
-    ReturnType<typeof loadEmergencyCostAttention>
-  > | null>(null);
+  const [unknownCostItems, setUnknownCostItems] = useState<EmergencyCostAttention[] | null>(null);
+  const [procurementReport, setProcurementReport] = useState<OwnerProcurementReportV1 | null>(null);
   const [unknownCostState, setUnknownCostState] = useState<'loading' | 'loaded' | 'failed'>(
     'loading',
   );
@@ -131,14 +137,31 @@ export function OwnerProcurementPanel(props: Props) {
   const products = useMemo(() => props.products.filter((row) => row.isActive), [props.products]);
   const purchaseOrigin = section === 'emergency' ? 'emergency_local' : 'owner_procurement';
 
+  const businessDateToday = () => {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Africa/Johannesburg',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(new Date());
+    const part = (type: 'year' | 'month' | 'day') =>
+      parts.find((item) => item.type === type)?.value ?? '';
+    return `${part('year')}-${part('month')}-${part('day')}`;
+  };
+
   const reloadOperationalReaders = useCallback(async () => {
     setReceivingState('loading');
     setExcessState('loading');
     setUnknownCostState('loading');
-    const [receivingResult, excessResult, costResult] = await Promise.allSettled([
+    const [receivingResult, excessResult, procurementResult] = await Promise.allSettled([
       loadReceivingLines(props.client, props.shopId),
       loadExcessAttention(props.client, props.shopId),
-      loadEmergencyCostAttention(props.client, props.shopId),
+      ownerDashboardReads.procurementReportV1(
+        props.client,
+        props.shopId,
+        'MONTH',
+        businessDateToday(),
+      ),
     ]);
     if (receivingResult.status === 'fulfilled') {
       setReceivingLines(receivingResult.value);
@@ -154,10 +177,27 @@ export function OwnerProcurementPanel(props: Props) {
       setExcessPage(null);
       setExcessState('failed');
     }
-    if (costResult.status === 'fulfilled') {
-      setUnknownCostItems(costResult.value);
+    if (procurementResult.status === 'fulfilled') {
+      const report = procurementResult.value;
+      setProcurementReport(report);
+      setUnknownCostItems(
+        (report.metrics?.purchases ?? [])
+          .filter((purchase) => purchase.origin === 'emergency_local')
+          .flatMap((purchase) =>
+            purchase.lines
+              .filter((line) => line.lineCostCents === null)
+              .map((line) => ({
+                purchaseId: purchase.purchaseId,
+                purchaseLineId: line.lineId,
+                supplierName: purchase.supplier,
+                productName: line.productName,
+                purchaseDate: purchase.purchaseDate,
+              })),
+          ),
+      );
       setUnknownCostState('loaded');
     } else {
+      setProcurementReport(null);
       setUnknownCostItems(null);
       setUnknownCostState('failed');
     }
@@ -212,49 +252,40 @@ export function OwnerProcurementPanel(props: Props) {
         );
       }
       if (purchaseResult.error) throw purchaseResult.error;
-      const purchaseIds = (purchaseResult.data ?? []).map((purchase) => purchase.id);
-      const relevantIds = purchaseIds.length
-        ? purchaseIds
-        : ['00000000-0000-0000-0000-000000000000'];
-      const [lineResult, fulfillmentResult, statusResult, receiptResult, paymentResult] =
-        await Promise.all([
-          props.client
-            .from('purchase_line_cost_view')
-            .select(
-              'purchase_id,purchase_line_id,product_id,product_name,unit_code,quantity_thousandths,line_cost_cents,derived_unit_cost_micros',
-            )
-            .eq('shop_id', props.shopId)
-            .in('purchase_id', relevantIds),
-          props.client
-            .from('purchase_line_fulfilment_view')
-            .select('purchase_id,purchase_line_id,received_thousandths,outstanding_thousandths')
-            .eq('shop_id', props.shopId)
-            .in('purchase_id', relevantIds),
-          props.client
-            .from('purchase_fulfilment_view')
-            .select('purchase_id,derived_state')
-            .eq('shop_id', props.shopId)
-            .in('purchase_id', relevantIds),
-          props.client
-            .from('receipts')
-            .select('id,purchase_id,recorded_at')
-            .eq('shop_id', props.shopId)
-            .in('purchase_id', relevantIds)
-            .order('recorded_at', { ascending: false }),
-          props.client
-            .from('expenses')
-            .select('purchase_id,amount_cents,payment_source')
-            .eq('shop_id', props.shopId)
-            .eq('category_code', 'purchase_payment')
-            .in('purchase_id', relevantIds),
-        ]);
-      for (const result of [
-        lineResult,
-        fulfillmentResult,
-        statusResult,
-        receiptResult,
-        paymentResult,
-      ])
+      const purchases = purchaseResult.data ?? [];
+      setHistoryCount(purchaseResult.count ?? 0);
+      if (purchases.length === 0) {
+        setHistory([]);
+        setHistoryState('loaded');
+        return;
+      }
+      const purchaseIds = purchases.map((purchase) => purchase.id);
+      const [lineResult, fulfillmentResult, statusResult, receiptResult] = await Promise.all([
+        props.client
+          .from('purchase_line_cost_view')
+          .select(
+            'purchase_id,purchase_line_id,product_id,product_name,unit_code,quantity_thousandths,line_cost_cents,derived_unit_cost_micros',
+          )
+          .eq('shop_id', props.shopId)
+          .in('purchase_id', purchaseIds),
+        props.client
+          .from('purchase_line_fulfilment_view')
+          .select('purchase_id,purchase_line_id,received_thousandths,outstanding_thousandths')
+          .eq('shop_id', props.shopId)
+          .in('purchase_id', purchaseIds),
+        props.client
+          .from('purchase_fulfilment_view')
+          .select('purchase_id,derived_state')
+          .eq('shop_id', props.shopId)
+          .in('purchase_id', purchaseIds),
+        props.client
+          .from('receipts')
+          .select('id,purchase_id,recorded_at')
+          .eq('shop_id', props.shopId)
+          .in('purchase_id', purchaseIds)
+          .order('recorded_at', { ascending: false }),
+      ]);
+      for (const result of [lineResult, fulfillmentResult, statusResult, receiptResult])
         if (result.error) throw result.error;
       const receiptIds = (receiptResult.data ?? []).map((receipt) => receipt.id);
       const receiptLineResult = receiptIds.length
@@ -265,7 +296,6 @@ export function OwnerProcurementPanel(props: Props) {
             .in('receipt_id', receiptIds)
         : { data: [], error: null };
       if (receiptLineResult.error) throw receiptLineResult.error;
-      setHistoryCount(purchaseResult.count ?? 0);
       const costLines = lineResult.data ?? [];
       const fulfillment = new Map(
         (fulfillmentResult.data ?? []).map((row) => [row.purchase_line_id, row]),
@@ -300,19 +330,13 @@ export function OwnerProcurementPanel(props: Props) {
         byPurchase.set(line.purchase_id, [...(byPurchase.get(line.purchase_id) ?? []), line]);
       }
       setHistory(
-        (purchaseResult.data ?? []).map((purchase) => ({
+        purchases.map((purchase) => ({
           purchase_id: purchase.id,
           supplier_name: purchase.supplier_name,
           purchase_date: purchase.purchase_date,
           recorded_at: purchase.recorded_at,
           status: states.get(purchase.id) ?? 'in_transit',
           origin: purchase.origin === 'emergency_local' ? 'emergency_local' : 'owner_procurement',
-          payments: (paymentResult.data ?? [])
-            .filter((payment) => payment.purchase_id === purchase.id)
-            .map((payment) => ({
-              amount_cents: String(payment.amount_cents ?? 0),
-              payment_source: payment.payment_source ?? 'unknown',
-            })),
           receipts: (receiptResult.data ?? [])
             .filter((receipt) => receipt.purchase_id === purchase.id)
             .map((receipt) => ({
@@ -345,9 +369,7 @@ export function OwnerProcurementPanel(props: Props) {
   useEffect(() => {
     // This only updates state after the procurement reads resolve asynchronously.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    void reload().catch(() =>
-      setNotice('Procurement history could not be loaded. Retry when connected.'),
-    );
+    void reload().catch(() => undefined);
   }, [reload]);
 
   useEffect(() => {
@@ -652,7 +674,7 @@ export function OwnerProcurementPanel(props: Props) {
               onRetry={reloadOperationalReaders}
             />
             <SummaryCard
-              label="Emergency lines with unknown cost"
+              label="Emergency lines with unknown cost this month"
               state={unknownCostState}
               value={unknownCostState === 'loaded' ? (unknownCostItems?.length ?? 0) : null}
               onRetry={reloadOperationalReaders}
@@ -1175,6 +1197,15 @@ export function OwnerProcurementPanel(props: Props) {
               </p>
             </div>
           </header>
+          <p>
+            Emergency purchases are listed here. Payment records and sources are available in the
+            Owner procurement report for the selected business period.
+          </p>
+          <p>
+            <Link to={`/owner/reports?period=MONTH&date=${businessDateToday()}`}>
+              Open this month’s Owner procurement report
+            </Link>
+          </p>
           {unknownCostState === 'loading' ? <p role="status">Loading cost attention…</p> : null}
           {unknownCostState === 'failed' ? (
             <p role="alert">
@@ -1186,14 +1217,12 @@ export function OwnerProcurementPanel(props: Props) {
           ) : null}
           {unknownCostState === 'loaded' && (unknownCostItems?.length ?? 0) > 0 ? (
             <section>
-              <h4>Lines with unknown cost</h4>
+              <h4>Lines with unknown cost this business month</h4>
+              <p>Reporting period: Africa/Johannesburg business dates.</p>
               <ul>
                 {unknownCostItems?.map((item) => (
                   <li key={item.purchaseLineId}>
-                    {item.productName} · {item.supplierName} ·{' '}
-                    {new Date(item.recordedAt).toLocaleString('en-ZA', {
-                      timeZone: 'Africa/Johannesburg',
-                    })}{' '}
+                    {item.productName} · {item.supplierName} · {item.purchaseDate}{' '}
                     · Cost unknown
                   </li>
                 ))}
@@ -1256,12 +1285,28 @@ export function OwnerProcurementPanel(props: Props) {
                   </li>
                 ))}
               </ul>
-              {purchase.payments.map((payment, index) => (
-                <p key={`${purchase.purchase_id}:payment:${index}`}>
-                  Payment recorded · <Money cents={payment.amount_cents} /> ·{' '}
-                  {payment.payment_source === 'till_cash' ? 'Till cash' : 'Non-till payment'}
-                </p>
-              ))}
+              {(procurementReport?.metrics?.purchases ?? [])
+                .filter((reported) => reported.purchaseId === purchase.purchase_id)
+                .map((reported) => (
+                  <div key={`${purchase.purchase_id}:payment-report`}>
+                    <p>Payment records in this business-month report:</p>
+                    {reported.payments.length === 0 ? (
+                      <p>No payment record is shown for this report period.</p>
+                    ) : (
+                      <ul>
+                        {reported.payments.map((payment) => (
+                          <li key={payment.expenseId}>
+                            <Money cents={payment.amountCents} /> ·{' '}
+                            {payment.paymentSource === 'till_cash' ? 'Till cash' : 'Non-till'} ·{' '}
+                            {new Date(payment.recordedAt).toLocaleString('en-ZA', {
+                              timeZone: 'Africa/Johannesburg',
+                            })}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                ))}
             </article>
           ))}
         </section>
@@ -1407,14 +1452,16 @@ export function OwnerProcurementPanel(props: Props) {
       ) : null}
 
       {notice ? <p role="status">{notice}</p> : null}
-      <button
-        type="button"
-        className="inventory-touch"
-        disabled={busy}
-        onClick={() => void refreshAll()}
-      >
-        Refresh Procurement
-      </button>
+      {section === 'overview' ? (
+        <button
+          type="button"
+          className="inventory-touch"
+          disabled={busy}
+          onClick={() => void refreshAll()}
+        >
+          Refresh overview
+        </button>
+      ) : null}
     </section>
   );
 }

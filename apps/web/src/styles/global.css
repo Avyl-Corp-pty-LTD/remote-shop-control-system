@@ -3969,8 +3969,12 @@ a {
   display: grid;
   gap: 1rem;
   padding: 1rem;
-  max-width: 72rem;
+  width: 100%;
+  max-width: 80rem;
   margin: 0 auto;
+  border: 1px solid rgba(214, 221, 216, 0.9);
+  border-radius: 1rem;
+  background: rgba(255, 255, 255, 0.96);
 }
 .owner-stock-navigation {
   display: flex;
@@ -4060,6 +4064,38 @@ a {
   gap: 0.5rem;
   margin: 1rem 0 1.25rem;
   border-bottom: 1px solid var(--avyl-border);
+}
+.owner-procurement {
+  min-width: 0;
+  padding: clamp(1rem, 2vw, 1.5rem);
+  border: 1px solid var(--avyl-border, #d6ddd8);
+  border-radius: 0.9rem;
+  background: #fff;
+  box-shadow: 0 0.25rem 1rem rgba(23, 59, 53, 0.06);
+}
+.owner-procurement > h2 {
+  margin: 0;
+  color: var(--avyl-green, #173b35);
+}
+.owner-procurement > p {
+  margin-block: 0.4rem 0.8rem;
+  color: var(--avyl-muted, #52635d);
+}
+.owner-procurement > section,
+.procurement-overview section,
+.procurement-composer,
+.owner-procurement > section[aria-labelledby] {
+  min-width: 0;
+  padding: clamp(1rem, 1.6vw, 1.35rem);
+  border: 1px solid #e1e7e3;
+  border-radius: 0.8rem;
+  background: #fbfcfb;
+}
+.owner-procurement .inventory-list {
+  min-width: 0;
+}
+.owner-procurement .inventory-item {
+  background: #fff;
 }
 .procurement-sections a {
   min-height: 2.75rem;
@@ -4181,6 +4217,13 @@ a {
   min-height: 2.75rem;
 }
 @media (max-width: 640px) {
+  .inventory-page {
+    padding: 0.75rem;
+    border-radius: 0.75rem;
+  }
+  .owner-procurement {
+    padding: 0.85rem;
+  }
   .procurement-sections {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -23,6 +23,23 @@ const purchaseId = '20000000-0000-4000-8000-000000000001';
 const lineId = '30000000-0000-4000-8000-000000000001';
 const receiptId = '40000000-0000-4000-8000-000000000001';
 const productId = '50000000-0000-4000-8000-000000000001';
+const emptyProcurementReport = {
+  definitionVersion: 1,
+  report: 'procurement',
+  period: {
+    kind: 'MONTH',
+    from: '2026-11-01',
+    toExclusive: '2026-12-01',
+    status: 'NO_SESSIONS_IN_PERIOD',
+    sessionCount: 0,
+    sessions: [],
+  },
+  asOf: '2026-11-11T12:00:00Z',
+  assumptions: [],
+  status: 'NO_SESSIONS_IN_PERIOD',
+  quality: 'UNKNOWN',
+  metrics: null,
+};
 
 function LocationProbe() {
   const location = useLocation();
@@ -32,9 +49,10 @@ function LocationProbe() {
 function emptyProcurementClient() {
   return {
     rpc: async (name: string) => ({
-      data:
-        name === 'list_excess_delivery_attention'
-          ? { items: [], hasMore: false, totalCount: '0' }
+      data: name === 'list_excess_delivery_attention'
+        ? { items: [], hasMore: false, totalCount: '0' }
+        : name === 'owner_report_procurement_v1'
+          ? emptyProcurementReport
           : [],
       error: null,
     }),
@@ -89,6 +107,7 @@ it('renders purchase history in product units and uses Owner money formatting', 
     receipt_lines: [{ receipt_id: receiptId, purchase_line_id: lineId, quantity: 4 }],
   };
   const client = {
+    rpc: async () => ({ data: emptyProcurementReport, error: null }),
     from(table: string) {
       const builder: Record<string, unknown> = {
         select: () => builder,
@@ -239,6 +258,7 @@ it('fails closed when the local order-recovery index cannot be checked', async (
 
 it('keeps failed purchase history distinct from a confirmed empty list and allows retry', async () => {
   const client = {
+    rpc: async () => ({ data: emptyProcurementReport, error: null }),
     from(table: string) {
       const builder: Record<string, unknown> = {
         select: () => builder,
@@ -277,4 +297,132 @@ it('keeps failed purchase history distinct from a confirmed empty list and allow
   fireEvent.click(screen.getByRole('button', { name: 'Retry orders' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Purchase orders could not be loaded');
   expect(screen.queryByText('No purchase orders yet.')).toBeNull();
+});
+
+it('shows a confirmed empty order state without querying restricted expense rows', async () => {
+  const requestedTables: string[] = [];
+  const client = {
+    ...emptyProcurementClient(),
+    from(table: string) {
+      requestedTables.push(table);
+      const builder: Record<string, unknown> = {
+        select: () => builder,
+        eq: () => builder,
+        order: () => builder,
+        in: () => builder,
+        range: () => builder,
+        then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) =>
+          Promise.resolve(
+            table === 'expenses'
+              ? {
+                  data: null,
+                  error: { code: '42501', message: 'permission denied for table expenses' },
+                  count: null,
+                }
+              : { data: [], error: null, count: 0 },
+          ).then(resolve, reject),
+      };
+      return builder;
+    },
+  } as unknown as SupabaseClient<Database>;
+
+  render(
+    <MemoryRouter initialEntries={['/owner/stock?view=procurement&procurement=orders']}>
+      <OwnerProcurementPanel
+        shopId={shopId}
+        actorId="60000000-0000-4000-8000-000000000001"
+        deviceId="70000000-0000-4000-8000-000000000001"
+        membershipId="80000000-0000-4000-8000-000000000001"
+        shopSessionId="90000000-0000-4000-8000-000000000001"
+        sessionActive
+        canSync
+        client={client}
+        db={{} as ShopLocalDatabase}
+        products={[]}
+      />
+    </MemoryRouter>,
+  );
+
+  expect(await screen.findByText('No purchase orders recorded yet.')).toBeInTheDocument();
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(requestedTables).not.toContain('expenses');
+});
+
+it('uses the Owner procurement report for emergency cost attention', async () => {
+  const report = {
+    ...emptyProcurementReport,
+    status: 'AVAILABLE',
+    metrics: {
+      purchases: [
+        {
+          purchaseId,
+          purchaseDate: '2026-11-10',
+          purchaseSessionId: '90000000-0000-4000-8000-000000000001',
+          origin: 'emergency_local',
+          supplier: 'Local supplier',
+          lines: [
+            {
+              lineId,
+              productId,
+              productName: 'Tea',
+              unitCode: 'pack',
+              purchasedQuantity: '1',
+              receivedQuantity: '1',
+              inTransitQuantity: '0',
+              lineCostCents: null,
+            },
+          ],
+          payments: [
+            {
+              expenseId: '60000000-0000-4000-8000-000000000001',
+              paymentSessionId: '90000000-0000-4000-8000-000000000001',
+              amountCents: '5000',
+              paymentSource: 'till_cash',
+              recordedAt: '2026-11-10T09:00:00Z',
+            },
+          ],
+          receipts: [],
+        },
+      ],
+      totals: {
+        purchaseCount: 1,
+        lineCount: 1,
+        costedLineSubtotalCents: '0',
+        costedLineCount: 0,
+        missingCostLineCount: 1,
+        purchasePaymentCents: '5000',
+        inTransitLines: [],
+      },
+      costedLineBasis: 'RECORDED_PURCHASE_LINE_COST_ONLY',
+      purchasePaymentIsSeparateFromReceipt: true,
+    },
+  };
+  const rpc = vi.fn(async (name: string) => ({
+    data: name === 'owner_report_procurement_v1' ? report : [],
+    error: null,
+  }));
+  const client = { ...emptyProcurementClient(), rpc } as unknown as SupabaseClient<Database>;
+
+  render(
+    <MemoryRouter initialEntries={['/owner/stock?view=procurement&procurement=emergency']}>
+      <OwnerProcurementPanel
+        shopId={shopId}
+        actorId="60000000-0000-4000-8000-000000000001"
+        deviceId="70000000-0000-4000-8000-000000000001"
+        membershipId="80000000-0000-4000-8000-000000000001"
+        shopSessionId="90000000-0000-4000-8000-000000000001"
+        sessionActive
+        canSync
+        client={client}
+        db={{} as ShopLocalDatabase}
+        products={[]}
+      />
+    </MemoryRouter>,
+  );
+
+  expect(await screen.findByText(/Tea · Local supplier · 2026-11-10 · Cost unknown/)).toBeInTheDocument();
+  expect(rpc).toHaveBeenCalledWith(
+    'owner_report_procurement_v1',
+    expect.objectContaining({ p_period: 'MONTH', p_shop_id: shopId }),
+  );
 });
