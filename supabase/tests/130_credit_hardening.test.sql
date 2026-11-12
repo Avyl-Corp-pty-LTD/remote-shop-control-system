@@ -666,6 +666,30 @@ with baseline(signature) as (values
  'public.owner_financial_performance_v1(uuid,date,date)'::regprocedure
 ]::oid[])), phase2_s4c(oid) as (select unnest(array[
  'public.owner_financial_position_v1(uuid,date)'::regprocedure
+]::oid[])), luna_s5_analytics(oid) as (select unnest(array[
+ -- Sprint 5 Owner analytics reader: authenticated-only, search_path pinned, STABLE.
+ 'public.owner_shop_analytics_v1(uuid,date,date,text)'::regprocedure
+]::oid[])), luna_s6_workforce(oid) as (select unnest(array[
+ -- Sprint 6 Owner operations workforce reader: authenticated-only, search_path pinned, STABLE.
+ 'public.owner_operations_workforce_v1(uuid)'::regprocedure
+]::oid[])), luna_refund_policy(oid) as (select unnest(array[
+ -- Policy-based cash refunds (migrations 20261107140000 through 20261108105000). Every entry is
+ -- postgres-owned SECURITY DEFINER with search_path pinned and no PUBLIC, anon or service_role
+ -- execute. The four private helpers are not callable by authenticated; the nine public
+ -- Owner/Worker RPCs are authenticated-only.
+ 'public.owner_refund_policy_v1(uuid)'::regprocedure,
+ 'public.owner_set_refund_policy_v1(uuid,integer,text,text,text,text[],text[],boolean,boolean,text[],text[],integer)'::regprocedure,
+ 'public.owner_set_refund_policy_v2(uuid,integer,text,text,text,text[],text[],boolean,boolean,text[],text[],integer,boolean)'::regprocedure,
+ 'public.owner_set_refund_worker_authority_v1(uuid,uuid,text,text,boolean)'::regprocedure,
+ 'public.owner_refund_approval_queue_v1(uuid)'::regprocedure,
+ 'public.owner_decide_refund_approval_v1(uuid,uuid,text,text)'::regprocedure,
+ 'public.worker_refund_policy_v1(uuid)'::regprocedure,
+ 'public.worker_refund_request_status_v1(uuid)'::regprocedure,
+ 'public.worker_sale_refund_preview_v1(uuid,uuid,jsonb)'::regprocedure,
+ 'private.check_owner_refund_cash_capacity(uuid,uuid,numeric)'::regprocedure,
+ 'private.check_owner_refund_policy_and_cash(uuid,uuid,uuid,date,uuid,text,jsonb,numeric,numeric)'::regprocedure,
+ 'private.check_worker_refund_policy(uuid,uuid,uuid,date,uuid,text,jsonb,numeric,numeric)'::regprocedure,
+ 'private.expire_refund_approval_requests(uuid)'::regprocedure
 ]::oid[])), expected(signature) as (
  select signature from baseline
  union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
@@ -728,6 +752,12 @@ with baseline(signature) as (values
  from phase2_s4b s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
  union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
  from phase2_s4c s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
+ union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
+ from luna_s5_analytics s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
+ union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
+ from luna_s6_workforce s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
+ union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
+ from luna_refund_policy s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
 ), actual(signature) as (
  select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
  from pg_proc p join pg_namespace n on n.oid=p.pronamespace
@@ -736,7 +766,7 @@ with baseline(signature) as (values
 )
 select ok(not exists(select signature from expected except select signature from actual)
  and not exists(select signature from actual except select signature from expected),
- 'all public/private SECURITY DEFINER signatures equal frozen baseline UNION explicit Sprint 9 through Sprint 13.5 and Sprint 3A through Sprint 4C manifests; missing='||
+ 'all public/private SECURITY DEFINER signatures equal frozen baseline UNION explicit Sprint 9 through Sprint 13.5, Sprint 3A through Sprint 4C, Sprint 5, Sprint 6 and policy-based refund manifests; missing='||
  coalesce((select string_agg(signature,',') from (select signature from actual except select signature from expected) d),'none')||
  '; stale='||coalesce((select string_agg(signature,',') from (select signature from expected except select signature from actual) d),'none'));
 
