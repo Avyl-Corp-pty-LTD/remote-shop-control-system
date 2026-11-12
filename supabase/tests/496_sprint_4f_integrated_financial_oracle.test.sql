@@ -162,6 +162,12 @@ select is(public.sale_refund_attempt_report(pg_temp.s4f_env('4f100000-0000-4000-
 select is(public.sale_refund_finalize(pg_temp.s4f_env('4f100000-0000-4000-8000-000000000001',pg_temp.s4f_uid('4f840000',4),23,
   'sale.refund.finalize',1,jsonb_build_object('authorizationId',current_setting('test.s4f_refund_auth_id'))))->>'code',
   'refund_completed','completed refund is finalized once');
+-- Refunds are paid from shop cash, and a refund of a card sale is refused unless the shop's refund
+-- policy allows card-funded cash with the Owner's explicit confirmation of the applicable card rules
+-- (migration 20261107145000). The Owner sets that policy through the canonical RPC.
+select is(public.owner_set_refund_policy_v2('4f000000-0000-4000-8000-000000000001',30,'10000','20000','50000',
+  array['partial_return'],array['not_returned'],false,true,array['outside_policy'],array['fraud'],2,true)->>'code',
+  'refund_policy_saved','Owner allows card-funded cash refunds after explicit card-rule confirmation');
 select is(public.sale_refund_authorize(pg_temp.s4f_env('4f100000-0000-4000-8000-000000000001',pg_temp.s4f_uid('4f840000',5),24,
   'sale.refund.authorize',1,jsonb_build_object('saleId','4f700000-0000-4000-8000-000000000002','expectedRevision',0,
   'lines',jsonb_build_array(jsonb_build_object('sourceType','sale_line','sourceLineId','4f710000-0000-4000-8000-000000000002',

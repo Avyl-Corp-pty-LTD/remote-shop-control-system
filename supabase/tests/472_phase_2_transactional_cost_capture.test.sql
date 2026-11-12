@@ -173,6 +173,12 @@ select lives_ok($$select public.activate_shop_session('b1b20000-0000-4000-8000-0
 select lives_ok($$select public.begin_shop_closing('b1b20000-0000-4000-8000-000000000002')$$,'historical session enters closing');
 select lives_ok($$select public.close_shop_session('b1b20000-0000-4000-8000-000000000002')$$,'historical session is closed through the lifecycle');
 select lives_ok($$select public.open_shop_session('b1b20000-0000-4000-8000-000000000001','b1b00000-0000-4000-8000-000000000001')$$,'owner opens the session');
+-- Cash refunds are authorized only against a known cash basis (migration 20261107145000), so the
+-- Owner records the session's opening cash float through the canonical writer. It is large enough
+-- to fund every cash refund below, and it must be recorded while the session is open, before
+-- activation; it does not change any cost or inventory fact asserted here.
+select lives_ok($$select public.record_opening_cash_float('b1b00000-0000-4000-8000-000000000001','b1bd0000-0000-4000-8000-000000000001','b1b20000-0000-4000-8000-000000000001','500000')$$,
+  'Owner records the opening cash float that gives cash refunds a basis');
 select lives_ok($$select public.activate_shop_session('b1b20000-0000-4000-8000-000000000001')$$,'session is active');
 select lives_ok($$select public.create_product(pg_temp.p(n),'b1b00000-0000-4000-8000-000000000001','Cost product '||n,'physical','each','fixed',pg_temp.u('b1b50000',n),1000)
   from generate_series(1,9) n$$,'nine physical products created through the catalogue RPC');
