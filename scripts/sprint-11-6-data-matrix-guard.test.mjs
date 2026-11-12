@@ -215,3 +215,39 @@ test('the draft reader may only receive the reviewed draft key', () => {
     /calls readDraft with something other than key/u,
   );
 });
+
+test('a reviewed storage binding cannot be reassigned', () => {
+  const reassigned = /assigns to key; a reviewed storage binding must not be reassigned/u;
+  for (const write of [
+    "key = 'private-cache';",
+    "key += ':shadow';",
+    'key++;',
+    "[key] = ['private-cache'];",
+    "({ key } = { key: 'private-cache' });",
+    "({ value: key } = { value: 'private-cache' });",
+  ]) {
+    const source = draftSource.replace(
+      '  return sessionStorage.getItem(key);',
+      `  ${write}\n  return sessionStorage.getItem(key);`,
+    );
+    assert.match(checkStorage([sidebar, { ...draft, source }]), reassigned, write);
+  }
+  // Writing a property that happens to be called key does not rebind the name.
+  assert.equal(
+    checkStorage([sidebar, { ...draft, source: `${draftSource}\nrecord.key = 'x';` }]),
+    '',
+  );
+});
+
+test('computed access on window, globalThis or self is refused in any production file', () => {
+  for (const source of [
+    "window['local' + 'Storage']['setItem']('x', 'y');",
+    'globalThis[name].setItem("x", "y");',
+    "self['sessionStorage'].getItem('x');",
+  ])
+    assert.match(
+      checkStorage([draft, sidebar, { path: 'apps/web/src/feature.ts', source }]),
+      /Computed property access on window\/globalThis\/self in apps\/web\/src\/feature\.ts/u,
+      source,
+    );
+});

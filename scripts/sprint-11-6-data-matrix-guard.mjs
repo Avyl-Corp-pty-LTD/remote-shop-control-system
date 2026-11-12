@@ -66,6 +66,24 @@ const CLASSIFIED_STORAGE = [
   },
 ];
 
+/** Storage detection is lexical, so dynamic global access such as window['local' + 'Storage'] is refused. */
+function computedGlobalAccess(path, source) {
+  if (!/\b(?:window|globalThis|self)\s*\[/u.test(source)) return false;
+  const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let found = false;
+  const visit = (node) => {
+    if (
+      ts.isElementAccessExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      ['window', 'globalThis', 'self'].includes(node.expression.text)
+    )
+      found = true;
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return found;
+}
+
 const isConst = (node) =>
   ts.isVariableDeclarationList(node.parent) && (node.parent.flags & ts.NodeFlags.Const) !== 0;
 const isTopLevelConst = (node) =>
@@ -74,6 +92,27 @@ const isTopLevelConst = (node) =>
   ts.isVariableStatement(node.parent.parent) &&
   ts.isSourceFile(node.parent.parent.parent);
 const normalised = (node) => (node ? node.getText().replace(/\s+/gu, '') : '');
+
+/** Identifiers written by an assignment's left side, including destructuring targets. */
+function assignmentTargets(node) {
+  if (ts.isIdentifier(node)) return [node.text];
+  if (ts.isParenthesizedExpression(node)) return assignmentTargets(node.expression);
+  if (ts.isArrayLiteralExpression(node)) return node.elements.flatMap(assignmentTargets);
+  if (ts.isSpreadElement(node)) return assignmentTargets(node.expression);
+  if (ts.isObjectLiteralExpression(node))
+    return node.properties.flatMap((property) =>
+      ts.isShorthandPropertyAssignment(property)
+        ? [property.name.text]
+        : ts.isPropertyAssignment(property)
+          ? assignmentTargets(property.initializer)
+          : ts.isSpreadAssignment(property)
+            ? assignmentTargets(property.expression)
+            : [],
+    );
+  if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken)
+    return assignmentTargets(node.left); // destructuring default: [key = 'x'] = ...
+  return []; // property and element writes such as obj.key = x do not rebind a name
+}
 
 /**
  * Binding-aware check: each classified name has exactly its reviewed declarations, so no nested
@@ -84,7 +123,20 @@ function classifiedBindingErrors(path, source, entry) {
   const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const declarations = new Map(Object.keys(entry.bindings).map((name) => [name, []]));
   const helperArguments = [];
+  const writes = [];
   const visit = (node) => {
+    if (
+      ts.isBinaryExpression(node) &&
+      node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
+      node.operatorToken.kind <= ts.SyntaxKind.LastAssignment
+    )
+      writes.push(...assignmentTargets(node.left));
+    if (
+      (ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) &&
+      [ts.SyntaxKind.PlusPlusToken, ts.SyntaxKind.MinusMinusToken].includes(node.operator) &&
+      ts.isIdentifier(node.operand)
+    )
+      writes.push(node.operand.text);
     const name = node.name;
     if (
       name &&
@@ -120,6 +172,8 @@ function classifiedBindingErrors(path, source, entry) {
     if (!matched || found.length !== reviewed.length)
       errors.push(`${path} declares ${name} outside its reviewed bindings.`);
   }
+  for (const name of new Set(writes.filter((target) => declarations.has(target))))
+    errors.push(`${path} assigns to ${name}; a reviewed storage binding must not be reassigned.`);
   for (const [helper, args] of helperArguments)
     if (args.length !== 1 || args[0] !== entry.helperCalls[helper])
       errors.push(
@@ -158,6 +212,10 @@ export function validateSprint116DataMatrix({
   for (const { path } of unclassifiedStorage)
     errors.push(`localStorage access in ${path} is outside the frozen inventory.`);
   for (const { path, source } of sources) {
+    if (computedGlobalAccess(path, source))
+      errors.push(
+        `Computed property access on window/globalThis/self in ${path} could reach browser storage unseen.`,
+      );
     const entry = CLASSIFIED_STORAGE.find((item) => item.path === path);
     if (!entry) {
       if (/sessionStorage\s*\./u.test(source))
