@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { createHmac, randomUUID } from 'node:crypto';
 import { ownerFinancialPositionV1Schema } from '../packages/sync-contracts/src/owner-financial-position.ts';
-import { localSupabaseEnvironment, requireLocalUrl } from './local-supabase-env.mjs';
+import { localSupabaseEnvironment } from './local-supabase-env.mjs';
 import { requireDisposableE2ETarget } from '../tests/e2e/support/disposable-target.ts';
 
 const env = localSupabaseEnvironment();
 const target = requireDisposableE2ETarget();
-const base = requireLocalUrl(env.API_URL).replace(/\/$/u, '');
+// Every request goes to the live-verified disposable target, never to a separately read URL.
+const base = target.apiUrl.replace(/\/$/u, '');
 const id = randomUUID;
 const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Johannesburg' }).format(
   new Date(),

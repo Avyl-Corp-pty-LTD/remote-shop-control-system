@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { APPROVED_DISPOSABLE } from './disposable-supabase-identity.mjs';
@@ -239,11 +240,15 @@ test('the real aggregate and destructive runners require the same explicit dispo
 
 const e2eRunner = 'scripts/owner-financial-position-api.test.mjs';
 const e2eCommand = `node scripts/with-disposable-supabase.mjs node ${e2eRunner}`;
+const resolverImport =
+  "import { requireDisposableE2ETarget } from '../tests/e2e/support/disposable-target.ts';";
 const e2eSource = [
-  "import { requireDisposableE2ETarget } from '../tests/e2e/support/disposable-target.ts';",
+  resolverImport,
   'const target = requireDisposableE2ETarget();',
+  'await fetch(`${target.apiUrl}/rest/v1/rpc/reader`);',
 ].join('\n');
-const validateE2ERunner = (command, source) =>
+const digest = (source) => createHash('sha256').update(source).digest('hex');
+const validateE2ERunner = (command, source, reviewedSource = source) =>
   validateIntegrationSuites({
     ...base,
     packageScripts: {
@@ -252,9 +257,21 @@ const validateE2ERunner = (command, source) =>
     },
     scriptFiles: [e2eRunner],
     sourceFiles: new Map([[e2eRunner, source]]),
+    alternateTestRunners: new Map([
+      [
+        e2eRunner,
+        {
+          packageScript: 'test:sprint-4e-financial-position-api',
+          mutates: true,
+          contract: 'e2e-disposable-target',
+          reviewedSha256: digest(reviewedSource),
+        },
+      ],
+    ]),
   }).join('\n');
+const unresolved = /does not resolve its target with requireDisposableE2ETarget/u;
 
-test('an e2e disposable-target runner passes only through the wrapper with the live resolver', () => {
+test('an e2e disposable-target runner passes through the wrapper with its bound, used target', () => {
   assert.equal(validateE2ERunner(e2eCommand, e2eSource), '');
 });
 
@@ -266,21 +283,44 @@ test('an e2e disposable-target runner cannot bypass the disposable Supabase wrap
 });
 
 test('an e2e disposable-target runner must call the resolver it imports', () => {
-  assert.match(
-    validateE2ERunner(
-      e2eCommand,
-      "import { requireDisposableE2ETarget } from '../tests/e2e/support/disposable-target.ts';",
-    ),
-    /does not resolve its target with requireDisposableE2ETarget/u,
-  );
+  assert.match(validateE2ERunner(e2eCommand, resolverImport), unresolved);
 });
 
 test('an e2e disposable-target runner cannot satisfy the contract with a local look-alike', () => {
+  const source = [
+    'function requireDisposableE2ETarget() { return { apiUrl: "http://elsewhere" }; }',
+    'const target = requireDisposableE2ETarget();',
+    'await fetch(target.apiUrl);',
+  ].join('\n');
+  assert.match(validateE2ERunner(e2eCommand, source), unresolved);
+});
+
+test('an e2e disposable-target runner cannot call the resolver and then ignore its target', () => {
+  const unused = [
+    resolverImport,
+    'const target = requireDisposableE2ETarget();',
+    "await fetch('http://127.0.0.1:54331/rest/v1/rpc/reader');",
+  ].join('\n');
+  assert.match(validateE2ERunner(e2eCommand, unused), unresolved);
+  const deadCode = [
+    resolverImport,
+    'if (false) requireDisposableE2ETarget();',
+    "await fetch('http://127.0.0.1:54331/rest/v1/rpc/reader');",
+  ].join('\n');
+  assert.match(validateE2ERunner(e2eCommand, deadCode), unresolved);
+  const secondCall = `${e2eSource}\nrequireDisposableE2ETarget();`;
+  assert.match(validateE2ERunner(e2eCommand, secondCall), unresolved);
+});
+
+test('any edit to a reviewed e2e disposable-target runner fails until it is re-reviewed', () => {
+  const edited = `${e2eSource}\nawait fetch('http://127.0.0.1:54331/rest/v1/rpc/other');`;
   assert.match(
-    validateE2ERunner(
-      e2eCommand,
-      'function requireDisposableE2ETarget() { return {}; }\nrequireDisposableE2ETarget();',
-    ),
-    /does not resolve its target with requireDisposableE2ETarget/u,
+    validateE2ERunner(e2eCommand, edited, e2eSource),
+    /changed since its reviewed digest; re-review it and update reviewedSha256/u,
   );
+});
+
+test('the registered Sprint 4E runner matches its reviewed digest', () => {
+  const errors = validateRepositoryIntegrationSuites().join('\n');
+  assert.doesNotMatch(errors, /owner-financial-position-api/u);
 });

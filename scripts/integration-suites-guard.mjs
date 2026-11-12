@@ -1,4 +1,5 @@
 // Prevents a dedicated integration suite from silently falling out of the canonical aggregate.
+import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -89,14 +90,17 @@ const ALTERNATE_TEST_RUNNERS = new Map([
     },
   ],
   // Sprint 4E Owner financial-position API proof. It writes test shops, memberships and sales,
-  // so it runs only through the disposable wrapper and must resolve its target with
-  // requireDisposableE2ETarget. It is a separately invoked gate, not part of the CI aggregate.
+  // so it runs only through the disposable wrapper, must bind and use the live-verified target
+  // from requireDisposableE2ETarget, and is pinned to its reviewed source: any edit fails this
+  // guard until the runner is re-reviewed and reviewedSha256 is updated. It is a separately
+  // invoked gate, not part of the CI aggregate.
   [
     'scripts/owner-financial-position-api.test.mjs',
     {
       packageScript: 'test:sprint-4e-financial-position-api',
       mutates: true,
       contract: 'e2e-disposable-target',
+      reviewedSha256: '717a8434b5e845a0bc3d2f6fc9e9eb96dd2d05dcfa76b4cd20a9f31c0ffd4321',
     },
   ],
 ]);
@@ -221,7 +225,10 @@ function usesSprint4IdentityModule(source) {
   );
 }
 
-/** The runner imports and calls the shared, live-verified disposable E2E target resolver. */
+/**
+ * The runner imports the shared, live-verified disposable E2E target resolver, binds its result
+ * to one top-level constant, and uses that constant. A bare, unused or dead-code call fails.
+ */
 function usesE2EDisposableTarget(source) {
   const ast = ts.createSourceFile(
     'runner.mjs',
@@ -242,18 +249,36 @@ function usesE2EDisposableTarget(source) {
           (element) => element.name.text === 'requireDisposableE2ETarget' && !element.propertyName,
         ),
     );
-  let called = false;
+  const isResolverCall = (node) =>
+    node &&
+    ts.isCallExpression(node) &&
+    ts.isIdentifier(node.expression) &&
+    node.expression.text === 'requireDisposableE2ETarget' &&
+    node.arguments.length === 0;
+  const bindings = ast.statements
+    .filter(ts.isVariableStatement)
+    .filter((statement) => statement.declarationList.flags & ts.NodeFlags.Const)
+    .flatMap((statement) => statement.declarationList.declarations)
+    .filter(
+      (declaration) => ts.isIdentifier(declaration.name) && isResolverCall(declaration.initializer),
+    );
+  let resolverCalls = 0;
+  const references = new Map();
   const visit = (node) => {
+    // Count every call of the resolver, with or without arguments: exactly one, the binding.
     if (
       ts.isCallExpression(node) &&
       ts.isIdentifier(node.expression) &&
       node.expression.text === 'requireDisposableE2ETarget'
     )
-      called = true;
+      resolverCalls += 1;
+    if (ts.isIdentifier(node)) references.set(node.text, (references.get(node.text) ?? 0) + 1);
     ts.forEachChild(node, visit);
   };
   visit(ast);
-  return imported && called;
+  if (!imported || bindings.length !== 1 || resolverCalls !== 1) return false;
+  // The declaration itself is one reference; the target must also be read at least once.
+  return (references.get(bindings[0].name.text) ?? 0) >= 2;
 }
 
 export function validateIntegrationSuites({
@@ -371,6 +396,10 @@ export function validateIntegrationSuites({
           errors.push(`${file} must enter only through the disposable Supabase wrapper.`);
         if (!usesE2EDisposableTarget(source))
           errors.push(`${file} does not resolve its target with requireDisposableE2ETarget.`);
+        if (createHash('sha256').update(source).digest('hex') !== alternateRunner.reviewedSha256)
+          errors.push(
+            `${file} changed since its reviewed digest; re-review it and update reviewedSha256.`,
+          );
       } else if (
         mutates &&
         alternateRunner.contract !== 'restricted-legacy-3b' &&
