@@ -54,47 +54,124 @@ test('rejects an unclassified Dexie table, storage key and runtime cache', () =>
   assert.deepEqual(validateSprint116DataMatrix(base), []);
 });
 
+const classifiedMatrix = [
+  '## 11.6-F. Local data classification',
+  '| `outbox` | C-ACT |',
+  '| `avyl-remote-shop-auth-v1` | C-TOK |',
+  '| `avyl:access-snapshot:v1:` and `avyl-credit-sale-status:` |',
+  '| `luna.owner.sidebar` | C-DEV |',
+  '| `luna-digital-sale-draft:` | C-ACT |',
+  '## 11.6-G. Logout',
+].join('\n');
+const checkStorage = (sources, matrix = classifiedMatrix) =>
+  validateSprint116DataMatrix({
+    databaseSource: `this.version(15).stores({\n        outbox: 'id',\n      }).upgrade(() => undefined);`,
+    decisionSource: matrix,
+    sources,
+    viteConfig: 'runtimeCaching: []',
+  }).join('\n');
+const sidebarPath = 'apps/web/src/routes/owner/OwnerShell.tsx';
+const sidebarSource = [
+  "const sidebarPreferenceKey = 'luna.owner.sidebar';",
+  "const open = window.localStorage.getItem(sidebarPreferenceKey) === 'expanded';",
+  "window.localStorage.setItem(sidebarPreferenceKey, open ? 'expanded' : 'collapsed');",
+].join('\n');
+const draftPath = 'apps/web/src/routes/worker/WorkerDigitalSalePanel.tsx';
+const draftSource = [
+  'function draftStorageKey(shopId: string, actorId: string) {',
+  '  return `luna-digital-sale-draft:${shopId}:${actorId}`;',
+  '}',
+  'const key = worker',
+  '  ? draftStorageKey(worker.shopId, worker.userId)',
+  "  : 'luna-digital-sale-draft:none';",
+  'const raw = sessionStorage.getItem(key);',
+  'sessionStorage.setItem(key, JSON.stringify(next));',
+].join('\n');
+const sidebar = { path: sidebarPath, source: sidebarSource };
+const draft = { path: draftPath, source: draftSource };
+
 test('accepts only the classified sessionStorage draft and sidebar preference', () => {
-  const decisionSource = [
-    '## 11.6-F. Local data classification',
-    '| `outbox` | C-ACT |',
-    '| `avyl-remote-shop-auth-v1` | C-TOK |',
-    '| `avyl:access-snapshot:v1:` and `avyl-credit-sale-status:` |',
-    '| `luna.owner.sidebar` | C-DEV |',
-    '| `luna-digital-sale-draft:` | C-ACT |',
-    '## 11.6-G. Logout',
-  ].join('\n');
-  const check = (sources, matrix = decisionSource) =>
-    validateSprint116DataMatrix({
-      databaseSource: `this.version(15).stores({\n        outbox: 'id',\n      }).upgrade(() => undefined);`,
-      decisionSource: matrix,
-      sources,
-      viteConfig: 'runtimeCaching: []',
-    });
-  const draft = {
-    path: 'apps/web/src/routes/worker/WorkerDigitalSalePanel.tsx',
-    source: 'sessionStorage.getItem(`luna-digital-sale-draft:${shop}:${actor}`)',
-  };
-  const sidebar = {
-    path: 'apps/web/src/routes/owner/OwnerShell.tsx',
-    source: "window.localStorage.getItem('luna.owner.sidebar')",
-  };
-  assert.deepEqual(check([draft, sidebar]), []);
-  // sessionStorage stays frozen everywhere else, and for any other key in the draft panel.
-  assert.ok(
-    check([{ path: 'apps/web/src/new-feature.ts', source: 'sessionStorage.setItem("x", "y")' }])
-      .join('\n')
-      .includes('sessionStorage is used by production source outside the inventory'),
+  assert.equal(checkStorage([draft, sidebar]), '');
+});
+
+test('sessionStorage stays refused in every other production file', () => {
+  assert.match(
+    checkStorage([
+      draft,
+      { path: 'apps/web/src/new-feature.ts', source: 'sessionStorage.setItem("x", "y")' },
+    ]),
+    /sessionStorage is used by production source outside the inventory \(apps\/web\/src\/new-feature\.ts\)/u,
   );
-  assert.ok(
-    check([{ ...draft, source: 'sessionStorage.setItem("private-cache", "y")' }])
-      .join('\n')
-      .includes('outside the inventory'),
+});
+
+test('an extra unrelated call next to an approved one is refused in each classified file', () => {
+  assert.match(
+    checkStorage([
+      draft,
+      { ...sidebar, source: `${sidebarSource}\nwindow.localStorage.setItem('shop-cache', data);` },
+    ]),
+    /Browser storage access in apps\/web\/src\/routes\/owner\/OwnerShell\.tsx is outside its classified key/u,
   );
-  // Both keys must stay documented in the 11.6-F matrix.
-  assert.ok(
-    check([draft, sidebar], decisionSource.replace('| `luna.owner.sidebar` | C-DEV |\n', ''))
-      .join('\n')
-      .includes('classified browser storage key is missing'),
+  assert.match(
+    checkStorage([
+      sidebar,
+      { ...draft, source: `${draftSource}\nsessionStorage.setItem('private-cache', data);` },
+    ]),
+    /Browser storage access in apps\/web\/src\/routes\/worker\/WorkerDigitalSalePanel\.tsx is outside its classified key/u,
+  );
+  // A classified file may not use the other storage API either.
+  assert.match(
+    checkStorage([
+      draft,
+      { ...sidebar, source: `${sidebarSource}\nsessionStorage.getItem(sidebarPreferenceKey);` },
+    ]),
+    /outside its classified key/u,
+  );
+});
+
+test('aliasing or clearing storage in a classified file is refused', () => {
+  assert.match(
+    checkStorage([
+      sidebar,
+      {
+        ...draft,
+        source: `${draftSource}\nconst store = sessionStorage;\nstore.setItem('x', 'y');`,
+      },
+    ]),
+    /outside its classified key/u,
+  );
+  assert.match(
+    checkStorage([draft, { ...sidebar, source: `${sidebarSource}\nwindow.localStorage.clear();` }]),
+    /outside its classified key/u,
+  );
+});
+
+test('a changed key definition needs review', () => {
+  assert.match(
+    checkStorage([
+      draft,
+      { ...sidebar, source: sidebarSource.replace("'luna.owner.sidebar'", "'shop-data'") },
+    ]),
+    /no longer has its reviewed definition/u,
+  );
+  assert.match(
+    checkStorage([
+      sidebar,
+      {
+        ...draft,
+        source: draftSource.replace('luna-digital-sale-draft:${shopId}', 'cache:${shopId}'),
+      },
+    ]),
+    /no longer has its reviewed definition/u,
+  );
+});
+
+test('both classified keys must stay documented in the 11.6-F matrix', () => {
+  assert.match(
+    checkStorage(
+      [draft, sidebar],
+      classifiedMatrix.replace('| `luna.owner.sidebar` | C-DEV |\n', ''),
+    ),
+    /classified browser storage key is missing/u,
   );
 });

@@ -13,6 +13,30 @@ function sourceFiles(directory) {
   });
 }
 
+/**
+ * Browser storage uses classified in the 11.6-F matrix after the inventory was frozen. In each
+ * file, every localStorage/sessionStorage reference must be one of the listed calls, made with a
+ * key identifier whose definition is pinned to its reviewed literal.
+ */
+const CLASSIFIED_STORAGE = [
+  {
+    // Device-wide Owner sidebar preference: 'expanded' | 'collapsed' only (C-DEV).
+    path: 'apps/web/src/routes/owner/OwnerShell.tsx',
+    call: /^localStorage\.(?:getItem\(sidebarPreferenceKey\)|setItem\(sidebarPreferenceKey,)/u,
+    keyDefinition: [/\bconst sidebarPreferenceKey = 'luna\.owner\.sidebar';/u],
+  },
+  {
+    // Worker digital-sale draft with its in-flight attempt, so a reload retries the same
+    // operation instead of risking a duplicate sale. The only sessionStorage use (C-ACT).
+    path: 'apps/web/src/routes/worker/WorkerDigitalSalePanel.tsx',
+    call: /^sessionStorage\.(?:getItem\(key\)|setItem\(key,)/u,
+    keyDefinition: [
+      /return `luna-digital-sale-draft:\$\{shopId\}:\$\{actorId\}`;/u,
+      /\bconst key = worker\s*\?\s*draftStorageKey\(worker\.shopId, worker\.userId\)\s*:\s*'luna-digital-sale-draft:none';/u,
+    ],
+  },
+];
+
 export function validateSprint116DataMatrix({
   databaseSource,
   decisionSource,
@@ -38,22 +62,24 @@ export function validateSprint116DataMatrix({
         ![
           'apps/web/src/auth/AccessProvider.tsx',
           'apps/web/src/features/sales/credit-client.ts',
-          // Device-wide sidebar preference `luna.owner.sidebar` ('expanded' | 'collapsed').
-          'apps/web/src/routes/owner/OwnerShell.tsx',
-        ].includes(path),
+        ].includes(path) && !CLASSIFIED_STORAGE.some((entry) => entry.path === path),
     );
   for (const { path } of unclassifiedStorage)
     errors.push(`localStorage access in ${path} is outside the frozen inventory.`);
-  // One classified sessionStorage exception: the Worker digital-sale draft keeps its in-flight
-  // attempt across a reload so the same operation can be retried without a duplicate sale.
-  for (const { path, source } of sources.filter(({ source }) =>
-    /sessionStorage\s*\./u.test(source),
-  ))
-    if (
-      path !== 'apps/web/src/routes/worker/WorkerDigitalSalePanel.tsx' ||
-      !source.includes('luna-digital-sale-draft:')
-    )
-      errors.push(`sessionStorage is used by production source outside the inventory (${path}).`);
+  for (const { path, source } of sources) {
+    const entry = CLASSIFIED_STORAGE.find((item) => item.path === path);
+    if (!entry) {
+      if (/sessionStorage\s*\./u.test(source))
+        errors.push(`sessionStorage is used by production source outside the inventory (${path}).`);
+      continue;
+    }
+    // Every storage reference in a classified file must be one exact call with the pinned key.
+    for (const match of source.matchAll(/\b(?:localStorage|sessionStorage)\b/gu))
+      if (!entry.call.test(source.slice(match.index)))
+        errors.push(`Browser storage access in ${path} is outside its classified key.`);
+    if (!entry.keyDefinition.every((pattern) => pattern.test(source)))
+      errors.push(`The classified storage key in ${path} no longer has its reviewed definition.`);
+  }
   if (!matrix.includes('luna.owner.sidebar') || !matrix.includes('luna-digital-sale-draft:'))
     errors.push('A classified browser storage key is missing from the matrix.');
   if (!matrix.includes('avyl-remote-shop-auth-v1'))
