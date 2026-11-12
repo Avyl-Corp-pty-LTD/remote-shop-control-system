@@ -101,6 +101,27 @@ assert.deepEqual(
   ].sort(),
   'costing activation and release-control records are configuration',
 );
+assert.equal(
+  manifest.relations.find(
+    (item) => item.schema === 'private' && item.name === 'customer_credit_access_decisions',
+  )?.class,
+  'F',
+  'append-only customer credit decisions are factual records',
+);
+assert.equal(
+  manifest.relations.find(
+    (item) => item.schema === 'private' && item.name === 'digital_sale_policy_events',
+  )?.class,
+  'F',
+  'append-only digital sale policy history is factual',
+);
+assert.equal(
+  manifest.relations.find(
+    (item) => item.schema === 'public' && item.name === 'digital_sale_policies',
+  )?.class,
+  'C',
+  'the current digital sale policy is configuration',
+);
 assert.deepEqual(
   manifest.platformManagedStorage.relations,
   manifest.relations
