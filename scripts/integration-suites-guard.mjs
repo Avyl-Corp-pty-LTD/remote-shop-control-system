@@ -88,7 +88,19 @@ const ALTERNATE_TEST_RUNNERS = new Map([
       contract: 'restricted-legacy-3d',
     },
   ],
+  // Sprint 4E Owner financial-position API proof. It writes test shops, memberships and sales,
+  // so it runs only through the disposable wrapper and must resolve its target with
+  // requireDisposableE2ETarget. It is a separately invoked gate, not part of the CI aggregate.
+  [
+    'scripts/owner-financial-position-api.test.mjs',
+    {
+      packageScript: 'test:sprint-4e-financial-position-api',
+      mutates: true,
+      contract: 'e2e-disposable-target',
+    },
+  ],
 ]);
+const E2E_DISPOSABLE_TARGET_MODULE = '../tests/e2e/support/disposable-target.ts';
 
 function listFiles(directory, predicate) {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -209,6 +221,41 @@ function usesSprint4IdentityModule(source) {
   );
 }
 
+/** The runner imports and calls the shared, live-verified disposable E2E target resolver. */
+function usesE2EDisposableTarget(source) {
+  const ast = ts.createSourceFile(
+    'runner.mjs',
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.JS,
+  );
+  const imported = ast.statements
+    .filter(ts.isImportDeclaration)
+    .some(
+      (declaration) =>
+        ts.isStringLiteral(declaration.moduleSpecifier) &&
+        declaration.moduleSpecifier.text === E2E_DISPOSABLE_TARGET_MODULE &&
+        declaration.importClause?.namedBindings &&
+        ts.isNamedImports(declaration.importClause.namedBindings) &&
+        declaration.importClause.namedBindings.elements.some(
+          (element) => element.name.text === 'requireDisposableE2ETarget' && !element.propertyName,
+        ),
+    );
+  let called = false;
+  const visit = (node) => {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === 'requireDisposableE2ETarget'
+    )
+      called = true;
+    ts.forEachChild(node, visit);
+  };
+  visit(ast);
+  return imported && called;
+}
+
 export function validateIntegrationSuites({
   packageScripts,
   suites = INTEGRATION_SUITES,
@@ -319,6 +366,11 @@ export function validateIntegrationSuites({
           )
         )
           errors.push(`${file} restricted legacy entry command changed and requires review.`);
+      } else if (mutates && alternateRunner.contract === 'e2e-disposable-target') {
+        if (command !== `node scripts/with-disposable-supabase.mjs node ${file}`)
+          errors.push(`${file} must enter only through the disposable Supabase wrapper.`);
+        if (!usesE2EDisposableTarget(source))
+          errors.push(`${file} does not resolve its target with requireDisposableE2ETarget.`);
       } else if (
         mutates &&
         alternateRunner.contract !== 'restricted-legacy-3b' &&

@@ -18,6 +18,7 @@
     "test:sprint-3b-expense-close-concurrency": "node scripts/owner-expense-close-concurrency.test.mjs",
     "test:sprint-3c-off-session-expense-concurrency": "node scripts/off-session-expense-concurrency.test.mjs",
     "test:sprint-3d-expense-correction-concurrency": "node scripts/with-disposable-supabase.mjs node scripts/owner-expense-correction-concurrency.test.mjs",
+    "test:sprint-4e-financial-position-api": "node scripts/with-disposable-supabase.mjs node scripts/owner-financial-position-api.test.mjs",
     "test:integration": "node scripts/run-integration-suites.mjs",
     "build": "pnpm --filter @avyl/web build",
     "dev": "pnpm --filter @avyl/web dev",

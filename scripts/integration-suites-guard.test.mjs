@@ -236,3 +236,51 @@ test('the real aggregate and destructive runners require the same explicit dispo
   for (const script of resetScripts)
     assert.match(script, /requireDisposableSupabase\(disposableConfigFromEnvironment\(\)\)/u);
 });
+
+const e2eRunner = 'scripts/owner-financial-position-api.test.mjs';
+const e2eCommand = `node scripts/with-disposable-supabase.mjs node ${e2eRunner}`;
+const e2eSource = [
+  "import { requireDisposableE2ETarget } from '../tests/e2e/support/disposable-target.ts';",
+  'const target = requireDisposableE2ETarget();',
+].join('\n');
+const validateE2ERunner = (command, source) =>
+  validateIntegrationSuites({
+    ...base,
+    packageScripts: {
+      ...base.packageScripts,
+      'test:sprint-4e-financial-position-api': command,
+    },
+    scriptFiles: [e2eRunner],
+    sourceFiles: new Map([[e2eRunner, source]]),
+  }).join('\n');
+
+test('an e2e disposable-target runner passes only through the wrapper with the live resolver', () => {
+  assert.equal(validateE2ERunner(e2eCommand, e2eSource), '');
+});
+
+test('an e2e disposable-target runner cannot bypass the disposable Supabase wrapper', () => {
+  assert.match(
+    validateE2ERunner(`node ${e2eRunner}`, e2eSource),
+    /must enter only through the disposable Supabase wrapper/u,
+  );
+});
+
+test('an e2e disposable-target runner must call the resolver it imports', () => {
+  assert.match(
+    validateE2ERunner(
+      e2eCommand,
+      "import { requireDisposableE2ETarget } from '../tests/e2e/support/disposable-target.ts';",
+    ),
+    /does not resolve its target with requireDisposableE2ETarget/u,
+  );
+});
+
+test('an e2e disposable-target runner cannot satisfy the contract with a local look-alike', () => {
+  assert.match(
+    validateE2ERunner(
+      e2eCommand,
+      'function requireDisposableE2ETarget() { return {}; }\nrequireDisposableE2ETarget();',
+    ),
+    /does not resolve its target with requireDisposableE2ETarget/u,
+  );
+});
