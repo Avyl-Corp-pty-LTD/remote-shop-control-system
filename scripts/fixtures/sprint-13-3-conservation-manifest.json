@@ -27,9 +27,9 @@
       ]
     },
     {
-      "schema": "private",
       "name": "customer_credit_access_decisions",
       "class": "F",
+      "schema": "private",
       "primaryKey": [
         "shop_id",
         "customer_id",
@@ -64,9 +64,9 @@
       ]
     },
     {
-      "schema": "private",
       "name": "digital_sale_policy_events",
       "class": "F",
+      "schema": "private",
       "primaryKey": [
         "shop_id",
         "version_no"
@@ -246,6 +246,33 @@
       ]
     },
     {
+      "name": "sale_refund_approval_decisions",
+      "class": "F",
+      "schema": "private",
+      "primaryKey": [
+        "shop_id",
+        "request_id"
+      ]
+    },
+    {
+      "name": "sale_refund_approval_expirations",
+      "class": "F",
+      "schema": "private",
+      "primaryKey": [
+        "shop_id",
+        "request_id"
+      ]
+    },
+    {
+      "name": "sale_refund_approval_requests",
+      "class": "F",
+      "schema": "private",
+      "primaryKey": [
+        "shop_id",
+        "id"
+      ]
+    },
+    {
       "name": "sale_refund_attempt_reports",
       "class": "F",
       "schema": "private",
@@ -349,6 +376,36 @@
       ]
     },
     {
+      "name": "shop_refund_policies",
+      "class": "F",
+      "schema": "private",
+      "primaryKey": [
+        "shop_id",
+        "version_number"
+      ]
+    },
+    {
+      "name": "shop_refund_policy_audit",
+      "class": "F",
+      "schema": "private",
+      "primaryKey": [
+        "shop_id",
+        "version_number",
+        "actor_user_id",
+        "change_kind",
+        "recorded_at"
+      ]
+    },
+    {
+      "name": "shop_refund_worker_authority",
+      "class": "F",
+      "schema": "private",
+      "primaryKey": [
+        "shop_id",
+        "worker_user_id"
+      ]
+    },
+    {
       "name": "bank_deposits",
       "class": "F",
       "schema": "public",
@@ -364,6 +421,24 @@
       "primaryKey": [
         "shop_id",
         "id"
+      ]
+    },
+    {
+      "name": "cash_deposit_events",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "event_id"
+      ]
+    },
+    {
+      "name": "cash_deposit_requests",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "request_id"
       ]
     },
     {
@@ -523,9 +598,9 @@
       ]
     },
     {
-      "schema": "public",
       "name": "digital_sale_policies",
       "class": "C",
+      "schema": "public",
       "primaryKey": [
         "shop_id"
       ]
@@ -644,6 +719,15 @@
         "shop_id",
         "cash_count_id",
         "revision"
+      ]
+    },
+    {
+      "name": "owner_expense_corrections",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "id"
       ]
     },
     {
