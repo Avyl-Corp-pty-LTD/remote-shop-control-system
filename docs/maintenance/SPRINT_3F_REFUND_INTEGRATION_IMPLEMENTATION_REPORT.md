@@ -11,13 +11,13 @@
 
 The implementation uses the existing version-1 canonical operation envelopes:
 
-| Operation | RPC | Existing authority and effect |
-|---|---|---|
-| `sale.refund.authorize` | `sale_refund_authorize(p_envelope)` | Owner only; validates and reserves a linked refund plan. Authorization is not a payout. |
-| `sale.refund.attempt_start` | `sale_refund_attempt_start(p_envelope)` | Owner or Worker; starts a physical cash/card attempt in an active online session. |
-| `sale.refund.attempt_report` | `sale_refund_attempt_report(p_envelope)` | Owner or Worker; reports `executed`, `not_executed`, or `uncertain`. `uncertain` remains unresolved. |
-| `sale.refund.cancel` | `sale_refund_cancel(p_envelope)` | Owner only; cancellation is rejected once an unresolved or executed attempt exists or the authorization leaves `authorized`. |
-| `sale.refund.finalize` | `sale_refund_finalize(p_envelope)` | Owner or Worker; server finalizes only after required legs are executed and no attempt is unresolved. |
+| Operation                    | RPC                                      | Existing authority and effect                                                                                                |
+| ---------------------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `sale.refund.authorize`      | `sale_refund_authorize(p_envelope)`      | Owner only; validates and reserves a linked refund plan. Authorization is not a payout.                                      |
+| `sale.refund.attempt_start`  | `sale_refund_attempt_start(p_envelope)`  | Owner or Worker; starts a physical cash/card attempt in an active online session.                                            |
+| `sale.refund.attempt_report` | `sale_refund_attempt_report(p_envelope)` | Owner or Worker; reports `executed`, `not_executed`, or `uncertain`. `uncertain` remains unresolved.                         |
+| `sale.refund.cancel`         | `sale_refund_cancel(p_envelope)`         | Owner only; cancellation is rejected once an unresolved or executed attempt exists or the authorization leaves `authorized`. |
+| `sale.refund.finalize`       | `sale_refund_finalize(p_envelope)`       | Owner or Worker; server finalizes only after required legs are executed and no attempt is unresolved.                        |
 
 Existing reads include `refund_execution_tasks(p_shop_id)`, `owner_sale_detail_v2(p_shop_id,p_sale_id)`, Owner Attention, Activity, and settlement reporting. The newly approved read is `owner_sale_refund_preview_v1(p_shop_id,p_sale_id,p_plan)`. It exposes sale reference/revision, effective product lines and quantity limits, refunded and reserved quantities, remaining eligibility, tender and credit constraints, current authorization/leg/attempt evidence, and optional plan eligibility with denial codes. It returns no customer personal data and writes no operation, reservation, ledger, cash, stock, or sale facts.
 

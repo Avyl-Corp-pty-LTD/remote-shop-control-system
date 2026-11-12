@@ -132,8 +132,7 @@ async function resolveAttemptId(input: {
   if (prior.state === 'CANCELLED_NEVER_SENT')
     return rotateAttemptPointer(input.db, pointerId, attemptId);
   if (sameAttemptPayload(prior, input)) return attemptId;
-  if (prior.state === 'TERMINAL')
-    return rotateAttemptPointer(input.db, pointerId, attemptId);
+  if (prior.state === 'TERMINAL') return rotateAttemptPointer(input.db, pointerId, attemptId);
   const error = new Error('cash_custody_attempt_conflict');
   Object.assign(error, { reason: 'attempt_conflict' });
   throw error;
@@ -166,13 +165,15 @@ export async function recoverCashDepositRequest(input: {
   const sessionId = canonicalizeUuid(input.sessionId, 'sessionId');
   const rows = await db.inventoryOperationAttempts
     .where('[shopId+actorId+state]')
-    .anyOf([[shopId, actorId, 'PREPARED'], [shopId, actorId, 'SUBMITTED']])
+    .anyOf([
+      [shopId, actorId, 'PREPARED'],
+      [shopId, actorId, 'SUBMITTED'],
+    ])
     .toArray();
   const row = rows
     .filter(
       (candidate) =>
-        candidate.operationType === 'cash_deposit.request' &&
-        candidate.shopSessionId === sessionId,
+        candidate.operationType === 'cash_deposit.request' && candidate.shopSessionId === sessionId,
     )
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
   if (!row || typeof row.envelope.payload !== 'object' || row.envelope.payload === null)
@@ -193,7 +194,10 @@ export async function submitCashDepositAction(input: {
   readonly payload: unknown;
 }): Promise<OperationOutcome> {
   if (input.startupState !== 'ONLINE_READY') throw new Error('cash_custody_online_required');
-  const payload = payloadSchemas[input.operationType].parse(input.payload) as Record<string, unknown>;
+  const payload = payloadSchemas[input.operationType].parse(input.payload) as Record<
+    string,
+    unknown
+  >;
   const requestId = payload.requestId;
   if (typeof requestId !== 'string') throw new Error('cash_custody_request_id_required');
   const db = input.db ?? localDatabase;
@@ -244,7 +248,8 @@ export async function submitCashDepositAction(input: {
   if (attempt.state === 'CANCELLED_NEVER_SENT')
     throw new Error('cash_custody_attempt_was_never_sent');
 
-  const rpc = input.operationType === 'bank_deposit.record' ? 'bank_deposit_record' : 'cash_deposit_command';
+  const rpc =
+    input.operationType === 'bank_deposit.record' ? 'bank_deposit_record' : 'cash_deposit_command';
   try {
     const { data, error } = await input.client.rpc(rpc, {
       p_envelope: attempt.envelope as unknown as Json,

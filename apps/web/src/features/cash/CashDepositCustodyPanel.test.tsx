@@ -92,9 +92,7 @@ describe('cash custody delivery evidence retention', () => {
   it('keeps evidence while acceptance is pending and clears it after acceptance', async () => {
     let accept!: (value: ReturnType<typeof accepted>) => void;
     mocks.custody.mockResolvedValue({ items: [item] });
-    mocks.submit.mockImplementation(
-      () => new Promise((resolve) => (accept = resolve)),
-    );
+    mocks.submit.mockImplementation(() => new Promise((resolve) => (accept = resolve)));
     renderPanel();
 
     const reference = await screen.findByLabelText('Bank reference (optional)');

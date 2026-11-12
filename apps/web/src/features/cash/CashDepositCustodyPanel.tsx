@@ -66,8 +66,7 @@ export function CashDepositCustodyPanel({ sessionId }: { readonly sessionId: str
       });
     },
   });
-  const activePendingRequestId =
-    pendingRequestId ?? pendingRequestRecovery.data?.requestId ?? null;
+  const activePendingRequestId = pendingRequestId ?? pendingRequestRecovery.data?.requestId ?? null;
   const displayedAmount =
     amount ||
     (pendingRequestRecovery.data

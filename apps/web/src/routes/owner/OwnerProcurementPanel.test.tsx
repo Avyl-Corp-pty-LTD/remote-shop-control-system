@@ -49,11 +49,12 @@ function LocationProbe() {
 function emptyProcurementClient() {
   return {
     rpc: async (name: string) => ({
-      data: name === 'list_excess_delivery_attention'
-        ? { items: [], hasMore: false, totalCount: '0' }
-        : name === 'owner_report_procurement_v1'
-          ? emptyProcurementReport
-          : [],
+      data:
+        name === 'list_excess_delivery_attention'
+          ? { items: [], hasMore: false, totalCount: '0' }
+          : name === 'owner_report_procurement_v1'
+            ? emptyProcurementReport
+            : [],
       error: null,
     }),
     from() {
@@ -420,7 +421,9 @@ it('uses the Owner procurement report for emergency cost attention', async () =>
     </MemoryRouter>,
   );
 
-  expect(await screen.findByText(/Tea · Local supplier · 2026-11-10 · Cost unknown/)).toBeInTheDocument();
+  expect(
+    await screen.findByText(/Tea · Local supplier · 2026-11-10 · Cost unknown/),
+  ).toBeInTheDocument();
   expect(rpc).toHaveBeenCalledWith(
     'owner_report_procurement_v1',
     expect.objectContaining({ p_period: 'MONTH', p_shop_id: shopId }),

@@ -33,7 +33,10 @@ test('negative TAP fixture detects not ok even when plan count and process exit 
   const directory = await mkdtemp(join(tmpdir(), 'pgtap-summary-fail-'));
   try {
     const logPath = join(directory, 'deliberately-failing.tap');
-    await writeFile(logPath, `BEGIN;\n ok 1 - good\n not ok 2 - deliberately failing\n finish\n 1..2\nROLLBACK;\n`);
+    await writeFile(
+      logPath,
+      `BEGIN;\n ok 1 - good\n not ok 2 - deliberately failing\n finish\n 1..2\nROLLBACK;\n`,
+    );
     const result = await summarizePgtapSuite({ suite: 'negative-self-test', logPath, exitCode: 0 });
     assert.equal(result.status, 'FAIL');
     assert.equal(result.assertions, 2);
@@ -50,7 +53,11 @@ test('detects every line-starting not ok even when its TAP assertion number is m
   try {
     const logPath = join(directory, 'malformed-failure.tap');
     await writeFile(logPath, ` not ok - malformed but still a failure\n 1..1\n`);
-    const result = await summarizePgtapSuite({ suite: 'malformed-negative-self-test', logPath, exitCode: 0 });
+    const result = await summarizePgtapSuite({
+      suite: 'malformed-negative-self-test',
+      logPath,
+      exitCode: 0,
+    });
     assert.equal(result.status, 'FAIL');
     assert.equal(result.failures, 1);
     assert.match(result.issues.join(' '), /TAP contains 1 not ok assertion/);
@@ -75,7 +82,11 @@ test('nonzero psql exit cannot be summarized as PASS', async () => {
 test('missing log is an error, not a zero-assertion pass', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'pgtap-summary-missing-'));
   try {
-    const result = await summarizePgtapSuite({ suite: 'missing-log', logPath: join(directory, 'absent.log'), exitCode: 0 });
+    const result = await summarizePgtapSuite({
+      suite: 'missing-log',
+      logPath: join(directory, 'absent.log'),
+      exitCode: 0,
+    });
     assert.equal(result.status, 'FAIL');
     assert.match(result.issues.join(' '), /log file is missing/);
   } finally {

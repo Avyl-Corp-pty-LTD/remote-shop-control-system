@@ -97,10 +97,7 @@ describe('refund management readers', () => {
     const { client } = clientResult([request]);
 
     await expect(
-      refundManagementReaders.workerRequests(
-        client,
-        '10000000-0000-4000-8000-000000000001',
-      ),
+      refundManagementReaders.workerRequests(client, '10000000-0000-4000-8000-000000000001'),
     ).resolves.toEqual([request]);
   });
 });

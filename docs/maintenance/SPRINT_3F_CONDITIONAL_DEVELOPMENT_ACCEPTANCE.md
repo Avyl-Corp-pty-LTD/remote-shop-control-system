@@ -19,10 +19,10 @@ The preview is read-only and advisory. Authorization revalidates the complete pl
 
 All three forward migrations remain in this branch. They were applied to the isolated PostgreSQL 17.11 verification database through the guarded migration runner. The final disposable database identity is `luna_s3a_c1c7_clean_s3f_refund_20261103`, system identifier `7703966084372582439`, ledger head `20261106220000` (185 rows).
 
-| Version | Purpose | SHA256 |
-|---|---|---|
-| 183 — `20261106200000_phase_2_sprint_3f_refund_preview.sql` | Read-only Owner refund eligibility and plan preview; registry entry and contract | `0d040b2bf51886982ff846b9ea1979b7c482fed8b9dcf65deff401fcb69256ed` |
-| 184 — `20261106210000_phase_2_sprint_3f_ck19_reference_normalization.sql` | Normalize the CK19 checker’s canonical reference expression without removing its fail-closed catalog comparison | `8a02346823b1f9860936b0cd8900cf1e2f3f79421a08361168bc0796d36ad8df` |
+| Version                                                                       | Purpose                                                                                                                  | SHA256                                                             |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| 183 — `20261106200000_phase_2_sprint_3f_refund_preview.sql`                   | Read-only Owner refund eligibility and plan preview; registry entry and contract                                         | `0d040b2bf51886982ff846b9ea1979b7c482fed8b9dcf65deff401fcb69256ed` |
+| 184 — `20261106210000_phase_2_sprint_3f_ck19_reference_normalization.sql`     | Normalize the CK19 checker’s canonical reference expression without removing its fail-closed catalog comparison          | `8a02346823b1f9860936b0cd8900cf1e2f3f79421a08361168bc0796d36ad8df` |
 | 185 — `20261106220000_phase_2_sprint_3f_refund_preview_product_kind_cast.sql` | Explicitly cast `product_kind` to text for the preview plan comparison; pins exact predecessor and successor definitions | `9b726a3bfcc0900f0d12f76e76c852df252998c7e4e88675e39253f3b8151516` |
 
 Migration 183 is not to be deployed independently of this chain.
@@ -39,13 +39,13 @@ The accepted Sprint 3E record states that migration 182 SQL was applied and inst
 
 All targeted SQL suites completed their full TAP plans with process exit code 0 and no failing assertions:
 
-| Suite | Result |
-|---|---:|
-| 494 — refund preview and canonical authorization | 57/57 |
-| 445 — refund lifecycle security | 34/34 |
-| 446 — refund review corrections | 36/36 |
-| 490 — CK19 and capability proofs | 32/32 |
-| **Total** | **159/159** |
+| Suite                                            |      Result |
+| ------------------------------------------------ | ----------: |
+| 494 — refund preview and canonical authorization |       57/57 |
+| 445 — refund lifecycle security                  |       34/34 |
+| 446 — refund review corrections                  |       36/36 |
+| 490 — CK19 and capability proofs                 |       32/32 |
+| **Total**                                        | **159/159** |
 
 Suite 494 retained 57 authored assertions. The final fixture runs canonical cash and credit operations, checks the preview’s zero-write snapshot, validates authorization rechecks and reservation limits, completes a partial refund, and forces deferred constraints immediate before rolling the fixture back. Final post-test checks found no fixture rows or identity test keys persisted.
 

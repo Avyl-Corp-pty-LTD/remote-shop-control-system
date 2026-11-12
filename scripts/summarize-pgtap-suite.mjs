@@ -17,11 +17,17 @@ export function parsePgtapOutput(text) {
   const issues = [];
 
   if (plans.length !== 1) {
-    issues.push(plans.length === 0 ? 'TAP plan is missing' : `TAP has ${plans.length} plans; expected exactly one`);
+    issues.push(
+      plans.length === 0
+        ? 'TAP plan is missing'
+        : `TAP has ${plans.length} plans; expected exactly one`,
+    );
   }
   const plannedAssertions = plans.length === 1 ? plans[0] : null;
   if (plannedAssertions !== null && assertions !== plannedAssertions) {
-    issues.push(`TAP plan declares ${plannedAssertions} assertions but log contains ${assertions} assertion results`);
+    issues.push(
+      `TAP plan declares ${plannedAssertions} assertions but log contains ${assertions} assertion results`,
+    );
   }
   const expectedNumbers = numberedResults.map((_, index) => index + 1);
   if (malformedFailures > 0) {
@@ -30,7 +36,8 @@ export function parsePgtapOutput(text) {
   if (numberedResults.some(({ number }, index) => number !== expectedNumbers[index])) {
     issues.push('TAP assertion numbers are missing, duplicated, or out of order');
   }
-  if (failures > 0) issues.push(`TAP contains ${failures} not ok assertion${failures === 1 ? '' : 's'}`);
+  if (failures > 0)
+    issues.push(`TAP contains ${failures} not ok assertion${failures === 1 ? '' : 's'}`);
 
   return { plannedAssertions, assertions, passed, failures, issues };
 }
@@ -72,7 +79,8 @@ export async function summarizePgtapSuite({ suite, logPath, exitCode }) {
     }
   }
 
-  if (result.issues.length === 0 && result.plannedAssertions === result.assertions) result.status = 'PASS';
+  if (result.issues.length === 0 && result.plannedAssertions === result.assertions)
+    result.status = 'PASS';
   return result;
 }
 

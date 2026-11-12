@@ -1223,8 +1223,7 @@ export function OwnerProcurementPanel(props: Props) {
               <ul>
                 {unknownCostItems?.map((item) => (
                   <li key={item.purchaseLineId}>
-                    {item.productName} · {item.supplierName} · {item.purchaseDate}{' '}
-                    · Cost unknown
+                    {item.productName} · {item.supplierName} · {item.purchaseDate} · Cost unknown
                   </li>
                 ))}
               </ul>

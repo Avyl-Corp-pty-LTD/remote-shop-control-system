@@ -41,17 +41,17 @@ stacks and their volumes were not pruned or stopped.
 
 All nine cited accepted milestones are ancestors of `8492d521`:
 
-| Commit | Verified subject | In accepted integration |
-| --- | --- | --- |
-| `22008489` | Sprint 4B financial performance engine | Yes |
-| `1cb3390` | As-of financial position reader | Yes |
-| `0221b4aa` | Sprint 4D Owner Financial Performance | Yes |
-| `7e3c1853` | Sprint 4E Owner Financial Position | Yes |
-| `95114edc` | Sprint 4 financial-reader reconciliation | Yes |
-| `f107ed7e` | Owner shop analytics | Yes |
-| `deb78ab5` | Owner stock redesign | Yes |
-| `534f70c0` | Policy-based cash refund workflows | Yes |
-| `8492d521` | Owner/Worker Refund Management UX integration | Yes |
+| Commit     | Verified subject                              | In accepted integration |
+| ---------- | --------------------------------------------- | ----------------------- |
+| `22008489` | Sprint 4B financial performance engine        | Yes                     |
+| `1cb3390`  | As-of financial position reader               | Yes                     |
+| `0221b4aa` | Sprint 4D Owner Financial Performance         | Yes                     |
+| `7e3c1853` | Sprint 4E Owner Financial Position            | Yes                     |
+| `95114edc` | Sprint 4 financial-reader reconciliation      | Yes                     |
+| `f107ed7e` | Owner shop analytics                          | Yes                     |
+| `deb78ab5` | Owner stock redesign                          | Yes                     |
+| `534f70c0` | Policy-based cash refund workflows            | Yes                     |
+| `8492d521` | Owner/Worker Refund Management UX integration | Yes                     |
 
 The accepted integrated commit is 34 commits ahead of main and 0 behind it.
 Earlier accepted changes are already contained; no milestone needs a separate
@@ -109,21 +109,21 @@ database was not migrated.
 Catalog verification found the following actual public functions, all owned
 by `postgres`, `SECURITY DEFINER`, and executable by `authenticated`:
 
-| Capability | Verified signature |
-| --- | --- |
-| Financial Performance | `owner_financial_performance_v1(uuid,date,date)` |
-| Financial Position | `owner_financial_position_v1(uuid,date)` |
-| Analytics | `owner_shop_analytics_v1(uuid,date,date,text)` |
-| Owner refund policy | `owner_refund_policy_v1(uuid)` |
-| Owner exception queue | `owner_refund_approval_queue_v1(uuid)` |
-| Worker refund policy | `worker_refund_policy_v1(uuid)` |
-| Worker request status | `worker_refund_request_status_v1(uuid)` |
-| Owner policy write | `owner_set_refund_policy_v2(...)` |
-| Owner delegation | `owner_set_refund_worker_authority_v1(...)` |
-| Owner exception decision | `owner_decide_refund_approval_v1(uuid,uuid,text,text)` |
-| Worker/Owner refund authorization | `sale_refund_authorize(jsonb)` |
-| Owner stock summary | `owner_stock_summary(uuid)` |
-| Worker snapshot | `worker_sync_snapshot_v3(uuid,uuid[],uuid[],uuid[])` |
+| Capability                        | Verified signature                                     |
+| --------------------------------- | ------------------------------------------------------ |
+| Financial Performance             | `owner_financial_performance_v1(uuid,date,date)`       |
+| Financial Position                | `owner_financial_position_v1(uuid,date)`               |
+| Analytics                         | `owner_shop_analytics_v1(uuid,date,date,text)`         |
+| Owner refund policy               | `owner_refund_policy_v1(uuid)`                         |
+| Owner exception queue             | `owner_refund_approval_queue_v1(uuid)`                 |
+| Worker refund policy              | `worker_refund_policy_v1(uuid)`                        |
+| Worker request status             | `worker_refund_request_status_v1(uuid)`                |
+| Owner policy write                | `owner_set_refund_policy_v2(...)`                      |
+| Owner delegation                  | `owner_set_refund_worker_authority_v1(...)`            |
+| Owner exception decision          | `owner_decide_refund_approval_v1(uuid,uuid,text,text)` |
+| Worker/Owner refund authorization | `sale_refund_authorize(jsonb)`                         |
+| Owner stock summary               | `owner_stock_summary(uuid)`                            |
+| Worker snapshot                   | `worker_sync_snapshot_v3(uuid,uuid[],uuid[],uuid[])`   |
 
 The database has 110 RLS-enabled tables across `public` and `private`. The
 identity verifier additionally signs in as Owner and Worker, confirms each
@@ -228,33 +228,33 @@ the current local demo session before using that shop for another test.
 ## 8. Integration-to-main plan
 
 A. Main remains at `4386d8deaaac49f4a9f966201fab0ee2f1ea5f44` with its two
-   modified scripts and untracked evidence preserved in place.
+modified scripts and untracked evidence preserved in place.
 
 B. The accepted integration base is `8492d521`; all nine named milestone
-   commits are already in its ancestry. Do not cherry-pick them again.
+commits are already in its ancestry. Do not cherry-pick them again.
 
 C. Finish review and commit only the preparation changes on
-   `integration/luna-pre-sprint6-environment-reconciliation`. This report does
-   not merge or push them.
+`integration/luna-pre-sprint6-environment-reconciliation`. This report does
+not merge or push them.
 
 D. Before eventual main integration, first preserve main's dirty state on a
-   separate preservation branch or an independently verified patch/archive.
-   Include both modified scripts and every untracked evidence path; never stage
-   `docs/reference/`. Review the preservation commit separately.
+separate preservation branch or an independently verified patch/archive.
+Include both modified scripts and every untracked evidence path; never stage
+`docs/reference/`. Review the preservation commit separately.
 
 E. Once main's pre-existing changes are captured and the main worktree is
-   clean, fast-forward main to the accepted integration branch with
-   `git merge --ff-only`. Reapply the reviewed preservation commit after the
-   fast-forward, resolving the known overlap in
-   `scripts/sprint-13-3-conservation-manifest.test.mjs` and reconciling the
-   stale database pin in `scripts/working-supabase-target.mjs` against the
-   then-current identity. Do not overwrite either main change.
+clean, fast-forward main to the accepted integration branch with
+`git merge --ff-only`. Reapply the reviewed preservation commit after the
+fast-forward, resolving the known overlap in
+`scripts/sprint-13-3-conservation-manifest.test.mjs` and reconciling the
+stale database pin in `scripts/working-supabase-target.mjs` against the
+then-current identity. Do not overwrite either main change.
 
 F. Before any eventual merge, rerun focused auth/membership, financial and
-   analytics readers, stock, sales/session, and refund lifecycle tests in an
-   uncontended disposable target; then investigate and report each of the 89
-   earlier failures by test and cause. Preserve migration and audit commit
-   history. Recheck main ancestry if main advances.
+analytics readers, stock, sales/session, and refund lifecycle tests in an
+uncontended disposable target; then investigate and report each of the 89
+earlier failures by test and cause. Preserve migration and audit commit
+history. Recheck main ancestry if main advances.
 
 ## 9. Restart and verification
 

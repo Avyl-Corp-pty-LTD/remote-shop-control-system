@@ -12,21 +12,42 @@ if ((targetContainer && !containerTarget) || (!databaseUrl && !containerTarget))
   throw new Error('Run this test through the approved disposable Supabase wrapper.');
 
 const psqlArgs = containerTarget
-  ? ['exec', '-i', targetContainer, 'psql', '-X', '-qAt', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', expectedDatabase]
+  ? [
+      'exec',
+      '-i',
+      targetContainer,
+      'psql',
+      '-X',
+      '-qAt',
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-U',
+      'postgres',
+      '-d',
+      expectedDatabase,
+    ]
   : null;
 function psql(sql) {
-  return execFileSync(containerTarget ? 'docker' : 'psql', containerTarget ? psqlArgs : ['-X', '-qAt', '-v', 'ON_ERROR_STOP=1', databaseUrl], {
-    input: sql,
-    encoding: 'utf8',
-    stdio: ['pipe', 'pipe', 'pipe'],
-  }).trim();
+  return execFileSync(
+    containerTarget ? 'docker' : 'psql',
+    containerTarget ? psqlArgs : ['-X', '-qAt', '-v', 'ON_ERROR_STOP=1', databaseUrl],
+    {
+      input: sql,
+      encoding: 'utf8',
+      stdio: ['pipe', 'pipe', 'pipe'],
+    },
+  ).trim();
 }
 
 function psqlAsync(sql) {
   return new Promise((resolve, reject) => {
-    const child = spawn(containerTarget ? 'docker' : 'psql', containerTarget ? psqlArgs : ['-X', '-qAt', '-v', 'ON_ERROR_STOP=1', databaseUrl], {
-      stdio: ['pipe', 'pipe', 'pipe'],
-    });
+    const child = spawn(
+      containerTarget ? 'docker' : 'psql',
+      containerTarget ? psqlArgs : ['-X', '-qAt', '-v', 'ON_ERROR_STOP=1', databaseUrl],
+      {
+        stdio: ['pipe', 'pipe', 'pipe'],
+      },
+    );
     let stdout = '';
     let stderr = '';
     child.stdout.setEncoding('utf8').on('data', (chunk) => (stdout += chunk));
@@ -40,10 +61,24 @@ function psqlAsync(sql) {
 }
 
 if (containerTarget) {
-  const identity = psql(`select current_database()||'|'||(select system_identifier::text from pg_catalog.pg_control_system())||'|'||current_setting('server_version_num')||'|'||(select count(*)::text||'|'||max(version) from supabase_migrations.schema_migrations);`);
-  assert.equal(identity, `${expectedDatabase}|${expectedSystemIdentifier}|170011|180|20261106170000`, 'container target is the explicitly approved isolated PG17.11 Sprint 3D database');
-  const roleIdentity = execFileSync('docker', ['inspect', targetContainer, '--format', '{{json .Config.Labels}}'], { encoding: 'utf8' });
-  assert.match(roleIdentity, /rcss-s14-internal-s3d-expense-20261102/u, 'container carries the isolated Sprint 3D target label');
+  const identity = psql(
+    `select current_database()||'|'||(select system_identifier::text from pg_catalog.pg_control_system())||'|'||current_setting('server_version_num')||'|'||(select count(*)::text||'|'||max(version) from supabase_migrations.schema_migrations);`,
+  );
+  assert.equal(
+    identity,
+    `${expectedDatabase}|${expectedSystemIdentifier}|170011|180|20261106170000`,
+    'container target is the explicitly approved isolated PG17.11 Sprint 3D database',
+  );
+  const roleIdentity = execFileSync(
+    'docker',
+    ['inspect', targetContainer, '--format', '{{json .Config.Labels}}'],
+    { encoding: 'utf8' },
+  );
+  assert.match(
+    roleIdentity,
+    /rcss-s14-internal-s3d-expense-20261102/u,
+    'container carries the isolated Sprint 3D target label',
+  );
 }
 
 const q = (value) => `'${String(value).replaceAll("'", "''")}'`;
@@ -132,7 +167,11 @@ assert.deepEqual(
 assert.equal(outcomes.filter((item) => item.code === 'expense_already_corrected').length, 1);
 const winnerEnvelope = outcomes[0].state === 'accepted' ? correctionOne : correctionTwo;
 const winnerReplay = JSON.parse(psql(correctionCall(winnerEnvelope)).split('\n').at(-1));
-assert.equal(winnerReplay.replayed, true, 'the winning correction operation remains exactly replayable');
+assert.equal(
+  winnerReplay.replayed,
+  true,
+  'the winning correction operation remains exactly replayable',
+);
 
 const stored = JSON.parse(
   psql(`select jsonb_build_object(
@@ -149,12 +188,30 @@ assert.deepEqual(stored, {
   cashMovements: 0,
   stockMovements: 0,
 });
-console.log(JSON.stringify({
-  result: 'PASS',
-  target: containerTarget ? expectedDatabase : 'approved-wrapper-target',
-  sourceExpense: 'accepted non-till Owner expense',
-  outcomes: outcomes.map(({ state, code, resultCode, replayed }) => ({ state, code, resultCode, replayed })),
-  winnerReplay,
-  stored,
-  assertions: ['exactly one accepted correction','losing distinct request rejected expense_already_corrected','winner exact replay','one correction fact','zero cash movements','zero stock movements'],
-}, null, 2));
+console.log(
+  JSON.stringify(
+    {
+      result: 'PASS',
+      target: containerTarget ? expectedDatabase : 'approved-wrapper-target',
+      sourceExpense: 'accepted non-till Owner expense',
+      outcomes: outcomes.map(({ state, code, resultCode, replayed }) => ({
+        state,
+        code,
+        resultCode,
+        replayed,
+      })),
+      winnerReplay,
+      stored,
+      assertions: [
+        'exactly one accepted correction',
+        'losing distinct request rejected expense_already_corrected',
+        'winner exact replay',
+        'one correction fact',
+        'zero cash movements',
+        'zero stock movements',
+      ],
+    },
+    null,
+    2,
+  ),
+);

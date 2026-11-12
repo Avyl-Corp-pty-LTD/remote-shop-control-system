@@ -182,10 +182,9 @@ describe('Owner Attention with live 13.2B refund records (Phase 0 / O-5)', () =>
     )!;
     expect(within(refundRow).getByText('Approving Owner no longer has access')).toBeInTheDocument();
     expect(within(refundRow).getByText(/Authorised amount:/)).toBeInTheDocument();
-    expect(within(refundRow).getByRole('link', { name: 'Open original sale and refund history' })).toHaveAttribute(
-      'href',
-      `/owner/reports/sale/${saleId}`,
-    );
+    expect(
+      within(refundRow).getByRole('link', { name: 'Open original sale and refund history' }),
+    ).toHaveAttribute('href', `/owner/reports/sale/${saleId}`);
     expect(within(refundRow).queryByText(/refunded|paid out/i)).toBeNull();
     expect(within(operationRow).getByRole('link', { name: 'Open Attention' })).toHaveAttribute(
       'href',

@@ -53,16 +53,16 @@ No restricted runtime evidence was created; database inspection was read-only an
 
 ## Decisions by review dimension
 
-| Dimension | Assessment |
-|---|---|
-| A. Migration correctness | Source review passes; runtime application and postconditions remain unverified/blocked. |
-| B. Preview/writer parity | Canonical helpers and cumulative formula are reused; L-A source parity assertion added. Behavioral runtime proof remains blocked. |
-| C. Response contracts | M-1 response shape and strict Owner schema are aligned in source; actual-RPC contract assertion authored but not executed. |
-| D. Owner operation recovery | M-3 resolution paths implemented and focused client/UI evidence passes. Real database/HTTP recovery remains unverified. |
-| E. Financial integrity | Preview is read-only; authorization remains canonical, idempotent and commit-time authoritative. No ledger or cash-movement semantics changed. |
-| F. Security | Owner gate, same-shop scope, revoked-membership denial, fixed-definer ownership/search path and least-privilege grants are preserved in source; runtime privileges/RLS need target verification. |
-| G. Behavioral SQL evidence | At this report's snapshot, 46 assertions were authored and execution was blocked. The final Suite 494 contains 57 assertions and passes 57/57; see the conditional acceptance record. |
-| H. Client verification | Focused tests, typecheck, lint, guards, and diff check pass. Tests using mocks are client evidence only. |
+| Dimension                       | Assessment                                                                                                                                                                                                                    |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A. Migration correctness        | Source review passes; runtime application and postconditions remain unverified/blocked.                                                                                                                                       |
+| B. Preview/writer parity        | Canonical helpers and cumulative formula are reused; L-A source parity assertion added. Behavioral runtime proof remains blocked.                                                                                             |
+| C. Response contracts           | M-1 response shape and strict Owner schema are aligned in source; actual-RPC contract assertion authored but not executed.                                                                                                    |
+| D. Owner operation recovery     | M-3 resolution paths implemented and focused client/UI evidence passes. Real database/HTTP recovery remains unverified.                                                                                                       |
+| E. Financial integrity          | Preview is read-only; authorization remains canonical, idempotent and commit-time authoritative. No ledger or cash-movement semantics changed.                                                                                |
+| F. Security                     | Owner gate, same-shop scope, revoked-membership denial, fixed-definer ownership/search path and least-privilege grants are preserved in source; runtime privileges/RLS need target verification.                              |
+| G. Behavioral SQL evidence      | At this report's snapshot, 46 assertions were authored and execution was blocked. The final Suite 494 contains 57 assertions and passes 57/57; see the conditional acceptance record.                                         |
+| H. Client verification          | Focused tests, typecheck, lint, guards, and diff check pass. Tests using mocks are client evidence only.                                                                                                                      |
 | I. Independent review readiness | **Ready for source/client review; not ready for database acceptance or release.** Reviewers should focus on the SQL migration and recovery reconciliation, then rerun Suite 494 on the approved disposable ledger-182 target. |
 
 ## Remaining limitations and release gates

@@ -16,18 +16,49 @@ process.on('exit', () => {
 });
 
 function client(applicationName) {
-  const child = spawn('docker', [
-    'exec', '-i', '-e', `PGAPPNAME=${applicationName}`, container,
-    'psql', '-X', '-qAt', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', database,
-  ], { stdio: ['pipe', 'pipe', 'pipe'] });
+  const child = spawn(
+    'docker',
+    [
+      'exec',
+      '-i',
+      '-e',
+      `PGAPPNAME=${applicationName}`,
+      container,
+      'psql',
+      '-X',
+      '-qAt',
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-U',
+      'postgres',
+      '-d',
+      database,
+    ],
+    { stdio: ['pipe', 'pipe', 'pipe'] },
+  );
   activeClients.add(child);
   child.once('close', () => activeClients.delete(child));
   let stdout = '';
   let stderr = '';
-  const done = new Promise((resolve) => child.once('close', (code, signal) => resolve({ code, signal })));
-  child.stdout.setEncoding('utf8').on('data', (chunk) => { stdout += chunk; });
-  child.stderr.setEncoding('utf8').on('data', (chunk) => { stderr += chunk; });
-  return { child, done, get stdout() { return stdout; }, get stderr() { return stderr; } };
+  const done = new Promise((resolve) =>
+    child.once('close', (code, signal) => resolve({ code, signal })),
+  );
+  child.stdout.setEncoding('utf8').on('data', (chunk) => {
+    stdout += chunk;
+  });
+  child.stderr.setEncoding('utf8').on('data', (chunk) => {
+    stderr += chunk;
+  });
+  return {
+    child,
+    done,
+    get stdout() {
+      return stdout;
+    },
+    get stderr() {
+      return stderr;
+    },
+  };
 }
 
 function writeSql(connection, sql) {
@@ -44,7 +75,10 @@ async function run(sql, app = `s3b-concurrency-${++runNumber}`) {
       reject(new Error(`psql timed out: ${app}`));
     }, timeoutMs);
     c.child.on('error', reject);
-    c.done.then(({ code }) => { clearTimeout(timer); resolve(code); });
+    c.done.then(({ code }) => {
+      clearTimeout(timer);
+      resolve(code);
+    });
   });
   assert.equal(exit, 0, `${app}: ${c.stderr}\n${c.stdout}`);
   return c.stdout.trim();
@@ -56,12 +90,21 @@ select current_database() || '|' || (select system_identifier::text from pg_cata
   rcss_resolution.writer_membership_shape('rcss_resolution_writer'::regrole::oid)::text || '|' ||
   rcss_resolution.resolution_boundary_intact()::text;
 `);
-assert.equal(preflight, `${database}|${clusterId}|170011|true|true`, 'isolated target and capability identity');
+assert.equal(
+  preflight,
+  `${database}|${clusterId}|170011|true|true`,
+  'isolated target and capability identity',
+);
 console.log('preflight PASS');
 
 const owner = randomUUID();
 const worker = randomUUID();
-const fixtures = [0, 1].map(() => ({ shop: randomUUID(), session: randomUUID(), deviceOwner: randomUUID(), deviceWorker: randomUUID() }));
+const fixtures = [0, 1].map(() => ({
+  shop: randomUUID(),
+  session: randomUUID(),
+  deviceOwner: randomUUID(),
+  deviceWorker: randomUUID(),
+}));
 const q = (value) => `'${String(value).replaceAll("'", "''")}'`;
 
 let setup = `
@@ -83,10 +126,18 @@ insert into public.devices(shop_id,id,first_seen_by) values
 await run(setup);
 console.log('synthetic fixture rows created');
 
-const firstMembership = await run(`select id from public.shop_memberships where shop_id=${q(fixtures[0].shop)} and user_id=${q(owner)} and revoked_at is null;`);
-const firstWorkerMembership = await run(`select id from public.shop_memberships where shop_id=${q(fixtures[0].shop)} and user_id=${q(worker)} and revoked_at is null;`);
-const secondMembership = await run(`select id from public.shop_memberships where shop_id=${q(fixtures[1].shop)} and user_id=${q(owner)} and revoked_at is null;`);
-const secondWorkerMembership = await run(`select id from public.shop_memberships where shop_id=${q(fixtures[1].shop)} and user_id=${q(worker)} and revoked_at is null;`);
+const firstMembership = await run(
+  `select id from public.shop_memberships where shop_id=${q(fixtures[0].shop)} and user_id=${q(owner)} and revoked_at is null;`,
+);
+const firstWorkerMembership = await run(
+  `select id from public.shop_memberships where shop_id=${q(fixtures[0].shop)} and user_id=${q(worker)} and revoked_at is null;`,
+);
+const secondMembership = await run(
+  `select id from public.shop_memberships where shop_id=${q(fixtures[1].shop)} and user_id=${q(owner)} and revoked_at is null;`,
+);
+const secondWorkerMembership = await run(
+  `select id from public.shop_memberships where shop_id=${q(fixtures[1].shop)} and user_id=${q(worker)} and revoked_at is null;`,
+);
 
 async function activateFixture(f, index) {
   const roleSetup = `
@@ -124,7 +175,13 @@ function ownerExpenseSql(f, membership, opId, device, seq) {
     clientCreatedAt: new Date().toISOString(),
     timezone: 'Africa/Johannesburg',
     dependencyIds: [],
-    payload: { expenseId: randomUUID(), categoryCode: 'rent', description: 'Concurrency proof rent', amountCents: '2500', paymentSource: 'non_till' },
+    payload: {
+      expenseId: randomUUID(),
+      categoryCode: 'rent',
+      description: 'Concurrency proof rent',
+      amountCents: '2500',
+      paymentSource: 'non_till',
+    },
   };
   return `set role authenticated;
 select set_config('request.jwt.claim.sub',${q(owner)},false);
@@ -149,7 +206,8 @@ async function waitForMarker(c, marker) {
 }
 
 async function waitForLock(app) {
-  const state = await run(`create function pg_temp.wait_for_test_lock(target_app text, bound_ms integer)
+  const state =
+    await run(`create function pg_temp.wait_for_test_lock(target_app text, bound_ms integer)
 returns text language plpgsql as $function$
 declare until_at timestamptz := clock_timestamp() + make_interval(secs => bound_ms::numeric / 1000); observed text;
 begin
@@ -176,7 +234,9 @@ function finishHeld(c) {
 const a = fixtures[0];
 const attempt = randomUUID();
 const aCashCountId = randomUUID();
-const closeFirst = startHeld('s3b-close-first', `
+const closeFirst = startHeld(
+  's3b-close-first',
+  `
 set local role authenticated;
 select set_config('request.jwt.claim.sub',${q(owner)},true);
 select set_config('request.jwt.claims',${q(JSON.stringify({ sub: owner, role: 'authenticated', aud: 'authenticated' }))},true);
@@ -199,7 +259,9 @@ select set_config('request.jwt.claim.sub',${q(owner)},true);
 select set_config('request.jwt.claims',${q(JSON.stringify({ sub: owner, role: 'authenticated', aud: 'authenticated' }))},true);
 select public.close_shop_session_v2(${q(a.session)}::uuid,(select max(seq)::integer from public.shop_session_state_history where session_id=${q(a.session)}::uuid and to_state='closing'),${q(attempt)}::uuid,
  jsonb_build_object('countId',${q(aCashCountId)}::uuid));
-`, 'A_CLOSED_HELD');
+`,
+  'A_CLOSED_HELD',
+);
 await waitForMarker(closeFirst, 'A_CLOSED_HELD');
 console.log('close-first normal close held');
 
@@ -213,9 +275,15 @@ finishHeld(closeFirst);
 expenseA.child.stdin.end();
 const expenseAExit = (await expenseA.done).code;
 assert.equal(expenseAExit, 0, `post-close expense RPC transport failed: ${expenseA.stderr}`);
-assert.match(expenseA.stdout, /session_not_active|session_closed|session_not_open/, 'closed session rejects expense');
+assert.match(
+  expenseA.stdout,
+  /session_not_active|session_closed|session_not_open/,
+  'closed session rejects expense',
+);
 assert.match(closeFirstWait, /^Lock\|/, 'expense waited on session serialization lock');
-const closeFirstCounts = await run(`select (select count(*) from public.expenses where shop_id=${q(a.shop)}),(select count(*) from public.shop_session_closes where session_id=${q(a.session)});`);
+const closeFirstCounts = await run(
+  `select (select count(*) from public.expenses where shop_id=${q(a.shop)}),(select count(*) from public.shop_session_closes where session_id=${q(a.session)});`,
+);
 assert.equal(closeFirstCounts, '0|1', 'close-first produced no expense fact');
 
 // B. Expense owns the session row lock. Closing blocks until the accepted
@@ -223,19 +291,32 @@ assert.equal(closeFirstCounts, '0|1', 'close-first produced no expense fact');
 const b = fixtures[1];
 const expenseId = randomUUID();
 const bCashCountId = randomUUID();
-const expenseFirst = startHeld('s3b-expense-first', ownerExpenseSql(b, secondMembership, expenseId, b.deviceOwner, 8), 'B_EXPENSE_HELD');
+const expenseFirst = startHeld(
+  's3b-expense-first',
+  ownerExpenseSql(b, secondMembership, expenseId, b.deviceOwner, 8),
+  'B_EXPENSE_HELD',
+);
 await waitForMarker(expenseFirst, 'B_EXPENSE_HELD');
-assert.match(expenseFirst.stdout, /expense_recorded/, 'canonical Owner expense accepted before close');
+assert.match(
+  expenseFirst.stdout,
+  /expense_recorded/,
+  'canonical Owner expense accepted before close',
+);
 console.log('expense-first operation accepted and held');
 const closeBApp = 's3b-close-after-expense';
 const closeB = client(closeBApp);
-writeSql(closeB, `begin;\nset local role authenticated;\nselect set_config('request.jwt.claim.sub',${q(owner)},true);\nselect set_config('request.jwt.claims',${q(JSON.stringify({ sub: owner, role: 'authenticated', aud: 'authenticated' }))},true);\nselect public.begin_shop_closing_v2(${q(b.session)},3);\nselect 'B_CLOSING_BEGUN';`);
+writeSql(
+  closeB,
+  `begin;\nset local role authenticated;\nselect set_config('request.jwt.claim.sub',${q(owner)},true);\nselect set_config('request.jwt.claims',${q(JSON.stringify({ sub: owner, role: 'authenticated', aud: 'authenticated' }))},true);\nselect public.begin_shop_closing_v2(${q(b.session)},3);\nselect 'B_CLOSING_BEGUN';`,
+);
 const closeBWait = await waitForLock(closeBApp);
 assert.match(closeBWait, /^Lock\|/, 'closing waited on the Owner expense session lock');
 console.log(`close-after-expense lock observed: ${closeBWait}`);
 finishHeld(expenseFirst);
 await waitForMarker(closeB, 'B_CLOSING_BEGUN');
-writeSql(closeB, `
+writeSql(
+  closeB,
+  `
 select set_config('request.jwt.claim.sub',${q(worker)},true);
 select set_config('request.jwt.claims',${q(JSON.stringify({ sub: worker, role: 'authenticated', aud: 'authenticated' }))},true);
 select public.stock_count_submit(jsonb_build_object('envelopeVersion',1,'operationId',${q(randomUUID())}::uuid,
@@ -256,11 +337,33 @@ select public.close_shop_session_v2(${q(b.session)}::uuid,(select max(seq)::inte
  jsonb_build_object('countId',${q(bCashCountId)}::uuid));
 commit;
 select 'B_CLOSED';
-`);
+`,
+);
 closeB.child.stdin.end();
 await waitForMarker(closeB, 'B_CLOSED');
 const closeBExit = (await closeB.done).code;
 assert.equal(closeBExit, 0, `close after expense failed: ${closeB.stderr}\n${closeB.stdout}`);
-const final = await run(`select s.state||'|'||c.mode||'|'||c.cash_status||'|'||e.shop_session_id::text||'|'||cc.counted_cents::text||'|'||cc.variance_cents::text||'|'||(select count(*) from public.cash_movements where shop_id=${q(b.shop)})::text from public.shop_sessions s join public.shop_session_closes c on c.session_id=s.id join public.expenses e on e.shop_id=s.shop_id join public.cash_counts cc on cc.shop_id=s.shop_id and cc.shop_session_id=s.id where s.id=${q(b.session)}::uuid and e.operation_id=${q(expenseId)}::uuid and cc.id=${q(bCashCountId)}::uuid;`);
-assert.equal(final, `closed|normal|satisfied|${b.session}|10000|0|0`, 'expense-first closes cleanly; count/variance/movements stay unchanged');
-console.log(JSON.stringify({ status: 'PASS', preflight, closeFirstWait, closeFirstCounts, closeFirstResult: expenseA.stdout.trim(), expenseFirstLockWait: closeBWait, expenseFirstResult: expenseFirst.stdout.trim(), closeAfterExpense: final }, null, 2));
+const final = await run(
+  `select s.state||'|'||c.mode||'|'||c.cash_status||'|'||e.shop_session_id::text||'|'||cc.counted_cents::text||'|'||cc.variance_cents::text||'|'||(select count(*) from public.cash_movements where shop_id=${q(b.shop)})::text from public.shop_sessions s join public.shop_session_closes c on c.session_id=s.id join public.expenses e on e.shop_id=s.shop_id join public.cash_counts cc on cc.shop_id=s.shop_id and cc.shop_session_id=s.id where s.id=${q(b.session)}::uuid and e.operation_id=${q(expenseId)}::uuid and cc.id=${q(bCashCountId)}::uuid;`,
+);
+assert.equal(
+  final,
+  `closed|normal|satisfied|${b.session}|10000|0|0`,
+  'expense-first closes cleanly; count/variance/movements stay unchanged',
+);
+console.log(
+  JSON.stringify(
+    {
+      status: 'PASS',
+      preflight,
+      closeFirstWait,
+      closeFirstCounts,
+      closeFirstResult: expenseA.stdout.trim(),
+      expenseFirstLockWait: closeBWait,
+      expenseFirstResult: expenseFirst.stdout.trim(),
+      closeAfterExpense: final,
+    },
+    null,
+    2,
+  ),
+);
