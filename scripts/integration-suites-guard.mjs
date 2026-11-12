@@ -29,6 +29,19 @@ const UNIT_NODE_TESTS = new Set([
   'scripts/integration-suites-guard.test.mjs',
   'scripts/sprint4-test-target-identity.test.mjs',
   'scripts/off-session-expense-runner-contract.test.mjs',
+  // Pure logic tests for the LUNA dev loopback and Sprint 3F/4/4B/4E rehearsal tooling. They
+  // inject their I/O and need no database, so `pnpm test` runs them on every CI push.
+  'scripts/luna-dev-loopback.test.mjs',
+  'scripts/sprint3f-ck19-precondition.test.mjs',
+  'scripts/sprint4-financial-performance-source.test.mjs',
+  'scripts/sprint4b-approval-signature.test.mjs',
+  'scripts/sprint4b-c4-role-graph-observer.test.mjs',
+  'scripts/sprint4b-capability-assertion-regression.test.mjs',
+  'scripts/sprint4b-existing-target-adjudication.test.mjs',
+  'scripts/sprint4b-local-disposable-test.test.mjs',
+  'scripts/sprint4b-local-rehearsal-approval.test.mjs',
+  'scripts/sprint4b-verification.test.mjs',
+  'scripts/start-s4e-loopback.test.mjs',
 ]);
 
 // These stateful proofs have explicit, separately invoked Sprint runners. The
