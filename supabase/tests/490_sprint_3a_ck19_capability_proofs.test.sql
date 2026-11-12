@@ -1,4 +1,18 @@
 begin;
+-- Default-run gate. `supabase test db` runs every file in this directory against the generic
+-- `postgres` database, where this destructive suite must never run and where its isolation guard
+-- below correctly raises. Skip cleanly unless the database is one of the named replay clusters.
+-- This only decides whether to start: the isolation guard below stays the authority on whether
+-- the suite may mutate anything, and its checks are unchanged. Keep this list equal to the guard's.
+select (current_database() like 'luna_s3a_c1c7_clean_%'
+  or current_database() in ('luna_s3d_expense_seed_20261030','luna_s3d_review_s1c_20261102',
+    'luna_s3d_review_cert175c_20261102')) as named_replay \gset
+\if :named_replay
+\else
+  \echo 1..0 # SKIP suite 490 mutates a cluster-wide role grant and runs only on a named C1-C7 clean replay database
+  \quit
+\endif
+
 select no_plan();
 
 -- This suite deliberately mutates a cluster-wide PostgreSQL role grant in N-8.
