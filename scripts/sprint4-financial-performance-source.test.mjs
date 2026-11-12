@@ -398,8 +398,10 @@ test('restricted runner accepts only explicit Gate A approval and source scenari
           ...approval.fixtures,
           'cash-sale': {
             ...approval.fixtures['cash-sale'],
-            fromDate: '2026-11-08',
-            toDateExclusive: '2026-11-09',
+            // Always beyond the current Johannesburg business date. A near-future
+            // date here expired on 2026-11-09 and silently stopped testing refusal.
+            fromDate: '2099-01-01',
+            toDateExclusive: '2099-01-02',
           },
         },
       }),
