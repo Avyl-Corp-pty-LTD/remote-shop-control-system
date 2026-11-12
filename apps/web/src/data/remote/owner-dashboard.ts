@@ -106,7 +106,9 @@ async function parseRpc<T>(
   schema: { parse(value: unknown): T },
 ): Promise<T> {
   const { data, error } = await result;
-  if (error) throw new Error('Owner information is unavailable.');
+  // The PostgREST error stays attached as `cause` so callers can log a support diagnostic
+  // (for example PGRST202 or 25006); the user-facing message is unchanged.
+  if (error) throw new Error('Owner information is unavailable.', { cause: error });
   return schema.parse(data);
 }
 

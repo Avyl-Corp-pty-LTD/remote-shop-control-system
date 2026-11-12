@@ -4,6 +4,9 @@ import { Link } from 'react-router-dom';
 import { InventoryRecoveryPanel } from './InventoryRecoveryPanel';
 import { OwnerStockReconciliation } from './OwnerStockReconciliation';
 import { OwnerCostSetup } from './OwnerCostSetup';
+import { OwnerCostingWorkspace, type CostingValuationRead } from './OwnerCostingWorkspace';
+import { useCostingSetupState } from './ownerCostingSetupState';
+import { logReaderFailure, readerDiagnostic } from './ownerCostingCopy';
 import { OwnerProcurementPanel } from './OwnerProcurementPanel';
 import { useAccess } from '../../auth/useAccess';
 import { localDatabase } from '../../data/local/database';
@@ -42,9 +45,11 @@ function openingNoticeRole(notice: string | null): 'alert' | 'status' {
 export default function OwnerStockPage({
   showTitle = true,
   section = 'overview',
+  costingValuation = null,
 }: {
   readonly showTitle?: boolean;
   readonly section?: 'overview' | 'products' | 'procurement' | 'reconciliation' | 'costing';
+  readonly costingValuation?: CostingValuationRead | null;
 } = {}) {
   const { account, capabilities } = useAccess();
   const assertOnline = useOwnerOnlineGuard();
@@ -60,6 +65,7 @@ export default function OwnerStockPage({
   const [costs, setCosts] = useState<CostAttention | null>(null);
   const [costsReaderState, setCostsReaderState] = useState<ReaderLoadState>('loading');
   const [costsStateShopId, setCostsStateShopId] = useState<string | null>(null);
+  const [costsDiagnostic, setCostsDiagnostic] = useState<string | null>(null);
   const [thresholds, setThresholds] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<string | null>(null);
   const [openingQuantities, setOpeningQuantities] = useState<Record<string, string>>({});
@@ -143,11 +149,15 @@ export default function OwnerStockPage({
         .then((cost) => {
           if (!current) return;
           setCosts(cost);
+          setCostsDiagnostic(null);
           setCostsReaderState('loaded');
         })
-        .catch(() => {
+        .catch((error: unknown) => {
           if (!current) return;
+          const diagnostic = readerDiagnostic(error);
+          logReaderFailure('list_emergency_cost_attention', diagnostic);
           setCosts(null);
+          setCostsDiagnostic(diagnostic);
           setCostsReaderState('failed');
         });
     } else {
@@ -175,9 +185,13 @@ export default function OwnerStockPage({
     setCostsReaderState('loading');
     try {
       setCosts(await loadEmergencyCostAttention(state.client, account.shopId));
+      setCostsDiagnostic(null);
       setCostsReaderState('loaded');
-    } catch {
+    } catch (error) {
+      const diagnostic = readerDiagnostic(error);
+      logReaderFailure('list_emergency_cost_attention', diagnostic);
       setCosts(null);
+      setCostsDiagnostic(diagnostic);
       setCostsReaderState('failed');
     }
   }
@@ -352,6 +366,12 @@ export default function OwnerStockPage({
   }
 
   const ownerCostClient = getSupabaseClient();
+  const costingSetup = useCostingSetupState(
+    section === 'costing' && account?.role === 'owner' && ownerCostClient.kind === 'ready'
+      ? ownerCostClient.client
+      : null,
+    account?.shopId ?? null,
+  );
   const latestReceiptAt =
     rows
       ?.map((row) => row.lastReceiptAt)
@@ -445,26 +465,6 @@ export default function OwnerStockPage({
         </section>
       )}
 
-      {section === 'costing' &&
-      account?.role === 'owner' &&
-      rows !== null &&
-      rows !== undefined &&
-      ownerCostClient.kind === 'ready' ? (
-        <OwnerCostSetup
-          shopId={account.shopId}
-          actorId={account.userId}
-          deviceId={account.deviceId}
-          membershipId={account.membershipId}
-          shopSessionId={shopSession.session?.id ?? null}
-          sessionActive={shopSession.session?.state === 'active' && !shopSession.stale}
-          canSync={capabilities.canSync}
-          client={ownerCostClient.client}
-          db={localDatabase}
-          rows={rows}
-          onValuationChange={invalidateStockReads}
-        />
-      ) : null}
-
       {section === 'procurement' &&
       account?.role === 'owner' &&
       rows !== null &&
@@ -487,9 +487,7 @@ export default function OwnerStockPage({
         />
       ) : null}
 
-      {section === 'products' &&
-      stockLoadState === 'loaded' &&
-      rows !== null ? (
+      {section === 'products' && stockLoadState === 'loaded' && rows !== null ? (
         <>
           <header className="inventory-products-header">
             <div>
@@ -852,33 +850,36 @@ export default function OwnerStockPage({
         </>
       )}
 
-      {section === 'costing' && (
-        <section aria-labelledby="owner-costs">
-          <h2 id="owner-costs">Emergency purchases with unknown recorded cost</h2>
-          <p className="inventory-caption">
-            Stock is recorded; no acquisition cost was available for these lines.
-          </p>
-          {costsLoadState === 'loading' ? (
-            <p role="status">Loading emergency cost attention…</p>
+      {section === 'costing' && account?.role === 'owner' && (
+        <OwnerCostingWorkspace
+          valuation={costingValuation}
+          setup={costingSetup}
+          retrySetup={() => costingSetup.reload().catch(() => undefined)}
+          rows={rows}
+          emergency={{
+            state: costsLoadState,
+            items: currentCosts,
+            diagnostic: costsLoadState === 'failed' ? costsDiagnostic : null,
+            retry: reloadEmergencyCostAttention,
+          }}
+        >
+          {rows !== null && rows !== undefined && ownerCostClient.kind === 'ready' ? (
+            <OwnerCostSetup
+              shopId={account.shopId}
+              actorId={account.userId}
+              deviceId={account.deviceId}
+              membershipId={account.membershipId}
+              shopSessionId={shopSession.session?.id ?? null}
+              sessionActive={shopSession.session?.state === 'active' && !shopSession.stale}
+              canSync={capabilities.canSync}
+              client={ownerCostClient.client}
+              db={localDatabase}
+              rows={rows}
+              setup={costingSetup}
+              onValuationChange={invalidateStockReads}
+            />
           ) : null}
-          {costsLoadState === 'failed' ? (
-            <p role="alert">
-              Emergency cost attention could not be loaded.{' '}
-              <button type="button" onClick={() => void reloadEmergencyCostAttention()}>
-                Retry emergency cost attention
-              </button>
-            </p>
-          ) : null}
-          {costsLoadState === 'loaded' && currentCosts?.length === 0 ? <p>None.</p> : null}
-          <ul className="inventory-list">
-            {(currentCosts ?? []).map((item) => (
-              <li key={item.purchaseLineId} className="inventory-item">
-                {item.productName} · {item.supplierName} · {item.recordedAt.slice(0, 10)} · Cost
-                unknown
-              </li>
-            ))}
-          </ul>
-        </section>
+        </OwnerCostingWorkspace>
       )}
     </main>
   );

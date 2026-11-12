@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { z } from 'zod';
 import type { Database } from '../../data/remote/database.types';
 import type { ShopLocalDatabase } from '../../data/local/database';
 import type { StockProductRow } from '../../features/inventory/inventory-client';
@@ -12,46 +11,14 @@ import {
   type OpeningCostDeclarationInput,
 } from '../../features/inventory/inventory-client';
 import { formatThousandths } from '../../features/inventory/inventory-domain';
+import { costingBlockers } from './ownerCostingCopy';
+import {
+  declarationCondition,
+  latestRevisionByProduct,
+  type CostingSetupState,
+} from './ownerCostingSetupState';
+import { Money } from './OwnerMoney';
 
-const statusSchema = z.object({
-  state: z.enum([
-    'NOT_RELEASED',
-    'PREPARING',
-    'BLOCKED',
-    'AWAITING_AUTHORIZATION',
-    'READY',
-    'ACTIVE',
-  ]),
-  globalRelease: z.boolean(),
-  shopAuthorizationAvailable: z.boolean(),
-  positionCount: z.number().int().nonnegative(),
-  missingDeclarations: z.number().int().nonnegative(),
-  negativePositions: z.number().int().nonnegative(),
-  unresolvedOperations: z.number().int().nonnegative(),
-  checkpointReady: z.boolean(),
-  reconciliationPending: z.boolean(),
-  sessionConflict: z.boolean(),
-  lastRefusalCode: z.string().nullable(),
-  offlineCompleteness: z.literal('OWNER_ATTESTATION_REQUIRED'),
-});
-const revisionsSchema = z.array(
-  z.object({
-    productId: z.string().uuid(),
-    revisionId: z.string().uuid(),
-    revisionNumber: z.number().int().positive(),
-    previousRevisionId: z.string().uuid().nullable(),
-    declaredQuantityThousandths: z.string().regex(/^\d+$/u),
-    basis: z.enum(['known', 'unknown']),
-    valueMinor: z.string().regex(/^\d+$/u).nullable(),
-    evidence: z.string(),
-    stale: z.boolean(),
-    actorId: z.string().uuid(),
-    recordedAt: z.string(),
-  }),
-);
-
-type CostStatus = z.infer<typeof statusSchema>;
-type CostRevision = z.infer<typeof revisionsSchema>[number];
 type Props = {
   readonly shopId: string;
   readonly actorId: string;
@@ -63,21 +30,22 @@ type Props = {
   readonly client: SupabaseClient<Database>;
   readonly db: ShopLocalDatabase;
   readonly rows: readonly StockProductRow[];
+  readonly setup: CostingSetupState;
   readonly onValuationChange?: () => Promise<void>;
 };
 
-const STATE_LABEL: Record<CostStatus['state'], string> = {
-  NOT_RELEASED: 'Costing not active · awaiting contract release',
-  PREPARING: 'Costing setup in progress',
-  BLOCKED: 'Activation blocked · review the listed checks',
-  AWAITING_AUTHORIZATION: 'Awaiting AVYL shop authorization',
-  READY: 'Ready for final Owner review',
-  ACTIVE: 'Costing active',
-};
+type Outcome = { readonly text: string; readonly code?: string };
+
+function outcomeCode(result: { kind: string; code?: string }) {
+  return result.kind === 'rejected' ||
+    result.kind === 'needs_attention' ||
+    result.kind === 'not_recorded'
+    ? result.code
+    : undefined;
+}
 
 export function OwnerCostSetup(props: Props) {
-  const [status, setStatus] = useState<CostStatus | null>(null);
-  const [revisions, setRevisions] = useState<CostRevision[]>([]);
+  const { status, revisions, reload } = props.setup;
   const [basis, setBasis] = useState<Record<string, 'known' | 'unknown'>>({});
   const [values, setValues] = useState<Record<string, string>>({});
   const [evidence, setEvidence] = useState<Record<string, string>>({});
@@ -85,45 +53,20 @@ export function OwnerCostSetup(props: Props) {
   const [checkpointEvidence, setCheckpointEvidence] = useState('');
   const [ownerConfirmed, setOwnerConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  // After an unresolved result the original request may still have reached the server, so no
+  // new operation may be created until a fresh status read confirms what happened.
+  const [unresolved, setUnresolved] = useState(false);
+  const [message, setMessage] = useState<Outcome | null>(null);
   const currentRows = useMemo(
     () => props.rows.filter((row) => BigInt(row.expectedQuantityThousandths) > 0n),
     [props.rows],
   );
-
-  const reload = useCallback(async () => {
-    const [statusResult, revisionResult] = await Promise.all([
-      props.client.rpc('inventory_costing_status_v1', { p_shop_id: props.shopId }),
-      props.client.rpc('inventory_costing_declarations_v1', { p_shop_id: props.shopId }),
-    ]);
-    if (statusResult.error) throw statusResult.error;
-    if (revisionResult.error) throw revisionResult.error;
-    setStatus(statusSchema.parse(statusResult.data));
-    setRevisions(revisionsSchema.parse(revisionResult.data));
-  }, [props.client, props.shopId]);
-
-  useEffect(() => {
-    let current = true;
-    // The RPC data setters run only after both asynchronous reads settle.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void reload().catch(() => {
-      if (current)
-        setMessage('Cost setup status could not be loaded. Retry before making changes.');
-    });
-    return () => {
-      current = false;
-    };
-  }, [reload]);
-
-  const latestByProduct = useMemo(() => {
-    const latest = new Map<string, CostRevision>();
-    for (const revision of revisions) {
-      const current = latest.get(revision.productId);
-      if (!current || revision.revisionNumber > current.revisionNumber)
-        latest.set(revision.productId, revision);
-    }
-    return latest;
-  }, [revisions]);
+  const latestByProduct = useMemo(() => latestRevisionByProduct(revisions), [revisions]);
+  const canWrite = !busy && !unresolved && props.canSync && props.sessionActive;
+  // Declarations are read separately from status. Without a current read, a save could not name
+  // the revision it replaces and the final review could not show what would be activated.
+  const declarationsLoaded = props.setup.declarationsState === 'loaded';
+  const canDeclare = canWrite && declarationsLoaded;
 
   function recordContext() {
     if (!props.shopSessionId) throw new Error('Open a current Owner session before continuing.');
@@ -139,21 +82,18 @@ export function OwnerCostSetup(props: Props) {
   }
 
   async function saveDeclaration(row: StockProductRow) {
-    const rowBasis = basis[row.productId] ?? latestByProduct.get(row.productId)?.basis ?? 'unknown';
     const latest = latestByProduct.get(row.productId);
-    const stale = Boolean(
-      latest &&
-      (latest.stale || latest.declaredQuantityThousandths !== row.expectedQuantityThousandths),
-    );
+    const rowBasis = basis[row.productId] ?? latest?.basis ?? 'unknown';
+    const stale = declarationCondition(row.expectedQuantityThousandths, latest) === 'stale';
     const amount = values[row.productId] ?? (stale ? '' : (latest?.valueMinor ?? ''));
-    const note = evidence[row.productId] ?? latestByProduct.get(row.productId)?.evidence ?? '';
+    const note = evidence[row.productId] ?? latest?.evidence ?? '';
     const declaration: OpeningCostDeclarationInput = {
       productId: row.productId,
       expectedQuantityThousandths: row.expectedQuantityThousandths,
       basis: rowBasis,
       ...(rowBasis === 'known' ? { valueMinor: amount } : {}),
       evidence: note,
-      expectedRevisionId: latestByProduct.get(row.productId)?.revisionId ?? null,
+      expectedRevisionId: latest?.revisionId ?? null,
     };
     setBusy(true);
     setMessage(null);
@@ -164,20 +104,27 @@ export function OwnerCostSetup(props: Props) {
       });
       if (result.kind === 'recorded') {
         void props.onValuationChange?.().catch(() => undefined);
-        setMessage(
-          result.code === 'declaration_saved_stale'
-            ? `${row.name}: saved, but the quantity changed. Refresh stock and make a new declaration.`
-            : `${row.name}: declaration revision saved.`,
-        );
+        setMessage({
+          text:
+            result.code === 'declaration_saved_stale'
+              ? `${row.name}: saved, but the quantity changed. Refresh stock and make a new declaration.`
+              : `${row.name}: declaration revision saved.`,
+        });
       } else
         setMessage(
           result.kind === 'unresolved'
-            ? 'The declaration result is still being confirmed. Do not submit it again.'
-            : `Declaration was not saved (${result.kind === 'rejected' || result.kind === 'needs_attention' || result.kind === 'not_recorded' ? result.code : 'connection'}).`,
+            ? {
+                text: 'The declaration result is still being confirmed. Do not submit it again. Use “Refresh cost setup” to check the outcome.',
+              }
+            : {
+                text: `${row.name}: the declaration was not saved. Check the value and evidence, then try again.`,
+                code: outcomeCode(result) ?? 'connection',
+              },
         );
+      if (result.kind === 'unresolved') setUnresolved(true);
       await reload();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Declaration was not saved.');
+      setMessage({ text: error instanceof Error ? error.message : 'Declaration was not saved.' });
     } finally {
       setBusy(false);
     }
@@ -194,31 +141,33 @@ export function OwnerCostSetup(props: Props) {
       });
       setMessage(
         result.kind === 'recorded'
-          ? 'Operational checkpoint recorded. LUNA cannot verify disconnected devices.'
+          ? { text: 'Operational checkpoint recorded. LUNA cannot verify disconnected devices.' }
           : result.kind === 'unresolved'
-            ? 'Checkpoint result is still being confirmed. Check its status before retrying.'
-            : `Checkpoint was not recorded (${result.kind === 'rejected' || result.kind === 'needs_attention' || result.kind === 'not_recorded' ? result.code : 'connection'}).`,
+            ? {
+                text: 'Checkpoint result is still being confirmed. Check its status before retrying.',
+              }
+            : {
+                text: 'The checkpoint was not recorded. Resolve the items listed above and try again.',
+                code: outcomeCode(result) ?? 'connection',
+              },
       );
+      if (result.kind === 'unresolved') setUnresolved(true);
       await reload();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Checkpoint was not recorded.');
+      setMessage({ text: error instanceof Error ? error.message : 'Checkpoint was not recorded.' });
     } finally {
       setBusy(false);
     }
   }
 
   async function activate() {
-    if (!ownerConfirmed || status?.state !== 'READY') return;
+    if (!ownerConfirmed || status?.state !== 'READY' || !declarationsLoaded) return;
     setBusy(true);
     setMessage(null);
     try {
       const declarations = currentRows.map((row) => {
         const latest = latestByProduct.get(row.productId);
-        if (
-          !latest ||
-          latest.stale ||
-          latest.declaredQuantityThousandths !== row.expectedQuantityThousandths
-        )
+        if (!latest || declarationCondition(row.expectedQuantityThousandths, latest) !== 'current')
           throw new Error(`${row.name} needs a current declaration before activation.`);
         return {
           productId: row.productId,
@@ -236,101 +185,98 @@ export function OwnerCostSetup(props: Props) {
       if (result.kind === 'recorded') void props.onValuationChange?.().catch(() => undefined);
       setMessage(
         result.kind === 'recorded'
-          ? 'Costing activation confirmed by the server.'
+          ? { text: 'Costing activation confirmed by the server.' }
           : result.kind === 'unresolved'
-            ? 'Activation result is still being confirmed. Do not submit it again.'
-            : `Activation was refused (${result.kind === 'rejected' || result.kind === 'needs_attention' || result.kind === 'not_recorded' ? result.code : 'connection'}).`,
+            ? {
+                text: 'Activation result is still being confirmed. Do not submit it again. Use “Refresh cost setup” to check the outcome.',
+              }
+            : {
+                text: 'Activation was refused. Nothing was changed.',
+                code: outcomeCode(result) ?? 'connection',
+              },
       );
+      if (result.kind === 'unresolved') setUnresolved(true);
       await reload();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Activation was not confirmed.');
+      setMessage({
+        text: error instanceof Error ? error.message : 'Activation was not confirmed.',
+      });
     } finally {
       setBusy(false);
     }
   }
 
+  // Not released: declaration preparation stays hidden. Active: setup is finished and immutable.
+  if (!status || status.state === 'NOT_RELEASED' || status.state === 'ACTIVE') return null;
+
+  const blockers = status.state === 'BLOCKED' ? costingBlockers(status) : [];
+  const offlineNote =
+    !props.canSync || !props.sessionActive
+      ? 'You are offline or have no current Owner session. Setup changes and activation need a connection and an open Owner session; they cannot be completed offline.'
+      : null;
+  const incomplete = currentRows.filter(
+    (row) =>
+      declarationCondition(row.expectedQuantityThousandths, latestByProduct.get(row.productId)) !==
+      'current',
+  );
+
   return (
-    <section aria-labelledby="owner-cost-setup-title" className="owner-cost-setup">
+    <section aria-labelledby="owner-cost-setup-title" className="owner-cost-setup costing-card">
       <h2 id="owner-cost-setup-title">Cost setup</h2>
       <p className="inventory-caption">
-        Purchase costs, opening-stock declarations and weighted-average stock cost are separate
-        records. Unknown acquisition cost stays unknown.
+        Three steps: declare what your current stock cost, confirm the shop is ready, then review
+        and activate. Unknown cost stays unknown.
       </p>
-      <p role="status">
-        <strong>{status ? STATE_LABEL[status.state] : 'Loading costing status…'}</strong>
-      </p>
-      {status?.lastRefusalCode ? (
-        <p>Last activation refusal: {status.lastRefusalCode.replaceAll('_', ' ')}.</p>
-      ) : null}
-      {status?.state === 'NOT_RELEASED' && (
-        <p role="status">
-          Costing activation is unavailable until the costing contract is released. No checkpoint or
-          activation attestation is needed as a routine Stock task.
-        </p>
-      )}
-      {status?.negativePositions ? (
-        <p role="alert">
-          {status.negativePositions} negative stock position(s) must be reconciled before costing
-          can activate.
+      {offlineNote ? <p role="status">{offlineNote}</p> : null}
+      {props.setup.declarationsState === 'failed' ? (
+        <p role="alert" className="costing-inline-error">
+          Opening cost declarations could not be loaded, so declarations cannot be saved and
+          activation is unavailable. Use “Refresh cost setup” to try again.
         </p>
       ) : null}
-      {status?.unresolvedOperations ? (
-        <p role="alert">{status.unresolvedOperations} operation(s) are still unresolved.</p>
+      {blockers.length > 0 ? (
+        <div className="costing-blockers">
+          <h3>What needs attention</h3>
+          <ul>
+            {blockers.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </div>
       ) : null}
-      {status?.missingDeclarations ? (
-        <p role="alert">
-          {status.missingDeclarations} stock position(s) need a current opening-cost declaration.
-        </p>
-      ) : null}
-      {status?.reconciliationPending ? (
-        <p role="alert">Complete the pending stock reconciliation before costing activation.</p>
-      ) : null}
-      {status?.sessionConflict ? (
-        <p role="alert">
-          Close the conflicting shop session before starting the activation checkpoint.
-        </p>
-      ) : null}
-      {status?.state === 'BLOCKED' && !status.checkpointReady ? (
-        <p role="alert">
-          The operational checkpoint is incomplete. Close the previous shop session, open a fresh
-          Owner session, then resolve operations and reconcile stock before attesting.
-        </p>
-      ) : null}
-      {status?.state !== 'NOT_RELEASED' &&
-        status?.offlineCompleteness === 'OWNER_ATTESTATION_REQUIRED' && (
-          <p role="alert">
-            LUNA cannot confirm that every offline device has synced. Check each known device and
-            reconcile stock before you attest. The server does not know about disconnected devices.
-          </p>
-        )}
 
-      {status?.state !== 'ACTIVE' && status?.state !== 'NOT_RELEASED' && currentRows.length > 0 && (
-        <>
-          <h3>Opening-stock cost declarations</h3>
+      {currentRows.length > 0 ? (
+        <section aria-labelledby="cost-stage-1" className="costing-stage">
+          <h3 id="cost-stage-1">Step 1 · Opening stock</h3>
           <p>
-            Declare the total acquisition value for the quantity shown, or explicitly mark its cost
-            unknown. Evidence text is required. A quantity change makes the declaration stale; the
-            value is never scaled automatically.
+            For each product, confirm the quantity, then enter the <strong>total</strong> amount you
+            paid for all of it, or mark the cost unknown. This is a total for the whole quantity,
+            not a price per unit. If the quantity changes later, you must make a new declaration;
+            old values are never scaled.
           </p>
           <ul className="inventory-list">
             {currentRows.map((row) => {
               const latest = latestByProduct.get(row.productId);
+              const condition = declarationCondition(row.expectedQuantityThousandths, latest);
+              const stale = condition === 'stale';
               const rowBasis = basis[row.productId] ?? latest?.basis ?? 'unknown';
-              const stale = Boolean(
-                latest &&
-                (latest.stale ||
-                  latest.declaredQuantityThousandths !== row.expectedQuantityThousandths),
-              );
               return (
                 <li key={row.productId} className="inventory-item">
                   <strong>{row.name}</strong> ·{' '}
                   {formatThousandths(row.expectedQuantityThousandths, row.unitMaxDecimals)}{' '}
                   {row.unitCode}
                   <p>
-                    Current authoritative quantity.{' '}
-                    {latest
-                      ? `Revision ${latest.revisionNumber}${stale ? ' · quantity changed since declaration. Re-enter a total value; the previous value is not scaled or carried forward.' : ''}`
-                      : 'Missing declaration.'}
+                    {!declarationsLoaded &&
+                      (props.setup.declarationsState === 'failed'
+                        ? 'Declaration status could not be checked.'
+                        : 'Checking declaration status…')}
+                    {declarationsLoaded && condition === 'missing' && 'No declaration yet.'}
+                    {declarationsLoaded &&
+                      condition === 'stale' &&
+                      `Stock changed since revision ${latest?.revisionNumber}. Make a new declaration for the current quantity; the previous value is not scaled or carried forward.`}
+                    {declarationsLoaded &&
+                      condition === 'current' &&
+                      `Declaration is current (revision ${latest?.revisionNumber}).`}
                   </p>
                   <label className="inventory-field">
                     Cost basis
@@ -349,7 +295,7 @@ export function OwnerCostSetup(props: Props) {
                   </label>
                   {rowBasis === 'known' && (
                     <label className="inventory-field">
-                      Total acquisition value (cents) for this quantity
+                      Total acquisition value in cents, for this whole quantity (1250 = R12.50)
                       <input
                         inputMode="numeric"
                         value={values[row.productId] ?? (stale ? '' : (latest?.valueMinor ?? ''))}
@@ -378,11 +324,19 @@ export function OwnerCostSetup(props: Props) {
                           .map((item) => (
                             <li key={item.revisionId}>
                               Revision {item.revisionNumber}:{' '}
-                              {item.basis === 'known'
-                                ? `known, ${item.valueMinor} cents`
-                                : 'unknown'}{' '}
-                              · quantity {item.declaredQuantityThousandths} · {item.recordedAt}{' '}
-                              {item.stale ? '· stale' : ''}
+                              {item.basis === 'known' ? (
+                                <>
+                                  known, <Money cents={item.valueMinor} />
+                                </>
+                              ) : (
+                                'unknown'
+                              )}{' '}
+                              · quantity{' '}
+                              {formatThousandths(
+                                item.declaredQuantityThousandths,
+                                row.unitMaxDecimals,
+                              )}{' '}
+                              · {item.recordedAt} {item.stale ? '· outdated' : ''}
                             </li>
                           ))}
                       </ol>
@@ -391,7 +345,7 @@ export function OwnerCostSetup(props: Props) {
                   <button
                     type="button"
                     className="inventory-touch"
-                    disabled={busy || !props.canSync || !props.sessionActive}
+                    disabled={!canDeclare}
                     onClick={() => void saveDeclaration(row)}
                   >
                     Save declaration revision
@@ -400,16 +354,23 @@ export function OwnerCostSetup(props: Props) {
               );
             })}
           </ul>
-        </>
+        </section>
+      ) : (
+        <p>No products currently have stock on hand, so no opening declarations are needed.</p>
       )}
 
-      {status?.state !== 'ACTIVE' && status?.state !== 'NOT_RELEASED' && (
-        <fieldset disabled={busy || !props.canSync || !props.sessionActive}>
+      <section aria-labelledby="cost-stage-2" className="costing-stage">
+        <h3 id="cost-stage-2">Step 2 · Shop readiness</h3>
+        <fieldset disabled={!canWrite}>
           <legend>Operational checkpoint</legend>
+          <p role="alert">
+            LUNA cannot confirm that every offline device has synced. Check each known device and
+            reconcile stock before you attest. Your attestation is a declaration; the server does
+            not know about disconnected devices.
+          </p>
           <p>
-            Checkpoint attestations expire after 30 minutes. You can record a fresh attestation in
-            this active Owner session; LUNA cannot verify disconnected devices. Resolve all visible
-            offline attempts and stock reconciliation first.
+            Attestations expire after 30 minutes. Resolve all visible offline attempts and stock
+            reconciliation first.
           </p>
           <label className="inventory-field">
             Owner-estimated shop device count included in the sync check (not checked against device
@@ -436,37 +397,85 @@ export function OwnerCostSetup(props: Props) {
             Record Owner checkpoint attestation
           </button>
         </fieldset>
-      )}
+      </section>
 
-      {status?.state === 'READY' && (
-        <fieldset disabled={busy || !props.canSync || !props.sessionActive}>
-          <legend>Final Owner review</legend>
-          <label>
-            <input
-              type="checkbox"
-              checked={ownerConfirmed}
-              onChange={(event) => setOwnerConfirmed(event.target.checked)}
-            />{' '}
-            I confirm the quantities and declarations shown above are current, and I understand
-            costing activation cannot be reversed.
-          </label>
-          <button
-            type="button"
-            className="inventory-touch"
-            disabled={!ownerConfirmed}
-            onClick={() => void activate()}
-          >
-            Activate costing for this shop
-          </button>
-        </fieldset>
-      )}
-      {message ? <p role="status">{message}</p> : null}
+      <section aria-labelledby="cost-stage-3" className="costing-stage">
+        <h3 id="cost-stage-3">Step 3 · Final review</h3>
+        {status.state === 'READY' ? (
+          <fieldset disabled={!canDeclare}>
+            <legend>Final Owner review</legend>
+            <ul className="costing-review-list">
+              {currentRows.map((row) => {
+                const latest = latestByProduct.get(row.productId);
+                return (
+                  <li key={row.productId}>
+                    <strong>{row.name}</strong> ·{' '}
+                    {formatThousandths(row.expectedQuantityThousandths, row.unitMaxDecimals)}{' '}
+                    {row.unitCode} ·{' '}
+                    {!declarationsLoaded ? (
+                      'declaration not checked'
+                    ) : !latest ? (
+                      'no declaration'
+                    ) : latest.basis === 'known' ? (
+                      <>
+                        total cost <Money cents={latest.valueMinor} />
+                      </>
+                    ) : (
+                      'cost unknown'
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+            <p>
+              <strong>Activation is permanent.</strong> It cannot be reversed.
+            </p>
+            <label>
+              <input
+                type="checkbox"
+                checked={ownerConfirmed}
+                onChange={(event) => setOwnerConfirmed(event.target.checked)}
+              />{' '}
+              I confirm the quantities and declarations shown above are current, and I understand
+              costing activation cannot be reversed.
+            </label>
+            <button
+              type="button"
+              className="inventory-touch"
+              disabled={!ownerConfirmed || !declarationsLoaded || incomplete.length > 0}
+              onClick={() => void activate()}
+            >
+              Activate costing for this shop
+            </button>
+          </fieldset>
+        ) : (
+          <p>
+            {status.state === 'AWAITING_AUTHORIZATION'
+              ? 'Waiting for AVYL to issue the shop authorization. Activation will appear here when it is available.'
+              : 'Final review becomes available after Steps 1 and 2 are complete and the server reports your shop as ready.'}
+          </p>
+        )}
+      </section>
+
+      {message ? (
+        <div role="status" className="costing-message">
+          <p>{message.text}</p>
+          {message.code ? (
+            <details>
+              <summary>Technical details</summary>
+              <p>Reference: {message.code}</p>
+            </details>
+          ) : null}
+        </div>
+      ) : null}
       <button
         type="button"
         className="inventory-touch"
         disabled={busy}
         onClick={() =>
-          void reload().catch(() => setMessage('Cost setup status could not be refreshed.'))
+          void reload()
+            .then(() => setUnresolved(false))
+            .catch(() => setMessage({ text: 'Cost setup status could not be refreshed.' }))
         }
       >
         Refresh cost setup

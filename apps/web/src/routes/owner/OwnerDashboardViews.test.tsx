@@ -71,8 +71,17 @@ vi.mock('../../data/remote/client', () => ({
 }));
 vi.mock('./OwnerHomePage', () => ({ default: () => <p>Closing support</p> }));
 vi.mock('./OwnerStockPage', () => ({
-  default: ({ section }: { readonly section: string }) => (
-    <p data-testid="selected-stock-section">Stock controls {section}</p>
+  default: ({
+    section,
+    costingValuation,
+  }: {
+    readonly section: string;
+    readonly costingValuation?: { readonly data?: { readonly costValuationState: string } } | null;
+  }) => (
+    <p data-testid="selected-stock-section">
+      Stock controls {section}
+      {costingValuation ? ` valuation ${costingValuation.data?.costValuationState}` : ''}
+    </p>
   ),
 }));
 vi.mock('./OwnerShopAnalyticsPage', () => ({ default: () => <p>Analytics dashboard content</p> }));
@@ -689,7 +698,7 @@ describe('LUNA dashboard views', () => {
       '#profitability-report',
     );
   });
-  it('shows Owner Stock valuation with exact money, partial coverage and exclusions', () => {
+  it('passes the authoritative valuation reader into the isolated Costing panel', () => {
     mocks.valuationData = {
       asOf: '2026-10-30T12:00:00+02:00',
       definitionVersion: 1,
@@ -760,23 +769,11 @@ describe('LUNA dashboard views', () => {
         </MemoryRouter>
       </QueryClientProvider>,
     );
-    expect(screen.getByRole('heading', { name: 'Stock Valuation' })).toBeInTheDocument();
-    expect(
-      screen.getByText(/Known cost value covers only the costed portion/u),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/Unknown acquisition cost remains unknown until that stock is depleted/u),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/New known-cost receipts do not retroactively resolve it/u),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'Known cost value' })).toBeInTheDocument();
-    expect(screen.getByText('R90,071,992,547,409.93')).toBeInTheDocument();
-    expect(screen.getByText('2.5 litre')).toBeInTheDocument();
-    expect(screen.getByText(/Excluded products/u)).toHaveTextContent(
-      'Excluded products (2): 0 negative stock, 1 inactive, 1 not for sale, 0 without fixed pricing, and 0 without a current price.',
+    expect(screen.getAllByTestId('selected-stock-section')).toHaveLength(1);
+    expect(screen.getByTestId('selected-stock-section')).toHaveTextContent(
+      'Stock controls costing valuation PARTIAL',
     );
-    expect(screen.getByRole('table')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Stock Valuation' })).toBeNull();
   });
 
   it('keeps Stock sections in one route shell and follows the URL selection', async () => {

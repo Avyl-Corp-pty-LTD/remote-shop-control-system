@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { ownerQueryKey } from '../../data/remote/owner-dashboard';
@@ -35,44 +35,50 @@ vi.mock('../../features/sessions/useShopSession', () => ({
     stale: false,
   }),
 }));
+// Production getSupabaseClient() returns one memoised client; the mock must too, or hooks that
+// depend on the client identity re-run on every render.
+const stableClientState = vi.hoisted(() => ({ current: null as unknown }));
 vi.mock('../../data/remote/client', () => ({
-  getSupabaseClient: () => ({
-    kind: 'ready',
-    client: {
-      rpc: async (name: string) => ({
-        data:
-          name === 'owner_report_procurement_v1'
-            ? {
-                definitionVersion: 1,
-                report: 'procurement',
-                period: {
-                  kind: 'MONTH',
-                  from: '2026-11-01',
-                  toExclusive: '2026-12-01',
+  getSupabaseClient: () =>
+    (stableClientState.current ??= {
+      kind: 'ready',
+      client: {
+        rpc: async (name: string) => ({
+          data:
+            name === 'owner_report_procurement_v1'
+              ? {
+                  definitionVersion: 1,
+                  report: 'procurement',
+                  period: {
+                    kind: 'MONTH',
+                    from: '2026-11-01',
+                    toExclusive: '2026-12-01',
+                    status: 'NO_SESSIONS_IN_PERIOD',
+                    sessionCount: 0,
+                    sessions: [],
+                  },
+                  asOf: '2026-11-11T12:00:00Z',
+                  assumptions: [],
                   status: 'NO_SESSIONS_IN_PERIOD',
-                  sessionCount: 0,
-                  sessions: [],
-                },
-                asOf: '2026-11-11T12:00:00Z',
-                assumptions: [],
-                status: 'NO_SESSIONS_IN_PERIOD',
-                quality: 'UNKNOWN',
-                metrics: null,
-              }
-            : name === 'list_excess_delivery_attention'
-              ? { items: [], hasMore: false, nextCursor: null, totalCount: '0' }
-              : [],
-        error: null,
-      }),
-      from: () => ({
-        select: () => ({
-          eq: () => ({
-            eq: () => ({ maybeSingle: async () => ({ data: { state: 'accepted' }, error: null }) }),
+                  quality: 'UNKNOWN',
+                  metrics: null,
+                }
+              : name === 'list_excess_delivery_attention'
+                ? { items: [], hasMore: false, nextCursor: null, totalCount: '0' }
+                : [],
+          error: null,
+        }),
+        from: () => ({
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({ data: { state: 'accepted' }, error: null }),
+              }),
+            }),
           }),
         }),
-      }),
-    },
-  }),
+      },
+    }),
 }));
 vi.mock('../../data/local/database', () => ({ localDatabase: {} }));
 vi.mock('../../data/local/inventory-attempts', () => ({
@@ -196,7 +202,9 @@ describe('Owner stock page', () => {
   it('keeps expected-stock copy and product loading out of Reconciliation', async () => {
     renderPage('reconciliation');
 
-    expect(await screen.findByRole('heading', { name: 'Stock count reconciliation' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Stock count reconciliation' }),
+    ).toBeInTheDocument();
     expect(screen.queryByText('Expected stock (system record, not counted)')).toBeNull();
     expect(screen.queryByText('Loading stock products…')).toBeNull();
     expect(mocks.loadStock).not.toHaveBeenCalled();
@@ -211,7 +219,9 @@ describe('Owner stock page', () => {
       </QueryClientProvider>,
     );
 
-    expect(await screen.findByRole('region', { name: 'Products needing attention' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('region', { name: 'Products needing attention' }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Products & Inventory' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Procurement' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Stock count reconciliation' })).toBeNull();
@@ -340,7 +350,9 @@ describe('Owner stock page', () => {
 
     await waitFor(() => expect(mocks.submitOpening).toHaveBeenCalledOnce());
     expect(screen.queryByText(/Delivery reports could not be loaded/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Emergency cost attention could not be loaded/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/Emergency cost attention could not be loaded/),
+    ).not.toBeInTheDocument();
   });
 
   it('invalidates both stock summary and valuation caches after opening stock is recorded', async () => {
@@ -594,7 +606,10 @@ describe('Owner stock page', () => {
       },
     ]);
     renderPage('costing');
-    expect((await screen.findByText(/Wick · Local Shop/)).textContent).toContain('Cost unknown');
+    const heading = await screen.findByText('Emergency purchases recorded without a cost');
+    const attention = heading.closest('section')!;
+    expect(attention).toHaveTextContent('Wick — from Local Shop');
+    expect(attention).toHaveTextContent('No acquisition cost was recorded');
     expect(document.body.textContent ?? '').not.toMatch(/\b0 cents\b|R0\b/);
   });
 
@@ -604,7 +619,29 @@ describe('Owner stock page', () => {
     expect(await screen.findByText('No submitted counts.')).toBeTruthy();
     cleanup();
     renderPage('costing');
-    expect(await screen.findByText('None.')).toBeTruthy();
+    expect(
+      await screen.findByText('Emergency purchase lines without a recorded cost: 0'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Emergency purchases recorded without a cost')).toBeNull();
+  });
+
+  it('keeps Costing usable when the emergency cost check fails, with one compact retry', async () => {
+    mocks.loadCosts.mockRejectedValueOnce({ code: '25006', message: 'read-only transaction' });
+    mocks.loadCosts.mockResolvedValueOnce([]);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    renderPage('costing');
+    const alert = await screen.findByText(/Emergency purchases could not be checked/);
+    expect(screen.getByRole('heading', { name: 'Stock costing' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Product valuation' })).toBeInTheDocument();
+    expect(warn).toHaveBeenCalledWith(
+      '[owner-costing] list_emergency_cost_attention failed: 25006',
+    );
+    fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
+    expect(
+      await screen.findByText('Emergency purchase lines without a recorded cost: 0'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Emergency purchases could not be checked/)).toBeNull();
+    warn.mockRestore();
   });
 
   it('shows a loading state and an error state for stock', async () => {
