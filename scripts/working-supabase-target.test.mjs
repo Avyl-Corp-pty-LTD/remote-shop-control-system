@@ -1,10 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import {
   APPROVED_WORKING_TARGET,
-  runGuardedWorkingUpgrade,
-  verifyWorkingTarget,
+  runGuardedWorkingUpgrade as guardedUpgrade,
+  verifyWorkingTarget as verifyTarget,
 } from './working-supabase-target.mjs';
+
+// The guard pins an absolute workdir on the operator's Mac, which does not exist on CI. These
+// tests read this repository's own supabase/config.toml instead; the guard itself is unchanged
+// and still reads the pinned workdir when it runs for real.
+const readConfig = () => readFileSync(new URL('../supabase/config.toml', import.meta.url), 'utf8');
+const verifyWorkingTarget = (options) => verifyTarget({ readConfig, ...options });
+const runGuardedWorkingUpgrade = (options) => guardedUpgrade({ readConfig, ...options });
 
 function fixture(overrides = {}) {
   const target = { ...APPROVED_WORKING_TARGET, ...overrides };

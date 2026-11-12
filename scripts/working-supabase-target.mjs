@@ -97,19 +97,25 @@ function checkPortBinding(container) {
     refuse('published endpoint mappings differ from the reviewed IPv4/IPv6 mappings');
 }
 
+/** Reads supabase/config.toml from the pinned workdir. Tests inject a reader; real runs never do. */
+function readPinnedConfig(workdir) {
+  return readFileSync(resolve(workdir, 'supabase/config.toml'), 'utf8');
+}
+
 export async function verifyWorkingTarget({
   targetSelection,
   projectConfirmation,
   databaseConfirmation,
   run = execFileSync,
   probeEndpoint = probeLocalEndpoint,
+  readConfig = readPinnedConfig,
 } = {}) {
   validateSelection({ targetSelection, projectConfirmation, databaseConfirmation });
   const expected = APPROVED_WORKING_TARGET;
   const workdir = resolve(expected.workdir);
   if (workdir !== expected.workdir) refuse('pinned workdir is not canonical');
 
-  const config = readFileSync(resolve(workdir, 'supabase/config.toml'), 'utf8');
+  const config = readConfig(workdir);
   const projectMatch = config.match(/^project_id\s*=\s*"([^"]+)"/mu);
   if (projectMatch?.[1] !== expected.projectId)
     refuse('Supabase project configuration does not match the pinned RCSS project');
@@ -222,6 +228,7 @@ export async function runGuardedWorkingUpgrade({
   logFile,
   writeEvidence = writePrivateEvidence,
   reserveLog = reserveEvidence,
+  readConfig,
 } = {}) {
   validateSelection({ targetSelection, projectConfirmation, databaseConfirmation });
   if (executionConfirmation !== executionToken)
@@ -233,6 +240,7 @@ export async function runGuardedWorkingUpgrade({
     databaseConfirmation,
     run,
     probeEndpoint,
+    ...(readConfig ? { readConfig } : {}),
   });
 
   const version = spawn('pnpm', ['exec', 'supabase', '--version'], {
