@@ -173,6 +173,7 @@ select is(public.purchase_record_emergency(jsonb_build_object('envelopeVersion',
 reset role;
 select is((select jsonb_array_length(public.list_emergency_cost_attention('a9000000-0000-4000-8000-000000000001'))),1,'the unknown-cost emergency line appears as cost attention');
 select is((select count(*)::int from public.receipts where shop_id='a9000000-0000-4000-8000-000000000001' and operation_id=pg_temp.uid('a9a00000',20)),1,'accepted stock is not reclassified by its unknown cost');
+select is((select p.provolatile::text from pg_catalog.pg_proc p where p.oid='public.list_emergency_cost_attention(uuid)'::regprocedure),'v','emergency cost attention reader permits its membership lock under PostgREST read invocation');
 -- ---------------------------------------------------------------------------
 -- Sprint 11.4 I17 / I23: ordinary receipt unit precision, and accepted-path money effects.
 -- Appended after the readers so earlier counts are unchanged. The each-unit product is opened at zero first.
