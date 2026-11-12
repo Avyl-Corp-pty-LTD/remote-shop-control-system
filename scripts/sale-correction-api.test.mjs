@@ -636,6 +636,42 @@ await mustRpc(owner.token, 'open_shop_session', {
   p_session_id: overlapSessionOne,
   p_shop_id: overlapShopId,
 });
+// Refunds are paid from shop cash and are authorized only against a known cash basis
+// (migration 20261107145000), so the overlap shop's Owner records an opening float while its first
+// session is open, as the main shop does above. Later sessions carry that basis forward.
+await mustRpc(owner.token, 'record_opening_cash_float', {
+  p_shop_id: overlapShopId,
+  p_float_id: uuid(),
+  p_amount_cents: '500000',
+  p_shop_session_id: overlapSessionOne,
+});
+// A refund that reverses a card payment is refused unless the shop's refund policy allows
+// card-funded cash and the Owner has confirmed the applicable card rules. The reasons are the
+// refund reason codes this suite uses.
+assert.equal(
+  (
+    await mustRpc(owner.token, 'owner_set_refund_policy_v2', {
+      p_shop_id: overlapShopId,
+      p_return_window_days: 30,
+      p_worker_per_refund_cents: '100000',
+      p_worker_daily_cents: '200000',
+      p_shop_daily_cents: '500000',
+      p_allowed_reasons: [
+        'count_decision_restoration_race',
+        'approved_count_absorbs_refund',
+        'pending_count_defers_refund_stock',
+      ],
+      p_allowed_conditions: ['returned_sellable'],
+      p_require_return: false,
+      p_allow_card_funded_cash: true,
+      p_owner_approval_reasons: ['outside_policy'],
+      p_blocked_reasons: ['fraud'],
+      p_repeat_refund_threshold: 10,
+      p_card_rules_confirmed: true,
+    })
+  ).code,
+  'refund_policy_saved',
+);
 await mustRpc(owner.token, 'activate_shop_session', { p_session_id: overlapSessionOne });
 await mustRpc(owner.token, 'register_device_actor', {
   p_shop_id: overlapShopId,
