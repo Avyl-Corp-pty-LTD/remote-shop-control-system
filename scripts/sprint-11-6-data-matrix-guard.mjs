@@ -38,12 +38,24 @@ export function validateSprint116DataMatrix({
         ![
           'apps/web/src/auth/AccessProvider.tsx',
           'apps/web/src/features/sales/credit-client.ts',
+          // Device-wide sidebar preference `luna.owner.sidebar` ('expanded' | 'collapsed').
+          'apps/web/src/routes/owner/OwnerShell.tsx',
         ].includes(path),
     );
   for (const { path } of unclassifiedStorage)
     errors.push(`localStorage access in ${path} is outside the frozen inventory.`);
-  if (/sessionStorage\s*\./u.test(sources.map(({ source }) => source).join('\n')))
-    errors.push('sessionStorage is used by production source.');
+  // One classified sessionStorage exception: the Worker digital-sale draft keeps its in-flight
+  // attempt across a reload so the same operation can be retried without a duplicate sale.
+  for (const { path, source } of sources.filter(({ source }) =>
+    /sessionStorage\s*\./u.test(source),
+  ))
+    if (
+      path !== 'apps/web/src/routes/worker/WorkerDigitalSalePanel.tsx' ||
+      !source.includes('luna-digital-sale-draft:')
+    )
+      errors.push(`sessionStorage is used by production source outside the inventory (${path}).`);
+  if (!matrix.includes('luna.owner.sidebar') || !matrix.includes('luna-digital-sale-draft:'))
+    errors.push('A classified browser storage key is missing from the matrix.');
   if (!matrix.includes('avyl-remote-shop-auth-v1'))
     errors.push('Supabase auth storage key is missing from the matrix.');
   if (!matrix.includes('avyl:access-snapshot:v1:') || !matrix.includes('avyl-credit-sale-status:'))
