@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { ownerQueryKey } from '../../data/remote/owner-dashboard';
@@ -39,6 +39,31 @@ vi.mock('../../data/remote/client', () => ({
   getSupabaseClient: () => ({
     kind: 'ready',
     client: {
+      rpc: async (name: string) => ({
+        data:
+          name === 'owner_report_procurement_v1'
+            ? {
+                definitionVersion: 1,
+                report: 'procurement',
+                period: {
+                  kind: 'MONTH',
+                  from: '2026-11-01',
+                  toExclusive: '2026-12-01',
+                  status: 'NO_SESSIONS_IN_PERIOD',
+                  sessionCount: 0,
+                  sessions: [],
+                },
+                asOf: '2026-11-11T12:00:00Z',
+                assumptions: [],
+                status: 'NO_SESSIONS_IN_PERIOD',
+                quality: 'UNKNOWN',
+                metrics: null,
+              }
+            : name === 'list_excess_delivery_attention'
+              ? { items: [], hasMore: false, nextCursor: null, totalCount: '0' }
+              : [],
+        error: null,
+      }),
       from: () => ({
         select: () => ({
           eq: () => ({
@@ -123,12 +148,16 @@ const recoveryEntry = (state: 'PREPARED' | 'SUBMITTED') => ({
 });
 
 function renderPage(
-  section: 'overview' | 'products' | 'procurement' | 'reconciliation' | 'costing' | 'all' = 'all',
+  section: 'overview' | 'products' | 'procurement' | 'reconciliation' | 'costing' = 'products',
 ) {
   const queryClient = new QueryClient();
+  const initialEntry =
+    section === 'procurement'
+      ? '/owner/stock?view=procurement&procurement=deliveries'
+      : `/owner/stock?view=${section}`;
   const view = render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[initialEntry]}>
         <OwnerStockPage section={section} />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -153,6 +182,40 @@ describe('Owner stock page', () => {
     mocks.listRecovery.mockResolvedValue([]);
   });
   afterEach(() => cleanup());
+
+  it('renders Procurement without mounting the Products workspace', async () => {
+    renderPage('procurement');
+
+    expect(await screen.findByRole('heading', { name: 'Procurement' })).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Procurement sections' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Products & Inventory' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Product inventory' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Set opening stock' })).toBeNull();
+  });
+
+  it('keeps expected-stock copy and product loading out of Reconciliation', async () => {
+    renderPage('reconciliation');
+
+    expect(await screen.findByRole('heading', { name: 'Stock count reconciliation' })).toBeInTheDocument();
+    expect(screen.queryByText('Expected stock (system record, not counted)')).toBeNull();
+    expect(screen.queryByText('Loading stock products…')).toBeNull();
+    expect(mocks.loadStock).not.toHaveBeenCalled();
+  });
+
+  it('defaults to one Stock section instead of rendering every workspace together', async () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <OwnerStockPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByRole('region', { name: 'Products needing attention' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Products & Inventory' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Procurement' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Stock count reconciliation' })).toBeNull();
+  });
 
   it('uses expected-stock terminology and marks uninitialized products as having no opening stock', async () => {
     mocks.loadStock.mockResolvedValue([
@@ -276,14 +339,8 @@ describe('Owner stock page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
 
     await waitFor(() => expect(mocks.submitOpening).toHaveBeenCalledOnce());
-    expect(screen.getByText(/Delivery reports could not be loaded/)).toBeInTheDocument();
-    expect(screen.getByText(/Emergency cost attention could not be loaded/)).toBeInTheDocument();
-    expect(screen.queryByText('No reports.')).not.toBeInTheDocument();
-    expect(
-      within(
-        screen.getByRole('region', { name: 'Emergency purchases with unknown recorded cost' }),
-      ).queryByText('None.'),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/Delivery reports could not be loaded/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Emergency cost attention could not be loaded/)).not.toBeInTheDocument();
   });
 
   it('invalidates both stock summary and valuation caches after opening stock is recorded', async () => {
@@ -484,8 +541,8 @@ describe('Owner stock page', () => {
   });
 
   it('labels the excess report as not recorded as stock and offers no approve or stock action', async () => {
-    renderPage();
-    expect(await screen.findByText('UNCONFIRMED DELIVERY REPORT')).toBeTruthy();
+    renderPage('procurement');
+    expect(await screen.findByText('Unconfirmed excess delivery')).toBeTruthy();
     expect(screen.getAllByText(/Not recorded as stock/).length).toBeGreaterThan(0);
     for (const forbidden of [/approve/i, /add to stock/i, /convert/i, /post /i, /accept/i]) {
       expect(screen.queryByRole('button', { name: forbidden })).toBeNull();
@@ -494,12 +551,12 @@ describe('Owner stock page', () => {
 
   it('places unconfirmed delivery attention in Procurement, not stock-count Reconciliation', async () => {
     const procurement = renderPage('procurement');
-    expect(await screen.findByText('UNCONFIRMED DELIVERY REPORT')).toBeInTheDocument();
+    expect(await screen.findByText('Unconfirmed excess delivery')).toBeInTheDocument();
     procurement.unmount();
     cleanup();
     renderPage('reconciliation');
     await screen.findByRole('heading', { name: 'Stock count reconciliation' });
-    expect(screen.queryByText('UNCONFIRMED DELIVERY REPORT')).not.toBeInTheDocument();
+    expect(screen.queryByText('Unconfirmed excess delivery')).not.toBeInTheDocument();
   });
 
   it('pages the excess reports with the server cursor and no duplicates', async () => {
@@ -518,11 +575,11 @@ describe('Owner stock page', () => {
         },
       ]),
     );
-    renderPage();
+    renderPage('procurement');
     fireEvent.click(await screen.findByRole('button', { name: 'Load more reports' }));
     await waitFor(() => expect(mocks.loadExcess).toHaveBeenCalledTimes(2));
     expect(mocks.loadExcess.mock.calls[1]![2]).toEqual(cursor);
-    expect(screen.getAllByText('UNCONFIRMED DELIVERY REPORT')).toHaveLength(2);
+    expect(screen.getAllByText('Unconfirmed excess delivery')).toHaveLength(2);
   });
 
   it('shows emergency purchases with unknown cost as cost attention, without calling them zero', async () => {
@@ -536,21 +593,23 @@ describe('Owner stock page', () => {
         recordedAt: '2026-10-12T10:00:00.000Z',
       },
     ]);
-    renderPage();
+    renderPage('costing');
     expect((await screen.findByText(/Wick · Local Shop/)).textContent).toContain('Cost unknown');
     expect(document.body.textContent ?? '').not.toMatch(/\b0 cents\b|R0\b/);
   });
 
   it('empty states for reports and cost attention', async () => {
     mocks.loadExcess.mockResolvedValue(page([]));
-    renderPage();
-    expect(await screen.findByText('No reports.')).toBeTruthy();
-    expect((await screen.findAllByText('None.')).length).toBeGreaterThan(0);
+    renderPage('reconciliation');
+    expect(await screen.findByText('No submitted counts.')).toBeTruthy();
+    cleanup();
+    renderPage('costing');
+    expect(await screen.findByText('None.')).toBeTruthy();
   });
 
   it('shows a loading state and an error state for stock', async () => {
     mocks.loadStock.mockReturnValueOnce(new Promise(() => undefined));
-    const loading = renderPage();
+    const loading = renderPage('products');
     expect(loading.container.textContent).not.toContain('Paraffin');
     expect(screen.getByText('Loading stock products…')).toBeInTheDocument();
     expect(screen.queryByText('Opening stock complete')).not.toBeInTheDocument();
@@ -562,7 +621,7 @@ describe('Owner stock page', () => {
         fail = reject;
       }),
     );
-    renderPage();
+    renderPage('products');
     await act(async () => fail(new Error('network')));
     expect(await screen.findByText(/Stock could not be loaded/)).toHaveAttribute('role', 'alert');
     expect(screen.queryByText('Opening stock complete')).not.toBeInTheDocument();
@@ -570,7 +629,7 @@ describe('Owner stock page', () => {
 
   it('recovery: a PREPARED entry can be closed as never sent; a SUBMITTED entry cannot be closed or resent', async () => {
     mocks.listRecovery.mockResolvedValue([recoveryEntry('PREPARED'), recoveryEntry('SUBMITTED')]);
-    renderPage();
+    renderPage('reconciliation');
     expect(await screen.findByRole('button', { name: 'Close: never sent' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Check status' })).toBeTruthy();
     expect(screen.getAllByRole('button', { name: 'Close: never sent' })).toHaveLength(1);
@@ -589,7 +648,7 @@ describe('Owner stock page', () => {
 
   it('recovery shows safe status for a submitted entry without any payload', async () => {
     mocks.listRecovery.mockResolvedValue([recoveryEntry('SUBMITTED')]);
-    renderPage();
+    renderPage('reconciliation');
     fireEvent.click(await screen.findByRole('button', { name: 'Check status' }));
     expect(await screen.findByText('Canonical result confirmed: accepted.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Close: never sent' })).toBeNull();

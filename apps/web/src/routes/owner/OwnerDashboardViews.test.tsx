@@ -70,7 +70,11 @@ vi.mock('../../data/remote/client', () => ({
   getSupabaseClient: () => ({ kind: 'ready', client: { rpc: mocks.rpc } }),
 }));
 vi.mock('./OwnerHomePage', () => ({ default: () => <p>Closing support</p> }));
-vi.mock('./OwnerStockPage', () => ({ default: () => <p>Stock controls</p> }));
+vi.mock('./OwnerStockPage', () => ({
+  default: ({ section }: { readonly section: string }) => (
+    <p data-testid="selected-stock-section">Stock controls {section}</p>
+  ),
+}));
 vi.mock('./OwnerShopAnalyticsPage', () => ({ default: () => <p>Analytics dashboard content</p> }));
 vi.mock('./OwnerFinancialPerformancePage', () => ({
   default: () => <p>Financial performance dashboard content</p>,
@@ -797,6 +801,13 @@ describe('LUNA dashboard views', () => {
     expect(products).toHaveAttribute('aria-current', 'page');
     expect(products).toHaveAttribute('href', '/owner/stock?view=products');
     expect(screen.getByRole('heading', { level: 1, name: 'Shop Stock' })).toBeInTheDocument();
-    expect(screen.getByText('Stock controls')).toBeInTheDocument();
+    expect(screen.getByTestId('selected-stock-section')).toHaveTextContent('products');
+
+    const procurement = within(nav).getByRole('link', { name: 'Procurement' });
+    await user.click(procurement);
+    expect(procurement).toHaveAttribute('aria-current', 'page');
+    expect(screen.getAllByTestId('selected-stock-section')).toHaveLength(1);
+    expect(screen.getByTestId('selected-stock-section')).toHaveTextContent('procurement');
+    expect(screen.queryByRole('heading', { name: 'Products & Inventory' })).toBeNull();
   });
 });

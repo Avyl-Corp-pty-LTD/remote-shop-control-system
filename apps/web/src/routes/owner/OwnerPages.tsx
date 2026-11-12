@@ -3572,13 +3572,14 @@ export function OwnerStockRoutePage() {
   const requested = searchParams.get('view');
   const view = stockViews.find((item) => item === requested) ?? 'overview';
   return (
-    <div className="owner-page">
+    <div className="owner-page owner-stock-route">
       <OwnerPageTitle>Shop Stock</OwnerPageTitle>
       <nav className="owner-stock-navigation" aria-label="Stock sections">
         {stockViews.map((item) => (
           <Link
             key={item}
             to={`/owner/stock?view=${item}`}
+            preventScrollReset
             aria-current={view === item ? 'page' : undefined}
             className={view === item ? 'owner-stock-navigation-active' : ''}
           >

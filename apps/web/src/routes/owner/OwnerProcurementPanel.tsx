@@ -638,6 +638,7 @@ export function OwnerProcurementPanel(props: Props) {
           <Link
             key={item}
             to={`/owner/stock?view=procurement&procurement=${item}`}
+            preventScrollReset
             aria-current={section === item ? 'page' : undefined}
             className={section === item ? 'procurement-section-active' : ''}
           >

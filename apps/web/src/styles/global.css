@@ -19,6 +19,9 @@
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 }
+html {
+  scrollbar-gutter: stable;
+}
 
 .owner-content {
   width: min(100%, 80rem);
@@ -4007,6 +4010,21 @@ a {
 .owner-stock-context {
   margin: 0;
   color: var(--avyl-muted, #4b5563);
+}
+.owner-stock-route {
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  overflow-anchor: none;
+}
+.owner-stock-route > * {
+  min-width: 0;
+}
+.owner-shell .owner-stock-route .inventory-page {
+  width: 100%;
+  max-width: none;
+  margin: 0;
 }
 .owner-stock-summary-grid {
   display: grid;

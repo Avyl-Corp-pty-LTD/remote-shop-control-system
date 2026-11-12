@@ -41,10 +41,10 @@ function openingNoticeRole(notice: string | null): 'alert' | 'status' {
 
 export default function OwnerStockPage({
   showTitle = true,
-  section = 'all',
+  section = 'overview',
 }: {
   readonly showTitle?: boolean;
-  readonly section?: 'overview' | 'products' | 'procurement' | 'reconciliation' | 'costing' | 'all';
+  readonly section?: 'overview' | 'products' | 'procurement' | 'reconciliation' | 'costing';
 } = {}) {
   const { account, capabilities } = useAccess();
   const assertOnline = useOwnerOnlineGuard();
@@ -117,21 +117,23 @@ export default function OwnerStockPage({
       };
     }
 
-    void loadStockProducts(state.client, account.shopId)
-      .then((stock) => {
-        if (!current) return;
-        setStockStateShopId(account.shopId);
-        setStockRows(stock);
-        setStockReaderState('loaded');
-      })
-      .catch(() => {
-        if (!current) return;
-        setStockStateShopId(account.shopId);
-        setStockRows(null);
-        setStockReaderState('failed');
-      });
+    if (section !== 'reconciliation') {
+      void loadStockProducts(state.client, account.shopId)
+        .then((stock) => {
+          if (!current) return;
+          setStockStateShopId(account.shopId);
+          setStockRows(stock);
+          setStockReaderState('loaded');
+        })
+        .catch(() => {
+          if (!current) return;
+          setStockStateShopId(account.shopId);
+          setStockRows(null);
+          setStockReaderState('failed');
+        });
+    }
 
-    if (section === 'costing' || section === 'all') {
+    if (section === 'costing') {
       void Promise.resolve().then(() => {
         if (!current) return;
         setCostsStateShopId(account.shopId);
@@ -358,11 +360,13 @@ export default function OwnerStockPage({
   return (
     <main className="inventory-page" aria-labelledby="owner-stock-title">
       {showTitle && <h1 id="owner-stock-title">Stock</h1>}
-      <p className="inventory-caption">{EXPECTED_STOCK_CAPTION}</p>
-      {stockLoadState === 'loading' && rows === null ? (
+      {section === 'overview' || section === 'products' ? (
+        <p className="inventory-caption">{EXPECTED_STOCK_CAPTION}</p>
+      ) : null}
+      {section !== 'reconciliation' && stockLoadState === 'loading' && rows === null ? (
         <p role="status">Loading stock products…</p>
       ) : null}
-      {stockLoadState === 'failed' ? (
+      {section !== 'reconciliation' && stockLoadState === 'failed' ? (
         <p role="alert" className="inventory-alert">
           Stock could not be loaded. We can’t confirm opening stock status.{' '}
           <button type="button" onClick={() => void reloadProducts().catch(() => undefined)}>
@@ -370,7 +374,7 @@ export default function OwnerStockPage({
           </button>
         </p>
       ) : null}
-      {notice ? (
+      {section === 'products' && notice ? (
         <p role={openingNoticeRole(notice)}>
           {notice}
           {openingOutcomeUnknown && (
@@ -441,7 +445,7 @@ export default function OwnerStockPage({
         </section>
       )}
 
-      {(section === 'costing' || section === 'all') &&
+      {section === 'costing' &&
       account?.role === 'owner' &&
       rows !== null &&
       rows !== undefined &&
@@ -461,7 +465,7 @@ export default function OwnerStockPage({
         />
       ) : null}
 
-      {(section === 'procurement' || section === 'all') &&
+      {section === 'procurement' &&
       account?.role === 'owner' &&
       rows !== null &&
       rows !== undefined &&
@@ -483,7 +487,7 @@ export default function OwnerStockPage({
         />
       ) : null}
 
-      {(section === 'products' || section === 'all') &&
+      {section === 'products' &&
       stockLoadState === 'loaded' &&
       rows !== null ? (
         <>
@@ -841,14 +845,14 @@ export default function OwnerStockPage({
         </>
       ) : null}
 
-      {(section === 'reconciliation' || section === 'all') && (
+      {section === 'reconciliation' && (
         <>
           <InventoryRecoveryPanel />
           {account?.role === 'owner' ? <OwnerStockReconciliation /> : null}
         </>
       )}
 
-      {(section === 'costing' || section === 'all') && (
+      {section === 'costing' && (
         <section aria-labelledby="owner-costs">
           <h2 id="owner-costs">Emergency purchases with unknown recorded cost</h2>
           <p className="inventory-caption">
