@@ -81,11 +81,18 @@ const draftSource = [
   'function draftStorageKey(shopId: string, actorId: string) {',
   '  return `luna-digital-sale-draft:${shopId}:${actorId}`;',
   '}',
-  'const key = worker',
-  '  ? draftStorageKey(worker.shopId, worker.userId)',
-  "  : 'luna-digital-sale-draft:none';",
-  'const raw = sessionStorage.getItem(key);',
-  'sessionStorage.setItem(key, JSON.stringify(next));',
+  'function readDraft(key: string) {',
+  '  return sessionStorage.getItem(key);',
+  '}',
+  'export function Panel() {',
+  '  const key = worker',
+  '    ? draftStorageKey(worker.shopId, worker.userId)',
+  "    : 'luna-digital-sale-draft:none';",
+  '  const draft = readDraft(key);',
+  '  function update(next) {',
+  '    sessionStorage.setItem(key, JSON.stringify(next));',
+  '  }',
+  '}',
 ].join('\n');
 const sidebar = { path: sidebarPath, source: sidebarSource };
 const draft = { path: draftPath, source: draftSource };
@@ -173,5 +180,38 @@ test('both classified keys must stay documented in the 11.6-F matrix', () => {
       classifiedMatrix.replace('| `luna.owner.sidebar` | C-DEV |\n', ''),
     ),
     /classified browser storage key is missing/u,
+  );
+});
+
+test('a shadowed storage key or helper is refused even with an accepted call shape', () => {
+  const shadowed = /outside its reviewed bindings/u;
+  // A nested block shadows the sidebar key with another value.
+  assert.match(
+    checkStorage([
+      draft,
+      {
+        ...sidebar,
+        source: `${sidebarSource}\n{ const sidebarPreferenceKey = 'shop-data'; window.localStorage.setItem(sidebarPreferenceKey, x); }`,
+      },
+    ]),
+    shadowed,
+  );
+  // Nested const, arrow parameter and destructuring all shadow the draft key.
+  for (const extra of [
+    "function save() { const key = 'private-cache'; sessionStorage.setItem(key, data); }",
+    'const write = (key) => sessionStorage.setItem(key, data);',
+    'const { key } = other;',
+    "const draftStorageKey = () => 'private-cache';",
+  ])
+    assert.match(
+      checkStorage([sidebar, { ...draft, source: `${draftSource}\n${extra}` }]),
+      shadowed,
+    );
+});
+
+test('the draft reader may only receive the reviewed draft key', () => {
+  assert.match(
+    checkStorage([sidebar, { ...draft, source: `${draftSource}\nreadDraft('private-cache');` }]),
+    /calls readDraft with something other than key/u,
   );
 });

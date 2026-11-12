@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import * as ts from 'typescript';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
@@ -24,6 +25,15 @@ const CLASSIFIED_STORAGE = [
     path: 'apps/web/src/routes/owner/OwnerShell.tsx',
     call: /^localStorage\.(?:getItem\(sidebarPreferenceKey\)|setItem\(sidebarPreferenceKey,)/u,
     keyDefinition: [/\bconst sidebarPreferenceKey = 'luna\.owner\.sidebar';/u],
+    bindings: {
+      sidebarPreferenceKey: [
+        (node) =>
+          isTopLevelConst(node) &&
+          ts.isStringLiteral(node.initializer) &&
+          node.initializer.text === 'luna.owner.sidebar',
+      ],
+    },
+    helperCalls: {},
   },
   {
     // Worker digital-sale draft with its in-flight attempt, so a reload retries the same
@@ -34,8 +44,89 @@ const CLASSIFIED_STORAGE = [
       /return `luna-digital-sale-draft:\$\{shopId\}:\$\{actorId\}`;/u,
       /\bconst key = worker\s*\?\s*draftStorageKey\(worker\.shopId, worker\.userId\)\s*:\s*'luna-digital-sale-draft:none';/u,
     ],
+    bindings: {
+      // readDraft's own parameter, and the component's draft key.
+      key: [
+        (node) =>
+          ts.isParameter(node) &&
+          ts.isFunctionDeclaration(node.parent) &&
+          node.parent.name?.text === 'readDraft' &&
+          ts.isSourceFile(node.parent.parent),
+        (node) =>
+          ts.isVariableDeclaration(node) &&
+          isConst(node) &&
+          normalised(node.initializer) ===
+            "worker?draftStorageKey(worker.shopId,worker.userId):'luna-digital-sale-draft:none'",
+      ],
+      draftStorageKey: [(node) => ts.isFunctionDeclaration(node) && ts.isSourceFile(node.parent)],
+      readDraft: [(node) => ts.isFunctionDeclaration(node) && ts.isSourceFile(node.parent)],
+    },
+    // readDraft reads sessionStorage with its parameter, so it may only receive the draft key.
+    helperCalls: { readDraft: 'key' },
   },
 ];
+
+const isConst = (node) =>
+  ts.isVariableDeclarationList(node.parent) && (node.parent.flags & ts.NodeFlags.Const) !== 0;
+const isTopLevelConst = (node) =>
+  ts.isVariableDeclaration(node) &&
+  isConst(node) &&
+  ts.isVariableStatement(node.parent.parent) &&
+  ts.isSourceFile(node.parent.parent.parent);
+const normalised = (node) => (node ? node.getText().replace(/\s+/gu, '') : '');
+
+/**
+ * Binding-aware check: each classified name has exactly its reviewed declarations, so no nested
+ * scope can shadow a storage key or helper, and each key-reading helper receives only the key.
+ */
+function classifiedBindingErrors(path, source, entry) {
+  const errors = [];
+  const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const declarations = new Map(Object.keys(entry.bindings).map((name) => [name, []]));
+  const helperArguments = [];
+  const visit = (node) => {
+    const name = node.name;
+    if (
+      name &&
+      ts.isIdentifier(name) &&
+      declarations.has(name.text) &&
+      (ts.isVariableDeclaration(node) ||
+        ts.isParameter(node) ||
+        ts.isBindingElement(node) ||
+        ts.isFunctionDeclaration(node) ||
+        ts.isFunctionExpression(node) ||
+        ts.isClassDeclaration(node) ||
+        ts.isClassExpression(node) ||
+        ts.isImportClause(node) ||
+        ts.isImportSpecifier(node) ||
+        ts.isNamespaceImport(node) ||
+        ts.isImportEqualsDeclaration(node) ||
+        ts.isEnumDeclaration(node) ||
+        ts.isModuleDeclaration(node))
+    )
+      declarations.get(name.text).push(node);
+    if (
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      entry.helperCalls[node.expression.text]
+    )
+      helperArguments.push([node.expression.text, node.arguments.map((arg) => arg.getText())]);
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  for (const [name, reviewed] of Object.entries(entry.bindings)) {
+    const found = declarations.get(name);
+    const matched = reviewed.every((accept) => found.filter(accept).length === 1);
+    if (!matched || found.length !== reviewed.length)
+      errors.push(`${path} declares ${name} outside its reviewed bindings.`);
+  }
+  for (const [helper, args] of helperArguments)
+    if (args.length !== 1 || args[0] !== entry.helperCalls[helper])
+      errors.push(
+        `${path} calls ${helper} with something other than ${entry.helperCalls[helper]}.`,
+      );
+  return errors;
+}
 
 export function validateSprint116DataMatrix({
   databaseSource,
@@ -79,6 +170,7 @@ export function validateSprint116DataMatrix({
         errors.push(`Browser storage access in ${path} is outside its classified key.`);
     if (!entry.keyDefinition.every((pattern) => pattern.test(source)))
       errors.push(`The classified storage key in ${path} no longer has its reviewed definition.`);
+    errors.push(...classifiedBindingErrors(path, source, entry));
   }
   if (!matrix.includes('luna.owner.sidebar') || !matrix.includes('luna-digital-sale-draft:'))
     errors.push('A classified browser storage key is missing from the matrix.');
