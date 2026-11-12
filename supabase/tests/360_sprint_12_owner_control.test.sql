@@ -86,7 +86,8 @@ select is(array(select p.proname::text from pg_proc p join pg_namespace n on n.o
   'Worker check-in writer and Owner freshness/possible-unsynced reads name the freshness head table');
 select is(array(select p.proname::text from pg_proc p join pg_namespace n on n.oid=p.pronamespace
   where n.nspname in ('public','private') and p.prokind='f' and p.prosrc ilike '%owner_cash_variance_reviews%' order by 1),
-  array['cash_variance_review_state','owner_activity_feed_v2','owner_activity_page','owner_attention_page','review_cash_variance'],
+  -- owner_financial_position_v1 (Sprint 4C) lists the review history table among its read sources.
+  array['cash_variance_review_state','owner_activity_feed_v2','owner_activity_page','owner_attention_page','owner_financial_position_v1','review_cash_variance'],
   'review command, state helper, and Owner reads name the review history table');
 
 select ok(not exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
