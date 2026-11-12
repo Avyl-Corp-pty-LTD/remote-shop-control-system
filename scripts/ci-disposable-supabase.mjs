@@ -75,6 +75,24 @@ if (action === 'provision') {
   config = setInSection(config, 'analytics', 'enabled', 'false');
   config = setInSection(config, 'analytics', 'port', PORTS.analytics);
   writeFileSync(configPath, config.slice(1));
+  // Migration 20261107010000 asserts the finite role timeouts while `supabase start` applies the
+  // migrations, before the post-start platform baseline can run. The CLI applies roles.sql from the
+  // workdir first, so provide the same four reviewed `alter role` statements the baseline holds.
+  // They are taken from that file so the two cannot drift, and the repository's own supabase/
+  // directory (used by every other stack) is not changed.
+  const roleTimeouts = readFileSync('supabase/local/sprint-13-3-platform-baseline.sql', 'utf8')
+    .split(/\r?\n/u)
+    .filter((line) =>
+      /^alter role (authenticator|authenticated|service_role) set \w+_timeout='8s';$/u.test(line),
+    );
+  if (roleTimeouts.length !== 4)
+    throw new Error(
+      'The platform baseline no longer holds exactly the four reviewed role timeouts.',
+    );
+  writeFileSync(
+    join(target, 'roles.sql'),
+    `-- CI disposable platform role timeouts, copied from supabase/local/sprint-13-3-platform-baseline.sql.\n${roleTimeouts.join('\n')}\n`,
+  );
   console.log(`Provisioned ${APPROVED_DISPOSABLE.workdir} for ${APPROVED_DISPOSABLE.projectId}.`);
 } else if (action === 'platform-baseline') {
   // The finite role timeouts and pg_net shape are platform configuration that the
