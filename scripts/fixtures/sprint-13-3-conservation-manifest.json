@@ -220,6 +220,30 @@
       ]
     },
     {
+      "name": "luna_first_owner_bootstrap",
+      "class": "F",
+      "schema": "private",
+      "primaryKey": [
+        "singleton"
+      ]
+    },
+    {
+      "name": "luna_shop_access_events",
+      "class": "F",
+      "schema": "private",
+      "primaryKey": [
+        "id"
+      ]
+    },
+    {
+      "name": "luna_worker_invitations",
+      "class": "F",
+      "schema": "private",
+      "primaryKey": [
+        "id"
+      ]
+    },
+    {
       "name": "refund_consumer_registry",
       "class": "C",
       "schema": "private",

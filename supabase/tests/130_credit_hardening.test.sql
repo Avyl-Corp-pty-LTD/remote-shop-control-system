@@ -690,6 +690,30 @@ with baseline(signature) as (values
  'private.check_owner_refund_policy_and_cash(uuid,uuid,uuid,date,uuid,text,jsonb,numeric,numeric)'::regprocedure,
  'private.check_worker_refund_policy(uuid,uuid,uuid,date,uuid,text,jsonb,numeric,numeric)'::regprocedure,
  'private.expire_refund_approval_requests(uuid)'::regprocedure
+]::oid[])), luna_onboarding(oid) as (select unnest(array[
+ -- First-run onboarding, Worker administration, first-Owner registration and shop rename
+ -- (migrations 20261112100000, 20261113100000, 20261113120000). Every entry is postgres-owned
+ -- SECURITY DEFINER with search_path pinned and no PUBLIC or anon execute. The ten Owner/Worker
+ -- RPCs are authenticated-only; the seven Edge Function helpers are service_role-only; the audit
+ -- trigger function is not directly callable.
+ 'public.luna_create_first_owner_shop_v1(text,uuid)'::regprocedure,
+ 'public.luna_first_owner_setup_state_v1()'::regprocedure,
+ 'public.luna_owner_cancel_worker_invitation_v1(uuid)'::regprocedure,
+ 'public.luna_owner_create_worker_invitation_v1(uuid,text)'::regprocedure,
+ 'public.luna_owner_rename_shop_v1(uuid,text,text)'::regprocedure,
+ 'public.luna_owner_revoke_worker_v1(uuid,uuid)'::regprocedure,
+ 'public.luna_owner_setup_readiness_v1(uuid)'::regprocedure,
+ 'public.luna_owner_worker_directory_v1(uuid)'::regprocedure,
+ 'public.luna_worker_pending_invitations_v1()'::regprocedure,
+ 'public.luna_worker_redeem_invitation_v1(uuid)'::regprocedure,
+ 'public.luna_begin_first_owner_registration_v1(text)'::regprocedure,
+ 'public.luna_bind_first_owner_auth_user_v1(uuid)'::regprocedure,
+ 'public.luna_find_auth_user_v1(text)'::regprocedure,
+ 'public.luna_first_owner_status_v1()'::regprocedure,
+ 'public.luna_record_first_owner_attempt_v1(text)'::regprocedure,
+ 'public.luna_worker_invitation_delivery_context_v1(uuid,uuid)'::regprocedure,
+ 'public.luna_worker_invitation_delivery_result_v1(uuid,uuid,uuid,text)'::regprocedure,
+ 'private.reject_luna_access_event_mutation()'::regprocedure
 ]::oid[])), expected(signature) as (
  select signature from baseline
  union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
@@ -758,6 +782,8 @@ with baseline(signature) as (values
  from luna_s6_workforce s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
  union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
  from luna_refund_policy s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
+ union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
+ from luna_onboarding s join pg_proc p on p.oid=s.oid join pg_namespace n on n.oid=p.pronamespace
 ), actual(signature) as (
  select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
  from pg_proc p join pg_namespace n on n.oid=p.pronamespace
@@ -766,7 +792,7 @@ with baseline(signature) as (values
 )
 select ok(not exists(select signature from expected except select signature from actual)
  and not exists(select signature from actual except select signature from expected),
- 'all public/private SECURITY DEFINER signatures equal frozen baseline UNION explicit Sprint 9 through Sprint 13.5, Sprint 3A through Sprint 4C, Sprint 5, Sprint 6 and policy-based refund manifests; missing='||
+ 'all public/private SECURITY DEFINER signatures equal frozen baseline UNION explicit Sprint 9 through Sprint 13.5, Sprint 3A through Sprint 4C, Sprint 5, Sprint 6, policy-based refund and LUNA onboarding manifests; missing='||
  coalesce((select string_agg(signature,',') from (select signature from actual except select signature from expected) d),'none')||
  '; stale='||coalesce((select string_agg(signature,',') from (select signature from expected except select signature from actual) d),'none'));
 
