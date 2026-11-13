@@ -763,6 +763,9 @@ function SignedInWithoutShop() {
 // ---------------------------------------------------------------------------
 // Shop setup (unchanged authority: luna_create_first_owner_shop_v1)
 
+// Tab-scoped idempotency key, so a reload retries shop creation as the same request (C-ACT, 11.6-F).
+const firstShopRequestKey = 'luna.first-shop.request-id';
+
 export function FirstShopSetupPage() {
   const clientConfigured = getSupabaseClient().kind === 'ready';
   const [shopName, setShopName] = useState('');
@@ -818,14 +821,14 @@ export function FirstShopSetupPage() {
     setBusy(true);
     setError('');
     try {
-      let requestId = sessionStorage.getItem('luna.first-shop.request-id');
+      let requestId = sessionStorage.getItem(firstShopRequestKey);
       if (!requestId) {
         requestId = newRequestId();
-        sessionStorage.setItem('luna.first-shop.request-id', requestId);
+        sessionStorage.setItem(firstShopRequestKey, requestId);
       }
       const result = await createFirstShop(client.client, shopName, requestId);
       if (result.shopId) {
-        sessionStorage.removeItem('luna.first-shop.request-id');
+        sessionStorage.removeItem(firstShopRequestKey);
         hardNavigate('/owner');
       }
     } catch (cause) {

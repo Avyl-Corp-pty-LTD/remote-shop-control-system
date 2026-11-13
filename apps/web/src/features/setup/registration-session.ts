@@ -12,7 +12,7 @@ import {
 // Auth has verified the email: it is held only in this module's memory and set
 // with updateUser() from the verified session. It is never written to storage.
 // A refresh deliberately loses it, and the Owner then chooses a password after
-// verifying instead. Only the email and display name are kept in sessionStorage
+// verifying instead. Only the email and display name are kept in tab storage
 // so the "Check your email" step survives a refresh.
 
 export type PendingRegistration = { readonly email: string; readonly fullName: string };

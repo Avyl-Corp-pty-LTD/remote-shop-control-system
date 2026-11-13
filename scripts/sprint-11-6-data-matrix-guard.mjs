@@ -37,7 +37,7 @@ const CLASSIFIED_STORAGE = [
   },
   {
     // Worker digital-sale draft with its in-flight attempt, so a reload retries the same
-    // operation instead of risking a duplicate sale. The only sessionStorage use (C-ACT).
+    // operation instead of risking a duplicate sale (C-ACT).
     path: 'apps/web/src/routes/worker/WorkerDigitalSalePanel.tsx',
     call: /^sessionStorage\.(?:getItem\(key\)|setItem\(key,)/u,
     keyDefinition: [
@@ -63,6 +63,68 @@ const CLASSIFIED_STORAGE = [
     },
     // readDraft reads sessionStorage with its parameter, so it may only receive the draft key.
     helperCalls: { readDraft: 'key' },
+  },
+  {
+    // First-Owner registration in progress: the email and display name typed on the form, so
+    // "Check your email" survives a refresh. Never the password; cleared on completion and
+    // sign-out (C-ACT).
+    path: 'apps/web/src/features/setup/registration-session.ts',
+    call: /^sessionStorage\.(?:getItem\(pendingStorageKey\)|setItem\(pendingStorageKey, JSON\.stringify\(value\)\)|removeItem\(pendingStorageKey\))/u,
+    references: 3,
+    keyDefinition: [
+      /\bconst pendingStorageKey = 'luna\.registration\.pending';/u,
+      // The stored value is exactly this shape: no password, token or authority.
+      /\bexport type PendingRegistration = \{ readonly email: string; readonly fullName: string \};/u,
+      /\bexport function writePendingRegistration\(value: PendingRegistration \| null\)/u,
+    ],
+    bindings: {
+      pendingStorageKey: [
+        (node) =>
+          isTopLevelConst(node) &&
+          ts.isStringLiteral(node.initializer) &&
+          node.initializer.text === 'luna.registration.pending',
+      ],
+    },
+    helperCalls: {},
+  },
+  {
+    // Random request ID for first-shop creation, so a reload retries the same request (C-ACT).
+    path: 'apps/web/src/routes/setup/FirstRunPages.tsx',
+    call: /^sessionStorage\.(?:getItem\(firstShopRequestKey\)|setItem\(firstShopRequestKey, requestId\)|removeItem\(firstShopRequestKey\))/u,
+    references: 3,
+    keyDefinition: [/\bconst firstShopRequestKey = 'luna\.first-shop\.request-id';/u],
+    bindings: {
+      firstShopRequestKey: [
+        (node) =>
+          isTopLevelConst(node) &&
+          ts.isStringLiteral(node.initializer) &&
+          node.initializer.text === 'luna.first-shop.request-id',
+      ],
+    },
+    helperCalls: {},
+  },
+  {
+    // Random attempt ID for one Owner opening float (per shop, session and amount), so a
+    // retry after an uncertain response is the same operation (C-ACT).
+    path: 'apps/web/src/routes/owner/OwnerOpeningFloat.tsx',
+    call: /^sessionStorage\.(?:getItem\(key\)|setItem\(key, id\))/u,
+    references: 2,
+    keyDefinition: [
+      /\bconst key = `luna-opening-float:\$\{shopId\}:\$\{sessionId\}:\$\{amountCents\}`;/u,
+    ],
+    bindings: {
+      key: [
+        (node) =>
+          ts.isVariableDeclaration(node) &&
+          isConst(node) &&
+          normalised(node.initializer) ===
+            '`luna-opening-float:${shopId}:${sessionId}:${amountCents}`' &&
+          ts.isFunctionDeclaration(node.parent.parent.parent.parent) &&
+          node.parent.parent.parent.parent.name?.text === 'floatAttemptId',
+      ],
+      floatAttemptId: [(node) => ts.isFunctionDeclaration(node) && ts.isSourceFile(node.parent)],
+    },
+    helperCalls: {},
   },
 ];
 
@@ -223,14 +285,28 @@ export function validateSprint116DataMatrix({
       continue;
     }
     // Every storage reference in a classified file must be one exact call with the pinned key.
-    for (const match of source.matchAll(/\b(?:localStorage|sessionStorage)\b/gu))
+    const references = [...source.matchAll(/\b(?:localStorage|sessionStorage)\b/gu)];
+    for (const match of references)
       if (!entry.call.test(source.slice(match.index)))
         errors.push(`Browser storage access in ${path} is outside its classified key.`);
+    // Where pinned, the number of storage references is exact, so a duplicate call is refused too.
+    if (entry.references !== undefined && references.length !== entry.references)
+      errors.push(
+        `${path} has ${references.length} browser storage references; ${entry.references} are reviewed.`,
+      );
     if (!entry.keyDefinition.every((pattern) => pattern.test(source)))
       errors.push(`The classified storage key in ${path} no longer has its reviewed definition.`);
     errors.push(...classifiedBindingErrors(path, source, entry));
   }
-  if (!matrix.includes('luna.owner.sidebar') || !matrix.includes('luna-digital-sale-draft:'))
+  if (
+    ![
+      'luna.owner.sidebar',
+      'luna-digital-sale-draft:',
+      'luna.registration.pending',
+      'luna.first-shop.request-id',
+      'luna-opening-float:',
+    ].every((key) => matrix.includes(key))
+  )
     errors.push('A classified browser storage key is missing from the matrix.');
   if (!matrix.includes('avyl-remote-shop-auth-v1'))
     errors.push('Supabase auth storage key is missing from the matrix.');

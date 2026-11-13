@@ -20,6 +20,9 @@ test('rejects an unclassified Dexie table, storage key and runtime cache', () =>
       '| `avyl:access-snapshot:v1:` and `avyl-credit-sale-status:` |',
       '| `luna.owner.sidebar` | C-DEV |',
       '| `luna-digital-sale-draft:` | C-ACT |',
+      '| `luna.registration.pending` | C-ACT |',
+      '| `luna.first-shop.request-id` | C-ACT |',
+      '| `luna-opening-float:` | C-ACT |',
       '## 11.6-G. Logout',
     ].join('\n'),
     sources: [
@@ -61,6 +64,9 @@ const classifiedMatrix = [
   '| `avyl:access-snapshot:v1:` and `avyl-credit-sale-status:` |',
   '| `luna.owner.sidebar` | C-DEV |',
   '| `luna-digital-sale-draft:` | C-ACT |',
+  '| `luna.registration.pending` | C-ACT |',
+  '| `luna.first-shop.request-id` | C-ACT |',
+  '| `luna-opening-float:` | C-ACT |',
   '## 11.6-G. Logout',
 ].join('\n');
 const checkStorage = (sources, matrix = classifiedMatrix) =>
@@ -250,4 +256,90 @@ test('computed access on window, globalThis or self is refused in any production
       /Computed property access on window\/globalThis\/self in apps\/web\/src\/feature\.ts/u,
       source,
     );
+});
+
+test('the registration, first-shop and opening-float keys pass only with their reviewed shapes', () => {
+  const registration = {
+    path: 'apps/web/src/features/setup/registration-session.ts',
+    source: [
+      "const pendingStorageKey = 'luna.registration.pending';",
+      'export type PendingRegistration = { readonly email: string; readonly fullName: string };',
+      'export function writePendingRegistration(value: PendingRegistration | null) {}',
+      'const raw = sessionStorage.getItem(pendingStorageKey);',
+      'sessionStorage.setItem(pendingStorageKey, JSON.stringify(value));',
+      'sessionStorage.removeItem(pendingStorageKey);',
+    ].join('\n'),
+  };
+  const firstShop = {
+    path: 'apps/web/src/routes/setup/FirstRunPages.tsx',
+    source: [
+      "const firstShopRequestKey = 'luna.first-shop.request-id';",
+      'let requestId = sessionStorage.getItem(firstShopRequestKey);',
+      'sessionStorage.setItem(firstShopRequestKey, requestId);',
+      'sessionStorage.removeItem(firstShopRequestKey);',
+    ].join('\n'),
+  };
+  const float = {
+    path: 'apps/web/src/routes/owner/OwnerOpeningFloat.tsx',
+    source: [
+      'function floatAttemptId(shopId, sessionId, amountCents) {',
+      '  const key = `luna-opening-float:${shopId}:${sessionId}:${amountCents}`;',
+      '  const saved = sessionStorage.getItem(key);',
+      '  sessionStorage.setItem(key, id);',
+      '}',
+    ].join('\n'),
+  };
+  assert.equal(checkStorage([registration, firstShop, float]), '');
+  // A password, another key or a changed key literal is refused.
+  assert.match(
+    checkStorage([
+      {
+        ...registration,
+        source: `${registration.source}\nsessionStorage.setItem('pw', password);`,
+      },
+    ]),
+    /Browser storage access in apps\/web\/src\/features\/setup\/registration-session\.ts is outside its classified key/u,
+  );
+  assert.match(
+    checkStorage([
+      {
+        ...firstShop,
+        source: firstShop.source.replace('luna.first-shop.request-id', 'shop-cache'),
+      },
+    ]),
+    /classified storage key in apps\/web\/src\/routes\/setup\/FirstRunPages\.tsx no longer has its reviewed definition/u,
+  );
+  assert.match(
+    checkStorage([
+      { ...float, source: float.source.replace('function floatAttemptId', 'function other') },
+    ]),
+    /OwnerOpeningFloat\.tsx declares (key|floatAttemptId) outside its reviewed bindings/u,
+  );
+  // A duplicate of an allowed call, or a widened stored shape, is refused.
+  assert.match(
+    checkStorage([
+      {
+        ...registration,
+        source: `${registration.source}\nwindow.sessionStorage.getItem(pendingStorageKey);`,
+      },
+    ]),
+    /registration-session\.ts has 4 browser storage references; 3 are reviewed/u,
+  );
+  assert.match(
+    checkStorage([
+      {
+        ...registration,
+        source: registration.source.replace(
+          'readonly fullName: string',
+          'readonly fullName: string; readonly password: string',
+        ),
+      },
+    ]),
+    /classified storage key in apps\/web\/src\/features\/setup\/registration-session\.ts no longer has its reviewed definition/u,
+  );
+  // Each new key must also stay documented in the 11.6-F matrix.
+  assert.match(
+    checkStorage([registration], classifiedMatrix.replace('luna.registration.pending', 'x')),
+    /A classified browser storage key is missing from the matrix/u,
+  );
 });

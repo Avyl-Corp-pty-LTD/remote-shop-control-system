@@ -46,6 +46,7 @@ import { classifyLocalStorageError } from '../data/local/storage-errors';
 import { revokeRuntimeOfflineCreation } from '../data/local/runtime-authority';
 import { clearAllSaleDrafts } from '../features/sales/sale-draft-store';
 import { clearAllExpenseDrafts } from '../features/expenses/expense-draft-store';
+import { clearRegistration } from '../features/setup/registration-session';
 import { accountBindingSchema } from '../data/local/account-binding';
 import { observeDeviceClock } from '../data/local/device-clock';
 
@@ -865,6 +866,8 @@ export function AccessProvider({ children }: { readonly children: ReactNode }) {
       queryClient.clear();
       clearAllSaleDrafts();
       clearAllExpenseDrafts();
+      // An unfinished registration (email and name in this tab) never outlives a sign-out.
+      clearRegistration();
       try {
         localStorage.removeItem('avyl-remote-shop-auth-v1');
       } catch {

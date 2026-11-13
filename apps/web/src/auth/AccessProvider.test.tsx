@@ -7,6 +7,10 @@ import type { Session } from '@supabase/supabase-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startupCapabilities } from '@avyl/sync';
 import { localDatabase } from '../data/local/database';
+import {
+  readPendingRegistration,
+  writePendingRegistration,
+} from '../features/setup/registration-session';
 import * as localDatabaseModule from '../data/local/database';
 import {
   beginDurableLogout,
@@ -388,6 +392,7 @@ describe('AccessProvider startup capabilities', () => {
     );
     await localDatabase.operationResults.put({ id: 'durable-result-row' } as never);
     await localDatabase.snapshots.put({ id: 'durable-snapshot-row' } as never);
+    writePendingRegistration({ email: 'owner@example.test', fullName: 'Synthetic Owner' });
 
     const rendered = renderProvider();
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('ONLINE_READY'));
@@ -415,6 +420,8 @@ describe('AccessProvider startup capabilities', () => {
     });
     expect(await localDatabase.operationResults.get('durable-result-row')).toBeDefined();
     expect(await localDatabase.snapshots.get('durable-snapshot-row')).toBeDefined();
+    // An unfinished registration's email and name are purged with the other drafts.
+    expect(readPendingRegistration()).toBeNull();
     expect(screen.getByTestId('projection-capability')).toHaveTextContent('false');
     expect(screen.getByTestId('enqueue-capability')).toHaveTextContent('false');
     await waitFor(() =>
