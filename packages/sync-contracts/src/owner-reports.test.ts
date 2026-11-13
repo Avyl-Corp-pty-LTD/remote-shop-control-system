@@ -151,6 +151,33 @@ describe('Owner sales report v1 contract', () => {
         items: [{ ...page.items[0], effectStatus: 'BUSINESS_EFFECT_FINALISED' }],
       }),
     ).toThrow();
+
+    // Customer credit-access decisions link to the Customers page (owner_customer_credit_control).
+    const decision = {
+      ...page.items[0],
+      eventId: 'credit_access:30000000-0000-4000-8000-000000000001:2',
+      eventClass: 'OWNER_DECISION',
+      sourceClass: 'customer',
+      eventType: 'customer.credit_limit_changed',
+      summaryCode: 'customer_credit_limit_changed',
+      effectStatus: 'CUSTOMER_CREDIT_POLICY_RECORDED',
+      source: {
+        table: 'customer_credit_access_decisions',
+        id: '30000000-0000-4000-8000-000000000001:2',
+      },
+      sourceId: '30000000-0000-4000-8000-000000000001:2',
+      canonicalRef: { kind: 'customer', id: '30000000-0000-4000-8000-000000000001' },
+      detailRoute: '/owner/customers',
+    };
+    expect(
+      ownerActivityFeedV2Schema.parse({ ...page, items: [decision] }).items[0]?.detailRoute,
+    ).toBe('/owner/customers');
+    expect(() =>
+      ownerActivityFeedV2Schema.parse({
+        ...page,
+        items: [{ ...decision, detailRoute: '/owner/somewhere-else' }],
+      }),
+    ).toThrow();
   });
 });
 

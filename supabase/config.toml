@@ -131,6 +131,12 @@ enabled = false
 [functions.finalize-evidence]
 verify_jwt = true
 
+[functions.owner-bootstrap]
+verify_jwt = false
+
+[functions.deliver-worker-invitation]
+verify_jwt = true
+
 
 # Image transformation API is available to Supabase Pro plan.
 # [storage.image_transformation]
@@ -248,10 +254,17 @@ otp_expiry = 3600
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
-# Uncomment to customize email template
-# [auth.email.template.invite]
-# subject = "You have been invited"
-# content_path = "./supabase/templates/invite.html"
+# LUNA account verification. Owner registration and Worker invitations both use
+# the Auth invitation email; the code lets an Owner verify in the same browser tab.
+# Hosted deployments must configure the same subjects and bodies in the Auth
+# dashboard (see docs/operations/first-run-onboarding.md).
+[auth.email.template.invite]
+subject = "Confirm your email for LUNA"
+content_path = "./supabase/templates/confirm-account.html"
+
+[auth.email.template.magic_link]
+subject = "Your LUNA sign-in link"
+content_path = "./supabase/templates/sign-in-link.html"
 
 # Uncomment to customize notification email template
 # [auth.email.notification.password_changed]

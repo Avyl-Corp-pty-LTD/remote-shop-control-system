@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <body
+    style="
+      margin: 0;
+      padding: 24px;
+      background: #f0efed;
+      font-family: Arial, Helvetica, sans-serif;
+      color: #121212;
+    "
+  >
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+      <tr>
+        <td align="center">
+          <table
+            role="presentation"
+            width="100%"
+            style="max-width: 520px; background: #ffffff; border-radius: 16px; padding: 32px"
+            cellspacing="0"
+            cellpadding="0"
+          >
+            <tr>
+              <td style="color: #7b3f98; font-weight: bold; letter-spacing: 3px; font-size: 18px">
+                LUNA
+              </td>
+            </tr>
+            <tr>
+              <td style="padding-top: 20px; font-size: 24px; font-weight: bold">
+                Confirm your email address
+              </td>
+            </tr>
+            <tr>
+              <td style="padding-top: 12px; font-size: 16px; line-height: 24px; color: #55555c">
+                {{ if .Data.display_name }}Hi {{ .Data.display_name }}, w{{ else }}W{{ end }}elcome
+                to LUNA. Confirm your email address to finish creating your account.
+              </td>
+            </tr>
+            <tr>
+              <td style="padding-top: 24px">
+                <a
+                  href="{{ .ConfirmationURL }}"
+                  style="
+                    display: inline-block;
+                    background: #7b3f98;
+                    color: #ffffff;
+                    text-decoration: none;
+                    font-weight: bold;
+                    padding: 14px 22px;
+                    border-radius: 10px;
+                  "
+                  >Confirm email address</a
+                >
+              </td>
+            </tr>
+            <tr>
+              <td style="padding-top: 24px; font-size: 15px; line-height: 22px; color: #55555c">
+                Or enter this code in LUNA:
+                <div
+                  style="
+                    margin-top: 8px;
+                    font-size: 28px;
+                    letter-spacing: 6px;
+                    font-weight: bold;
+                    color: #121212;
+                  "
+                >
+                  {{ .Token }}
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding-top: 24px; font-size: 13px; line-height: 20px; color: #77777c">
+                This link and code expire soon and can be used once. If you didn't ask to create a
+                LUNA account, you can ignore this email.
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

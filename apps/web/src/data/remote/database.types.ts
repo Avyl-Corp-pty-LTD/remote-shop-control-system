@@ -5571,6 +5571,46 @@ export type Database = {
       }
     }
     Functions: {
+      luna_create_first_owner_shop_v1: {
+        Args: { p_shop_name: string; p_request_id: string }
+        Returns: Json
+      }
+      luna_owner_create_worker_invitation_v1: {
+        Args: { p_shop_id: string; p_email: string }
+        Returns: Json
+      }
+      luna_owner_worker_directory_v1: {
+        Args: { p_shop_id: string }
+        Returns: Json
+      }
+      luna_owner_cancel_worker_invitation_v1: {
+        Args: { p_invitation_id: string }
+        Returns: Json
+      }
+      luna_worker_pending_invitations_v1: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      luna_worker_redeem_invitation_v1: {
+        Args: { p_invitation_id: string }
+        Returns: Json
+      }
+      luna_owner_rename_shop_v1: {
+        Args: { p_shop_id: string; p_name: string; p_expected_name: string }
+        Returns: Json
+      }
+      luna_owner_revoke_worker_v1: {
+        Args: { p_shop_id: string; p_membership_id: string }
+        Returns: Json
+      }
+      luna_owner_setup_readiness_v1: {
+        Args: { p_shop_id: string }
+        Returns: Json
+      }
+      luna_first_owner_setup_state_v1: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       activate_shop_session: {
         Args: { p_session_id: string }
         Returns: {

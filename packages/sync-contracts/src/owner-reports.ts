@@ -940,6 +940,8 @@ const activityEventV2Schema = z
         '/owner/cash',
         '/owner/stock',
         '/owner/credit',
+        // Customer credit-access decisions (owner_customer_credit_control) link to Customers.
+        '/owner/customers',
         '/owner/catalogue',
         '/owner/attention',
       ]),
