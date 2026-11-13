@@ -7,7 +7,7 @@ import { ownerDashboardReads } from '../../data/remote/owner-dashboard';
 import type { OwnerProcurementReportV1 } from '@avyl/sync-contracts';
 import { OwnerEmergencyPurchasePanel } from './OwnerEmergencyPurchasePanel';
 import { parseQuantityThousandths } from '../../features/inventory/inventory-domain';
-import { formatOwnerQuantity } from './owner-formatters';
+import { formatOwnerQuantity, formatOwnerTime } from './owner-formatters';
 import { Money } from './OwnerMoney';
 import {
   createRecordContext,
@@ -723,13 +723,15 @@ export function OwnerProcurementPanel(props: Props) {
             (unknownCostItems?.length ?? 0) === 0 ? (
               <p>No procurement attention items are recorded.</p>
             ) : null}
-            <Link to="/owner/stock?view=procurement&procurement=deliveries">
-              Review delivery reports
-            </Link>
-            {' · '}
-            <Link to="/owner/stock?view=procurement&procurement=emergency">
-              View emergency purchases
-            </Link>
+            <p className="procurement-overview-links">
+              <Link to="/owner/stock?view=procurement&procurement=deliveries">
+                Review delivery reports
+              </Link>
+              {' · '}
+              <Link to="/owner/stock?view=procurement&procurement=emergency">
+                View emergency purchases
+              </Link>
+            </p>
           </section>
         </div>
       ) : null}
@@ -1038,7 +1040,11 @@ export function OwnerProcurementPanel(props: Props) {
                       <ol>
                         {purchase.receipts.map((receipt) => (
                           <li key={receipt.id}>
-                            Received {receipt.recorded_at}: {receipt.lines.join(', ')}
+                            Received{' '}
+                            <time dateTime={receipt.recorded_at}>
+                              {formatOwnerTime(receipt.recorded_at)}
+                            </time>
+                            : {receipt.lines.join(', ')}
                           </li>
                         ))}
                       </ol>

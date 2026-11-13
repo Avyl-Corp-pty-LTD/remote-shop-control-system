@@ -1,0 +1,349 @@
+/* Auth and first-run pages fill the viewport rather than sitting inside the 60rem app shell. */
+.app-shell:has(> .luna-onboarding-page) {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+.luna-onboarding-page {
+  --luna-onboard-ink: #121212;
+  --luna-onboard-muted: #55555c;
+  --luna-onboard-purple: #7b3f98;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: clamp(1.5rem, 5vh, 3rem);
+  padding: clamp(1rem, 4vw, 3rem) 1rem 2rem;
+  color: var(--luna-onboard-ink);
+  background: #f0efed url('/brand/luna/luna-background.webp') center / cover fixed no-repeat;
+}
+.luna-onboarding-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--luna-onboard-purple);
+  font-family: Futura, 'Century Gothic', 'Avenir Next', sans-serif;
+  font-size: 1.35rem;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+}
+.luna-onboarding-brand img {
+  width: 2.2rem;
+  height: 2.2rem;
+  object-fit: contain;
+}
+.luna-onboarding-card {
+  width: min(100%, 33rem);
+  padding: clamp(1.25rem, 4vw, 2.25rem);
+  border: 1px solid rgb(18 18 18 / 14%);
+  border-radius: 1.15rem;
+  background: rgb(255 255 255 / 95%);
+  box-shadow: 0 1rem 3rem rgb(18 18 18 / 12%);
+}
+.luna-onboarding-wide {
+  width: min(100%, 42rem);
+}
+.luna-onboarding-icon {
+  display: grid;
+  width: 3rem;
+  height: 3rem;
+  place-items: center;
+  margin-bottom: 1rem;
+  border-radius: 0.8rem;
+  color: var(--luna-onboard-purple);
+  background: #f4edf7;
+}
+.luna-onboarding-kicker {
+  margin: 0 0 0.45rem;
+  color: var(--luna-onboard-purple);
+  font-size: 0.76rem;
+  font-weight: 750;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.luna-onboarding-card h1 {
+  margin: 0;
+  font-family: Futura, 'Century Gothic', 'Avenir Next', sans-serif;
+  font-size: clamp(1.65rem, 4vw, 2.3rem);
+  line-height: 1.16;
+}
+.luna-onboarding-card > p:not(.luna-onboarding-kicker),
+.luna-onboarding-form > p {
+  color: var(--luna-onboard-muted);
+  line-height: 1.55;
+}
+.luna-onboarding-form {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.3rem;
+}
+.luna-onboarding-form label {
+  display: grid;
+  gap: 0.4rem;
+  font-weight: 650;
+}
+.luna-onboarding-intro {
+  margin: 0.6rem 0 0;
+  color: var(--luna-onboard-muted);
+  font-size: 1.02rem;
+  line-height: 1.55;
+}
+.luna-onboarding-email {
+  color: var(--luna-onboard-ink);
+  overflow-wrap: anywhere;
+}
+.luna-field {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.luna-field > label {
+  font-weight: 650;
+}
+.luna-field-hint,
+.luna-field-error {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+.luna-field-hint {
+  color: var(--luna-onboard-muted);
+}
+.luna-field-error {
+  color: #9b2525;
+  font-weight: 650;
+}
+.luna-onboarding-form input[aria-invalid='true'] {
+  border-color: #b3261e;
+  box-shadow: 0 0 0 1px #b3261e;
+}
+.luna-password-input {
+  position: relative;
+}
+.luna-password-input input {
+  padding-right: 3.25rem !important;
+}
+.luna-password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 0.25rem;
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border: 0;
+  border-radius: 0.45rem;
+  color: var(--luna-onboard-muted);
+  background: transparent;
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+.luna-password-toggle:hover {
+  color: var(--luna-onboard-purple);
+  background: #f4edf7;
+}
+.luna-code-input {
+  font-size: 1.35rem !important;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.35em;
+}
+.luna-onboarding-status {
+  margin: 1rem 0 0;
+  color: var(--luna-onboard-muted);
+}
+.luna-onboarding-notice {
+  margin: 0;
+  color: #1f6b3a !important;
+  font-weight: 650;
+}
+.luna-onboarding-switch {
+  margin: 1.25rem 0 0;
+  color: var(--luna-onboard-muted);
+  text-align: center;
+}
+.luna-onboarding-switch a,
+.luna-onboarding-error a,
+.luna-onboarding-link {
+  color: var(--luna-onboard-purple);
+  font-weight: 700;
+}
+/* Inline links stay readable but get a full-size touch target. */
+.luna-onboarding-switch a {
+  display: inline-block;
+  padding: 0.75rem 0.25rem;
+  margin: -0.75rem 0;
+}
+.luna-onboarding-link {
+  min-height: 2.75rem;
+  padding: 0.25rem 0.35rem;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.luna-onboarding-link:disabled {
+  color: var(--luna-onboard-muted);
+  cursor: not-allowed;
+  text-decoration: none;
+}
+.luna-onboarding-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+.luna-onboarding-inline-link {
+  margin-top: -0.5rem;
+  text-align: right;
+}
+.luna-onboarding-inline-link .luna-onboarding-link {
+  font-size: 0.92rem;
+}
+.luna-onboarding-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.4rem;
+}
+.luna-onboarding-form input:not([type='checkbox']) {
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid #aaa8ad;
+  border-radius: 0.55rem;
+  color: var(--luna-onboard-ink);
+  background: #fff;
+  font: inherit;
+}
+.luna-onboarding-form input:focus-visible,
+.luna-onboarding-page button:focus-visible,
+.luna-onboarding-page input:focus-visible,
+.luna-onboarding-page a:focus-visible {
+  outline: 3px solid #3451c7;
+  outline-offset: 2px;
+}
+.luna-onboarding-primary,
+.luna-onboarding-secondary {
+  display: inline-flex;
+  min-height: 2.9rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0.65rem 1rem;
+  border: 0;
+  border-radius: 0.6rem;
+  color: #fff;
+  background: var(--luna-onboard-purple);
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.luna-onboarding-primary:hover:not(:disabled) {
+  background: #6a3484;
+}
+.luna-onboarding-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.luna-onboarding-form .luna-onboarding-primary {
+  width: 100%;
+  margin-top: 0.25rem;
+}
+.luna-onboarding-secondary {
+  color: var(--luna-onboard-purple);
+  background: #f4edf7;
+}
+.luna-onboarding-error {
+  margin: 0;
+  color: #9b2525 !important;
+  font-weight: 650;
+}
+.luna-onboarding-footnote {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  margin: 1rem 0 0 !important;
+  font-size: 0.86rem;
+}
+.luna-onboarding-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem 1.5rem;
+  padding: 0.85rem 1rem;
+  border-radius: 0.65rem;
+  background: #f6f4f6;
+}
+.luna-onboarding-facts span {
+  color: var(--luna-onboard-muted);
+}
+.luna-onboarding-facts strong {
+  margin-left: 0.3rem;
+  color: var(--luna-onboard-ink);
+}
+.luna-onboarding-confirm {
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+.luna-onboarding-confirm input {
+  width: 1.2rem;
+  height: 1.2rem;
+  margin: 0.15rem 0 0;
+  accent-color: var(--luna-onboard-purple);
+}
+.luna-onboarding-footer {
+  color: #333;
+  font-size: 0.85rem;
+}
+.luna-onboarding-retry {
+  border: 0;
+  color: var(--luna-onboard-purple);
+  background: transparent;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.luna-invitation-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 0;
+  border-bottom: 1px solid #ddd;
+}
+.luna-invitation-row > div {
+  display: grid;
+  gap: 0.25rem;
+}
+.luna-invitation-row span {
+  color: var(--luna-onboard-muted);
+  font-size: 0.9rem;
+}
+@media (max-width: 540px) {
+  .luna-onboarding-page {
+    gap: 1rem;
+    padding: 1rem 0.75rem 2rem;
+    background-attachment: scroll;
+  }
+  .luna-onboarding-card {
+    padding: 1.25rem 1rem;
+    border-radius: 1rem;
+  }
+  .luna-onboarding-actions > * {
+    flex: 1 1 100%;
+  }
+  .luna-onboarding-form input:not([type='checkbox']) {
+    font-size: 16px;
+  }
+  .luna-invitation-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}

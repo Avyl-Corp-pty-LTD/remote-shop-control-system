@@ -8,6 +8,29 @@ import { UpdatePrompt } from './UpdatePrompt';
 import { signOutAfterInspection } from './sign-out';
 
 const SignInPage = lazy(() => import('../routes/auth/SignInPage'));
+const FirstRunEntry = lazy(() =>
+  import('../routes/setup/FirstRunPages').then((module) => ({ default: module.FirstRunEntry })),
+);
+const FirstShopSetupPage = lazy(() =>
+  import('../routes/setup/FirstRunPages').then((module) => ({
+    default: module.FirstShopSetupPage,
+  })),
+);
+const AuthCallbackPage = lazy(() =>
+  import('../routes/setup/FirstRunPages').then((module) => ({ default: module.AuthCallbackPage })),
+);
+const WorkerInvitationPage = lazy(() =>
+  import('../routes/setup/FirstRunPages').then((module) => ({
+    default: module.WorkerInvitationPage,
+  })),
+);
+const OwnerWorkersPage = lazy(() => import('../routes/owner/OwnerWorkersPage'));
+const OwnerSettingsPage = lazy(() => import('../routes/owner/OwnerSettingsPage'));
+const ShopNameSettings = lazy(() =>
+  import('../routes/owner/OwnerSettingsPage').then((module) => ({
+    default: module.ShopNameSettings,
+  })),
+);
 const WorkerHomePage = lazy(() => import('../routes/worker/WorkerHomePage'));
 const WorkerSalePage = lazy(() => import('../routes/worker/WorkerSalePage'));
 const WorkerCustomerRegistrationPage = lazy(
@@ -47,14 +70,26 @@ const OwnerCashPage = lazy(() =>
 const OwnerStockDashboardPage = lazy(() =>
   import('../routes/owner/OwnerPages').then((module) => ({ default: module.OwnerStockRoutePage })),
 );
-const OwnerCreditPage = lazy(() =>
-  import('../routes/owner/OwnerPages').then((module) => ({ default: module.OwnerCreditPage })),
+const OwnerCreditCustomersPage = lazy(() => import('../routes/owner/OwnerCreditCustomersPage'));
+const CreditOverviewSection = lazy(() =>
+  import('../routes/owner/OwnerCreditCustomersPage').then((module) => ({
+    default: module.CreditOverviewSection,
+  })),
 );
-const OwnerCustomersPage = lazy(() =>
-  import('../routes/owner/OwnerPages').then((module) => ({ default: module.OwnerCustomersPage })),
+const CreditPortfolioSection = lazy(() =>
+  import('../routes/owner/OwnerCreditCustomersPage').then((module) => ({
+    default: module.CreditPortfolioSection,
+  })),
+);
+const OwnerCustomersSection = lazy(() =>
+  import('../routes/owner/OwnerPages').then((module) => ({
+    default: module.OwnerCustomersSection,
+  })),
 );
 const OwnerActivityPage = lazy(() =>
-  import('../routes/owner/OwnerPages').then((module) => ({ default: module.OwnerActivityV2Page })),
+  import('../routes/owner/OwnerActivityWorkspace').then((module) => ({
+    default: module.OwnerActivityV2Page,
+  })),
 );
 const OwnerCataloguePage = lazy(() =>
   import('../routes/owner/OwnerPages').then((module) => ({ default: module.OwnerCataloguePage })),
@@ -211,8 +246,9 @@ function HomeRedirect() {
     return <Navigate to="/worker" replace />;
   }
   if (access.kind === 'unauthenticated' || access.kind === 'configuration_error') {
-    return <Navigate to="/sign-in" replace />;
+    return <FirstRunEntry />;
   }
+  if (access.kind === 'no_active_membership') return <FirstRunEntry />;
   return <AccessMessage />;
 }
 
@@ -296,12 +332,19 @@ function AppRoutes() {
   // The LUNA Owner shell carries its own brand, account menu and sign-out.
   const ownerShellExperience =
     location.pathname.startsWith('/owner') && capabilities.canAccessOwnerOnlineRoutes;
+  const focusedSetup = [
+    '/',
+    '/sign-in',
+    '/auth/callback',
+    '/first-run/shop',
+    '/worker/invitations',
+  ].includes(location.pathname);
   return (
     <>
       <main className={workerExperience ? 'app-shell app-shell-worker' : 'app-shell'}>
         {!workerExperience && (
           <>
-            {!ownerShellExperience && (
+            {!ownerShellExperience && !focusedSetup && (
               <header className="site-header">
                 <Link to="/" className="brand">
                   AVYL Digital Labs
@@ -327,6 +370,9 @@ function AppRoutes() {
             )}
             <Route path="/" element={<HomeRedirect />} />
             <Route path="/sign-in" element={<SignInPage />} />
+            <Route path="/auth/callback" element={<AuthCallbackPage />} />
+            <Route path="/first-run/shop" element={<FirstShopSetupPage />} />
+            <Route path="/worker/invitations" element={<WorkerInvitationPage />} />
             <Route path="/owner" element={<OwnerRoute />}>
               <Route
                 path="financial-performance"
@@ -343,10 +389,30 @@ function AppRoutes() {
                 <Route path="financial-position" element={<OwnerFinancialPositionPage />} />
                 <Route path="cash" element={<OwnerCashPage />} />
                 <Route path="stock" element={<OwnerStockDashboardPage />} />
-                <Route path="credit" element={<OwnerCreditPage />} />
-                <Route path="customers" element={<OwnerCustomersPage />} />
+                <Route path="credit-customers" element={<OwnerCreditCustomersPage />}>
+                  <Route index element={<Navigate to="overview" replace />} />
+                  <Route path="overview" element={<CreditOverviewSection />} />
+                  <Route path="customers" element={<OwnerCustomersSection />} />
+                  <Route path="credit" element={<CreditPortfolioSection />} />
+                </Route>
+                {/* Customers and Credit became Credit Customers; old links keep their section. */}
+                <Route
+                  path="customers"
+                  element={<Navigate to="/owner/credit-customers/customers" replace />}
+                />
+                <Route
+                  path="credit"
+                  element={<Navigate to="/owner/credit-customers/credit" replace />}
+                />
                 <Route path="activity" element={<OwnerActivityPage />} />
                 <Route path="catalogue" element={<OwnerCataloguePage />} />
+                <Route path="settings" element={<OwnerSettingsPage />}>
+                  <Route index element={<Navigate to="shop" replace />} />
+                  <Route path="shop" element={<ShopNameSettings />} />
+                  <Route path="workers" element={<OwnerWorkersPage />} />
+                </Route>
+                {/* Worker management moved to Account → Settings; keep old bookmarks working. */}
+                <Route path="workers" element={<Navigate to="/owner/settings/workers" replace />} />
               </Route>
             </Route>
             <Route path="/worker/sale" element={<WorkerSaleRoute />} />

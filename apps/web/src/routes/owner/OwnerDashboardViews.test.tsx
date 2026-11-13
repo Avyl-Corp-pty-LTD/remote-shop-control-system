@@ -94,12 +94,8 @@ vi.mock('./OwnerOperationsPage', () => ({
   ),
 }));
 
-import OwnerHome, {
-  OwnerCashPage,
-  OwnerCreditPage,
-  OwnerReportsPage,
-  OwnerStockRoutePage,
-} from './OwnerPages';
+import OwnerHome, { OwnerCashPage, OwnerReportsPage, OwnerStockRoutePage } from './OwnerPages';
+import { CreditPortfolioSection } from './OwnerCreditCustomersPage';
 
 function renderAt(path: string, queryClient = new QueryClient()) {
   return render(
@@ -110,7 +106,7 @@ function renderAt(path: string, queryClient = new QueryClient()) {
             <Route path="/owner" element={<OwnerHome />} />
             <Route path="/owner/reports" element={<OwnerReportsPage />} />
             <Route path="/owner/cash" element={<OwnerCashPage />} />
-            <Route path="/owner/credit" element={<OwnerCreditPage />} />
+            <Route path="/owner/credit-customers/credit" element={<CreditPortfolioSection />} />
           </Routes>
         </Suspense>
       </MemoryRouter>
@@ -187,7 +183,7 @@ describe('LUNA dashboard views', () => {
         eligibilityReason: 'limit_reached',
       })),
     };
-    renderAt('/owner/credit');
+    renderAt('/owner/credit-customers/credit');
     expect(screen.getByText(/Customer 51 Test/u)).toBeInTheDocument();
     expect(screen.queryByText(/limited to the 50/u)).not.toBeInTheDocument();
   });

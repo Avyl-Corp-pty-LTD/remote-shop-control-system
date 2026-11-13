@@ -124,7 +124,14 @@ export function InventoryRecoveryPanel() {
     <section aria-labelledby="recovery-title" className="inventory-recovery">
       <h2 id="recovery-title">Unfinished inventory entries on this device</h2>
       {message ? <p role="status">{message}</p> : null}
-      {entries === null ? <p>Checking…</p> : entries.length === 0 ? <p>None.</p> : null}
+      <p className="inventory-caption">
+        Stock work started on this device that has not been confirmed by LUNA.
+      </p>
+      {entries === null ? (
+        <p role="status">Checking…</p>
+      ) : entries.length === 0 ? (
+        <p>None.</p>
+      ) : null}
       <ul className="inventory-list">
         {(entries ?? []).map((entry) => (
           <li key={entry.attemptId} className="inventory-item inventory-item-attention">

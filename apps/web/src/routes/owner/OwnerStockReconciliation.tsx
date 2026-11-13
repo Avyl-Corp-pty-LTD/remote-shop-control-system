@@ -241,7 +241,13 @@ export function OwnerStockReconciliation() {
           <p role="status">Loading count results…</p>
         )
       ) : counts.length === 0 ? (
-        <p>No submitted counts.</p>
+        <div className="luna-ws-inline-state" data-kind="empty">
+          <p>No submitted counts.</p>
+          <p className="inventory-caption">
+            Counts that Workers submit while closing the shop appear here for a decision. No count
+            does not mean stock is reconciled.
+          </p>
+        </div>
       ) : null}
       {(counts ?? []).map((count) => (
         <article
@@ -257,19 +263,43 @@ export function OwnerStockReconciliation() {
             {count.lines.map((line) => {
               const ratio = percentage(line);
               return (
-                <li className="inventory-item" key={line.productId}>
-                  <strong>{line.productName}</strong>
-                  <div>
-                    Expected {formatThousandths(line.expectedThousandths, line.unitMaxDecimals)} ·
-                    Counted {formatThousandths(line.countedThousandths, line.unitMaxDecimals)} ·
-                    Difference {formatThousandths(line.differenceThousandths, line.unitMaxDecimals)}{' '}
-                    {line.unitCode}
+                <li className="inventory-item luna-stock-count-line" key={line.productId}>
+                  <div className="luna-stock-count-head">
+                    <strong>{line.productName}</strong>
+                    <p
+                      className="luna-ws-status"
+                      data-tone={line.state === 'pending' ? 'warn' : 'neutral'}
+                    >
+                      {statusLabel(line.state)}
+                    </p>
                   </div>
-                  <div>
+                  <dl className="luna-stock-count-facts">
+                    <div className="luna-fp-row">
+                      <dt>Expected (system record)</dt>
+                      <dd>
+                        {formatThousandths(line.expectedThousandths, line.unitMaxDecimals)}{' '}
+                        {line.unitCode}
+                      </dd>
+                    </div>
+                    <div className="luna-fp-row">
+                      <dt>Counted (physical)</dt>
+                      <dd>
+                        {formatThousandths(line.countedThousandths, line.unitMaxDecimals)}{' '}
+                        {line.unitCode}
+                      </dd>
+                    </div>
+                    <div className="luna-fp-row">
+                      <dt>Difference</dt>
+                      <dd>
+                        {formatThousandths(line.differenceThousandths, line.unitMaxDecimals)}{' '}
+                        {line.unitCode}
+                      </dd>
+                    </div>
+                  </dl>
+                  <p className="luna-stock-count-variance">
                     {varianceLabel(line)}
                     {ratio === null ? '' : ` · ${ratio}`}
-                  </div>
-                  <p>{statusLabel(line.state)}</p>
+                  </p>
                   {line.unresolvedOperations.map((operation) => (
                     <div className="inventory-caption" key={operation.operationId}>
                       <p>Related unsynced or rejected Sale operation</p>

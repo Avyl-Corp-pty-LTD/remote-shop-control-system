@@ -29,6 +29,9 @@ import {
   STOCK_STATE_LABEL,
   stockStateFor,
 } from '../../features/inventory/inventory-domain';
+import '../../styles/luna-financial-performance.css';
+import '../../styles/luna-owner-workspaces.css';
+import '../../styles/luna-owner-stock.css';
 
 type CostAttention = Awaited<ReturnType<typeof loadEmergencyCostAttention>>;
 type ReaderLoadState = 'loading' | 'loaded' | 'failed';
@@ -420,8 +423,15 @@ export default function OwnerStockPage({
       ) : null}
 
       {section === 'overview' && stockLoadState === 'loaded' && rows && (
-        <section aria-labelledby="owner-stock-attention">
+        <section
+          className="owner-card luna-panel luna-fp-panel luna-stock-attention"
+          aria-labelledby="owner-stock-attention"
+        >
           <h2 id="owner-stock-attention">Products needing attention</h2>
+          <p className="luna-fp-panel-description">
+            Up to six active products that are out of stock, low, below zero or waiting for opening
+            stock. Quantities are expected stock, not a count.
+          </p>
           {rows.length === 0 ? <p>No physical products are in the catalogue.</p> : null}
           {rows.length > 0 &&
           rows.filter((row) => row.isActive && stockStateFor(row) !== 'in_stock').length === 0 ? (
@@ -440,18 +450,30 @@ export default function OwnerStockPage({
                       ? 'Expected stock is below zero'
                       : STOCK_STATE_LABEL[state];
                 return (
-                  <li className="inventory-item" key={row.productId}>
-                    <strong>{row.name}</strong> · {label} ·{' '}
-                    {row.isInitialized
-                      ? `${formatThousandths(row.expectedQuantityThousandths, row.unitMaxDecimals)} ${row.unitCode}`
-                      : 'Opening quantity needed'}
+                  <li className="inventory-item luna-stock-attention-row" key={row.productId}>
+                    <strong>{row.name}</strong>
+                    <span
+                      className="luna-ws-status"
+                      data-tone={
+                        state === 'low_stock' || state === 'not_initialized' ? 'warn' : 'bad'
+                      }
+                    >
+                      {label}
+                    </span>
+                    <span className="luna-fp-value">
+                      {row.isInitialized
+                        ? `${formatThousandths(row.expectedQuantityThousandths, row.unitMaxDecimals)} ${row.unitCode}`
+                        : 'Opening quantity needed'}
+                    </span>
                   </li>
                 );
               })}
           </ul>
-          <p>
-            <Link to="/owner/stock?view=products">View all products and thresholds</Link>
-          </p>
+          <div className="luna-fp-actions">
+            <Link className="luna-ws-button" to="/owner/stock?view=products">
+              View all products and thresholds
+            </Link>
+          </div>
           {latestReceiptAt && (
             <p>
               Latest recorded receipt:{' '}
@@ -719,7 +741,7 @@ export default function OwnerStockPage({
                         <div className="inventory-product-title">
                           <h3>{row.name}</h3>
                           <span
-                            className={`inventory-status-badge ${row.isActive ? '' : 'inventory-status-muted'}`}
+                            className={`inventory-status-badge ${row.isActive ? 'inventory-status-ok' : 'inventory-status-muted'}`}
                           >
                             {row.isActive ? 'Active' : 'Inactive'}
                           </span>

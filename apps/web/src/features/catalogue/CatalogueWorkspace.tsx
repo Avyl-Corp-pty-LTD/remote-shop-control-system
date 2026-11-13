@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { formatCents, parseRandsToCents, validateProductName } from '@avyl/domain';
 import { useAccess } from '../../auth/useAccess';
 import { getSupabaseClient } from '../../data/remote/client';
@@ -7,8 +7,30 @@ import { useQueryClient } from '@tanstack/react-query';
 import { invalidateOwnerModules } from '../../data/remote/owner-dashboard';
 import { useOwnerOnlineGuard } from '../owner/assert-owner-online';
 import { Link } from 'react-router-dom';
+import { BookOpen } from 'lucide-react';
 
 type Props = { owner: boolean; showTitle?: boolean };
+const timeFormat = new Intl.DateTimeFormat('en-ZA', {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+  timeZone: 'Africa/Johannesburg',
+});
+function formatTime(iso: string | null | undefined) {
+  if (!iso) return null;
+  const date = new Date(iso);
+  return Number.isFinite(date.valueOf()) ? timeFormat.format(date) : null;
+}
+/** Plain wording for the catalogue writers' known refusal codes; anything else is shown as sent. */
+const refusalCopy: Record<string, string> = {
+  product_conflict: 'A product with this name already exists in your catalogue.',
+  catalogue_scope_frozen: 'Physical products can’t be added while the shop is closing.',
+  invalid_price: 'Enter a selling price above zero.',
+};
+function catalogueRefusal(message: string) {
+  if (message.includes('owner_offline')) return 'Connect to make this change.';
+  const code = Object.keys(refusalCopy).find((key) => message.includes(key));
+  return code ? refusalCopy[code]! : message;
+}
 const emptyProduct = {
   name: '',
   kind: 'physical' as 'physical' | 'digital_service',
@@ -35,6 +57,13 @@ export function CatalogueWorkspace({ owner, showTitle = true }: Props) {
   const [form, setForm] = useState(emptyProduct);
   const [rename, setRename] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
+  // Where a failure is shown: beside the form for a new product, otherwise at the top of the page.
+  const [createError, setCreateError] = useState<string | null>(null);
+  // Facts about the catalogue read itself, kept apart from changes the Owner makes.
+  // A confirmed read belongs to one shop; it never vouches for another shop's catalogue.
+  const [lastRead, setLastRead] = useState<{ shopId: string; at: string } | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const createPanel = useRef<HTMLDetailsElement>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [newPhysicalProductName, setNewPhysicalProductName] = useState<string | null>(null);
@@ -58,6 +87,8 @@ export function CatalogueWorkspace({ owner, showTitle = true }: Props) {
         setRows(cachedRows);
       } catch {
         setRows([]);
+        // An unreadable device copy is a failure, never an empty catalogue.
+        setLoadError('The catalogue saved on this device couldn’t be read.');
       }
       if (!owner || !online || clientState.kind !== 'ready') {
         setLoading(false);
@@ -100,10 +131,11 @@ export function CatalogueWorkspace({ owner, showTitle = true }: Props) {
           };
         });
         setRows(mapped);
-        setError(null);
+        setLastRead({ shopId, at: fetchedAt });
+        setLoadError(null);
       } catch (cause) {
         setRows(cachedRows);
-        setError(cause instanceof Error ? cause.message : 'Catalogue refresh failed.');
+        setLoadError(cause instanceof Error ? cause.message : 'Catalogue refresh failed.');
         if (strict) throw cause;
       } finally {
         setLoading(false);
@@ -130,15 +162,45 @@ export function CatalogueWorkspace({ owner, showTitle = true }: Props) {
         ),
     [rows, owner, search, kindFilter, statusFilter],
   );
-  const lastFetched = rows.length ? new Date(rows[0]!.fetchedAt).toLocaleString() : null;
+  // The device copy's age comes from the rows themselves; a successful read is recorded separately.
+  const savedAt = formatTime(rows[0]?.fetchedAt);
+  const loadedAt = lastRead && lastRead.shopId === shopId ? lastRead.at : null;
+  const loadedAtText = formatTime(loadedAt);
+  const filtersActive = search.trim() !== '' || kindFilter !== 'all' || statusFilter !== 'all';
+  function clearFilters() {
+    setSearch('');
+    setKindFilter('all');
+    setStatusFilter('all');
+  }
+  function openCreatePanel() {
+    const panel = createPanel.current;
+    if (!panel) return;
+    panel.open = true;
+    panel.querySelector<HTMLInputElement>('input')?.focus();
+  }
+  const freshness = !online
+    ? `Offline · showing last known catalogue${savedAt ? ` from ${savedAt}` : ''}.`
+    : loading
+      ? 'Connected · loading the catalogue…'
+      : loadError
+        ? savedAt
+          ? `Couldn’t refresh · showing the copy saved on this device from ${savedAt}.`
+          : 'Couldn’t load the catalogue.'
+        : loadedAtText
+          ? `Up to date · loaded ${loadedAtText}.`
+          : savedAt
+            ? `Connected · last fetched ${savedAt}.`
+            : 'Connected · catalogue not loaded yet.';
 
   async function mutate(
     action: () => Promise<void>,
     modules: readonly string[],
     historyProductId?: string,
+    errorPlace: 'page' | 'create' = 'page',
   ) {
     setBusy(true);
     setError(null);
+    setCreateError(null);
     setNotice(null);
     try {
       assertOnline();
@@ -168,33 +230,40 @@ export function CatalogueWorkspace({ owner, showTitle = true }: Props) {
               typeof cause.message === 'string'
             ? cause.message
             : 'Catalogue change failed.';
-      setError(message.includes('owner_offline') ? 'Connect to make this change.' : message);
+      const shown = catalogueRefusal(message);
+      if (errorPlace === 'create') setCreateError(shown);
+      else setError(shown);
     } finally {
       setBusy(false);
     }
   }
   async function createProduct(event: React.FormEvent) {
     event.preventDefault();
-    await mutate(async () => {
-      if (clientState.kind !== 'ready' || !shopId)
-        throw new Error('Catalogue service is unavailable.');
-      const name = validateProductName(form.name);
-      const cents = form.pricing_mode === 'fixed' ? parseRandsToCents(form.price) : null;
-      const productId = crypto.randomUUID();
-      const { error: rpcError } = await clientState.client.rpc('create_product', {
-        p_product_id: productId,
-        p_shop_id: shopId,
-        p_name: name,
-        p_kind: form.kind,
-        p_unit_code: form.kind === 'digital_service' ? 'each' : form.unit_code,
-        p_pricing_mode: form.kind === 'physical' ? 'fixed' : form.pricing_mode,
-        p_price_id: cents === null ? null : crypto.randomUUID(),
-        p_price_cents: cents === null ? null : cents.toString(),
-      } as never);
-      if (rpcError) throw rpcError;
-      setNewPhysicalProductName(form.kind === 'physical' ? name : null);
-      setForm(emptyProduct);
-    }, ['stock', 'home']);
+    await mutate(
+      async () => {
+        if (clientState.kind !== 'ready' || !shopId)
+          throw new Error('Catalogue service is unavailable.');
+        const name = validateProductName(form.name);
+        const cents = form.pricing_mode === 'fixed' ? parseRandsToCents(form.price) : null;
+        const productId = crypto.randomUUID();
+        const { error: rpcError } = await clientState.client.rpc('create_product', {
+          p_product_id: productId,
+          p_shop_id: shopId,
+          p_name: name,
+          p_kind: form.kind,
+          p_unit_code: form.kind === 'digital_service' ? 'each' : form.unit_code,
+          p_pricing_mode: form.kind === 'physical' ? 'fixed' : form.pricing_mode,
+          p_price_id: cents === null ? null : crypto.randomUUID(),
+          p_price_cents: cents === null ? null : cents.toString(),
+        } as never);
+        if (rpcError) throw rpcError;
+        setNewPhysicalProductName(form.kind === 'physical' ? name : null);
+        setForm(emptyProduct);
+      },
+      ['stock', 'home'],
+      undefined,
+      'create',
+    );
   }
   async function runRpc(
     name: 'rename_product' | 'set_product_active' | 'set_product_price',
@@ -242,7 +311,7 @@ export function CatalogueWorkspace({ owner, showTitle = true }: Props) {
 
   return (
     <section className="catalogue">
-      <header>
+      <header className="catalogue-header">
         {owner && (
           <Link className="catalogue-back-link" to="/owner/stock?view=products">
             ← Back to Stock
@@ -250,10 +319,17 @@ export function CatalogueWorkspace({ owner, showTitle = true }: Props) {
         )}
         <p className="eyebrow">{owner ? 'OWNER CATALOGUE' : 'SHOP CATALOGUE'}</p>
         {showTitle && <h1>{owner ? 'Products and prices' : 'Catalogue'}</h1>}
-        <p role="status">
-          {online
-            ? `Connected · last fetched ${lastFetched ?? 'not yet'}.`
-            : `Offline · showing last known catalogue${lastFetched ? ` from ${lastFetched}` : ''}.`}
+        {owner && (
+          <p className="catalogue-intro">
+            The products and services your shop sells, with their units and selling prices.
+          </p>
+        )}
+        <p
+          role="status"
+          className="catalogue-freshness"
+          data-state={!online ? 'offline' : loadError ? 'failed' : loading ? 'loading' : 'ok'}
+        >
+          {freshness}
         </p>
       </header>
       {error && <p role="alert">{error}</p>}
@@ -318,10 +394,16 @@ export function CatalogueWorkspace({ owner, showTitle = true }: Props) {
         )}
       </div>
       {owner && canWrite && (
-        <details className="catalogue-create">
+        <details className="catalogue-create" ref={createPanel}>
           <summary>Add product or service</summary>
           <form className="catalogue-form" onSubmit={(event) => void createProduct(event)}>
-            <h2>Add a product</h2>
+            <div className="catalogue-form-head">
+              <h2>Add a product or service</h2>
+              <p>
+                Physical products need a unit and a fixed price. Digital services can be priced at
+                the time of sale.
+              </p>
+            </div>
             <label>
               Name
               <input
@@ -381,18 +463,32 @@ export function CatalogueWorkspace({ owner, showTitle = true }: Props) {
               </label>
             )}
             {form.pricing_mode === 'fixed' && (
-              <label>
-                Price (rand)
-                <input
-                  inputMode="decimal"
-                  placeholder="14.50"
-                  required
-                  value={form.price}
-                  onChange={(event) => setForm({ ...form, price: event.target.value })}
-                />
-              </label>
+              <div className="catalogue-field">
+                <label>
+                  Price (rand)
+                  <input
+                    inputMode="decimal"
+                    placeholder="14.50"
+                    required
+                    aria-describedby="catalogue-price-hint"
+                    value={form.price}
+                    onChange={(event) => setForm({ ...form, price: event.target.value })}
+                  />
+                </label>
+                <span id="catalogue-price-hint" className="catalogue-hint">
+                  Selling price in rand, for example 14.50.
+                </span>
+              </div>
             )}
-            <button disabled={busy || !online}>Add product</button>
+            {createError && (
+              <p role="alert" className="catalogue-form-error">
+                {createError}
+              </p>
+            )}
+            <div className="catalogue-form-actions">
+              <button disabled={busy || !online}>{busy ? 'Adding…' : 'Add product'}</button>
+              {!online && <span className="catalogue-hint">Connect to add products.</span>}
+            </div>
           </form>
         </details>
       )}
@@ -401,21 +497,27 @@ export function CatalogueWorkspace({ owner, showTitle = true }: Props) {
       ) : (
         <div className="catalogue-list">
           {visibleRows.map((row) => (
-            <article className="catalogue-item" key={row.id}>
-              <div>
-                <h2>{row.name}</h2>
-                <p>
+            <article className="catalogue-item" key={row.id} data-active={row.isActive}>
+              <div className="catalogue-item-summary">
+                <div className="catalogue-item-head">
+                  <h2>{row.name}</h2>
+                  {owner && (
+                    <span className="catalogue-status" data-active={row.isActive}>
+                      {row.isActive ? 'Active' : 'Inactive'}
+                    </span>
+                  )}
+                </div>
+                <p className="catalogue-item-meta">
                   {row.kind === 'physical' ? 'Physical' : 'Digital service'} · {row.unitCode} ·{' '}
                   {row.pricingMode === 'fixed' ? 'Fixed price' : 'Price entered at sale'}
                 </p>
                 {row.pricingMode === 'fixed' ? (
-                  <strong>
+                  <strong className="catalogue-item-price">
                     {row.priceCents === null ? 'Price unavailable' : formatCents(row.priceCents)}
                   </strong>
                 ) : (
-                  <strong>Variable price</strong>
+                  <strong className="catalogue-item-price">Variable price</strong>
                 )}
-                {owner && <p>{row.isActive ? 'Active' : 'Inactive'}</p>}
               </div>
               {canWrite && (
                 <details className="catalogue-product-actions">
@@ -498,11 +600,11 @@ export function CatalogueWorkspace({ owner, showTitle = true }: Props) {
                 </details>
               )}
               {selected === row.id && (
-                <ol aria-label={`Price history for ${row.name}`}>
+                <ol className="catalogue-history" aria-label={`Price history for ${row.name}`}>
                   {history.map((price) => (
                     <li key={price.id}>
                       {formatCents(price.price_cents)} ·{' '}
-                      {new Date(price.effective_from).toLocaleString()}
+                      {formatTime(price.effective_from) ?? 'Time not recorded'}
                       {price.superseded_at ? ' · superseded' : ' · current'}
                     </li>
                   ))}
@@ -512,9 +614,55 @@ export function CatalogueWorkspace({ owner, showTitle = true }: Props) {
           ))}
         </div>
       )}
-      {!loading && rows.length === 0 && <p>No catalogue products are available yet.</p>}
+      {!loading && rows.length === 0 && loadError && (
+        <div className="catalogue-state" data-kind="failure" role="alert">
+          <h2>The catalogue couldn’t be loaded</h2>
+          <p>LUNA couldn’t load your products. This does not mean the catalogue is empty.</p>
+          <button type="button" onClick={() => void refresh().catch(() => undefined)}>
+            Try again
+          </button>
+        </div>
+      )}
+      {!loading && rows.length === 0 && !loadError && !online && (
+        <div className="catalogue-state" data-kind="offline">
+          <h2>No catalogue saved on this device</h2>
+          <p>Connect to the internet to load your products and services.</p>
+        </div>
+      )}
+      {!loading && rows.length === 0 && !loadError && online && !loadedAt && (
+        <div className="catalogue-state" data-kind="unconfirmed" role="status">
+          <h2>The catalogue hasn’t loaded</h2>
+          <p>LUNA hasn’t confirmed your products yet. This does not mean the catalogue is empty.</p>
+          <button type="button" onClick={() => void refresh().catch(() => undefined)}>
+            Try again
+          </button>
+        </div>
+      )}
+      {!loading && rows.length === 0 && !loadError && online && loadedAt && (
+        <div className="catalogue-state" data-kind="empty">
+          <BookOpen aria-hidden="true" className="catalogue-state-icon" />
+          <h2>No products or services yet</h2>
+          <p>
+            No catalogue products are available yet. Add your first product or service to start
+            building your shop catalogue.
+          </p>
+          {owner && canWrite && (
+            <button type="button" onClick={openCreatePanel}>
+              Add your first product
+            </button>
+          )}
+        </div>
+      )}
       {!loading && rows.length > 0 && visibleRows.length === 0 && (
-        <p>No products match these filters. Change the search or filters.</p>
+        <div className="catalogue-state" data-kind="filtered">
+          <h2>No matching products</h2>
+          <p>No products match these filters. Change the search or filters.</p>
+          {filtersActive && (
+            <button type="button" onClick={clearFilters}>
+              Clear filters
+            </button>
+          )}
+        </div>
       )}
     </section>
   );

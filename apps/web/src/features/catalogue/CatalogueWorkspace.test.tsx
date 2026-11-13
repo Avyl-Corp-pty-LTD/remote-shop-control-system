@@ -367,4 +367,91 @@ describe('catalogue surfaces', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Deactivate' })[0]!);
     expect(await screen.findByRole('alert')).toHaveTextContent('Server denied the change.');
   });
+
+  it('explains known writer refusals in plain words beside the form', async () => {
+    renderWorkspace();
+    await screen.findByText('Paraffin');
+    fixtures.rpc.mockResolvedValueOnce({ error: { message: 'product_conflict' } });
+    fireEvent.click(screen.getByText('Add product or service'));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Paraffin' } });
+    fireEvent.change(screen.getByLabelText('Price (rand)'), { target: { value: '14.50' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add product' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('A product with this name already exists in your catalogue.');
+    expect(alert.closest('form')).not.toBeNull();
+  });
+
+  it('shows the empty catalogue only after a confirmed read', async () => {
+    fixtures.data = [];
+    renderWorkspace();
+    expect(
+      await screen.findByRole('heading', { name: 'No products or services yet' }),
+    ).toBeVisible();
+    expect(screen.getByText(/^Up to date · loaded/u)).toBeInTheDocument();
+  });
+
+  it('never presents an unconfirmed or unreadable catalogue as empty', async () => {
+    // No remote read happens for this surface, and nothing is saved on the device.
+    const unconfirmed = renderWorkspace(false);
+    expect(
+      await screen.findByRole('heading', { name: 'The catalogue hasn’t loaded' }),
+    ).toBeVisible();
+    expect(screen.queryByText('No products or services yet')).toBeNull();
+    unconfirmed.unmount();
+
+    // The device copy cannot be read while offline.
+    const where = vi.spyOn(localDatabase.catalogueProducts, 'where').mockImplementation(() => {
+      throw new Error('IndexedDB unavailable');
+    });
+    fixtures.capabilities = { ...fixtures.capabilities, canSync: false };
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+    renderWorkspace();
+    expect(await screen.findByRole('alert')).toHaveTextContent('The catalogue couldn’t be loaded');
+    expect(screen.queryByText('No catalogue saved on this device')).toBeNull();
+    where.mockRestore();
+  });
+
+  it('does not let a confirmed read for one shop vouch for another shop', async () => {
+    fixtures.data = [];
+    const view = renderWorkspace();
+    expect(
+      await screen.findByRole('heading', { name: 'No products or services yet' }),
+    ).toBeVisible();
+    // Same mounted workspace, different shop, and this time no remote read happens.
+    fixtures.account = { shopId: 'another-shop', role: 'owner' };
+    view.rerender(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <CatalogueWorkspace owner={false} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(
+      await screen.findByRole('heading', { name: 'The catalogue hasn’t loaded' }),
+    ).toBeVisible();
+    expect(screen.queryByText('No products or services yet')).toBeNull();
+  });
+
+  it('keeps the last-fetched time when the device copy is shown without a remote read', async () => {
+    await localDatabase.catalogueProducts.put({
+      id: 'fixed-1',
+      shopId: 'catalogue-test-shop',
+      name: 'Paraffin',
+      kind: 'physical',
+      unitCode: 'litre',
+      unitMaxDecimals: 3,
+      pricingMode: 'fixed',
+      isActive: true,
+      priceId: 'price-1',
+      priceCents: '1450',
+      priceEffectiveFrom: '2026-10-01T10:00:00Z',
+      updatedAt: '2026-10-01T10:00:00Z',
+      fetchedAt: '2026-11-13T08:00:00Z',
+    });
+    renderWorkspace(false);
+    expect(await screen.findByText('Paraffin')).toBeInTheDocument();
+    expect(
+      screen.getByText(/^Connected · last fetched 13 Nov 2026, 10:00\.$/u),
+    ).toBeInTheDocument();
+  });
 });

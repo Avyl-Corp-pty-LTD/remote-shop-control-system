@@ -54,6 +54,11 @@ export interface AccessContextValue {
   /** Discards this account's never-sent stock entries. Returns how many were closed. */
   readonly discardUnsentStockEntries: () => Promise<number>;
   readonly retry: () => void;
+  /**
+   * Shows a shop name the server has just confirmed (Owner Settings) without re-running startup.
+   * Ignored unless it is for the shop this account is signed in to.
+   */
+  readonly applyConfirmedShopName: (shopId: string, shopName: string) => void;
 }
 
 export const AccessContext = createContext<AccessContextValue | null>(null);

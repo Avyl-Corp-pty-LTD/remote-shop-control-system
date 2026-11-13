@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Link, NavLink, Outlet, useLocation, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Bell, ChevronsLeft, ChevronsRight, Menu, RefreshCw, X } from 'lucide-react';
@@ -64,6 +64,25 @@ function readSidebarPreference(): boolean {
   }
 }
 
+/**
+ * True when the route rows, already shrunk to their minimum height, still do not fit the rail.
+ * The list then scrolls inside the capsule. Measured rather than guessed from the window height,
+ * so it stays right whatever the number of destinations.
+ */
+function useRailOverflow(list: RefObject<HTMLUListElement | null>) {
+  const [overflow, setOverflow] = useState(false);
+  useEffect(() => {
+    const element = list.current;
+    if (!element || typeof ResizeObserver === 'undefined') return;
+    const measure = () => setOverflow(element.scrollHeight > element.clientHeight + 1);
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    measure();
+    return () => observer.disconnect();
+  }, [list]);
+  return overflow;
+}
+
 /** Header tabs for the Home dashboard views; links, so each view has a stable URL. */
 function DashboardViewTabs() {
   const [search] = useSearchParams();
@@ -104,6 +123,16 @@ export function OwnerShell() {
   const [expanded, setExpanded] = useState(readSidebarPreference);
   const [titleSlot, setTitleSlot] = useState<HTMLDivElement | null>(null);
   const home = location.pathname === '/owner';
+  const railList = useRef<HTMLUListElement>(null);
+  const railOverflow = useRailOverflow(railList);
+
+  useEffect(() => {
+    // A scrolling route list keeps the current destination in view.
+    if (!railOverflow) return;
+    railList.current
+      ?.querySelector('[aria-current="page"]')
+      ?.scrollIntoView?.({ block: 'nearest' });
+  }, [railOverflow, location.pathname]);
 
   useEffect(() => {
     const shopId = account?.shopId;
@@ -221,7 +250,11 @@ export function OwnerShell() {
         <Link to="/owner" className="luna-brand">
           <img src={lunaFullLogo} alt="LUNA home" width={400} height={519} />
         </Link>
-        <nav className="owner-rail luna-rail" aria-label="Owner">
+        <nav
+          className="owner-rail luna-rail"
+          aria-label="Owner"
+          data-overflow={railOverflow ? 'true' : undefined}
+        >
           <button
             type="button"
             className="luna-rail-toggle"
@@ -234,7 +267,7 @@ export function OwnerShell() {
               {expanded ? 'Collapse navigation' : 'Expand navigation'}
             </span>
           </button>
-          <ul id="luna-owner-nav-list" className="luna-rail-list">
+          <ul ref={railList} id="luna-owner-nav-list" className="luna-rail-list">
             {ownerDestinations.map(({ label, path, icon: Icon }) => (
               <li key={path}>
                 <NavLink to={path} end={path === '/owner'} className="luna-rail-link">

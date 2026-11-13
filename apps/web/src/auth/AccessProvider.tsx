@@ -106,6 +106,11 @@ function accessFromStartup(startup: StartupUiState, configurationError?: string)
     case 'ACCOUNT_CHANGED':
       return { kind: 'account_changed' };
     case 'NEEDS_VERIFICATION':
+      // The server confirmed this account has no shop membership and this device never
+      // held one for it: a new account (the first Owner before shop setup, or an invited
+      // Worker before accepting). There is nothing to re-verify; first-run handles it.
+      if (startup.diagnostic === 'zero_membership_without_prior_binding')
+        return { kind: 'no_active_membership' };
       return { kind: 'needs_verification' };
     case 'AUTH_EXPIRED':
       return { kind: 'auth_failure' };
@@ -880,6 +885,15 @@ export function AccessProvider({ children }: { readonly children: ReactNode }) {
   }, [clientState, queryClient, runStartup, updateStartup]);
 
   const retry = useCallback(() => void runStartup(), [runStartup]);
+  const applyConfirmedShopName = useCallback(
+    (shopId: string, shopName: string) =>
+      updateStartup((current) =>
+        current.account?.shopId === shopId && current.account.shopName !== shopName
+          ? { ...current, account: { ...current.account, shopName } }
+          : current,
+      ),
+    [updateStartup],
+  );
   const access = useMemo(
     () =>
       accessFromStartup(
@@ -900,9 +914,11 @@ export function AccessProvider({ children }: { readonly children: ReactNode }) {
       discardUnsentStockEntries,
       signOutError,
       retry,
+      applyConfirmedShopName,
     }),
     [
       access,
+      applyConfirmedShopName,
       retry,
       signOut,
       inspectSignOutWork,

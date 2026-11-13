@@ -94,6 +94,7 @@ function TestAccess() {
     signIn,
     inspectSignOutWork,
     signOutError,
+    applyConfirmedShopName,
   } = useAccess();
   const [inspection, setInspection] = useState('not_checked');
   const [signInResult, setSignInResult] = useState('not_started');
@@ -105,6 +106,13 @@ function TestAccess() {
       <p data-testid="projection-capability">{String(capabilities.canViewOperationalProjection)}</p>
       <p data-testid="enqueue-capability">{String(capabilities.canCreateOfflineOperation)}</p>
       <p data-testid="account-context">{currentAccount?.userId ?? 'none'}</p>
+      <p data-testid="shop-name">{currentAccount?.shopName ?? 'none'}</p>
+      <button onClick={() => applyConfirmedShopName(shopId, 'Renamed Shop')}>
+        Test apply shop name
+      </button>
+      <button onClick={() => applyConfirmedShopName('other-shop', 'Wrong Shop')}>
+        Test apply other shop name
+      </button>
       <p data-testid="sign-out-error">{signOutError ?? 'none'}</p>
       <p data-testid="sign-out-inspection">{inspection}</p>
       <p data-testid="sign-in-result">{signInResult}</p>
@@ -246,6 +254,43 @@ describe('AccessProvider startup capabilities', () => {
     await act(async () => vi.advanceTimersByTimeAsync(3_000));
     expect(readRuntimeCount()).toBe(initialRuntimeCount + 3);
     expect(mocks.coordinateStartup).toHaveBeenCalledOnce();
+  });
+
+  it('shows a server-confirmed shop name for this shop only, without re-running startup', async () => {
+    mocks.coordinateStartup.mockResolvedValueOnce(startup('ONLINE_READY'));
+    renderProvider();
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('ONLINE_READY'));
+    expect(screen.getByTestId('shop-name')).toHaveTextContent('Local Shop');
+    const runs = mocks.coordinateStartup.mock.calls.length;
+    fireEvent.click(screen.getByRole('button', { name: 'Test apply other shop name' }));
+    expect(screen.getByTestId('shop-name')).toHaveTextContent('Local Shop');
+    fireEvent.click(screen.getByRole('button', { name: 'Test apply shop name' }));
+    expect(screen.getByTestId('shop-name')).toHaveTextContent('Renamed Shop');
+    expect(screen.getByRole('status')).toHaveTextContent('ONLINE_READY');
+    expect(mocks.coordinateStartup).toHaveBeenCalledTimes(runs);
+  });
+
+  it('treats a server-confirmed new account with no membership as needing first-run, not re-verification', async () => {
+    mocks.coordinateStartup.mockResolvedValueOnce({
+      ...startup('NEEDS_VERIFICATION'),
+      diagnostic: 'zero_membership_without_prior_binding',
+    });
+    const rendered = renderProvider();
+    await waitFor(() =>
+      expect(screen.getByTestId('access-state')).toHaveTextContent('no_active_membership'),
+    );
+    expect(screen.getByTestId('projection-capability')).toHaveTextContent('false');
+    expect(screen.getByTestId('enqueue-capability')).toHaveTextContent('false');
+    rendered.unmount();
+
+    mocks.coordinateStartup.mockResolvedValueOnce({
+      ...startup('NEEDS_VERIFICATION'),
+      diagnostic: 'membership_not_verified',
+    });
+    renderProvider();
+    await waitFor(() =>
+      expect(screen.getByTestId('access-state')).toHaveTextContent('needs_verification'),
+    );
   });
 
   it('retires every legacy access snapshot and never grants readiness from its age', async () => {

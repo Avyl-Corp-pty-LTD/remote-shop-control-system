@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 import { Link } from 'react-router-dom';
-import { CircleUserRound, LogOut, Server, User } from 'lucide-react';
+import { CircleUserRound, LogOut, Server, Settings, User } from 'lucide-react';
 import { useAccess } from '../../auth/useAccess';
 import { signOutAfterInspection } from '../../app/sign-out';
+import { ownerSettingsPath } from './owner-navigation';
 
-/** Account actions that already exist for the Owner: identity, System status and sign-out. */
+/** Account actions for the Owner: identity, Settings, System status and sign-out. */
 export function OwnerAccountActions({ onNavigate }: { readonly onNavigate?: () => void }) {
   const { account, signOut, inspectSignOutWork } = useAccess();
   const [signingOut, setSigningOut] = useState(false);
@@ -14,6 +15,10 @@ export function OwnerAccountActions({ onNavigate }: { readonly onNavigate?: () =
         <strong>{account?.shopName ?? 'Shop'}</strong>
         <span>Owner account</span>
       </p>
+      <Link className="luna-account-action" to={ownerSettingsPath} onClick={onNavigate}>
+        <Settings aria-hidden="true" />
+        Settings
+      </Link>
       <Link className="luna-account-action" to="/owner#system" onClick={onNavigate}>
         <Server aria-hidden="true" />
         System status

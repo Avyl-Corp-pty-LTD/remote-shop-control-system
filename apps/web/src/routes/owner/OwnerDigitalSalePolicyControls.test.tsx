@@ -72,7 +72,9 @@ describe('Owner digital sale policy controls', () => {
       expect.stringContaining('LUNA will not fulfil airtime or electricity'),
     );
     expect(await screen.findByText('Active')).toBeInTheDocument();
-    expect(screen.getByText('Current maximum:')).toBeInTheDocument();
+    // The policy state reads as label/value rows: the saved maximum is shown beside its label.
+    const maximumRow = screen.getByText('Current maximum').closest('.luna-fp-row');
+    await waitFor(() => expect(maximumRow).toHaveTextContent(/Current maximum\s*R100\.00/u));
   });
 
   it('lets the Owner disable an enabled policy after displaying consequences', async () => {

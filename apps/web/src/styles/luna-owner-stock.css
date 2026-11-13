@@ -1,0 +1,985 @@
+/*
+ * Owner → Shop Stock in the Financial Performance visual language.
+ *
+ * Every rule is scoped to `.luna-stock` (the Stock route root, which also carries `luna-fp`), so the
+ * shared inventory-*, procurement-*, costing-* and catalogue classes keep their existing look on
+ * Worker screens. Surfaces, typography, rows, controls and statuses reuse the FP tokens
+ * (luna-financial-performance.css) and the LUNA panel (luna-owner.css). Nothing here changes which
+ * content renders; it only changes how it is presented.
+ */
+
+/* ── Section tabs: the approved purple pills ─────────────────────────────────────── */
+.owner-shell .luna-stock .owner-stock-navigation {
+  gap: 0.5rem;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.owner-shell .luna-stock .owner-stock-navigation a {
+  min-height: 2.75rem;
+  padding: 0.35rem 1.1rem;
+  border: 1px solid #9a9aa0;
+  background: rgb(255 255 255 / 72%);
+  color: var(--luna-ink);
+  font-weight: 650;
+}
+.owner-shell .luna-stock .owner-stock-navigation a:hover {
+  border-color: #9a9aa0;
+  background: #fff;
+}
+.owner-shell .luna-stock .owner-stock-navigation a.owner-stock-navigation-active {
+  border-color: transparent;
+  background: var(--luna-purple);
+  box-shadow: 0 3px 10px -5px rgb(123 63 152 / 60%);
+  color: #fff;
+}
+.owner-shell .luna-stock .owner-stock-context {
+  margin: 0;
+}
+.owner-shell .luna-stock :is(a, button, input, select, textarea, summary):focus-visible {
+  outline: 3px solid var(--luna-focus);
+  outline-offset: 2px;
+}
+
+/* ── Containers ───────────────────────────────────────────────────────────────────── */
+/* The section body is a plain column; its blocks become LUNA panels. */
+.owner-shell .luna-stock .inventory-page {
+  gap: clamp(0.75rem, 1.6vh, 1.1rem);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.owner-shell .luna-stock .inventory-caption {
+  color: var(--luna-muted);
+  font-size: 0.86rem;
+}
+.owner-shell .luna-stock .luna-stock-overview {
+  display: grid;
+  gap: clamp(0.75rem, 1.6vh, 1.1rem);
+}
+.owner-shell .luna-stock .luna-stock-context-line {
+  margin: 0;
+}
+
+/* Panels: the translucent LUNA surface for each top-level block of a section. */
+.owner-shell
+  .luna-stock
+  :is(
+    .inventory-page > section:not(.luna-panel),
+    .inventory-page > .owner-procurement,
+    .inventory-opening-panel,
+    .costing-card,
+    .costing-header,
+    .owner-cost-setup
+  ) {
+  min-width: 0;
+  padding: clamp(0.85rem, 1.3vw, 1.45rem);
+  border: 0;
+  border-radius: clamp(1.15rem, 1.8vw, 2rem);
+  background: var(--luna-panel);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 4%),
+    0 14px 34px -22px rgb(0 0 0 / 22%);
+}
+
+/* Panel headings: the FP section heading (display face, spaced, soft grey). */
+.owner-shell
+  .luna-stock
+  :is(
+    .inventory-page > section > h2,
+    .owner-procurement > h2,
+    .inventory-opening-panel h2,
+    .costing-card > h2,
+    .costing-title,
+    .inventory-products-header h2,
+    .inventory-section-heading h2
+  ) {
+  margin: 0;
+  color: var(--luna-title);
+  font-family: var(--luna-display);
+  font-size: clamp(0.98rem, 1.15vw, 1.2rem);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+/* Sub-headings inside a panel: ink, compact. */
+.owner-shell
+  .luna-stock
+  :is(.inventory-page > section h3, .owner-procurement h3, .costing-card h3, .costing-banner h3) {
+  margin: 0;
+  color: var(--luna-ink);
+  font-family: var(--luna-display);
+  font-size: 1.02rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+.owner-shell .luna-stock :is(.inventory-page > section, .owner-procurement, .costing-card) p {
+  line-height: 1.45;
+}
+.owner-shell .luna-stock :is(.owner-procurement > p, .inventory-products-header p) {
+  color: var(--luna-muted);
+}
+
+/* Inner blocks of a panel: white strips, like FP rows and the approved customer cards. */
+.owner-shell
+  .luna-stock
+  :is(
+    .owner-procurement > section,
+    .procurement-overview section,
+    .procurement-composer,
+    .owner-procurement .owner-procurement,
+    .inventory-review,
+    .costing-stage,
+    .costing-blockers
+  ) {
+  min-width: 0;
+  padding: clamp(0.85rem, 1.2vw, 1.15rem);
+  border: 0;
+  border-radius: 1rem;
+  background: rgb(255 255 255 / 52%);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 6%);
+}
+.owner-shell .luna-stock .owner-procurement .owner-procurement {
+  margin: 0;
+}
+.owner-shell .luna-stock .owner-procurement fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid rgb(0 0 0 / 10%);
+  border-radius: 0.8rem;
+}
+.owner-shell .luna-stock .owner-procurement legend {
+  padding: 0 0.35rem;
+  color: var(--luna-muted);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+/* ── Lists and rows ───────────────────────────────────────────────────────────────── */
+.owner-shell .luna-stock .inventory-list {
+  gap: 0.4rem;
+}
+.owner-shell .luna-stock :is(.inventory-item, .inventory-line) {
+  min-width: 0;
+  padding: 0.65rem 0.85rem;
+  border: 0;
+  border-radius: 0.85rem;
+  background: var(--luna-fp-row-bg);
+  overflow-wrap: anywhere;
+}
+.owner-shell
+  .luna-stock
+  :is(
+    .inventory-item-attention,
+    .inventory-item-not_initialized,
+    .inventory-item-negative_expected,
+    .inventory-item-low_stock
+  ) {
+  box-shadow: inset 0.25rem 0 0 #c47a12;
+}
+.owner-shell .luna-stock .luna-stock-attention-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.35rem 0.9rem;
+}
+.owner-shell .luna-stock .luna-stock-attention-row .luna-ws-status {
+  white-space: normal;
+}
+@container luna-fp (max-width: 37.99rem) {
+  .owner-shell .luna-stock .luna-stock-attention-row {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+}
+
+/* ── Summary cards (Products and Procurement) as FP metric cards ─────────────────── */
+.owner-shell .luna-stock .owner-stock-summary-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.5rem), 1fr));
+  gap: clamp(0.7rem, 1.1vw, 1.05rem);
+}
+.owner-shell .luna-stock :is(.owner-stock-summary-grid > p, .procurement-summary-card) {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: flex-start;
+  gap: 0.35rem;
+  min-width: 0;
+  margin: 0;
+  padding: clamp(0.85rem, 1.3vw, 1.2rem);
+  border: 0;
+  border-radius: clamp(1rem, 1.6vw, 1.6rem);
+  background: var(--luna-panel);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 4%),
+    0 14px 34px -22px rgb(0 0 0 / 22%);
+}
+/* Label first, then the figure, whatever the markup order. */
+.owner-shell .luna-stock :is(.owner-stock-summary-grid > p, .procurement-summary-card) {
+  flex-direction: column;
+}
+.owner-shell .luna-stock :is(.owner-stock-summary-grid > p, .procurement-summary-card) > span {
+  order: -1;
+}
+.owner-shell .luna-stock .procurement-overview section {
+  gap: 0.5rem;
+}
+.owner-shell .luna-stock .procurement-overview section p {
+  margin: 0;
+}
+.owner-shell .luna-stock :is(.owner-stock-summary-grid strong, .procurement-summary-card strong) {
+  color: var(--luna-ink);
+  font-family: var(--luna-display);
+  font-size: clamp(1.35rem, 2vw, 1.85rem);
+  font-weight: 700;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.owner-shell .luna-stock :is(.owner-stock-summary-grid span, .procurement-summary-card > span) {
+  color: var(--luna-muted);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+/* Figures sit at the foot of each card so a row of cards reads on one line. */
+.owner-shell .luna-stock :is(.owner-stock-summary-grid strong, .procurement-summary-card strong) {
+  margin-top: auto;
+}
+/* Detail lines inside a row (delivery and order lines): compact, no bullets. */
+.owner-shell .luna-stock .inventory-item ul:not(.inventory-list) {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0.35rem 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--luna-muted);
+  font-size: 0.9rem;
+}
+
+/* Reconciliation: expected and counted are different facts, so each has its own row. */
+.owner-shell .luna-stock .luna-stock-count-line {
+  display: grid;
+  gap: 0.5rem;
+  background: rgb(255 255 255 / 70%);
+}
+.owner-shell .luna-stock .luna-stock-count-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 0.75rem;
+}
+.owner-shell .luna-stock .luna-stock-count-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 0.35rem;
+}
+.owner-shell .luna-stock .luna-stock-count-facts .luna-fp-row {
+  background: var(--luna-fp-row-bg);
+}
+.owner-shell .luna-stock .luna-stock-count-variance {
+  margin: 0;
+  font-weight: 650;
+}
+.owner-shell .luna-stock .inventory-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.owner-shell .luna-stock .inventory-page > section > article.inventory-item {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+  padding: 0.85rem 1rem;
+  border-radius: 1rem;
+  background: rgb(255 255 255 / 45%);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 6%);
+}
+
+/* ── Controls ─────────────────────────────────────────────────────────────────────── */
+.owner-shell
+  .luna-stock
+  :is(.inventory-touch, .costing-refresh, .costing-expander, .procurement-pagination button) {
+  min-height: 2.75rem;
+  padding: 0.45rem 1.05rem;
+  border: 1px solid #8a8a90;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 78%);
+  color: var(--luna-ink);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.owner-shell
+  .luna-stock
+  :is(.inventory-touch, .costing-refresh, .costing-expander):not(.inventory-primary):not(
+    .inventory-button-primary
+  ):not([aria-pressed='true']):hover:not(:disabled) {
+  background: #fff;
+}
+.owner-shell .luna-stock :is(.inventory-primary, .inventory-button-primary):hover:not(:disabled) {
+  background: #6a3484;
+}
+/* Product picker rows: name and Add button on one line. */
+.owner-shell .luna-stock .procurement-product-picker > li {
+  align-items: center;
+  justify-content: space-between;
+}
+.owner-shell
+  .luna-stock
+  :is(
+    .inventory-primary,
+    .inventory-button-primary,
+    .inventory-touch[aria-pressed='true'],
+    .procurement-workspace-header > button
+  ) {
+  border-color: var(--luna-purple);
+  background: var(--luna-purple);
+  color: #fff;
+}
+.owner-shell .luna-stock :is(.inventory-touch, .costing-refresh):disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.owner-shell .luna-stock .inventory-action-link {
+  min-height: 2.75rem;
+  padding: 0.45rem 1.1rem;
+  border: 1px solid #8a8a90;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 78%);
+  color: var(--luna-ink);
+  font-weight: 650;
+}
+.owner-shell .luna-stock .inventory-action-link.inventory-action-primary {
+  border-color: var(--luna-purple);
+  background: var(--luna-purple);
+  color: #fff;
+}
+.owner-shell .luna-stock .costing-text-button,
+.owner-shell .luna-stock :is(.owner-procurement, .inventory-page > section) a:not([class]) {
+  color: var(--luna-purple);
+  font-weight: 650;
+}
+.owner-shell
+  .luna-stock
+  :is(
+    .inventory-field input,
+    .inventory-field select,
+    .inventory-field textarea,
+    .stock-product-controls input,
+    .stock-product-controls select,
+    .procurement-order-controls input,
+    .procurement-order-controls select,
+    .owner-procurement label > input,
+    .owner-procurement label > select,
+    .owner-procurement label > textarea,
+    .owner-cost-setup input,
+    .owner-cost-setup select
+  ):not([type='checkbox']):not([type='radio']) {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid #8a8a90;
+  border-radius: 0.6rem;
+  background: #fff;
+  color: var(--luna-ink);
+  font: inherit;
+}
+.owner-shell
+  .luna-stock
+  :is(.inventory-field, .stock-product-controls label, .owner-procurement label) {
+  color: var(--luna-ink);
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+.owner-shell .luna-stock .stock-product-controls {
+  margin: 0;
+  padding: 0.75rem;
+  border-radius: 0.95rem;
+  background: var(--luna-fp-row-bg);
+}
+
+/* ── Procurement sub-navigation: quieter pills inside the Procurement panel ──────── */
+.owner-shell .luna-stock .procurement-sections {
+  gap: 0.4rem;
+  margin: 0.85rem 0 1rem;
+  border-bottom: 0;
+}
+.owner-shell .luna-stock .procurement-sections a {
+  min-height: 2.5rem;
+  padding: 0.3rem 0.95rem;
+  border: 1px solid rgb(0 0 0 / 14%);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 60%);
+  color: var(--luna-ink);
+  font-weight: 650;
+}
+.owner-shell .luna-stock .procurement-sections a[aria-current='page'] {
+  border-color: var(--luna-ink);
+  background: var(--luna-ink);
+  color: #fff;
+}
+.owner-shell .luna-stock .procurement-workspace-header {
+  margin-block: 0 0.6rem;
+}
+
+/* ── Statuses: FP status colours, always with words ─────────────────────────────── */
+.owner-shell .luna-stock :is(.procurement-status, .inventory-status-badge, .costing-badge) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.12rem 0.6rem;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 85%);
+  color: var(--luna-fp-incomplete);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.owner-shell
+  .luna-stock
+  :is(.procurement-status, .inventory-status-muted, .costing-badge-not_activated) {
+  color: var(--luna-muted);
+}
+.owner-shell .luna-stock .inventory-status-ok {
+  color: var(--luna-ink);
+}
+.owner-shell .luna-stock :is(.procurement-status-received, .costing-badge-complete) {
+  color: var(--luna-fp-confirmed);
+}
+.owner-shell .luna-stock :is(.procurement-status-partially_received, .costing-badge-partial) {
+  color: var(--luna-fp-incomplete);
+}
+.owner-shell .luna-stock :is(.costing-badge-unknown, .costing-badge-integrity_error) {
+  color: var(--luna-fp-unavailable);
+}
+.owner-shell .luna-stock :is(.inventory-alert, .costing-inline-error) {
+  padding: 0.6rem 0.85rem;
+  border: 0;
+  border-radius: 0.8rem;
+  background: rgb(255 244 228 / 85%);
+  color: #4a2a00;
+  box-shadow: inset 0.25rem 0 0 #c47a12;
+}
+
+/* ── Products ─────────────────────────────────────────────────────────────────────── */
+.owner-shell .luna-stock .inventory-products-header {
+  align-items: center;
+}
+.owner-shell .luna-stock .inventory-product-list {
+  gap: clamp(0.6rem, 1vw, 0.9rem);
+}
+.owner-shell .luna-stock .inventory-product-list > .inventory-product-card {
+  gap: 0.6rem;
+  padding: 0.9rem 1rem;
+  border: 0;
+  border-radius: 1rem;
+  background: rgb(255 255 255 / 52%);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 6%);
+}
+.owner-shell
+  .luna-stock
+  .inventory-product-list
+  > :is(
+    .inventory-item-not_initialized,
+    .inventory-item-low_stock,
+    .inventory-item-negative_expected
+  ) {
+  box-shadow:
+    inset 0.25rem 0 0 #c47a12,
+    0 14px 34px -22px rgb(0 0 0 / 22%);
+}
+.owner-shell .luna-stock .inventory-product-title h3 {
+  margin: 0;
+  color: var(--luna-ink);
+  font-family: var(--luna-display);
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.owner-shell .luna-stock :is(.inventory-expected-quantity, .inventory-threshold-summary) {
+  padding: 0.5rem 0.7rem;
+  border-radius: 0.8rem;
+  background: var(--luna-fp-row-bg);
+}
+.owner-shell
+  .luna-stock
+  :is(.inventory-expected-quantity > span:first-child, .inventory-threshold-summary > span) {
+  color: var(--luna-muted);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.owner-shell .luna-stock .inventory-expected-quantity strong {
+  font-family: var(--luna-display);
+  font-size: 1.3rem;
+}
+.owner-shell .luna-stock .inventory-threshold-actions {
+  border-top: 1px solid rgb(0 0 0 / 10%);
+}
+.owner-shell .luna-stock .inventory-opening-complete > span {
+  background: rgb(231 246 236);
+  color: var(--luna-fp-confirmed);
+}
+
+/* ── Costing (keeps its own structure; adopts FP surfaces and type) ───────────────── */
+.owner-shell .luna-stock .costing-header {
+  align-items: center;
+}
+.owner-shell .luna-stock .costing-banner {
+  padding: 0.85rem 1.05rem;
+  border: 0;
+  border-radius: 1rem;
+  background: var(--luna-panel);
+  box-shadow:
+    inset 0.35rem 0 0 #8a8a90,
+    0 14px 34px -22px rgb(0 0 0 / 22%);
+}
+.owner-shell .luna-stock .costing-banner-attention {
+  background: rgb(255 244 228 / 85%);
+  box-shadow: inset 0.35rem 0 0 #c47a12;
+}
+.owner-shell .luna-stock :is(.costing-banner-ready, .costing-banner-active) {
+  box-shadow:
+    inset 0.35rem 0 0 var(--luna-fp-confirmed),
+    0 14px 34px -22px rgb(0 0 0 / 22%);
+}
+.owner-shell .luna-stock .costing-banner-waiting {
+  box-shadow:
+    inset 0.35rem 0 0 #2f4fb8,
+    0 14px 34px -22px rgb(0 0 0 / 22%);
+}
+.owner-shell .luna-stock .costing-cards {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: clamp(0.7rem, 1.1vw, 1.05rem);
+}
+.owner-shell .luna-stock .costing-summary-card {
+  padding: clamp(0.85rem, 1.3vw, 1.2rem);
+  border: 0;
+  border-radius: clamp(1rem, 1.6vw, 1.6rem);
+  background: var(--luna-panel);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 4%),
+    0 14px 34px -22px rgb(0 0 0 / 22%);
+}
+.owner-shell .luna-stock .costing-card-label {
+  color: var(--luna-muted);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.owner-shell .luna-stock .costing-card-value {
+  color: var(--luna-ink);
+  font-family: var(--luna-display);
+  font-size: clamp(1.35rem, 2vw, 1.85rem);
+  font-weight: 700;
+  line-height: 1.15;
+}
+.owner-shell .luna-stock .costing-card-note {
+  color: var(--luna-muted);
+  font-size: 0.82rem;
+}
+.owner-shell .luna-stock :is(.costing-table th, .costing-table td) {
+  border-bottom: 1px solid rgb(0 0 0 / 10%);
+  font-size: 0.88rem;
+}
+.owner-shell .luna-stock .costing-table thead th {
+  color: var(--luna-muted);
+  font-size: 0.72rem;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.owner-shell .luna-stock .costing-detail-row td {
+  background: rgb(255 255 255 / 60%);
+}
+.owner-shell .luna-stock .costing-advanced {
+  padding: 0.6rem 1rem;
+  border: 0;
+  border-radius: 1rem;
+  background: var(--luna-panel);
+}
+.owner-shell .luna-stock .costing-advanced summary {
+  min-height: 2.75rem;
+  display: flex;
+  align-items: center;
+  color: var(--luna-purple);
+}
+.owner-shell .luna-stock .costing-card .costing-card {
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* ── Catalogue (Owner page only; the Worker catalogue keeps its own look) ──────────── */
+/* The page track follows the screen, not the content's widest layout (as .owner-stock-route does). */
+.owner-shell .luna-stock.luna-catalogue {
+  grid-template-columns: minmax(0, 1fr);
+}
+.owner-shell .luna-catalogue .catalogue {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(0.75rem, 1.6vh, 1.1rem);
+  margin: 0;
+  padding: 0;
+}
+.owner-shell .luna-catalogue .catalogue-header {
+  display: grid;
+  justify-items: start;
+  gap: 0.3rem;
+}
+.owner-shell .luna-catalogue .catalogue-header .eyebrow {
+  margin: 0.25rem 0 0;
+  color: var(--luna-muted);
+  font-size: 0.74rem;
+  letter-spacing: 0.09em;
+}
+.owner-shell .luna-catalogue :is(.catalogue-intro, .catalogue-freshness) {
+  margin: 0;
+  color: var(--luna-muted);
+  line-height: 1.45;
+}
+.owner-shell .luna-catalogue .catalogue-freshness {
+  display: inline-flex;
+  padding: 0.15rem 0.7rem;
+  border: 1px solid #8a8a90;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 72%);
+  color: var(--luna-ink);
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+.owner-shell .luna-catalogue .catalogue-freshness[data-state='failed'],
+.owner-shell .luna-catalogue .catalogue-freshness[data-state='offline'] {
+  border-color: #c47a12;
+  color: var(--luna-fp-incomplete);
+}
+.owner-shell .luna-catalogue .catalogue-back-link {
+  min-height: 2.25rem;
+  color: var(--luna-purple);
+}
+.owner-shell .luna-catalogue .catalogue > :is(p[role='alert'], p[role='status']) {
+  margin: 0;
+  padding: 0.6rem 0.85rem;
+  border-radius: 0.8rem;
+  background: rgb(255 255 255 / 72%);
+  font-weight: 600;
+}
+.owner-shell .luna-catalogue .catalogue > p[role='alert'] {
+  background: rgb(253 236 238 / 94%);
+  color: var(--luna-fp-unavailable);
+}
+
+/* Panels: filters and the create form. */
+.owner-shell .luna-catalogue :is(.catalogue-controls, .catalogue-create) {
+  margin: 0;
+  padding: clamp(0.85rem, 1.3vw, 1.2rem);
+  border: 0;
+  border-radius: clamp(1.15rem, 1.8vw, 1.8rem);
+  background: var(--luna-panel);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 4%),
+    0 14px 34px -22px rgb(0 0 0 / 22%);
+}
+/* Filters: one aligned row of equal fields that wraps, then stacks on phones. */
+.owner-shell .luna-catalogue .catalogue-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  align-items: end;
+  gap: 0.75rem 1rem;
+}
+.owner-shell .luna-catalogue .catalogue-controls label {
+  min-width: 0;
+}
+.owner-shell .luna-catalogue .catalogue label {
+  display: grid;
+  gap: 0.4rem;
+  color: var(--luna-ink);
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+.owner-shell .luna-catalogue .catalogue :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid #8a8a90;
+  border-radius: 0.6rem;
+  background: #fff;
+  color: var(--luna-ink);
+  font: inherit;
+  font-weight: 500;
+}
+.owner-shell .luna-catalogue .catalogue :is(input, select):focus-visible {
+  outline: 3px solid var(--luna-focus);
+  outline-offset: 1px;
+}
+.owner-shell .luna-catalogue .catalogue-create {
+  border-bottom: 0;
+}
+.owner-shell
+  .luna-catalogue
+  :is(.catalogue-create > summary, .catalogue-product-actions > summary) {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 2.75rem;
+  padding: 0.4rem 1.1rem;
+  border: 1px solid var(--luna-purple);
+  border-radius: 999px;
+  background: var(--luna-purple);
+  color: #fff;
+  font-weight: 650;
+  cursor: pointer;
+}
+.owner-shell .luna-catalogue .catalogue-create[open] > summary {
+  margin-bottom: 0.85rem;
+}
+
+/* Create form: heading, a two-column field grid, then the action row. */
+.owner-shell .luna-catalogue .catalogue-form {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  align-items: start;
+  gap: 1rem 1.25rem;
+  max-width: 48rem;
+  margin: 0;
+  padding: clamp(0.9rem, 1.4vw, 1.25rem);
+  border: 0;
+  border-radius: 1rem;
+  background: rgb(255 255 255 / 55%);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 6%);
+}
+.owner-shell .luna-catalogue .catalogue-form-head,
+.owner-shell .luna-catalogue .catalogue-form-error,
+.owner-shell .luna-catalogue .catalogue-form-actions {
+  grid-column: 1 / -1;
+}
+.owner-shell .luna-catalogue .catalogue-form-head {
+  display: grid;
+  gap: 0.25rem;
+}
+.owner-shell .luna-catalogue .catalogue-form-head h2 {
+  margin: 0;
+  color: var(--luna-title);
+  font-family: var(--luna-display);
+  font-size: 1.02rem;
+  letter-spacing: 0.12em;
+}
+.owner-shell .luna-catalogue .catalogue-form-head p {
+  margin: 0;
+  color: var(--luna-muted);
+  font-size: 0.86rem;
+}
+.owner-shell .luna-catalogue .catalogue-field {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+}
+.owner-shell .luna-catalogue .catalogue-hint {
+  color: var(--luna-muted);
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+.owner-shell .luna-catalogue .catalogue-form-error {
+  margin: 0;
+  padding: 0.6rem 0.85rem;
+  border-radius: 0.8rem;
+  background: rgb(253 236 238 / 94%);
+  color: var(--luna-fp-unavailable);
+  font-weight: 600;
+}
+.owner-shell .luna-catalogue .catalogue-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid rgb(0 0 0 / 10%);
+}
+.owner-shell .luna-catalogue :is(.catalogue-form-actions button, .catalogue-actions button) {
+  min-height: 2.75rem;
+  padding: 0.45rem 1.2rem;
+  border: 1px solid var(--luna-purple);
+  border-radius: 999px;
+  background: var(--luna-purple);
+  color: #fff;
+  font: inherit;
+  font-weight: 650;
+}
+.owner-shell .luna-catalogue .catalogue-actions button:not(:first-of-type) {
+  border-color: #8a8a90;
+  background: rgb(255 255 255 / 78%);
+  color: var(--luna-ink);
+}
+
+/* Product list: compact cards, many per row, so a large catalogue stays scannable. */
+.owner-shell .luna-catalogue .catalogue-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: clamp(0.6rem, 1vw, 0.85rem);
+}
+.owner-shell .luna-catalogue .catalogue-list:empty {
+  display: none;
+}
+.owner-shell .luna-catalogue .catalogue-item {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0.8rem 0.95rem;
+  border: 0;
+  border-radius: 1rem;
+  background: var(--luna-panel);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 4%),
+    0 14px 34px -22px rgb(0 0 0 / 22%);
+}
+.owner-shell .luna-catalogue .catalogue-item[data-active='false'] {
+  opacity: 0.85;
+}
+.owner-shell .luna-catalogue .catalogue-item-summary {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+}
+.owner-shell .luna-catalogue .catalogue-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 0.6rem;
+}
+.owner-shell .luna-catalogue .catalogue-item h2 {
+  margin: 0;
+  color: var(--luna-ink);
+  font-family: var(--luna-display);
+  font-size: 1.02rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  overflow-wrap: anywhere;
+}
+.owner-shell .luna-catalogue .catalogue-item-meta {
+  margin: 0;
+  color: var(--luna-muted);
+  font-size: 0.84rem;
+}
+.owner-shell .luna-catalogue .catalogue-item-price {
+  font-family: var(--luna-display);
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+.owner-shell .luna-catalogue .catalogue-status {
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 85%);
+  color: var(--luna-ink);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+.owner-shell .luna-catalogue .catalogue-status[data-active='false'] {
+  color: var(--luna-muted);
+}
+.owner-shell .luna-catalogue .catalogue-product-actions > summary {
+  border-color: #8a8a90;
+  background: rgb(255 255 255 / 78%);
+  color: var(--luna-ink);
+}
+.owner-shell .luna-catalogue .catalogue-actions {
+  gap: 0.5rem;
+}
+.owner-shell .luna-catalogue .catalogue-history {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.84rem;
+}
+.owner-shell .luna-catalogue .catalogue-history li {
+  padding: 0.35rem 0.6rem;
+  border-radius: 0.6rem;
+  background: rgb(255 255 255 / 62%);
+}
+
+/* Empty, filtered, offline and failed catalogue states. */
+.owner-shell .luna-catalogue .catalogue-state {
+  display: grid;
+  justify-items: start;
+  gap: 0.4rem;
+  padding: clamp(1rem, 1.6vw, 1.5rem);
+  border-radius: clamp(1.15rem, 1.8vw, 1.8rem);
+  background: var(--luna-panel);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 4%),
+    0 14px 34px -22px rgb(0 0 0 / 22%);
+}
+.owner-shell .luna-catalogue .catalogue-state[data-kind='failure'] {
+  box-shadow:
+    inset 0.35rem 0 0 var(--luna-fp-unavailable),
+    0 14px 34px -22px rgb(0 0 0 / 22%);
+}
+.owner-shell .luna-catalogue .catalogue-state[data-kind='offline'] {
+  box-shadow:
+    inset 0.35rem 0 0 #c47a12,
+    0 14px 34px -22px rgb(0 0 0 / 22%);
+}
+.owner-shell .luna-catalogue .catalogue-state h2 {
+  margin: 0;
+  color: var(--luna-ink);
+  font-family: var(--luna-display);
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+.owner-shell .luna-catalogue .catalogue-state p {
+  max-width: 44rem;
+  margin: 0;
+  color: var(--luna-muted);
+}
+.owner-shell .luna-catalogue .catalogue-state-icon {
+  width: 1.8rem;
+  height: 1.8rem;
+  color: var(--luna-purple);
+  stroke-width: 1.6;
+}
+.owner-shell .luna-catalogue .catalogue-state button {
+  min-height: 2.75rem;
+  margin-top: 0.35rem;
+  padding: 0.45rem 1.2rem;
+  border: 1px solid var(--luna-purple);
+  border-radius: 999px;
+  background: var(--luna-purple);
+  color: #fff;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.owner-shell .luna-catalogue .catalogue-state[data-kind='filtered'] button {
+  border-color: #8a8a90;
+  background: rgb(255 255 255 / 78%);
+  color: var(--luna-ink);
+}
+
+/* ── Phones ───────────────────────────────────────────────────────────────────────── */
+@container luna-fp (max-width: 37.99rem) {
+  .owner-shell .luna-stock .owner-stock-navigation {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .owner-shell .luna-stock .owner-stock-navigation a {
+    justify-content: center;
+    padding-inline: 0.5rem;
+  }
+  .owner-shell .luna-stock .owner-stock-navigation a:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}

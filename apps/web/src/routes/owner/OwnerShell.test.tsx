@@ -231,12 +231,14 @@ describe('LUNA Owner shell', () => {
       '/owner/activity',
       '/owner/cash',
       '/owner/stock',
-      '/owner/customers',
-      '/owner/credit',
+      '/owner/catalogue',
+      '/owner/credit-customers',
       '/owner/reports',
       '/owner/financial-position',
-      '/owner/catalogue',
     ]);
+    // Shop administration lives under Account → Settings, not in the route rail.
+    expect(within(rail).queryByRole('link', { name: 'Workers' })).not.toBeInTheDocument();
+    expect(within(rail).queryByRole('link', { name: 'Settings' })).not.toBeInTheDocument();
     expect(within(rail).queryByRole('link', { name: 'Analytics' })).not.toBeInTheDocument();
     expect(within(rail).queryByRole('link', { name: 'Financials' })).not.toBeInTheDocument();
     expect(within(rail).getByRole('link', { name: 'Home' })).toHaveAttribute(
@@ -281,9 +283,67 @@ describe('LUNA Owner shell', () => {
     expect(account).toHaveAttribute('aria-expanded', 'true');
     const actions = screen.getByRole('group', { name: 'Account actions' });
     expect(within(actions).getByText('Test Shop')).toBeInTheDocument();
+    expect(
+      within(actions)
+        .getAllByRole('link')
+        .map((link) => [link.textContent, link.getAttribute('href')]),
+    ).toEqual([
+      ['Settings', '/owner/settings'],
+      ['System status', '/owner#system'],
+    ]);
     fireEvent.click(within(actions).getByRole('button', { name: 'Sign out' }));
     expect(mocks.access.inspectSignOutWork).toHaveBeenCalledOnce();
     await waitFor(() => expect(mocks.access.signOut).toHaveBeenCalledOnce());
+  });
+
+  it('opens Settings from the Account menu and closes the menu', () => {
+    renderShellAt();
+    fireEvent.click(screen.getByRole('button', { name: 'Account' }));
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Account actions' })).getByRole('link', {
+        name: 'Settings',
+      }),
+    );
+    expect(screen.getByTestId('location')).toHaveTextContent('/owner/settings');
+    expect(screen.getByRole('button', { name: 'Account' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+  });
+
+  it('scrolls the route list inside the rail only when its rows cannot fit', () => {
+    const observers: Array<() => void> = [];
+    const original = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class {
+      constructor(private readonly callback: () => void) {
+        observers.push(() => this.callback());
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+    const heights = { scroll: 480, client: 480 };
+    const scroll = vi
+      .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+      .mockImplementation(() => heights.scroll);
+    const client = vi
+      .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+      .mockImplementation(() => heights.client);
+    try {
+      renderShellAt('/owner/financial-position');
+      const rail = screen.getAllByRole('navigation', { name: 'Owner' })[0]!;
+      expect(rail).not.toHaveAttribute('data-overflow');
+      heights.client = 400;
+      act(() => observers.forEach((notify) => notify()));
+      expect(rail).toHaveAttribute('data-overflow', 'true');
+      heights.client = 480;
+      act(() => observers.forEach((notify) => notify()));
+      expect(rail).not.toHaveAttribute('data-overflow');
+    } finally {
+      scroll.mockRestore();
+      client.mockRestore();
+      globalThis.ResizeObserver = original;
+    }
   });
 
   it('closes the Account menu with Escape and returns focus to its trigger', () => {

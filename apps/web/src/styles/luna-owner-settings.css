@@ -1,0 +1,294 @@
+/* Owner → Account → Settings. Built from the Owner dashboard's panels, cards and purple actions. */
+
+.owner-shell .luna-settings {
+  container: luna-settings / inline-size;
+  gap: clamp(0.75rem, 1.6vh, 1.1rem);
+}
+.luna-settings-intro {
+  max-width: 44rem;
+  margin: 0;
+  color: var(--luna-muted);
+  line-height: 1.5;
+}
+.luna-settings-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(0.85rem, 1.4vw, 1.4rem);
+}
+
+/* Section navigation: a LUNA panel of destinations, like the sidebar's active treatment. */
+.owner-shell .luna-settings-nav {
+  padding: 0.45rem;
+  border-radius: clamp(1.15rem, 1.8vw, 1.6rem);
+  background: var(--luna-panel);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 4%),
+    0 14px 34px -22px rgb(0 0 0 / 22%);
+}
+.luna-settings-nav ul {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.luna-settings-nav-link {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.25rem;
+  padding: 0.7rem 0.85rem 0.7rem 1rem;
+  border-radius: 1rem;
+  color: var(--luna-ink);
+  text-decoration: none;
+}
+.luna-settings-nav-link:hover {
+  background: rgb(0 0 0 / 5%);
+}
+.luna-settings-nav-link[aria-current='page'] {
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 12%);
+}
+.luna-settings-nav-link[aria-current='page']::before {
+  position: absolute;
+  top: 22%;
+  bottom: 22%;
+  left: 0.2rem;
+  width: 0.3rem;
+  border-radius: 0 0.3rem 0.3rem 0;
+  background: var(--luna-ribbon-bar);
+  content: '';
+}
+.luna-settings-nav-icon {
+  width: 1.35rem;
+  height: 1.35rem;
+  stroke-width: 1.75;
+}
+.luna-settings-nav-text {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.luna-settings-nav-text strong {
+  font-family: var(--luna-display);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.luna-settings-nav-text small {
+  color: var(--luna-muted);
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+.luna-settings-nav-chevron {
+  width: 1.1rem;
+  height: 1.1rem;
+  color: var(--luna-muted);
+}
+
+/* The selected section. */
+.luna-settings-content {
+  min-width: 0;
+}
+.luna-settings-section {
+  display: grid;
+  gap: clamp(0.75rem, 1.4vh, 1rem);
+  min-width: 0;
+}
+.luna-settings-section-head {
+  display: grid;
+  gap: 0.25rem;
+}
+.owner-shell .luna-settings-section-head h2 {
+  margin: 0;
+  color: var(--luna-ink);
+  font-family: var(--luna-display);
+  font-size: clamp(1.1rem, 1.4vw, 1.35rem);
+  font-weight: 600;
+}
+.luna-settings-section-head p {
+  max-width: 44rem;
+  margin: 0;
+  color: var(--luna-muted);
+  line-height: 1.5;
+}
+.owner-shell .luna-settings-card {
+  padding: clamp(1rem, 1.6vw, 1.4rem);
+  border: 1px solid rgb(18 18 18 / 10%);
+  border-radius: 1rem;
+  background: #fff;
+}
+.owner-shell .luna-settings-card h3 {
+  margin: 0;
+  color: var(--luna-ink);
+  font-family: var(--luna-display);
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.owner-shell .luna-settings-card > p {
+  margin: 0.5rem 0 0;
+  line-height: 1.5;
+}
+
+/* Shop name: value row, edit form and states. */
+.luna-settings-value-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+}
+.luna-settings-value-row > div {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.luna-settings-label {
+  color: var(--luna-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.owner-shell p.luna-settings-value {
+  margin: 0;
+  font-family: var(--luna-display);
+  font-size: clamp(1.25rem, 2vw, 1.6rem);
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.luna-settings-form {
+  display: grid;
+  gap: 0.4rem;
+  max-width: 34rem;
+}
+.luna-settings-form label {
+  font-weight: 650;
+}
+.luna-settings-form input {
+  width: 100%;
+  min-height: 2.9rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #aaa8ad;
+  border-radius: 0.6rem;
+  background: #fff;
+  color: var(--luna-ink);
+  font: inherit;
+}
+.luna-settings-form input[aria-invalid='true'] {
+  border-color: #a12a2a;
+}
+.luna-settings-hint {
+  margin: 0;
+  color: var(--luna-muted);
+  font-size: 0.85rem;
+}
+.luna-settings-field-error {
+  margin: 0;
+  color: #a12a2a;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.luna-settings .owner-inline-error {
+  margin: 0.35rem 0 0;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid #e3b4b4;
+  border-radius: 0.6rem;
+  background: #fff4f4;
+  color: #7a1d1d;
+  line-height: 1.45;
+}
+.luna-settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+}
+.luna-settings-primary,
+.luna-settings-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.75rem;
+  padding: 0.55rem 1.1rem;
+  border: 1px solid var(--luna-purple);
+  border-radius: 0.6rem;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.luna-settings-primary {
+  background: var(--luna-purple);
+  color: #fff;
+}
+.luna-settings-secondary {
+  background: #fff;
+  color: var(--luna-purple);
+}
+.luna-settings-secondary:hover {
+  background: #f6f0f9;
+}
+.luna-settings-secondary svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+.luna-settings :is(.luna-settings-primary, .luna-settings-secondary):disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+.luna-settings :is(a, button, input):focus-visible {
+  outline: 3px solid var(--luna-focus);
+  outline-offset: 2px;
+}
+.owner-shell p.luna-settings-notice {
+  margin: 0.85rem 0 0;
+  color: #1f5b33;
+  font-weight: 600;
+}
+.luna-settings-notice:empty {
+  display: none;
+}
+.luna-settings-load-error {
+  display: grid;
+  justify-items: start;
+  gap: 0.6rem;
+}
+.luna-settings-load-error p {
+  margin: 0;
+}
+
+/* Workers inside Settings keep their own controls; they only adopt the section spacing. */
+.luna-settings-section.luna-worker-admin .owner-pulse {
+  margin: 0;
+}
+
+/* Wide: section navigation beside the content. */
+@container luna-settings (min-width: 46rem) {
+  .luna-settings-layout {
+    grid-template-columns: minmax(15rem, 18rem) minmax(0, 1fr);
+  }
+  .owner-shell .luna-settings-nav {
+    position: sticky;
+    top: 1rem;
+  }
+}
+/* Narrow: the sections become a compact row of choices above the content. */
+@container luna-settings (max-width: 45.99rem) {
+  .luna-settings-nav ul {
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  }
+  .luna-settings-nav-link {
+    grid-template-columns: auto minmax(0, 1fr);
+    min-height: 2.9rem;
+  }
+  .luna-settings-nav-text small,
+  .luna-settings-nav-chevron {
+    display: none;
+  }
+}

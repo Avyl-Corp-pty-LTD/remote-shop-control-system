@@ -1,7 +1,8 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
 
 const mocks = vi.hoisted(() => ({
   rpc: vi.fn(),
@@ -57,6 +58,21 @@ function renderOwnerHome(
     continuesPastMidnight: boolean;
   } | null,
 ) {
+  if (!mocks.rpc.getMockImplementation())
+    mocks.rpc.mockImplementation(async (name: string) =>
+      name === 'luna_owner_setup_readiness_v1'
+        ? {
+            data: {
+              activeProducts: 0,
+              fixedPriceProductsMissingPrice: 0,
+              productsWithOpeningStock: 0,
+              openingFloatRecorded: false,
+              activeWorkers: 0,
+            },
+            error: null,
+          }
+        : { data: null, error: null },
+    );
   const session =
     canonicalSession === undefined
       ? {
@@ -73,14 +89,16 @@ function renderOwnerHome(
       : canonicalSession;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <QueryClientProvider client={client}>
-      <OwnerHomePage
-        canonicalSession={session}
-        canonicalSessionStatus={
-          canonicalSession === null ? 'NO_CURRENT_BUSINESS_SESSION' : 'AVAILABLE'
-        }
-      />
-    </QueryClientProvider>,
+    <MemoryRouter>
+      <QueryClientProvider client={client}>
+        <OwnerHomePage
+          canonicalSession={session}
+          canonicalSessionStatus={
+            canonicalSession === null ? 'NO_CURRENT_BUSINESS_SESSION' : 'AVAILABLE'
+          }
+        />
+      </QueryClientProvider>
+    </MemoryRouter>,
   );
 }
 
@@ -513,5 +531,75 @@ describe('Owner canonical session authority', () => {
     expect(screen.getByText('Business date: 2026-10-13')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Closing support' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Resume shop trading' })).toBeNull();
+  });
+});
+
+describe('Decisions and closing support layout', () => {
+  it('keeps the readiness checklist with its links, and groups the session controls together', async () => {
+    const { container } = renderOwnerHome(null);
+    const checklist = await screen.findByRole('complementary', { name: 'Get your shop ready' });
+    expect(
+      within(checklist)
+        .getAllByRole('link')
+        .map((link) => [link.textContent, link.getAttribute('href')]),
+    ).toEqual([
+      ['Open Catalogue', '/owner/catalogue'],
+      ['Open Stock', '/owner/stock'],
+      ['Open Cash', '/owner/cash'],
+      ['Manage Workers', '/owner/settings/workers'],
+    ]);
+    expect(
+      within(checklist).getAllByText('Needed for the supported opening workflow'),
+    ).toHaveLength(2);
+    expect(within(checklist).getAllByText('Recommended')).toHaveLength(2);
+    expect(within(checklist).getAllByLabelText('Needs attention')).toHaveLength(4);
+
+    const body = container.querySelector('.luna-decisions-body')!;
+    expect(body).not.toHaveClass('placeholder');
+    const session = body.querySelector('.luna-decisions-session')!;
+    expect(within(session as HTMLElement).getByText('Current shop session')).toBeInTheDocument();
+    expect(
+      within(session as HTMLElement).getByRole('button', { name: 'Open shop session' }),
+    ).toBeInTheDocument();
+  });
+
+  it('marks finished setup steps from the readiness record', async () => {
+    mocks.rpc.mockImplementation(async (name: string) =>
+      name === 'luna_owner_setup_readiness_v1'
+        ? {
+            data: {
+              activeProducts: 3,
+              fixedPriceProductsMissingPrice: 0,
+              productsWithOpeningStock: 2,
+              openingFloatRecorded: true,
+              activeWorkers: 1,
+            },
+            error: null,
+          }
+        : { data: null, error: null },
+    );
+    renderOwnerHome(null);
+    const checklist = await screen.findByRole('complementary', { name: 'Get your shop ready' });
+    expect(within(checklist).getAllByLabelText('Complete')).toHaveLength(4);
+  });
+
+  it('puts closing tools in a full-width row below the checklist and session', () => {
+    mocks.sessionState = 'closing';
+    const { container } = renderOwnerHome(undefined);
+    const tools = screen.getByRole('heading', { name: 'Closing support' }).closest('section')!;
+    expect(tools).toHaveClass('luna-decisions-wide');
+    expect(tools.parentElement).toBe(container.querySelector('.luna-decisions-body'));
+  });
+});
+
+describe('Setup checklist read failures', () => {
+  it('shows setup status as unavailable when the readiness request rejects', async () => {
+    mocks.rpc.mockImplementation(async (name: string) => {
+      if (name === 'luna_owner_setup_readiness_v1') throw new TypeError('Failed to fetch');
+      return { data: null, error: null };
+    });
+    renderOwnerHome(null);
+    expect(await screen.findByText('Shop setup status unavailable')).toBeInTheDocument();
+    expect(screen.queryByText('Checking your shop setup…')).not.toBeInTheDocument();
   });
 });

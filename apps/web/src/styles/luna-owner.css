@@ -27,6 +27,8 @@
   --luna-rail-open: 13rem;
   --luna-logo-max: 3.375rem;
   --luna-item-h: clamp(2.3rem, 5.6vh, 3.75rem);
+  /* The smallest a route row may shrink to before the route list scrolls instead. */
+  --luna-item-min: 2.25rem;
   --luna-toggle-h: clamp(2rem, 3.8vh, 2.6rem);
   --luna-gutter: clamp(0.85rem, 1.6vw, 1.75rem);
   /*
@@ -163,11 +165,35 @@ body:has(.owner-shell) {
 }
 .luna-rail-list {
   display: flex;
+  flex: 0 1 auto;
   flex-direction: column;
   min-height: 0;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+/*
+ * Every route row prefers --luna-item-h and gives up height evenly when the window is short, so
+ * the rows always stay inside the capsule above Account. Only when even --luna-item-min rows do not
+ * fit does the list scroll (OwnerShell measures that and sets data-overflow on the rail).
+ */
+.luna-rail-list > li {
+  display: flex;
+  flex: 0 1 var(--luna-item-h);
+  min-height: min(var(--luna-item-min), var(--luna-item-h));
+}
+.luna-rail[data-overflow='true'] .luna-rail-list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  /* A soft edge says more routes continue; it only reaches row padding, never an icon. */
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 0.6rem,
+    #000 calc(100% - 0.6rem),
+    transparent
+  );
 }
 .luna-rail-link,
 .luna-rail-toggle {
@@ -184,6 +210,10 @@ body:has(.owner-shell) {
   color: var(--luna-ink);
   text-decoration: none;
   cursor: pointer;
+}
+.luna-rail-link {
+  flex: 1 1 auto;
+  height: auto;
 }
 .luna-rail-link::before,
 .luna-rail-toggle::before {
@@ -501,13 +531,6 @@ body:has(.owner-shell) {
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
-  }
-}
-/* Very short windows: the route list scrolls inside the rail instead of colliding with Account. */
-@container luna-side (max-height: 44rem) {
-  .luna-rail-list {
-    overflow-y: auto;
-    overscroll-behavior: contain;
   }
 }
 
@@ -1642,4 +1665,130 @@ body:has(.owner-shell) {
   .luna-position-loading div {
     animation: none;
   }
+}
+
+/*
+ * Home → Decisions and closing support. The panel spans the dashboard width; inside it the setup
+ * checklist and the current shop session sit side by side when the panel has room, and the
+ * closing tools run across the full width below. Narrow panels stack everything in one column.
+ */
+.owner-shell .luna-decisions {
+  container: luna-decisions / inline-size;
+}
+.luna-decisions-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(0.75rem, 1.2vw, 1.15rem);
+  margin-top: clamp(0.65rem, 1.2vh, 0.9rem);
+}
+.luna-decisions-body > * {
+  min-width: 0;
+  margin: 0;
+}
+.luna-decisions-body > .luna-setup-checklist,
+.luna-decisions-body > .owner-pulse {
+  margin: 0;
+}
+.luna-decisions-session,
+.luna-decisions-wide {
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+  padding: 1rem;
+  border: 1px solid rgb(18 18 18 / 10%);
+  border-radius: 0.8rem;
+  background: #fff;
+}
+.owner-shell .luna-decisions-body :is(.luna-decisions-session, .luna-decisions-wide) h2 {
+  font-size: clamp(0.98rem, 1.15vw, 1.2rem);
+}
+.luna-decisions-body :is(.luna-decisions-session, .luna-decisions-wide) p {
+  margin: 0;
+  line-height: 1.5;
+}
+/* The session start control reads as part of the session card, not a second card inside it. */
+.luna-decisions-session > .worker-expense-secondary-action {
+  margin: 0.35rem 0 0;
+  padding: 0.85rem 0 0;
+  border: 0;
+  border-top: 1px solid rgb(18 18 18 / 10%);
+  border-radius: 0;
+  background: transparent;
+}
+.luna-decisions-session > .owner-pulse {
+  margin-top: 0.35rem;
+}
+.luna-decisions-body button {
+  justify-self: start;
+  min-height: 2.75rem;
+  padding: 0.55rem 1rem;
+  border: 1px solid #77727b;
+  border-radius: 0.6rem;
+  background: #fff;
+  color: #28242b;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.luna-decisions-body button.worker-button-primary {
+  border-color: var(--luna-purple);
+  background: var(--luna-purple);
+  color: #fff;
+}
+.luna-decisions-body button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.luna-decisions-wide :is(select, textarea) {
+  width: min(100%, 32rem);
+  padding: 0.55rem 0.7rem;
+  border: 1px solid #aaa8ad;
+  border-radius: 0.55rem;
+  background: #fff;
+  font: inherit;
+}
+.luna-decisions-wide label {
+  font-weight: 650;
+}
+.luna-decisions-wide dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.35rem 1.25rem;
+  margin: 0.25rem 0 0;
+}
+.luna-decisions-wide dd {
+  margin: 0;
+}
+@container luna-decisions (min-width: 50rem) {
+  .luna-decisions-body {
+    grid-template-columns: minmax(0, 1.55fr) minmax(18rem, 1fr);
+  }
+  .luna-decisions-body > .luna-decisions-wide {
+    grid-column: 1 / -1;
+  }
+}
+/* The opening float form inside the session card uses the LUNA field and button treatment. */
+.luna-decisions-session form {
+  display: grid;
+  justify-items: start;
+  gap: 0.4rem;
+  margin-top: 0.6rem;
+}
+.luna-decisions-session form label {
+  font-weight: 650;
+}
+.luna-decisions-session form input {
+  width: min(100%, 14rem);
+  min-height: 2.75rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid #aaa8ad;
+  border-radius: 0.55rem;
+  background: #fff;
+  font: inherit;
+}
+.luna-decisions-session form button[type='submit'] {
+  margin-top: 0.25rem;
+  border-color: var(--luna-purple);
+  color: var(--luna-purple);
 }

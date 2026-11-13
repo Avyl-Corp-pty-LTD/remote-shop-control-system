@@ -13,7 +13,8 @@ import {
   ShoppingCart,
   TrendingUp,
   TriangleAlert,
-  UsersRound,
+  Store,
+  UserRoundCog,
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
@@ -25,7 +26,11 @@ export interface OwnerDestination {
   readonly keywords: readonly string[];
 }
 
-/** Every authorised Owner route, in the LUNA sidebar order. */
+/**
+ * The Owner's day-to-day destinations, in LUNA sidebar order. Catalogue sits with Stock because
+ * both manage what the shop sells. Shop administration (shop details, Workers) lives under
+ * Account → Settings, not here.
+ */
 export const ownerDestinations: readonly OwnerDestination[] = [
   { label: 'Home', path: '/owner', icon: House, keywords: ['dashboard', 'overview'] },
   {
@@ -65,16 +70,16 @@ export const ownerDestinations: readonly OwnerDestination[] = [
     keywords: ['inventory', 'low stock', 'out of stock', 'stock count', 'reconciliation'],
   },
   {
-    label: 'Customers',
-    path: '/owner/customers',
-    icon: UsersRound,
-    keywords: ['register customer', 'credit access', 'people'],
+    label: 'Catalogue',
+    path: '/owner/catalogue',
+    icon: BookOpen,
+    keywords: ['products', 'prices', 'items'],
   },
   {
-    label: 'Credit',
-    path: '/owner/credit',
+    label: 'Credit Customers',
+    path: '/owner/credit-customers',
     icon: CreditCard,
-    keywords: ['outstanding', 'overdue', 'repayments', 'banned'],
+    keywords: ['customers', 'credit', 'debtors', 'owing'],
   },
   {
     label: 'Reports',
@@ -88,11 +93,65 @@ export const ownerDestinations: readonly OwnerDestination[] = [
     icon: Scale,
     keywords: ['position', 'as of', 'cash custody', 'receivables', 'carrying value', 'obligations'],
   },
+];
+
+export interface OwnerSettingsSection {
+  readonly id: 'shop' | 'workers';
+  readonly label: string;
+  readonly path: string;
+  readonly icon: LucideIcon;
+  readonly description: string;
+  readonly keywords: readonly string[];
+}
+
+/** Account → Settings sections, in order. New sections are added here. */
+export const ownerSettingsSections: readonly OwnerSettingsSection[] = [
   {
-    label: 'Catalogue',
-    path: '/owner/catalogue',
-    icon: BookOpen,
-    keywords: ['products', 'prices', 'items'],
+    id: 'shop',
+    label: 'Shop name',
+    path: '/owner/settings/shop',
+    icon: Store,
+    description: 'The name shown on LUNA screens for you and your Workers.',
+    keywords: ['shop details', 'rename shop', 'business name'],
+  },
+  {
+    id: 'workers',
+    label: 'Workers',
+    path: '/owner/settings/workers',
+    icon: UserRoundCog,
+    description: 'Invite Workers and manage who can use the Worker app.',
+    keywords: ['staff', 'access', 'invitations', 'invite worker', 'revoke', 'permissions'],
+  },
+];
+
+export const ownerSettingsPath = '/owner/settings';
+
+export interface CreditCustomersSection {
+  readonly id: 'overview' | 'customers' | 'credit';
+  readonly label: string;
+  readonly path: string;
+  readonly keywords: readonly string[];
+}
+
+/** Credit Customers sections, in tab order. The workspace opens on Overview. */
+export const creditCustomersSections: readonly CreditCustomersSection[] = [
+  {
+    id: 'overview',
+    label: 'Overview',
+    path: '/owner/credit-customers/overview',
+    keywords: ['credit position', 'outstanding credit', 'overdue credit', 'credit summary'],
+  },
+  {
+    id: 'customers',
+    label: 'Customers',
+    path: '/owner/credit-customers/customers',
+    keywords: ['register customer', 'credit access', 'approve credit', 'credit limit', 'people'],
+  },
+  {
+    id: 'credit',
+    label: 'Credit',
+    path: '/owner/credit-customers/credit',
+    keywords: ['outstanding', 'overdue', 'owing', 'debt', 'repayments', 'banned', 'restricted'],
   },
 ];
 
@@ -151,7 +210,7 @@ export function ownerDashboardViewFor(search: URLSearchParams): OwnerDashboardVi
 export interface OwnerSearchEntry {
   readonly label: string;
   readonly path: string;
-  readonly kind: 'Page' | 'Home section' | 'Sales view';
+  readonly kind: 'Page' | 'Home section' | 'Sales view' | 'Settings';
   readonly keywords: readonly string[];
 }
 
@@ -165,6 +224,26 @@ export const ownerSearchEntries: readonly OwnerSearchEntry[] = [
     path,
     keywords,
     kind: 'Page' as const,
+  })),
+  {
+    label: 'Settings',
+    path: ownerSettingsPath,
+    kind: 'Settings',
+    keywords: ['account', 'preferences', 'shop details'],
+  },
+  ...creditCustomersSections
+    .filter(({ id }) => id !== 'overview')
+    .map(({ label, path, keywords }) => ({
+      label: `${label} · Credit Customers`,
+      path,
+      keywords,
+      kind: 'Page' as const,
+    })),
+  ...ownerSettingsSections.map(({ label, path, keywords }) => ({
+    label,
+    path,
+    keywords,
+    kind: 'Settings' as const,
   })),
   {
     label: 'Shop pulse',

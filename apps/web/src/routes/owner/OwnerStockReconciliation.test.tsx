@@ -164,6 +164,38 @@ describe('Owner stock reconciliation', () => {
     expect(document.body.textContent).not.toMatch(/theft|shrinkage|loss|damage/i);
   });
 
+  it('keeps expected, counted and difference as separate labelled facts for each line', async () => {
+    renderPage();
+    await screen.findByText('Counted more than expected · 25.0%');
+    const line = screen.getByText('Counted more than expected · 25.0%').closest('li')!;
+    const facts = [...line.querySelectorAll('.luna-stock-count-facts .luna-fp-row')].map((row) =>
+      [row.querySelector('dt')?.textContent, row.querySelector('dd')?.textContent?.trim()].join(
+        ': ',
+      ),
+    );
+    expect(facts.map((fact) => fact.split(':')[0])).toEqual([
+      'Expected (system record)',
+      'Counted (physical)',
+      'Difference',
+    ]);
+    expect(facts).toEqual([
+      'Expected (system record): 4 each',
+      'Counted (physical): 5 each',
+      'Difference: 1 each',
+    ]);
+    const investigation = screen.getByText('Unknown operation').closest('li')!;
+    expect(investigation.querySelector('.luna-ws-status')).toHaveTextContent(
+      'Pending investigation · Needs Attention',
+    );
+  });
+
+  it('explains that no submitted count is not the same as reconciled', async () => {
+    mocks.load.mockReset().mockResolvedValue([]);
+    renderPage();
+    expect(await screen.findByText('No submitted counts.')).toBeInTheDocument();
+    expect(screen.getByText(/No count does not mean stock is reconciled\./u)).toBeInTheDocument();
+  });
+
   it('shows a retryable reader error instead of remaining on a loading state', async () => {
     mocks.load.mockRejectedValueOnce(new Error('reader unavailable'));
     renderPage();

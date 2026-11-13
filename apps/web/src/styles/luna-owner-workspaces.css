@@ -1,0 +1,800 @@
+/*
+ * Owner workspaces (Shop Sales, Shop Customers) in the Financial Performance visual language.
+ * The pages carry the `luna-fp` root, so they use that page's tokens, container queries and
+ * primitives (luna-financial-performance.css) on LUNA panels (luna-owner.css). Only what those
+ * pages need beyond the shared primitives lives here, scoped to `.luna-sales` / `.luna-customers`.
+ */
+
+/* Panel heading with an optional action on the right. */
+.luna-ws-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.35rem 1rem;
+}
+:is(.luna-sales, .luna-customers) .luna-ws-intro {
+  max-width: 62rem;
+  margin: 0;
+  color: var(--luna-muted);
+  line-height: 1.5;
+}
+
+/* Status words with a tone. Tones reuse the Financial Performance status colours. */
+.luna-ws-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.12rem 0.6rem;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 78%);
+  color: var(--luna-ink);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.luna-ws-status svg {
+  width: 0.9rem;
+  height: 0.9rem;
+  flex: none;
+}
+.luna-ws-status[data-tone='good'] {
+  color: var(--luna-fp-confirmed);
+}
+.luna-ws-status[data-tone='warn'] {
+  color: var(--luna-fp-incomplete);
+}
+.luna-ws-status[data-tone='bad'] {
+  color: var(--luna-fp-unavailable);
+}
+.luna-ws-status[data-tone='neutral'] {
+  color: var(--luna-muted);
+}
+.luna-ws-status[data-tone='active'] {
+  color: #2f4fb8;
+}
+.luna-ws-inline {
+  margin-left: 0.5rem;
+  vertical-align: 0.1em;
+}
+
+/* Buttons: primary purple, quiet outline, and a destructive outline. Links styled as buttons too. */
+a.luna-ws-button,
+a.luna-fp-button {
+  text-decoration: none;
+}
+.luna-ws-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  padding: 0.45rem 1.05rem;
+  border: 1px solid #8a8a90;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 78%);
+  color: var(--luna-ink);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.luna-ws-button:hover:not(:disabled) {
+  background: #fff;
+}
+.luna-ws-button-primary {
+  border-color: var(--luna-purple);
+  background: var(--luna-purple);
+  color: #fff;
+}
+.luna-ws-button-primary:hover:not(:disabled) {
+  background: #6a3484;
+}
+.luna-ws-button-danger {
+  border-color: var(--luna-fp-unavailable);
+  color: var(--luna-fp-unavailable);
+}
+.luna-ws-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+:is(.luna-sales, .luna-customers) :is(a, button, input, summary):focus-visible {
+  outline: 3px solid var(--luna-focus);
+  outline-offset: 2px;
+}
+:is(.luna-sales, .luna-customers) .luna-fp-field input {
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+}
+
+/* Page-level messages. */
+:is(.luna-sales, .luna-customers) .luna-ws-notice,
+:is(.luna-sales, .luna-customers) .luna-ws-error {
+  margin: 0;
+  padding: 0.6rem 0.85rem;
+  border-radius: 0.8rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+:is(.luna-sales, .luna-customers) .luna-ws-notice {
+  background: rgb(231 246 236 / 92%);
+  color: var(--luna-fp-confirmed);
+}
+:is(.luna-sales, .luna-customers) .luna-ws-error {
+  background: rgb(253 236 238 / 94%);
+  color: var(--luna-fp-unavailable);
+}
+
+/* State panels and in-panel states: empty, failure, offline. */
+.luna-ws-state .luna-ws-state-body > p {
+  max-width: 52rem;
+}
+.luna-ws-state[data-kind='empty'] {
+  border-left: 0.35rem solid #8a8a90;
+}
+.luna-ws-state[data-kind='failure'] {
+  border-left: 0.35rem solid var(--luna-fp-unavailable);
+}
+.luna-ws-state[data-kind='offline'] {
+  border-left: 0.35rem solid #c47a12;
+}
+.luna-ws-inline-state {
+  display: grid;
+  justify-items: start;
+  gap: 0.35rem;
+  margin-top: 0.6rem;
+  padding: 1rem 1.1rem;
+  border-radius: 0.95rem;
+  background: var(--luna-fp-row-bg);
+}
+.owner-shell .luna-ws-inline-state h3 {
+  margin: 0;
+  color: var(--luna-ink);
+  font-size: 1rem;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.owner-shell .luna-ws-inline-state p {
+  margin: 0;
+}
+.luna-ws-inline-state[data-kind='failure'] {
+  box-shadow: inset 0.3rem 0 0 var(--luna-fp-unavailable);
+}
+.luna-ws-skeleton-card {
+  min-height: 8.5rem;
+}
+
+/* Tables: numbers align right; on narrow panels each cell names its column. */
+.luna-ws-table .luna-ws-num {
+  text-align: right;
+}
+@container luna-fp (max-width: 37.99rem) {
+  .luna-ws-table .luna-ws-num {
+    text-align: left;
+  }
+  .luna-ws-table td[data-label]::before {
+    display: block;
+    content: attr(data-label);
+    color: var(--luna-muted);
+    font-size: 0.7rem;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+  }
+}
+
+/* Two related panels side by side when there is room (same gaps as the breakdown grid). */
+.luna-ws-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  align-items: start;
+  gap: clamp(0.7rem, 1.1vw, 1.05rem);
+}
+
+/* ── Shop Sales ─────────────────────────────────────────────────────────────────── */
+.luna-sales .luna-ws-jump {
+  color: var(--luna-purple);
+  font-weight: 650;
+}
+.luna-sales .owner-sales-disclosure {
+  margin-top: clamp(0.7rem, 1.1vw, 1.05rem);
+}
+.luna-sales .owner-sales-disclosure a {
+  color: inherit;
+  font-weight: 700;
+}
+.luna-sales .owner-sales-latest {
+  display: grid;
+  gap: 0.4rem;
+}
+.luna-sales .owner-sales-latest-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.35rem 1.25rem;
+  padding: 0.6rem 0.8rem;
+  border: 0;
+  border-radius: 0.8rem;
+  background: var(--luna-fp-row-bg);
+}
+.luna-sales .owner-sales-latest-main,
+.luna-sales .owner-sales-latest-value {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.luna-sales .owner-sales-latest-value {
+  justify-items: end;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.luna-sales :is(.owner-sales-latest-main, .owner-sales-latest-value) span {
+  color: var(--luna-muted);
+  font-size: 0.82rem;
+}
+.luna-sales .owner-sales-latest-row > a {
+  color: var(--luna-purple);
+  font-weight: 650;
+  white-space: nowrap;
+}
+@container luna-fp (max-width: 37.99rem) {
+  .luna-sales .owner-sales-latest-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .luna-sales .owner-sales-latest-row > a {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Digital sale policy: current state on the left, the change controls beside it. */
+.luna-sales-policy-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(0.75rem, 1.4vw, 1.25rem);
+}
+.luna-sales-policy-change {
+  display: grid;
+  align-content: start;
+  gap: 0.6rem;
+  padding: 0.85rem;
+  border-radius: 0.95rem;
+  background: var(--luna-fp-row-bg);
+}
+.luna-sales-policy-change .luna-fp-field {
+  max-width: 18rem;
+}
+.luna-sales-policy-change .luna-fp-actions {
+  margin-top: 0;
+}
+@container luna-fp (min-width: 52rem) {
+  .luna-sales-policy-body {
+    grid-template-columns: minmax(16rem, 0.8fr) minmax(0, 1.2fr);
+    align-items: start;
+  }
+}
+
+/* ── Shop Customers ─────────────────────────────────────────────────────────────── */
+.luna-customers-form {
+  display: grid;
+  gap: 0.75rem;
+}
+.luna-customers-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.75rem 1rem;
+}
+.luna-customers .luna-fp-field label {
+  font-size: 0.88rem;
+}
+.luna-customers-check {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 2.75rem;
+  padding: 0.45rem 0.85rem;
+  border-radius: 0.8rem;
+  background: var(--luna-fp-row-bg);
+  font-weight: 650;
+  cursor: pointer;
+}
+.luna-customers-check input {
+  flex: none;
+  width: 1.2rem;
+  height: 1.2rem;
+  margin: 0;
+  accent-color: var(--luna-purple);
+}
+.luna-customers-duplicate {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 0.8rem;
+  background: rgb(255 244 228 / 85%);
+  color: #4a2a00;
+}
+.owner-shell .luna-customers-duplicate p {
+  margin: 0;
+}
+.luna-customers-duplicate .luna-customers-check {
+  background: rgb(255 255 255 / 70%);
+}
+.luna-customers-submit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid rgb(0 0 0 / 10%);
+}
+.luna-customers-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+}
+.luna-customers-search {
+  flex: 1 1 18rem;
+  max-width: 32rem;
+}
+.owner-shell .luna-customers-count {
+  margin: 0.6rem 0 0;
+}
+.luna-customers-loading {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+.luna-customers-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+  gap: clamp(0.6rem, 1vw, 0.9rem);
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.luna-customer {
+  display: grid;
+  align-content: start;
+  gap: 0.55rem;
+  min-width: 0;
+  padding: 0.9rem 1rem;
+  border-radius: 1rem;
+  background: rgb(255 255 255 / 52%);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 6%);
+}
+.luna-customer-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.35rem 0.75rem;
+}
+.owner-shell .luna-panel h3.luna-customer-name {
+  margin: 0;
+  color: var(--luna-ink);
+  font-family: var(--luna-display);
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+.owner-shell .luna-customer-head p {
+  margin: 0.1rem 0 0;
+}
+.owner-shell .luna-customer .luna-customer-credit {
+  margin: 0;
+  font-size: 0.85rem;
+}
+.luna-customer .luna-fp-actions {
+  margin-top: 0.1rem;
+}
+.luna-customer-credit-edit {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border-radius: 0.8rem;
+  background: rgb(255 255 255 / 70%);
+}
+.luna-customer-credit-edit .luna-fp-field {
+  max-width: 16rem;
+}
+.luna-customer-credit-edit .luna-fp-actions {
+  margin-top: 0;
+}
+.luna-customer .luna-fp-details {
+  margin-top: 0;
+}
+.luna-customer-history {
+  margin: 0.25rem 0 0;
+  padding-left: 1.2rem;
+  line-height: 1.5;
+}
+
+/* ── Shop Activity ──────────────────────────────────────────────────────────────── */
+.luna-activity .luna-ws-jump {
+  color: var(--luna-purple);
+  font-weight: 650;
+}
+.luna-activity-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.6rem 1rem;
+  max-width: 54rem;
+}
+.luna-activity .luna-fp-field :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid #8a8a90;
+  border-radius: 0.6rem;
+  background: #fff;
+  color: var(--luna-ink);
+  font: inherit;
+}
+.luna-activity :is(a, button, input, select, summary):focus-visible {
+  outline: 3px solid var(--luna-focus);
+  outline-offset: 2px;
+}
+.luna-activity-loading {
+  display: grid;
+  gap: 0.6rem;
+}
+
+/* Days, then compact rows: icon, what happened, amount; details open underneath. */
+.luna-activity-day + .luna-activity-day {
+  margin-top: 1rem;
+}
+.owner-shell .luna-panel .luna-activity-day h3 {
+  margin: 0.6rem 0 0.4rem;
+}
+.luna-activity-list {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.luna-activity-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.15rem 0.8rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.85rem;
+  background: var(--luna-fp-row-bg);
+}
+.luna-activity-item[data-tone='bad'] {
+  box-shadow: inset 0.25rem 0 0 var(--luna-fp-unavailable);
+}
+.luna-activity-item[data-tone='warn'] {
+  box-shadow: inset 0.25rem 0 0 #c47a12;
+}
+.luna-activity-icon {
+  display: grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 0.65rem;
+  background: rgb(255 255 255 / 85%);
+  color: var(--luna-title);
+}
+.luna-activity-icon svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  stroke-width: 1.75;
+}
+.luna-activity-main {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.owner-shell .luna-activity-main p {
+  margin: 0;
+}
+.luna-activity-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.6rem;
+}
+/* Activity statuses can be short sentences; they wrap rather than widen the row. */
+.luna-activity .luna-ws-status {
+  max-width: 100%;
+  white-space: normal;
+}
+.owner-shell .luna-activity-main p {
+  overflow-wrap: anywhere;
+}
+.luna-activity-title a {
+  color: var(--luna-ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+.luna-activity-title a:hover {
+  color: var(--luna-purple);
+  text-decoration: underline;
+}
+.owner-shell .luna-activity-meta {
+  color: var(--luna-muted);
+  font-size: 0.84rem;
+}
+.luna-activity-amount {
+  align-self: center;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.luna-activity-details {
+  grid-column: 2 / -1;
+}
+.luna-activity-details summary {
+  width: fit-content;
+  min-height: 2.25rem;
+  display: flex;
+  align-items: center;
+  color: var(--luna-purple);
+  font-size: 0.86rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.luna-activity-details[open] {
+  padding-bottom: 0.25rem;
+}
+.luna-activity-details .luna-fp-list {
+  margin-top: 0.25rem;
+}
+.luna-activity-details .luna-fp-row {
+  background: rgb(255 255 255 / 80%);
+}
+.luna-activity-open {
+  display: inline-block;
+  margin-top: 0.5rem;
+  color: var(--luna-purple);
+  font-weight: 650;
+}
+.luna-activity-more {
+  display: grid;
+  justify-items: start;
+  gap: 0.4rem;
+  margin-top: 0.9rem;
+}
+.owner-shell .luna-activity-end {
+  margin-top: 0.9rem;
+}
+@container luna-fp (max-width: 37.99rem) {
+  .luna-activity-item {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .luna-activity-amount {
+    grid-column: 2;
+    align-self: start;
+  }
+  .luna-activity-details {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ── Credit Customers ───────────────────────────────────────────────────────────── */
+/* Section pills: the Home view-tab treatment (solid LUNA purple when selected). */
+.luna-cc-tabs ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.luna-cc-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.75rem;
+  padding: 0.35rem 1.1rem 0.35rem 0.95rem;
+  border: 1px solid #9a9aa0;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 72%);
+  color: var(--luna-ink);
+  font-weight: 650;
+  text-decoration: none;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+.luna-cc-tab svg {
+  width: 1.05rem;
+  height: 1.05rem;
+  flex: none;
+}
+.luna-cc-tab:hover {
+  background: #fff;
+}
+.luna-cc-tab[aria-current='page'] {
+  border-color: transparent;
+  background: var(--luna-purple);
+  box-shadow: 0 3px 10px -5px rgb(123 63 152 / 60%);
+  color: #fff;
+}
+.luna-cc-tab:focus-visible,
+.luna-credit-customers :is(a, button, input, summary):focus-visible {
+  outline: 3px solid var(--luna-focus);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .luna-cc-tab {
+    transition: none;
+  }
+}
+@container luna-fp (max-width: 30rem) {
+  .luna-cc-tabs ul {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.35rem;
+  }
+  .luna-cc-tab {
+    padding-inline: 0.5rem;
+    font-size: 0.9rem;
+  }
+}
+
+/* One content container for every section. */
+.luna-cc-content,
+.luna-cc-section {
+  display: grid;
+  gap: clamp(0.75rem, 1.6vh, 1.1rem);
+  min-width: 0;
+}
+.luna-credit-customers .luna-ws-intro {
+  max-width: 62rem;
+  margin: 0;
+  color: var(--luna-muted);
+  line-height: 1.5;
+}
+.owner-shell .luna-cc-context {
+  margin: 0;
+}
+.luna-credit-customers .luna-fp-explanation {
+  margin: 0;
+}
+
+/* Overview: next steps. */
+.luna-cc-next {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: clamp(0.7rem, 1.1vw, 1.05rem);
+}
+.luna-cc-next-link {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.85rem 1.05rem;
+  border-radius: 1rem;
+  background: var(--luna-panel);
+  color: var(--luna-ink);
+  text-decoration: none;
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 4%),
+    0 14px 34px -22px rgb(0 0 0 / 22%);
+}
+.luna-cc-next-link strong {
+  color: var(--luna-purple);
+  font-family: var(--luna-display);
+  font-size: 1.02rem;
+  letter-spacing: 0.02em;
+}
+.luna-cc-next-link span {
+  color: var(--luna-muted);
+  font-size: 0.86rem;
+}
+.luna-cc-next-link:hover {
+  background: rgb(255 255 255 / 80%);
+}
+
+/* Credit: customers who owe money, as cards with label/value rows. */
+.luna-cc-owing {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  gap: clamp(0.6rem, 1vw, 0.9rem);
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.luna-cc-owing-item {
+  display: grid;
+  align-content: start;
+  gap: 0.55rem;
+  min-width: 0;
+  padding: 0.85rem 1rem;
+  border-radius: 1rem;
+  background: rgb(255 255 255 / 52%);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 6%);
+}
+.luna-cc-owing-item[data-tone='bad'] {
+  box-shadow:
+    inset 0.25rem 0 0 var(--luna-fp-unavailable),
+    inset 0 0 0 1px rgb(0 0 0 / 6%);
+}
+.luna-cc-owing-head {
+  display: grid;
+  gap: 0.35rem;
+}
+.owner-shell .luna-panel .luna-cc-owing-head h3 {
+  margin: 0;
+  color: var(--luna-ink);
+  font-family: var(--luna-display);
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+.luna-cc-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+.luna-credit-customers .luna-ws-status {
+  max-width: 100%;
+  white-space: normal;
+}
+.luna-cc-pager {
+  align-items: center;
+  margin-top: 0.9rem;
+}
+
+/* Credit: recent credit sales. */
+.luna-cc-recent {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.luna-cc-recent-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.2rem 0.8rem;
+  padding: 0.55rem 0.8rem;
+  border-radius: 0.85rem;
+  background: var(--luna-fp-row-bg);
+}
+.luna-cc-recent-item > div {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+.luna-cc-recent-item .luna-fp-muted {
+  font-size: 0.84rem;
+}
+.luna-cc-recent-icon {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.6rem;
+  background: rgb(255 255 255 / 85%);
+  color: var(--luna-title);
+}
+.luna-cc-recent-icon svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+.luna-cc-recent-item > a,
+.luna-cc-history a {
+  color: var(--luna-purple);
+  font-weight: 650;
+  white-space: nowrap;
+}
+.owner-shell .luna-cc-history {
+  margin-top: 0.8rem;
+}
+@container luna-fp (max-width: 37.99rem) {
+  .luna-cc-recent-item {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .luna-cc-recent-item > a {
+    grid-column: 2;
+  }
+}

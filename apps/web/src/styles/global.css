@@ -51,6 +51,52 @@ html {
 .owner-pulse {
   border-left: 0.3rem solid var(--avyl-green);
 }
+.luna-setup-checklist {
+  margin: 0 0 1rem;
+  border-left-color: var(--luna-purple);
+}
+.luna-setup-checklist > p {
+  max-width: 60rem;
+}
+.luna-setup-checklist ul {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.luna-setup-checklist li {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.65rem 0;
+  border-top: 1px solid rgb(18 18 18 / 10%);
+}
+.luna-setup-checklist li > span {
+  color: var(--luna-purple);
+  font-size: 1.2rem;
+  font-weight: 750;
+}
+.luna-setup-checklist li div {
+  display: grid;
+  gap: 0.2rem;
+}
+.luna-setup-checklist li small {
+  color: var(--avyl-muted);
+}
+.luna-setup-checklist li a {
+  color: var(--luna-purple);
+  font-weight: 700;
+}
+@media (max-width: 580px) {
+  .luna-setup-checklist li {
+    grid-template-columns: 1.5rem minmax(0, 1fr);
+  }
+  .luna-setup-checklist li a {
+    grid-column: 2;
+  }
+}
 .owner-pulse h2,
 .owner-card h2 {
   margin: 0;

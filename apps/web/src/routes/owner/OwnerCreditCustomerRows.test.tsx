@@ -1,6 +1,6 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { OwnerCreditCustomerRows } from './OwnerPages';
+import { OwnerCreditCustomerRows } from './OwnerCreditCustomersPage';
 import type { OwnerCreditSummary } from '@avyl/sync-contracts';
 
 afterEach(cleanup);
@@ -29,11 +29,12 @@ describe('Owner Credit customer presentation privacy', () => {
 
     const { container } = render(<OwnerCreditCustomerRows customers={rows} />);
     expect(container).toHaveTextContent('Privacy Sentinel');
-    expect(container).toHaveTextContent('outstanding R25.00');
-    expect(container).toHaveTextContent('overdue R5.00');
-    expect(container).toHaveTextContent('oldest due 2026-10-01');
-    expect(container).toHaveTextContent('available Credit/headroom R15.00');
-    expect(container).toHaveTextContent('Eligible');
+    // Label/value rows: each value sits beside its label.
+    expect(container).toHaveTextContent(/Outstanding\s*R25\.00/u);
+    expect(container).toHaveTextContent(/Overdue\s*R5\.00/u);
+    expect(container).toHaveTextContent(/Oldest open due date\s*2026-10-01/u);
+    expect(container).toHaveTextContent(/Available credit\s*R15\.00/u);
+    expect(container).toHaveTextContent('Eligible for credit');
     for (const forbidden of [
       'PHONE_SENTINEL',
       'ID_NUMBER_SENTINEL',

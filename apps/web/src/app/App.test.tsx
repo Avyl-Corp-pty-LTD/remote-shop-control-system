@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -83,6 +83,7 @@ vi.mock('../auth/useAccess', () => ({
       inspectSignOutWork: mocks.inspectSignOutWork,
       signOutError: null,
       retry: mocks.retry,
+      applyConfirmedShopName: vi.fn(),
     };
   },
 }));
@@ -203,6 +204,90 @@ describe('authentication and access routes', () => {
     expect(screen.queryByRole('heading', { name: 'Shop Overview' })).not.toBeInTheDocument();
   });
 
+  it('serves Account → Settings, its sections and the old Workers address in the real routes', async () => {
+    const owner = {
+      kind: 'owner_ready',
+      membership: { id: 'm1', shopId: 's1', shopName: 'Test Shop', role: 'owner', revokedAt: null },
+    };
+    for (const [path, section] of [
+      ['/owner/settings', 'Shop name'],
+      ['/owner/settings/shop', 'Shop name'],
+      ['/owner/settings/workers', 'Workers'],
+      ['/owner/workers', 'Workers'],
+    ] as const) {
+      mocks.access = owner;
+      const view = renderAt(path);
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Settings' }, { timeout: 5000 }),
+      ).toBeInTheDocument();
+      expect(
+        await screen.findByRole('heading', { level: 2, name: section }, { timeout: 5000 }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('navigation', { name: 'Settings sections' })).toBeInTheDocument();
+      view.unmount();
+    }
+
+    mocks.access = {
+      kind: 'worker_ready',
+      membership: {
+        id: 'm2',
+        shopId: 's1',
+        shopName: 'Test Shop',
+        role: 'worker',
+        revokedAt: null,
+      },
+    };
+    renderAt('/owner/settings/workers');
+    expect(await screen.findByRole('heading', { name: 'Today at Test Shop' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Settings' })).not.toBeInTheDocument();
+  });
+
+  it('serves Credit Customers and keeps the old Customers and Credit links in their sections', async () => {
+    const owner = {
+      kind: 'owner_ready',
+      membership: { id: 'm1', shopId: 's1', shopName: 'Test Shop', role: 'owner', revokedAt: null },
+    };
+    for (const [path, section] of [
+      ['/owner/credit-customers', 'Overview'],
+      ['/owner/credit-customers/customers', 'Customers'],
+      ['/owner/customers', 'Customers'],
+      ['/owner/credit', 'Credit'],
+    ] as const) {
+      mocks.access = owner;
+      const view = renderAt(path);
+      expect(
+        await screen.findByRole(
+          'heading',
+          { level: 1, name: 'Credit Customers' },
+          { timeout: 5000 },
+        ),
+      ).toBeInTheDocument();
+      const tabs = screen.getByRole('navigation', { name: 'Credit Customers sections' });
+      expect(
+        await within(tabs).findByRole(
+          'link',
+          { name: section, current: 'page' },
+          { timeout: 5000 },
+        ),
+      ).toBeInTheDocument();
+      view.unmount();
+    }
+
+    mocks.access = {
+      kind: 'worker_ready',
+      membership: {
+        id: 'm2',
+        shopId: 's1',
+        shopName: 'Test Shop',
+        role: 'worker',
+        revokedAt: null,
+      },
+    };
+    renderAt('/owner/credit-customers/credit');
+    expect(await screen.findByRole('heading', { name: 'Today at Test Shop' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Credit Customers' })).not.toBeInTheDocument();
+  });
+
   it('protects Financial Position as an Owner-only route', async () => {
     mocks.access = {
       kind: 'owner_ready',
@@ -266,14 +351,16 @@ describe('authentication and access routes', () => {
   it('validates sign-in fields and reports invalid credentials', async () => {
     renderAt('/sign-in');
     fireEvent.click(await screen.findByRole('button', { name: 'Sign in' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Enter a valid email address.');
+    expect(await screen.findByText('Enter your email address.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Email address')).toHaveAttribute('aria-invalid', 'true');
 
-    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'person@example.test' } });
+    fireEvent.change(screen.getByLabelText('Email address'), {
+      target: { value: 'person@example.test' },
+    });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'short' } });
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Password must be at least 10 characters.',
-    );
+    expect(await screen.findByText('Password must be at least 10 characters.')).toBeInTheDocument();
+    expect(mocks.signIn).not.toHaveBeenCalled();
 
     fireEvent.change(screen.getByLabelText('Password'), {
       target: { value: 'long-enough-password' },
@@ -285,7 +372,7 @@ describe('authentication and access routes', () => {
   it('distinguishes offline sign-in failure and explicit configuration error', async () => {
     renderAt('/sign-in');
     mocks.signIn.mockResolvedValueOnce('offline');
-    fireEvent.change(await screen.findByLabelText('Email'), {
+    fireEvent.change(await screen.findByLabelText('Email address'), {
       target: { value: 'person@example.test' },
     });
     fireEvent.change(screen.getByLabelText('Password'), {
@@ -293,12 +380,18 @@ describe('authentication and access routes', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(
-      await screen.findByText('You are offline. Connect to the internet and try again.'),
+      await screen.findByText('You’re offline. Connect to the internet and try again.'),
     ).toBeInTheDocument();
 
     mocks.access = { kind: 'configuration_error', message: 'Missing configuration.' };
     renderAt('/sign-in');
-    expect(await screen.findByText('Missing configuration.')).toBeInTheDocument();
+    // Technical configuration detail stays out of the customer-facing page.
+    expect(
+      await screen.findByText(
+        'LUNA isn’t configured on this device. Contact the person who set it up.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Missing configuration.')).not.toBeInTheDocument();
   });
 
   it('signs out the current device session', async () => {

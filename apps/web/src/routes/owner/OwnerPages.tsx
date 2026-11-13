@@ -1,7 +1,14 @@
 import { lazy, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, CircleHelp, Info, ShieldAlert } from 'lucide-react';
+import {
+  AlertTriangle,
+  CircleCheck,
+  CircleHelp,
+  CircleSlash,
+  Info,
+  ShieldAlert,
+} from 'lucide-react';
 import { logReaderFailure, readerDiagnostic } from './ownerCostingCopy';
 import {
   acceptOwnerSnapshot,
@@ -23,6 +30,13 @@ import { OwnerPageTitle } from './OwnerPageTitle';
 import ExistingOwnerHome from './OwnerHomePage';
 import ExistingStock from './OwnerStockPage';
 import { Money } from './OwnerMoney';
+import {
+  InfoRow,
+  MetricCard,
+  MetricSkeleton,
+  StatePanel,
+  WorkspacePanel,
+} from './owner-workspace-ui';
 import { CatalogueWorkspace } from '../../features/catalogue/CatalogueWorkspace';
 import { CashDepositCustodyPanel } from '../../features/cash/CashDepositCustodyPanel';
 import type {
@@ -32,8 +46,6 @@ import type {
   OwnerAttentionItem,
   OwnerAttentionItemsPage as AttentionPageData,
   OwnerActivityItemsPage as ActivityPageData,
-  OwnerActivityFeedV2,
-  OwnerCreditSummary,
   OwnerExpenseRegisterV3,
   OwnerSessionHistoryV1,
 } from '@avyl/sync-contracts';
@@ -46,7 +58,6 @@ import { ResolutionPanel } from './ResolutionPanel';
 import { resolutionSubjectOf } from '../../features/resolution/resolution-subject';
 import { formatRefundActivity, parseRefundActivity } from './RefundPresentation.helpers';
 import { RefundLifecycleTile } from './RefundPresentation';
-import { presentActivity } from './activity-presentation';
 import {
   readOwnerCustomers,
   registerOwnerCustomer,
@@ -944,7 +955,7 @@ function OwnerOverviewDashboard() {
           <Section
             id="owner-credit"
             title="Credit"
-            to="/owner/credit"
+            to="/owner/credit-customers/overview"
             className="luna-panel luna-credit"
           >
             <ReadState loading={home.isLoading} failed={home.isError} />
@@ -1544,7 +1555,11 @@ export function OwnerAttentionPage() {
                   displayedFirst.totals.categories.unresolvedOperations,
                   '/owner/activity',
                 ],
-                ['Credit', displayedFirst.totals.categories.credit, '/owner/credit'],
+                [
+                  'Credit',
+                  displayedFirst.totals.categories.credit,
+                  '/owner/credit-customers/credit',
+                ],
                 ['Stock levels', displayedFirst.totals.categories.stockLevel, '/owner/stock'],
                 ['Device freshness', displayedFirst.totals.categories.freshness, '/owner'],
               ] as const
@@ -1710,58 +1725,131 @@ export function OwnerDigitalSalePolicyControls() {
       setBusy(false);
     }
   }
+  const maximum =
+    policy === null
+      ? null
+      : policy.ceilingCents === null
+        ? 'Not configured'
+        : (formatOwnerMoney(policy.ceilingCents) ?? 'Unavailable');
   return (
-    <Section title="Digital sale policy">
-      {loading ? <p role="status">Loading policy…</p> : null}
-      {error && <p role="alert">{error}</p>}
-      {message && <p role="status">{message}</p>}
-      {policy && (
-        <>
-          <p>
-            Status: <strong>{policy.enabled ? 'Active' : 'Disabled'}</strong>
-          </p>
-          <p>
-            Current maximum:{' '}
-            <strong>
-              {policy.ceilingCents === null
-                ? 'Not configured'
-                : (formatOwnerMoney(policy.ceilingCents) ?? 'Unavailable')}
-            </strong>
-          </p>
-          <p>
-            Maximum applies to each digital-only sale total. Disabling blocks new digital sale
-            submissions. LUNA records the sale and payment only; it does not issue airtime or
-            electricity value.
-          </p>
-          <label>
-            Maximum value per sale (R)
-            <input
-              inputMode="decimal"
-              value={ceiling}
-              onChange={(event) => setCeiling(event.currentTarget.value)}
-              placeholder="Enter a maximum"
-            />
-          </label>
-          <div className="owner-actions">
-            <button type="button" disabled={busy || loading} onClick={() => void save(true)}>
-              {busy ? 'Saving…' : policy.enabled ? 'Save ceiling' : 'Set ceiling and enable'}
-            </button>
-            {policy.enabled && (
-              <button type="button" disabled={busy || loading} onClick={() => void save(false)}>
-                Disable digital sales
-              </button>
-            )}
-            <button type="button" disabled={busy || loading} onClick={() => void refresh()}>
-              Refresh policy
-            </button>
-          </div>
-        </>
+    <WorkspacePanel
+      id="digital-sale-policy"
+      title="Digital sale policy"
+      className="luna-sales-policy"
+      description="Controls digital-only cash sales such as airtime and electricity."
+    >
+      {loading && (
+        <p className="luna-fp-inline-status" role="status">
+          Loading policy…
+        </p>
       )}
-    </Section>
+      {error && (
+        <p className="luna-fp-inline-status" role="alert">
+          {error}
+        </p>
+      )}
+      {message && (
+        <p className="luna-ws-notice" role="status">
+          {message}
+        </p>
+      )}
+      {policy && (
+        <div className="luna-sales-policy-body">
+          <dl className="luna-fp-list">
+            <InfoRow label="Status">
+              <span className="luna-ws-status" data-tone={policy.enabled ? 'good' : 'neutral'}>
+                {policy.enabled ? (
+                  <CircleCheck aria-hidden="true" />
+                ) : (
+                  <CircleSlash aria-hidden="true" />
+                )}
+                <span>{policy.enabled ? 'Active' : 'Disabled'}</span>
+              </span>
+            </InfoRow>
+            <InfoRow label="Current maximum">
+              <span className="luna-fp-value">{maximum}</span>
+            </InfoRow>
+          </dl>
+          <div className="luna-sales-policy-change">
+            <p className="luna-fp-definition">
+              Maximum applies to each digital-only sale total. Disabling blocks new digital sale
+              submissions. LUNA records the sale and payment only; it does not issue airtime or
+              electricity value.
+            </p>
+            <div className="luna-fp-field">
+              <label htmlFor="digital-sale-ceiling">Maximum value per sale (R)</label>
+              <input
+                id="digital-sale-ceiling"
+                inputMode="decimal"
+                autoComplete="off"
+                value={ceiling}
+                onChange={(event) => setCeiling(event.currentTarget.value)}
+                placeholder="Enter a maximum"
+              />
+            </div>
+            <div className="luna-fp-actions">
+              <button
+                type="button"
+                className="luna-ws-button luna-ws-button-primary"
+                disabled={busy || loading}
+                onClick={() => void save(true)}
+              >
+                {busy ? 'Saving…' : policy.enabled ? 'Save ceiling' : 'Set ceiling and enable'}
+              </button>
+              {policy.enabled && (
+                <button
+                  type="button"
+                  className="luna-ws-button luna-ws-button-danger"
+                  disabled={busy || loading}
+                  onClick={() => void save(false)}
+                >
+                  Disable digital sales
+                </button>
+              )}
+              <button
+                type="button"
+                className="luna-ws-button"
+                disabled={busy || loading}
+                onClick={() => void refresh()}
+              >
+                Refresh policy
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </WorkspacePanel>
   );
 }
 
+const salesWindows = [
+  {
+    param: 'TODAY',
+    label: 'Current day',
+    description: 'Sales in the shop session that is open now.',
+  },
+  {
+    param: '7',
+    label: 'Last 7 trading sessions',
+    description: 'The 7 most recent trading sessions.',
+  },
+  {
+    param: '30',
+    label: 'Last 30 trading sessions',
+    description: 'The 30 most recent trading sessions.',
+  },
+] as const;
+
+function productKindLabel(kind: string | undefined) {
+  return kind === 'digital_service'
+    ? 'Digital'
+    : kind === 'physical'
+      ? 'Physical'
+      : 'Type unavailable';
+}
+
 export function OwnerSalesPage() {
+  const { account } = useAccess();
   const [params, setParams] = useSearchParams();
   const windowParam = params.get('window') ?? 'TODAY';
   const windowName =
@@ -1773,189 +1861,335 @@ export function OwnerSalesPage() {
   const data = useOwnerRead('sales', windowName, (shop) =>
     ownerDashboardReads.salesWithDetails(readClient(), shop, windowName),
   );
+  const selected = salesWindows.find((item) => item.param === windowParam) ?? salesWindows[0];
+  // As on Financial Performance, the Owner's choice shows at once and the URL (and so the read)
+  // follows as a router transition. A choice made from an older URL is ignored.
+  const [choice, setChoice] = useState<{ from: string; to: string } | null>(null);
+  const chosen = choice?.from === windowParam ? choice.to : selected.param;
+  const chooseWindow = (param: string) => {
+    setChoice({ from: windowParam, to: param });
+    setParams({ window: param });
+  };
+  const sales = data.data;
+  const offline = data.isPending && data.fetchStatus === 'paused';
+  const retry = (
+    <button type="button" className="luna-fp-button" onClick={() => void data.refresh()}>
+      Try again
+    </button>
+  );
   return (
-    <div className="owner-page">
+    <div className="owner-page luna-fp luna-sales">
       <OwnerPageTitle>Shop Sales</OwnerPageTitle>
-      <OwnerDigitalSalePolicyControls />
-      <label>
-        Trading window{' '}
-        <select value={windowParam} onChange={(e) => setParams({ window: e.target.value })}>
-          <option value="TODAY">Current day</option>
-          <option value="7">Last 7 trading sessions</option>
-          <option value="30">Last 30 trading sessions</option>
-        </select>
-      </label>
-      <ReadState loading={data.isLoading} failed={data.isError} />
-      {data.data && data.data.status !== 'AVAILABLE' && (
-        <p role={data.data.status === 'UNAVAILABLE' ? 'alert' : 'status'}>
-          {data.data.status === 'NO_CURRENT_BUSINESS_SESSION'
-            ? 'No current business session.'
-            : data.data.status === 'NO_TRADING_SESSIONS'
-              ? 'No trading sessions in this window.'
-              : 'Sales information unavailable.'}
+      <section className="owner-card luna-panel luna-fp-head" aria-labelledby="sales-window-title">
+        <h2 id="sales-window-title">Trading window</h2>
+        <div className="luna-fp-controls">
+          <fieldset className="luna-fp-presets">
+            <legend>Show sales for</legend>
+            {salesWindows.map((item) => (
+              <label key={item.param} className="luna-fp-preset">
+                <input
+                  type="radio"
+                  name="sales-window"
+                  value={item.param}
+                  checked={chosen === item.param}
+                  onChange={() => chooseWindow(item.param)}
+                />
+                <span>{item.label}</span>
+              </label>
+            ))}
+          </fieldset>
+          <p className="luna-fp-hint">{selected.description}</p>
+        </div>
+        <div className="luna-fp-context">
+          <p className="luna-fp-period">
+            <span className="luna-fp-period-label">Showing</span> <strong>{selected.label}</strong>
+          </p>
+          {sales && (
+            <p className="luna-fp-muted">
+              <span className="luna-fp-chip">
+                Data quality: {qualityCopy[sales.quality as keyof typeof qualityCopy] ?? 'Unknown'}
+              </span>{' '}
+              {account?.shopName ? `${account.shopName} · ` : ''}As of {formatOwnerTime(sales.asOf)}
+              {data.isFetching ? ' · Updating…' : ''}
+            </p>
+          )}
+          <p className="luna-fp-muted">
+            <a href="#digital-sale-policy" className="luna-ws-jump">
+              Digital sale policy
+            </a>
+          </p>
+        </div>
+      </section>
+
+      {offline && (
+        <StatePanel kind="offline" title="You are offline">
+          <p>Sales will load when this device is back online.</p>
+        </StatePanel>
+      )}
+      {data.isLoading && !offline && <MetricSkeleton count={3} label="Loading sales" />}
+      {data.isError && !sales && (
+        <StatePanel kind="failure" title="Sales could not be loaded" action={retry}>
+          <p>LUNA couldn’t confirm sales for this window. Nothing is shown rather than a guess.</p>
+        </StatePanel>
+      )}
+      {data.isError && sales && (
+        <p className="luna-fp-inline-status" role="alert">
+          The latest update did not load; sales shown are as of {formatOwnerTime(sales.asOf)}.{' '}
+          <button type="button" className="luna-fp-link-button" onClick={() => void data.refresh()}>
+            Try again
+          </button>
         </p>
       )}
-      {data.data?.status === 'AVAILABLE' && (
+      {sales?.status === 'NO_CURRENT_BUSINESS_SESSION' && (
+        <StatePanel
+          kind="empty"
+          title="No shop session is open"
+          action={
+            <button type="button" className="luna-fp-button" onClick={() => chooseWindow('7')}>
+              Show the last 7 trading sessions
+            </button>
+          }
+        >
+          <p>
+            No current business session. Current-day sales appear here once a shop session is
+            opened.
+          </p>
+        </StatePanel>
+      )}
+      {sales?.status === 'NO_TRADING_SESSIONS' && (
+        <StatePanel kind="empty" title="No trading sessions in this window">
+          <p>No shop session was opened in this window, so there are no sales to show.</p>
+        </StatePanel>
+      )}
+      {sales?.status === 'UNAVAILABLE' && (
+        <StatePanel kind="failure" title="Sales information unavailable" action={retry}>
+          <p>LUNA couldn’t confirm sales for this window. Nothing is shown rather than a guess.</p>
+        </StatePanel>
+      )}
+
+      {sales?.status === 'AVAILABLE' && (
         <>
-          <p className="owner-sales-disclosure">
-            This trading-session summary uses the existing gross basis. Open Reports for canonical
-            corrections and completed-refund adjustments.
-          </p>
-          <p>
-            Gross sales{' '}
-            <strong>
-              <Money cents={data.data.grossSalesCents} />
-            </strong>
-          </p>
-          <p>
-            Transactions <strong>{data.data.transactionCount ?? 'Unknown'}</strong>
-          </p>
-          <p>
-            Average per sale (rounded):{' '}
-            {data.data.averageBasketDenominator === 0
-              ? 'No sales'
-              : (formatOwnerAverage(
-                  data.data.averageBasketNumeratorCents,
-                  data.data.averageBasketDenominator,
-                ) ?? 'Unknown')}
-          </p>
-          <Section title="Payment mix">
-            <dl>
-              <dt>Cash</dt>
-              <dd>
-                <Money cents={data.data.cashCents} />
-              </dd>
-              <dt>Card</dt>
-              <dd>
-                <Money cents={data.data.cardCents} />
-              </dd>
-              <dt>Credit</dt>
-              <dd>
-                <Money cents={data.data.creditCents} />
-              </dd>
-              <dt>Unallocated / tender not recorded</dt>
-              <dd>
-                <Money cents={data.data.unallocatedTenderCents} />
-              </dd>
-            </dl>
-          </Section>
-          <Section title="Trading sessions">
-            <ol>
-              {data.data.sessions.map((s) => (
-                <li key={s.sessionId}>
-                  {s.businessDate}
-                  {s.inProgress ? ' · in progress' : ''} · <Money cents={s.grossSalesCents} /> ·{' '}
-                  {s.transactionCount} transactions
-                </li>
-              ))}
-            </ol>
-          </Section>
-          <Section title="Top products by quantity">
-            <div className="owner-sales-table">
-              <table aria-label="Top products by quantity">
-                <thead>
-                  <tr>
-                    <th scope="col">Product</th>
-                    <th scope="col">Type</th>
-                    <th scope="col">Quantity</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.data.topProductsByQuantity.map((p) => (
-                    <tr key={p.productId}>
-                      <td>{p.productName}</td>
-                      <td>
-                        {data.data?.topProductKinds[p.productId] === 'digital_service'
-                          ? 'Digital'
-                          : data.data?.topProductKinds[p.productId] === 'physical'
-                            ? 'Physical'
-                            : 'Type unavailable'}
-                      </td>
-                      <td>{formatOwnerQuantity(p.quantityThousandths, p.unitCode)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+          <section aria-labelledby="sales-summary-title" className="luna-fp-summary">
+            <h2 id="sales-summary-title" className="sr-only">
+              Sales summary
+            </h2>
+            <div className="luna-fp-metrics">
+              <MetricCard
+                id="sales-gross-title"
+                label="Gross sales"
+                value={<Money cents={sales.grossSalesCents} />}
+                definition="Sale totals as recorded, before corrections and refunds."
+              />
+              <MetricCard
+                id="sales-count-title"
+                label="Transactions"
+                value={sales.transactionCount ?? 'Unknown'}
+                definition="Sales recorded in this window."
+              />
+              <MetricCard
+                id="sales-average-title"
+                label="Average per sale"
+                value={
+                  sales.averageBasketDenominator === 0
+                    ? 'No sales'
+                    : (formatOwnerAverage(
+                        sales.averageBasketNumeratorCents,
+                        sales.averageBasketDenominator,
+                      ) ?? 'Unknown')
+                }
+                definition="Gross sales per transaction, rounded."
+              />
             </div>
-          </Section>
-          <Section title="Top products by revenue">
-            <div className="owner-sales-table">
-              <table aria-label="Top products by revenue">
-                <thead>
-                  <tr>
-                    <th scope="col">Product</th>
-                    <th scope="col">Type</th>
-                    <th scope="col">Revenue</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.data.topProductsByRevenue.map((p) => (
-                    <tr key={p.productId}>
-                      <td>{p.productName}</td>
-                      <td>
-                        {data.data?.topProductKinds[p.productId] === 'digital_service'
-                          ? 'Digital'
-                          : data.data?.topProductKinds[p.productId] === 'physical'
-                            ? 'Physical'
-                            : 'Type unavailable'}
-                      </td>
-                      <td>
-                        <Money cents={p.grossSalesCents} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Section>
-          <Section title="Latest Sales">
-            <div className="owner-sales-latest">
-              {data.data.recentSales.map((s) => {
-                const details = data.data?.recentSaleDetails.find(
-                  (item) => item.saleId === s.saleId,
-                );
-                const names = details?.lines.map((line) => line.name) ?? [];
-                const kinds = new Set(
-                  details?.lines.map((line) => line.kind).filter(Boolean) ?? [],
-                );
-                const typeLabel =
-                  kinds.size > 1
-                    ? 'Mixed'
-                    : kinds.has('digital_service')
-                      ? 'Digital'
-                      : kinds.has('physical')
-                        ? 'Physical'
-                        : 'Type unavailable';
-                const productSummary =
-                  names.length > 1
-                    ? `${names[0]} + ${names.length - 1} more`
-                    : (names[0] ?? 'Product details unavailable');
-                return (
-                  <article className="owner-sales-latest-row" key={s.saleId}>
-                    <div className="owner-sales-latest-main">
-                      <strong>{productSummary}</strong>
-                      <span>
-                        {typeLabel} · {actorLabel(s.actorRole)} · {formatOwnerTime(s.recordedAt)}
+            <p className="luna-fp-explanation owner-sales-disclosure">
+              This trading-session summary uses the existing gross basis. Open{' '}
+              <Link to="/owner/reports">Reports</Link> for canonical corrections and
+              completed-refund adjustments.
+            </p>
+          </section>
+
+          <div className="luna-ws-pair">
+            <WorkspacePanel
+              id="sales-payment-mix"
+              title="Payment mix"
+              description="How the gross sales in this window were paid."
+            >
+              <dl className="luna-fp-list">
+                <InfoRow label="Cash">
+                  <span className="luna-fp-value">
+                    <Money cents={sales.cashCents} />
+                  </span>
+                </InfoRow>
+                <InfoRow label="Card">
+                  <span className="luna-fp-value">
+                    <Money cents={sales.cardCents} />
+                  </span>
+                </InfoRow>
+                <InfoRow label="Credit">
+                  <span className="luna-fp-value">
+                    <Money cents={sales.creditCents} />
+                  </span>
+                </InfoRow>
+                <InfoRow label="Unallocated / tender not recorded">
+                  <span className="luna-fp-value">
+                    <Money cents={sales.unallocatedTenderCents} />
+                  </span>
+                </InfoRow>
+              </dl>
+            </WorkspacePanel>
+            <WorkspacePanel
+              id="sales-sessions"
+              title="Trading sessions"
+              description="Gross sales for each shop session in this window."
+            >
+              {sales.sessions.length === 0 ? (
+                <p className="luna-fp-muted">No trading sessions in this window.</p>
+              ) : (
+                <dl className="luna-fp-list">
+                  {sales.sessions.map((session) => (
+                    <InfoRow
+                      key={session.sessionId}
+                      label={
+                        <>
+                          {session.businessDate}
+                          {session.inProgress && (
+                            <span className="luna-ws-status luna-ws-inline" data-tone="active">
+                              In progress
+                            </span>
+                          )}
+                        </>
+                      }
+                      note={`${session.transactionCount} ${session.transactionCount === 1 ? 'transaction' : 'transactions'}`}
+                    >
+                      <span className="luna-fp-value">
+                        <Money cents={session.grossSalesCents} />
                       </span>
-                    </div>
-                    <div className="owner-sales-latest-value">
-                      <strong>
-                        <Money cents={s.grossCents} />
-                      </strong>
-                      <span>
-                        {details?.paymentMethods.length
-                          ? details.paymentMethods.join(' + ')
-                          : 'Payment unavailable'}
-                      </span>
-                    </div>
-                    <Link to={`/owner/reports/sale/${s.saleId}`}>Sale details</Link>
-                  </article>
-                );
-              })}
-            </div>
-          </Section>
+                    </InfoRow>
+                  ))}
+                </dl>
+              )}
+            </WorkspacePanel>
+          </div>
+          <div className="luna-ws-pair">
+            <WorkspacePanel id="sales-top-quantity" title="Top products by quantity">
+              <SalesProductTable
+                label="Top products by quantity"
+                measure="Quantity"
+                rows={sales.topProductsByQuantity.map((product) => ({
+                  id: product.productId,
+                  name: product.productName,
+                  kind: productKindLabel(sales.topProductKinds[product.productId]),
+                  value: formatOwnerQuantity(product.quantityThousandths, product.unitCode),
+                }))}
+              />
+            </WorkspacePanel>
+            <WorkspacePanel id="sales-top-revenue" title="Top products by revenue">
+              <SalesProductTable
+                label="Top products by revenue"
+                measure="Revenue"
+                rows={sales.topProductsByRevenue.map((product) => ({
+                  id: product.productId,
+                  name: product.productName,
+                  kind: productKindLabel(sales.topProductKinds[product.productId]),
+                  value: <Money cents={product.grossSalesCents} />,
+                }))}
+              />
+            </WorkspacePanel>
+          </div>
+
+          <WorkspacePanel
+            id="sales-latest"
+            title="Latest Sales"
+            description="The most recent sales in this window. Open a sale for its lines, payments and corrections."
+          >
+            {sales.recentSales.length === 0 ? (
+              <p className="luna-fp-muted">No sales recorded in this window yet.</p>
+            ) : (
+              <div className="owner-sales-latest">
+                {sales.recentSales.map((s) => {
+                  const details = sales.recentSaleDetails.find((item) => item.saleId === s.saleId);
+                  const names = details?.lines.map((line) => line.name) ?? [];
+                  const kinds = new Set(
+                    details?.lines.map((line) => line.kind).filter(Boolean) ?? [],
+                  );
+                  const typeLabel =
+                    kinds.size > 1
+                      ? 'Mixed'
+                      : kinds.has('digital_service')
+                        ? 'Digital'
+                        : kinds.has('physical')
+                          ? 'Physical'
+                          : 'Type unavailable';
+                  const productSummary =
+                    names.length > 1
+                      ? `${names[0]} + ${names.length - 1} more`
+                      : (names[0] ?? 'Product details unavailable');
+                  return (
+                    <article className="owner-sales-latest-row" key={s.saleId}>
+                      <div className="owner-sales-latest-main">
+                        <strong>{productSummary}</strong>
+                        <span>
+                          {typeLabel} · {actorLabel(s.actorRole)} · {formatOwnerTime(s.recordedAt)}
+                        </span>
+                      </div>
+                      <div className="owner-sales-latest-value">
+                        <strong>
+                          <Money cents={s.grossCents} />
+                        </strong>
+                        <span>
+                          {details?.paymentMethods.length
+                            ? details.paymentMethods.join(' + ')
+                            : 'Payment unavailable'}
+                        </span>
+                      </div>
+                      <Link to={`/owner/reports/sale/${s.saleId}`}>Sale details</Link>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </WorkspacePanel>
         </>
       )}
+
+      <OwnerDigitalSalePolicyControls />
+    </div>
+  );
+}
+
+function SalesProductTable({
+  label,
+  measure,
+  rows,
+}: {
+  label: string;
+  measure: string;
+  rows: { id: string; name: string; kind: string; value: ReactNode }[];
+}) {
+  if (rows.length === 0) return <p className="luna-fp-muted">No products sold in this window.</p>;
+  return (
+    <div className="luna-fp-table-wrap">
+      <table className="luna-fp-table luna-ws-table" aria-label={label}>
+        <thead>
+          <tr>
+            <th scope="col">Product</th>
+            <th scope="col">Type</th>
+            <th scope="col" className="luna-ws-num">
+              {measure}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.id}>
+              <th scope="row">{row.name}</th>
+              <td data-label="Type">{row.kind}</td>
+              <td data-label={measure} className="luna-ws-num">
+                {row.value}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -2281,7 +2515,7 @@ export function OwnerReportsPage() {
         <a href="#credit-report">Credit history</a>
         <a href="#stock-report">Stock quantities</a>
         <Link to="/owner/stock">Purchases and stock</Link>
-        <Link to="/owner/credit">Credit</Link>
+        <Link to="/owner/credit-customers/credit">Credit</Link>
         <Link to="/owner/activity">Activity</Link>
         <Link to="/owner/attention">Attention</Link>
       </nav>
@@ -2528,7 +2762,7 @@ export function OwnerReportsPage() {
                 <Link to="/owner/stock">Stock quantities</Link>
               </li>
               <li>
-                <Link to="/owner/credit">Credit and receivables</Link>
+                <Link to="/owner/credit-customers/credit">Credit and receivables</Link>
               </li>
               <li>
                 <Link to="/owner/activity">Activity</Link>
@@ -3550,7 +3784,7 @@ export function OwnerStockRoutePage() {
   const requested = searchParams.get('view');
   const view = stockViews.find((item) => item === requested) ?? 'overview';
   return (
-    <div className="owner-page owner-stock-route">
+    <div className="owner-page owner-stock-route luna-fp luna-stock">
       <OwnerPageTitle>Shop Stock</OwnerPageTitle>
       <nav className="owner-stock-navigation" aria-label="Stock sections">
         {stockViews.map((item) => (
@@ -3565,7 +3799,7 @@ export function OwnerStockRoutePage() {
           </Link>
         ))}
       </nav>
-      <p className="owner-stock-context">
+      <p className="owner-stock-context luna-ws-intro">
         {view === 'overview' && 'Current stock position, selling risk and integrity.'}
         {view === 'products' && 'Manage stock visibility, thresholds and opening quantities.'}
         {view === 'procurement' && 'Track suppliers, purchase orders and recorded receipts.'}
@@ -3608,135 +3842,173 @@ function OwnerCostingRoute() {
 function OwnerStockSummary() {
   const data = useOwnerRead('stock', null, (shop) => ownerDashboardReads.stock(readClient(), shop));
   const d = data.data;
-  return (
-    <>
-      {
-        <Section title="Stock at a glance">
-          <ReadState loading={data.isLoading} failed={data.isError} />
-          {d?.status === 'UNAVAILABLE' && (
-            <p role="alert">Stock summary is unavailable. Retry when the connection is restored.</p>
-          )}
-          {d?.status === 'AVAILABLE' && d.counts && (
-            <div className="owner-stock-summary-grid">
-              <p>
-                <strong>{d.counts.physical}</strong>
-                <span>Physical products</span>
-              </p>
-              <p>
-                <strong>{d.counts.outOfStock}</strong>
-                <span>Out of stock</span>
-              </p>
-              <p>
-                <strong>{d.counts.lowStock}</strong>
-                <span>Low stock</span>
-              </p>
-              <p>
-                <strong>{d.counts.notInitialized}</strong>
-                <span>Opening stock needed</span>
-              </p>
-              <p>
-                <strong>{d.inTransitThousandths === '0' ? 'None' : 'Expected'}</strong>
-                <span>Stock still due from orders</span>
-              </p>
-              <p>
-                <strong>{d.reconciliationRequiredCount}</strong>
-                <span>Count decisions</span>
-              </p>
-              <p>
-                <strong>{d.unresolvedDiscrepancyCount}</strong>
-                <span>Unresolved differences</span>
-              </p>
-              <p>
-                <strong>{d.receivingExceptionCount}</strong>
-                <span>Receiving exceptions</span>
-              </p>
-            </div>
-          )}
-          {d?.status === 'AVAILABLE' && (
-            <>
-              <p>
-                Integrity: <Quality value={d.quality} />
-              </p>
-              <p>Count state: {d.countState ? stockCountCopy[d.countState] : 'Not confirmed'}</p>
-              <p>
-                Updated {formatOwnerTime(d.sourceAsOf)}. Unsynced device activity:{' '}
-                {d.possibleUnsynced ? 'possible' : 'none reported'}.
-              </p>
-            </>
-          )}
-          <Link to="/owner/stock?view=products">Review products</Link>
-          {' · '}
-          <Link to="/owner/stock?view=reconciliation">Review stock exceptions</Link>
-        </Section>
-      }
-    </>
+  const offline = data.isPending && data.fetchStatus === 'paused';
+  const retry = (
+    <button type="button" className="luna-fp-button" onClick={() => void data.refresh()}>
+      Try again
+    </button>
   );
-}
-
-export function OwnerCreditPage() {
-  const data = useOwnerRead('credit', null, (shop) =>
-    ownerDashboardReads.credit(readClient(), shop),
-  );
-  const d = data.data;
+  const count = (value: number | null) => (value === null ? 'Unavailable' : value);
+  if (offline)
+    return (
+      <StatePanel kind="offline" title="You are offline">
+        <p>The stock summary will load when this device is back online.</p>
+      </StatePanel>
+    );
+  if (data.isLoading) return <MetricSkeleton count={4} label="Loading stock summary" />;
+  if ((data.isError && !d) || d?.status === 'UNAVAILABLE')
+    return (
+      <StatePanel kind="failure" title="Stock summary unavailable" action={retry}>
+        <p>LUNA couldn’t confirm the stock position. No counts are shown rather than zero.</p>
+      </StatePanel>
+    );
+  if (!d || d.status !== 'AVAILABLE') return null;
+  const counts = d.counts;
   return (
-    <div className="owner-page">
-      <OwnerPageTitle>Shop Credit</OwnerPageTitle>
-      <ReadState loading={data.isLoading} failed={data.isError} />
-      {d?.status === 'UNAVAILABLE' && <p role="alert">Credit information unavailable.</p>}
-      {d?.status === 'AVAILABLE' && (
-        <>
-          <Quality value={d.quality} />
-          <p>
-            Outstanding is recorded credit obligations remaining after recorded repayments. Overdue
-            uses each obligation’s recorded due date; headroom is the current limit less outstanding
-            and does not promise future approval.
-          </p>
-          <p>
-            Outstanding: <Money cents={d.outstandingCents} />
-          </p>
-          <p>Customers with balance: {d.customerCount}</p>
-          <p>
-            Overdue: <Money cents={d.overdueCents} /> · {d.overdueCustomers} customers
-          </p>
-          <p>Banned customers: {d.bannedCustomers}</p>
-          <p>
-            Repayments this session: <Money cents={d.repaymentsCurrentSessionCents} />
-          </p>
-          <p>Customers with available Credit: {d.customersWithHeadroom}</p>
-          <OwnerCreditCustomerPages />
-          <Section title="Recent Credit Sales">
-            <ol>
-              {d.recentCreditSales?.map((s) => (
-                <li key={s.saleId}>
-                  <Money cents={s.creditCents} /> · {formatOwnerTime(s.recordedAt)}
-                </li>
-              ))}
-            </ol>
-          </Section>
-        </>
+    <section className="luna-stock-overview" aria-labelledby="stock-overview-title">
+      <h2 id="stock-overview-title" className="sr-only">
+        Stock at a glance
+      </h2>
+      {data.isError && (
+        <p className="luna-fp-inline-status" role="alert">
+          The latest update did not load; the summary shown is as of {formatOwnerTime(d.asOf)}.{' '}
+          <button type="button" className="luna-fp-link-button" onClick={() => void data.refresh()}>
+            Try again
+          </button>
+        </p>
       )}
-    </div>
-  );
-}
-
-export function OwnerCreditCustomerRows({
-  customers,
-}: {
-  customers: NonNullable<OwnerCreditSummary['customers']>;
-}) {
-  return (
-    <ul>
-      {customers.map((c) => (
-        <li key={c.customerRef}>
-          {c.name ?? 'Name unavailable'} {c.surname ?? ''} · outstanding{' '}
-          <Money cents={c.outstandingCents} /> · overdue <Money cents={c.overdueCents} /> · oldest
-          due {c.oldestOpenDueOn ?? 'None'} · ban {c.banActive ? 'Active' : 'Not active'} · until{' '}
-          {c.banUntilExclusive ?? 'No date'} · available Credit/headroom{' '}
-          <Money cents={c.availableHeadroomCents} /> ·{' '}
-          {eligibilityCopy[c.eligibilityReason] ?? 'Credit eligibility unknown'}
-        </li>
-      ))}
-    </ul>
+      <p className="luna-fp-muted luna-stock-context-line">
+        <span className="luna-fp-chip">Data quality: {qualityCopy[d.quality]}</span> Stock record
+        updated {formatOwnerTime(d.sourceAsOf)}
+      </p>
+      {counts && counts.physical === 0 ? (
+        <StatePanel
+          kind="empty"
+          title="No stocked products yet"
+          action={
+            <>
+              <Link className="luna-fp-button" to="/owner/catalogue">
+                Open Catalogue
+              </Link>
+              <Link className="luna-ws-button" to="/owner/stock?view=products">
+                Products
+              </Link>
+            </>
+          }
+        >
+          <p>
+            Add physical products in the Catalogue and record their opening stock. Selling risks and
+            stock exceptions will appear here once products are tracked.
+          </p>
+        </StatePanel>
+      ) : counts ? (
+        <div className="luna-fp-metrics">
+          <MetricCard
+            id="stock-physical-title"
+            label="Physical products"
+            value={counts.physical}
+            definition={`${counts.active} active · ${counts.inactive} inactive`}
+          />
+          <MetricCard
+            id="stock-out-title"
+            label="Out of stock"
+            value={counts.outOfStock}
+            definition="Active, sellable products with opening stock recorded and none expected now."
+          />
+          <MetricCard
+            id="stock-low-title"
+            label="Low stock"
+            value={counts.lowStock}
+            definition={`At or below their low-stock level · ${counts.missingThreshold} without a level set.`}
+          />
+          <MetricCard
+            id="stock-opening-title"
+            label="Opening stock needed"
+            value={counts.notInitialized}
+            definition="Active products without a recorded opening quantity."
+          />
+        </div>
+      ) : null}
+      <div className="luna-ws-pair">
+        <WorkspacePanel
+          id="stock-exceptions"
+          title="Stock exceptions"
+          description="Differences and deliveries that need a decision or follow-up."
+        >
+          <dl className="luna-fp-list">
+            <InfoRow label="Count decisions waiting">
+              <span className="luna-fp-value">{count(d.reconciliationRequiredCount)}</span>
+            </InfoRow>
+            <InfoRow label="Unresolved differences">
+              <span className="luna-fp-value">{count(d.unresolvedDiscrepancyCount)}</span>
+            </InfoRow>
+            <InfoRow label="Receiving exceptions">
+              <span className="luna-fp-value">{count(d.receivingExceptionCount)}</span>
+            </InfoRow>
+            <InfoRow label="Stock still due from orders">
+              <span className="luna-fp-value">
+                {d.inTransitThousandths === null
+                  ? 'Unavailable'
+                  : d.inTransitThousandths === '0'
+                    ? 'None'
+                    : 'Expected'}
+              </span>
+            </InfoRow>
+          </dl>
+          <div className="luna-fp-actions">
+            <Link className="luna-ws-button" to="/owner/stock?view=reconciliation">
+              Review stock exceptions
+            </Link>
+            <Link
+              className="luna-ws-button"
+              to="/owner/stock?view=procurement&procurement=deliveries"
+            >
+              Deliveries
+            </Link>
+          </div>
+        </WorkspacePanel>
+        <WorkspacePanel
+          id="stock-health"
+          title="Operational health"
+          description="How complete and current the stock record is."
+        >
+          <dl className="luna-fp-list">
+            <InfoRow label="Integrity">
+              <span className="luna-fp-value">{qualityCopy[d.quality]}</span>
+            </InfoRow>
+            <InfoRow label="Count state">
+              <span className="luna-fp-value">
+                {d.countState ? stockCountCopy[d.countState] : 'Not confirmed'}
+              </span>
+            </InfoRow>
+            <InfoRow label="Last updated">
+              <span className="luna-fp-value">{formatOwnerTime(d.sourceAsOf)}</span>
+            </InfoRow>
+            <InfoRow
+              label="Unsynced device activity"
+              note={
+                d.possibleUnsynced
+                  ? 'A device may still hold stock work that has not reached LUNA.'
+                  : undefined
+              }
+            >
+              <span className="luna-fp-value">
+                {d.possibleUnsynced === null
+                  ? 'Not reported'
+                  : d.possibleUnsynced
+                    ? 'Possible'
+                    : 'None reported'}
+              </span>
+            </InfoRow>
+          </dl>
+          <div className="luna-fp-actions">
+            <Link className="luna-ws-button" to="/owner/stock?view=products">
+              Review products
+            </Link>
+          </div>
+        </WorkspacePanel>
+      </div>
+    </section>
   );
 }
 
@@ -3873,37 +4145,6 @@ function OwnerSessionHistory() {
         }}
       >
         Show older sessions
-      </button>
-      {cursors.length > 1 && (
-        <button type="button" onClick={() => setCursors((items) => items.slice(0, -1))}>
-          Previous page
-        </button>
-      )}
-    </Section>
-  );
-}
-
-function OwnerCreditCustomerPages() {
-  const [cursors, setCursors] = useState<(string | null)[]>([null]);
-  const cursor = cursors[cursors.length - 1] ?? null;
-  const data = useOwnerRead('credit-customers-page-v1', { limit: 50, cursor }, (shop) =>
-    ownerDashboardReads.creditCustomersPageV1(readClient(), shop, 50, cursor),
-  );
-  const page = data.data;
-  return (
-    <Section title="Customers with outstanding credit">
-      <ReadState loading={data.isLoading} failed={data.isError} />
-      {page && page.items.length === 0 ? <p>No customers have an outstanding balance.</p> : null}
-      {page && page.items.length > 0 && <OwnerCreditCustomerRows customers={page.items} />}
-      <p>Customers are ordered by stable customer ID; each page contains at most 50 rows.</p>
-      <button
-        type="button"
-        disabled={!page?.hasMore || data.isLoading}
-        onClick={() => {
-          if (page?.nextCursor) setCursors((items) => [...items, page.nextCursor]);
-        }}
-      >
-        Next customers
       </button>
       {cursors.length > 1 && (
         <button type="button" onClick={() => setCursors((items) => items.slice(0, -1))}>
@@ -4342,7 +4583,8 @@ function customerCreditStatus(customer: ManagedCustomer) {
   return base;
 }
 
-export function OwnerCustomersPage() {
+/** Credit Customers → Customers: registration, the customer list and credit decisions. */
+export function OwnerCustomersSection() {
   const { account } = useAccess();
   const data = useOwnerRead('customer-management', null, (shop) =>
     readOwnerCustomers(readClient(), shop),
@@ -4457,230 +4699,395 @@ export function OwnerCustomersPage() {
       setBusy(false);
     }
   }
+  const searchText = search.trim();
+  const fieldId = useId();
+  const creditApproved = customers.filter((customer) => customer.creditEnabled === true).length;
+  const creditNotEnabled = customers.filter((customer) => customer.creditEnabled === false).length;
   return (
-    <div className="owner-page">
-      <OwnerPageTitle>Shop Customers</OwnerPageTitle>
-      <p>
+    <section className="luna-customers luna-cc-section" aria-labelledby="cc-customers-title">
+      <h2 id="cc-customers-title" className="sr-only">
+        Customers
+      </h2>
+      <p className="luna-ws-intro">
         Registration and credit approval are separate. A new customer cannot buy on credit until you
         approve a limit.
       </p>
-      <ReadState loading={data.isLoading} failed={data.isError} />
-      {data.isError && (
-        <button type="button" onClick={() => void data.refresh()}>
-          Retry loading customers
-        </button>
+      {message && (
+        <p className="luna-ws-notice" role="status">
+          {message}
+        </p>
       )}
-      {message && <p role="status">{message}</p>}
-      {error && <p role="alert">{error}</p>}
-      <Section title="Register customer">
-        <form onSubmit={(event) => void submitRegistration(event)}>
-          <label>
-            First name
-            <input
-              required
-              maxLength={100}
-              value={name}
-              onChange={(event) => setName(event.target.value)}
+      {error && (
+        <p className="luna-ws-error" role="alert">
+          {error}
+        </p>
+      )}
+
+      {data.data && (
+        <section aria-labelledby="customers-summary-title" className="luna-fp-summary">
+          <h2 id="customers-summary-title" className="sr-only">
+            Customer summary
+          </h2>
+          <div className="luna-fp-metrics">
+            <MetricCard
+              id="customers-registered-title"
+              label="Registered customers"
+              value={customers.length}
+              definition="Customers registered at this shop."
             />
-          </label>
-          <label>
-            Surname
-            <input
-              required
-              maxLength={100}
-              value={surname}
-              onChange={(event) => setSurname(event.target.value)}
+            <MetricCard
+              id="customers-credit-title"
+              label="Credit approved"
+              value={creditApproved}
+              definition="Customers with an Owner-approved credit limit."
             />
-          </label>
-          <label>
-            Phone number
-            <input
-              required
-              inputMode="tel"
-              autoComplete="tel"
-              value={phone}
-              onChange={(event) => {
-                setPhone(event.target.value);
-                setDuplicateReviewed(false);
-              }}
+            <MetricCard
+              id="customers-no-credit-title"
+              label="Credit not enabled"
+              value={creditNotEnabled}
+              definition="Customers who cannot buy on credit."
             />
-          </label>
-          <label>
-            South African ID number
-            <input
-              required
-              inputMode="numeric"
-              autoComplete="off"
-              value={idNumber}
-              onChange={(event) => setIdNumber(event.target.value)}
-            />
-          </label>
-          <p>
+          </div>
+        </section>
+      )}
+
+      <WorkspacePanel
+        id="customer-register"
+        title="Register customer"
+        description="Registering a customer records who they are. It does not allow them to buy on credit."
+      >
+        <form className="luna-customers-form" onSubmit={(event) => void submitRegistration(event)}>
+          <div className="luna-customers-fields">
+            <div className="luna-fp-field">
+              <label htmlFor={`${fieldId}-name`}>First name</label>
+              <input
+                id={`${fieldId}-name`}
+                required
+                maxLength={100}
+                autoComplete="off"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+              />
+            </div>
+            <div className="luna-fp-field">
+              <label htmlFor={`${fieldId}-surname`}>Surname</label>
+              <input
+                id={`${fieldId}-surname`}
+                required
+                maxLength={100}
+                autoComplete="off"
+                value={surname}
+                onChange={(event) => setSurname(event.target.value)}
+              />
+            </div>
+            <div className="luna-fp-field">
+              <label htmlFor={`${fieldId}-phone`}>Phone number</label>
+              <input
+                id={`${fieldId}-phone`}
+                required
+                type="tel"
+                inputMode="tel"
+                autoComplete="off"
+                value={phone}
+                onChange={(event) => {
+                  setPhone(event.target.value);
+                  setDuplicateReviewed(false);
+                }}
+              />
+            </div>
+            <div className="luna-fp-field">
+              <label htmlFor={`${fieldId}-id`}>South African ID number</label>
+              <input
+                id={`${fieldId}-id`}
+                required
+                inputMode="numeric"
+                autoComplete="off"
+                spellCheck={false}
+                aria-describedby={`${fieldId}-id-note`}
+                value={idNumber}
+                onChange={(event) => setIdNumber(event.target.value)}
+              />
+            </div>
+          </div>
+          <p id={`${fieldId}-id-note`} className="luna-fp-definition">
             Enter the ID only to check for duplicates and verify registration. It is sent directly
             to the secure registration service and is not kept in activity history.
           </p>
-          <label>
+          <label className="luna-customers-check">
             <input
               required
               type="checkbox"
               checked={identityInspected}
               onChange={(event) => setIdentityInspected(event.target.checked)}
-            />{' '}
-            I physically inspected this ID
+            />
+            <span>I physically inspected this ID</span>
           </label>
           {phoneMatches.length > 0 && (
-            <div role="status">
+            <div role="status" className="luna-customers-duplicate">
               <p>
                 Possible existing customer with this number:{' '}
                 {phoneMatches.map((match) => `${match.name} ${match.surname}`).join(', ')}.
               </p>
-              <label>
+              <label className="luna-customers-check">
                 <input
                   type="checkbox"
                   checked={duplicateReviewed}
                   onChange={(event) => setDuplicateReviewed(event.target.checked)}
-                />{' '}
-                I checked the match and this is a different person
+                />
+                <span>I checked the match and this is a different person</span>
               </label>
             </div>
           )}
-          <button type="submit" disabled={busy}>
-            {busy ? 'Saving…' : 'Register customer'}
-          </button>
+          <div className="luna-customers-submit">
+            <button type="submit" className="luna-ws-button luna-ws-button-primary" disabled={busy}>
+              {busy ? 'Saving…' : 'Register customer'}
+            </button>
+          </div>
         </form>
-      </Section>
-      <Section title="Customer list">
-        <label>
-          Find a customer
-          <input
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Name or phone number"
-          />
-        </label>
-        <button type="button" disabled={data.isFetching} onClick={() => void data.refresh()}>
-          {data.isFetching ? 'Refreshing customers…' : 'Refresh customer list'}
-        </button>
-        {!data.isLoading && !data.isError && shown.length === 0 ? (
-          <p>No customers match this search.</p>
-        ) : null}
+      </WorkspacePanel>
+
+      <WorkspacePanel
+        id="customer-list"
+        title="Customer list"
+        description="Find a customer to review their balance or change their credit access."
+      >
+        <div className="luna-customers-toolbar">
+          <div className="luna-fp-field luna-customers-search">
+            <label htmlFor={`${fieldId}-search`}>Find a customer</label>
+            <input
+              id={`${fieldId}-search`}
+              type="search"
+              autoComplete="off"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Name or phone number"
+            />
+          </div>
+          <button
+            type="button"
+            className="luna-ws-button"
+            disabled={data.isFetching}
+            onClick={() => void data.refresh()}
+          >
+            {data.isFetching ? 'Refreshing customers…' : 'Refresh customer list'}
+          </button>
+        </div>
+        {data.data && customers.length > 0 && (
+          <p className="luna-fp-muted luna-customers-count">
+            {searchText
+              ? `Showing ${shown.length} of ${customers.length} customers`
+              : `${customers.length} ${customers.length === 1 ? 'customer' : 'customers'} · As of ${formatOwnerTime(data.data.asOf)}`}
+          </p>
+        )}
+        {data.isLoading && (
+          <div className="luna-customers-loading" aria-busy="true">
+            <p className="luna-fp-inline-status" role="status">
+              Loading customers…
+            </p>
+            <span className="luna-fp-skeleton-line" aria-hidden="true" />
+            <span className="luna-fp-skeleton-line luna-fp-skeleton-short" aria-hidden="true" />
+          </div>
+        )}
+        {data.isError && !data.data && (
+          <div className="luna-ws-inline-state" data-kind="failure" role="alert">
+            <h3>Customers could not be loaded</h3>
+            <p>LUNA couldn’t load the customer list. This is not an empty list.</p>
+            <button type="button" className="luna-fp-button" onClick={() => void data.refresh()}>
+              Retry loading customers
+            </button>
+          </div>
+        )}
+        {data.isError && data.data && (
+          <p className="luna-fp-inline-status" role="alert">
+            The latest update did not load; customers shown are as of{' '}
+            {formatOwnerTime(data.data.asOf)}.{' '}
+            <button
+              type="button"
+              className="luna-fp-link-button"
+              onClick={() => void data.refresh()}
+            >
+              Try again
+            </button>
+          </p>
+        )}
+        {data.data && customers.length === 0 && (
+          <div className="luna-ws-inline-state" data-kind="empty">
+            <h3>No customers registered yet</h3>
+            <p>Registered customers will appear here.</p>
+          </div>
+        )}
+        {customers.length > 0 && shown.length === 0 && (
+          <div className="luna-ws-inline-state" data-kind="empty" role="status">
+            <h3>No matching customers</h3>
+            <p>No customer name or phone number matches “{searchText}”.</p>
+            <button type="button" className="luna-ws-button" onClick={() => setSearch('')}>
+              Clear search
+            </button>
+          </div>
+        )}
         {shown.length > 0 && (
-          <ul>
-            {shown.map((customer) => (
-              <li key={customer.customerId}>
-                <h3>
-                  {customer.name} {customer.surname}
-                </h3>
-                <p>
-                  {customer.phone} · Registered {formatOwnerTime(customer.registeredAt)}
-                </p>
-                <p>
-                  {customerCreditStatus(customer)}
-                  {customer.creditLimitCents !== null
-                    ? ` · Credit limit ${formatOwnerMoney(customer.creditLimitCents)}`
-                    : ''}
-                </p>
-                <p>
-                  Outstanding balance <Money cents={customer.outstandingCents} /> · Available credit{' '}
-                  <Money cents={customer.availableCreditCents} />
-                </p>
-                {editingCredit === customer.customerId ? (
-                  <div>
-                    <label>
-                      Proposed credit limit (rands)
-                      <input
-                        inputMode="decimal"
-                        value={creditLimits[customer.customerId] ?? ''}
-                        onChange={(event) =>
+          <ul className="luna-customers-list">
+            {shown.map((customer) => {
+              const badge = customerCreditBadge(customer);
+              return (
+                <li key={customer.customerId} className="luna-customer">
+                  <div className="luna-customer-head">
+                    <div>
+                      <h3 className="luna-customer-name">
+                        {customer.name} {customer.surname}
+                      </h3>
+                      <p className="luna-fp-muted">
+                        {customer.phone} · Registered {formatOwnerTime(customer.registeredAt)}
+                      </p>
+                    </div>
+                    <span className="luna-ws-status" data-tone={badge.tone}>
+                      {badge.label}
+                    </span>
+                  </div>
+                  {customerCreditStatus(customer) !== badge.label && (
+                    <p className="luna-customer-credit">{customerCreditStatus(customer)}</p>
+                  )}
+                  <dl className="luna-fp-list luna-customer-facts">
+                    {customer.creditLimitCents !== null && (
+                      <InfoRow label="Credit limit">
+                        <span className="luna-fp-value">
+                          {formatOwnerMoney(customer.creditLimitCents)}
+                        </span>
+                      </InfoRow>
+                    )}
+                    <InfoRow label="Outstanding balance">
+                      <span className="luna-fp-value">
+                        <Money cents={customer.outstandingCents} />
+                      </span>
+                    </InfoRow>
+                    <InfoRow label="Available credit">
+                      <span className="luna-fp-value">
+                        <Money cents={customer.availableCreditCents} />
+                      </span>
+                    </InfoRow>
+                  </dl>
+                  {editingCredit === customer.customerId ? (
+                    <div className="luna-customer-credit-edit">
+                      <div className="luna-fp-field">
+                        <label htmlFor={`${fieldId}-limit-${customer.customerId}`}>
+                          Proposed credit limit (rands)
+                        </label>
+                        <input
+                          id={`${fieldId}-limit-${customer.customerId}`}
+                          inputMode="decimal"
+                          autoComplete="off"
+                          value={creditLimits[customer.customerId] ?? ''}
+                          onChange={(event) =>
+                            setCreditLimits((current) => ({
+                              ...current,
+                              [customer.customerId]: event.target.value,
+                            }))
+                          }
+                        />
+                      </div>
+                      <div className="luna-fp-actions">
+                        <button
+                          type="button"
+                          className="luna-ws-button luna-ws-button-primary"
+                          disabled={busy}
+                          onClick={() => void saveCredit(customer, true)}
+                        >
+                          {customer.creditEnabled === true ? 'Save credit limit' : 'Approve credit'}
+                        </button>
+                        <button
+                          type="button"
+                          className="luna-ws-button"
+                          disabled={busy}
+                          onClick={() => setEditingCredit(null)}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="luna-fp-actions">
+                      <button
+                        type="button"
+                        className="luna-ws-button"
+                        disabled={busy}
+                        onClick={() => {
+                          setError('');
                           setCreditLimits((current) => ({
                             ...current,
-                            [customer.customerId]: event.target.value,
-                          }))
-                        }
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void saveCredit(customer, true)}
-                    >
-                      {customer.creditEnabled === true ? 'Save credit limit' : 'Approve credit'}
-                    </button>
-                    <button type="button" disabled={busy} onClick={() => setEditingCredit(null)}>
-                      Cancel
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => {
-                      setError('');
-                      setCreditLimits((current) => ({
-                        ...current,
-                        [customer.customerId]:
-                          customer.creditEnabled === true && customer.creditLimitCents
-                            ? (Number(customer.creditLimitCents) / 100).toFixed(2)
-                            : '',
-                      }));
-                      setEditingCredit(customer.customerId);
-                    }}
-                  >
-                    {customer.creditEnabled === true
-                      ? 'Review or change credit limit'
-                      : customer.creditEnabled === null
-                        ? 'Set explicit credit permission'
-                        : 'Approve credit'}
-                  </button>
-                )}
-                {customer.creditEnabled === true && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void saveCredit(customer, false)}
-                  >
-                    Suspend credit
-                  </button>
-                )}
-                <details>
-                  <summary>Credit decision history ({customer.creditHistory.length})</summary>
-                  {customer.creditHistory.length === 0 ? (
-                    <p>No explicit Owner credit decisions recorded.</p>
-                  ) : (
-                    <ol>
-                      {customer.creditHistory.map((decision, index) => (
-                        <li key={`${decision.recordedAt}:${index}`}>
-                          {decision.enabled
-                            ? 'Credit approved'
-                            : decision.version === 1
-                              ? 'Credit not enabled at registration'
-                              : 'Credit suspended'}{' '}
-                          ·{' '}
-                          {decision.limitCents ? formatOwnerMoney(decision.limitCents) : 'No limit'}{' '}
-                          · {formatOwnerTime(decision.recordedAt)} · Owner
-                        </li>
-                      ))}
-                    </ol>
+                            [customer.customerId]:
+                              customer.creditEnabled === true && customer.creditLimitCents
+                                ? (Number(customer.creditLimitCents) / 100).toFixed(2)
+                                : '',
+                          }));
+                          setEditingCredit(customer.customerId);
+                        }}
+                      >
+                        {customer.creditEnabled === true
+                          ? 'Review or change credit limit'
+                          : customer.creditEnabled === null
+                            ? 'Set explicit credit permission'
+                            : 'Approve credit'}
+                      </button>
+                      {customer.creditEnabled === true && (
+                        <button
+                          type="button"
+                          className="luna-ws-button luna-ws-button-danger"
+                          disabled={busy}
+                          onClick={() => void saveCredit(customer, false)}
+                        >
+                          Suspend credit
+                        </button>
+                      )}
+                    </div>
                   )}
-                </details>
-              </li>
-            ))}
+                  <details className="luna-fp-details">
+                    <summary>Credit decision history ({customer.creditHistory.length})</summary>
+                    {customer.creditHistory.length === 0 ? (
+                      <p className="luna-fp-muted">No explicit Owner credit decisions recorded.</p>
+                    ) : (
+                      <ol className="luna-customer-history">
+                        {customer.creditHistory.map((decision, index) => (
+                          <li key={`${decision.recordedAt}:${index}`}>
+                            {decision.enabled
+                              ? 'Credit approved'
+                              : decision.version === 1
+                                ? 'Credit not enabled at registration'
+                                : 'Credit suspended'}{' '}
+                            ·{' '}
+                            {decision.limitCents
+                              ? formatOwnerMoney(decision.limitCents)
+                              : 'No limit'}{' '}
+                            · {formatOwnerTime(decision.recordedAt)} · Owner
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                  </details>
+                </li>
+              );
+            })}
           </ul>
         )}
-      </Section>
-    </div>
+      </WorkspacePanel>
+    </section>
   );
 }
-const eligibilityCopy: Record<string, string> = {
-  eligible: 'Eligible',
-  banned: 'Credit is banned',
-  limit_reached: 'No available headroom',
-  no_credit_limit: 'No Credit limit',
-  overdue_balance: 'Overdue balance',
-  customer_inactive: 'Customer is inactive',
-};
 
+/** The short credit label for a customer row; the full sentence comes from customerCreditStatus. */
+function customerCreditBadge(customer: ManagedCustomer): {
+  label: string;
+  tone: 'good' | 'warn' | 'bad' | 'neutral';
+} {
+  if (customer.banActive) return { label: 'Credit blocked', tone: 'bad' };
+  if (customer.creditEnabled === true)
+    return customer.eligible === true
+      ? { label: 'Credit enabled', tone: 'good' }
+      : { label: 'Credit enabled · not eligible now', tone: 'warn' };
+  if (customer.creditEnabled === false) return { label: 'Credit not enabled', tone: 'neutral' };
+  return customer.legacyDefault
+    ? { label: 'Shop default applies', tone: 'neutral' }
+    : { label: 'Credit status unavailable', tone: 'warn' };
+}
 export function OwnerActivityPage() {
   const { account } = useAccess();
   const queryClient = useQueryClient();
@@ -4753,251 +5160,9 @@ export function OwnerActivityPage() {
   );
 }
 
-function activityFilterInput(iso: string) {
-  const instant = new Date(iso);
-  if (!Number.isFinite(instant.valueOf())) return '';
-  const local = new Date(instant.valueOf() - instant.getTimezoneOffset() * 60_000);
-  return local.toISOString().slice(0, 16);
-}
-
-export function OwnerActivityV2Page() {
-  const { account } = useAccess();
-  const [params, setParams] = useSearchParams();
-  const [pages, setPages] = useState<
-    { scope: string; values: OwnerActivityFeedV2[] } | undefined
-  >();
-  const [firstSnapshot, setFirstSnapshot] = useState<
-    { scope: string; value: OwnerActivityFeedV2 } | undefined
-  >();
-  const eventClass = params.get('class') ?? 'ALL';
-  const sessionId = params.get('session') ?? '';
-  const fromText = params.get('from') ?? '';
-  const toText = params.get('to') ?? '';
-  const classFilter = eventClass === 'ALL' ? null : eventClass;
-  const validSession = /^[0-9a-f-]{36}$/i.test(sessionId) ? sessionId : null;
-  const parsedFrom =
-    fromText && Number.isFinite(Date.parse(fromText)) ? new Date(fromText).toISOString() : null;
-  const parsedTo =
-    toText && Number.isFinite(Date.parse(toText)) ? new Date(toText).toISOString() : null;
-  const filtersValid =
-    (!sessionId || Boolean(validSession)) && !(parsedFrom && parsedTo && parsedFrom >= parsedTo);
-  const filters = {
-    eventClass: classFilter,
-    sessionId: validSession,
-    from: parsedFrom,
-    to: parsedTo,
-  };
-  const filterScope = JSON.stringify([classFilter, validSession, parsedFrom, parsedTo]);
-  const data = useOwnerRead('activity-v2', filters, (shop) => {
-    if (!filtersValid) throw new Error('Activity filters are invalid.');
-    return ownerDashboardReads.activityFeedV2(
-      readClient(),
-      shop,
-      50,
-      null,
-      classFilter,
-      validSession,
-      parsedFrom,
-      parsedTo,
-    );
-  });
-  const sessions = useOwnerRead('session', null, (shop) =>
-    ownerDashboardReads.session(readClient(), shop),
-  );
-  const displayedFirst = firstSnapshot?.scope === filterScope ? firstSnapshot.value : data.data;
-  const scopedPages = pages?.scope === filterScope ? pages.values : [];
-  const loaded = [displayedFirst, ...scopedPages].filter((page): page is OwnerActivityFeedV2 =>
-    Boolean(page),
-  );
-  const last = loaded.at(-1);
-  function updateFilter(name: 'class' | 'session' | 'from' | 'to', value: string) {
-    const next = new URLSearchParams(params);
-    if (value) next.set(name, value);
-    else next.delete(name);
-    next.delete('cursor');
-    setParams(next, { replace: true });
-  }
-  async function older() {
-    if (!last?.nextCursor || !account?.shopId || !filtersValid) return;
-    if (firstSnapshot?.scope !== filterScope && displayedFirst)
-      setFirstSnapshot({ scope: filterScope, value: displayedFirst });
-    const next = await ownerDashboardReads
-      .activityFeedV2(
-        readClient(),
-        account.shopId,
-        50,
-        last.nextCursor,
-        classFilter,
-        validSession,
-        parsedFrom,
-        parsedTo,
-      )
-      .catch(() => null);
-    if (next)
-      setPages((current) => ({
-        scope: filterScope,
-        values: [...(current?.scope === filterScope ? current.values : []), next],
-      }));
-  }
-  return (
-    <div className="owner-page">
-      <OwnerPageTitle>Shop Activity</OwnerPageTitle>
-      <p>
-        Canonical events use server-recorded ordering. An accepted command does not prove its
-        business effect.
-      </p>
-      <div className="owner-report-controls">
-        <label>
-          Event type
-          <select
-            value={eventClass}
-            onChange={(event) =>
-              updateFilter('class', event.target.value === 'ALL' ? '' : event.target.value)
-            }
-          >
-            <option value="ALL">All activity</option>
-            {[
-              ['BUSINESS_EVENT', 'Shop activity'],
-              ['OWNER_DECISION', 'Owner decisions'],
-              ['LIFECYCLE_STEP', 'Process updates'],
-              ['EXCEPTION_SIGNAL', 'Needs attention'],
-              ['INTEGRITY', 'Record integrity'],
-            ].map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Shop session
-          <select
-            value={sessionId}
-            onChange={(event) => updateFilter('session', event.target.value)}
-          >
-            <option value="">All sessions</option>
-            {Array.from(
-              new Set([
-                ...(sessions.data?.windows.TODAY?.sessionIds ?? []),
-                ...(sessions.data?.windows['7_TRADING_SESSIONS']?.sessionIds ?? []),
-                ...(sessions.data?.windows['30_TRADING_SESSIONS']?.sessionIds ?? []),
-                ...(sessions.data?.currentSession ? [sessions.data.currentSession.sessionId] : []),
-              ]),
-            ).map((id) => (
-              <option key={id} value={id}>
-                {sessions.data?.currentSession?.sessionId === id
-                  ? 'Current session'
-                  : 'Shop session'}{' '}
-                · {id.slice(0, 8)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          From (inclusive)
-          <input
-            type="datetime-local"
-            value={parsedFrom ? activityFilterInput(parsedFrom) : ''}
-            onChange={(event) =>
-              updateFilter(
-                'from',
-                event.target.value ? new Date(event.target.value).toISOString() : '',
-              )
-            }
-          />
-        </label>
-        <label>
-          To (exclusive)
-          <input
-            type="datetime-local"
-            value={parsedTo ? activityFilterInput(parsedTo) : ''}
-            onChange={(event) =>
-              updateFilter(
-                'to',
-                event.target.value ? new Date(event.target.value).toISOString() : '',
-              )
-            }
-          />
-        </label>
-      </div>
-      <ReadState loading={data.isLoading} failed={data.isError} />
-      {data.isError && (
-        <button type="button" onClick={() => void data.refresh()}>
-          Retry loading Activity
-        </button>
-      )}
-      {sessions.isError && (
-        <p role="status">
-          Session choices are unavailable; clear the session filter or retry them.
-        </p>
-      )}
-      {sessions.isError && (
-        <button type="button" onClick={() => void sessions.refresh()}>
-          Retry session choices
-        </button>
-      )}
-      {!filtersValid && (
-        <p role="alert">Enter a valid session UUID and an increasing time range.</p>
-      )}
-      {displayedFirst && filtersValid && (
-        <>
-          <p role="status">
-            Snapshot as of {formatOwnerTime(displayedFirst.asOf)} ·{' '}
-            {displayedFirst.quality.toLowerCase()} · {displayedFirst.count} events in this page
-          </p>
-          {loaded.flatMap((page) => page.items).length === 0 ? (
-            <p>No recorded activity matches these filters.</p>
-          ) : (
-            <ol className="owner-activity-feed-v2">
-              {loaded
-                .flatMap((page) => page.items)
-                .map((event) => {
-                  const presentation = presentActivity(event);
-                  return (
-                    <li key={event.eventId}>
-                      <article>
-                        <h2>
-                          <Link to={event.detailRoute}>{presentation.title}</Link>
-                        </h2>
-                        {presentation.detail && <p>{presentation.detail}</p>}
-                        <p>{presentation.status}</p>
-                        <p>
-                          {actorLabel(event.actorRole)} ·{' '}
-                          {event.eventSessionId
-                            ? `session ${event.eventSessionId.slice(0, 8)}`
-                            : 'no session recorded'}
-                        </p>
-                        {event.actorUserId && <p>Actor: {event.actorUserId}</p>}
-                        {event.amountCents !== undefined && event.amountCents !== null && (
-                          <p>Amount: {formatOwnerMoney(event.amountCents)}</p>
-                        )}
-                        <p>
-                          {presentation.referenceLabel} · Record {event.sourceId.slice(-8)}
-                        </p>
-                        <time dateTime={event.serverTime}>{formatOwnerTime(event.serverTime)}</time>
-                        {event.clientCreatedAt && (
-                          <p>Worker time: {formatOwnerTime(event.clientCreatedAt)}</p>
-                        )}
-                      </article>
-                    </li>
-                  );
-                })}
-            </ol>
-          )}
-          {last?.hasMore && (
-            <button type="button" onClick={() => void older()}>
-              Show older activity
-            </button>
-          )}
-        </>
-      )}
-    </div>
-  );
-}
-
 export function OwnerCataloguePage() {
   return (
-    <div className="owner-page">
+    <div className="owner-page luna-fp luna-stock luna-catalogue">
       <OwnerPageTitle>Shop Catalogue</OwnerPageTitle>
       <CatalogueWorkspace owner showTitle={false} />
     </div>
