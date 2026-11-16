@@ -221,6 +221,84 @@ describe('Worker refund operation client', () => {
     });
   });
 
+  it('carries an optional trimmed payout reference on the outcome report only', async () => {
+    const draft = await prepareWorkerRefundAction({
+      account,
+      startupState: 'ONLINE_READY',
+      capabilities,
+      session,
+      authorizationId,
+      method: 'cash',
+      amountCents: '1250',
+      attemptId,
+      outcome: 'executed',
+      externalReference: '  EFT-2026-0042  ',
+    });
+    expect(draft.envelope.payload).toEqual({
+      attemptId,
+      outcome: 'executed',
+      externalReference: 'EFT-2026-0042',
+    });
+    mocks.rpc.mockResolvedValue({
+      data: accepted(draft.envelope.operationId, 'refund_attempt_reported'),
+      error: null,
+    });
+    await submitWorkerRefundAction({
+      account,
+      startupState: 'ONLINE_READY',
+      capabilities,
+      session,
+      draft,
+    });
+    expect(mocks.rpc).toHaveBeenCalledWith('sale_refund_attempt_report', {
+      p_envelope: expect.objectContaining({
+        payload: { attemptId, outcome: 'executed', externalReference: 'EFT-2026-0042' },
+      }),
+    });
+  });
+
+  it('omits a blank reference and refuses an over-long one or one on a start', async () => {
+    await expect(
+      prepareWorkerRefundAction({
+        account,
+        startupState: 'ONLINE_READY',
+        capabilities,
+        session,
+        authorizationId,
+        method: 'cash',
+        amountCents: '1250',
+        attemptId,
+        outcome: 'not_executed',
+        externalReference: 'x'.repeat(121),
+      }),
+    ).rejects.toThrow('refund_reference_invalid');
+    await expect(
+      prepareWorkerRefundAction({
+        account,
+        startupState: 'ONLINE_READY',
+        capabilities,
+        session,
+        authorizationId,
+        method: 'cash',
+        amountCents: '1250',
+        externalReference: 'REF-1',
+      }),
+    ).rejects.toThrow('refund_attempt_start_invalid');
+    const draft = await prepareWorkerRefundAction({
+      account,
+      startupState: 'ONLINE_READY',
+      capabilities,
+      session,
+      authorizationId,
+      method: 'cash',
+      amountCents: '1250',
+      attemptId,
+      outcome: 'not_executed',
+      externalReference: '   ',
+    });
+    expect(draft.envelope.payload).toEqual({ attemptId, outcome: 'not_executed' });
+  });
+
   it('does not replace an unresolved report with a changed outcome payload', async () => {
     const draft = await prepareWorkerRefundAction({
       account,

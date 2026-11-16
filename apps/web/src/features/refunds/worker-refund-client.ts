@@ -66,6 +66,8 @@ const refundPayload = z
       .optional(),
     attemptId: uuid.optional(),
     outcome: z.enum(['executed', 'not_executed', 'uncertain']).optional(),
+    // Optional free-text payout reference the backend stores on the attempt report (max 120).
+    externalReference: z.string().min(1).max(120).optional(),
   })
   .strict();
 const envelope = operationEnvelopeV1Schema.safeExtend({ payload: refundPayload });
@@ -352,6 +354,8 @@ export async function prepareWorkerRefundAction(input: {
   readonly taskAction?: 'start' | 'report' | 'finalize';
   readonly attemptId?: string;
   readonly outcome?: 'executed' | 'not_executed' | 'uncertain';
+  /** Optional payout reference for an outcome report. Blank means none; never required. */
+  readonly externalReference?: string;
 }): Promise<WorkerRefundActionDraft> {
   const { account, startupState, capabilities, session } = input;
   const taskAction = input.taskAction ?? (input.attemptId ? 'report' : 'start');
@@ -377,6 +381,10 @@ export async function prepareWorkerRefundAction(input: {
     throw new Error('refund_not_ready');
   if (command === 'sale.refund.attempt_report' && (!input.attemptId || !input.outcome))
     throw new Error('refund_attempt_report_invalid');
+  const externalReference = input.externalReference?.trim() ?? '';
+  if (externalReference && command !== 'sale.refund.attempt_report')
+    throw new Error('refund_attempt_start_invalid');
+  if (externalReference.length > 120) throw new Error('refund_reference_invalid');
   if (
     command !== 'sale.refund.attempt_report' &&
     (input.outcome || (command === 'sale.refund.finalize' && input.attemptId))
@@ -422,7 +430,11 @@ export async function prepareWorkerRefundAction(input: {
         }
       : command === 'sale.refund.finalize'
         ? { authorizationId: input.authorizationId }
-        : { attemptId: input.attemptId!, outcome: input.outcome! };
+        : {
+            attemptId: input.attemptId!,
+            outcome: input.outcome!,
+            ...(externalReference ? { externalReference } : {}),
+          };
   const operationEnvelope: OperationEnvelopeV1 = envelope.parse({
     envelopeVersion: 1,
     operationId: crypto.randomUUID(),

@@ -193,6 +193,7 @@ export default function WorkerRefundPage() {
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [payoutReferences, setPayoutReferences] = useState<Record<string, string>>({});
   const [confirmedStartKey, setConfirmedStartKey] = useState<string | null>(null);
   const [savedDrafts, setSavedDrafts] = useState<Record<string, WorkerRefundActionDraft | null>>(
     {},
@@ -644,7 +645,11 @@ export default function WorkerRefundPage() {
         amountCents: task.amountToExecuteCents,
         taskAction: task.action,
         ...(task.action === 'report' && task.attemptId && outcome !== undefined
-          ? { attemptId: task.attemptId, outcome }
+          ? {
+              attemptId: task.attemptId,
+              outcome,
+              externalReference: payoutReferences[`${key}:${task.attemptId}`] ?? '',
+            }
           : {}),
       });
       setSavedDrafts((current) => ({ ...current, [key]: draft }));
@@ -1215,6 +1220,14 @@ export default function WorkerRefundPage() {
                       <RefundOutcomeButtons
                         disabled={!onlineActive || busyKey === key}
                         onChoose={(outcome) => void act(task, outcome)}
+                        referenceId={`refund-reference-${task.attemptId ?? key}`}
+                        reference={payoutReferences[`${key}:${task.attemptId}`] ?? ''}
+                        onReference={(value) =>
+                          setPayoutReferences((current) => ({
+                            ...current,
+                            [`${key}:${task.attemptId}`]: value,
+                          }))
+                        }
                       />
                     </section>
                   ) : task.action === 'report' && task.attemptId ? (
@@ -1242,6 +1255,14 @@ export default function WorkerRefundPage() {
                       <RefundOutcomeButtons
                         disabled={!onlineActive || busyKey === key}
                         onChoose={(outcome) => void act(task, outcome)}
+                        referenceId={`refund-reference-${task.attemptId ?? key}`}
+                        reference={payoutReferences[`${key}:${task.attemptId}`] ?? ''}
+                        onReference={(value) =>
+                          setPayoutReferences((current) => ({
+                            ...current,
+                            [`${key}:${task.attemptId}`]: value,
+                          }))
+                        }
                       />
                       {canStart && (
                         <button
@@ -1289,13 +1310,34 @@ export default function WorkerRefundPage() {
 function RefundOutcomeButtons({
   disabled,
   onChoose,
+  referenceId,
+  reference,
+  onReference,
 }: {
   readonly disabled: boolean;
   readonly onChoose: (outcome: 'executed' | 'not_executed' | 'uncertain') => void;
+  readonly referenceId: string;
+  readonly reference: string;
+  readonly onReference: (value: string) => void;
 }) {
   return (
     <fieldset>
       <legend>What happened with this refund step?</legend>
+      <div className="worker-refund-reference">
+        <label htmlFor={referenceId}>External reference (optional)</label>
+        <input
+          id={referenceId}
+          value={reference}
+          maxLength={120}
+          autoComplete="off"
+          aria-describedby={`${referenceId}-hint`}
+          onChange={(event) => onReference(event.target.value)}
+        />
+        <p id={`${referenceId}-hint`}>
+          Record a relevant payout reference if one was provided. It is saved with your report as
+          your note; LUNA does not verify it as proof of payment.
+        </p>
+      </div>
       <button type="button" disabled={disabled} onClick={() => onChoose('executed')}>
         Refund was executed
       </button>{' '}

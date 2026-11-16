@@ -174,6 +174,48 @@ describe('Worker refund execution', () => {
     expect(mocks.submit).toHaveBeenCalled();
   });
 
+  it('sends an optional external payout reference with the reported outcome', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const reference = await screen.findByLabelText('External reference (optional)');
+    expect(reference).not.toBeRequired();
+    expect(reference).toHaveAttribute('maxLength', '120');
+    expect(screen.getByText(/LUNA does not verify it as proof of payment/)).toBeInTheDocument();
+    await user.type(reference, 'Receipt 0042');
+    await user.click(screen.getByRole('button', { name: 'Refund was not executed' }));
+    await waitFor(() =>
+      expect(mocks.prepare).toHaveBeenCalledWith(
+        expect.objectContaining({
+          attemptId: task.attemptId,
+          outcome: 'not_executed',
+          externalReference: 'Receipt 0042',
+        }),
+      ),
+    );
+  });
+
+  it('never carries a payout reference over to a new attempt', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.type(await screen.findByLabelText('External reference (optional)'), 'Old slip');
+    mocks.readTasks.mockResolvedValue({
+      tasks: [{ ...task, attemptId: '80000000-0000-4000-8000-000000000002' }],
+    });
+    await user.click(screen.getByRole('button', { name: 'Refresh tasks' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('External reference (optional)')).toHaveValue(''),
+    );
+    await user.click(screen.getByRole('button', { name: 'Refund was executed' }));
+    await waitFor(() =>
+      expect(mocks.prepare).toHaveBeenCalledWith(
+        expect.objectContaining({
+          attemptId: '80000000-0000-4000-8000-000000000002',
+          externalReference: '',
+        }),
+      ),
+    );
+  });
+
   it('offers no payout instruction after recovering an accepted start', async () => {
     const user = userEvent.setup();
     mocks.readTasks.mockResolvedValueOnce({
