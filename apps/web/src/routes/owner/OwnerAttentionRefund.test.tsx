@@ -186,9 +186,15 @@ describe('Owner Attention with live 13.2B refund records (Phase 0 / O-5)', () =>
       within(refundRow).getByRole('link', { name: 'Open original sale and refund history' }),
     ).toHaveAttribute('href', `/owner/reports/sale/${saleId}`);
     expect(within(refundRow).queryByText(/refunded|paid out/i)).toBeNull();
-    expect(within(operationRow).getByRole('link', { name: 'Open Attention' })).toHaveAttribute(
+    expect(within(refundRow).getByRole('link', { name: 'Open in Refunds' })).toHaveAttribute(
       'href',
-      '/owner/attention',
+      `/owner/refunds?saleId=${saleId}`,
+    );
+    // An operation is reviewed on this page: it offers its review instead of a link back here.
+    expect(within(operationRow).queryByRole('link')).toBeNull();
+    expect(within(operationRow).getByRole('button', { name: 'Review' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
     );
     expect(document.querySelector('a[href="/owner/refund"]')).toBeNull();
     expect(screen.getByText(/2 items need action/)).toBeInTheDocument();

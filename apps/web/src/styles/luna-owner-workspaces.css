@@ -443,12 +443,142 @@ a.luna-fp-button {
   gap: 0.6rem;
 }
 
-/* Days, then compact rows: icon, what happened, amount; details open underneath. */
-.luna-activity-day + .luna-activity-day {
-  margin-top: 1rem;
+/* A short introduction; the longer explanation is a disclosure beside it. */
+.owner-page.luna-activity {
+  gap: clamp(0.65rem, 1.4vh, 0.95rem);
 }
-.owner-shell .luna-panel .luna-activity-day h3 {
-  margin: 0.6rem 0 0.4rem;
+.luna-activity-intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 1rem;
+}
+.luna-activity .luna-activity-intro .luna-ws-intro {
+  margin: 0;
+  color: var(--luna-muted);
+}
+.luna-activity-about summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.25rem;
+  color: var(--luna-purple);
+  font-size: 0.9rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.luna-activity-about summary svg {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+}
+.luna-activity-about[open] {
+  flex-basis: 100%;
+}
+.luna-activity-about p {
+  max-width: 62rem;
+  margin: 0.15rem 0 0;
+  padding: 0.55rem 0.8rem;
+  border-radius: 0.8rem;
+  background: var(--luna-fp-row-bg);
+  color: var(--luna-ink);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+/* Days: a header row that opens and closes the day, then compact event rows underneath. */
+.luna-activity-days {
+  display: grid;
+  gap: 0.5rem;
+}
+.owner-shell
+  .luna-panel
+  .luna-activity-day
+  :is(h3.luna-activity-day-heading, h3.luna-activity-day-head) {
+  margin: 0;
+  font-size: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.luna-activity-day-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 2.75rem;
+  margin: 0;
+  padding: 0.5rem 0.85rem;
+  border: 1px solid rgb(0 0 0 / 8%);
+  border-radius: 0.85rem;
+  background: rgb(255 255 255 / 55%);
+  color: var(--luna-ink);
+  font: inherit;
+  text-align: left;
+}
+button.luna-activity-day-head {
+  cursor: pointer;
+}
+button.luna-activity-day-head:hover {
+  background: rgb(255 255 255 / 85%);
+}
+.luna-activity-day[data-static] .luna-activity-day-head {
+  grid-template-columns: minmax(0, 1fr);
+}
+.luna-activity-day[data-expanded] .luna-activity-day-head {
+  border-color: rgb(123 63 152 / 30%);
+  background: rgb(255 255 255 / 80%);
+}
+.luna-activity-chevron {
+  width: 1.15rem;
+  height: 1.15rem;
+  color: var(--luna-purple);
+  transition: transform 150ms ease;
+}
+.luna-activity-day[data-expanded] .luna-activity-chevron {
+  transform: rotate(180deg);
+}
+.luna-activity-day-text {
+  display: grid;
+  gap: 0.05rem;
+  min-width: 0;
+}
+.luna-activity-day-date {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.luna-activity-day-count {
+  color: var(--luna-muted);
+  font-size: 0.84rem;
+}
+.luna-activity-day-action {
+  color: var(--luna-purple);
+  font-size: 0.88rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.luna-activity-day-panel {
+  margin: 0.4rem 0 0.2rem 0.95rem;
+  padding-left: 0.75rem;
+  border-left: 2px solid rgb(123 63 152 / 22%);
+}
+.luna-activity-day[data-static] .luna-activity-day-panel {
+  border-left-color: rgb(0 0 0 / 10%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .luna-activity-chevron {
+    transition: none;
+  }
+}
+@container luna-fp (max-width: 30rem) {
+  .luna-activity-day-head {
+    gap: 0.45rem;
+    padding-inline: 0.65rem;
+  }
+  .luna-activity-day-panel {
+    margin-left: 0.35rem;
+    padding-left: 0.5rem;
+  }
 }
 .luna-activity-list {
   display: grid;

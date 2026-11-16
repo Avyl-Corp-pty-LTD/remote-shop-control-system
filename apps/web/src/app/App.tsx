@@ -64,8 +64,26 @@ const OwnerFinancialPositionPage = lazy(() => import('../routes/owner/OwnerFinan
 const OwnerReportsPage = lazy(() =>
   import('../routes/owner/OwnerPages').then((module) => ({ default: module.OwnerReportsPage })),
 );
-const OwnerCashPage = lazy(() =>
-  import('../routes/owner/OwnerPages').then((module) => ({ default: module.OwnerCashPage })),
+const OwnerCashPage = lazy(() => import('../routes/owner/OwnerCashWorkspace'));
+const CashOverviewSection = lazy(() =>
+  import('../routes/owner/OwnerCashWorkspace').then((module) => ({
+    default: module.CashOverviewSection,
+  })),
+);
+const CashMovementsSection = lazy(() =>
+  import('../routes/owner/OwnerCashWorkspace').then((module) => ({
+    default: module.CashMovementsSection,
+  })),
+);
+const CashReconciliationSection = lazy(() =>
+  import('../routes/owner/OwnerCashWorkspace').then((module) => ({
+    default: module.CashReconciliationSection,
+  })),
+);
+const CashHistorySection = lazy(() =>
+  import('../routes/owner/OwnerCashWorkspace').then((module) => ({
+    default: module.CashHistorySection,
+  })),
 );
 const OwnerStockDashboardPage = lazy(() =>
   import('../routes/owner/OwnerPages').then((module) => ({ default: module.OwnerStockRoutePage })),
@@ -387,7 +405,14 @@ function AppRoutes() {
                 <Route path="refunds" element={<OwnerRefundPage />} />
                 <Route path="reports" element={<OwnerReportsPage />} />
                 <Route path="financial-position" element={<OwnerFinancialPositionPage />} />
-                <Route path="cash" element={<OwnerCashPage />} />
+                <Route path="cash" element={<OwnerCashPage />}>
+                  <Route index element={<Navigate to="overview" replace />} />
+                  <Route path="overview" element={<CashOverviewSection />} />
+                  <Route path="movements" element={<CashMovementsSection />} />
+                  <Route path="reconciliation" element={<CashReconciliationSection />} />
+                  <Route path="history" element={<CashHistorySection />} />
+                  <Route path="*" element={<Navigate to="/owner/cash/overview" replace />} />
+                </Route>
                 <Route path="stock" element={<OwnerStockDashboardPage />} />
                 <Route path="credit-customers" element={<OwnerCreditCustomersPage />}>
                   <Route index element={<Navigate to="overview" replace />} />

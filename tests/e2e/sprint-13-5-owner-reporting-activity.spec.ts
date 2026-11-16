@@ -99,6 +99,38 @@ const cashReport = {
   },
   reconciliation: { R2: 'UNKNOWN', expectedClosingEqualsOpeningPlusMovements: false },
 };
+// The page reads cash report v5: v1 plus quality disclosure, financial activity and custody.
+const cashReportV5 = {
+  ...cashReport,
+  definitionVersion: 5,
+  qualityDisclosure: {
+    missingCountSessions: 1,
+    exceptionCloses: 0,
+    unreviewedVariances: 0,
+    pendingCashAffectingOperations: 0,
+    needsAttentionOperations: 0,
+    possibleUnsyncedActivity: false,
+  },
+  financialActivity: {
+    status: 'AVAILABLE',
+    offSessionOperatingExpenseCents: '0',
+    offSessionExpenseCount: 0,
+    totalOperatingExpenseCents: '0',
+    expenseCorrectionActivity: {
+      correctionCount: 0,
+      originalGrossExpenseCents: '0',
+      periodAdjustmentCents: '0',
+      adjustedOperatingExpenseCents: '0',
+      categoryDeltas: [],
+    },
+  },
+  custody: {
+    cashRemovedFromTillCents: '0',
+    bankDeliveryReportedCents: '0',
+    ownerReviewedCents: '0',
+    settlementConfirmedCents: '0',
+  },
+};
 const procurementReport = {
   definitionVersion: 1,
   report: 'procurement',
@@ -301,6 +333,7 @@ test('Owner reports and Activity v2 render canonical summaries, filters, and acc
       owner_report_refund_settlement_v1: () => refundSettlementReport,
       owner_sale_detail_v2: () => saleDetailV2,
       owner_report_cash_v1: () => cashReport,
+      owner_report_cash_v5: () => cashReportV5,
       owner_report_procurement_v1: () => procurementReport,
       owner_activity_feed_v2: () => ({
         definitionVersion: 2,
@@ -320,27 +353,35 @@ test('Owner reports and Activity v2 render canonical summaries, filters, and acc
     calls,
   );
 
+  // Shop Reports: one section at a time; each section reads only its own report.
+  const reportSection = (name: string) =>
+    page
+      .getByRole('navigation', { name: 'Report sections' })
+      .getByRole('link', { name, exact: true });
   await navigateInApp(page, `/owner/reports?period=DAY&date=${day}`);
   await expect(page.getByRole('heading', { name: 'Shop Reports', exact: true })).toBeVisible();
+  await expect(reportSection('Sales')).toHaveAttribute('aria-current', 'page');
   await expect(page.getByText('R12.50').first()).toBeVisible();
   await expect(page.getByText(/Period in progress/).first()).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Cash and expenses' })).toBeVisible();
-  await expect(page.getByText(/Opening cash basis is unavailable/)).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Purchases and receiving' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Refund settlement' })).toBeVisible();
-  const settlement = page.getByRole('region', { name: 'Refund settlement' });
+  await reportSection('Cash & Expenses').click();
+  await expect(page.getByRole('heading', { name: 'Cash overview' })).toBeVisible();
+  await expect(page.getByText(/opening cash basis is unavailable/i)).toBeVisible();
+  await reportSection('Purchases').click();
+  await expect(page.getByText('No purchases recorded', { exact: true })).toBeVisible();
+  await expect(page.getByText('No purchases were recorded in this period.')).toBeVisible();
+  await reportSection('Refunds').click();
+  const settlement = page.getByRole('region', { name: 'Settlement breakdown' });
   await expect(settlement.getByText('Cash payout')).toBeVisible();
   await expect(settlement.getByText('Card payout')).toBeVisible();
   await expect(settlement.getByText('Credit obligation reduction')).toBeVisible();
-  await expect(settlement.getByText(/not deducted again from net sales/)).toBeVisible();
-  await expect(page.getByText('No purchases were recorded in this period.')).toBeVisible();
+  await expect(settlement.getByText(/not deducted again/)).toBeVisible();
   const reportRequest = calls.find((call) => call.name === 'owner_report_sales_v1');
   expect(reportRequest?.body).toMatchObject({
     p_shop_id: expect.any(String),
     p_period: 'DAY',
     p_anchor_date: day,
   });
-  const cashRequest = calls.find((call) => call.name === 'owner_report_cash_v1');
+  const cashRequest = calls.find((call) => call.name === 'owner_report_cash_v5');
   expect(cashRequest?.body).toMatchObject({ p_period: 'DAY', p_anchor_date: day });
   const settlementRequest = calls.find((call) => call.name === 'owner_report_refund_settlement_v1');
   expect(settlementRequest?.body).toMatchObject({ p_period: 'DAY', p_anchor_date: day });

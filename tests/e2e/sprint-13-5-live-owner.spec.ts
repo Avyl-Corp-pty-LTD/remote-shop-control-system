@@ -322,42 +322,59 @@ test('Owner reporting, Activity detail and Attention use live disposable canonic
   await expect(page.getByRole('heading', { name: 'Shop Overview' })).toBeVisible({
     timeout: 60_000,
   });
-  const reportResponses = Promise.all([
-    responseForRpc<SalesResponse>(page, 'owner_report_sales_v1'),
-    responseForRpc<CashResponse>(page, 'owner_report_cash_v1'),
-    responseForRpc<ProcurementResponse>(page, 'owner_report_procurement_v1'),
-    responseForRpc<CreditResponse>(page, 'owner_report_credit_v1'),
-    responseForRpc<StockResponse>(page, 'owner_report_stock_v1'),
-  ]);
+  // Shop Reports opens on Sales and loads one section's reader at a time.
+  const salesResponse = responseForRpc<SalesResponse>(page, 'owner_report_sales_v1');
   const reportsLink = page.getByRole('link', { name: 'Reports', exact: true }).first();
   await reportsLink.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Shop Reports', exact: true })).toBeVisible();
-  const [salesReport, cashReport, procurementReport, creditReport, stockReport] =
-    await reportResponses;
+  const salesReport = await salesResponse;
+  const section = page.locator('.luna-reports-section');
+  const openSection = async <T extends object>(name: string, rpc: string) => {
+    const response = responseForRpc<T>(page, rpc);
+    await page
+      .getByRole('navigation', { name: 'Report sections' })
+      .getByRole('link', { name, exact: true })
+      .click();
+    return response;
+  };
   expect(salesReport.metrics.netCompletedSalesCents).toBe('100');
+  await expect(section).toContainText('R1.00');
+
+  const cashReport = await openSection<CashResponse>('Cash & Expenses', 'owner_report_cash_v5');
   expect(cashReport.quality).toBe('UNKNOWN');
+  await expect(section).toContainText('Unknown');
+
+  const procurementReport = await openSection<ProcurementResponse>(
+    'Purchases',
+    'owner_report_procurement_v1',
+  );
   expect(procurementReport.metrics.purchases[0].purchaseId).toBe(purchaseId);
   expect(procurementReport.metrics.purchases[0].lines[0].receivedQuantity).toBe('4.000');
   expect(procurementReport.metrics.purchases[0].lines[0].inTransitQuantity).toBe('6.000');
+  await expect(section).toContainText(`Purchase ${purchaseId.slice(0, 8)}`);
+  await expect(section).toContainText('6 each');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole('heading', { name: 'Purchases and receipts' })).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 900 });
+
+  const creditReport = await openSection<CreditResponse>('Credit', 'owner_report_credit_v1');
   expect(creditReport.report).toBe('credit');
+  await expect(page.getByRole('heading', { name: 'Credit balance movement' })).toBeVisible();
+
+  const stockReport = await openSection<StockResponse>('Stock', 'owner_report_stock_v1');
   expect(
     stockReport.metrics.products.find((product) => product.productId === productId).endingQuantity,
   ).toBe('8.000');
-  await expect(page.locator('#sales-report')).toContainText('R1.00');
-  await expect(page.locator('#cash-report')).toContainText('Unknown');
-  await expect(page.locator('#procurement-report')).toContainText(purchaseId);
-  await expect(page.locator('#procurement-report')).toContainText('6.000 each');
-  await expect(page.locator('#credit-report')).toContainText('Historical credit');
-  await expect(page.locator('#stock-report')).toContainText(shopName);
-  await expect(page.locator('#stock-report')).toContainText('8.000 each');
+  await expect(section).toContainText(shopName);
+  await expect(section).toContainText('8 each');
 
   const axe = await new AxeBuilder({ page }).analyze();
   expect(axe.violations, JSON.stringify(axe.violations.map((item) => item.id))).toEqual([]);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.locator('#procurement-report')).toBeVisible();
+
+  await openSection<SalesResponse>('Sales', 'owner_report_sales_v1');
   await page.setViewportSize({ width: 768, height: 1024 });
-  await expect(page.locator('#sales-report')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sales adjustments' })).toBeVisible();
   await page.setViewportSize({ width: 1280, height: 900 });
 
   const emptySalesResponse = responseForRpc(page, 'owner_report_sales_v1');
@@ -365,7 +382,7 @@ test('Owner reporting, Activity detail and Attention use live disposable canonic
   const emptySales = await emptySalesResponse;
   expect(emptySales.status).toBe('NO_SESSIONS_IN_PERIOD');
   await expect(
-    page.getByText('No trading sessions opened in this reporting period.').first(),
+    page.getByRole('heading', { name: 'No trading sessions in this period' }),
   ).toBeVisible();
   const returnSalesResponse = responseForRpc(page, 'owner_report_sales_v1');
   await page.getByLabel('Date in period').fill(businessDate);

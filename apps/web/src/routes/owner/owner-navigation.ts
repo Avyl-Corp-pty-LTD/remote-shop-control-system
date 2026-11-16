@@ -155,6 +155,41 @@ export const creditCustomersSections: readonly CreditCustomersSection[] = [
   },
 ];
 
+export interface CashSection {
+  readonly id: 'overview' | 'movements' | 'reconciliation' | 'history';
+  readonly label: string;
+  readonly path: string;
+  readonly keywords: readonly string[];
+}
+
+/** Shop Cash sections, in tab order. The workspace opens on Overview. */
+export const cashSections: readonly CashSection[] = [
+  {
+    id: 'overview',
+    label: 'Overview',
+    path: '/owner/cash/overview',
+    keywords: ['expected cash', 'till', 'cash position', 'cash quality'],
+  },
+  {
+    id: 'movements',
+    label: 'Movements',
+    path: '/owner/cash/movements',
+    keywords: ['cash sales', 'expenses', 'cash refunds', 'deposit', 'banking', 'custody'],
+  },
+  {
+    id: 'reconciliation',
+    label: 'Reconciliation',
+    path: '/owner/cash/reconciliation',
+    keywords: ['cash count', 'variance', 'difference', 'short', 'over', 'review'],
+  },
+  {
+    id: 'history',
+    label: 'History',
+    path: '/owner/cash/history',
+    keywords: ['past sessions', 'last verified cash', 'closing history'],
+  },
+];
+
 export type OwnerDashboardViewId = 'overview' | 'analytics' | 'operations' | 'performance';
 
 export interface OwnerDashboardView {
@@ -235,6 +270,14 @@ export const ownerSearchEntries: readonly OwnerSearchEntry[] = [
     .filter(({ id }) => id !== 'overview')
     .map(({ label, path, keywords }) => ({
       label: `${label} · Credit Customers`,
+      path,
+      keywords,
+      kind: 'Page' as const,
+    })),
+  ...cashSections
+    .filter(({ id }) => id !== 'overview')
+    .map(({ label, path, keywords }) => ({
+      label: `${label} · Cash`,
       path,
       keywords,
       kind: 'Page' as const,

@@ -1,14 +1,7 @@
-import { lazy, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { lazy, useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
-import {
-  AlertTriangle,
-  CircleCheck,
-  CircleHelp,
-  CircleSlash,
-  Info,
-  ShieldAlert,
-} from 'lucide-react';
+import { CircleCheck, CircleSlash } from 'lucide-react';
 import { logReaderFailure, readerDiagnostic } from './ownerCostingCopy';
 import {
   acceptOwnerSnapshot,
@@ -38,26 +31,23 @@ import {
   WorkspacePanel,
 } from './owner-workspace-ui';
 import { CatalogueWorkspace } from '../../features/catalogue/CatalogueWorkspace';
-import { CashDepositCustodyPanel } from '../../features/cash/CashDepositCustodyPanel';
 import type {
   OwnerProfitabilityReportV1,
-  AttentionEnvelope,
   OwnerActivityItem,
-  OwnerAttentionItem,
-  OwnerAttentionItemsPage as AttentionPageData,
   OwnerActivityItemsPage as ActivityPageData,
   OwnerExpenseRegisterV3,
   OwnerSessionHistoryV1,
 } from '@avyl/sync-contracts';
 import { getSupabaseClient } from '../../data/remote/client';
 import { useAccess } from '../../auth/useAccess';
-import { CashVarianceReview } from './CashVarianceReview';
-import { useAttentionSearch } from '../../features/resolution/use-attention-search';
-import { RefundStatusPanel, UnrecognisedAttentionItem } from './AttentionItemViews';
-import { ResolutionPanel } from './ResolutionPanel';
-import { resolutionSubjectOf } from '../../features/resolution/resolution-subject';
+import { actionCountCopy, attentionEntries } from './attention-presentation';
+import { AttentionPreviewRows } from './AttentionPresentation';
 import { formatRefundActivity, parseRefundActivity } from './RefundPresentation.helpers';
 import { RefundLifecycleTile } from './RefundPresentation';
+import { OwnerReportsWorkspace } from './OwnerReportsWorkspace';
+import { formatProfitabilityMargin } from './report-presentation';
+import { SESSION_STATE_COPY, cashBasisSourceLabel, cashDifference } from './cash-presentation';
+import { businessDateToday, formatBusinessDate, lastIncludedDate } from './report-period';
 import {
   readOwnerCustomers,
   registerOwnerCustomer,
@@ -92,98 +82,6 @@ function readClient() {
   return state.client;
 }
 
-/** One canonical Attention page after `cursor`, accepted monotonically; null when the read fails. */
-async function fetchAttentionPageAfter(
-  queryClient: QueryClient,
-  shopId: string,
-  generation: number,
-  cursor: AttentionPageData['nextCursor'],
-): Promise<AttentionPageData | null> {
-  const key = ownerQueryKey(shopId, generation, 'attention', { limit: 50, cursor });
-  return queryClient
-    .fetchQuery({
-      queryKey: key,
-      queryFn: async () => {
-        const value = await ownerDashboardReads.attention(readClient(), shopId, 50, cursor);
-        const accepted = acceptOwnerSnapshot(
-          key,
-          value,
-          queryClient.getQueryData<AttentionPageData>(key),
-        );
-        if (accepted === value) recordOwnerReceipt(key, accepted.asOf);
-        return accepted;
-      },
-    })
-    .catch(() => null);
-}
-
-const severityCopy = {
-  CRITICAL: 'Critical',
-  ACTION_REQUIRED: 'Action required',
-  WARNING: 'Warning',
-  INFORMATIONAL: 'Information',
-} as const;
-const titleCopy: Record<AttentionEnvelope['type'], string> = {
-  C1: 'Operation needs attention',
-  A1: 'Operation needs attention',
-  A2: 'Closing is waiting for an operation',
-  W7: 'Operation is waiting for related work',
-  A3: 'Closing is blocked',
-  A4: 'Cash count difference needs review',
-  W1: 'Deposit difference recorded',
-  A6: 'Stock count difference needs a decision',
-  A7: 'Expected stock is negative',
-  A8: 'Delivery report needs review',
-  A9: 'Credit payment is overdue',
-  W4: 'Credit ban is active',
-  W2: 'Stock is low',
-  W3: 'Product is out of stock',
-  I1: 'Stock threshold is missing',
-  W5: 'Worker tablet needs attention',
-  W6: 'Opening basis is unverified',
-  W8: 'Cash handover is still in custody',
-};
-const reasonCopy = {
-  operation_needs_attention: 'Operation needs attention',
-  awaiting_dependencies: 'Waiting for related work',
-  closing_blocked_by_operation: 'Closing is waiting for an operation',
-  cash_count_missing: 'Cash count missing',
-  stock_count_missing: 'Stock count missing',
-  cash_variance_unreviewed: 'Cash variance not yet reviewed',
-  cash_variance_reopened: 'Cash variance review reopened',
-  deposit_variance: 'Deposit difference recorded',
-  custody_outstanding: 'Cash handover is still in custody',
-  stock_discrepancy_unresolved: 'Count difference not yet decided',
-  stock_discrepancy_blocked: "Can't be decided until unresolved operations finish",
-  negative_expected_stock: 'Expected stock is negative',
-  excess_delivery: 'Delivery quantity needs confirmation',
-  overdue_obligation: 'Credit payment is overdue',
-  credit_ban_active: 'Credit ban is active',
-  low_stock: 'Stock is low',
-  out_of_stock: 'No stock expected',
-  unthresholded_product: 'No low-stock threshold',
-  worker_checkin_stale: "Tablet hasn't checked in recently",
-  worker_pending_work: 'Tablet reported items waiting',
-  device_not_enrolled: 'Device no longer enrolled',
-  worker_checkin_unknown: 'No check-in recorded',
-  basis_unverified: 'Opening basis is unverified',
-  owner_acknowledged: 'Owner acknowledged — not verified. Effects remain open.',
-  partially_verified: 'Some effects verified by shop records; others remain open.',
-  device_claim_registered: 'A tablet reported this entry. The report is not a shop record.',
-  refund_attempt_unresolved: 'Refund started; outcome not reported',
-  refund_financial_finalization_pending: 'Refund steps done; not yet finalised',
-  refund_authorizer_revoked: 'Approving Owner no longer has access',
-  refund_attempt_executed: 'A refund step was reported done',
-  refund_attempt_not_executed: 'A refund step was reported not done',
-} as const;
-const riskCopy = {
-  NO_EXTERNAL_EFFECT: 'No external effect identified',
-  POSSIBLE_CASH_CUSTODY: 'May involve cash held by the shop',
-  POSSIBLE_EXTERNAL_PAYMENT: 'May involve an external payment',
-  POSSIBLE_PHYSICAL_GOODS: 'May involve physical goods',
-  POSSIBLE_COMBINED: 'May involve cash and goods',
-  UNKNOWN_EFFECT: 'Effect is unknown',
-} as const;
 const qualityCopy = {
   GOOD: 'Good',
   INCOMPLETE: 'Incomplete',
@@ -227,18 +125,6 @@ const freshnessStatusCopy = {
   STALE: 'Check-in is stale',
   UNKNOWN: 'No check-in recorded',
 } as const;
-const actionDestinationCopy = {
-  attention: 'Attention',
-  cash: 'Cash',
-  stock: 'Stock',
-  credit: 'Credit',
-  sales: 'Sales',
-  system: 'System status',
-} as const;
-function actionCountCopy(count: number) {
-  return `${count} ${count === 1 ? 'item needs' : 'items need'} action`;
-}
-
 function ReadState({ loading, failed }: { loading: boolean; failed: boolean }) {
   if (loading)
     return (
@@ -344,372 +230,12 @@ function cashVarianceCopy(varianceCents: string | null) {
   const magnitude = variance < 0n ? -variance : variance;
   return `${variance < 0n ? 'SHORT' : 'OVER'} ${formatOwnerMoney(magnitude.toString()) ?? 'amount unknown'}`;
 }
-function attentionTitle(item: AttentionEnvelope): string {
-  if (item.type === 'A4' && item.params.amountCents !== undefined) {
-    const amount = BigInt(item.params.amountCents);
-    const magnitude = amount < 0n ? -amount : amount;
-    const direction = amount < 0n ? 'short' : amount > 0n ? 'over' : 'has no difference';
-    const reopened = item.params.reasonCode === 'cash_variance_reopened';
-    return `Cash count ${direction} ${formatOwnerMoney(magnitude.toString()) ?? 'amount unknown'} — ${reopened ? 'review reopened' : 'not yet reviewed'}`;
-  }
-  if (isRefundAttention(item)) return 'Refund needs attention';
-  if (item.canonicalRef.kind === 'local_recovery_claim') return 'Device recovery claim';
-  return titleCopy[item.titleCode];
-}
-function isRefundAttention(item: AttentionEnvelope): boolean {
-  return item.canonicalRef.kind === 'refund_authorization';
-}
-function AttentionAmount({ item }: { item: AttentionEnvelope }) {
-  if (item.params.amountCents === undefined || item.type === 'A4') return null;
-  // An approved refund amount is not a payout; only a reported and finalised refund moves money.
-  return (
-    <p>
-      {isRefundAttention(item) && 'Authorised amount: '}
-      <Money cents={item.params.amountCents} />
-    </p>
-  );
-}
-/** No `/owner/refund` route exists; refund items are already on Attention (F-17). */
-function AttentionDestinationLink({ item }: { item: AttentionEnvelope }) {
-  if (item.actionRoute === 'refund') {
-    return item.canonicalRef.saleId ? (
-      <Link to={`/owner/reports/sale/${item.canonicalRef.saleId}`}>
-        Open original sale and refund history
-      </Link>
-    ) : null;
-  }
-  return (
-    <Link to={item.actionRoute === 'system' ? '/owner#system' : `/owner/${item.actionRoute}`}>
-      {item.actionRoute === 'system'
-        ? actionDestinationCopy.system
-        : `Open ${actionDestinationCopy[item.actionRoute]}`}
-    </Link>
-  );
-}
 function Quality({ value }: { value: keyof typeof qualityCopy }) {
   return <span className="owner-chip">Data quality: {qualityCopy[value]}</span>;
 }
 function actorLabel(role: 'owner' | 'worker' | 'system' | 'unknown') {
   return { owner: 'Owner', worker: 'Worker', system: 'AVYL', unknown: 'Actor unknown' }[role];
 }
-interface AttentionEntry {
-  readonly item: OwnerAttentionItem;
-  /** attentionId, or `unparsed:<page>:<index>` for a placeholder that has no valid id. */
-  readonly key: string;
-}
-function attentionEntries(
-  pages: readonly { readonly items: readonly OwnerAttentionItem[] }[],
-): AttentionEntry[] {
-  const seen = new Set<string>();
-  return pages.flatMap((page, pageIndex) =>
-    page.items.flatMap((item, itemIndex): AttentionEntry[] => {
-      if (item.attentionId === null) return [{ item, key: `unparsed:${pageIndex}:${itemIndex}` }];
-      if (seen.has(item.attentionId)) return [];
-      seen.add(item.attentionId);
-      return [{ item, key: item.attentionId }];
-    }),
-  );
-}
-function SeverityIcon({ severity }: { severity: OwnerAttentionItem['severity'] }) {
-  return severity === 'CRITICAL' ? (
-    <ShieldAlert aria-hidden="true" />
-  ) : severity === 'WARNING' ? (
-    <AlertTriangle aria-hidden="true" />
-  ) : severity === 'INFORMATIONAL' ? (
-    <Info aria-hidden="true" />
-  ) : (
-    <CircleHelp aria-hidden="true" />
-  );
-}
-function severityText(severity: OwnerAttentionItem['severity']) {
-  return severity === 'UNKNOWN' ? 'Unknown' : severityCopy[severity];
-}
-function severityClassName(severity: OwnerAttentionItem['severity']) {
-  return severity === 'UNKNOWN' ? '' : ` owner-severity-${severity.toLowerCase()}`;
-}
-function hasReviewPanel(item: AttentionEnvelope) {
-  return (
-    isRefundAttention(item) ||
-    item.canonicalRef.kind === 'local_recovery_claim' ||
-    (item.canonicalRef.kind === 'operation' && (item.type === 'C1' || item.type === 'A1'))
-  );
-}
-function AttentionEnvelopeSummary({ item }: { item: AttentionEnvelope }) {
-  return (
-    <>
-      <AttentionAmount item={item} />
-      {item.params.reasonCode && <p>{reasonCopy[item.params.reasonCode]}</p>}
-      {item.params.productName && <p>{item.params.productName}</p>}
-      {item.params.customerName && <p>{item.params.customerName}</p>}
-      {item.params.quantityThousandths && (
-        <p>{formatOwnerQuantity(item.params.quantityThousandths, 'units')}</p>
-      )}
-      {item.effectRisk && <p>{riskCopy[item.effectRisk]}</p>}
-    </>
-  );
-}
-function AttentionRows({
-  entries,
-  onAttentionLifecycleChange,
-  onReviewStarted,
-  updating = false,
-  showCashReview = false,
-  expandedKey = null,
-  onExpand,
-  renderPanel,
-}: {
-  entries: readonly AttentionEntry[];
-  onAttentionLifecycleChange?: ((outcome: 'accepted' | 'rejected') => void) | undefined;
-  onReviewStarted?: (() => void) | undefined;
-  updating?: boolean;
-  showCashReview?: boolean;
-  expandedKey?: string | null;
-  onExpand?: ((key: string | null) => void) | undefined;
-  renderPanel?: ((item: AttentionEnvelope) => ReactNode) | undefined;
-}) {
-  return (
-    <ol className="owner-attention-list">
-      {entries.map(({ item: entry, key }) => {
-        if (entry.kind !== 'envelope')
-          return (
-            <li
-              key={key}
-              className={`owner-attention owner-attention-unrecognised-row${severityClassName(entry.severity)}`}
-            >
-              <span className="owner-severity-label">
-                <SeverityIcon severity={entry.severity} /> {severityText(entry.severity)}
-              </span>
-              <div>
-                <h3
-                  tabIndex={-1}
-                  {...(entry.attentionId
-                    ? { 'data-attention-heading': true, 'data-attention-id': entry.attentionId }
-                    : {})}
-                >
-                  Unrecognised attention item
-                </h3>
-                <UnrecognisedAttentionItem item={entry} />
-              </div>
-            </li>
-          );
-        const item = entry.value;
-        const expandable = Boolean(renderPanel && onExpand && hasReviewPanel(item));
-        const expanded = expandable && expandedKey === key;
-        return (
-          <li key={key} className={`owner-attention${severityClassName(item.severity)}`}>
-            <span className="owner-severity-label">
-              <SeverityIcon severity={item.severity} /> {severityCopy[item.severity]}
-            </span>
-            <div>
-              <h3 tabIndex={-1} data-attention-heading data-attention-id={item.attentionId}>
-                {attentionTitle(item)}
-              </h3>
-              {updating && <p>Updating…</p>}
-              <AttentionEnvelopeSummary item={item} />
-              <time dateTime={item.openedAt}>{formatOwnerTime(item.openedAt)}</time>
-              {item.childReasons.length > 0 && (
-                <details>
-                  <summary>Supporting details</summary>
-                  <ul>
-                    {item.childReasons.map((reason, i) => (
-                      <li key={`${reason.reasonCode}:${i}`}>{reasonCopy[reason.reasonCode]}</li>
-                    ))}
-                  </ul>
-                </details>
-              )}
-              {showCashReview &&
-                item.type === 'A4' &&
-                item.canonicalRef.sessionId &&
-                item.canonicalRef.attemptSeq && (
-                  <CashVarianceReview
-                    countId={item.canonicalRef.id}
-                    sessionId={item.canonicalRef.sessionId}
-                    attemptSeq={item.canonicalRef.attemptSeq}
-                    referenceVarianceCents={item.params.amountCents}
-                    attention={item}
-                    showEvidence
-                    onAttentionLifecycleChange={onAttentionLifecycleChange}
-                    onReviewStarted={onReviewStarted}
-                  />
-                )}
-              {expandable && (
-                <button
-                  type="button"
-                  className="owner-attention-expand"
-                  aria-expanded={expanded}
-                  onClick={() => onExpand?.(expanded ? null : key)}
-                >
-                  {expanded ? 'Hide details' : 'Show details'}
-                </button>
-              )}
-              {expanded && renderPanel?.(item)}
-            </div>
-            <AttentionDestinationLink item={item} />
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
-function AttentionMasterDetail({
-  entries,
-  selectedKey,
-  onSelect,
-  onAttentionLifecycleChange,
-  onReviewStarted,
-  updating = false,
-  renderPanel,
-}: {
-  entries: readonly AttentionEntry[];
-  selectedKey: string | null;
-  onSelect: (key: string) => void;
-  onAttentionLifecycleChange?: ((outcome: 'accepted' | 'rejected') => void) | undefined;
-  onReviewStarted?: (() => void) | undefined;
-  updating?: boolean;
-  renderPanel?: ((item: AttentionEnvelope) => ReactNode) | undefined;
-}) {
-  const headingId = useId();
-  const selectable = entries.filter((entry) => entry.item.attentionId !== null);
-  const selected = selectable.find((entry) => entry.key === selectedKey) ?? selectable[0];
-
-  if (entries.length === 0)
-    return (
-      <p tabIndex={-1} data-attention-empty>
-        No open attention items.
-      </p>
-    );
-
-  return (
-    <div className="owner-attention-workspace">
-      <ol className="owner-attention-master" aria-label="Open attention items">
-        {entries.map(({ item, key }) => (
-          <li key={key}>
-            {item.attentionId === null ? (
-              // A placeholder without a valid id is static: not selectable, never in ?item=.
-              <span className="owner-attention-master-row owner-attention-master-static">
-                <span className="owner-severity-label">
-                  <SeverityIcon severity={item.severity} />
-                  {severityText(item.severity)}
-                </span>
-                <span>Unrecognised attention item</span>
-              </span>
-            ) : (
-              <button
-                type="button"
-                className="owner-attention-master-row"
-                aria-pressed={selected?.key === key}
-                aria-controls={`${headingId}-detail`}
-                onClick={() => onSelect(key)}
-              >
-                <span className={`owner-severity-label${severityClassName(item.severity)}`}>
-                  <SeverityIcon severity={item.severity} />
-                  {severityText(item.severity)}
-                </span>
-                {item.kind === 'envelope' ? (
-                  <>
-                    <span>{attentionTitle(item.value)}</span>
-                    {item.value.params.productName && <span>{item.value.params.productName}</span>}
-                    {item.value.params.customerName && (
-                      <span>{item.value.params.customerName}</span>
-                    )}
-                    <time dateTime={item.value.openedAt}>
-                      {formatOwnerTime(item.value.openedAt)}
-                    </time>
-                  </>
-                ) : (
-                  <span>Unrecognised attention item</span>
-                )}
-              </button>
-            )}
-          </li>
-        ))}
-      </ol>
-      {selected && (
-        <section
-          id={`${headingId}-detail`}
-          className="owner-attention-detail"
-          aria-labelledby={headingId}
-          aria-live="polite"
-        >
-          <h2
-            id={headingId}
-            tabIndex={-1}
-            data-attention-heading
-            data-attention-id={selected.item.attentionId ?? undefined}
-          >
-            {selected.item.kind === 'envelope'
-              ? attentionTitle(selected.item.value)
-              : 'Unrecognised attention item'}
-          </h2>
-          {updating && <p>Updating…</p>}
-          <p className={`owner-severity-label${severityClassName(selected.item.severity)}`}>
-            <SeverityIcon severity={selected.item.severity} />
-            {severityText(selected.item.severity)}
-          </p>
-          {selected.item.kind === 'envelope' ? (
-            <AttentionEnvelopeDetail
-              item={selected.item.value}
-              onAttentionLifecycleChange={onAttentionLifecycleChange}
-              onReviewStarted={onReviewStarted}
-              renderPanel={renderPanel}
-            />
-          ) : (
-            <UnrecognisedAttentionItem item={selected.item} />
-          )}
-        </section>
-      )}
-    </div>
-  );
-}
-
-function AttentionEnvelopeDetail({
-  item: selected,
-  onAttentionLifecycleChange,
-  onReviewStarted,
-  renderPanel,
-}: {
-  item: AttentionEnvelope;
-  onAttentionLifecycleChange?: ((outcome: 'accepted' | 'rejected') => void) | undefined;
-  onReviewStarted?: (() => void) | undefined;
-  renderPanel?: ((item: AttentionEnvelope) => ReactNode) | undefined;
-}) {
-  return (
-    <>
-      <AttentionEnvelopeSummary item={selected} />
-      <p>
-        Opened <time dateTime={selected.openedAt}>{formatOwnerTime(selected.openedAt)}</time>
-      </p>
-      {selected.childReasons.length > 0 && (
-        <section aria-label="Supporting details">
-          <h3>Supporting details</h3>
-          <ul>
-            {selected.childReasons.map((reason, i) => (
-              <li key={`${reason.reasonCode}:${i}`}>{reasonCopy[reason.reasonCode]}</li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {selected.type === 'A4' &&
-        selected.canonicalRef.sessionId &&
-        selected.canonicalRef.attemptSeq && (
-          <CashVarianceReview
-            countId={selected.canonicalRef.id}
-            sessionId={selected.canonicalRef.sessionId}
-            attemptSeq={selected.canonicalRef.attemptSeq}
-            referenceVarianceCents={selected.params.amountCents}
-            attention={selected}
-            showEvidence
-            onAttentionLifecycleChange={onAttentionLifecycleChange}
-            onReviewStarted={onReviewStarted}
-          />
-        )}
-      {hasReviewPanel(selected) && renderPanel?.(selected)}
-      <AttentionDestinationLink item={selected} />
-    </>
-  );
-}
-
 /** `/owner?view=` keeps the four dashboard tabs inside the same Home shell. */
 export default function OwnerHomePage() {
   const [search] = useSearchParams();
@@ -1045,7 +571,7 @@ function OwnerOverviewDashboard() {
                 <p className="owner-attention-headline">
                   {actionCountCopy(attention.data.totals.actionable)}
                 </p>
-                <AttentionRows entries={attentionEntries([attention.data]).slice(0, 5)} />
+                <AttentionPreviewRows entries={attentionEntries([attention.data]).slice(0, 5)} />
                 {attention.data.items.length === 0 && attention.data.totals.openParents === 0 && (
                   <p>No open attention items.</p>
                 )}
@@ -1187,453 +713,8 @@ function ActivityRows({ items }: { items: readonly OwnerActivityItem[] }) {
   );
 }
 
-const searchStatusCopy = {
-  searching: 'Looking for the linked item…',
-  exhausted: 'Not found in the loaded items.',
-  bound_reached: 'Not found in the loaded items. More items are available.',
-  failed: "Couldn't load more items to look for the linked item.",
-} as const;
-
-export function OwnerAttentionPage() {
-  const { account } = useAccess();
-  const queryClient = useQueryClient();
-  const [params, setParams] = useSearchParams();
-  const [pages, setPages] = useState<AttentionPageData[]>([]);
-  const [notice, setNotice] = useState(false);
-  const [firstSnapshot, setFirstSnapshot] = useState<AttentionPageData | undefined>();
-  const [settlingSnapshot, setSettlingSnapshot] = useState<AttentionPageData | null>(null);
-  const [settling, setSettling] = useState(false);
-  const [settleFailed, setSettleFailed] = useState(false);
-  const [announcement, setAnnouncement] = useState('');
-  const [desktop, setDesktop] = useState(
-    () => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches,
-  );
-  const settlement = useRef<{
-    dataUpdatedAt: number;
-    index: number;
-    selectedId: string | null;
-    outcome: 'accepted' | 'rejected';
-    /** Which review settled: cash review copy or a closing resolution command (design §7.1). */
-    kind: 'cash' | 'resolution';
-    appendedCount: number;
-    shopId: string;
-    generation: number;
-  } | null>(null);
-  const focusTarget = useRef<string | null>(null);
-  const first = useOwnerRead('attention', { limit: 50 }, (shop) =>
-    ownerDashboardReads.attention(readClient(), shop, 50),
-  );
-  const qualityTotals = useOwnerRead('attention-quality-totals', null, (shop) =>
-    ownerDashboardReads.attentionQualityTotalsV1(readClient(), shop),
-  );
-  const attentionSnapshotAge = ownerResponseAge(
-    ownerQueryKey(account?.shopId ?? '', account?.authGeneration ?? -1, 'attention', { limit: 50 }),
-  );
-  const displayedFirst = settlingSnapshot ?? firstSnapshot ?? first.data;
-  const updatesAvailable = Boolean(
-    first.data && firstSnapshot && first.data.asOf !== firstSnapshot.asOf,
-  );
-  const loaded = [displayedFirst, ...pages].filter((p): p is AttentionPageData => Boolean(p));
-  const entries = attentionEntries(loaded);
-  const selectable = entries.filter((entry) => entry.item.attentionId !== null);
-  // `?item=` holds an attention id only; it never carries a tablet reference or other data.
-  const requestedId = params.get('item');
-  const requestedEntry = requestedId
-    ? selectable.find((entry) => entry.key === requestedId)
-    : undefined;
-  const selectedEntry = requestedEntry ?? selectable[0];
-  const selectedId = selectedEntry?.key ?? null;
-  const last = loaded.at(-1);
-  function selectItem(id: string | null) {
-    setParams(
-      (current) => {
-        const next = new URLSearchParams(current);
-        if (id) next.set('item', id);
-        else next.delete('item');
-        return next;
-      },
-      { replace: true },
-    );
-  }
-  useEffect(() => {
-    const media = window.matchMedia('(min-width: 1024px)');
-    const update = () => setDesktop(media.matches);
-    update();
-    media.addEventListener('change', update);
-    return () => media.removeEventListener('change', update);
-  }, []);
-  useEffect(() => {
-    const pending = settlement.current;
-    if (!pending || !first.data || first.dataUpdatedAt <= pending.dataUpdatedAt) return;
-    settlement.current = null;
-    if (pending.outcome === 'rejected' && pending.appendedCount > 0) {
-      // A rejected review is not removal truth. Appended rows stay on screen until the
-      // canonical pages that continue the new first page confirm or drop them.
-      const canonicalFirst = first.data;
-      setSettlingSnapshot(null);
-      setSettleFailed(false);
-      setFirstSnapshot(undefined);
-      setNotice(false);
-      void (async () => {
-        const rebuilt: AttentionPageData[] = [];
-        let cursor = canonicalFirst.nextCursor;
-        while (rebuilt.length < pending.appendedCount && cursor) {
-          const page = await fetchAttentionPageAfter(
-            queryClient,
-            pending.shopId,
-            pending.generation,
-            cursor,
-          );
-          if (!page) {
-            setSettling(false);
-            setSettleFailed(true);
-            return;
-          }
-          rebuilt.push(page);
-          cursor = page.nextCursor;
-          if (!page.items.length) break;
-        }
-        const all = attentionEntries([canonicalFirst, ...rebuilt]).filter(
-          (entry) => entry.item.attentionId !== null,
-        );
-        setPages(rebuilt);
-        setSettling(false);
-        if (pending.selectedId !== null && !all.some((entry) => entry.key === pending.selectedId)) {
-          const nextItem = all.length ? all[Math.min(pending.index, all.length - 1)] : undefined;
-          selectItem(nextItem?.key ?? null);
-          focusTarget.current = nextItem?.key ?? '__empty__';
-        }
-      })();
-      setAnnouncement('');
-      return;
-    }
-    const next = attentionEntries([first.data]).filter((entry) => entry.item.attentionId !== null);
-    const selectedRemoved =
-      pending.selectedId !== null && !next.some((entry) => entry.key === pending.selectedId);
-    const nextItem = next.length ? next[Math.min(pending.index, next.length - 1)] : undefined;
-    if (selectedRemoved) selectItem(nextItem?.key ?? null);
-    setSettling(false);
-    setSettlingSnapshot(null);
-    setSettleFailed(false);
-    setPages([]);
-    setFirstSnapshot(undefined);
-    setNotice(false);
-    if (pending.outcome === 'accepted') {
-      const count = first.data.totals.actionable;
-      const needs = `${count} ${count === 1 ? 'item needs' : 'items need'} action.`;
-      // A resolution closure is announced only after the subject read said closesSubject.
-      setAnnouncement(
-        pending.kind === 'resolution'
-          ? `Closed — verified by shop records. ${needs}`
-          : `Cash difference marked reviewed. ${needs}`,
-      );
-    } else setAnnouncement('');
-    if (selectedRemoved) focusTarget.current = nextItem?.key ?? '__empty__';
-    // selectItem only writes the URL; it is intentionally not a dependency.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [first.data, first.dataUpdatedAt, queryClient]);
-  useEffect(() => {
-    if (first.isError && settlement.current) {
-      setSettling(false);
-      setSettleFailed(true);
-    }
-  }, [first.isError]);
-  useEffect(() => {
-    const target = focusTarget.current;
-    if (!target) return;
-    focusTarget.current = null;
-    requestAnimationFrame(() => {
-      if (target === '__empty__')
-        Array.from(document.querySelectorAll<HTMLElement>('[data-attention-empty]'))
-          .find((node) => node.getClientRects().length > 0)
-          ?.focus();
-      else
-        Array.from(document.querySelectorAll<HTMLElement>('[data-attention-heading]'))
-          .find((node) => node.dataset.attentionId === target && node.getClientRects().length > 0)
-          ?.focus();
-    });
-  }, [selectedId, entries.length]);
-  async function resetAfterReview(
-    outcome: 'accepted' | 'rejected',
-    kind: 'cash' | 'resolution' = 'cash',
-  ) {
-    const shopId = account?.shopId ?? '';
-    const index = Math.max(
-      0,
-      selectable.findIndex((entry) => entry.key === selectedId),
-    );
-    settlement.current = {
-      dataUpdatedAt: first.dataUpdatedAt,
-      index,
-      selectedId,
-      outcome,
-      kind,
-      appendedCount: pages.length,
-      shopId,
-      generation: account?.authGeneration ?? -1,
-    };
-    setSettlingSnapshot(displayedFirst ?? null);
-    setSettling(true);
-    setSettleFailed(false);
-    if (outcome === 'accepted') {
-      setPages([]);
-      setFirstSnapshot(undefined);
-      setNotice(false);
-    }
-    await queryClient.invalidateQueries({
-      queryKey: ownerModulePrefix(shopId, account?.authGeneration ?? -1, 'attention'),
-    });
-  }
-  /** Appends the next page through the canonical append path, stopping on a totals change. */
-  async function appendNextPage(): Promise<'appended' | 'totals_changed' | 'failed'> {
-    if (!last?.nextCursor || !displayedFirst) return 'failed';
-    if (!firstSnapshot) setFirstSnapshot(displayedFirst);
-    const next = await fetchAttentionPageAfter(
-      queryClient,
-      account?.shopId ?? '',
-      account?.authGeneration ?? -1,
-      last.nextCursor,
-    );
-    if (!next) return 'failed';
-    if (JSON.stringify(next.totals) !== JSON.stringify(displayedFirst.totals)) {
-      setNotice(true);
-      return 'totals_changed';
-    }
-    setPages((prev) => [...prev, next]);
-    return 'appended';
-  }
-  async function more() {
-    await appendNextPage();
-  }
-  const search = useAttentionSearch({
-    target: requestedId,
-    found: Boolean(requestedEntry),
-    hasMore: Boolean(last?.hasMore && last.nextCursor),
-    ready: Boolean(displayedFirst) && !settling,
-    fetchNext: appendNextPage,
-  });
-  useEffect(() => {
-    if (search.status === 'found' && requestedId) focusTarget.current = requestedId;
-  }, [search.status, requestedId]);
-  async function refreshList() {
-    setPages([]);
-    setNotice(false);
-    setFirstSnapshot(undefined);
-    await first.refresh();
-    setSettlingSnapshot(null);
-  }
-  const renderPanel = (item: AttentionEnvelope) =>
-    isRefundAttention(item) ? (
-      <RefundStatusPanel item={item} />
-    ) : resolutionSubjectOf(item) ? (
-      <ResolutionPanel
-        item={item}
-        onCommandSettled={({ closesSubject }) => {
-          // A still-open item keeps its selection; if it left the first page the bounded
-          // search finds it again (DL-T6). Only a closing subject read settles the list.
-          if (closesSubject) void resetAfterReview('accepted', 'resolution');
-        }}
-      />
-    ) : null;
-  return (
-    <div className="owner-page">
-      <OwnerPageTitle>Shop Attention</OwnerPageTitle>
-      <ReadState loading={first.isLoading} failed={first.isError} />
-      {updatesAvailable && (
-        <p role="status">
-          Updates available —{' '}
-          <button type="button" onClick={() => void refreshList()}>
-            Refresh
-          </button>
-        </p>
-      )}
-      {notice && (
-        <p role="status">
-          The list changed while loading —{' '}
-          <button type="button" onClick={() => void refreshList()}>
-            Refresh
-          </button>
-        </p>
-      )}
-      {settleFailed && (
-        <p role="status">
-          Couldn't refresh.{' '}
-          <button
-            type="button"
-            onClick={() => {
-              setSettleFailed(false);
-              void refreshList();
-            }}
-          >
-            Refresh
-          </button>
-        </p>
-      )}
-      {requestedId &&
-        (search.status === 'searching' ||
-          search.status === 'exhausted' ||
-          search.status === 'bound_reached' ||
-          search.status === 'failed') && (
-          <p role="status" className="owner-attention-search-status">
-            {searchStatusCopy[search.status]}{' '}
-            {search.status === 'bound_reached' && (
-              <button type="button" onClick={search.keepLooking}>
-                Keep looking
-              </button>
-            )}
-            {search.status === 'failed' && (
-              <button type="button" onClick={search.retry}>
-                Try again
-              </button>
-            )}
-            {(search.status === 'exhausted' || search.status === 'bound_reached') && (
-              <button type="button" onClick={() => void refreshList()}>
-                Refresh
-              </button>
-            )}
-          </p>
-        )}
-      <p className="sr-only" aria-live="polite">
-        {announcement}
-      </p>
-      {displayedFirst && (
-        <>
-          <p role="status" className="owner-attention-quality">
-            {attentionSnapshotAge === 'STALE' || !navigator.onLine
-              ? `Showing the last loaded attention snapshot (${formatOwnerTime(displayedFirst.asOf)}); refresh to verify current status.`
-              : attentionSnapshotAge === 'UNKNOWN'
-                ? `Attention snapshot checked at ${formatOwnerTime(displayedFirst.asOf)}; freshness is unknown.`
-                : `Checked ${formatOwnerTime(displayedFirst.asOf)} · ${attentionSnapshotAge.toLowerCase()}`}
-          </p>
-          <p className="owner-attention-counts">
-            {actionCountCopy(displayedFirst.totals.actionable)} · {displayedFirst.totals.critical}{' '}
-            critical · {displayedFirst.totals.actionRequired} action required ·{' '}
-            {displayedFirst.totals.warning}{' '}
-            {displayedFirst.totals.warning === 1 ? 'warning' : 'warnings'} ·{' '}
-            {displayedFirst.totals.informational} informational
-          </p>
-          {qualityTotals.data ? (
-            <p
-              role={
-                qualityTotals.data.status !== 'AVAILABLE' ||
-                qualityTotals.data.freshness !== 'CURRENT' ||
-                qualityTotals.data.qualityCounts.UNKNOWN > 0
-                  ? 'alert'
-                  : 'status'
-              }
-              className="owner-attention-quality-totals"
-            >
-              {qualityTotals.data.couldNotBeFullyAssessed > 0
-                ? `${qualityTotals.data.couldNotBeFullyAssessed} items could not be fully assessed. `
-                : ''}
-              Quality: {qualityTotals.data.qualityCounts.GOOD} good ·{' '}
-              {qualityTotals.data.qualityCounts.INCOMPLETE} incomplete ·{' '}
-              {qualityTotals.data.qualityCounts.NEEDS_ATTENTION} needs attention ·{' '}
-              {qualityTotals.data.qualityCounts.UNKNOWN} unknown.
-              {qualityTotals.data.status !== 'AVAILABLE' ||
-              qualityTotals.data.freshness !== 'CURRENT' ||
-              qualityTotals.data.qualityCounts.UNKNOWN > 0
-                ? ' All-clear status is unavailable.'
-                : ''}
-            </p>
-          ) : qualityTotals.isError ? (
-            <p role="alert">
-              Attention quality totals are unavailable; all-clear cannot be verified.
-            </p>
-          ) : null}
-          <nav className="owner-attention-chips" aria-label="Attention categories">
-            {(
-              [
-                ['Cash integrity', displayedFirst.totals.categories.cashIntegrity, '/owner/cash'],
-                [
-                  'Stock integrity',
-                  displayedFirst.totals.categories.stockIntegrity,
-                  '/owner/stock',
-                ],
-                [
-                  'Unresolved operations',
-                  displayedFirst.totals.categories.unresolvedOperations,
-                  '/owner/activity',
-                ],
-                [
-                  'Credit',
-                  displayedFirst.totals.categories.credit,
-                  '/owner/credit-customers/credit',
-                ],
-                ['Stock levels', displayedFirst.totals.categories.stockLevel, '/owner/stock'],
-                ['Device freshness', displayedFirst.totals.categories.freshness, '/owner'],
-              ] as const
-            )
-              .filter(([, count]) => count > 0)
-              .map(([label, count, to]) => (
-                <Link key={label} to={to} aria-label={`${label}: ${count}`}>
-                  {label} <span aria-hidden="true">{count}</span>
-                </Link>
-              ))}
-            {displayedFirst.totals.effectRisk.UNKNOWN_EFFECT > 0 && (
-              <span role="status">
-                Unknown effects: {displayedFirst.totals.effectRisk.UNKNOWN_EFFECT}
-              </span>
-            )}
-          </nav>
-          <section
-            className="owner-attention-inline"
-            aria-labelledby="owner-attention-items-title"
-            inert={desktop}
-          >
-            <h2 id="owner-attention-items-title">Open attention items</h2>
-            {entries.length ? (
-              <AttentionRows
-                entries={entries}
-                onAttentionLifecycleChange={(outcome) => void resetAfterReview(outcome)}
-                onReviewStarted={() => {
-                  if (displayedFirst) setFirstSnapshot(displayedFirst);
-                }}
-                updating={settling}
-                showCashReview
-                expandedKey={requestedEntry ? requestedId : null}
-                onExpand={selectItem}
-                renderPanel={renderPanel}
-              />
-            ) : displayedFirst.totals.openParents === 0 &&
-              qualityTotals.data?.allClear === true &&
-              attentionSnapshotAge === 'CURRENT' &&
-              navigator.onLine ? (
-              <p tabIndex={-1} data-attention-empty>
-                No open attention items as of {formatOwnerTime(displayedFirst.asOf)}.
-              </p>
-            ) : displayedFirst.totals.openParents === 0 ? (
-              <p role="status" tabIndex={-1} data-attention-empty>
-                The last loaded page has no open items, but a current all-clear could not be
-                verified.
-              </p>
-            ) : (
-              <p role="status">Attention items have not loaded yet.</p>
-            )}
-          </section>
-          <div inert={!desktop} className="owner-attention-desktop-host">
-            <AttentionMasterDetail
-              entries={entries}
-              selectedKey={selectedId}
-              onSelect={selectItem}
-              onAttentionLifecycleChange={(outcome) => void resetAfterReview(outcome)}
-              onReviewStarted={() => {
-                if (displayedFirst) setFirstSnapshot(displayedFirst);
-              }}
-              updating={settling}
-              renderPanel={renderPanel}
-            />
-          </div>
-          {last?.hasMore && (
-            <button type="button" onClick={() => void more()}>
-              Show more
-            </button>
-          )}
-        </>
-      )}
-    </div>
-  );
-}
+// Shop Attention lives in its own workspace module; re-exported for the route and its tests.
+export { OwnerAttentionPage } from './OwnerAttentionWorkspace';
 
 function centsToRandsText(value: string) {
   const cents = BigInt(value);
@@ -2371,16 +1452,6 @@ export function OwnerSaleDetailPage() {
   );
 }
 
-function formatProfitabilityMargin(report: OwnerProfitabilityReportV1) {
-  if (report.grossProfit?.availability === 'MARGIN_UNDEFINED_ZERO_SALES')
-    return 'Undefined: physical net sales are zero';
-  if (report.grossProfit?.availability === 'MARGIN_UNDEFINED_NEGATIVE_SALES')
-    return 'Undefined: physical net sales are negative';
-  return report.grossProfit?.physicalGrossMarginPercent == null
-    ? 'Unavailable'
-    : `${report.grossProfit.physicalGrossMarginPercent}%`;
-}
-
 function PerformancePeriod({
   label,
   date,
@@ -2436,1008 +1507,24 @@ function PerformancePeriod({
   );
 }
 
-function businessDateToday() {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Africa/Johannesburg',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(new Date());
-  const part = (type: 'year' | 'month' | 'day') =>
-    parts.find((item) => item.type === type)?.value ?? '';
-  return `${part('year')}-${part('month')}-${part('day')}`;
-}
-
 export function OwnerReportsPage() {
-  const [params, setParams] = useSearchParams();
-  const requestedPeriod = params.get('period');
-  const period: 'DAY' | 'WEEK' | 'MONTH' =
-    requestedPeriod === 'WEEK' || requestedPeriod === 'MONTH' ? requestedPeriod : 'DAY';
-  const anchorDate = /^\d{4}-\d{2}-\d{2}$/.test(params.get('date') ?? '')
-    ? params.get('date')!
-    : businessDateToday();
-  const data = useOwnerRead('reports-sales-v1', { period, anchorDate }, (shop) =>
-    ownerDashboardReads.salesReportV1(readClient(), shop, period, anchorDate),
-  );
-  const cashData = useOwnerRead('reports-cash-v5', { period, anchorDate }, (shop) =>
-    ownerDashboardReads.cashReportV5(readClient(), shop, period, anchorDate),
-  );
-  const procurementData = useOwnerRead('reports-procurement-v1', { period, anchorDate }, (shop) =>
-    ownerDashboardReads.procurementReportV1(readClient(), shop, period, anchorDate),
-  );
-  const creditReport = useOwnerRead('reports-credit-v1', { period, anchorDate }, (shop) =>
-    ownerDashboardReads.creditReportV1(readClient(), shop, period, anchorDate),
-  );
-  const stockReport = useOwnerRead('reports-stock-v1', { period, anchorDate }, (shop) =>
-    ownerDashboardReads.stockReportV1(readClient(), shop, period, anchorDate),
-  );
-  const refundSettlement = useOwnerRead(
-    'reports-refund-settlement-v1',
-    { period, anchorDate },
-    (shop) => ownerDashboardReads.refundSettlementReportV1(readClient(), shop, period, anchorDate),
-  );
-  const profitability = useOwnerRead('reports-profitability-v1', { period, anchorDate }, (shop) =>
-    ownerDashboardReads.profitabilityReportV1(readClient(), shop, period, anchorDate),
-  );
-  const report = data.data;
-  const metrics = report?.metrics;
   return (
-    <div className="owner-page">
-      <OwnerPageTitle>Shop Reports</OwnerPageTitle>
-      <p>Sales reporting follows each session’s opening business date in the shop timezone.</p>
-      <div className="owner-report-controls">
-        <label>
-          Period
-          <select
-            value={period}
-            onChange={(event) => setParams({ period: event.target.value, date: anchorDate })}
-          >
-            <option value="DAY">Day</option>
-            <option value="WEEK">Week (Monday start)</option>
-            <option value="MONTH">Month</option>
-          </select>
-        </label>
-        <label>
-          Date in period
-          <input
-            type="date"
-            value={anchorDate}
-            onChange={(event) => setParams({ period, date: event.target.value })}
-          />
-        </label>
-      </div>
-      <nav aria-label="Report sections" className="owner-report-sections">
-        <a href="#sales-report">Sales</a>
-        <a href="#profitability-report">Profitability</a>
-        <a href="#refund-settlement-report">Refund settlement</a>
-        <a href="#cash-report">Cash and expenses</a>
-        <a href="#procurement-report">Purchases and receiving</a>
-        <a href="#credit-report">Credit history</a>
-        <a href="#stock-report">Stock quantities</a>
-        <Link to="/owner/stock">Purchases and stock</Link>
-        <Link to="/owner/credit-customers/credit">Credit</Link>
-        <Link to="/owner/activity">Activity</Link>
-        <Link to="/owner/attention">Attention</Link>
-      </nav>
-      <ReadState loading={data.isLoading} failed={data.isError} />
-      {report?.status === 'NO_SESSIONS_IN_PERIOD' && (
-        <p role="status">No trading sessions opened in this reporting period.</p>
-      )}
-      <section id="profitability-report" aria-labelledby="profitability-report-heading">
-        <h2 id="profitability-report-heading">Profitability</h2>
-        <p>
-          Physical product gross profit · Excludes digital services. Digital costs and commissions
-          are not included.
-        </p>
-        <ReadState loading={profitability.isLoading} failed={profitability.isError} />
-        {profitability.data?.status === 'NO_SESSIONS_IN_PERIOD' && (
-          <p>No trading sessions opened in this period.</p>
-        )}
-        {profitability.data?.status === 'AVAILABLE' && (
-          <>
-            <dl>
-              <dt>Physical net sales</dt>
-              <dd>
-                <Money cents={profitability.data.revenue?.physicalNetSalesCents} />
-              </dd>
-              <dt>Digital net sales</dt>
-              <dd>
-                <Money cents={profitability.data.revenue?.digitalNetSalesCents} />
-              </dd>
-              <dt>Net completed sales</dt>
-              <dd>
-                <Money cents={profitability.data.revenue?.netCompletedSalesCents} />
-              </dd>
-              <dt>Physical COGS</dt>
-              <dd>
-                <Money cents={profitability.data.cost?.physicalCogsCents} />
-              </dd>
-              <dt>Physical product gross profit</dt>
-              <dd>
-                <strong>
-                  <Money cents={profitability.data.grossProfit?.physicalProductGrossProfitCents} />
-                </strong>
-              </dd>
-              <dt>Physical gross margin</dt>
-              <dd>{formatProfitabilityMargin(profitability.data)}</dd>
-            </dl>
-            <p role={profitability.data.quality === 'MISMATCH' ? 'alert' : 'status'}>
-              Cost coverage: {profitability.data.cost?.availability ?? 'Unknown'} ·{' '}
-              {profitability.data.cost?.coveredEventCount ?? 0} of{' '}
-              {profitability.data.cost?.requiredEventCount ?? 0} required movement events covered.
-            </p>
-            {profitability.data.cost?.missingEventCount ? (
-              <p role="alert">
-                {profitability.data.cost.missingEventCount} events have missing or unknown cost
-                facts; unsupported gross profit and margin are withheld.
-              </p>
-            ) : null}
-            {profitability.data.cost?.noCogsReversalPostedCount ? (
-              <p>
-                No COGS reversal posted for {profitability.data.cost.noCogsReversalPostedCount}{' '}
-                refund restorations. The original acquisition cost may remain unknown.
-              </p>
-            ) : null}
-            {profitability.data.limitations.map((limitation) => (
-              <p key={limitation}>{limitation}</p>
-            ))}
-            <h3>Inventory losses (separate from COGS)</h3>
-            <dl>
-              <dt>Write-offs</dt>
-              <dd>
-                <Money cents={profitability.data.inventoryLosses?.writeOffCents} />
-              </dd>
-              <dt>Negative stock adjustments</dt>
-              <dd>
-                <Money cents={profitability.data.inventoryLosses?.negativeAdjustmentCents} />
-              </dd>
-              <dt>Conversion losses</dt>
-              <dd>
-                <Money cents={profitability.data.inventoryLosses?.conversionLossCents} />
-              </dd>
-              <dt>Unknown loss events</dt>
-              <dd>{profitability.data.inventoryLosses?.unknownLossCount ?? 'Unknown'}</dd>
-            </dl>
-            <Section title="Reconciliation and quality">
-              {Object.entries(profitability.data.reconciliation ?? {}).map(([check, result]) => (
-                <p key={check}>
-                  {check}: {result}
-                </p>
-              ))}
-            </Section>
-          </>
-        )}
-      </section>
-      {report?.status === 'AVAILABLE' && metrics && (
-        <>
-          <p role={report.quality === 'NEEDS_ATTENTION' ? 'alert' : 'status'}>
-            {report.period.status === 'IN_PROGRESS' ? 'Period in progress · ' : ''}
-            {report.quality === 'NEEDS_ATTENTION'
-              ? 'Financial reconciliation found conflicting canonical facts.'
-              : report.quality === 'INCOMPLETE'
-                ? 'Partial period data; totals so far may change.'
-                : report.quality === 'UNKNOWN'
-                  ? 'Report quality is unknown; required source data is unavailable.'
-                  : `As of ${formatOwnerTime(report.asOf)}`}
-          </p>
-          <p>
-            Business dates {report.period.from} to {report.period.toExclusive} (exclusive);{' '}
-            {report.period.sessionCount} sessions.
-          </p>
-          <section id="sales-report" aria-labelledby="sales-report-heading">
-            <h2 id="sales-report-heading">Sales</h2>
-            <dl>
-              <dt>Original sale gross</dt>
-              <dd>
-                <Money cents={metrics.originalGrossCents} />
-              </dd>
-              <dt>Signed correction effects</dt>
-              <dd>
-                <Money cents={metrics.signedCorrectionEffectsCents} />
-              </dd>
-              <dt>Completed refund principal</dt>
-              <dd>
-                <Money cents={metrics.completedRefundPrincipalCents} />
-              </dd>
-              <dt>Net completed sales</dt>
-              <dd>
-                <strong>
-                  <Money cents={metrics.netCompletedSalesCents} />
-                </strong>
-              </dd>
-              <dt>Original transactions</dt>
-              <dd>{metrics.originalSaleTransactions}</dd>
-              <dt>Refunded transactions</dt>
-              <dd>{metrics.refundedTransactions}</dd>
-              <dt>Net basket</dt>
-              <dd>
-                {metrics.netBasketDenominator === 0
-                  ? 'No original sales'
-                  : (formatOwnerAverage(
-                      metrics.netBasketNumeratorCents,
-                      metrics.netBasketDenominator,
-                    ) ?? 'Unknown')}
-              </dd>
-            </dl>
-          </section>
-          <section aria-labelledby="sales-products-heading">
-            <h2 id="sales-products-heading">Net product performance</h2>
-            <p>Quantities stay grouped by product and native unit.</p>
-            {metrics.productsTruncated && <p role="status">Showing the first 20 products.</p>}
-            {metrics.productsByQuantity.length === 0 ? (
-              <p>No net product quantities were recorded in this period.</p>
-            ) : (
-              <div className="owner-table-scroll">
-                <table>
-                  <caption>Top products by net quantity</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Product</th>
-                      <th scope="col">Net quantity</th>
-                      <th scope="col">Net value</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {metrics.productsByQuantity.map((product) => (
-                      <tr key={`${product.productId}:${product.unitCode}`}>
-                        <th scope="row">{product.productId}</th>
-                        <td>{formatOwnerQuantity(product.netQuantity, product.unitCode)}</td>
-                        <td>
-                          <Money cents={product.netValueCents} />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
-          <Section title="Tender effects">
-            <dl>
-              <dt>Cash</dt>
-              <dd>
-                <Money cents={metrics.cashTenderEffectCents} />
-              </dd>
-              <dt>Card</dt>
-              <dd>
-                <Money cents={metrics.cardTenderEffectCents} />
-              </dd>
-              <dt>Credit</dt>
-              <dd>
-                <Money cents={metrics.creditTenderEffectCents} />
-              </dd>
-              <dt>Legacy unallocated</dt>
-              <dd>
-                <Money cents={metrics.legacyUnallocatedCents} />
-              </dd>
-            </dl>
-          </Section>
-          <Section title="Reconciliation">
-            <p>R1 payment allocation: {report.reconciliation?.R1 ?? 'Unavailable'}</p>
-            <p>
-              R7 refund consequences: {report.reconciliation?.R7 ?? 'Unavailable'}; payout and
-              credit-reduction evidence remain separate.
-            </p>
-          </Section>
-          <section aria-labelledby="sales-possible-effects-heading">
-            <h2 id="sales-possible-effects-heading">Possible effects not included in totals</h2>
-            <p role={metrics.possibleEffects.count > 0 ? 'alert' : 'status'}>
-              {metrics.possibleEffects.count} non-accepted operations remain in this period’s
-              canonical sessions.
-            </p>
-            {metrics.possibleEffects.byCategoryRisk.length > 0 && (
-              <ul>
-                {metrics.possibleEffects.byCategoryRisk.map((effect) => (
-                  <li key={`${effect.operationCategory}:${effect.effectRisk}`}>
-                    {effect.operationCategory} · {effect.effectRisk} · {effect.operationCount}{' '}
-                    operations · {effect.knownAmountCount} operations have a recorded request amount
-                  </li>
-                ))}
-              </ul>
-            )}
-            {metrics.possibleEffects.truncated && (
-              <p role="status">More than 100 possible effects; showing the first 100.</p>
-            )}
-            {metrics.possibleEffects.count > 0 && (
-              <ul>
-                {metrics.possibleEffects.operations.map((effect) => (
-                  <li key={effect.operationId}>
-                    {effect.operationCategory} · {effect.state} · {effect.effectRisk} ·{' '}
-                    {effect.knownAmountCents === null ? (
-                      'Amount unknown'
-                    ) : (
-                      <Money cents={effect.knownAmountCents} />
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-          <Section title="Other reports">
-            <ul>
-              <li>
-                <Link to="/owner/cash">Cash and expenses</Link>
-              </li>
-              <li>
-                <Link to="/owner/stock">Stock quantities</Link>
-              </li>
-              <li>
-                <Link to="/owner/credit-customers/credit">Credit and receivables</Link>
-              </li>
-              <li>
-                <Link to="/owner/activity">Activity</Link>
-              </li>
-            </ul>
-          </Section>
-        </>
-      )}
-      <section id="cash-report" aria-labelledby="cash-report-heading">
-        <h2 id="cash-report-heading">Cash and expenses</h2>
-        <ReadState loading={cashData.isLoading} failed={cashData.isError} />
-        {cashData.data?.status === 'NO_SESSIONS_IN_PERIOD' && (
-          <p role="status">No trading sessions opened in this reporting period.</p>
-        )}
-        {cashData.data && (
-          <dl aria-label="Bank deposit custody totals">
-            <dt>Cash removed from till at handover</dt>
-            <dd>
-              <Money cents={cashData.data.custody.cashRemovedFromTillCents} />
-            </dd>
-            <dt>Delivery reported by custodian</dt>
-            <dd>
-              <Money cents={cashData.data.custody.bankDeliveryReportedCents} />
-            </dd>
-            <dt>Evidence reviewed by Owner</dt>
-            <dd>
-              <Money cents={cashData.data.custody.ownerReviewedCents} />
-            </dd>
-            <dt>Bank settlement confirmed</dt>
-            <dd>No · Sprint 3E does not confirm settlement</dd>
-          </dl>
-        )}
-        {cashData.data && (
-          <p role="status">
-            {cashData.data.financialActivity.status === 'NO_FINANCIAL_ACTIVITY'
-              ? 'No financial activity recorded in this period.'
-              : cashData.data.financialActivity.status === 'NO_SESSIONS'
-                ? `${cashData.data.financialActivity.offSessionExpenseCount} off-session operating expense(s) totaling ${formatOwnerMoney(cashData.data.financialActivity.offSessionOperatingExpenseCents)} recorded; there are no trading sessions.`
-                : `Off-session operating expenses: ${formatOwnerMoney(cashData.data.financialActivity.offSessionOperatingExpenseCents)}. Original operating expenses: ${formatOwnerMoney(cashData.data.financialActivity.expenseCorrectionActivity.originalGrossExpenseCents)}.`}
-          </p>
-        )}
-        {cashData.data && (
-          <p>
-            Original operating expenses:{' '}
-            {formatOwnerMoney(
-              cashData.data.financialActivity.expenseCorrectionActivity.originalGrossExpenseCents,
-            )}
-            . Signed bookkeeping adjustments:{' '}
-            {cashData.data.financialActivity.expenseCorrectionActivity.correctionCount}{' '}
-            correction(s),{' '}
-            {formatOwnerMoney(
-              cashData.data.financialActivity.expenseCorrectionActivity.periodAdjustmentCents,
-            )}
-            . Net adjusted expense effect:{' '}
-            {formatOwnerMoney(
-              cashData.data.financialActivity.expenseCorrectionActivity
-                .adjustedOperatingExpenseCents,
-            )}
-            . These adjustments do not represent money received.
-          </p>
-        )}
-        {cashData.data &&
-          cashData.data.financialActivity.expenseCorrectionActivity.categoryDeltas.length > 0 && (
-            <ul aria-label="Expense category correction adjustments">
-              {cashData.data.financialActivity.expenseCorrectionActivity.categoryDeltas.map(
-                (item) => (
-                  <li key={item.category}>
-                    {OWNER_EXPENSE_LABELS[item.category as keyof typeof OWNER_EXPENSE_LABELS] ??
-                      item.category}
-                    : <Money cents={item.deltaCents} /> adjustment
-                  </li>
-                ),
-              )}
-            </ul>
-          )}
-        {cashData.data && (
-          <dl aria-label="Cash report quality coverage">
-            <dt>Sessions missing a cash count</dt>
-            <dd>{cashData.data.qualityDisclosure.missingCountSessions}</dd>
-            <dt>Exception closes</dt>
-            <dd>{cashData.data.qualityDisclosure.exceptionCloses}</dd>
-            <dt>Unreviewed cash variances</dt>
-            <dd>{cashData.data.qualityDisclosure.unreviewedVariances}</dd>
-            <dt>Pending cash affecting operations</dt>
-            <dd>{cashData.data.qualityDisclosure.pendingCashAffectingOperations}</dd>
-            <dt>Needs attention operations</dt>
-            <dd>{cashData.data.qualityDisclosure.needsAttentionOperations}</dd>
-            <dt>Possible unsynced activity</dt>
-            <dd>
-              {cashData.data.qualityDisclosure.possibleUnsyncedActivity
-                ? 'Possible'
-                : 'None reported'}
-            </dd>
-          </dl>
-        )}
-        {cashData.data?.status === 'AVAILABLE' && cashData.data.metrics && (
-          <>
-            <p role={cashData.data.quality === 'NEEDS_ATTENTION' ? 'alert' : 'status'}>
-              {cashData.data.period.status === 'IN_PROGRESS' ? 'Period in progress. ' : ''}
-              {cashData.data.quality === 'UNKNOWN'
-                ? 'Opening cash basis is unavailable for one or more sessions.'
-                : cashData.data.quality === 'NEEDS_ATTENTION'
-                  ? 'Cash reconciliation found conflicting canonical facts.'
-                  : cashData.data.quality === 'INCOMPLETE'
-                    ? 'Period in progress; these totals may change.'
-                    : 'Cash figures use canonical session movements, counts and deposits.'}
-            </p>
-            <dl>
-              <dt>Operating expenses</dt>
-              <dd>
-                <Money cents={cashData.data.metrics.totals.operatingExpenseCents} />
-              </dd>
-              <dt>Till cash expenses</dt>
-              <dd>
-                <Money cents={cashData.data.metrics.totals.tillCashExpenseCents} />
-              </dd>
-              <dt>Non-till expenses</dt>
-              <dd>
-                <Money cents={cashData.data.metrics.totals.nonTillExpenseCents} />
-              </dd>
-              <dt>Actual deposits</dt>
-              <dd>
-                <Money cents={cashData.data.metrics.totals.depositActualCents} />
-              </dd>
-              <dt>Expected deposits</dt>
-              <dd>
-                <Money cents={cashData.data.metrics.totals.depositExpectedCents} />
-              </dd>
-              <dt>Deposit variance</dt>
-              <dd>
-                <Money cents={cashData.data.metrics.totals.depositVarianceCents} />
-              </dd>
-            </dl>
-            <h3>Cash by session</h3>
-            <div className="owner-table-scroll">
-              <table>
-                <caption>
-                  Cash and native-unit stock variance by shop session; missing counts remain
-                  unavailable
-                </caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Business date</th>
-                    <th scope="col">Opening basis</th>
-                    <th scope="col">Expected close</th>
-                    <th scope="col">Count</th>
-                    <th scope="col">Variance</th>
-                    <th scope="col">Stock variance by unit</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {cashData.data.metrics.sessions.map((session) => (
-                    <tr key={session.sessionId}>
-                      <th scope="row">{session.businessDate}</th>
-                      <td>
-                        {session.openingBasisKnown ? (
-                          <Money cents={session.openingCashCents ?? '0'} />
-                        ) : (
-                          `Unknown (${session.openingBasisSource ?? 'not recorded'})`
-                        )}
-                      </td>
-                      <td>
-                        {session.expectedClosingCashCents === null ? (
-                          'Unavailable'
-                        ) : (
-                          <Money cents={session.expectedClosingCashCents} />
-                        )}
-                      </td>
-                      <td>
-                        {session.countedCashCents === null ? (
-                          'Not recorded'
-                        ) : (
-                          <Money cents={session.countedCashCents} />
-                        )}
-                      </td>
-                      <td>
-                        {session.cashVarianceCents === null ? (
-                          'Not recorded'
-                        ) : (
-                          <Money cents={session.cashVarianceCents} />
-                        )}
-                      </td>
-                      <td>
-                        {session.stockCountValidity === 'invalidated'
-                          ? 'Count invalidated'
-                          : session.stockCountVarianceByUnit === null
-                            ? 'Not recorded'
-                            : session.stockCountVarianceByUnit.length === 0
-                              ? 'No variance lines'
-                              : session.stockCountVarianceByUnit
-                                  .map((variance) =>
-                                    formatOwnerQuantity(
-                                      variance.absoluteVarianceQuantity,
-                                      variance.unitCode,
-                                    ),
-                                  )
-                                  .join(' · ')}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <p>
-              R2 cash movement reconciliation: {cashData.data.reconciliation?.R2 ?? 'Unavailable'}
-            </p>
-          </>
-        )}
+    <OwnerReportsWorkspace
+      renderExpenseRegister={(fromDate, toDateExclusive) => (
         <OwnerExpenseRegister
-          key={`${period}:${anchorDate}`}
-          fromDate={cashData.data?.period.from ?? anchorDate}
-          toDateExclusive={cashData.data?.period.toExclusive ?? nextBusinessDate(anchorDate)}
+          key={`${fromDate}:${toDateExclusive}`}
+          fromDate={fromDate}
+          toDateExclusive={toDateExclusive}
         />
-      </section>
-      <section id="refund-settlement-report" aria-labelledby="refund-settlement-heading">
-        <h2 id="refund-settlement-heading">Refund settlement</h2>
-        <ReadState loading={refundSettlement.isLoading} failed={refundSettlement.isError} />
-        {refundSettlement.data?.status === 'NO_SESSIONS_IN_PERIOD' && (
-          <p role="status">
-            No trading sessions opened in this reporting period; refund settlement is unavailable.
-          </p>
-        )}
-        {refundSettlement.data?.status === 'AVAILABLE' && refundSettlement.data.metrics && (
-          <>
-            <p role={refundSettlement.data.quality === 'NEEDS_ATTENTION' ? 'alert' : 'status'}>
-              {refundSettlement.data.quality === 'NEEDS_ATTENTION'
-                ? 'Refund settlement reconciliation found conflicting canonical facts.'
-                : refundSettlement.data.quality === 'INCOMPLETE'
-                  ? 'Period in progress; settlement totals may change.'
-                  : refundSettlement.data.quality === 'UNKNOWN'
-                    ? 'Refund settlement quality is unknown.'
-                    : 'Completed refund settlements from canonical records.'}
-            </p>
-            <dl>
-              <dt>Refund principal</dt>
-              <dd>
-                <Money cents={refundSettlement.data.metrics.completedRefundPrincipalCents} />
-              </dd>
-              <dt>Cash payout</dt>
-              <dd>
-                <Money cents={refundSettlement.data.metrics.cashPayoutCents} />
-              </dd>
-              <dt>Card payout</dt>
-              <dd>
-                <Money cents={refundSettlement.data.metrics.cardPayoutCents} />
-              </dd>
-              <dt>Credit obligation reduction</dt>
-              <dd>
-                <Money cents={refundSettlement.data.metrics.creditReductionCents} />
-              </dd>
-              <dt>Total settlement evidence</dt>
-              <dd>
-                <Money cents={refundSettlement.data.metrics.totalSettlementEvidenceCents} />
-              </dd>
-            </dl>
-            <p>
-              R7 independent settlement reconciliation:{' '}
-              {refundSettlement.data.reconciliation?.R7 ?? 'Unavailable'}.
-            </p>
-            <p>Settlement evidence is shown separately and is not deducted again from net sales.</p>
-          </>
-        )}
-      </section>
-      <section id="procurement-report" aria-labelledby="procurement-report-heading">
-        <h2 id="procurement-report-heading">Purchases and receiving</h2>
-        <ReadState loading={procurementData.isLoading} failed={procurementData.isError} />
-        {procurementData.data?.status === 'NO_SESSIONS_IN_PERIOD' && (
-          <p role="status">No trading sessions opened in this reporting period.</p>
-        )}
-        {procurementData.data?.status === 'AVAILABLE' && procurementData.data.metrics && (
-          <>
-            <p role={procurementData.data.quality === 'NEEDS_ATTENTION' ? 'alert' : 'status'}>
-              {procurementData.data.quality === 'INCOMPLETE'
-                ? 'Recorded purchase line costs are incomplete or the period is still in progress.'
-                : procurementData.data.period.status === 'IN_PROGRESS'
-                  ? 'Period in progress; purchase and receipt totals may change.'
-                  : 'Purchase, payment, and receipt events are shown with their own dates and sessions.'}
-            </p>
-            <dl>
-              <dt>Purchases</dt>
-              <dd>{procurementData.data.metrics.totals.purchaseCount}</dd>
-              <dt>Recorded purchase line cost subtotal</dt>
-              <dd>
-                <Money cents={procurementData.data.metrics.totals.costedLineSubtotalCents} />
-              </dd>
-              <dt>Purchase payment records</dt>
-              <dd>
-                <Money cents={procurementData.data.metrics.totals.purchasePaymentCents} />
-              </dd>
-              <dt>Lines missing recorded cost</dt>
-              <dd>{procurementData.data.metrics.totals.missingCostLineCount}</dd>
-            </dl>
-            {procurementData.data.metrics.purchases.length === 0 ? (
-              <p>No purchases were recorded in this period.</p>
-            ) : (
-              <div className="owner-table-scroll">
-                <table>
-                  <caption>
-                    Purchase dates and sessions, payment sessions, receipt sessions, and quantities
-                    remain separate
-                  </caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Purchase / date</th>
-                      <th scope="col">Purchase session</th>
-                      <th scope="col">Product / unit</th>
-                      <th scope="col">Purchased</th>
-                      <th scope="col">Received</th>
-                      <th scope="col">In transit</th>
-                      <th scope="col">Recorded line cost</th>
-                      <th scope="col">Payment / session</th>
-                      <th scope="col">Receipt / session</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {procurementData.data.metrics.purchases.flatMap((purchase) =>
-                      purchase.lines.map((line, lineIndex) => (
-                        <tr key={line.lineId}>
-                          <th scope="row">
-                            {purchase.purchaseId} · {purchase.purchaseDate}
-                          </th>
-                          <td>{purchase.purchaseSessionId}</td>
-                          <td>
-                            {line.productName} · {line.unitCode}
-                          </td>
-                          <td>
-                            {line.purchasedQuantity} {line.unitCode}
-                          </td>
-                          <td>
-                            {line.receivedQuantity} {line.unitCode}
-                          </td>
-                          <td>
-                            {purchase.origin === 'owner_procurement'
-                              ? `${line.inTransitQuantity} ${line.unitCode}`
-                              : 'Not tracked for this origin'}
-                          </td>
-                          <td>
-                            {line.lineCostCents === null ? (
-                              'Not recorded'
-                            ) : (
-                              <Money cents={line.lineCostCents} />
-                            )}
-                          </td>
-                          {lineIndex === 0 && (
-                            <td rowSpan={purchase.lines.length}>
-                              {purchase.payments.length ? (
-                                <ul>
-                                  {purchase.payments.map((payment) => (
-                                    <li key={payment.expenseId}>
-                                      <Money cents={payment.amountCents} /> ·{' '}
-                                      {payment.paymentSessionId}
-                                    </li>
-                                  ))}
-                                </ul>
-                              ) : (
-                                'No payment record'
-                              )}
-                            </td>
-                          )}
-                          {lineIndex === 0 && (
-                            <td rowSpan={purchase.lines.length}>
-                              {purchase.receipts.length ? (
-                                <ul>
-                                  {purchase.receipts.map((receipt) => (
-                                    <li key={receipt.receiptId}>
-                                      {receipt.receiptId} · {receipt.receiptSessionId}
-                                    </li>
-                                  ))}
-                                </ul>
-                              ) : (
-                                'No receipt record'
-                              )}
-                            </td>
-                          )}
-                        </tr>
-                      )),
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </>
-        )}
-      </section>
-      <section id="credit-report" aria-labelledby="credit-report-heading">
-        <h2 id="credit-report-heading">Historical credit</h2>
-        <ReadState loading={creditReport.isLoading} failed={creditReport.isError} />
-        {creditReport.data?.status === 'NO_SESSIONS_IN_PERIOD' && (
-          <p role="status">No trading sessions opened in this reporting period.</p>
-        )}
-        {creditReport.data?.metrics && (
-          <>
-            <p role={creditReport.data.quality === 'NEEDS_ATTENTION' ? 'alert' : 'status'}>
-              {creditReport.data.status === 'PARTIAL'
-                ? 'Historical opening credit cannot be reconstructed completely from recorded canonical history.'
-                : creditReport.data.period.status === 'IN_PROGRESS'
-                  ? 'Period in progress; credit balances are as of the report snapshot.'
-                  : `Historical credit as of ${formatOwnerTime(creditReport.data.asOf)}.`}
-            </p>
-            <dl>
-              <dt>Credit issued</dt>
-              <dd>
-                <Money cents={creditReport.data.metrics.creditIssuedCents} />
-              </dd>
-              <dt>Repayments collected</dt>
-              <dd>
-                <Money cents={creditReport.data.metrics.repaymentsCollectedCents} />
-              </dd>
-              <dt>Allocated to obligations</dt>
-              <dd>
-                <Money cents={creditReport.data.metrics.repaymentAllocationsCents} />
-              </dd>
-              <dt>Collected but not allocated</dt>
-              <dd>
-                <Money cents={creditReport.data.metrics.unallocatedCollectionsCents} />
-              </dd>
-              <dt>Beginning outstanding</dt>
-              <dd>
-                {creditReport.data.metrics.openingOutstandingCents === null ? (
-                  'Unavailable'
-                ) : (
-                  <Money cents={creditReport.data.metrics.openingOutstandingCents} />
-                )}
-              </dd>
-              <dt>Ending outstanding</dt>
-              <dd>
-                {creditReport.data.metrics.endingOutstandingCents === null ? (
-                  'Unavailable'
-                ) : (
-                  <Money cents={creditReport.data.metrics.endingOutstandingCents} />
-                )}
-              </dd>
-              <dt>Refund credit reductions</dt>
-              <dd>
-                <Money cents={creditReport.data.metrics.refundCreditReductionsCents} />
-              </dd>
-              <dt>Historical ban state</dt>
-              <dd>Not recorded</dd>
-            </dl>
-            {creditReport.data.metrics.aging && (
-              <>
-                <h3>Receivables ageing at period end</h3>
-                <dl>
-                  <dt>Not yet due</dt>
-                  <dd>
-                    <Money cents={creditReport.data.metrics.aging.notYetDueCents} />
-                  </dd>
-                  <dt>1–30 days overdue</dt>
-                  <dd>
-                    <Money cents={creditReport.data.metrics.aging.overdue1To30Cents} />
-                  </dd>
-                  <dt>31–60 days overdue</dt>
-                  <dd>
-                    <Money cents={creditReport.data.metrics.aging.overdue31To60Cents} />
-                  </dd>
-                  <dt>61–90 days overdue</dt>
-                  <dd>
-                    <Money cents={creditReport.data.metrics.aging.overdue61To90Cents} />
-                  </dd>
-                  <dt>Over 90 days overdue</dt>
-                  <dd>
-                    <Money cents={creditReport.data.metrics.aging.overdueOver90Cents} />
-                  </dd>
-                  <dt>Overdue customers</dt>
-                  <dd>{creditReport.data.metrics.aging.overdueCustomerCount}</dd>
-                </dl>
-              </>
-            )}
-            <p>R4 credit conservation: {creditReport.data.reconciliation?.R4 ?? 'Unknown'}</p>
-          </>
-        )}
-      </section>
-      <section id="stock-report" aria-labelledby="stock-report-heading">
-        <h2 id="stock-report-heading">Historical stock quantities</h2>
-        <ReadState loading={stockReport.isLoading} failed={stockReport.isError} />
-        {stockReport.data?.status === 'NO_SESSIONS_IN_PERIOD' && (
-          <p role="status">No trading sessions opened in this reporting period.</p>
-        )}
-        {stockReport.data?.metrics && (
-          <>
-            <p role={stockReport.data.quality === 'NEEDS_ATTENTION' ? 'alert' : 'status'}>
-              {stockReport.data.quality === 'NEEDS_ATTENTION'
-                ? 'Stock ledger integrity is inconsistent.'
-                : stockReport.data.quality === 'INCOMPLETE'
-                  ? 'Some historical movement evidence is incomplete.'
-                  : stockReport.data.quality === 'UNKNOWN'
-                    ? 'Stock history could not be fully assessed.'
-                    : 'Stock quantities use canonical inventory movements.'}
-            </p>
-            {stockReport.data.metrics.historicalBasis === 'LEGACY_UNSEQUENCED' && (
-              <p role="alert">
-                Historical position is incomplete because earlier movements have no recorded ledger
-                sequence.
-              </p>
-            )}
-            <p>
-              R3 inventory conservation: {stockReport.data.reconciliation?.R3 ?? 'Unknown'} · ledger
-              watermark {stockReport.data.metrics.movementLedgerWatermark}
-            </p>
-            <div className="owner-table-scroll">
-              <table>
-                <caption>
-                  Beginning quantity plus signed movements equals ending quantity. Units remain
-                  separate.
-                </caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Product</th>
-                    <th scope="col">Unit</th>
-                    <th scope="col">Beginning</th>
-                    <th scope="col">Movement</th>
-                    <th scope="col">Ending</th>
-                    <th scope="col">Count variance</th>
-                    <th scope="col">Movements</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {stockReport.data.metrics.products.map((item) => (
-                    <tr key={item.productId}>
-                      <th scope="row">{item.productName}</th>
-                      <td>{item.unitCode}</td>
-                      <td>
-                        {item.beginningQuantity} {item.unitCode}
-                      </td>
-                      <td>
-                        {item.inPeriodMovement} {item.unitCode}
-                      </td>
-                      <td>
-                        {item.endingQuantity} {item.unitCode}
-                      </td>
-                      <td>
-                        {item.countVariance} {item.unitCode}
-                      </td>
-                      <td>{item.movementCount}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <p>Stock valuation and cost basis are not reported.</p>
-          </>
-        )}
-      </section>
-    </div>
+      )}
+      expenseCategoryLabel={(category) =>
+        OWNER_EXPENSE_LABELS[category as keyof typeof OWNER_EXPENSE_LABELS] ?? category
+      }
+    />
   );
 }
 
-export function OwnerCashPage() {
-  const { account } = useAccess();
-  const data = useOwnerRead('cash', null, (shop) => ownerDashboardReads.cash(readClient(), shop));
-  const session = useOwnerRead('session', null, (shop) =>
-    ownerDashboardReads.session(readClient(), shop),
-  );
-  const c = data.data;
-  const activeSession =
-    session.data?.currentSession?.state === 'ACTIVE' ||
-    session.data?.currentSession?.state === 'OPEN';
-  const notSubmittedCopy = activeSession
-    ? 'No count yet — no closing in progress'
-    : session.data?.currentSession?.state === 'CLOSING'
-      ? 'Cash count not submitted'
-      : 'Count not submitted';
-  return (
-    <div className="owner-page">
-      <OwnerPageTitle>Shop Cash</OwnerPageTitle>
-      <ReadState loading={data.isLoading} failed={data.isError} />
-      {c && c.status === 'NO_CURRENT_BUSINESS_SESSION' ? (
-        <p>No current business session.</p>
-      ) : c?.status === 'UNAVAILABLE' ? (
-        <p role="alert">Cash information unavailable.</p>
-      ) : (
-        c && (
-          <>
-            <Quality value={c.quality} />
-            <p>
-              Expected cash is the recognized session basis plus recorded signed cash movements; a
-              missing basis or count is shown as unavailable, never as zero.
-            </p>
-            <p>
-              Basis:{' '}
-              {c.basisState === 'NOT_ESTABLISHED'
-                ? 'No opening basis'
-                : c.basisState === 'EXPECTED_UNKNOWN'
-                  ? 'Expected amount unknown'
-                  : c.basisState === 'ESTABLISHED'
-                    ? 'Opening basis established'
-                    : 'Unknown'}
-            </p>
-            <p>
-              Expected cash: <Money cents={c.expectedCents} />
-            </p>
-            <p>
-              {c.countState === 'NOT_SUBMITTED'
-                ? notSubmittedCopy
-                : c.countState === 'NOT_APPLICABLE'
-                  ? 'Cash count not applicable'
-                  : c.latestCount
-                    ? `Counted ${formatOwnerMoney(c.latestCount.countedCents)} · ${cashVarianceCopy(c.latestCount.varianceCents)}`
-                    : 'Count state unknown'}
-            </p>
-            {c.latestCount && c.sessionId && c.latestCount.attemptSeq != null && (
-              <CashVarianceReview
-                countId={c.latestCount.countId}
-                sessionId={c.sessionId}
-                attemptSeq={c.latestCount.attemptSeq}
-                referenceVarianceCents={c.latestCount.varianceCents}
-              />
-            )}
-            {c.movementTotals && (
-              <Section title="Cash movements">
-                <p>
-                  Cash Sales: <Money cents={c.movementTotals.cashSalesCents} />
-                </p>
-                <p>
-                  Cash expenses: <Money cents={c.movementTotals.cashExpensesCents} />
-                </p>
-                <p>
-                  Cash removed from till: <Money cents={c.movementTotals.depositsCents} />
-                </p>
-                <p>
-                  Repayments: <Money cents={c.movementTotals.repaymentsCents} />
-                </p>
-                <p>
-                  Cash corrections net: <Money cents={c.movementTotals.cashCorrectionsNetCents} />
-                </p>
-                {c.movementTotals.cashRefundsNetCents != null && (
-                  <p>
-                    Cash refunds: <Money cents={c.movementTotals.cashRefundsNetCents} />
-                  </p>
-                )}
-              </Section>
-            )}
-            {c.openRefundLifecycleItems != null && (
-              <p>Open refunds: {c.openRefundLifecycleItems}</p>
-            )}
-            {c.expectedDepositCents != null && (
-              <p>
-                Expected to bank (estimate): <Money cents={c.expectedDepositCents} />. Does not
-                reduce cash.
-              </p>
-            )}
-            {c.possibleUnsynced && (
-              <p>The tablet may have work it hasn't sent. We can't confirm this from here.</p>
-            )}
-            <Section title="Deposits">
-              <ol>
-                {(c.deposits ?? []).map((d) => (
-                  <li key={d.depositId}>
-                    {d.bankedOn} · expected <Money cents={d.expectedCents} /> · actual{' '}
-                    <Money cents={d.actualCents} /> · difference <Money cents={d.varianceCents} />
-                  </li>
-                ))}
-              </ol>
-            </Section>
-          </>
-        )
-      )}
-      {account?.role === 'owner' && session.data?.currentSession && (
-        <OwnerOperatingExpenseForm
-          account={account}
-          sessionId={session.data.currentSession.sessionId}
-          sessionState={session.data.currentSession.state}
-        />
-      )}
-      {account?.role === 'owner' && (
-        <CashDepositCustodyPanel sessionId={session.data?.currentSession?.sessionId ?? null} />
-      )}
-      {account?.role === 'owner' && <OwnerOffSessionOperatingExpenseForm account={account} />}
-      <OwnerLastVerifiedCash />
-      <OwnerSessionHistory />
-    </div>
-  );
-}
-
-function OwnerOffSessionOperatingExpenseForm({
+export function OwnerOffSessionOperatingExpenseForm({
   account,
 }: {
   account: NonNullable<ReturnType<typeof useAccess>['account']>;
@@ -3505,17 +1592,23 @@ function OwnerOffSessionOperatingExpenseForm({
     setDescription('');
   }
 
+  const accepted = result?.kind === 'result' && result.state === 'accepted';
   return (
-    <Section title="Record expense without a trading session">
-      <p>
-        Owner non-till operating expenses only. The accounting date is assigned by the server when
-        accepted. The recording timestamp is shown separately.
-      </p>
+    <WorkspacePanel
+      id="cash-off-session-expense"
+      title="Record expense without a trading session"
+      className="luna-cash-form-panel"
+      description="Owner non-till operating expenses only, such as a bill paid by bank transfer. The accounting date is assigned by the server when accepted. The recording timestamp is shown separately."
+    >
       {result ? (
-        <div role={result.kind === 'result' && result.state === 'accepted' ? 'status' : 'alert'}>
+        <div
+          className="luna-cash-result"
+          data-outcome={accepted ? 'accepted' : 'rejected'}
+          role={accepted ? 'status' : 'alert'}
+        >
           {result.kind === 'result' ? (
             <>
-              <p>
+              <p className="luna-cash-result-title">
                 {result.state === 'accepted'
                   ? 'Expense recorded.'
                   : `Expense result: ${result.code}.`}
@@ -3536,71 +1629,84 @@ function OwnerOffSessionOperatingExpenseForm({
               )}
             </>
           ) : (
-            <p>Operation ID conflict. This expense was not changed.</p>
+            <p className="luna-cash-result-title">
+              Operation ID conflict. This expense was not changed.
+            </p>
           )}
-          <button type="button" onClick={resetForNextExpense}>
-            Record another expense
-          </button>
+          <div className="luna-fp-actions">
+            <button type="button" className="luna-ws-button" onClick={resetForNextExpense}>
+              Record another expense
+            </button>
+          </div>
         </div>
       ) : (
-        <form onSubmit={submit}>
-          <label>
-            Operating category{' '}
-            <select
-              value={category}
-              disabled={envelope !== null}
-              onChange={(event) =>
-                setCategory(
-                  event.target.value as (typeof OWNER_OPERATING_EXPENSE_CATEGORIES)[number],
-                )
-              }
-            >
-              {OWNER_OPERATING_EXPENSE_CATEGORIES.map((item) => (
-                <option key={item} value={item}>
-                  {OWNER_EXPENSE_LABELS[item]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Amount{' '}
-            <input
-              inputMode="decimal"
-              value={amount}
-              readOnly={envelope !== null}
-              onChange={(event) => setAmount(event.target.value)}
-              required
-              aria-describedby="off-session-expense-amount-help"
-            />
-          </label>
-          <p id="off-session-expense-amount-help">
+        <form className="luna-cash-form" onSubmit={submit}>
+          <div className="luna-cash-fields">
+            <label className="luna-cash-field">
+              <span>Operating category</span>
+              <select
+                value={category}
+                disabled={envelope !== null}
+                onChange={(event) =>
+                  setCategory(
+                    event.target.value as (typeof OWNER_OPERATING_EXPENSE_CATEGORIES)[number],
+                  )
+                }
+              >
+                {OWNER_OPERATING_EXPENSE_CATEGORIES.map((item) => (
+                  <option key={item} value={item}>
+                    {OWNER_EXPENSE_LABELS[item]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="luna-cash-field">
+              <span>Amount</span>
+              <input
+                inputMode="decimal"
+                value={amount}
+                readOnly={envelope !== null}
+                onChange={(event) => setAmount(event.target.value)}
+                required
+                aria-describedby="off-session-expense-amount-help"
+              />
+            </label>
+            <label className="luna-cash-field luna-cash-field-wide">
+              <span>Description</span>
+              <input
+                value={description}
+                readOnly={envelope !== null}
+                onChange={(event) => setDescription(event.target.value)}
+                required
+                maxLength={200}
+              />
+            </label>
+          </div>
+          <p id="off-session-expense-amount-help" className="luna-fp-muted luna-cash-hint">
             Enter a positive amount in rand; the expense is stored in exact cents.
           </p>
-          <label>
-            Description{' '}
-            <input
-              value={description}
-              readOnly={envelope !== null}
-              onChange={(event) => setDescription(event.target.value)}
-              required
-              maxLength={200}
-            />
-          </label>
-          <p>Payment source: non-till</p>
-          <p>No trading session or till cash movement is created.</p>
-          {error && <p role="alert">{error}</p>}
-          <button
-            type="submit"
-            disabled={
-              submitting ||
-              (envelope === null && (amountCents === null || description.trim().length === 0))
-            }
-          >
-            {submitting ? 'Recording…' : 'Record off-session expense'}
-          </button>
+          <p className="luna-cash-fixed">Payment source: non-till</p>
+          <p className="luna-fp-muted">No trading session or till cash movement is created.</p>
+          {error && (
+            <p className="luna-cash-error" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="luna-fp-actions">
+            <button
+              type="submit"
+              className="luna-ws-button luna-ws-button-primary"
+              disabled={
+                submitting ||
+                (envelope === null && (amountCents === null || description.trim().length === 0))
+              }
+            >
+              {submitting ? 'Recording…' : 'Record off-session expense'}
+            </button>
+          </div>
         </form>
       )}
-    </Section>
+    </WorkspacePanel>
   );
 }
 
@@ -3617,14 +1723,17 @@ const OWNER_EXPENSE_LABELS: Record<(typeof OWNER_OPERATING_EXPENSE_CATEGORIES)[n
   communications: 'Communications',
 };
 
-function OwnerOperatingExpenseForm({
+export function OwnerOperatingExpenseForm({
   account,
   sessionId,
   sessionState,
+  businessDate,
 }: {
   account: NonNullable<ReturnType<typeof useAccess>['account']>;
   sessionId: string;
   sessionState: 'OPEN' | 'ACTIVE' | 'CLOSING' | 'CLOSED';
+  /** The session's shop business date, shown instead of its identifier. */
+  businessDate?: string;
 }) {
   const queryClient = useQueryClient();
   const [category, setCategory] =
@@ -3664,13 +1773,14 @@ function OwnerOperatingExpenseForm({
       const next = await submitOwnerOperatingExpense(readClient(), currentEnvelope);
       setResult(next);
       if (next.kind === 'result' && next.state === 'accepted') {
-        await queryClient.invalidateQueries({
-          queryKey: ownerModulePrefix(
-            account.shopId,
-            account.authGeneration,
-            'expense-register-v3',
+        // A till-cash expense changes expected cash, so the cash readers refresh with the register.
+        await Promise.all(
+          (['expense-register-v3', 'cash', 'reports-cash-v5'] as const).map((module) =>
+            queryClient.invalidateQueries({
+              queryKey: ownerModulePrefix(account.shopId, account.authGeneration, module),
+            }),
           ),
-        });
+        );
       }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'expense_submission_failed');
@@ -3687,94 +1797,116 @@ function OwnerOperatingExpenseForm({
     setDescription('');
   }
 
+  const accepted = result?.kind === 'result' && result.state === 'accepted';
+  const stateLabel = { OPEN: 'open', ACTIVE: 'trading', CLOSING: 'closing', CLOSED: 'closed' }[
+    sessionState
+  ];
   return (
-    <Section title="Record operating expense">
-      <p>
-        Operating expenses are immutable records. Till cash changes cash on hand; non-till payments
-        do not create cash movements.
+    <WorkspacePanel
+      id="cash-session-expense"
+      title="Record operating expense"
+      className="luna-cash-form-panel"
+      description="Paid from the till: the expense reduces expected cash for this session. Paid another way (non-till): it is recorded as an expense only, with no cash movement. Recorded expenses are immutable records; corrections are made in the expense register."
+    >
+      <p className="luna-cash-fixed">
+        Session: {businessDate ? `${formatBusinessDate(businessDate)} · ${stateLabel}` : stateLabel}
       </p>
-      <p>
-        Session attribution: {sessionId} ({sessionState}).
-      </p>
-      {!canStart && <p role="status">A current ACTIVE or CLOSING session is required.</p>}
+      {!canStart && (
+        <p className="luna-fp-muted" role="status">
+          A current ACTIVE or CLOSING session is required.
+        </p>
+      )}
       {result ? (
-        <div role={result.kind === 'result' && result.state === 'accepted' ? 'status' : 'alert'}>
+        <div
+          className="luna-cash-result"
+          data-outcome={accepted ? 'accepted' : 'rejected'}
+          role={accepted ? 'status' : 'alert'}
+        >
           {result.kind === 'result' ? (
-            <p>
+            <p className="luna-cash-result-title">
               {result.state === 'accepted'
                 ? 'Expense recorded.'
                 : `Expense result: ${result.code}.`}
               {result.replayed ? ' Exact replay returned the original result.' : ''}
             </p>
           ) : (
-            <p>Operation ID conflict. This expense was not changed.</p>
+            <p className="luna-cash-result-title">
+              Operation ID conflict. This expense was not changed.
+            </p>
           )}
-          <button type="button" onClick={resetForNextExpense}>
-            Record another expense
-          </button>
+          <div className="luna-fp-actions">
+            <button type="button" className="luna-ws-button" onClick={resetForNextExpense}>
+              Record another expense
+            </button>
+          </div>
         </div>
       ) : (
-        <form onSubmit={submit}>
-          <label>
-            Category{' '}
-            <select
-              value={category}
-              disabled={Boolean(envelope) || submitting}
-              onChange={(event) => setCategory(event.target.value as typeof category)}
-            >
-              {OWNER_OPERATING_EXPENSE_CATEGORIES.map((code) => (
-                <option key={code} value={code}>
-                  {OWNER_EXPENSE_LABELS[code]}
-                </option>
-              ))}
-            </select>
-          </label>{' '}
-          <label>
-            Amount{' '}
-            <input
-              inputMode="decimal"
-              value={amount}
-              disabled={Boolean(envelope) || submitting}
-              onChange={(event) => setAmount(event.target.value)}
-              required
-            />
-          </label>{' '}
-          <label>
-            Description{' '}
-            <input
-              maxLength={200}
-              value={description}
-              disabled={Boolean(envelope) || submitting}
-              onChange={(event) => setDescription(event.target.value)}
-              required
-            />
-          </label>{' '}
-          <label>
-            Payment source{' '}
-            <select
-              value={paymentSource}
-              disabled={Boolean(envelope) || submitting}
-              onChange={(event) => setPaymentSource(event.target.value as typeof paymentSource)}
-            >
-              <option value="non_till">Non-till payment</option>
-              <option value="till_cash">Till cash</option>
-            </select>
-          </label>{' '}
-          <button
-            type="submit"
-            disabled={!canStart || !amountCents || !description.trim() || submitting}
-          >
-            {submitting ? 'Submitting…' : envelope ? 'Retry same submission' : 'Record expense'}
-          </button>
+        <form className="luna-cash-form" onSubmit={submit}>
+          <div className="luna-cash-fields">
+            <label className="luna-cash-field">
+              <span>Category</span>
+              <select
+                value={category}
+                disabled={Boolean(envelope) || submitting}
+                onChange={(event) => setCategory(event.target.value as typeof category)}
+              >
+                {OWNER_OPERATING_EXPENSE_CATEGORIES.map((code) => (
+                  <option key={code} value={code}>
+                    {OWNER_EXPENSE_LABELS[code]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="luna-cash-field">
+              <span>Amount</span>
+              <input
+                inputMode="decimal"
+                value={amount}
+                disabled={Boolean(envelope) || submitting}
+                onChange={(event) => setAmount(event.target.value)}
+                required
+              />
+            </label>
+            <label className="luna-cash-field">
+              <span>Payment source</span>
+              <select
+                value={paymentSource}
+                disabled={Boolean(envelope) || submitting}
+                onChange={(event) => setPaymentSource(event.target.value as typeof paymentSource)}
+              >
+                <option value="non_till">Non-till payment</option>
+                <option value="till_cash">Till cash</option>
+              </select>
+            </label>
+            <label className="luna-cash-field luna-cash-field-wide">
+              <span>Description</span>
+              <input
+                maxLength={200}
+                value={description}
+                disabled={Boolean(envelope) || submitting}
+                onChange={(event) => setDescription(event.target.value)}
+                required
+              />
+            </label>
+          </div>
           {error && (
-            <p role="alert">
+            <p className="luna-cash-error" role="alert">
               Submission status is uncertain. Retry this same operation to receive its exact result.
               ({error})
             </p>
           )}
+          <div className="luna-fp-actions">
+            <button
+              type="submit"
+              className="luna-ws-button luna-ws-button-primary"
+              disabled={!canStart || !amountCents || !description.trim() || submitting}
+            >
+              {submitting ? 'Submitting…' : envelope ? 'Retry same submission' : 'Record expense'}
+            </button>
+          </div>
         </form>
       )}
-    </Section>
+    </WorkspacePanel>
   );
 }
 
@@ -4012,60 +2144,131 @@ function OwnerStockSummary() {
   );
 }
 
-function nextBusinessDate(date: string) {
-  const value = new Date(`${date}T00:00:00Z`);
-  value.setUTCDate(value.getUTCDate() + 1);
-  return value.toISOString().slice(0, 10);
+/** A reader's loading, failure and stale states inside a Cash panel; never an empty result. */
+function CashPanelReadState({
+  read,
+  name,
+}: {
+  read: {
+    data?: { asOf: string } | undefined;
+    isLoading: boolean;
+    isError: boolean;
+    refresh: () => unknown;
+  };
+  name: string;
+}) {
+  const retry = (
+    <button type="button" className="luna-fp-link-button" onClick={() => void read.refresh()}>
+      Try again
+    </button>
+  );
+  if (read.isLoading)
+    return (
+      <p className="luna-fp-inline-status" role="status">
+        Loading {name}…
+      </p>
+    );
+  if (read.isError && !read.data)
+    return (
+      <p className="luna-cash-error" role="alert">
+        {name[0]!.toUpperCase() + name.slice(1)} couldn’t be loaded. This does not mean there is
+        none. {retry}
+      </p>
+    );
+  if (read.isError && read.data)
+    return (
+      <p className="luna-fp-inline-status" role="alert">
+        The latest update did not load; this is as of {formatOwnerTime(read.data.asOf)}. {retry}
+      </p>
+    );
+  return null;
 }
 
-function OwnerLastVerifiedCash() {
+export function OwnerLastVerifiedCash() {
   const data = useOwnerRead('last-verified-cash-v1', null, (shop) =>
     ownerDashboardReads.lastVerifiedCashV1(readClient(), shop),
   );
+  const verified = data.data?.availability === 'AVAILABLE' ? data.data : null;
   return (
-    <Section title="Last verified cash">
-      <ReadState loading={data.isLoading} failed={data.isError} />
+    <WorkspacePanel
+      id="cash-last-verified"
+      title="Last verified cash"
+      description="Definition: latest effective count from a normally closed session; exception closes are excluded."
+      actions={
+        data.data ? (
+          <span className="luna-fp-muted luna-cash-asof">
+            As of {formatOwnerTime(data.data.asOf)}
+          </span>
+        ) : undefined
+      }
+    >
+      <CashPanelReadState read={data} name="last verified cash" />
       {data.data?.availability === 'NO_VERIFIED_CASH' ? (
-        <p role="status">No normal closed session has a verified cash count.</p>
-      ) : data.data?.availability === 'AVAILABLE' ? (
-        <dl>
-          <dt>Counted cash</dt>
-          <dd>
-            <Money cents={data.data.countedCashCents} />
-          </dd>
-          <dt>Business date</dt>
-          <dd>{data.data.businessDate}</dd>
-          <dt>Session</dt>
-          <dd>{data.data.sessionId}</dd>
-          <dt>Count recorded</dt>
-          <dd>{formatOwnerTime(data.data.countedAt)}</dd>
-          <dt>Expected cash</dt>
-          <dd>
-            {data.data.expectedCashCents === null ? (
-              'Unknown: no verified cash basis'
-            ) : (
-              <Money cents={data.data.expectedCashCents} />
-            )}
-          </dd>
-          <dt>Variance</dt>
-          <dd>
-            {data.data.varianceCents === null
-              ? 'Unknown: no verified cash basis'
-              : cashVarianceCopy(data.data.varianceCents)}
-          </dd>
-          <dt>Cash basis</dt>
-          <dd>{data.data.basisSource === 'none' ? 'Unknown' : data.data.basisSource}</dd>
-        </dl>
+        <p className="luna-cash-empty" role="status">
+          No normal closed session has a verified cash count.
+        </p>
+      ) : verified ? (
+        <div className="luna-cash-verified">
+          <p className="luna-cash-verified-amount">
+            <span className="luna-fp-period-label">Counted cash</span>
+            <span className="luna-fp-value luna-fp-value-large">
+              <Money cents={verified.countedCashCents} />
+            </span>
+          </p>
+          <dl className="luna-fp-list">
+            <InfoRow label="Business date">
+              <span className="luna-fp-value">{formatBusinessDate(verified.businessDate)}</span>
+            </InfoRow>
+            <InfoRow label="Session closed">
+              <span className="luna-fp-value">{formatOwnerTime(verified.sessionClosedAt)}</span>
+            </InfoRow>
+            <InfoRow label="Count recorded">
+              <span className="luna-fp-value">{formatOwnerTime(verified.countedAt)}</span>
+            </InfoRow>
+            <InfoRow label="Expected cash at count">
+              <span className="luna-fp-value">
+                {verified.expectedCashCents === null ? (
+                  'Unknown: no verified cash basis'
+                ) : (
+                  <Money cents={verified.expectedCashCents} />
+                )}
+              </span>
+            </InfoRow>
+            <InfoRow label="Difference">
+              <span className="luna-fp-value">
+                {verified.varianceCents === null
+                  ? 'Unknown: no verified cash basis'
+                  : cashDifference(verified.varianceCents).text}
+              </span>
+            </InfoRow>
+            <InfoRow label="Cash basis">
+              <span className="luna-fp-value">{cashBasisSourceLabel(verified.basisSource)}</span>
+            </InfoRow>
+          </dl>
+        </div>
       ) : null}
-      <p>
-        Definition: latest effective count from a normally closed session; exception closes are
-        excluded.
-      </p>
-    </Section>
+    </WorkspacePanel>
   );
 }
 
-function OwnerSessionHistory() {
+const CLOSE_MODE_COPY = { normal: 'Normal close', exception: 'Exception close' } as const;
+const CASH_CLOSE_COPY = {
+  satisfied: 'Cash count recorded',
+  missing_excepted: 'Closed without a cash count',
+} as const;
+const STOCK_CLOSE_COPY = {
+  satisfied: 'Stock count recorded',
+  grandfathered_exempt: 'Stock count not required',
+  missing_excepted: 'Closed without a stock count',
+} as const;
+const HISTORY_REVIEW_COPY = {
+  NOT_COUNTED: 'No count to review',
+  NOT_APPLICABLE: 'Not needed',
+  OPEN: 'Not reviewed',
+  CLOSED: 'Reviewed',
+} as const;
+
+export function OwnerSessionHistory() {
   const [cursors, setCursors] = useState<OwnerSessionHistoryV1['nextCursor'][]>([null]);
   const cursor = cursors[cursors.length - 1] ?? null;
   const data = useOwnerRead('session-history-v1', { limit: 25, cursor }, (shop) =>
@@ -4073,85 +2276,127 @@ function OwnerSessionHistory() {
   );
   const page = data.data;
   return (
-    <Section title="Session history">
-      <ReadState loading={data.isLoading} failed={data.isError} />
-      {page && page.items.length === 0 ? <p>No sessions recorded.</p> : null}
+    <WorkspacePanel
+      id="cash-session-history"
+      title="Session history"
+      description="Cash figures for each session, newest first. Each row belongs to its own session; missing counts are unavailable, not zero."
+      actions={
+        page ? (
+          <span className="luna-fp-muted luna-cash-asof">As of {formatOwnerTime(page.asOf)}</span>
+        ) : undefined
+      }
+    >
+      <CashPanelReadState read={data} name="session history" />
+      {page && page.items.length === 0 ? (
+        <p className="luna-cash-empty" role="status">
+          No sessions recorded.
+        </p>
+      ) : null}
       {page && page.items.length > 0 && (
-        <div className="owner-table-scroll">
-          <table>
-            <caption>
+        <div className="luna-fp-table-wrap">
+          <table className="luna-fp-table luna-cash-history-table">
+            <caption className="sr-only">
               Business date, close and cash count facts for each session. Missing counts are
               unavailable, not zero.
             </caption>
             <thead>
               <tr>
-                <th>Business date</th>
-                <th>State / close</th>
-                <th>Cash close</th>
-                <th>Stock close</th>
-                <th>Basis</th>
-                <th>Expected</th>
-                <th>Counted</th>
-                <th>Variance / review</th>
+                <th scope="col">Business date</th>
+                <th scope="col">Close</th>
+                <th scope="col">Cash basis</th>
+                <th scope="col" className="luna-ws-num">
+                  Expected
+                </th>
+                <th scope="col" className="luna-ws-num">
+                  Counted
+                </th>
+                <th scope="col">Difference</th>
+                <th scope="col">Review</th>
               </tr>
             </thead>
             <tbody>
               {page.items.map((row) => (
-                <tr key={row.sessionId}>
-                  <th scope="row">{row.businessDate}</th>
-                  <td>
-                    {row.state} · {row.closeMode ?? 'not closed'}
+                <tr key={row.sessionId} data-open={row.state !== 'CLOSED' || undefined}>
+                  <th scope="row">
+                    {formatBusinessDate(row.businessDate)}
+                    <span className="luna-fp-row-note">
+                      {SESSION_STATE_COPY[row.state]}
+                      {row.closedAt ? ` · ${formatOwnerTime(row.closedAt)}` : ''}
+                    </span>
+                    {row.state !== 'CLOSED' && (
+                      <span className="luna-fp-row-note luna-cash-warn">
+                        Still open · not final
+                      </span>
+                    )}
+                  </th>
+                  <td data-label="Close">
+                    <span className="luna-cash-cell-main">
+                      {row.closeMode ? CLOSE_MODE_COPY[row.closeMode] : 'Not closed'}
+                    </span>
+                    {row.cashCloseStatus && (
+                      <span className="luna-fp-row-note">
+                        {CASH_CLOSE_COPY[row.cashCloseStatus]}
+                      </span>
+                    )}
+                    {row.missingCount && (
+                      <span className="luna-fp-row-note luna-cash-warn">Cash count missing</span>
+                    )}
+                    {row.stockCloseStatus && (
+                      <span className="luna-fp-row-note">
+                        {STOCK_CLOSE_COPY[row.stockCloseStatus]}
+                      </span>
+                    )}
                   </td>
-                  <td>
-                    {row.cashCloseStatus ?? 'Not closed'}
-                    {row.missingCount ? ' · count missing' : ''}
-                  </td>
-                  <td>{row.stockCloseStatus ?? 'Not closed'}</td>
-                  <td>{row.basisSource ?? 'Unknown'}</td>
-                  <td>
+                  <td data-label="Cash basis">{cashBasisSourceLabel(row.basisSource)}</td>
+                  <td data-label="Expected" className="luna-ws-num">
                     {row.expectedCashCents === null ? (
                       'Unavailable'
                     ) : (
                       <Money cents={row.expectedCashCents} />
                     )}
                   </td>
-                  <td>
+                  <td data-label="Counted" className="luna-ws-num">
                     {row.countedCashCents === null ? (
                       'Not counted'
                     ) : (
                       <Money cents={row.countedCashCents} />
                     )}
                   </td>
-                  <td>
-                    {row.varianceCents === null ? (
-                      'Not recorded'
-                    ) : (
-                      <>
-                        {cashVarianceCopy(row.varianceCents)} · {row.reviewState}
-                      </>
-                    )}
+                  <td data-label="Difference">
+                    {row.varianceCents === null
+                      ? 'Not recorded'
+                      : cashDifference(row.varianceCents).text}
                   </td>
+                  <td data-label="Review">{HISTORY_REVIEW_COPY[row.reviewState]}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
-      <button
-        type="button"
-        disabled={!page?.hasMore || data.isLoading}
-        onClick={() => {
-          if (page?.nextCursor) setCursors((items) => [...items, page.nextCursor]);
-        }}
-      >
-        Show older sessions
-      </button>
-      {cursors.length > 1 && (
-        <button type="button" onClick={() => setCursors((items) => items.slice(0, -1))}>
-          Previous page
+      <div className="luna-fp-actions luna-cash-pager">
+        {cursors.length > 1 && (
+          <button
+            type="button"
+            className="luna-ws-button"
+            onClick={() => setCursors((items) => items.slice(0, -1))}
+          >
+            Previous page
+          </button>
+        )}
+        <button
+          type="button"
+          className="luna-ws-button"
+          disabled={!page?.hasMore || data.isLoading}
+          onClick={() => {
+            if (page?.nextCursor) setCursors((items) => [...items, page.nextCursor]);
+          }}
+        >
+          Show older sessions
         </button>
-      )}
-    </Section>
+        {cursors.length > 1 && <span className="luna-fp-muted">Page {cursors.length}</span>}
+      </div>
+    </WorkspacePanel>
   );
 }
 
@@ -4398,55 +2643,80 @@ function OwnerExpenseRegister({
   );
   const page = data.data;
   return (
-    <section aria-labelledby="expense-register-heading">
-      <h3 id="expense-register-heading">Expense register</h3>
-      <p>
+    <section
+      className="owner-card luna-panel luna-fp-panel luna-reports-register"
+      aria-labelledby="expense-register-heading"
+    >
+      <h2 id="expense-register-heading">Expense register</h2>
+      <p className="luna-fp-panel-description">
         Original expense facts remain visible. Accepted bookkeeping corrections appear beside their
-        original and affect the correction accounting period.
+        original and affect the correction accounting period. Business dates {fromDate} to{' '}
+        {lastIncludedDate(toDateExclusive)}.
       </p>
-      <label>
-        Category{' '}
-        <select
-          value={category}
-          onChange={(event) => {
-            setCategory(event.target.value);
-            setCursors([null]);
-          }}
-        >
-          <option value="">All categories</option>
-          <option value="purchase_payment">Purchase payment</option>
-          <option value="purchase_transport">Purchase transport</option>
-          <option value="utilities">Utilities</option>
-          <option value="repairs_maintenance">Repairs and maintenance</option>
-          <option value="supplies">Supplies</option>
-          <option value="bank_charges">Bank charges</option>
-          <option value="rent">Rent</option>
-          <option value="wages">Wages</option>
-          <option value="security">Security</option>
-          <option value="communications">Communications</option>
-          <option value="other">Other</option>
-        </select>
-      </label>{' '}
-      <label>
-        Payment source{' '}
-        <select
-          value={paymentSource}
-          onChange={(event) => {
-            setPaymentSource(event.target.value);
-            setCursors([null]);
-          }}
-        >
-          <option value="">All sources</option>
-          <option value="till_cash">Till cash</option>
-          <option value="non_till">Non-till</option>
-        </select>
-      </label>
-      <ReadState loading={data.isLoading} failed={data.isError} />
-      {page?.items.length === 0 && <p>No expenses match this period and filter.</p>}
+      <div className="luna-reports-register-filters">
+        <label>
+          Category{' '}
+          <select
+            value={category}
+            onChange={(event) => {
+              setCategory(event.target.value);
+              setCursors([null]);
+            }}
+          >
+            <option value="">All categories</option>
+            <option value="purchase_payment">Purchase payment</option>
+            <option value="purchase_transport">Purchase transport</option>
+            <option value="utilities">Utilities</option>
+            <option value="repairs_maintenance">Repairs and maintenance</option>
+            <option value="supplies">Supplies</option>
+            <option value="bank_charges">Bank charges</option>
+            <option value="rent">Rent</option>
+            <option value="wages">Wages</option>
+            <option value="security">Security</option>
+            <option value="communications">Communications</option>
+            <option value="other">Other</option>
+          </select>
+        </label>{' '}
+        <label>
+          Payment source{' '}
+          <select
+            value={paymentSource}
+            onChange={(event) => {
+              setPaymentSource(event.target.value);
+              setCursors([null]);
+            }}
+          >
+            <option value="">All sources</option>
+            <option value="till_cash">Till cash</option>
+            <option value="non_till">Non-till</option>
+          </select>
+        </label>
+      </div>
+      {data.isLoading && (
+        <p className="luna-fp-inline-status" role="status">
+          Loading expenses…
+        </p>
+      )}
+      {data.isError && (
+        <div className="luna-ws-inline-state" data-kind="failure" role="alert">
+          <h3>{page ? 'The latest update did not load' : 'Expenses couldn’t be loaded'}</h3>
+          <p>
+            {page
+              ? 'The expenses below may be out of date.'
+              : 'This does not mean there were no expenses.'}
+          </p>
+          <button type="button" className="luna-fp-button" onClick={() => void data.refresh()}>
+            Try again
+          </button>
+        </div>
+      )}
+      {!data.isError && page?.items.length === 0 && (
+        <p className="luna-fp-muted">No expenses match this period and filter.</p>
+      )}
       {page && page.items.length > 0 && (
-        <div className="owner-table-scroll">
-          <table>
-            <caption>{page.definition}</caption>
+        <div className="luna-fp-table-wrap">
+          <table className="luna-fp-table">
+            <caption className="sr-only">{page.definition}</caption>
             <thead>
               <tr>
                 <th>Recorded</th>
@@ -4465,12 +2735,15 @@ function OwnerExpenseRegister({
                 <tr key={item.expenseId}>
                   <th scope="row">{formatOwnerTime(item.recordedAt)}</th>
                   <td>{item.categoryLabel}</td>
-                  <td>{item.paymentSource}</td>
+                  <td>{item.paymentSource === 'till_cash' ? 'Till cash' : 'Non-till'}</td>
                   <td>
                     <Money cents={item.amountCents} />
                   </td>
                   <td>
-                    <Money cents={item.effectiveAmountCents} /> · {item.effectiveCategory}
+                    <Money cents={item.effectiveAmountCents} /> ·{' '}
+                    {OWNER_EXPENSE_LABELS[
+                      item.effectiveCategory as keyof typeof OWNER_EXPENSE_LABELS
+                    ] ?? item.effectiveCategory}
                   </td>
                   <td>{item.actorRole}</td>
                   <td>
@@ -4529,20 +2802,22 @@ function OwnerExpenseRegister({
           </table>
         </div>
       )}
-      <button
-        type="button"
-        disabled={!page?.hasMore || data.isLoading}
-        onClick={() => {
-          if (page?.nextCursor) setCursors((items) => [...items, page.nextCursor]);
-        }}
-      >
-        Show older expenses
-      </button>
-      {cursors.length > 1 && (
-        <button type="button" onClick={() => setCursors((items) => items.slice(0, -1))}>
-          Previous page
+      <div className="luna-reports-register-pages">
+        <button
+          type="button"
+          disabled={!page?.hasMore || data.isLoading}
+          onClick={() => {
+            if (page?.nextCursor) setCursors((items) => [...items, page.nextCursor]);
+          }}
+        >
+          Show older expenses
         </button>
-      )}
+        {cursors.length > 1 && (
+          <button type="button" onClick={() => setCursors((items) => items.slice(0, -1))}>
+            Previous page
+          </button>
+        )}
+      </div>
     </section>
   );
 }

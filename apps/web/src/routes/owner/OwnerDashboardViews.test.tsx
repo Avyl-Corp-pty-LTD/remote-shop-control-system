@@ -17,6 +17,8 @@ const mocks = vi.hoisted(() => ({
   sessionHistory: undefined as unknown,
   expenseRegister: undefined as unknown,
   cashReport: undefined as unknown,
+  expenseRegisterError: false,
+  sessionWindows: undefined as unknown,
   rpc: vi.fn(),
 }));
 vi.mock('../../auth/useAccess', () => ({
@@ -58,9 +60,11 @@ vi.mock('./use-owner-read', () => ({
                           ? mocks.expenseRegister
                           : module === 'reports-cash-v5'
                             ? mocks.cashReport
-                            : undefined,
+                            : module === 'session'
+                              ? mocks.sessionWindows
+                              : undefined,
       dataUpdatedAt: 0,
-      isError: false,
+      isError: module === 'expense-register-v3' && mocks.expenseRegisterError,
       isLoading: false,
       refresh: vi.fn(),
     };
@@ -94,7 +98,12 @@ vi.mock('./OwnerOperationsPage', () => ({
   ),
 }));
 
-import OwnerHome, { OwnerCashPage, OwnerReportsPage, OwnerStockRoutePage } from './OwnerPages';
+import OwnerHome, { OwnerReportsPage, OwnerStockRoutePage } from './OwnerPages';
+import OwnerCashPage, {
+  CashHistorySection,
+  CashMovementsSection,
+  CashOverviewSection,
+} from './OwnerCashWorkspace';
 import { CreditPortfolioSection } from './OwnerCreditCustomersPage';
 
 function renderAt(path: string, queryClient = new QueryClient()) {
@@ -105,7 +114,11 @@ function renderAt(path: string, queryClient = new QueryClient()) {
           <Routes>
             <Route path="/owner" element={<OwnerHome />} />
             <Route path="/owner/reports" element={<OwnerReportsPage />} />
-            <Route path="/owner/cash" element={<OwnerCashPage />} />
+            <Route path="/owner/cash" element={<OwnerCashPage />}>
+              <Route path="overview" element={<CashOverviewSection />} />
+              <Route path="movements" element={<CashMovementsSection />} />
+              <Route path="history" element={<CashHistorySection />} />
+            </Route>
             <Route path="/owner/credit-customers/credit" element={<CreditPortfolioSection />} />
           </Routes>
         </Suspense>
@@ -127,6 +140,8 @@ afterEach(() => {
   mocks.sessionHistory = undefined;
   mocks.expenseRegister = undefined;
   mocks.cashReport = undefined;
+  mocks.expenseRegisterError = false;
+  mocks.sessionWindows = undefined;
   mocks.rpc.mockReset();
 });
 
@@ -247,15 +262,139 @@ describe('LUNA dashboard views', () => {
         },
       ],
     };
-    renderAt('/owner/cash');
+    renderAt('/owner/cash/history');
     expect(screen.getByText(/count missing/u)).toBeInTheDocument();
     expect(screen.getByText('Not counted')).toBeInTheDocument();
     expect(screen.getAllByLabelText('R0.00, South African rand')).toHaveLength(2);
     expect(screen.getByText(/exception closes are excluded/u)).toBeInTheDocument();
   });
 
+  it('shows the last verified count with its business date, never the session identifier', () => {
+    mocks.lastVerifiedCash = {
+      contractVersion: 1,
+      status: 'AVAILABLE',
+      asOf: '2026-11-01T10:00:00Z',
+      availability: 'AVAILABLE',
+      sessionId: '00000000-0000-4000-8000-000000000009',
+      businessDate: '2026-10-29',
+      sessionClosedAt: '2026-10-29T17:00:00Z',
+      countedAt: '2026-10-29T16:55:00Z',
+      countId: '00000000-0000-4000-8000-000000000010',
+      countedCashCents: '46000',
+      expectedCashCents: '47000',
+      varianceCents: '-1000',
+      basisSource: 'prior_count',
+    };
+    renderAt('/owner/cash/history');
+    const panel = screen.getByRole('region', { name: 'Last verified cash' });
+    expect(panel).toHaveTextContent('R460.00');
+    expect(panel).toHaveTextContent('Thu, 29 Oct 2026');
+    expect(panel).toHaveTextContent('R470.00');
+    expect(panel).toHaveTextContent('R10.00 short');
+    expect(panel).toHaveTextContent('Previous session’s count');
+    expect(panel).not.toHaveTextContent('00000000-0000-4000-8000-000000000009');
+    expect(panel).toHaveTextContent(/exception closes are excluded/u);
+  });
+
+  it('pages session history with the reader cursor and keeps an exception close explicit', async () => {
+    const user = userEvent.setup();
+    mocks.sessionHistory = {
+      contractVersion: 1,
+      status: 'AVAILABLE',
+      asOf: '2026-11-01T10:00:00Z',
+      hasMore: true,
+      nextCursor: {
+        businessDate: '2026-10-30',
+        openedAt: '2026-10-30T08:00:00Z',
+        sessionId: '00000000-0000-4000-8000-000000000001',
+      },
+      items: [
+        {
+          sessionId: '00000000-0000-4000-8000-000000000001',
+          businessDate: '2026-10-30',
+          state: 'CLOSED',
+          openedAt: '2026-10-30T08:00:00Z',
+          closedAt: '2026-10-30T17:00:00Z',
+          closeMode: 'exception',
+          cashCloseStatus: 'missing_excepted',
+          stockCloseStatus: 'satisfied',
+          basisSource: 'opening_float',
+          expectedCashCents: '47000',
+          countedCashCents: null,
+          varianceCents: null,
+          countedAt: null,
+          reviewState: 'NOT_COUNTED',
+          missingCount: true,
+        },
+      ],
+    };
+    renderAt('/owner/cash/history');
+    const panel = screen.getByRole('region', { name: 'Session history' });
+    expect(panel).toHaveTextContent('Exception close');
+    expect(panel).toHaveTextContent('Closed without a cash count');
+    expect(panel).toHaveTextContent('Fri, 30 Oct 2026');
+    expect(within(panel).getByText('Not counted')).toBeInTheDocument();
+    expect(within(panel).queryByRole('button', { name: 'Previous page' })).not.toBeInTheDocument();
+    await user.click(within(panel).getByRole('button', { name: 'Show older sessions' }));
+    expect(within(panel).getByText('Page 2')).toBeInTheDocument();
+    await user.click(within(panel).getByRole('button', { name: 'Previous page' }));
+    expect(within(panel).queryByText('Page 2')).not.toBeInTheDocument();
+  });
+
+  it('refreshes the cash readers after an accepted till-cash session expense', async () => {
+    const user = userEvent.setup();
+    const queryClient = new QueryClient();
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    mocks.sessionWindows = {
+      asOf: '2026-11-02T08:00:00.000Z',
+      status: 'AVAILABLE',
+      currentSession: {
+        sessionId: '50000000-0000-4000-8000-000000000001',
+        state: 'ACTIVE',
+        businessDate: '2026-11-02',
+        openedAt: '2026-11-02T06:00:00.000Z',
+        closedAt: null,
+        ordinal: 1,
+        orderBasis: 'allocated',
+        inProgress: true,
+        continuesPastMidnight: false,
+      },
+      windows: { TODAY: null, '7_TRADING_SESSIONS': null, '30_TRADING_SESSIONS': null },
+      sessionCount: 1,
+    };
+    mocks.rpc.mockResolvedValue({
+      data: {
+        kind: 'result',
+        operationId: '70000000-0000-4000-8000-000000000002',
+        state: 'accepted',
+        code: 'expense_recorded',
+        metadata: {},
+        payloadHash: 'b'.repeat(64),
+        receivedAt: '2026-11-02T08:00:00.000Z',
+        processedAt: '2026-11-02T08:00:00.000Z',
+        replayed: false,
+      },
+      error: null,
+    });
+    renderAt('/owner/cash/movements', queryClient);
+    const form = screen.getByRole('region', { name: 'Record operating expense' });
+    expect(form).toHaveTextContent('Session: Mon, 02 Nov 2026 · trading');
+    await user.type(within(form).getByLabelText('Amount'), '20.00');
+    await user.selectOptions(within(form).getByLabelText('Payment source'), 'till_cash');
+    await user.type(within(form).getByLabelText('Description'), 'Cleaning supplies');
+    await user.click(within(form).getByRole('button', { name: 'Record expense' }));
+    expect(await within(form).findByText('Expense recorded.')).toBeInTheDocument();
+    expect(mocks.rpc).toHaveBeenCalledWith('owner_record_operating_expense_v1', {
+      p_envelope: expect.objectContaining({
+        shopSessionId: '50000000-0000-4000-8000-000000000001',
+      }),
+    });
+    for (const module of ['expense-register-v3', 'cash', 'reports-cash-v5'])
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: expect.arrayContaining([module]) });
+  });
+
   it('shows the Owner non-till expense workflow when no session is open', () => {
-    renderAt('/owner/cash');
+    renderAt('/owner/cash/movements');
     expect(
       screen.getByRole('heading', { name: 'Record expense without a trading session' }),
     ).toBeInTheDocument();
@@ -269,7 +408,7 @@ describe('LUNA dashboard views', () => {
     const queryClient = new QueryClient();
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
     mocks.rpc.mockResolvedValue({ data: acceptedOffSessionExpense(), error: null });
-    renderAt('/owner/cash', queryClient);
+    renderAt('/owner/cash/movements', queryClient);
 
     expect(
       screen.getByRole('heading', { name: 'Record expense without a trading session' }),
@@ -353,7 +492,7 @@ describe('LUNA dashboard views', () => {
         },
         error: null,
       });
-    renderAt('/owner/reports', queryClient);
+    renderAt('/owner/reports?view=cash', queryClient);
     await user.click(screen.getByRole('button', { name: 'Correct expense' }));
     expect(screen.getAllByLabelText('R10.00, South African rand')).toHaveLength(3);
     await user.selectOptions(screen.getByLabelText('Correction type'), 'amount_correction');
@@ -387,6 +526,25 @@ describe('LUNA dashboard views', () => {
     expect(invalidate).toHaveBeenCalledWith({
       queryKey: expect.arrayContaining(['reports-cash-v5']),
     });
+  });
+
+  it('never shows a failed expense register refresh as an empty register', () => {
+    mocks.expenseRegister = {
+      contractVersion: 3,
+      asOf: '2026-11-02T08:00:00.000Z',
+      status: 'AVAILABLE',
+      filters: { fromDate: null, toDateExclusive: null, category: null, paymentSource: null },
+      definition: 'Original immutable expenses.',
+      items: [],
+      hasMore: false,
+      nextCursor: null,
+    };
+    mocks.expenseRegisterError = true;
+    renderAt('/owner/reports?view=cash');
+    const register = screen.getByRole('region', { name: 'Expense register' });
+    expect(within(register).getByRole('alert')).toHaveTextContent('The latest update did not load');
+    expect(within(register).getByRole('button', { name: 'Try again' })).toBeEnabled();
+    expect(within(register).queryByText('No expenses match this period and filter.')).toBeNull();
   });
 
   it('renders correction conflict and authorization denial outcomes', async () => {
@@ -431,7 +589,7 @@ describe('LUNA dashboard views', () => {
         error: null,
       })
       .mockResolvedValueOnce({ data: null, error: { code: '42501', message: 'not_authorized' } });
-    renderAt('/owner/reports');
+    renderAt('/owner/reports?view=cash');
     await user.click(screen.getByRole('button', { name: 'Correct expense' }));
     await user.type(screen.getByLabelText('Reason'), 'Conflicting correction');
     await user.click(screen.getByRole('button', { name: 'Confirm bookkeeping correction' }));
@@ -494,19 +652,22 @@ describe('LUNA dashboard views', () => {
         settlementConfirmedCents: '0',
       },
     };
-    renderAt('/owner/reports');
+    renderAt('/owner/reports?view=cash');
 
-    expect(screen.getAllByText(/Original operating expenses:/u)).toHaveLength(2);
-    expect(screen.getByText(/Signed bookkeeping adjustments:/u).closest('p')).toHaveTextContent(
-      '-R6.00',
-    );
-    expect(screen.getByText(/Net adjusted expense effect:/u).closest('p')).toHaveTextContent(
-      '-R6.00',
-    );
+    // No sessions is a confirmed result, and off-session expenses and corrections still show.
+    expect(
+      screen.getByRole('heading', { name: 'No trading sessions in this period' }),
+    ).toBeVisible();
+    const row = (label: string) => screen.getByText(label, { selector: 'dt' }).closest('div');
+    expect(row('Original operating expenses')).toHaveTextContent('R0.00');
+    expect(row('Signed bookkeeping adjustments')).toHaveTextContent('-R6.00');
+    expect(row('Signed bookkeeping adjustments')).toHaveTextContent('1 correction in this period.');
+    expect(row('Net adjusted expense effect')).toHaveTextContent('-R6.00');
     expect(screen.queryByText(/Total recorded operating expenses/u)).not.toBeInTheDocument();
     expect(
       screen.getByText(/These adjustments do not represent money received/u),
     ).toBeInTheDocument();
+    expect(screen.queryByText(/Money received: yes/u)).not.toBeInTheDocument();
   });
 
   it('reuses the same operation envelope after a transient error and displays exact replay', async () => {
@@ -514,7 +675,7 @@ describe('LUNA dashboard views', () => {
     mocks.rpc
       .mockResolvedValueOnce({ data: null, error: { code: '57014', message: 'temporary failure' } })
       .mockResolvedValueOnce({ data: acceptedOffSessionExpense(true), error: null });
-    renderAt('/owner/cash');
+    renderAt('/owner/cash/movements');
 
     await user.type(screen.getByLabelText('Amount'), '5.00');
     await user.type(screen.getByLabelText('Description'), 'Water');
@@ -529,7 +690,9 @@ describe('LUNA dashboard views', () => {
     expect(
       await screen.findByText(/Exact replay returned the original result/u),
     ).toBeInTheDocument();
-    const acceptedStatus = screen.getByRole('status');
+    const acceptedStatus = within(
+      screen.getByRole('region', { name: 'Record expense without a trading session' }),
+    ).getByRole('status');
     expect(acceptedStatus).toHaveTextContent(/Utilities/u);
     expect(acceptedStatus).toHaveTextContent(/R5\.00/u);
     expect(acceptedStatus).toHaveTextContent(/Water/u);
@@ -551,7 +714,7 @@ describe('LUNA dashboard views', () => {
       },
       error: null,
     });
-    renderAt('/owner/cash', queryClient);
+    renderAt('/owner/cash/movements', queryClient);
 
     await user.type(screen.getByLabelText('Amount'), '3.20');
     await user.type(screen.getByLabelText('Description'), 'Replacement filter');
@@ -571,7 +734,7 @@ describe('LUNA dashboard views', () => {
       data: null,
       error: { code: '42501', message: 'not_authorized' },
     });
-    renderAt('/owner/cash', queryClient);
+    renderAt('/owner/cash/movements', queryClient);
 
     await user.type(screen.getByLabelText('Amount'), '3.20');
     await user.type(screen.getByLabelText('Description'), 'Denied utility');
@@ -686,12 +849,12 @@ describe('LUNA dashboard views', () => {
   it('adds Profitability to Shop Reports using the existing date and period controls', () => {
     renderAt('/owner/reports?period=WEEK&date=2026-10-31');
     expect(screen.getByRole('heading', { level: 1, name: 'Shop Reports' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: 'Profitability' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Period')).toHaveValue('WEEK');
+    expect(screen.getByRole('radio', { name: 'Week' })).toBeChecked();
     expect(screen.getByLabelText('Date in period')).toHaveValue('2026-10-31');
+    // The Profitability section keeps the chosen period and date.
     expect(screen.getByRole('link', { name: 'Profitability' })).toHaveAttribute(
       'href',
-      '#profitability-report',
+      '/owner/reports?period=WEEK&date=2026-10-31&view=profitability',
     );
   });
   it('passes the authoritative valuation reader into the isolated Costing panel', () => {
