@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import type { OwnerActivityFeedV2 } from '@avyl/sync-contracts';
@@ -158,12 +159,17 @@ afterEach(() => {
 
 describe('Shop Activity workspace', () => {
   it('lists events newest first under Johannesburg day headings', () => {
+    // Thursday holds one complete event, so it is shown directly; Friday is the open newest day.
     renderActivity();
     const history = screen.getByRole('region', { name: 'Activity history' });
-    const days = within(history).getAllByRole('heading', { level: 3 });
-    expect(days.map((day) => day.textContent)).toEqual([
+    const days = within(history).getAllByRole('region');
+    expect(days.map((day) => day.querySelector('.luna-activity-day-date')?.textContent)).toEqual([
       'Friday, 13 November 2026',
       'Thursday, 12 November 2026',
+    ]);
+    expect(days.map((day) => within(day).getByRole('heading', { level: 3 }).textContent)).toEqual([
+      'Friday, 13 November 20262 eventsHide events',
+      'Thursday, 12 November 20261 event',
     ]);
     expect(
       within(history)
@@ -357,5 +363,146 @@ describe('Shop Activity workspace', () => {
     );
     expect(screen.queryByRole('button', { name: 'Show older activity' })).toBeNull();
     expect(screen.getByText('End of recorded activity for these filters.')).toBeVisible();
+  });
+});
+
+describe('Shop Activity daily history', () => {
+  // Three Johannesburg days, newest first; 22:30Z on the 12th is already 00:30 on the 13th there.
+  const a1 = event(11, '2026-11-13T10:00:00.000Z');
+  const a2 = event(12, '2026-11-12T22:30:00.000Z');
+  const b1 = event(13, '2026-11-12T21:30:00.000Z');
+  const b2 = event(14, '2026-11-12T06:00:00.000Z');
+  const c1 = event(15, '2026-11-11T09:00:00.000Z');
+  const c2 = event(16, '2026-11-11T08:00:00.000Z');
+  const day = (name: string) => screen.getByRole('region', { name });
+  const toggle = (name: string) => within(day(name)).getByRole('button');
+
+  it('shortens the introduction and keeps the full explanation in a disclosure', () => {
+    renderActivity();
+    expect(screen.getByText('Review recorded shop events and decisions.')).toBeVisible();
+    const about = screen.getByText('How activity is recorded').closest('details')!;
+    expect(about).not.toHaveAttribute('open');
+    expect(about).toHaveTextContent(
+      'Times are when LUNA’s server recorded each event. An accepted command does not prove its business effect.',
+    );
+    fireEvent.click(screen.getByText('How activity is recorded'));
+    expect(about).toHaveAttribute('open');
+  });
+
+  it('opens the newest day and keeps older days closed, grouped by Johannesburg date', () => {
+    mocks.activity = { data: feed([a1, a2, b1, b2, c1, c2]) };
+    renderActivity();
+    expect(toggle('Friday, 13 November 2026')).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle('Friday, 13 November 2026')).toHaveTextContent('2 eventsHide events');
+    expect(toggle('Thursday, 12 November 2026')).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle('Thursday, 12 November 2026')).toHaveTextContent('2 eventsView events');
+    expect(toggle('Wednesday, 11 November 2026')).toHaveAttribute('aria-expanded', 'false');
+    // Only the open day's events are in the reading order.
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    const panel = document.getElementById(
+      toggle('Thursday, 12 November 2026').getAttribute('aria-controls')!,
+    )!;
+    expect(panel).not.toBeVisible();
+    expect(within(panel).getAllByRole('listitem', { hidden: true })).toHaveLength(2);
+  });
+
+  it('opens and closes each day independently, by pointer or keyboard', async () => {
+    const user = userEvent.setup();
+    mocks.activity = { data: feed([a1, a2, b1, b2, c1, c2]) };
+    renderActivity();
+    await user.click(toggle('Thursday, 12 November 2026'));
+    expect(toggle('Thursday, 12 November 2026')).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle('Friday, 13 November 2026')).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle('Wednesday, 11 November 2026')).toHaveAttribute('aria-expanded', 'false');
+    toggle('Friday, 13 November 2026').focus();
+    await user.keyboard('{Enter}');
+    expect(toggle('Friday, 13 November 2026')).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle('Friday, 13 November 2026')).toHaveTextContent('View events');
+    toggle('Wednesday, 11 November 2026').focus();
+    await user.keyboard(' ');
+    expect(toggle('Wednesday, 11 November 2026')).toHaveAttribute('aria-expanded', 'true');
+    expect(
+      screen
+        .getAllByRole('listitem')
+        .map((item) =>
+          within(item).getByRole('link', { name: 'Sale recorded' }).getAttribute('href'),
+        ),
+    ).toEqual([b1, b2, c1, c2].map((item) => item.detailRoute));
+  });
+
+  it('keeps Details working inside an opened day', async () => {
+    const user = userEvent.setup();
+    mocks.activity = { data: feed([a1, a2, b1, b2]) };
+    renderActivity();
+    await user.click(toggle('Thursday, 12 November 2026'));
+    const item = within(day('Thursday, 12 November 2026')).getAllByRole('listitem')[0]!;
+    await user.click(within(item).getByText('Details'));
+    expect(within(item).getByText('Recorded by LUNA')).toBeVisible();
+  });
+
+  it('shows a complete single-event day directly, without an expand control', () => {
+    mocks.activity = { data: feed([a1, a2, c1]) };
+    renderActivity();
+    const single = day('Wednesday, 11 November 2026');
+    expect(within(single).queryByRole('button', { name: /events/u })).toBeNull();
+    expect(within(single).getByRole('heading', { level: 3 })).toHaveTextContent('1 event');
+    expect(within(single).getByRole('listitem')).toBeVisible();
+  });
+
+  it('never claims a full day while that day may continue on an older page', () => {
+    mocks.activity = { data: feed([a1, a2, b1, b2], true) };
+    renderActivity();
+    expect(toggle('Friday, 13 November 2026')).toHaveTextContent('2 events');
+    expect(toggle('Friday, 13 November 2026')).not.toHaveTextContent('loaded so far');
+    expect(toggle('Thursday, 12 November 2026')).toHaveTextContent('2 events loaded so far');
+  });
+
+  it('does not call either part of a split date complete', () => {
+    // If the server order ever returns to a date, that date appears twice in order.
+    mocks.activity = { data: feed([a1, b1, event(18, '2026-11-13T05:00:00.000Z'), b2]) };
+    renderActivity();
+    const fridays = screen.getAllByRole('region', { name: 'Friday, 13 November 2026' });
+    expect(fridays).toHaveLength(2);
+    for (const friday of fridays)
+      expect(within(friday).getByRole('heading', { level: 3 })).toHaveTextContent(
+        '1 event loaded so far',
+      );
+    expect(within(fridays[0]!).getByRole('button')).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('merges an older page into its day once, keeping the Owner’s choice', async () => {
+    const user = userEvent.setup();
+    mocks.activity = { data: feed([a1, a2, b1], true) };
+    const c3 = event(17, '2026-11-11T07:00:00.000Z');
+    // The older page repeats b1 and continues Thursday before reaching Wednesday.
+    mocks.older.mockResolvedValueOnce(feed([b1, b2, c1, c3], false));
+    renderActivity();
+    expect(toggle('Thursday, 12 November 2026')).toHaveTextContent('1 event loaded so far');
+    await user.click(toggle('Thursday, 12 November 2026'));
+    await user.click(screen.getByRole('button', { name: 'Show older activity' }));
+    await waitFor(() =>
+      expect(toggle('Thursday, 12 November 2026')).toHaveTextContent('2 eventsHide events'),
+    );
+    expect(screen.getAllByRole('region', { name: 'Thursday, 12 November 2026' })).toHaveLength(1);
+    expect(toggle('Thursday, 12 November 2026')).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle('Friday, 13 November 2026')).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle('Wednesday, 11 November 2026')).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle('Wednesday, 11 November 2026')).toHaveTextContent('2 events');
+    expect(screen.getByText(/Showing 6 events/u)).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem')).toHaveLength(4);
+  });
+
+  it('describes counts under filters as matching events and resets day choices for new filters', async () => {
+    const user = userEvent.setup();
+    mocks.activity = { data: feed([a1, a2, b1, b2]) };
+    renderActivity('/owner/activity?class=BUSINESS_EVENT');
+    expect(toggle('Friday, 13 November 2026')).toHaveTextContent('2 matching events');
+    await user.click(toggle('Thursday, 12 November 2026'));
+    expect(toggle('Thursday, 12 November 2026')).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(screen.getByRole('radio', { name: 'Owner decisions' }));
+    await waitFor(() =>
+      expect(toggle('Thursday, 12 November 2026')).toHaveAttribute('aria-expanded', 'false'),
+    );
+    expect(toggle('Friday, 13 November 2026')).toHaveAttribute('aria-expanded', 'true');
   });
 });

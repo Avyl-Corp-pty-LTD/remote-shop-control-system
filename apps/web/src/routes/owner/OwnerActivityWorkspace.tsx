@@ -2,7 +2,9 @@ import { useId, useState, type ComponentType } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   BookOpen,
+  ChevronDown,
   CircleHelp,
+  Info,
   CreditCard,
   PackageCheck,
   RotateCcw,
@@ -182,6 +184,92 @@ function ActivityItem({ event }: { event: ActivityEvent }) {
   );
 }
 
+type DayGroup = ReturnType<typeof groupByJohannesburgDay>[number];
+
+/** Stable identity for a day group; a day repeated by the server order gets an occurrence suffix. */
+function dayIds(groups: readonly DayGroup[]) {
+  const seen = new Map<string, number>();
+  return groups.map((group) => {
+    const occurrence = seen.get(group.key) ?? 0;
+    seen.set(group.key, occurrence + 1);
+    return occurrence === 0 ? group.key : `${group.key}#${occurrence}`;
+  });
+}
+
+/**
+ * One day of activity. The count only describes events this page has loaded: the oldest loaded
+ * day may continue on an older page, so it says "loaded so far" until no older page exists.
+ */
+function ActivityDay({
+  group,
+  complete,
+  matching,
+  expanded,
+  onToggle,
+}: {
+  group: DayGroup;
+  complete: boolean;
+  matching: boolean;
+  expanded: boolean;
+  onToggle: () => void;
+}) {
+  const baseId = useId();
+  const dateId = `${baseId}-date`;
+  const panelId = `${baseId}-events`;
+  const count = group.events.length;
+  const noun = `${matching ? 'matching ' : ''}${count === 1 ? 'event' : 'events'}`;
+  const countText = complete ? `${count} ${noun}` : `${count} ${noun} loaded so far`;
+  const list = (
+    <ol className="luna-activity-list">
+      {group.events.map((event) => (
+        <ActivityItem key={event.eventId} event={event} />
+      ))}
+    </ol>
+  );
+  const heading = (
+    <span className="luna-activity-day-text">
+      <span id={dateId} className="luna-activity-day-date">
+        {group.label}
+      </span>
+      <span className="luna-activity-day-count">{countText}</span>
+    </span>
+  );
+  // A complete one-event day is already fully shown; it needs no expand control.
+  if (count === 1 && complete)
+    return (
+      <section className="luna-activity-day" data-static="" aria-labelledby={dateId}>
+        <h3 className="luna-activity-day-head">{heading}</h3>
+        <div className="luna-activity-day-panel">{list}</div>
+      </section>
+    );
+  return (
+    <section
+      className="luna-activity-day"
+      data-expanded={expanded ? '' : undefined}
+      aria-labelledby={dateId}
+    >
+      <h3 className="luna-activity-day-heading">
+        <button
+          type="button"
+          className="luna-activity-day-head"
+          aria-expanded={expanded}
+          aria-controls={panelId}
+          onClick={onToggle}
+        >
+          <ChevronDown className="luna-activity-chevron" aria-hidden="true" />
+          {heading}
+          <span className="luna-activity-day-action" aria-hidden="true">
+            {expanded ? 'Hide events' : 'View events'}
+          </span>
+        </button>
+      </h3>
+      <div id={panelId} className="luna-activity-day-panel" hidden={!expanded}>
+        {list}
+      </div>
+    </section>
+  );
+}
+
 export function OwnerActivityV2Page() {
   const { account } = useAccess();
   const fieldId = useId();
@@ -197,6 +285,12 @@ export function OwnerActivityV2Page() {
     state: 'loading' | 'failed';
   } | null>(null);
   const [classChoice, setClassChoice] = useState<{ from: string; to: string } | null>(null);
+  // Days the Owner opened or closed, per filter scope. Unchosen days follow the default: the
+  // newest day open, older days closed. Older pages merge into existing days, keeping the choice.
+  const [dayChoices, setDayChoices] = useState<{
+    scope: string;
+    open: Readonly<Record<string, boolean>>;
+  }>({ scope: '', open: {} });
   const eventClass = params.get('class') ?? 'ALL';
   const sessionId = params.get('session') ?? '';
   const fromText = params.get('from') ?? '';
@@ -243,8 +337,24 @@ export function OwnerActivityV2Page() {
     Boolean(page),
   );
   const last = loaded.at(-1);
-  const events = loaded.flatMap((page) => page.items);
+  // Cursor pages should never overlap; if one ever repeats an event, it is shown once.
+  const seenEvents = new Set<string>();
+  const events: ActivityEvent[] = [];
+  for (const event of loaded.flatMap((page) => page.items)) {
+    if (seenEvents.has(event.eventId)) continue;
+    seenEvents.add(event.eventId);
+    events.push(event);
+  }
   const groups = groupByJohannesburgDay(events);
+  const groupIds = dayIds(groups);
+  const chosenDays = dayChoices.scope === filterScope ? dayChoices.open : {};
+  const dayExpanded = (index: number) => chosenDays[groupIds[index]!] ?? index === 0;
+  function toggleDay(index: number) {
+    setDayChoices({
+      scope: filterScope,
+      open: { ...chosenDays, [groupIds[index]!]: !dayExpanded(index) },
+    });
+  }
   const olderNow = olderState?.scope === filterScope ? olderState.state : null;
   const chosenClass = classChoice?.from === eventClass ? classChoice.to : eventClass;
   const offline = data.isPending && data.fetchStatus === 'paused';
@@ -305,11 +415,20 @@ export function OwnerActivityV2Page() {
   return (
     <div className="owner-page luna-fp luna-activity">
       <OwnerPageTitle>Shop Activity</OwnerPageTitle>
-      <p className="luna-ws-intro">
-        Recorded events from sales, refunds, cash, stock, credit, customers and shop sessions,
-        newest first. Times are when LUNA’s server recorded each event. An accepted command does not
-        prove its business effect.
-      </p>
+      <div className="luna-activity-intro">
+        <p className="luna-ws-intro">Review recorded shop events and decisions.</p>
+        <details className="luna-activity-about">
+          <summary>
+            <Info aria-hidden="true" />
+            How activity is recorded
+          </summary>
+          <p>
+            Recorded events from sales, refunds, cash, stock, credit, customers and shop sessions,
+            newest first. Times are when LUNA’s server recorded each event. An accepted command does
+            not prove its business effect.
+          </p>
+        </details>
+      </div>
 
       <section
         className="owner-card luna-panel luna-fp-head"
@@ -501,22 +620,24 @@ export function OwnerActivityV2Page() {
         <WorkspacePanel
           id="activity-history"
           title="Activity history"
-          description="Grouped by the day LUNA recorded each event (Johannesburg time). Open Details for times, session and reference."
+          description="Grouped by the day LUNA recorded each event (Johannesburg time). Open a day to see its events, and Details for times, session and reference."
         >
-          {groups.map((group, index) => (
-            <section
-              key={`${group.key}:${index}`}
-              className="luna-activity-day"
-              aria-labelledby={`${fieldId}-day-${index}`}
-            >
-              <h3 id={`${fieldId}-day-${index}`}>{group.label}</h3>
-              <ol className="luna-activity-list">
-                {group.events.map((event) => (
-                  <ActivityItem key={event.eventId} event={event} />
-                ))}
-              </ol>
-            </section>
-          ))}
+          <div className="luna-activity-days">
+            {groups.map((group, index) => (
+              <ActivityDay
+                key={groupIds[index]}
+                group={group}
+                complete={
+                  // A date the server order returns to is split; neither part is a full count.
+                  groups.filter((other) => other.key === group.key).length === 1 &&
+                  (index < groups.length - 1 || !last?.hasMore)
+                }
+                matching={filtered}
+                expanded={dayExpanded(index)}
+                onToggle={() => toggleDay(index)}
+              />
+            ))}
+          </div>
           {last?.hasMore && (
             <div className="luna-activity-more">
               <button
