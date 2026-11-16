@@ -1,0 +1,216 @@
+/*
+ * Shop Reports. Builds on Financial Performance (luna-financial-performance.css) and the Owner
+ * workspace pieces (luna-owner-workspaces.css). Every rule is scoped to the Reports page root
+ * `.luna-reports`, so no other Owner or Worker screen changes.
+ */
+
+.luna-reports {
+  display: grid;
+  gap: clamp(0.75rem, 1.6vh, 1.1rem);
+  min-width: 0;
+}
+.luna-reports .luna-ws-intro {
+  max-width: 62rem;
+  margin: 0;
+  color: var(--luna-muted);
+}
+
+/* Reporting period. */
+.luna-reports .luna-reports-period {
+  display: grid;
+  gap: 0.85rem;
+}
+.luna-reports .luna-reports-period-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.85rem;
+  align-items: end;
+}
+.luna-reports .luna-reports-date {
+  max-width: 14rem;
+}
+.luna-reports .luna-reports-date input {
+  min-height: 2.75rem;
+}
+@container luna-fp (min-width: 40rem) {
+  .luna-reports .luna-reports-period-controls {
+    grid-template-columns: auto minmax(0, 14rem);
+    justify-content: start;
+    gap: 1.5rem;
+  }
+}
+
+/* Section navigation: the Credit Customers pills; on phones two even columns. */
+@container luna-fp (max-width: 30rem) {
+  .luna-reports .luna-reports-tabs ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .luna-reports .luna-reports-tabs .luna-cc-tab {
+    width: 100%;
+    text-align: center;
+  }
+}
+.luna-reports .luna-reports-section-intro {
+  margin-top: -0.25rem;
+}
+/* Breakdown panels share the row instead of leaving an empty column. */
+.luna-reports .luna-fp-breakdown {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+}
+.luna-reports .luna-reports-section {
+  display: grid;
+  gap: clamp(0.75rem, 1.6vh, 1.1rem);
+  min-width: 0;
+}
+
+/* Per-report status: quality, period state, sessions, as-of time and refresh. */
+.luna-reports .luna-reports-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding-block: 0.65rem;
+}
+.luna-reports .luna-reports-status-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+.luna-reports .luna-reports-sessions,
+.owner-shell .luna-reports .luna-reports-asof {
+  margin: 0;
+  color: var(--luna-muted);
+  font-size: 0.88rem;
+}
+.luna-reports .luna-reports-refresh {
+  margin-left: auto;
+}
+.luna-reports .luna-fp-badge[data-state='NEUTRAL'] {
+  color: var(--luna-ink);
+}
+.luna-reports th .luna-fp-badge {
+  margin-left: 0.4rem;
+}
+
+/* Panel header with a control (product ranking). */
+.luna-reports .luna-ws-panel-head {
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+.luna-reports .luna-reports-toggle {
+  gap: 0.35rem;
+}
+.luna-reports .luna-reports-toggle .luna-fp-preset span {
+  min-height: 2.5rem;
+  padding: 0.25rem 0.8rem;
+  font-size: 0.88rem;
+}
+
+/* Numbers line up on the right; on phones table rows stack (luna-fp-table). */
+.luna-reports .luna-fp-table .luna-ws-num {
+  text-align: right;
+  white-space: nowrap;
+}
+@container luna-fp (max-width: 37.99rem) {
+  .luna-reports .luna-fp-table .luna-ws-num {
+    text-align: left;
+    white-space: normal;
+  }
+  .luna-reports .luna-fp-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--luna-muted);
+    font-size: 0.7rem;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+  }
+}
+
+/* Purchases: one row group per purchase. */
+.luna-reports .luna-reports-group th {
+  padding-top: 0.85rem;
+  background: var(--luna-fp-row-bg);
+  font-weight: 400;
+}
+.luna-reports .luna-reports-group-title {
+  font-weight: 700;
+}
+.luna-reports .luna-reports-group-foot td {
+  color: var(--luna-ink);
+  font-size: 0.84rem;
+}
+.luna-reports .luna-reports-group-foot td > span {
+  display: block;
+}
+
+.luna-reports .luna-reports-related {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.75rem;
+  font-size: 0.9rem;
+}
+.luna-reports .luna-reports-related a {
+  color: var(--luna-purple);
+  font-weight: 650;
+}
+.luna-reports .luna-fp-details summary {
+  min-height: 2.75rem;
+  display: flex;
+  align-items: center;
+}
+
+/* Expense register: the existing register, in the same panel, field and table language. */
+.luna-reports .luna-reports-register-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.75rem;
+  max-width: 34rem;
+  margin: 0.4rem 0 0.8rem;
+}
+.luna-reports .luna-reports-register-filters label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+.luna-reports .luna-reports-register-filters select {
+  min-height: 2.75rem;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid #8a8a90;
+  border-radius: 0.6rem;
+  background: #fff;
+  font: inherit;
+  font-weight: 400;
+}
+.luna-reports .luna-reports-register .luna-fp-table td p {
+  margin: 0.15rem 0;
+}
+.luna-reports .luna-reports-register-pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 0.75rem;
+}
+.luna-reports .luna-reports-register-pages button,
+.luna-reports .luna-reports-register .luna-fp-table button {
+  min-height: 2.75rem;
+  padding: 0.35rem 1rem;
+  border: 1px solid #8a8a90;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 80%);
+  color: var(--luna-ink);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.luna-reports .luna-reports-register-pages button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.luna-reports :is(a, button, input, select, summary):focus-visible {
+  outline: 3px solid var(--luna-focus);
+  outline-offset: 2px;
+}

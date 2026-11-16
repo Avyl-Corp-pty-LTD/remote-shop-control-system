@@ -1,0 +1,645 @@
+/*
+ * Shop Refunds. Builds on Financial Performance (luna-financial-performance.css) and the Owner
+ * workspace pieces (luna-owner-workspaces.css): the same translucent panels, rows, badges, metric
+ * cards and purple pills. Every rule is scoped to the Refunds page root `.luna-refunds`, so no
+ * other Owner or Worker screen changes.
+ */
+
+.luna-refunds {
+  display: grid;
+  gap: clamp(0.75rem, 1.6vh, 1.1rem);
+  min-width: 0;
+}
+.luna-refunds .luna-refunds-intro {
+  display: grid;
+  gap: 0.3rem;
+}
+.luna-refunds .luna-ws-intro {
+  max-width: 62rem;
+  margin: 0;
+  color: var(--luna-muted);
+  line-height: 1.5;
+}
+.luna-refunds .luna-refunds-section {
+  display: grid;
+  gap: clamp(0.75rem, 1.6vh, 1.1rem);
+  min-width: 0;
+}
+.luna-refunds :is(a, button, input, select, textarea, summary):focus-visible,
+.luna-refunds [tabindex='-1']:focus-visible {
+  outline: 3px solid var(--luna-focus);
+  outline-offset: 2px;
+}
+
+/* Section pills on phones: two even columns, the fifth ("Search a sale") across the full width. */
+@container luna-fp (max-width: 30rem) {
+  .luna-refunds .luna-refunds-tabs ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .luna-refunds .luna-refunds-tabs li:last-child {
+    grid-column: 1 / -1;
+  }
+  .luna-refunds .luna-refunds-tabs .luna-cc-tab {
+    width: 100%;
+  }
+}
+
+/* Disclosures: the short page note and in-card details. */
+.luna-refunds .luna-refunds-about,
+.luna-refunds .luna-refunds-disclosure {
+  min-width: 0;
+}
+.luna-refunds :is(.luna-refunds-about, .luna-refunds-disclosure) > summary {
+  width: fit-content;
+  max-width: 100%;
+  min-height: 2.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--luna-purple);
+  font-weight: 650;
+  cursor: pointer;
+}
+.luna-refunds .luna-refunds-about > summary {
+  min-height: 2rem;
+  font-size: 0.9rem;
+}
+.luna-refunds :is(.luna-refunds-about, .luna-refunds-disclosure) > :not(summary) {
+  max-width: 62rem;
+  margin: 0.35rem 0 0;
+}
+.luna-refunds .luna-refunds-about ul {
+  display: grid;
+  gap: 0.3rem;
+  padding-left: 1.1rem;
+  color: var(--luna-muted);
+  font-size: 0.9rem;
+}
+.luna-refunds .luna-refunds-about > p {
+  color: var(--luna-muted);
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+/* A heading row with a refresh link and "checked" time. */
+.luna-refunds .luna-refunds-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1rem;
+}
+.owner-shell .luna-refunds .luna-refunds-toolbar-title {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: 1.05rem;
+}
+.luna-refunds .luna-refunds-checked {
+  font-size: 0.85rem;
+}
+.luna-refunds .luna-refunds-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 2.75rem;
+}
+.luna-refunds .luna-refunds-refresh svg {
+  width: 1rem;
+  height: 1rem;
+}
+.luna-refunds .luna-refunds-section-intro {
+  font-size: 0.92rem;
+}
+
+/* Rows and cards inside panels. */
+.luna-refunds
+  :is(
+    .luna-refunds-list,
+    .luna-refunds-cards,
+    .luna-refunds-history,
+    .luna-refunds-workers,
+    .luna-refunds-events
+  ) {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.luna-refunds .luna-refunds-row {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.8rem;
+  background: var(--luna-fp-row-bg);
+}
+.luna-refunds .luna-refunds-row-inline {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+}
+.luna-refunds .luna-refunds-row-head,
+.luna-refunds .luna-refunds-card-head,
+.luna-refunds .luna-refunds-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+  min-width: 0;
+}
+.luna-refunds .luna-refunds-row-head > strong {
+  overflow-wrap: anywhere;
+}
+.luna-refunds .luna-refunds-row .luna-fp-muted,
+.luna-refunds .luna-refunds-row-head .luna-fp-muted {
+  font-size: 0.86rem;
+}
+.luna-refunds .luna-refunds-card {
+  display: grid;
+  gap: 0.55rem;
+  min-width: 0;
+  padding: clamp(0.8rem, 1.4vw, 1.05rem);
+  border: 1px solid rgb(255 255 255 / 70%);
+  border-radius: 1rem;
+  background: rgb(255 255 255 / 44%);
+}
+.owner-shell .luna-refunds .luna-refunds-card-head h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: 1rem;
+}
+.luna-refunds .luna-refunds-lead {
+  margin: 0;
+  font-weight: 650;
+}
+.luna-refunds .luna-refunds-compact-rows {
+  gap: 0.25rem;
+}
+.luna-refunds .luna-refunds-compact-rows .luna-fp-row {
+  padding-block: 0.35rem;
+  font-size: 0.92rem;
+}
+.luna-refunds .luna-fp-row dd a {
+  overflow-wrap: anywhere;
+}
+.luna-refunds .luna-refunds-badge {
+  white-space: nowrap;
+}
+.luna-refunds .luna-fp-badge[data-state='NEUTRAL'] {
+  color: var(--luna-ink);
+}
+.luna-refunds .luna-refunds-lines {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.luna-refunds .luna-refunds-lines li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.2rem 0.8rem;
+  padding: 0.4rem 0.7rem;
+  border-radius: 0.7rem;
+  background: var(--luna-fp-row-bg);
+  font-size: 0.92rem;
+}
+.luna-refunds .luna-refunds-more {
+  margin: 0.5rem 0 0;
+}
+.luna-refunds .luna-refunds-two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 0.8rem;
+}
+.owner-shell .luna-refunds .luna-refunds-two h3,
+.owner-shell .luna-refunds .luna-refunds-plan h3 {
+  margin: 0 0 0.35rem;
+  font-size: 0.95rem;
+}
+
+/* Empty, note, message and alert lines. */
+.luna-refunds .luna-refunds-empty,
+.luna-refunds .luna-refunds-empty-hint {
+  margin: 0;
+  color: var(--luna-muted);
+}
+.luna-refunds .luna-refunds-note {
+  margin: 0;
+  padding: 0.45rem 0.7rem;
+  border-radius: 0.7rem;
+  background: rgb(255 244 228 / 85%);
+  color: #4a2a00;
+  font-size: 0.9rem;
+}
+.luna-refunds .luna-refunds-message {
+  margin: 0;
+  padding: 0.45rem 0.7rem;
+  border-radius: 0.7rem;
+  background: rgb(232 246 237 / 92%);
+  color: var(--luna-fp-confirmed);
+  font-weight: 600;
+}
+.luna-refunds .luna-refunds-inline-alert,
+.luna-refunds .luna-refunds-field-error {
+  margin: 0;
+  color: var(--luna-fp-unavailable);
+  font-weight: 600;
+}
+.luna-refunds div.luna-refunds-inline-alert {
+  display: grid;
+  justify-items: start;
+  gap: 0.4rem;
+}
+.luna-refunds div.luna-refunds-inline-alert > p {
+  margin: 0;
+}
+.luna-refunds .luna-refunds-decision-note {
+  margin: 0;
+  padding: 0.45rem 0.7rem;
+  border-left: 3px solid var(--luna-purple);
+  border-radius: 0 0.6rem 0.6rem 0;
+  background: rgb(255 255 255 / 70%);
+  font-size: 0.92rem;
+}
+
+/* Refund stage track: four steps, the reached ones filled, each one also named in words. */
+.luna-refunds .luna-refunds-stages {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: none;
+}
+.luna-refunds .luna-refunds-stages li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  padding: 0.35rem 0.55rem;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 55%);
+  color: var(--luna-muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.luna-refunds .luna-refunds-stages li[data-done] {
+  color: var(--luna-ink);
+}
+.luna-refunds .luna-refunds-stages li[aria-current='step'] {
+  background: rgb(123 63 152 / 12%);
+  box-shadow: inset 0 0 0 1px rgb(123 63 152 / 45%);
+}
+.luna-refunds .luna-refunds-stage-dot {
+  width: 0.7rem;
+  height: 0.7rem;
+  flex: none;
+  border: 2px solid #8a8a90;
+  border-radius: 999px;
+}
+.luna-refunds .luna-refunds-stages li[data-done] .luna-refunds-stage-dot {
+  border-color: var(--luna-purple);
+  background: var(--luna-purple);
+}
+.luna-refunds .luna-refunds-stage-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Forms: one field style for search, plan, policy and delegation. */
+.luna-refunds :is(.luna-refunds-field-grid, .luna-refunds-search-form) label,
+.luna-refunds .luna-refunds-decision > label,
+.luna-refunds .luna-refunds-action-row > label {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+  font-size: 0.86rem;
+  font-weight: 650;
+}
+.luna-refunds
+  :is(
+    .luna-refunds-field-grid,
+    .luna-refunds-search-row,
+    .luna-refunds-action-row,
+    .luna-refunds-table
+  )
+  :is(input, select),
+.luna-refunds .luna-refunds-decision textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.65rem;
+  border: 1px solid #8a8a90;
+  border-radius: 0.6rem;
+  background: #fff;
+  color: var(--luna-ink);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 400;
+}
+.luna-refunds .luna-refunds-decision textarea {
+  resize: vertical;
+  min-height: 3.6rem;
+}
+.luna-refunds [aria-invalid='true'] {
+  border-color: var(--luna-fp-unavailable);
+}
+.luna-refunds .luna-refunds-field-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.5rem), 1fr));
+  align-items: end;
+  gap: 0.7rem 0.9rem;
+}
+.luna-refunds .luna-refunds-field-grid.luna-refunds-field-single {
+  max-width: 18rem;
+}
+.luna-refunds .luna-refunds-search {
+  display: grid;
+  gap: 0.5rem;
+}
+.luna-refunds .luna-refunds-search-form {
+  display: grid;
+  gap: 0.35rem;
+  max-width: 46rem;
+}
+.luna-refunds .luna-refunds-search-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.6rem;
+}
+.luna-refunds .luna-refunds-search-row input {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.95rem;
+}
+.luna-refunds .luna-ws-button svg {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+}
+.luna-refunds .luna-refunds-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.6rem 0.9rem;
+}
+.luna-refunds .luna-refunds-action-row {
+  display: grid;
+  grid-template-columns: minmax(0, 16rem) auto;
+  align-items: end;
+  gap: 0.25rem 0.6rem;
+}
+.luna-refunds .luna-refunds-action-row > label {
+  grid-column: 1 / -1;
+}
+.luna-refunds .luna-refunds-plan,
+.luna-refunds .luna-refunds-authorization {
+  display: grid;
+  gap: 0.7rem;
+}
+.luna-refunds .luna-refunds-plan-preview {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 0.9rem;
+  background: rgb(255 255 255 / 62%);
+}
+.luna-refunds .luna-refunds-plan-preview > * {
+  margin: 0;
+}
+.luna-refunds .luna-refunds-plan-preview[data-eligible='false'] {
+  box-shadow: inset 3px 0 0 var(--luna-fp-unavailable);
+}
+.luna-refunds .luna-refunds-plan-preview[data-eligible='true'] {
+  box-shadow: inset 3px 0 0 var(--luna-fp-confirmed);
+}
+.luna-refunds .luna-refunds-table input {
+  max-width: 8rem;
+}
+.luna-refunds .luna-refunds-table select {
+  min-width: 11rem;
+}
+
+/* Policy: grouped translucent panels with roomy checkbox columns. */
+.luna-refunds .luna-refunds-policy {
+  display: grid;
+  gap: clamp(0.75rem, 1.6vh, 1.1rem);
+  min-width: 0;
+}
+.luna-refunds fieldset.luna-refunds-group {
+  display: grid;
+  gap: 0.6rem;
+  min-width: 0;
+  margin: 0;
+}
+/* Legends read as the panel headings around them (same face, size and tracking). */
+.luna-refunds fieldset.luna-refunds-group > legend {
+  float: left;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  color: var(--luna-title);
+  font-family: var(--luna-display);
+  font-size: clamp(0.98rem, 1.15vw, 1.2rem);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+.luna-refunds fieldset.luna-refunds-group > legend + * {
+  clear: both;
+}
+.luna-refunds .luna-refunds-check-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 0.8rem;
+}
+.luna-refunds fieldset.luna-refunds-checkgroup {
+  min-width: 0;
+  margin: 0;
+  padding: 0.65rem 0.75rem 0.75rem;
+  border: 0;
+  border-radius: 0.9rem;
+  background: var(--luna-fp-row-bg);
+}
+.luna-refunds fieldset.luna-refunds-checkgroup > legend {
+  float: left;
+  width: 100%;
+  margin: 0 0 0.4rem;
+  padding: 0;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+.luna-refunds fieldset.luna-refunds-checkgroup > legend + * {
+  clear: both;
+}
+.luna-refunds .luna-refunds-checks {
+  display: grid;
+  gap: 0;
+}
+.luna-refunds .luna-refunds-checkgroup-wide .luna-refunds-checks {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  column-gap: 0.8rem;
+}
+.luna-refunds label.luna-refunds-check {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  padding: 0.2rem 0.45rem;
+  border-radius: 0.6rem;
+  font-size: 0.94rem;
+  font-weight: 500;
+  line-height: 1.35;
+  cursor: pointer;
+}
+.luna-refunds label.luna-refunds-check:hover {
+  background: rgb(255 255 255 / 70%);
+}
+.luna-refunds label.luna-refunds-check input {
+  width: 1.15rem;
+  height: 1.15rem;
+  min-height: 0;
+  flex: none;
+  margin: 0;
+  accent-color: var(--luna-purple);
+}
+.luna-refunds label.luna-refunds-check:has(input:checked) {
+  font-weight: 650;
+}
+.luna-refunds .luna-refunds-check-confirm {
+  background: rgb(255 244 228 / 85%);
+  color: #4a2a00;
+}
+.luna-refunds .luna-refunds-save > p {
+  margin: 0;
+}
+
+/* Delegation: Worker rows, then the form and its confirmation. */
+.luna-refunds .luna-refunds-delegation {
+  display: grid;
+  gap: 0.7rem;
+}
+.luna-refunds .luna-refunds-workers {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+}
+.luna-refunds .luna-refunds-delegation-form {
+  display: grid;
+  gap: 0.6rem;
+}
+.luna-refunds .luna-refunds-delegation-form > p {
+  margin: 0;
+}
+.luna-refunds .luna-refunds-confirm {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid rgb(138 28 43 / 35%);
+  border-radius: 0.9rem;
+  background: rgb(255 240 240 / 82%);
+}
+.owner-shell .luna-refunds .luna-refunds-confirm h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.luna-refunds .luna-refunds-confirm p {
+  margin: 0;
+}
+
+/* Exception decision. */
+.luna-refunds .luna-refunds-decision {
+  display: grid;
+  gap: 0.3rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid rgb(0 0 0 / 8%);
+}
+.luna-refunds .luna-refunds-decision > p {
+  margin: 0;
+}
+.luna-refunds .luna-refunds-count {
+  justify-self: end;
+}
+
+/* Activity events: icon, title, status, time, actor, details. */
+.luna-refunds .luna-refunds-event {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.7rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.8rem;
+  background: var(--luna-fp-row-bg);
+}
+.luna-refunds .luna-refunds-event-icon {
+  display: grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 999px;
+  background: rgb(123 63 152 / 12%);
+  color: var(--luna-purple);
+}
+.luna-refunds .luna-refunds-event-icon svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+.luna-refunds .luna-refunds-event-body {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.luna-refunds .luna-refunds-event-body > .luna-fp-muted {
+  font-size: 0.86rem;
+}
+.luna-refunds .luna-refunds-event-details > summary {
+  min-height: 2.25rem;
+  font-size: 0.88rem;
+}
+.luna-refunds .luna-refunds-load {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+.luna-refunds .luna-refunds-load > p {
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .luna-refunds * {
+    transition: none !important;
+  }
+}
+
+/* Narrow containers: stack rows, full-width buttons, and two-row stage track. */
+@container luna-fp (max-width: 38rem) {
+  .luna-refunds .luna-refunds-stages {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .luna-refunds .luna-refunds-stages li {
+    border-radius: 0.8rem;
+  }
+  .luna-refunds .luna-refunds-stage-label {
+    overflow: visible;
+    white-space: normal;
+  }
+  .luna-refunds .luna-refunds-search-row,
+  .luna-refunds .luna-refunds-action-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .luna-refunds .luna-refunds-search-row .luna-ws-button,
+  .luna-refunds .luna-refunds-actions .luna-ws-button,
+  .luna-refunds .luna-refunds-decision .luna-ws-button,
+  .luna-refunds .luna-refunds-delegation .luna-ws-button,
+  .luna-refunds .luna-refunds-save .luna-ws-button {
+    width: 100%;
+  }
+  .luna-refunds .luna-refunds-row-inline {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .luna-refunds .luna-refunds-table select {
+    min-width: 0;
+  }
+}

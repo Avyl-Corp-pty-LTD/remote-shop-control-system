@@ -1,6 +1,21 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { formatCents, parseRandsToCents } from '@avyl/domain';
+import {
+  Ban,
+  Check,
+  CircleAlert,
+  Clock,
+  HandCoins,
+  History,
+  LayoutDashboard,
+  Receipt,
+  RefreshCw,
+  ScrollText,
+  Search,
+  Undo2,
+  UserCheck,
+} from 'lucide-react';
+import { parseRandsToCents } from '@avyl/domain';
 import {
   ownerSaleRefundPreviewV1Schema,
   type OwnerSaleRefundPreviewV1,
@@ -26,6 +41,39 @@ import {
   type OwnerRefundApprovalRequest,
   type OwnerRefundPolicyReader,
 } from '../../features/refunds/refund-management-readers';
+import { OwnerPageTitle } from './OwnerPageTitle';
+import { InfoRow, MetricCard, StatePanel, WorkspacePanel } from './owner-workspace-ui';
+import { formatOwnerTime } from './owner-formatters';
+import {
+  APPROVAL_HEADING,
+  APPROVAL_STATUS,
+  ATTEMPT_OUTCOME,
+  AUTHORIZATION_STATUS,
+  DECISION_NOTE_MAX,
+  REFUND_REASON_LABELS,
+  RETURN_CONDITION_LABELS,
+  TASK_STAGE_COPY,
+  authorityFailureMessage,
+  codeLabel,
+  decisionFailureMessage,
+  escalationLabel,
+  isPastExpiry,
+  mergeActivityItems,
+  money,
+  reachedStage,
+  refundTaskStage,
+  sentence,
+  shortRef,
+} from './refund-presentation';
+import {
+  AuthorizationHistory,
+  RefundBadge,
+  SettlementDetail,
+  StageExplainer,
+  StageTrack,
+  type SettlementRead,
+} from './RefundWorkspaceParts';
+import '../../styles/luna-owner-refunds.css';
 
 const refundSections = ['overview', 'exceptions', 'activity', 'policy', 'search'] as const;
 type RefundSection = (typeof refundSections)[number];
@@ -36,6 +84,13 @@ const refundSectionLabels: Record<RefundSection, string> = {
   policy: 'Policy',
   search: 'Search a sale',
 };
+const refundSectionIcons = {
+  overview: LayoutDashboard,
+  exceptions: CircleAlert,
+  activity: History,
+  policy: ScrollText,
+  search: Search,
+} as const;
 
 type PlanPayload = {
   saleId: string;
@@ -70,6 +125,13 @@ function quantityThousandths(value: string): string {
   const match = /^(0|[1-9][0-9]*)(?:\.([0-9]{1,3}))?$/u.exec(value.trim());
   if (!match) throw new Error('Enter a quantity with at most three decimal places.');
   return (BigInt(match[1]!) * 1000n + BigInt((match[2] ?? '').padEnd(3, '0') || '0')).toString();
+}
+
+/** Exact thousandths as a three-decimal quantity, without floating point. */
+function quantityText(thousandths: string): string {
+  if (!/^\d+$/u.test(thousandths)) return 'quantity unavailable';
+  const value = BigInt(thousandths);
+  return `${value / 1000n}.${(value % 1000n).toString().padStart(3, '0')}`;
 }
 
 function denialMessage(code: string | null | undefined): string {
@@ -122,6 +184,13 @@ function operationMessage(
   return 'Refund completion accepted by the server. The refund is now completed in canonical records.';
 }
 
+function methodLabel(method: 'cash' | 'card'): string {
+  return method === 'cash' ? 'Cash' : 'Card';
+}
+
+const SALE_REFERENCE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
+
 export default function OwnerRefundPage() {
   const { account, startupState } = useAccess();
   const sessionState = useShopSession({ includeClosed: true });
@@ -132,6 +201,7 @@ export default function OwnerRefundPage() {
   const [preview, setPreview] = useState<OwnerSaleRefundPreviewV1 | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [inputError, setInputError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [quantities, setQuantities] = useState<Record<string, string>>({});
@@ -149,6 +219,8 @@ export default function OwnerRefundPage() {
     null,
   );
   const [savedAction, setSavedAction] = useState<OwnerRefundActionDraft | null>(null);
+  const [settlement, setSettlement] = useState<SettlementRead>({ status: 'idle' });
+  const settlementSequence = useRef(0);
   const requestedSection = searchParams.get('view');
   const section: RefundSection = refundSections.includes(requestedSection as RefundSection)
     ? (requestedSection as RefundSection)
@@ -158,6 +230,8 @@ export default function OwnerRefundPage() {
 
   /* eslint-disable react-hooks/set-state-in-effect -- Clear confidential refund detail immediately when the active shop identity changes. */
   useEffect(() => {
+    settlementSequence.current += 1;
+    setSettlement({ status: 'idle' });
     if (!account || account.role !== 'owner') {
       setPreview(null);
       setSavedAction(null);
@@ -217,6 +291,31 @@ export default function OwnerRefundPage() {
     reasonCode,
   ]);
 
+  /**
+   * Completed refunds for the sale, from the Owner sale detail reader. It is read separately from
+   * the refund preview: a failure here never hides the preview or reads as "no refunds".
+   */
+  const loadSettlement = useCallback(
+    async (targetSaleId: string) => {
+      if (!account || account.role !== 'owner') return;
+      const sequence = ++settlementSequence.current;
+      setSettlement({ status: 'loading' });
+      try {
+        const client = getSupabaseClient();
+        if (client.kind !== 'ready') throw new Error('offline');
+        const detail = await ownerDashboardReads.saleDetailV2(
+          client.client,
+          account.shopId,
+          targetSaleId,
+        );
+        if (sequence === settlementSequence.current) setSettlement({ status: 'ready', detail });
+      } catch {
+        if (sequence === settlementSequence.current) setSettlement({ status: 'error' });
+      }
+    },
+    [account],
+  );
+
   const refreshPreview = useCallback(
     async (targetSaleId: string, plan: unknown = null) => {
       if (!account || account.role !== 'owner') return;
@@ -234,6 +333,11 @@ export default function OwnerRefundPage() {
         );
         const parsed = ownerSaleRefundPreviewV1Schema.parse(data);
         setPreview(parsed);
+        if (parsed.saleId) void loadSettlement(parsed.saleId);
+        else {
+          settlementSequence.current += 1;
+          setSettlement({ status: 'idle' });
+        }
         if (!plan) {
           setQuantities({});
           setDispositions(
@@ -275,7 +379,7 @@ export default function OwnerRefundPage() {
         setLoading(false);
       }
     },
-    [account],
+    [account, loadSettlement],
   );
 
   useEffect(() => {
@@ -300,10 +404,18 @@ export default function OwnerRefundPage() {
   function loadSale(event: React.FormEvent) {
     event.preventDefault();
     const id = saleInput.trim();
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(id)) {
-      setError('Enter the original sale reference from Owner Sales or the sale detail page.');
+    if (!id) {
+      setInputError('Enter the original sale reference.');
       return;
     }
+    if (!SALE_REFERENCE.test(id)) {
+      setInputError(
+        'That isn’t a valid sale reference. Copy it from the receipt, Owner Sales or the sale details page.',
+      );
+      return;
+    }
+    setInputError(null);
+    setMessage(null);
     setSaleId(id);
     void refreshPreview(id);
   }
@@ -415,231 +527,439 @@ export default function OwnerRefundPage() {
     session?.state === 'active' &&
     !sessionState.stale,
   );
+  const lineNames = new Map(
+    (preview?.lines ?? []).map((line) => [line.sourceLineId, `${line.productName}`]),
+  );
 
   return (
-    <div className="owner-page owner-refund-page">
-      <p className="owner-refund-eyebrow">SHOP OPERATIONS</p>
-      <h1>Refunds</h1>
-      <p className="owner-refund-intro">
-        Workers can handle refunds that fit your policy. Use this area to resolve exceptions, check
-        activity and keep your shop rules up to date. Refund payouts are physical till cash.
-      </p>
-      <nav className="owner-refund-sections" aria-label="Refund management sections">
-        {refundSections.map((item) => {
-          const params = new URLSearchParams(searchParams);
-          params.set('view', item);
-          if (item !== 'search') params.delete('saleId');
-          return (
-            <Link
-              aria-current={section === item ? 'page' : undefined}
-              className={section === item ? 'is-active' : undefined}
-              key={item}
-              to={`/owner/refunds?${params.toString()}`}
-            >
-              {refundSectionLabels[item]}
-            </Link>
-          );
-        })}
+    <div className="owner-page luna-fp luna-refunds">
+      <OwnerPageTitle>Refunds</OwnerPageTitle>
+      <div className="luna-refunds-intro">
+        <p className="luna-ws-intro">
+          Manage refund requests, payout activity, shop policy and refund history.
+        </p>
+        <details className="luna-refunds-about">
+          <summary>How refunds and payouts work</summary>
+          <p>
+            Workers can handle refunds that fit your policy; anything outside it comes to you as an
+            exception. Refund payouts are physical till cash. An authorization reserves the refund
+            but does not pay the customer, and a Worker’s payout report is their statement — LUNA
+            does not independently verify the cash handover. A refund is final only once it is
+            completed.
+          </p>
+        </details>
+      </div>
+      <nav className="luna-cc-tabs luna-refunds-tabs" aria-label="Refund management sections">
+        <ul>
+          {refundSections.map((item) => {
+            const params = new URLSearchParams(searchParams);
+            params.set('view', item);
+            if (item !== 'search') params.delete('saleId');
+            const Icon = refundSectionIcons[item];
+            return (
+              <li key={item}>
+                <Link
+                  aria-current={section === item ? 'page' : undefined}
+                  className="luna-cc-tab"
+                  to={`/owner/refunds?${params.toString()}`}
+                  preventScrollReset
+                >
+                  <Icon aria-hidden="true" />
+                  {refundSectionLabels[item]}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
       </nav>
       {account?.role === 'owner' && (
         <OwnerRefundControlPanel shopId={account.shopId} view={section} />
       )}
       {section === 'search' && (
-        <section className="owner-refund-search-panel" aria-labelledby="refund-search-heading">
-          <h2 id="refund-search-heading">Find a sale</h2>
-          <p>Use the sale reference from the receipt or open refund details from a sale report.</p>
-          <form onSubmit={loadSale} className="owner-refund-search">
-            <label htmlFor="refund-sale-id">Original sale reference</label>
-            <div>
-              <input
-                id="refund-sale-id"
-                value={saleInput}
-                onChange={(event) => setSaleInput(event.target.value)}
-                autoComplete="off"
-              />
-              <button type="submit" disabled={loading}>
-                Find sale
-              </button>
+        <div className="luna-refunds-section">
+          <section
+            className="owner-card luna-panel luna-fp-panel luna-refunds-search"
+            aria-labelledby="refund-search-heading"
+          >
+            <div className="luna-ws-panel-head">
+              <h2 id="refund-search-heading">Find an original sale</h2>
             </div>
-          </form>
-          {!sessionOnline && (
-            <p role="status">
-              Refund authorization, cancellation, and finalization require an online Owner and an
-              active shop session.
+            <p className="luna-fp-panel-description">
+              Enter the sale reference from the receipt or sale details.
             </p>
-          )}
-          {error && <p role="alert">{error}</p>}
-          {message && <p role="status">{message}</p>}
+            <form onSubmit={loadSale} className="luna-refunds-search-form" noValidate>
+              <label htmlFor="refund-sale-id">Original sale reference</label>
+              <div className="luna-refunds-search-row">
+                <input
+                  id="refund-sale-id"
+                  value={saleInput}
+                  onChange={(event) => {
+                    setSaleInput(event.target.value);
+                    setInputError(null);
+                  }}
+                  autoComplete="off"
+                  spellCheck={false}
+                  aria-invalid={inputError ? true : undefined}
+                  aria-describedby={
+                    inputError ? 'refund-sale-hint refund-sale-error' : 'refund-sale-hint'
+                  }
+                />
+                <button
+                  type="submit"
+                  className="luna-ws-button luna-ws-button-primary"
+                  disabled={loading}
+                >
+                  <Search aria-hidden="true" />
+                  Find sale
+                </button>
+              </div>
+              <p id="refund-sale-hint" className="luna-fp-definition">
+                Search works by sale reference only — not by customer name, date or amount.
+              </p>
+              {inputError && (
+                <p id="refund-sale-error" role="alert" className="luna-refunds-field-error">
+                  {inputError}
+                </p>
+              )}
+            </form>
+            {!sessionOnline && (
+              <p role="status" className="luna-refunds-note">
+                Refund authorization, cancellation, and finalization require an online Owner and an
+                active shop session.
+              </p>
+            )}
+            {error && (
+              <p role="alert" className="luna-refunds-inline-alert">
+                {error}
+              </p>
+            )}
+            {message && (
+              <p role="status" className="luna-refunds-message">
+                {message}
+              </p>
+            )}
+            {!saleId && !preview && !loading && !inputError && (
+              <p className="luna-fp-muted luna-refunds-empty-hint">
+                No sale selected yet. You can also open refunds from a sale’s details in Shop
+                Reports.
+              </p>
+            )}
+          </section>
           {savedAction && ['submitted', 'uncertain'].includes(savedAction.state) && (
-            <section aria-label="Saved refund operation recovery" className="owner-refund-action">
+            <section
+              aria-label="Saved refund operation recovery"
+              className="owner-card luna-panel luna-fp-banner luna-refunds-recovery"
+              data-status="NEEDS_ATTENTION"
+            >
+              <p className="luna-fp-banner-title">A saved refund operation needs checking</p>
               <p>
                 A saved refund operation may have reached AVYL. Recover its existing identity before
                 starting another action.
               </p>
-              <button
-                type="button"
-                disabled={!sessionOnline || busy}
-                onClick={() => void recoverAction()}
-              >
-                Recover same operation
-              </button>
+              <div className="luna-fp-actions">
+                <button
+                  type="button"
+                  className="luna-ws-button luna-ws-button-primary"
+                  disabled={!sessionOnline || busy}
+                  onClick={() => void recoverAction()}
+                >
+                  Recover same operation
+                </button>
+              </div>
             </section>
           )}
           {savedAction?.action === 'sale.refund.authorize' &&
             savedAction.state === 'accepted' &&
             !preview?.existingAuthorization && (
-              <p role="status">
+              <p role="status" className="luna-refunds-note">
                 A prior authorization was accepted. Its server state is not yet resolved in this
                 preview, so a new authorization is blocked.
               </p>
             )}
-          {loading && <p role="status">Checking current sale and refund eligibility…</p>}
-          {preview && !loading && (
+          {loading && (
+            <p role="status" className="luna-fp-inline-status">
+              Checking current sale and refund eligibility…
+            </p>
+          )}
+          {preview && !loading && !preview.saleId && (
+            <section
+              className="owner-card luna-panel luna-fp-panel"
+              aria-label="Refund eligibility"
+            >
+              <div className="luna-ws-panel-head">
+                <h2>Sale not found in this shop</h2>
+                <RefundBadge state="UNAVAILABLE">Not found</RefundBadge>
+              </div>
+              <p>{denialMessage(preview.denialReasonCode)}</p>
+              <p className="luna-fp-definition">
+                Check the reference. Sales from another shop can’t be refunded here.
+              </p>
+            </section>
+          )}
+          {preview && !loading && preview.saleId && (
             <>
-              <section className="owner-refund-summary" aria-label="Refund eligibility">
-                <h2>
-                  {preview.saleReference
-                    ? `Sale ${preview.saleReference}`
-                    : 'Sale not found in this shop'}
-                </h2>
-                <dl>
-                  <dt>Sale revision</dt>
-                  <dd>{preview.revision}</dd>
-                  <dt>Current plan eligibility</dt>
-                  <dd>
+              <section
+                className="owner-card luna-panel luna-fp-panel"
+                aria-label="Refund eligibility"
+              >
+                <div className="luna-ws-panel-head">
+                  <h2>
+                    {preview.saleReference
+                      ? `Sale ${preview.saleReference}`
+                      : 'Sale not found in this shop'}
+                  </h2>
+                  {preview.eligible ? (
+                    <RefundBadge state="CONFIRMED">
+                      <Check aria-hidden="true" /> Available for refund
+                    </RefundBadge>
+                  ) : existing ? (
+                    <RefundBadge state="INCOMPLETE">Refund already in progress</RefundBadge>
+                  ) : (
+                    <RefundBadge state="UNAVAILABLE">Not eligible now</RefundBadge>
+                  )}
+                </div>
+                <dl className="luna-fp-list">
+                  <InfoRow label="Current plan eligibility">
                     {preview.eligible
                       ? 'Eligible for a new plan'
                       : denialMessage(preview.denialReasonCode)}
-                  </dd>
-                  <dt>Maximum permitted refund</dt>
-                  <dd>{formatCents(BigInt(preview.maximumRefundCents))}</dd>
-                  <dt>Potential after existing reservation is resolved</dt>
-                  <dd>{formatCents(BigInt(preview.potentialAfterReservationReleaseCents))}</dd>
-                  <dt>Original tender capacities</dt>
-                  <dd>
-                    Cash {formatCents(BigInt(preview.tenders.cashCents))} · Card{' '}
-                    {formatCents(BigInt(preview.tenders.cardCents))} · Credit{' '}
-                    {formatCents(BigInt(preview.tenders.creditCents))}
-                  </dd>
-                  <dt>Credit obligation</dt>
-                  <dd>
+                  </InfoRow>
+                  <InfoRow
+                    label="Maximum permitted refund"
+                    note="Calculated by the server from what remains refundable."
+                  >
+                    {money(preview.maximumRefundCents)}
+                  </InfoRow>
+                  <InfoRow label="Potential after existing reservation is resolved">
+                    {money(preview.potentialAfterReservationReleaseCents)}
+                  </InfoRow>
+                  <InfoRow
+                    label="Original tender capacities"
+                    note="How the customer originally paid. Refund payouts are till cash."
+                  >
+                    Cash {money(preview.tenders.cashCents)} · Card{' '}
+                    {money(preview.tenders.cardCents)} · Credit {money(preview.tenders.creditCents)}
+                  </InfoRow>
+                  <InfoRow label="Credit obligation">
                     {preview.creditConstraints.obligationExists
-                      ? `${formatCents(BigInt(preview.creditConstraints.remainingAfterRefundReservationsCents))} available after existing refund reservations`
+                      ? `${money(preview.creditConstraints.remainingAfterRefundReservationsCents)} available after existing refund reservations`
                       : 'No credit obligation is linked to this sale'}
-                  </dd>
-                  <dt>Card reimbursement capacity</dt>
-                  <dd>
-                    {formatCents(BigInt(preview.creditConstraints.cardReimbursementCapacityCents))}
-                  </dd>
+                  </InfoRow>
+                  <InfoRow label="Card reimbursement capacity">
+                    {money(preview.creditConstraints.cardReimbursementCapacityCents)}
+                  </InfoRow>
+                  <InfoRow label="Sale revision">{preview.revision}</InfoRow>
                 </dl>
+                <p className="luna-fp-definition">
+                  Checked {formatOwnerTime(preview.asOf)}.{' '}
+                  <Link to={`/owner/reports/sale/${preview.saleId}`}>
+                    Open original sale and completed refund history
+                  </Link>
+                </p>
               </section>
               {existing ? (
                 <section
-                  className="owner-refund-summary"
+                  className="owner-card luna-panel luna-fp-panel luna-refunds-authorization"
                   aria-label="Existing refund authorization"
                 >
-                  <h2>Existing authorization</h2>
-                  <p>
-                    Status: <strong>{existing.state}</strong> ·{' '}
-                    {formatCents(BigInt(existing.refundAmountCents))} authorized. This is not a
-                    completed payout.
+                  <div className="luna-ws-panel-head">
+                    <h2>Existing authorization</h2>
+                    <RefundBadge state={AUTHORIZATION_STATUS[existing.state].badge}>
+                      {AUTHORIZATION_STATUS[existing.state].text}
+                    </RefundBadge>
+                  </div>
+                  <p className="luna-refunds-lead">
+                    {money(existing.refundAmountCents)} authorized. This is not a completed payout.
                   </p>
-                  <p>
-                    Expires{' '}
-                    <time dateTime={existing.expiresAt}>
-                      {new Date(existing.expiresAt).toLocaleString()}
-                    </time>
-                    .
-                  </p>
-                  <h3>Reserved lines</h3>
-                  <ul>
-                    {existing.reservedLines.map((line) => (
-                      <li key={line.sourceLineId}>
-                        {line.sourceType} {line.sourceLineId} · {line.quantityThousandths}{' '}
-                        thousandths · {formatCents(BigInt(line.amountCents))}
-                      </li>
-                    ))}
-                  </ul>
-                  <h3>Refund legs and attempt outcomes</h3>
-                  <ul>
-                    {existing.legs.map((leg) => (
-                      <li key={leg.method}>
-                        {leg.method}: {formatCents(BigInt(leg.amountCents))} authorized
-                      </li>
-                    ))}
-                  </ul>
-                  {existing.attempts.length === 0 ? (
-                    <p>No physical attempt has started.</p>
-                  ) : (
-                    <ul>
-                      {existing.attempts.map((attempt) => (
-                        <li key={attempt.attemptId}>
-                          {attempt.method} attempt {attempt.attemptId}: {attempt.outcome}.
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  {existing.cancelPermitted ? (
-                    <div className="owner-refund-action">
-                      <label htmlFor="refund-cancel-reason">Cancellation reason code</label>
-                      <input
-                        id="refund-cancel-reason"
-                        value={cancelReasonCode}
-                        onChange={(event) => setCancelReasonCode(event.target.value)}
-                      />
+                  <StageTrack
+                    label="Progress of this refund"
+                    reached={reachedStage({
+                      state: existing.state,
+                      hasAttempt: existing.attempts.length > 0,
+                    })}
+                  />
+                  <dl className="luna-fp-list">
+                    <InfoRow label="Status">{sentence(existing.state)}</InfoRow>
+                    <InfoRow label="Authorization expiry">
+                      <span className="luna-refunds-inline">
+                        <time dateTime={existing.expiresAt}>
+                          {formatOwnerTime(existing.expiresAt)}
+                        </time>
+                        {existing.state === 'authorized' && isPastExpiry(existing.expiresAt) && (
+                          <RefundBadge state="UNAVAILABLE">Authorization expired</RefundBadge>
+                        )}
+                      </span>
+                    </InfoRow>
+                    <InfoRow label="Reverses original cash tender">
+                      {money(existing.cashAmountCents)}
+                    </InfoRow>
+                    {existing.cardAmountCents !== '0' && (
+                      <InfoRow label="Reverses original card tender">
+                        {money(existing.cardAmountCents)}
+                      </InfoRow>
+                    )}
+                    {existing.creditAmountCents !== '0' && (
+                      <InfoRow
+                        label="Reduces customer credit"
+                        note="Lowers what the customer owes. No cash moves for this part."
+                      >
+                        {money(existing.creditAmountCents)}
+                      </InfoRow>
+                    )}
+                  </dl>
+                  <div className="luna-refunds-two">
+                    <div>
+                      <h3>Reserved items</h3>
+                      {existing.reservedLines.length === 0 ? (
+                        <p className="luna-fp-muted">No item quantities are reserved.</p>
+                      ) : (
+                        <ul className="luna-refunds-lines">
+                          {existing.reservedLines.map((line) => (
+                            <li key={line.sourceLineId}>
+                              <span>
+                                {lineNames.get(line.sourceLineId) ??
+                                  (line.sourceType === 'replacement_line'
+                                    ? 'Replacement item'
+                                    : 'Sale item')}{' '}
+                                · {quantityText(line.quantityThousandths)} reserved
+                              </span>
+                              <span>{money(line.amountCents)}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                    <div>
+                      <h3>Refund legs and attempt outcomes</h3>
+                      <ul className="luna-refunds-lines">
+                        {existing.legs.map((leg) => (
+                          <li key={leg.method}>
+                            <span>
+                              {methodLabel(leg.method)}: {money(leg.amountCents)} authorized
+                            </span>
+                            {leg.reimbursementCents !== '0' && (
+                              <span className="luna-fp-muted">
+                                includes {money(leg.reimbursementCents)} reimbursing paid credit
+                              </span>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                      {existing.attempts.length === 0 ? (
+                        <p className="luna-fp-muted">No physical attempt has started.</p>
+                      ) : (
+                        <ul className="luna-refunds-lines" aria-label="Payout attempts">
+                          {existing.attempts.map((attempt) => (
+                            <li key={attempt.attemptId}>
+                              <span>
+                                {`${methodLabel(attempt.method)} attempt started ${formatOwnerTime(attempt.startedAt)}`}
+                              </span>
+                              <span className="luna-refunds-inline">
+                                <RefundBadge state={ATTEMPT_OUTCOME[attempt.outcome].badge}>
+                                  {ATTEMPT_OUTCOME[attempt.outcome].text}
+                                </RefundBadge>
+                                <span className="luna-fp-muted">
+                                  {session && attempt.executionSessionId === session.id
+                                    ? 'in the current trading session'
+                                    : 'in an earlier trading session'}
+                                </span>
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      <p className="luna-fp-definition">
+                        The reader doesn’t return report times or payout references.
+                      </p>
+                    </div>
+                  </div>
+                  <StageExplainer />
+                  <div className="luna-refunds-actions">
+                    {existing.cancelPermitted ? (
+                      <div className="luna-refunds-action-row">
+                        <label htmlFor="refund-cancel-reason">Cancellation reason code</label>
+                        <input
+                          id="refund-cancel-reason"
+                          value={cancelReasonCode}
+                          onChange={(event) => setCancelReasonCode(event.target.value)}
+                        />
+                        <button
+                          type="button"
+                          className="luna-ws-button"
+                          disabled={!sessionOnline || busy}
+                          onClick={() =>
+                            void runAction('sale.refund.cancel', existing.authorizationId, {
+                              authorizationId: existing.authorizationId,
+                              reasonCode: cancelReasonCode.trim(),
+                            })
+                          }
+                        >
+                          <Ban aria-hidden="true" />
+                          Cancel authorization
+                        </button>
+                      </div>
+                    ) : (
+                      <p role="status" className="luna-refunds-note">
+                        Cancellation is blocked because a payout attempt is unresolved or executed.
+                      </p>
+                    )}
+                    {existing.finalizePermitted && (
                       <button
                         type="button"
+                        className="luna-ws-button luna-ws-button-primary"
                         disabled={!sessionOnline || busy}
                         onClick={() =>
-                          void runAction('sale.refund.cancel', existing.authorizationId, {
+                          void runAction('sale.refund.finalize', existing.authorizationId, {
                             authorizationId: existing.authorizationId,
-                            reasonCode: cancelReasonCode.trim(),
                           })
                         }
                       >
-                        Cancel authorization
+                        <Check aria-hidden="true" />
+                        Finalize reported refund
                       </button>
-                    </div>
-                  ) : (
-                    <p role="status">
-                      Cancellation is blocked because a payout attempt is unresolved or executed.
-                    </p>
-                  )}
-                  {existing.finalizePermitted && (
-                    <button
-                      type="button"
-                      disabled={!sessionOnline || busy}
-                      onClick={() =>
-                        void runAction('sale.refund.finalize', existing.authorizationId, {
-                          authorizationId: existing.authorizationId,
-                        })
-                      }
-                    >
-                      Finalize reported refund
-                    </button>
-                  )}
-                  {!existing.finalizePermitted && existing.state === 'executed' && (
-                    <p role="status">
-                      Finalization is unavailable until each required leg has exactly one executed
-                      report and no unresolved attempt.
-                    </p>
-                  )}
+                    )}
+                    {!existing.finalizePermitted && existing.state === 'executed' && (
+                      <p role="status" className="luna-refunds-note">
+                        Finalization is unavailable until each required leg has exactly one executed
+                        report and no unresolved attempt.
+                      </p>
+                    )}
+                  </div>
                 </section>
               ) : (
-                <section className="owner-refund-plan" aria-label="Proposed refund plan">
-                  <h2>Refundable items</h2>
-                  <div className="owner-table-scroll">
-                    <table>
-                      <caption>Server-calculated refundable quantities and values</caption>
+                <section
+                  className="owner-card luna-panel luna-fp-panel luna-refunds-plan"
+                  aria-label="Proposed refund plan"
+                >
+                  <div className="luna-ws-panel-head">
+                    <h2>Refundable items</h2>
+                  </div>
+                  <p className="luna-fp-panel-description">
+                    Choose what to refund and how each returned item came back. The server
+                    recalculates every amount.
+                  </p>
+                  <div className="luna-fp-table-wrap">
+                    <table className="luna-fp-table luna-refunds-table">
+                      <caption className="sr-only">
+                        Server-calculated refundable quantities and values
+                      </caption>
                       <thead>
                         <tr>
                           <th scope="col">Product</th>
-                          <th scope="col">Remaining quantity</th>
-                          <th scope="col">Already refunded</th>
-                          <th scope="col">Reserved</th>
-                          <th scope="col">Maximum value</th>
-                          <th scope="col">Select quantity</th>
-                          <th scope="col">Return disposition</th>
+                          <th scope="col" className="luna-ws-num">
+                            Remaining
+                          </th>
+                          <th scope="col" className="luna-ws-num">
+                            Already refunded
+                          </th>
+                          <th scope="col" className="luna-ws-num">
+                            Reserved
+                          </th>
+                          <th scope="col" className="luna-ws-num">
+                            Maximum value
+                          </th>
+                          <th scope="col">Quantity to refund</th>
+                          <th scope="col">Return condition</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -648,15 +968,19 @@ export default function OwnerRefundPage() {
                             <th scope="row">
                               {line.productName} · {line.unitCode}
                             </th>
-                            <td>
-                              {(Number(line.remainingEligibleQuantityThousandths) / 1000).toFixed(
-                                3,
-                              )}
+                            <td data-label="Remaining" className="luna-ws-num">
+                              {quantityText(line.remainingEligibleQuantityThousandths)}
                             </td>
-                            <td>{(Number(line.refundedQuantityThousandths) / 1000).toFixed(3)}</td>
-                            <td>{(Number(line.reservedQuantityThousandths) / 1000).toFixed(3)}</td>
-                            <td>{formatCents(BigInt(line.maximumRefundCents))}</td>
-                            <td>
+                            <td data-label="Already refunded" className="luna-ws-num">
+                              {quantityText(line.refundedQuantityThousandths)}
+                            </td>
+                            <td data-label="Reserved" className="luna-ws-num">
+                              {quantityText(line.reservedQuantityThousandths)}
+                            </td>
+                            <td data-label="Maximum value" className="luna-ws-num">
+                              {money(line.maximumRefundCents)}
+                            </td>
+                            <td data-label="Quantity to refund">
                               <input
                                 aria-label={`Quantity to refund: ${line.productName}`}
                                 inputMode="decimal"
@@ -674,7 +998,7 @@ export default function OwnerRefundPage() {
                                 }}
                               />
                             </td>
-                            <td>
+                            <td data-label="Return condition">
                               <select
                                 aria-label={`Return disposition: ${line.productName}`}
                                 value={
@@ -691,7 +1015,7 @@ export default function OwnerRefundPage() {
                               >
                                 {line.returnDispositions.map((option) => (
                                   <option key={option} value={option}>
-                                    {option.replaceAll('_', ' ')}
+                                    {codeLabel(option, RETURN_CONDITION_LABELS)}
                                   </option>
                                 ))}
                               </select>
@@ -702,12 +1026,12 @@ export default function OwnerRefundPage() {
                     </table>
                   </div>
                   <h3>Original sale allocation and cash reimbursement</h3>
-                  <p>
+                  <p className="luna-fp-muted">
                     Original sale tender is accounting evidence. The customer payout is physical
                     till cash only. The server checks exact integer cents, original tender limits,
                     credit debt-first treatment and reimbursement capacity.
                   </p>
-                  <div className="owner-refund-money-grid">
+                  <div className="luna-refunds-field-grid">
                     <label>
                       Cash tender reversal (R)
                       <input
@@ -776,59 +1100,93 @@ export default function OwnerRefundPage() {
                       </select>
                     </label>
                   </div>
-                  <button
-                    type="button"
-                    disabled={loading || !sessionOnline || !currentPayload}
-                    onClick={() => void previewPlan()}
-                  >
-                    Preview exact refund plan
-                  </button>
+                  <p className="luna-fp-definition">
+                    Damaged, expired and not-returned items never go back into sellable stock. A
+                    sellable return is restored only through a stock count.
+                  </p>
+                  <div className="luna-refunds-actions">
+                    <button
+                      type="button"
+                      className="luna-ws-button"
+                      disabled={loading || !sessionOnline || !currentPayload}
+                      onClick={() => void previewPlan()}
+                    >
+                      Preview exact refund plan
+                    </button>
+                  </div>
                   {preview.planPreview && (
-                    <section aria-label="Refund plan preview">
+                    <section
+                      aria-label="Refund plan preview"
+                      className="luna-refunds-plan-preview"
+                      data-eligible={preview.planPreview.eligible ? 'true' : 'false'}
+                    >
                       <h3>Final plan preview</h3>
-                      <p>
-                        Calculated refund:{' '}
-                        {formatCents(BigInt(preview.planPreview.refundAmountCents))}
+                      <p className="luna-refunds-lead">
+                        Calculated refund: {money(preview.planPreview.refundAmountCents)}
                       </p>
                       <p>{denialMessage(preview.planPreview.denialReasonCode)}</p>
-                      <p>
+                      <p className="luna-fp-muted">
                         Authorization is a separate server operation. No payout is complete until
                         physical attempts are reported and the canonical refund is finalized.
                       </p>
                     </section>
                   )}
-                  <button
-                    type="button"
-                    disabled={
-                      !sessionOnline ||
-                      busy ||
-                      !candidate ||
-                      !planUnchanged ||
-                      !preview.planPreview?.eligible ||
-                      Boolean(
-                        savedAction?.action === 'sale.refund.authorize' &&
-                        ['submitted', 'uncertain', 'accepted'].includes(savedAction.state),
-                      )
-                    }
-                    onClick={() =>
-                      candidate &&
-                      void runAction('sale.refund.authorize', saleId, candidate.payload)
-                    }
-                  >
-                    Confirm refund authorization
-                  </button>
+                  <div className="luna-refunds-actions">
+                    <button
+                      type="button"
+                      className="luna-ws-button luna-ws-button-primary"
+                      disabled={
+                        !sessionOnline ||
+                        busy ||
+                        !candidate ||
+                        !planUnchanged ||
+                        !preview.planPreview?.eligible ||
+                        Boolean(
+                          savedAction?.action === 'sale.refund.authorize' &&
+                          ['submitted', 'uncertain', 'accepted'].includes(savedAction.state),
+                        )
+                      }
+                      onClick={() =>
+                        candidate &&
+                        void runAction('sale.refund.authorize', saleId, candidate.payload)
+                      }
+                    >
+                      Confirm refund authorization
+                    </button>
+                  </div>
                 </section>
               )}
-              {preview.saleId && (
-                <p>
-                  <Link to={`/owner/reports/sale/${preview.saleId}`}>
-                    Open original sale and completed refund history
-                  </Link>
+              <section
+                className="owner-card luna-panel luna-fp-panel"
+                aria-labelledby="refund-auth-history-heading"
+              >
+                <div className="luna-ws-panel-head">
+                  <h2 id="refund-auth-history-heading">Authorizations for this sale</h2>
+                </div>
+                <AuthorizationHistory
+                  history={preview.authorizationHistory}
+                  openAuthorizationId={existing?.authorizationId ?? null}
+                />
+              </section>
+              <section
+                className="owner-card luna-panel luna-fp-panel"
+                aria-labelledby="refund-settlement-heading"
+              >
+                <div className="luna-ws-panel-head">
+                  <h2 id="refund-settlement-heading">Completed refund settlement</h2>
+                </div>
+                <p className="luna-fp-panel-description">
+                  What completed refunds actually settled, from the sale’s refund records. Read
+                  separately from the eligibility check above.
                 </p>
-              )}
+                <SettlementDetail
+                  read={settlement}
+                  onRetry={() => preview.saleId && void loadSettlement(preview.saleId)}
+                />
+              </section>
             </>
           )}
-        </section>
+        </div>
       )}
     </div>
   );
@@ -879,9 +1237,9 @@ function refundRequestItems(request: RefundApprovalRequest): string[] {
   if (request.items?.length)
     return request.items.map((item) => {
       const quantity = /^\d+$/u.test(item.quantityThousandths)
-        ? (Number(item.quantityThousandths) / 1000).toFixed(3)
+        ? quantityText(item.quantityThousandths)
         : 'quantity unavailable';
-      return `${item.productName} · ${quantity} ${item.unitCode} · ${item.returnDisposition.replaceAll('_', ' ')}`;
+      return `${item.productName} · ${quantity} ${item.unitCode} · ${codeLabel(item.returnDisposition, RETURN_CONDITION_LABELS)}`;
     });
   const payload = request.payload;
   if (!Array.isArray(payload.lines)) return [];
@@ -890,11 +1248,11 @@ function refundRequestItems(request: RefundApprovalRequest): string[] {
     const quantity = line.reverseQuantityThousandths;
     const condition =
       typeof line.returnDisposition === 'string'
-        ? line.returnDisposition.replaceAll('_', ' ')
+        ? codeLabel(line.returnDisposition, RETURN_CONDITION_LABELS)
         : 'condition unavailable';
     const quantityLabel =
       typeof quantity === 'string' && /^\d+$/u.test(quantity)
-        ? (Number(quantity) / 1000).toFixed(3)
+        ? quantityText(quantity)
         : 'quantity unavailable';
     return `Item ${index + 1} · ${quantityLabel} units · ${condition}`;
   });
@@ -902,7 +1260,7 @@ function refundRequestItems(request: RefundApprovalRequest): string[] {
 function refundRequestTender(payload: Record<string, unknown>): string {
   const tender = recordValue(payload.tenderInstruction);
   const amount = (value: unknown) =>
-    typeof value === 'string' && /^\d+$/u.test(value) ? formatCents(BigInt(value)) : 'unknown';
+    typeof value === 'string' && /^\d+$/u.test(value) ? money(value) : 'unknown';
   return `Cash ${amount(tender.cashReversalCents)} · Card ${amount(tender.cardReversalCents)} · Customer credit ${amount(tender.creditReversalCents)}`;
 }
 
@@ -925,26 +1283,6 @@ function listValue(value: string): string[] {
         .filter(Boolean),
     ),
   ];
-}
-
-const refundReasonLabels: Record<string, string> = {
-  customer_return: 'Customer return',
-  faulty_product: 'Faulty or damaged item',
-  wrong_item: 'Wrong item supplied',
-  duplicate_payment: 'Duplicate payment',
-  service_not_provided: 'Service not provided',
-  consumer_rights: 'Possible consumer rights issue',
-  fraud: 'Suspected fraud',
-};
-const refundConditionLabels: Record<string, string> = {
-  returned_sellable: 'Returned and suitable to sell',
-  returned_damaged: 'Returned and damaged',
-  returned_expired: 'Returned and expired',
-  not_returned: 'Item not returned',
-  digital: 'Digital or service item',
-};
-function refundPolicyLabel(code: string, labels: Record<string, string>) {
-  return labels[code] ?? code.replaceAll('_', ' ');
 }
 
 function refundChangeKindLabel(kind: string | undefined): string {
@@ -997,13 +1335,17 @@ function refundChangeSummary(
   };
   const formatValue = (key: string, value: unknown) => {
     if (key.toLowerCase().includes('cents') && typeof value === 'string' && /^\d+$/u.test(value))
-      return formatCents(BigInt(value));
+      return money(value);
     if (Array.isArray(value))
       return (
-        value.map((entry) => refundPolicyLabel(String(entry), refundReasonLabels)).join(', ') ||
-        'none'
+        value
+          .map((entry) =>
+            codeLabel(String(entry), { ...REFUND_REASON_LABELS, ...RETURN_CONDITION_LABELS }),
+          )
+          .join(', ') || 'none'
       );
-    if (typeof value === 'boolean') return value ? 'yes' : 'no';
+    if (typeof value === 'boolean')
+      return key === 'enabled' ? (value ? 'active' : 'disabled') : value ? 'yes' : 'no';
     return String(value);
   };
   if (fields.length === 0) return 'No setting values were changed.';
@@ -1023,6 +1365,29 @@ function togglePolicyCode(value: string, code: string, checked: boolean) {
   return [...values].join(', ');
 }
 
+type ActivityFeed = Awaited<ReturnType<typeof ownerDashboardReads.activityFeedV2>>;
+type ActivityItem = ActivityFeed['items'][number];
+
+function Unavailable({ children = 'Unavailable' }: { children?: ReactNode }) {
+  return (
+    <span className="luna-fp-value" data-state="UNAVAILABLE">
+      {children}
+    </span>
+  );
+}
+
+function RetryButton({ onClick, label = 'Try again' }: { onClick: () => void; label?: string }) {
+  return (
+    <button type="button" className="luna-fp-button" onClick={onClick}>
+      <RefreshCw aria-hidden="true" /> {label}
+    </button>
+  );
+}
+
+function workerName(worker: { workerDisplayName?: string | undefined; workerUserId: string }) {
+  return worker.workerDisplayName ?? `Worker ${worker.workerUserId.slice(-4)}`;
+}
+
 function OwnerRefundControlPanel({ shopId, view }: { shopId: string; view: RefundSection }) {
   const [policy, setPolicy] = useState<RefundPolicyForm | null>(null);
   const [policyData, setPolicyData] = useState<OwnerRefundPolicyReader | null>(null);
@@ -1035,19 +1400,24 @@ function OwnerRefundControlPanel({ shopId, view }: { shopId: string; view: Refun
   const [policyError, setPolicyError] = useState<string | null>(null);
   const [queueError, setQueueError] = useState<string | null>(null);
   const [panelMessage, setPanelMessage] = useState<string | null>(null);
+  const [decisionError, setDecisionError] = useState<string | null>(null);
+  const [delegationError, setDelegationError] = useState<string | null>(null);
+  const [delegationMessage, setDelegationMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [cardRulesConfirmed, setCardRulesConfirmed] = useState(false);
   const [workerId, setWorkerId] = useState('');
   const [workerPerRefund, setWorkerPerRefund] = useState('0.00');
   const [workerDaily, setWorkerDaily] = useState('0.00');
-  const [activity, setActivity] = useState<Awaited<
-    ReturnType<typeof ownerDashboardReads.activityFeedV2>
-  > | null>(null);
+  const [confirmDisable, setConfirmDisable] = useState(false);
+  const [decisionNotes, setDecisionNotes] = useState<Record<string, string>>({});
+  const [activity, setActivity] = useState<ActivityFeed | null>(null);
   const [activityError, setActivityError] = useState<string | null>(null);
   const [activityLoading, setActivityLoading] = useState(true);
+  const [checkedAt, setCheckedAt] = useState<string | null>(null);
   const requestSequence = useRef(0);
+  const confirmHeading = useRef<HTMLHeadingElement>(null);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (): Promise<OwnerRefundPolicyReader | null> => {
     const requestId = ++requestSequence.current;
     const current = getSupabaseClient();
     if (current.kind !== 'ready') {
@@ -1057,11 +1427,17 @@ function OwnerRefundControlPanel({ shopId, view }: { shopId: string; view: Refun
       setQueueError(
         'Pending decisions need an internet connection. Retry when you are back online.',
       );
+      setTaskError(
+        'Authorized refunds need an internet connection. Retry when you are back online.',
+      );
+      setActivityError(
+        'Refund history needs an internet connection. Retry when you are back online.',
+      );
       setPolicyLoading(false);
       setQueueLoading(false);
       setTaskLoading(false);
       setActivityLoading(false);
-      return;
+      return null;
     }
     setPolicyLoading(true);
     setQueueLoading(true);
@@ -1094,7 +1470,7 @@ function OwnerRefundControlPanel({ shopId, view }: { shopId: string; view: Refun
         (error: unknown) => ({ value: null, error }),
       ),
     ]);
-    if (requestId !== requestSequence.current) return;
+    if (requestId !== requestSequence.current) return null;
     if (policyResult.error || !policyResult.value) {
       setPolicyError(refundReaderMessage(policyResult.error, 'policy'));
       setPolicyData(null);
@@ -1150,6 +1526,8 @@ function OwnerRefundControlPanel({ shopId, view }: { shopId: string; view: Refun
     setQueueLoading(false);
     setTaskLoading(false);
     setActivityLoading(false);
+    setCheckedAt(new Date().toISOString());
+    return policyResult.value ?? null;
   }, [shopId]);
   /* eslint-disable react-hooks/set-state-in-effect -- Clear prior-shop policy and queue data before loading the newly selected shop. */
   useEffect(() => {
@@ -1158,6 +1536,9 @@ function OwnerRefundControlPanel({ shopId, view }: { shopId: string; view: Refun
     setRequests([]);
     setTasks([]);
     setActivity(null);
+    setDecisionNotes({});
+    setWorkerId('');
+    setConfirmDisable(false);
     const timer = window.setTimeout(() => void refresh(), 0);
     return () => {
       requestSequence.current += 1;
@@ -1165,6 +1546,10 @@ function OwnerRefundControlPanel({ shopId, view }: { shopId: string; view: Refun
     };
   }, [refresh]);
   /* eslint-enable react-hooks/set-state-in-effect */
+
+  useEffect(() => {
+    if (confirmDisable) confirmHeading.current?.focus();
+  }, [confirmDisable]);
 
   async function savePolicy(event: React.FormEvent) {
     event.preventDefault();
@@ -1216,45 +1601,98 @@ function OwnerRefundControlPanel({ shopId, view }: { shopId: string; view: Refun
     }
   }
 
-  async function saveWorkerAuthority(event: React.FormEvent) {
-    event.preventDefault();
+  const workers = policyData?.available ? policyData.workers : [];
+  const selectedWorker = workers.find((worker) => worker.workerUserId === workerId) ?? null;
+
+  function chooseWorker(id: string) {
+    setWorkerId(id);
+    setConfirmDisable(false);
+    setDelegationError(null);
+    setDelegationMessage(null);
+    const worker = workers.find((candidate) => candidate.workerUserId === id);
+    setWorkerPerRefund(centsToInput(worker?.perRefundCents));
+    setWorkerDaily(centsToInput(worker?.dailyCents));
+  }
+
+  /**
+   * Save one Worker's delegated refund authority through the Owner-only writer. Disabling sends the
+   * Worker's saved limits unchanged, so only the authority switch changes. The confirmation shown
+   * afterwards comes from a fresh policy read, not from the request.
+   */
+  async function saveWorkerAuthority(enabled: boolean) {
+    const target = workerId.trim();
+    if (!target) {
+      setDelegationError('Choose a current Worker first.');
+      return;
+    }
     const current = getSupabaseClient();
     if (current.kind !== 'ready') {
-      setPolicyError('Connect to change Worker delegation.');
+      setDelegationError('Connect to change Worker delegation.');
+      return;
+    }
+    let perRefundCents: string;
+    let dailyCents: string;
+    try {
+      perRefundCents =
+        !enabled && selectedWorker ? selectedWorker.perRefundCents : centsInput(workerPerRefund);
+      dailyCents = !enabled && selectedWorker ? selectedWorker.dailyCents : centsInput(workerDaily);
+    } catch {
+      setDelegationError(authorityFailureMessage('invalid_authority_amount'));
       return;
     }
     setSaving(true);
-    setPolicyError(null);
-    setPanelMessage(null);
+    setDelegationError(null);
+    setDelegationMessage(null);
     try {
       const result = await current.client.rpc('owner_set_refund_worker_authority_v1', {
         p_shop_id: shopId,
-        p_worker_user_id: workerId.trim(),
-        p_per_refund_cents: centsInput(workerPerRefund),
-        p_daily_cents: centsInput(workerDaily),
-        p_enabled: true,
+        p_worker_user_id: target,
+        p_per_refund_cents: perRefundCents,
+        p_daily_cents: dailyCents,
+        p_enabled: enabled,
       });
-      if (result.error) throw result.error;
+      if (result.error) throw new Error('delegation_failed');
       const outcome = result.data as { ok?: boolean; code?: string };
-      if (!outcome.ok) throw new Error(outcome.code ?? 'delegation_rejected');
-      setPanelMessage('Worker delegation was updated.');
-      await refresh();
-    } catch {
-      setPolicyError(
-        'Worker authority was not changed. Check the active Worker reference and limits.',
+      if (!outcome.ok) {
+        setDelegationError(authorityFailureMessage(outcome.code));
+        return;
+      }
+      setConfirmDisable(false);
+      const latest = await refresh();
+      const saved = latest?.available
+        ? latest.workers.find((worker) => worker.workerUserId === target)
+        : undefined;
+      if (saved) {
+        setWorkerPerRefund(centsToInput(saved.perRefundCents));
+        setWorkerDaily(centsToInput(saved.dailyCents));
+      }
+      setDelegationMessage(
+        saved
+          ? saved.enabled
+            ? `${workerName(saved)} now has delegated refund authority: up to ${money(saved.perRefundCents)} per refund and ${money(saved.dailyCents)} per day.`
+            : `${workerName(saved)}’s delegated refund authority is disabled. Their refunds now need your approval. Refunds already authorized are not cancelled by this change.`
+          : 'The change was accepted, but the current status couldn’t be confirmed. Refresh to check.',
       );
+    } catch {
+      setDelegationError(authorityFailureMessage(undefined));
     } finally {
       setSaving(false);
     }
   }
 
   async function decide(requestId: string, decision: 'approved' | 'declined') {
+    if (saving) return;
     const current = getSupabaseClient();
     if (current.kind !== 'ready') {
-      setQueueError('Connect to review this exception.');
+      setDecisionError('Connect to review this exception.');
       return;
     }
-    setQueueError(null);
+    const note = (decisionNotes[requestId] ?? '').trim();
+    if (note.length > DECISION_NOTE_MAX) {
+      setDecisionError(decisionFailureMessage('invalid_decision'));
+      return;
+    }
+    setDecisionError(null);
     setPanelMessage(null);
     setSaving(true);
     try {
@@ -1262,11 +1700,21 @@ function OwnerRefundControlPanel({ shopId, view }: { shopId: string; view: Refun
         p_shop_id: shopId,
         p_request_id: requestId,
         p_decision: decision,
-        p_note: '',
+        p_note: note,
       });
-      if (result.error) throw result.error;
+      if (result.error) throw new Error('decision_failed');
       const outcome = result.data as { ok?: boolean; code?: string };
-      if (!outcome.ok) throw new Error(outcome.code ?? 'decision_rejected');
+      if (!outcome.ok) {
+        // Show the request's current server state, then say why this decision wasn't saved.
+        await refresh();
+        setDecisionError(decisionFailureMessage(outcome.code));
+        return;
+      }
+      setDecisionNotes((notes) => {
+        const next = { ...notes };
+        delete next[requestId];
+        return next;
+      });
       setPanelMessage(
         decision === 'approved'
           ? 'Exception approved for Worker resubmission. No payout is authorized until the Worker submits the same request and the server revalidates it.'
@@ -1274,698 +1722,11 @@ function OwnerRefundControlPanel({ shopId, view }: { shopId: string; view: Refun
       );
       await refresh();
     } catch {
-      setQueueError(
-        'The exception decision failed. Refresh and confirm its current state before retrying.',
-      );
+      setDecisionError(decisionFailureMessage(undefined));
     } finally {
       setSaving(false);
     }
   }
-
-  return (
-    <section className="owner-refund-control" aria-label="Refund management">
-      {view === 'overview' && (
-        <>
-          <div className="owner-refund-panel-heading">
-            <div>
-              <p className="owner-refund-eyebrow">SHOP REFUND STATUS</p>
-              <h2>What needs attention?</h2>
-            </div>
-            <button
-              type="button"
-              className="owner-refund-secondary-button"
-              onClick={() => void refresh()}
-            >
-              Refresh
-            </button>
-          </div>
-          <div className="owner-refund-metric-grid">
-            <article>
-              <span>Owner decisions</span>
-              <strong>
-                {queueLoading
-                  ? '…'
-                  : queueError
-                    ? 'Unavailable'
-                    : requests.filter((item) => item.state === 'pending').length}
-              </strong>
-            </article>
-            <article>
-              <span>Unfinished cash refunds</span>
-              <strong>{taskLoading ? '…' : taskError ? 'Unavailable' : tasks.length}</strong>
-            </article>
-            <article>
-              <span>Current policy</span>
-              <strong>
-                {policyLoading
-                  ? '…'
-                  : policyError
-                    ? 'Unavailable'
-                    : policyData?.available
-                      ? `Version ${policyData.version}`
-                      : 'Not set'}
-              </strong>
-            </article>
-            <article>
-              <span>Recent completed refunds</span>
-              <strong>
-                {activityLoading
-                  ? '…'
-                  : activityError
-                    ? 'Unavailable'
-                    : (activity?.items.filter(
-                        (item) =>
-                          isRefundActivity(item) && item.eventType === 'sale.refund.completed',
-                      ).length ?? 0)}
-              </strong>
-            </article>
-          </div>
-          {(queueError || taskError || policyError || activityError) && (
-            <p role="alert" className="owner-refund-note">
-              Some refund information could not be confirmed. The unavailable numbers above are not
-              zero.
-              <button
-                type="button"
-                className="owner-refund-inline-button"
-                onClick={() => void refresh()}
-              >
-                Retry reads
-              </button>
-            </p>
-          )}
-          <div className="owner-refund-overview-grid">
-            <section>
-              <h3>Needs a decision</h3>
-              {queueLoading ? (
-                <p role="status">Checking pending requests…</p>
-              ) : queueError ? (
-                <p role="alert">{queueError}</p>
-              ) : requests.filter((item) => item.state === 'pending').length ? (
-                <ul className="owner-refund-compact-list">
-                  {requests
-                    .filter((item) => item.state === 'pending')
-                    .slice(0, 3)
-                    .map((item) => (
-                      <li key={item.requestId}>
-                        <Link to={`/owner/refunds?view=exceptions&saleId=${item.saleId}`}>
-                          Sale ending {item.saleId.slice(-6)} ·{' '}
-                          {formatCents(BigInt(item.cashAmountCents))}
-                        </Link>
-                        <span>{item.escalationCode.replaceAll('_', ' ')}</span>
-                      </li>
-                    ))}
-                </ul>
-              ) : (
-                <p role="status">No requests are waiting for a decision.</p>
-              )}
-              <Link className="owner-refund-text-link" to="/owner/refunds?view=exceptions">
-                Review exceptions
-              </Link>
-            </section>
-            <section>
-              <h3>Recent refunds</h3>
-              {activityLoading ? (
-                <p role="status">Loading recent refund activity…</p>
-              ) : activityError ? (
-                <p role="alert">{activityError}</p>
-              ) : activity?.items.some(isRefundActivity) ? (
-                <ul className="owner-refund-compact-list">
-                  {activity.items
-                    .filter(isRefundActivity)
-                    .slice(0, 4)
-                    .map((item) => (
-                      <li key={item.eventId}>
-                        <span>{refundActivityLabel(item.eventType, item.summaryCode)}</span>
-                        <time dateTime={item.serverTime}>
-                          {new Date(item.serverTime).toLocaleString()}
-                        </time>
-                      </li>
-                    ))}
-                </ul>
-              ) : (
-                <p role="status">No refund activity has been recorded for this shop.</p>
-              )}
-              <Link className="owner-refund-text-link" to="/owner/refunds?view=activity">
-                View refund activity
-              </Link>
-            </section>
-          </div>
-          {policyLoading ? (
-            <p role="status">Checking the current refund policy…</p>
-          ) : policyError ? (
-            <p role="alert">
-              {policyError}
-              <button
-                type="button"
-                className="owner-refund-inline-button"
-                onClick={() => void refresh()}
-              >
-                Retry
-              </button>
-            </p>
-          ) : policyData?.available ? (
-            <p className="owner-refund-policy-summary">
-              Workers may refund up to {formatCents(BigInt(policyData.workerPerRefundCents))} per
-              transaction, within the shop’s daily authority of{' '}
-              {formatCents(BigInt(policyData.shopDailyCents))}. Policy changes affect new requests
-              only. <Link to="/owner/refunds?view=policy">Manage policy</Link>
-            </p>
-          ) : (
-            <p role="status" className="owner-refund-policy-summary">
-              No refund policy is active. Workers cannot process refunds until an Owner sets one.{' '}
-              <Link to="/owner/refunds?view=policy">Set up policy</Link>
-            </p>
-          )}
-        </>
-      )}
-      {view === 'policy' && (
-        <>
-          <h2>Shop refund policy</h2>
-          {policyLoading ? (
-            <p role="status">Loading refund policy…</p>
-          ) : policyError ? (
-            <p role="alert">{policyError}</p>
-          ) : (
-            policy && (
-              <>
-                <p>
-                  {policy.version === null
-                    ? 'No refund policy is configured. Save conservative limits before delegating refunds.'
-                    : `Version ${policy.version} effective now. Changes apply prospectively to new requests.`}
-                </p>
-                <form
-                  onSubmit={(event) => void savePolicy(event)}
-                  className="owner-refund-policy-form"
-                >
-                  <label>
-                    Voluntary return review window (days)
-                    <input
-                      type="number"
-                      min="0"
-                      max="3650"
-                      value={policy.returnWindowDays}
-                      onChange={(event) =>
-                        setPolicy({ ...policy, returnWindowDays: event.target.value })
-                      }
-                    />
-                  </label>
-                  <label>
-                    Maximum Worker refund per transaction (R)
-                    <input
-                      inputMode="decimal"
-                      value={policy.workerPerRefund}
-                      onChange={(event) =>
-                        setPolicy({ ...policy, workerPerRefund: event.target.value })
-                      }
-                    />
-                  </label>
-                  <label>
-                    Worker refunds per business day (R)
-                    <input
-                      inputMode="decimal"
-                      value={policy.workerDaily}
-                      onChange={(event) =>
-                        setPolicy({ ...policy, workerDaily: event.target.value })
-                      }
-                    />
-                  </label>
-                  <label>
-                    Shop refund authority per business day (R)
-                    <input
-                      inputMode="decimal"
-                      value={policy.shopDaily}
-                      onChange={(event) => setPolicy({ ...policy, shopDaily: event.target.value })}
-                    />
-                  </label>
-                  <fieldset className="owner-refund-policy-checks">
-                    <legend>Reasons Workers may handle without Owner review</legend>
-                    <span className="owner-refund-policy-options">
-                      {[
-                        ...new Set([
-                          ...Object.keys(refundReasonLabels),
-                          ...listValue(policy.allowedReasons),
-                        ]),
-                      ].map((code) => (
-                        <label key={`allowed-${code}`}>
-                          <input
-                            type="checkbox"
-                            checked={listValue(policy.allowedReasons).includes(code)}
-                            onChange={(event) =>
-                              setPolicy({
-                                ...policy,
-                                allowedReasons: togglePolicyCode(
-                                  policy.allowedReasons,
-                                  code,
-                                  event.target.checked,
-                                ),
-                              })
-                            }
-                          />
-                          {refundPolicyLabel(code, refundReasonLabels)}
-                        </label>
-                      ))}
-                    </span>
-                  </fieldset>
-                  <fieldset className="owner-refund-policy-checks">
-                    <legend>Returned item conditions Workers can record</legend>
-                    <span className="owner-refund-policy-options">
-                      {[
-                        ...new Set([
-                          ...Object.keys(refundConditionLabels),
-                          ...listValue(policy.allowedConditions),
-                        ]),
-                      ].map((code) => (
-                        <label key={`condition-${code}`}>
-                          <input
-                            type="checkbox"
-                            checked={listValue(policy.allowedConditions).includes(code)}
-                            onChange={(event) =>
-                              setPolicy({
-                                ...policy,
-                                allowedConditions: togglePolicyCode(
-                                  policy.allowedConditions,
-                                  code,
-                                  event.target.checked,
-                                ),
-                              })
-                            }
-                          />
-                          {refundPolicyLabel(code, refundConditionLabels)}
-                        </label>
-                      ))}
-                    </span>
-                  </fieldset>
-                  <fieldset className="owner-refund-policy-checks">
-                    <legend>Reasons that should go to you for review</legend>
-                    <span className="owner-refund-policy-options">
-                      {[
-                        ...new Set([
-                          ...Object.keys(refundReasonLabels),
-                          ...listValue(policy.ownerApprovalReasons),
-                        ]),
-                      ].map((code) => (
-                        <label key={`review-${code}`}>
-                          <input
-                            type="checkbox"
-                            checked={listValue(policy.ownerApprovalReasons).includes(code)}
-                            onChange={(event) =>
-                              setPolicy({
-                                ...policy,
-                                ownerApprovalReasons: togglePolicyCode(
-                                  policy.ownerApprovalReasons,
-                                  code,
-                                  event.target.checked,
-                                ),
-                              })
-                            }
-                          />
-                          {refundPolicyLabel(code, refundReasonLabels)}
-                        </label>
-                      ))}
-                    </span>
-                  </fieldset>
-                  <fieldset className="owner-refund-policy-checks">
-                    <legend>Reasons that must be declined</legend>
-                    <span className="owner-refund-policy-options">
-                      {[
-                        ...new Set([
-                          ...Object.keys(refundReasonLabels),
-                          ...listValue(policy.blockedReasons),
-                        ]),
-                      ].map((code) => (
-                        <label key={`blocked-${code}`}>
-                          <input
-                            type="checkbox"
-                            checked={listValue(policy.blockedReasons).includes(code)}
-                            onChange={(event) =>
-                              setPolicy({
-                                ...policy,
-                                blockedReasons: togglePolicyCode(
-                                  policy.blockedReasons,
-                                  code,
-                                  event.target.checked,
-                                ),
-                              })
-                            }
-                          />
-                          {refundPolicyLabel(code, refundReasonLabels)}
-                        </label>
-                      ))}
-                    </span>
-                  </fieldset>
-                  <label>
-                    Repeat-refund review threshold
-                    <input
-                      type="number"
-                      min="1"
-                      max="20"
-                      value={policy.repeatRefundThreshold}
-                      onChange={(event) =>
-                        setPolicy({ ...policy, repeatRefundThreshold: event.target.value })
-                      }
-                    />
-                  </label>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={policy.requireReturn}
-                      onChange={(event) =>
-                        setPolicy({ ...policy, requireReturn: event.target.checked })
-                      }
-                    />{' '}
-                    Require a returned item for physical product refunds
-                  </label>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={policy.allowCardFundedCash}
-                      onChange={(event) =>
-                        setPolicy({ ...policy, allowCardFundedCash: event.target.checked })
-                      }
-                    />{' '}
-                    Permit cash reimbursement for card-funded sales when external rules allow
-                  </label>
-                  {policy.allowCardFundedCash && (
-                    <label>
-                      <input
-                        type="checkbox"
-                        checked={cardRulesConfirmed}
-                        onChange={(event) => setCardRulesConfirmed(event.target.checked)}
-                      />{' '}
-                      I have checked the applicable consumer and card-acquirer rules and confirm
-                      this cash reimbursement is permitted for this shop
-                    </label>
-                  )}
-                  <button type="submit" disabled={saving}>
-                    {policy.version === null ? 'Save shop policy' : 'Save new policy version'}
-                  </button>
-                </form>
-                <p>
-                  Legal consumer remedies are assessed separately. A voluntary return window does
-                  not determine statutory entitlement. Card-rule confirmation is recorded by the
-                  server and cannot be supplied by a Worker.
-                </p>
-                {policy.history.length > 0 && (
-                  <details>
-                    <summary>Policy change history</summary>
-                    <ol>
-                      {policy.history.map((item, index) => {
-                        const row = item as {
-                          version?: number;
-                          kind?: string;
-                          subjectUserId?: string | null;
-                          recordedAt?: string;
-                          snapshot?: Record<string, unknown>;
-                        };
-                        const before = policy.history
-                          .slice(index + 1)
-                          .map((candidate) => candidate as typeof row)
-                          .find(
-                            (candidate) =>
-                              candidate.kind === row.kind &&
-                              candidate.subjectUserId === row.subjectUserId,
-                          );
-                        const worker =
-                          row.subjectUserId && policyData?.available
-                            ? policyData.workers.find(
-                                (candidate) => candidate.workerUserId === row.subjectUserId,
-                              )
-                            : undefined;
-                        return (
-                          <li key={`${row.version ?? 'change'}-${row.recordedAt ?? index}`}>
-                            <strong>{refundChangeKindLabel(row.kind)}</strong> ·{' '}
-                            {row.subjectUserId
-                              ? (worker?.workerDisplayName ?? 'Worker on prior account')
-                              : 'Shop policy'}
-                            {' · changed by an authorized Owner · '}
-                            {row.recordedAt
-                              ? new Date(row.recordedAt).toLocaleString()
-                              : 'time unavailable'}
-                            <p>{refundChangeSummary(row.snapshot ?? {}, before?.snapshot)}</p>
-                          </li>
-                        );
-                      })}
-                    </ol>
-                  </details>
-                )}
-                <form
-                  onSubmit={(event) => void saveWorkerAuthority(event)}
-                  className="owner-refund-delegation-form"
-                >
-                  <h3>Worker delegation</h3>
-                  <label>
-                    Choose a Worker
-                    <select
-                      value={workerId}
-                      onChange={(event) => setWorkerId(event.target.value)}
-                      required
-                    >
-                      <option value="">Select a current Worker</option>
-                      {(policyData?.available ? policyData.workers : []).map((worker) => (
-                        <option key={worker.workerUserId} value={worker.workerUserId}>
-                          {worker.workerDisplayName ?? `Worker ${worker.workerUserId.slice(-4)}`}
-                          {worker.enabled ? ' · authority active' : ''}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    Per-refund limit (R)
-                    <input
-                      inputMode="decimal"
-                      value={workerPerRefund}
-                      onChange={(event) => setWorkerPerRefund(event.target.value)}
-                    />
-                  </label>
-                  <label>
-                    Daily limit (R)
-                    <input
-                      inputMode="decimal"
-                      value={workerDaily}
-                      onChange={(event) => setWorkerDaily(event.target.value)}
-                    />
-                  </label>
-                  <button type="submit" disabled={saving}>
-                    Save Worker authority
-                  </button>
-                </form>
-                {policyData?.available && policyData.workers.length > 0 && (
-                  <div className="owner-table-scroll">
-                    <table>
-                      <caption>Current Worker refund authority</caption>
-                      <thead>
-                        <tr>
-                          <th scope="col">Worker</th>
-                          <th scope="col">Per refund</th>
-                          <th scope="col">Per day</th>
-                          <th scope="col">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {policyData.workers.map((worker) => (
-                          <tr key={worker.workerUserId}>
-                            <th scope="row">
-                              {worker.workerDisplayName ??
-                                `Worker ${worker.workerUserId.slice(-4)}`}
-                            </th>
-                            <td>{formatCents(BigInt(worker.perRefundCents))}</td>
-                            <td>{formatCents(BigInt(worker.dailyCents))}</td>
-                            <td>{worker.enabled ? 'Active' : 'Not delegated'}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </>
-            )
-          )}
-          {panelMessage && <p role="status">{panelMessage}</p>}
-        </>
-      )}
-      {view === 'exceptions' && (
-        <>
-          <h2>Owner exception review</h2>
-          {queueLoading ? (
-            <p role="status">Loading refund exceptions…</p>
-          ) : queueError ? (
-            <p role="alert">
-              {queueError}
-              <button type="button" onClick={() => void refresh()}>
-                Retry
-              </button>
-            </p>
-          ) : requests.length === 0 ? (
-            <p role="status">No refund exceptions to review.</p>
-          ) : (
-            <ul className="owner-refund-approval-list">
-              {requests.map((request) => (
-                <li key={request.requestId}>
-                  <h3>
-                    {request.state === 'approved'
-                      ? 'Approved — awaiting Worker resubmission'
-                      : request.state === 'expired'
-                        ? 'Approval expired'
-                        : request.state === 'declined'
-                          ? 'Request declined'
-                          : request.state === 'used'
-                            ? 'Request completed through authorization'
-                            : 'Owner review needed'}
-                  </h3>
-                  <dl>
-                    <dt>Original sale</dt>
-                    <dd>
-                      <Link to={`/owner/reports/sale/${request.saleId}`}>{request.saleId}</Link>
-                    </dd>
-                    <dt>Worker account reference</dt>
-                    <dd>
-                      {request.workerDisplayName ?? `Worker ${request.workerUserId.slice(-4)}`}
-                    </dd>
-                    <dt>Requested cash</dt>
-                    <dd>{formatCents(BigInt(request.cashAmountCents))}</dd>
-                    <dt>Policy version and date</dt>
-                    <dd>
-                      {request.policyVersion} · {request.businessDate}
-                    </dd>
-                    <dt>Approval deadline</dt>
-                    <dd>
-                      <time dateTime={request.expiresAt}>
-                        {new Date(request.expiresAt).toLocaleString()}
-                      </time>
-                    </dd>
-                    <dt>Why Owner review is required</dt>
-                    <dd>{request.escalationCode.replaceAll('_', ' ')}</dd>
-                    <dt>Requested items and quantities</dt>
-                    <dd>
-                      {refundRequestItems(request).length ? (
-                        <ul>
-                          {refundRequestItems(request).map((item, index) => (
-                            <li key={`${request.requestId}:${index}`}>{item}</li>
-                          ))}
-                        </ul>
-                      ) : (
-                        'See the original sale details.'
-                      )}
-                    </dd>
-                    <dt>Reason</dt>
-                    <dd>
-                      {typeof request.payload.reasonCode === 'string'
-                        ? request.payload.reasonCode.replaceAll('_', ' ')
-                        : 'Not provided'}
-                    </dd>
-                    <dt>Original sale tender being reversed</dt>
-                    <dd>{refundRequestTender(request.payload)}</dd>
-                    <dt>Return condition and item names</dt>
-                    <dd>
-                      Check the linked original sale and requested item details before deciding.
-                      This review does not confirm cash handover.
-                    </dd>
-                  </dl>
-                  {request.state === 'pending' && (
-                    <div>
-                      <button
-                        type="button"
-                        disabled={saving}
-                        onClick={() => void decide(request.requestId, 'approved')}
-                      >
-                        Approve eligible exception
-                      </button>{' '}
-                      <button
-                        type="button"
-                        disabled={saving}
-                        onClick={() => void decide(request.requestId, 'declined')}
-                      >
-                        Decline request
-                      </button>
-                    </div>
-                  )}
-                  {request.state === 'approved' && (
-                    <p role="status">
-                      Approval does not create a refund authorization or prove cash payout. The
-                      Worker must submit the same request again for canonical revalidation.
-                    </p>
-                  )}
-                  {request.state === 'expired' && (
-                    <p role="status">
-                      This request expired before it became a refund authorization. Its reserved
-                      Worker and till cash allowance has been released. A new request is required.
-                    </p>
-                  )}
-                  {request.state === 'declined' && request.decisionNote && (
-                    <p>Owner’s note: {request.decisionNote}</p>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-          <h2>Authorized refunds awaiting payout or resolution</h2>
-          {taskLoading ? (
-            <p role="status">Checking authorized refund steps…</p>
-          ) : taskError ? (
-            <p role="alert">
-              {taskError}
-              <button type="button" onClick={() => void refresh()}>
-                Retry
-              </button>
-            </p>
-          ) : tasks.length === 0 ? (
-            <p role="status">No authorized refund payout steps are awaiting resolution.</p>
-          ) : (
-            <ul className="owner-refund-approval-list">
-              {tasks.map((task) => (
-                <li key={`${task.authorizationId}:${task.method}`}>
-                  <h3>
-                    {task.method === 'cash'
-                      ? 'Shop-cash refund'
-                      : 'Legacy card refund needs Owner review'}
-                  </h3>
-                  <p>
-                    {task.state === 'authorized'
-                      ? 'Authorized; no payout has been reported'
-                      : task.attemptOutcome === 'unresolved'
-                        ? 'Outcome uncertain or unresolved'
-                        : 'Attempt reported not executed'}
-                  </p>
-                  <p>
-                    Sale {task.saleId} · {formatCents(BigInt(task.amountToExecuteCents))} ·
-                    initiated by {task.authorizedRole === 'worker' ? 'Worker' : 'Owner'}
-                  </p>
-                  {task.method === 'cash' ? (
-                    <p>
-                      Cash must be physically handed over by an authorized Worker. The system
-                      records the Worker’s reported result; it does not independently verify
-                      handover.
-                    </p>
-                  ) : (
-                    <p role="alert">
-                      New refunds are cash-only. Do not initiate a card or digital payout for this
-                      older authorization; resolve it with the Owner using the original
-                      authorization history.
-                    </p>
-                  )}
-                  <Link to={`/owner/refunds?saleId=${task.saleId}`}>
-                    Review this sale and refund
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
-      )}
-      {view === 'activity' && (
-        <RefundActivityView
-          activity={activity}
-          loading={activityLoading}
-          error={activityError}
-          onRetry={() => void refresh()}
-          onLoadOlder={() => void loadOlderActivity()}
-          requests={requests}
-          requestsLoading={queueLoading}
-          requestsError={queueError}
-        />
-      )}
-    </section>
-  );
 
   async function loadOlderActivity() {
     if (!activity?.nextCursor) return;
@@ -1989,7 +1750,7 @@ function OwnerRefundControlPanel({ shopId, view }: { shopId: string; view: Refun
       );
       if (requestId !== requestSequence.current) return;
       setActivity((previous) =>
-        previous ? { ...older, items: [...previous.items, ...older.items] } : older,
+        previous ? { ...older, items: mergeActivityItems(previous.items, older.items) } : older,
       );
     } catch (error) {
       if (requestId === requestSequence.current)
@@ -1998,9 +1759,1093 @@ function OwnerRefundControlPanel({ shopId, view }: { shopId: string; view: Refun
       if (requestId === requestSequence.current) setActivityLoading(false);
     }
   }
+
+  const pending = requests.filter((item) => item.state === 'pending');
+  const refundEvents = activity?.items.filter(isRefundActivity) ?? [];
+  const completedInLoaded = refundEvents.filter(
+    (item) => item.eventType === 'sale.refund.completed',
+  ).length;
+  const anyFailure = queueError || taskError || policyError || activityError;
+
+  const refreshButton = (
+    <button
+      type="button"
+      className="luna-fp-link-button luna-refunds-refresh"
+      onClick={() => void refresh()}
+    >
+      <RefreshCw aria-hidden="true" /> Refresh
+    </button>
+  );
+
+  return (
+    <section className="luna-refunds-section" aria-label="Refund management">
+      {view === 'overview' && (
+        <>
+          <div className="luna-refunds-toolbar">
+            <h2 className="luna-refunds-toolbar-title">What needs attention?</h2>
+            <span className="luna-fp-muted luna-refunds-checked" role="status">
+              {checkedAt ? `Checked ${formatOwnerTime(checkedAt)}` : 'Checking…'}
+            </span>
+            {refreshButton}
+          </div>
+          <div className="luna-fp-metrics luna-refunds-metrics">
+            <MetricCard
+              id="refund-metric-decisions"
+              label="Owner decisions"
+              value={
+                queueLoading ? (
+                  <Unavailable>…</Unavailable>
+                ) : queueError ? (
+                  <Unavailable />
+                ) : (
+                  pending.length
+                )
+              }
+              definition="Worker refund requests waiting for you to approve or decline."
+            />
+            <MetricCard
+              id="refund-metric-unfinished"
+              label="Unfinished cash refunds"
+              value={
+                taskLoading ? (
+                  <Unavailable>…</Unavailable>
+                ) : taskError ? (
+                  <Unavailable />
+                ) : (
+                  tasks.length
+                )
+              }
+              definition="Authorized refund payouts not yet completed."
+            />
+            <MetricCard
+              id="refund-metric-policy"
+              label="Current policy"
+              value={
+                policyLoading ? (
+                  <Unavailable>…</Unavailable>
+                ) : policyError ? (
+                  <Unavailable />
+                ) : policyData?.available ? (
+                  `Version ${policyData.version}`
+                ) : (
+                  'Not set'
+                )
+              }
+              definition={
+                policyData?.available
+                  ? `Effective since ${formatOwnerTime(policyData.effectiveAt)}.`
+                  : policyLoading || policyError
+                    ? 'The shop’s refund rules for Workers.'
+                    : 'Workers can’t process refunds until you set one.'
+              }
+            />
+            <MetricCard
+              id="refund-metric-completed"
+              label="Completed in recent activity"
+              value={
+                activityLoading && !activity ? (
+                  <Unavailable>…</Unavailable>
+                ) : activityError && !activity ? (
+                  <Unavailable />
+                ) : (
+                  completedInLoaded
+                )
+              }
+              definition={
+                activity
+                  ? `Found in the ${activity.items.length} most recent shop events loaded. Not a lifetime or period total.`
+                  : 'Counted from recent shop activity only. Not a total.'
+              }
+            />
+          </div>
+          {anyFailure && (
+            <div
+              className="owner-card luna-panel luna-fp-banner"
+              data-status="NEEDS_ATTENTION"
+              role="alert"
+            >
+              <p className="luna-fp-banner-title">Some refund information couldn’t be confirmed</p>
+              <p className="luna-fp-muted">
+                Some refund information could not be confirmed. The unavailable numbers above are
+                not zero.
+              </p>
+              <div className="luna-fp-actions">
+                <RetryButton onClick={() => void refresh()} label="Retry reads" />
+              </div>
+            </div>
+          )}
+          <div className="luna-ws-pair luna-refunds-pair">
+            <WorkspacePanel
+              id="refund-overview-decisions"
+              title="Needs a decision"
+              description="Worker requests outside your policy."
+            >
+              {queueLoading ? (
+                <p role="status" className="luna-fp-inline-status">
+                  Checking pending requests…
+                </p>
+              ) : queueError ? (
+                <p role="alert" className="luna-refunds-inline-alert">
+                  {queueError}
+                </p>
+              ) : pending.length ? (
+                <ul className="luna-refunds-list">
+                  {pending.slice(0, 3).map((item) => (
+                    <li key={item.requestId} className="luna-refunds-row">
+                      <div className="luna-refunds-row-head">
+                        <Link to={`/owner/refunds?view=exceptions&saleId=${item.saleId}`}>
+                          Sale ending {item.saleId.slice(-6)} · {money(item.cashAmountCents)}
+                        </Link>
+                        <RefundBadge state="INCOMPLETE">Waiting</RefundBadge>
+                      </div>
+                      <span className="luna-fp-muted">{escalationLabel(item.escalationCode)}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p role="status" className="luna-refunds-empty">
+                  No requests are waiting for a decision.
+                </p>
+              )}
+              <div className="luna-fp-actions">
+                <Link className="luna-ws-button" to="/owner/refunds?view=exceptions">
+                  Review exceptions
+                </Link>
+              </div>
+            </WorkspacePanel>
+            <WorkspacePanel
+              id="refund-overview-recent"
+              title="Recent refunds"
+              description="Refund events from the latest shop activity."
+            >
+              {activityLoading && !activity ? (
+                <p role="status" className="luna-fp-inline-status">
+                  Loading recent refund activity…
+                </p>
+              ) : activityError && !activity ? (
+                <p role="alert" className="luna-refunds-inline-alert">
+                  {activityError}
+                </p>
+              ) : refundEvents.length ? (
+                <ul className="luna-refunds-list">
+                  {refundEvents.slice(0, 4).map((item) => (
+                    <li key={item.eventId} className="luna-refunds-row luna-refunds-row-inline">
+                      <span>{refundActivityLabel(item.eventType, item.summaryCode)}</span>
+                      <time className="luna-fp-muted" dateTime={item.serverTime}>
+                        {formatOwnerTime(item.serverTime)}
+                      </time>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p role="status" className="luna-refunds-empty">
+                  No refund activity has been recorded for this shop.
+                </p>
+              )}
+              <div className="luna-fp-actions">
+                <Link className="luna-ws-button" to="/owner/refunds?view=activity">
+                  View refund activity
+                </Link>
+              </div>
+            </WorkspacePanel>
+          </div>
+          <WorkspacePanel id="refund-overview-policy" title="Refund policy">
+            {policyLoading ? (
+              <p role="status" className="luna-fp-inline-status">
+                Checking the current refund policy…
+              </p>
+            ) : policyError ? (
+              <div role="alert" className="luna-refunds-inline-alert">
+                <p>{policyError}</p>
+                <RetryButton onClick={() => void refresh()} label="Retry" />
+              </div>
+            ) : policyData?.available ? (
+              <>
+                <dl className="luna-fp-list">
+                  <InfoRow label="Worker limit per refund">
+                    {money(policyData.workerPerRefundCents)}
+                  </InfoRow>
+                  <InfoRow label="Shop refund authority per day">
+                    {money(policyData.shopDailyCents)}
+                  </InfoRow>
+                  <InfoRow label="Workers with delegated authority">
+                    {policyData.workers.filter((worker) => worker.enabled).length} of{' '}
+                    {policyData.workers.length}
+                  </InfoRow>
+                </dl>
+                <p className="luna-fp-definition">
+                  Workers may refund up to {money(policyData.workerPerRefundCents)} per transaction,
+                  within the shop’s daily authority of {money(policyData.shopDailyCents)}. Policy
+                  changes affect new requests only.
+                </p>
+                <div className="luna-fp-actions">
+                  <Link className="luna-ws-button" to="/owner/refunds?view=policy">
+                    Manage policy
+                  </Link>
+                </div>
+              </>
+            ) : (
+              <>
+                <p role="status">
+                  No refund policy is active. Workers cannot process refunds until an Owner sets
+                  one.
+                </p>
+                <div className="luna-fp-actions">
+                  <Link className="luna-ws-button" to="/owner/refunds?view=policy">
+                    Set up policy
+                  </Link>
+                </div>
+              </>
+            )}
+          </WorkspacePanel>
+          <p className="luna-fp-definition">
+            Each figure comes from its own reader and may reflect a slightly different moment.
+          </p>
+        </>
+      )}
+      {view === 'policy' && (
+        <>
+          {policyLoading && !policy ? (
+            <p role="status" className="luna-fp-inline-status">
+              Loading refund policy…
+            </p>
+          ) : policyError && !policy ? (
+            <StatePanel
+              kind="failure"
+              title="Refund policy couldn’t be loaded"
+              action={<RetryButton onClick={() => void refresh()} />}
+            >
+              <p>{policyError}</p>
+            </StatePanel>
+          ) : (
+            policy && (
+              <>
+                <div
+                  className="owner-card luna-panel luna-fp-banner"
+                  data-status={policy.version === null ? 'INCOMPLETE' : 'OK'}
+                  role="status"
+                >
+                  <p className="luna-fp-banner-title">
+                    {policy.version === null
+                      ? 'No refund policy is set'
+                      : `Policy version ${policy.version} is active`}
+                  </p>
+                  <p className="luna-fp-muted">
+                    {policy.version === null
+                      ? 'No refund policy is configured. Save conservative limits before delegating refunds.'
+                      : `Version ${policy.version} effective now. Changes apply prospectively to new requests.`}
+                  </p>
+                </div>
+                <form onSubmit={(event) => void savePolicy(event)} className="luna-refunds-policy">
+                  <h2 className="sr-only">Shop refund policy</h2>
+                  <fieldset className="owner-card luna-panel luna-fp-panel luna-refunds-group">
+                    <legend>General refund limits</legend>
+                    <p className="luna-fp-panel-description">
+                      How long customers have for a voluntary return and how much Workers can refund
+                      without you.
+                    </p>
+                    <div className="luna-refunds-field-grid">
+                      <label>
+                        Voluntary return review window (days)
+                        <input
+                          type="number"
+                          min="0"
+                          max="3650"
+                          value={policy.returnWindowDays}
+                          onChange={(event) =>
+                            setPolicy({ ...policy, returnWindowDays: event.target.value })
+                          }
+                        />
+                      </label>
+                      <label>
+                        Maximum Worker refund per transaction (R)
+                        <input
+                          inputMode="decimal"
+                          value={policy.workerPerRefund}
+                          onChange={(event) =>
+                            setPolicy({ ...policy, workerPerRefund: event.target.value })
+                          }
+                        />
+                      </label>
+                      <label>
+                        Worker refunds per business day (R)
+                        <input
+                          inputMode="decimal"
+                          value={policy.workerDaily}
+                          onChange={(event) =>
+                            setPolicy({ ...policy, workerDaily: event.target.value })
+                          }
+                        />
+                      </label>
+                      <label>
+                        Shop refund authority per business day (R)
+                        <input
+                          inputMode="decimal"
+                          value={policy.shopDaily}
+                          onChange={(event) =>
+                            setPolicy({ ...policy, shopDaily: event.target.value })
+                          }
+                        />
+                      </label>
+                    </div>
+                  </fieldset>
+                  <fieldset className="owner-card luna-panel luna-fp-panel luna-refunds-group">
+                    <legend>Refund reasons</legend>
+                    <p className="luna-fp-panel-description">
+                      Which reasons Workers can handle, which come to you, and which are always
+                      declined.
+                    </p>
+                    <div className="luna-refunds-check-grid">
+                      <PolicyCheckGroup
+                        legend="Reasons Workers may handle without Owner review"
+                        idPrefix="allowed"
+                        labels={REFUND_REASON_LABELS}
+                        value={policy.allowedReasons}
+                        onChange={(next) => setPolicy({ ...policy, allowedReasons: next })}
+                      />
+                      <PolicyCheckGroup
+                        legend="Reasons that should go to you for review"
+                        idPrefix="review"
+                        labels={REFUND_REASON_LABELS}
+                        value={policy.ownerApprovalReasons}
+                        onChange={(next) => setPolicy({ ...policy, ownerApprovalReasons: next })}
+                      />
+                      <PolicyCheckGroup
+                        legend="Reasons that must be declined"
+                        idPrefix="blocked"
+                        labels={REFUND_REASON_LABELS}
+                        value={policy.blockedReasons}
+                        onChange={(next) => setPolicy({ ...policy, blockedReasons: next })}
+                      />
+                    </div>
+                  </fieldset>
+                  <fieldset className="owner-card luna-panel luna-fp-panel luna-refunds-group">
+                    <legend>Returned-item conditions</legend>
+                    <p className="luna-fp-panel-description">
+                      The conditions a Worker can record for a returned item. Damaged and expired
+                      items never go back into sellable stock.
+                    </p>
+                    <PolicyCheckGroup
+                      legend="Returned item conditions Workers can record"
+                      idPrefix="condition"
+                      labels={RETURN_CONDITION_LABELS}
+                      value={policy.allowedConditions}
+                      onChange={(next) => setPolicy({ ...policy, allowedConditions: next })}
+                      wide
+                    />
+                  </fieldset>
+                  <fieldset className="owner-card luna-panel luna-fp-panel luna-refunds-group">
+                    <legend>Additional controls</legend>
+                    <div className="luna-refunds-field-grid luna-refunds-field-single">
+                      <label>
+                        Repeat-refund review threshold
+                        <input
+                          type="number"
+                          min="1"
+                          max="20"
+                          value={policy.repeatRefundThreshold}
+                          aria-describedby="refund-repeat-hint"
+                          onChange={(event) =>
+                            setPolicy({ ...policy, repeatRefundThreshold: event.target.value })
+                          }
+                        />
+                      </label>
+                    </div>
+                    <p id="refund-repeat-hint" className="luna-fp-definition">
+                      How many refunds on the same sale before further refunds come to you.
+                    </p>
+                    <div className="luna-refunds-checks">
+                      <label className="luna-refunds-check">
+                        <input
+                          type="checkbox"
+                          checked={policy.requireReturn}
+                          onChange={(event) =>
+                            setPolicy({ ...policy, requireReturn: event.target.checked })
+                          }
+                        />
+                        <span>Require a returned item for physical product refunds</span>
+                      </label>
+                      <label className="luna-refunds-check">
+                        <input
+                          type="checkbox"
+                          checked={policy.allowCardFundedCash}
+                          onChange={(event) =>
+                            setPolicy({ ...policy, allowCardFundedCash: event.target.checked })
+                          }
+                        />
+                        <span>
+                          Permit cash reimbursement for card-funded sales when external rules allow
+                        </span>
+                      </label>
+                      {policy.allowCardFundedCash && (
+                        <label className="luna-refunds-check luna-refunds-check-confirm">
+                          <input
+                            type="checkbox"
+                            checked={cardRulesConfirmed}
+                            onChange={(event) => setCardRulesConfirmed(event.target.checked)}
+                          />
+                          <span>
+                            I have checked the applicable consumer and card-acquirer rules and
+                            confirm this cash reimbursement is permitted for this shop
+                          </span>
+                        </label>
+                      )}
+                    </div>
+                  </fieldset>
+                  <div className="owner-card luna-panel luna-fp-panel luna-refunds-save">
+                    <p className="luna-fp-muted">
+                      Legal consumer remedies are assessed separately. A voluntary return window
+                      does not determine statutory entitlement. Card-rule confirmation is recorded
+                      by the server and cannot be supplied by a Worker.
+                    </p>
+                    {policyError && (
+                      <p role="alert" className="luna-refunds-inline-alert">
+                        {policyError}
+                      </p>
+                    )}
+                    {panelMessage && (
+                      <p role="status" className="luna-refunds-message">
+                        {panelMessage}
+                      </p>
+                    )}
+                    <div className="luna-fp-actions">
+                      <button
+                        type="submit"
+                        className="luna-ws-button luna-ws-button-primary"
+                        disabled={saving}
+                      >
+                        {policy.version === null ? 'Save shop policy' : 'Save new policy version'}
+                      </button>
+                    </div>
+                  </div>
+                </form>
+                <section
+                  className="owner-card luna-panel luna-fp-panel luna-refunds-delegation"
+                  aria-labelledby="refund-delegation-heading"
+                >
+                  <div className="luna-ws-panel-head">
+                    <h2 id="refund-delegation-heading">Worker delegation</h2>
+                  </div>
+                  <p className="luna-fp-panel-description">
+                    Give a Worker their own refund limits, or turn their delegated authority off.
+                    This changes refund authority only — not their access to the shop.
+                  </p>
+                  {workers.length > 0 ? (
+                    <ul
+                      className="luna-refunds-workers"
+                      aria-label="Current Worker refund authority"
+                    >
+                      {workers.map((worker) => (
+                        <li key={worker.workerUserId} className="luna-refunds-row">
+                          <div className="luna-refunds-row-head">
+                            <strong>{workerName(worker)}</strong>
+                            <RefundBadge state={worker.enabled ? 'CONFIRMED' : 'NEUTRAL'}>
+                              {worker.enabled ? 'Delegated' : 'Not delegated'}
+                            </RefundBadge>
+                          </div>
+                          <span className="luna-fp-muted">
+                            {money(worker.perRefundCents)} per refund · {money(worker.dailyCents)}{' '}
+                            per day
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="luna-fp-muted" role="status">
+                      {policy.version === null
+                        ? 'Save a shop policy before delegating refunds.'
+                        : 'No current Workers are listed for this shop.'}
+                    </p>
+                  )}
+                  <form
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      void saveWorkerAuthority(true);
+                    }}
+                    className="luna-refunds-delegation-form"
+                  >
+                    <div className="luna-refunds-field-grid">
+                      <label>
+                        Choose a Worker
+                        <select
+                          value={workerId}
+                          onChange={(event) => chooseWorker(event.target.value)}
+                          required
+                        >
+                          <option value="">Select a current Worker</option>
+                          {workers.map((worker) => (
+                            <option key={worker.workerUserId} value={worker.workerUserId}>
+                              {workerName(worker)}
+                              {worker.enabled ? ' · authority active' : ''}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        Per-refund limit (R)
+                        <input
+                          inputMode="decimal"
+                          value={workerPerRefund}
+                          onChange={(event) => setWorkerPerRefund(event.target.value)}
+                        />
+                      </label>
+                      <label>
+                        Daily limit (R)
+                        <input
+                          inputMode="decimal"
+                          value={workerDaily}
+                          onChange={(event) => setWorkerDaily(event.target.value)}
+                        />
+                      </label>
+                    </div>
+                    {selectedWorker && (
+                      <p className="luna-refunds-inline" role="status">
+                        <span>Current status:</span>
+                        <RefundBadge state={selectedWorker.enabled ? 'CONFIRMED' : 'NEUTRAL'}>
+                          {selectedWorker.enabled
+                            ? 'Delegated refund authority active'
+                            : 'No delegated refund authority'}
+                        </RefundBadge>
+                      </p>
+                    )}
+                    {delegationError && (
+                      <p role="alert" className="luna-refunds-inline-alert">
+                        {delegationError}
+                      </p>
+                    )}
+                    {delegationMessage && (
+                      <p role="status" className="luna-refunds-message">
+                        {delegationMessage}
+                      </p>
+                    )}
+                    {confirmDisable && selectedWorker ? (
+                      <div
+                        className="luna-refunds-confirm"
+                        role="group"
+                        aria-labelledby="refund-disable-title"
+                      >
+                        <h3 id="refund-disable-title" tabIndex={-1} ref={confirmHeading}>
+                          Disable this Worker’s delegated refund authority?
+                        </h3>
+                        <p>
+                          {workerName(selectedWorker)} will no longer be able to authorize refunds
+                          on their own; their refund requests will need your approval. Refunds
+                          already authorized are not cancelled by this change, and their access to
+                          the shop is not affected.
+                        </p>
+                        <div className="luna-fp-actions">
+                          <button
+                            type="button"
+                            className="luna-ws-button luna-ws-button-danger"
+                            disabled={saving}
+                            onClick={() => void saveWorkerAuthority(false)}
+                          >
+                            Disable delegation
+                          </button>
+                          <button
+                            type="button"
+                            className="luna-ws-button"
+                            disabled={saving}
+                            onClick={() => setConfirmDisable(false)}
+                          >
+                            Keep delegation
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="luna-fp-actions">
+                        <button
+                          type="submit"
+                          className="luna-ws-button luna-ws-button-primary"
+                          disabled={saving || policy.version === null}
+                        >
+                          <UserCheck aria-hidden="true" />
+                          Save Worker authority
+                        </button>
+                        {selectedWorker?.enabled && (
+                          <button
+                            type="button"
+                            className="luna-ws-button"
+                            disabled={saving}
+                            onClick={() => {
+                              setDelegationMessage(null);
+                              setDelegationError(null);
+                              setConfirmDisable(true);
+                            }}
+                          >
+                            Disable delegated authority…
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </form>
+                </section>
+                <section
+                  className="owner-card luna-panel luna-fp-panel"
+                  aria-labelledby="refund-policy-history-heading"
+                >
+                  <div className="luna-ws-panel-head">
+                    <h2 id="refund-policy-history-heading">Policy history</h2>
+                  </div>
+                  {policy.history.length === 0 ? (
+                    <p className="luna-fp-muted">No policy changes have been recorded yet.</p>
+                  ) : (
+                    <details className="luna-refunds-disclosure">
+                      <summary>
+                        Policy change history{' '}
+                        <span className="luna-fp-muted">({policy.history.length} changes)</span>
+                      </summary>
+                      <ol className="luna-refunds-history">
+                        {policy.history.map((item, index) => {
+                          const row = item as {
+                            version?: number;
+                            kind?: string;
+                            subjectUserId?: string | null;
+                            recordedAt?: string;
+                            snapshot?: Record<string, unknown>;
+                          };
+                          const before = policy.history
+                            .slice(index + 1)
+                            .map((candidate) => candidate as typeof row)
+                            .find(
+                              (candidate) =>
+                                candidate.kind === row.kind &&
+                                candidate.subjectUserId === row.subjectUserId,
+                            );
+                          const worker =
+                            row.subjectUserId && policyData?.available
+                              ? policyData.workers.find(
+                                  (candidate) => candidate.workerUserId === row.subjectUserId,
+                                )
+                              : undefined;
+                          return (
+                            <li
+                              key={`${row.version ?? 'change'}-${row.recordedAt ?? index}`}
+                              className="luna-refunds-row"
+                            >
+                              <div className="luna-refunds-row-head">
+                                <strong>{refundChangeKindLabel(row.kind)}</strong>
+                                <span className="luna-fp-muted">
+                                  {row.subjectUserId
+                                    ? (worker?.workerDisplayName ?? 'Worker on prior account')
+                                    : 'Shop policy'}
+                                  {row.version ? ` · version ${row.version}` : ''}
+                                </span>
+                              </div>
+                              <span className="luna-fp-muted">
+                                Changed by an authorized Owner ·{' '}
+                                {row.recordedAt
+                                  ? formatOwnerTime(row.recordedAt)
+                                  : 'time unavailable'}
+                              </span>
+                              <p>{refundChangeSummary(row.snapshot ?? {}, before?.snapshot)}</p>
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    </details>
+                  )}
+                </section>
+              </>
+            )
+          )}
+        </>
+      )}
+      {view === 'exceptions' && (
+        <>
+          <div className="luna-refunds-toolbar">
+            <h2 className="luna-refunds-toolbar-title">Exceptions and unfinished refunds</h2>
+            {refreshButton}
+          </div>
+          {panelMessage && (
+            <p role="status" className="luna-refunds-message">
+              {panelMessage}
+            </p>
+          )}
+          {decisionError && (
+            <p role="alert" className="luna-refunds-inline-alert">
+              {decisionError}
+            </p>
+          )}
+          <WorkspacePanel
+            id="refund-requests"
+            title="Owner exception review"
+            description="Worker refund requests outside your policy, and the decisions on them."
+          >
+            {queueLoading && requests.length === 0 ? (
+              <p role="status" className="luna-fp-inline-status">
+                Loading refund exceptions…
+              </p>
+            ) : queueError && requests.length === 0 ? (
+              <div role="alert" className="luna-refunds-inline-alert">
+                <p>{queueError}</p>
+                <RetryButton onClick={() => void refresh()} label="Retry" />
+              </div>
+            ) : requests.length === 0 ? (
+              <p role="status" className="luna-refunds-empty">
+                No refund exceptions to review.
+              </p>
+            ) : (
+              <>
+                {queueError && (
+                  <p role="alert" className="luna-refunds-inline-alert">
+                    {queueError}
+                  </p>
+                )}
+                <ul className="luna-refunds-cards">
+                  {orderedRequests(requests).map((request) => (
+                    <ApprovalRequestCard
+                      key={request.requestId}
+                      request={request}
+                      note={decisionNotes[request.requestId] ?? ''}
+                      onNote={(value) =>
+                        setDecisionNotes((notes) => ({ ...notes, [request.requestId]: value }))
+                      }
+                      saving={saving}
+                      onDecide={(decision) => void decide(request.requestId, decision)}
+                      policyVersion={policyData?.available ? policyData.version : null}
+                    />
+                  ))}
+                </ul>
+              </>
+            )}
+          </WorkspacePanel>
+          <WorkspacePanel
+            id="refund-tasks"
+            title="Authorized refunds awaiting payout or resolution"
+            description="Refunds that are authorized but not yet completed. Authorization alone does not pay the customer."
+          >
+            {taskLoading && tasks.length === 0 ? (
+              <p role="status" className="luna-fp-inline-status">
+                Checking authorized refund steps…
+              </p>
+            ) : taskError ? (
+              <div role="alert" className="luna-refunds-inline-alert">
+                <p>{taskError}</p>
+                <RetryButton onClick={() => void refresh()} label="Retry" />
+              </div>
+            ) : tasks.length === 0 ? (
+              <p role="status" className="luna-refunds-empty">
+                No authorized refund payout steps are awaiting resolution.
+              </p>
+            ) : (
+              <ul className="luna-refunds-cards">
+                {tasks.map((task) => (
+                  <RefundTaskCard key={`${task.authorizationId}:${task.method}`} task={task} />
+                ))}
+              </ul>
+            )}
+            <StageExplainer />
+          </WorkspacePanel>
+        </>
+      )}
+      {view === 'activity' && (
+        <RefundActivityView
+          activity={activity}
+          loading={activityLoading}
+          error={activityError}
+          onRetry={() => void refresh()}
+          onLoadOlder={() => void loadOlderActivity()}
+          requests={requests}
+          requestsLoading={queueLoading}
+          requestsError={queueError}
+        />
+      )}
+    </section>
+  );
+}
+
+/** Requests waiting for a decision first, then the rest newest first. Presentation order only. */
+function orderedRequests(requests: readonly OwnerRefundApprovalRequest[]) {
+  return [...requests].sort(
+    (a, b) =>
+      Number(b.state === 'pending') - Number(a.state === 'pending') ||
+      Date.parse(b.createdAt) - Date.parse(a.createdAt),
+  );
+}
+
+function PolicyCheckGroup({
+  legend,
+  idPrefix,
+  labels,
+  value,
+  onChange,
+  wide = false,
+}: {
+  legend: string;
+  idPrefix: string;
+  labels: Record<string, string>;
+  value: string;
+  onChange: (next: string) => void;
+  wide?: boolean;
+}) {
+  const selected = listValue(value);
+  return (
+    <fieldset className={`luna-refunds-checkgroup${wide ? ' luna-refunds-checkgroup-wide' : ''}`}>
+      <legend>{legend}</legend>
+      <div className="luna-refunds-checks">
+        {[...new Set([...Object.keys(labels), ...selected])].map((code) => (
+          <label key={`${idPrefix}-${code}`} className="luna-refunds-check">
+            <input
+              type="checkbox"
+              checked={selected.includes(code)}
+              onChange={(event) => onChange(togglePolicyCode(value, code, event.target.checked))}
+            />
+            <span>{codeLabel(code, labels)}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+function ApprovalRequestCard({
+  request,
+  note,
+  onNote,
+  saving,
+  onDecide,
+  policyVersion,
+}: {
+  request: OwnerRefundApprovalRequest;
+  note: string;
+  onNote: (value: string) => void;
+  saving: boolean;
+  onDecide: (decision: 'approved' | 'declined') => void;
+  policyVersion: number | null;
+}) {
+  const status = APPROVAL_STATUS[request.state];
+  const items = refundRequestItems(request);
+  const noteId = `refund-note-${request.requestId}`;
+  const reason =
+    typeof request.payload.reasonCode === 'string'
+      ? codeLabel(request.payload.reasonCode, REFUND_REASON_LABELS)
+      : 'Not provided';
+  const pending = request.state === 'pending';
+  const details = (
+    <>
+      <InfoRow label="Requested cash">{money(request.cashAmountCents)}</InfoRow>
+      <InfoRow label="Reason">{reason}</InfoRow>
+      <InfoRow label="Why Owner review is required">
+        {escalationLabel(request.escalationCode)}
+      </InfoRow>
+      <InfoRow label="Requested">{formatOwnerTime(request.createdAt)}</InfoRow>
+      <InfoRow label={request.state === 'expired' ? 'Expired' : 'Approval deadline'}>
+        <time dateTime={request.expiresAt}>{formatOwnerTime(request.expiresAt)}</time>
+      </InfoRow>
+      <InfoRow
+        label="Policy version and date"
+        note={
+          policyVersion !== null && policyVersion !== request.policyVersion
+            ? `Your policy is now version ${policyVersion}. The request was checked against version ${request.policyVersion}.`
+            : undefined
+        }
+      >
+        {request.policyVersion} · {request.businessDate}
+      </InfoRow>
+    </>
+  );
+  return (
+    <li className="luna-refunds-card" data-state={request.state}>
+      <div className="luna-refunds-card-head">
+        <h3>{APPROVAL_HEADING[request.state]}</h3>
+        <RefundBadge state={status.badge}>{status.text}</RefundBadge>
+      </div>
+      <p className="luna-refunds-lead">
+        {money(request.cashAmountCents)} requested in cash ·{' '}
+        {escalationLabel(request.escalationCode)}
+      </p>
+      <dl className="luna-fp-list luna-refunds-compact-rows">
+        <InfoRow label="Original sale">
+          <Link to={`/owner/reports/sale/${request.saleId}`}>{request.saleId}</Link>
+        </InfoRow>
+        <InfoRow label="Worker account reference">
+          {request.workerDisplayName ?? `Worker ${request.workerUserId.slice(-4)}`}
+        </InfoRow>
+        {pending ? (
+          details
+        ) : (
+          <InfoRow label="Decided">
+            {request.decidedAt ? formatOwnerTime(request.decidedAt) : 'Not recorded'}
+          </InfoRow>
+        )}
+      </dl>
+      <details className="luna-refunds-disclosure">
+        <summary>{pending ? 'Requested items and tender' : 'Request details'}</summary>
+        {!pending && <dl className="luna-fp-list luna-refunds-compact-rows">{details}</dl>}
+        {items.length ? (
+          <ul className="luna-refunds-lines">
+            {items.map((item, index) => (
+              <li key={`${request.requestId}:${index}`}>{item}</li>
+            ))}
+          </ul>
+        ) : (
+          <p className="luna-fp-muted">See the original sale details.</p>
+        )}
+        <p className="luna-fp-muted">
+          Original sale tender being reversed: {refundRequestTender(request.payload)}
+        </p>
+        <p className="luna-fp-definition">
+          Check the linked original sale and requested item details before deciding. This review
+          does not confirm cash handover.
+        </p>
+      </details>
+      {request.decisionNote && (
+        <p className="luna-refunds-decision-note">Owner’s note: {request.decisionNote}</p>
+      )}
+      {request.state === 'pending' && (
+        <div className="luna-refunds-decision">
+          <label htmlFor={noteId}>Decision note</label>
+          <p id={`${noteId}-hint`} className="luna-fp-definition">
+            Record why you approved or declined this request. Optional · saved with your decision in
+            the approval history.
+          </p>
+          <textarea
+            id={noteId}
+            rows={2}
+            maxLength={DECISION_NOTE_MAX}
+            value={note}
+            aria-describedby={`${noteId}-hint ${noteId}-count`}
+            onChange={(event) => onNote(event.target.value)}
+          />
+          <span id={`${noteId}-count`} className="luna-fp-definition luna-refunds-count">
+            {note.length}/{DECISION_NOTE_MAX} characters
+          </span>
+          <div className="luna-fp-actions">
+            <button
+              type="button"
+              className="luna-ws-button luna-ws-button-primary"
+              disabled={saving}
+              onClick={() => onDecide('approved')}
+            >
+              <Check aria-hidden="true" />
+              Approve eligible exception
+            </button>
+            <button
+              type="button"
+              className="luna-ws-button"
+              disabled={saving}
+              onClick={() => onDecide('declined')}
+            >
+              <Ban aria-hidden="true" />
+              Decline request
+            </button>
+          </div>
+        </div>
+      )}
+      {request.state === 'approved' && (
+        <p role="status" className="luna-refunds-note">
+          Approval does not create a refund authorization or prove cash payout. The Worker must
+          submit the same request again for canonical revalidation.
+        </p>
+      )}
+      {request.state === 'expired' && (
+        <p role="status" className="luna-refunds-note">
+          This request expired before it became a refund authorization. Its reserved Worker and till
+          cash allowance has been released. A new request is required.
+        </p>
+      )}
+    </li>
+  );
+}
+
+function RefundTaskCard({ task }: { task: RefundExecutionTask }) {
+  const stage = refundTaskStage(task);
+  const copy = TASK_STAGE_COPY[stage];
+  const expired = stage === 'START' && isPastExpiry(task.expiresAt);
+  return (
+    <li className="luna-refunds-card" data-method={task.method}>
+      <div className="luna-refunds-card-head">
+        <h3>
+          {task.method === 'cash' ? (
+            <>
+              <HandCoins aria-hidden="true" className="luna-fp-heading-icon" />
+              Shop-cash refund
+            </>
+          ) : (
+            'Legacy card refund needs Owner review'
+          )}
+        </h3>
+        <RefundBadge state={copy.badge}>{copy.status}</RefundBadge>
+        {expired && <RefundBadge state="UNAVAILABLE">Authorization expiry passed</RefundBadge>}
+      </div>
+      <StageTrack
+        label="Progress of this refund"
+        reached={
+          stage === 'FINALIZE' || stage === 'NOT_EXECUTED'
+            ? 'reported'
+            : stage === 'UNCERTAIN'
+              ? 'started'
+              : 'authorized'
+        }
+      />
+      <p className="luna-refunds-lead">{copy.next}</p>
+      <dl className="luna-fp-list luna-refunds-compact-rows">
+        <InfoRow label="Original sale">
+          <Link to={`/owner/refunds?saleId=${task.saleId}`}>
+            Sale ending {task.saleId.slice(-6)}
+          </Link>
+        </InfoRow>
+        <InfoRow label="Refund authorized">{money(task.amountCents)}</InfoRow>
+        <InfoRow label="Next payout amount">
+          {task.action === 'finalize' ? 'No additional payout' : money(task.amountToExecuteCents)}
+        </InfoRow>
+        <InfoRow label="Authorized">
+          {formatOwnerTime(task.authorizedAt)} · by{' '}
+          {task.authorizedRole === 'worker' ? 'a Worker' : 'the Owner'}
+        </InfoRow>
+        <InfoRow label="Authorization expiry">{formatOwnerTime(task.expiresAt)}</InfoRow>
+        <InfoRow label="Attempt status">
+          {task.attemptOutcome === 'unresolved'
+            ? ATTEMPT_OUTCOME.unresolved.text
+            : task.attemptOutcome === 'not_executed'
+              ? ATTEMPT_OUTCOME.not_executed.text
+              : task.action === 'finalize'
+                ? 'Reported paid out'
+                : 'No attempt started'}
+        </InfoRow>
+      </dl>
+      {task.method === 'cash' ? (
+        <p className="luna-fp-definition">
+          Cash must be physically handed over by an authorized Worker. The system records the
+          Worker’s reported result; it does not independently verify handover.
+        </p>
+      ) : (
+        <p role="alert" className="luna-refunds-inline-alert">
+          New refunds are cash-only. Do not initiate a card or digital payout for this older
+          authorization; resolve it with the Owner using the original authorization history.
+        </p>
+      )}
+      <details className="luna-refunds-disclosure">
+        <summary>References</summary>
+        <dl className="luna-fp-list luna-refunds-compact-rows">
+          <InfoRow label="Authorization">{shortRef(task.authorizationId)}</InfoRow>
+          {task.attemptId && <InfoRow label="Payout attempt">{shortRef(task.attemptId)}</InfoRow>}
+          {task.executionSessionId && (
+            <InfoRow label="Attempt’s trading session">{shortRef(task.executionSessionId)}</InfoRow>
+          )}
+        </dl>
+        <p className="luna-fp-definition">
+          This reader doesn’t return attempt start or report times. Open the sale for the attempt
+          detail it holds.
+        </p>
+      </details>
+      <div className="luna-fp-actions">
+        <Link className="luna-ws-button" to={`/owner/refunds?saleId=${task.saleId}`}>
+          Review this sale and refund
+        </Link>
+      </div>
+    </li>
+  );
 }
 
 function refundActivityLabel(eventType: string, summaryCode: string): string {
+  const bySummary: Record<string, string> = {
+    refund_attempt_executed: 'Cash payout reported as handed over',
+    refund_attempt_not_executed: 'Cash payout reported as not handed over',
+    refund_attempt_uncertain: 'Cash payout outcome reported uncertain',
+  };
+  if (bySummary[summaryCode]) return bySummary[summaryCode];
   const labels: Record<string, string> = {
     'sale.refund.completed': 'Refund completed',
     'sale.refund.authorized': 'Refund authorized',
@@ -2008,22 +2853,31 @@ function refundActivityLabel(eventType: string, summaryCode: string): string {
     'sale.refund.attempt_reported': 'Cash outcome reported',
     'sale.refund.cancelled': 'Refund authorization cancelled',
   };
-  return labels[eventType] ?? summaryCode.replaceAll('_', ' ');
+  return labels[eventType] ?? sentence(summaryCode);
 }
 
-function refundRequestStateLabel(state: OwnerRefundApprovalRequest['state']): string {
-  switch (state) {
-    case 'pending':
-      return 'Waiting for Owner decision';
-    case 'approved':
-      return 'Approved for Worker resubmission';
-    case 'declined':
-      return 'Declined';
-    case 'expired':
-      return 'Expired';
-    case 'used':
-      return 'Used by final authorization';
-  }
+function refundActivityIcon(eventType: string) {
+  if (eventType === 'sale.refund.completed') return Check;
+  if (eventType === 'sale.refund.cancelled') return Ban;
+  if (eventType.startsWith('sale.refund.attempt')) return HandCoins;
+  if (eventType === 'sale.refund.authorized') return Receipt;
+  return Undo2;
+}
+
+const EFFECT_STATUS_COPY: Record<string, string> = {
+  FINANCIAL_EFFECT_FINALISED: 'Financial effect final',
+  FINANCIAL_EFFECT_RECORDED: 'Financial effect recorded',
+  BUSINESS_EFFECT_RECORDED: 'Recorded',
+  LIFECYCLE_STEP_RECORDED: 'Step recorded',
+  OWNER_DECISION_RECORDED: 'Decision recorded',
+  COMMAND_ACCEPTED_EFFECT_NOT_IMPLIED: 'Accepted · no money moved yet',
+  COMMAND_REJECTED_EFFECT_NOT_IMPLIED: 'Rejected · nothing changed',
+  EFFECT_UNRESOLVED: 'Outcome unresolved',
+  RECORDED_EVENT: 'Recorded',
+};
+
+function effectStatusLabel(status: string): string {
+  return EFFECT_STATUS_COPY[status] ?? sentence(status.toLowerCase());
 }
 
 function isRefundActivity(item: {
@@ -2038,6 +2892,10 @@ function isRefundActivity(item: {
   );
 }
 
+function actorLabel(role: string): string {
+  return role === 'worker' ? 'Worker' : role === 'owner' ? 'Owner' : 'System';
+}
+
 function RefundActivityView({
   activity,
   loading,
@@ -2048,7 +2906,7 @@ function RefundActivityView({
   requestsLoading,
   requestsError,
 }: {
-  activity: Awaited<ReturnType<typeof ownerDashboardReads.activityFeedV2>> | null;
+  activity: ActivityFeed | null;
   loading: boolean;
   error: string | null;
   onRetry: () => void;
@@ -2058,140 +2916,209 @@ function RefundActivityView({
   requestsError: string | null;
 }) {
   const refundItems = activity?.items.filter(isRefundActivity) ?? [];
+  const loadOlder = activity?.hasMore ? (
+    <button type="button" className="luna-ws-button" onClick={onLoadOlder} disabled={loading}>
+      <Clock aria-hidden="true" />
+      {loading ? 'Loading…' : 'Load older activity'}
+    </button>
+  ) : null;
   return (
-    <section aria-labelledby="refund-activity-heading" className="owner-refund-activity">
-      <div className="owner-refund-panel-heading">
-        <div>
-          <p className="owner-refund-eyebrow">AUDIT TRAIL</p>
-          <h2 id="refund-activity-heading">Refund activity</h2>
-        </div>
-        <button type="button" className="owner-refund-secondary-button" onClick={onRetry}>
-          Refresh
+    <section aria-labelledby="refund-activity-heading" className="luna-refunds-section">
+      <div className="luna-refunds-toolbar">
+        <h2 id="refund-activity-heading" className="luna-refunds-toolbar-title">
+          Refund activity
+        </h2>
+        <button
+          type="button"
+          className="luna-fp-link-button luna-refunds-refresh"
+          onClick={onRetry}
+        >
+          <RefreshCw aria-hidden="true" /> Refresh
         </button>
       </div>
-      <p>
-        Events come from the shop activity reader. A cash outcome is reported by the Worker; it is
-        not an independent physical till check.
+      <p className="luna-ws-intro luna-refunds-section-intro">
+        Requests, decisions and refund events recorded for this shop. A cash outcome is reported by
+        the Worker; it is not an independent physical till check.
       </p>
-      <section aria-labelledby="refund-request-history-heading">
-        <h3 id="refund-request-history-heading">Owner approval requests</h3>
-        {requestsLoading ? (
-          <p role="status">Loading refund request history…</p>
-        ) : requestsError ? (
-          <p role="alert">
-            {requestsError}
-            <button type="button" className="owner-refund-inline-button" onClick={onRetry}>
-              Retry
-            </button>
+      <WorkspacePanel
+        id="refund-request-history"
+        title="Approval history"
+        description="Worker requests that needed your decision, newest first."
+      >
+        {requestsLoading && requests.length === 0 ? (
+          <p role="status" className="luna-fp-inline-status">
+            Loading refund request history…
           </p>
+        ) : requestsError ? (
+          <div role="alert" className="luna-refunds-inline-alert">
+            <p>{requestsError}</p>
+            <RetryButton onClick={onRetry} label="Retry" />
+          </div>
         ) : requests.length ? (
-          <ul className="owner-refund-compact-list">
-            {requests.map((request) => (
-              <li key={request.requestId}>
-                <span>
-                  {refundRequestStateLabel(request.state)} ·{' '}
-                  {request.workerDisplayName ?? `Worker ${request.workerUserId.slice(-4)}`} ·{' '}
-                  {formatCents(BigInt(request.cashAmountCents))}
-                </span>
-                <time dateTime={request.createdAt}>
-                  {new Date(request.createdAt).toLocaleString()}
-                </time>
-                <Link to={`/owner/reports/sale/${request.saleId}`}>Open sale</Link>
-              </li>
-            ))}
+          <ul className="luna-refunds-list">
+            {[...requests]
+              .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+              .map((request) => (
+                <li key={request.requestId} className="luna-refunds-row">
+                  <div className="luna-refunds-row-head">
+                    <strong>
+                      {request.workerDisplayName ?? `Worker ${request.workerUserId.slice(-4)}`} ·{' '}
+                      {money(request.cashAmountCents)}
+                    </strong>
+                    <RefundBadge state={APPROVAL_STATUS[request.state].badge}>
+                      {APPROVAL_STATUS[request.state].text}
+                    </RefundBadge>
+                  </div>
+                  <span className="luna-fp-muted">
+                    Requested{' '}
+                    <time dateTime={request.createdAt}>{formatOwnerTime(request.createdAt)}</time> ·{' '}
+                    {escalationLabel(request.escalationCode)}
+                    {request.decidedAt ? ` · decided ${formatOwnerTime(request.decidedAt)}` : ''}
+                  </span>
+                  {request.decisionNote && (
+                    <span className="luna-refunds-decision-note">
+                      Owner’s note: {request.decisionNote}
+                    </span>
+                  )}
+                  <Link to={`/owner/reports/sale/${request.saleId}`}>Open sale</Link>
+                </li>
+              ))}
           </ul>
         ) : (
-          <p role="status">No Owner approval requests have been recorded.</p>
-        )}
-      </section>
-      {loading ? (
-        <p role="status">Loading refund activity…</p>
-      ) : error ? (
-        <p role="alert">
-          {error}
-          <button type="button" className="owner-refund-inline-button" onClick={onRetry}>
-            Retry
-          </button>
-        </p>
-      ) : refundItems.length ? (
-        <>
-          {activity?.quality === 'PARTIAL' && (
-            <p role="status">
-              Some shop activity is not available in this feed. Approval requests above use their
-              separate current request reader.
-            </p>
-          )}
-          <div className="owner-table-scroll">
-            <table>
-              <caption>Refund events recorded for this shop</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Event</th>
-                  <th scope="col">Time</th>
-                  <th scope="col">Actor</th>
-                  <th scope="col">Recorded state</th>
-                  <th scope="col">Sale</th>
-                </tr>
-              </thead>
-              <tbody>
-                {refundItems.map((item) => (
-                  <tr key={item.eventId}>
-                    <th scope="row">{refundActivityLabel(item.eventType, item.summaryCode)}</th>
-                    <td>
-                      <time dateTime={item.serverTime}>
-                        {new Date(item.serverTime).toLocaleString()}
-                      </time>
-                    </td>
-                    <td>
-                      {item.actorRole === 'worker'
-                        ? 'Worker'
-                        : item.actorRole === 'owner'
-                          ? 'Owner'
-                          : 'System'}
-                    </td>
-                    <td>{item.effectStatus.replaceAll('_', ' ').toLowerCase()}</td>
-                    <td>
-                      {item.canonicalRef.kind === 'sale' ? (
-                        <Link to={`/owner/reports/sale/${item.canonicalRef.id}`}>Open sale</Link>
-                      ) : item.detailRoute.startsWith('/owner/reports/sale/') ? (
-                        <Link to={item.detailRoute}>Open sale</Link>
-                      ) : (
-                        '—'
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {activity?.hasMore && (
-            <button
-              type="button"
-              className="owner-refund-secondary-button"
-              onClick={onLoadOlder}
-              disabled={loading}
-            >
-              {loading ? 'Loading…' : 'Load older activity'}
-            </button>
-          )}
-        </>
-      ) : activity?.hasMore ? (
-        <>
-          <p role="status">
-            No refunds appear in this activity page. Load older activity to continue searching.
+          <p role="status" className="luna-refunds-empty">
+            No Owner approval requests have been recorded.
           </p>
-          <button
-            type="button"
-            className="owner-refund-secondary-button"
-            onClick={onLoadOlder}
-            disabled={loading}
-          >
-            {loading ? 'Loading…' : 'Load older activity'}
-          </button>
-        </>
-      ) : (
-        <p role="status">No refund events have been recorded for this shop.</p>
-      )}
+        )}
+        <p className="luna-fp-definition">
+          Shows open requests and the 100 most recently decided, expired or used ones.
+        </p>
+      </WorkspacePanel>
+      <WorkspacePanel
+        id="refund-events"
+        title="Refund events"
+        description="Authorizations, payout attempts, cancellations and completions from the shop activity feed."
+      >
+        {loading && !activity ? (
+          <p role="status" className="luna-fp-inline-status">
+            Loading refund activity…
+          </p>
+        ) : error && !activity ? (
+          <div role="alert" className="luna-refunds-inline-alert">
+            <p>{error}</p>
+            <RetryButton onClick={onRetry} label="Retry" />
+          </div>
+        ) : refundItems.length ? (
+          <>
+            {activity?.quality === 'PARTIAL' && (
+              <p role="status" className="luna-refunds-note">
+                Some shop activity is not available in this feed. Approval requests above use their
+                separate current request reader.
+              </p>
+            )}
+            <ol className="luna-refunds-events" aria-label="Refund events recorded for this shop">
+              {refundItems.map((item) => {
+                const Icon = refundActivityIcon(item.eventType);
+                return (
+                  <RefundEventRow
+                    key={item.eventId}
+                    item={item}
+                    icon={<Icon aria-hidden="true" />}
+                  />
+                );
+              })}
+            </ol>
+            {error && (
+              <p role="alert" className="luna-refunds-inline-alert">
+                {error}
+              </p>
+            )}
+            <div className="luna-refunds-load">
+              <p className="luna-fp-definition" role="status">
+                {refundItems.length} refund {refundItems.length === 1 ? 'event' : 'events'} in the{' '}
+                {activity?.items.length ?? 0} shop events loaded
+                {activity?.hasMore
+                  ? '. Older activity is available.'
+                  : '. This is the start of the recorded activity.'}
+              </p>
+              {loadOlder}
+            </div>
+          </>
+        ) : activity?.hasMore ? (
+          <div className="luna-refunds-load">
+            <p role="status" className="luna-refunds-empty">
+              No refunds appear in this activity page. Load older activity to continue searching.
+            </p>
+            {error && (
+              <p role="alert" className="luna-refunds-inline-alert">
+                {error}
+              </p>
+            )}
+            {loadOlder}
+          </div>
+        ) : (
+          <p role="status" className="luna-refunds-empty">
+            No refund events have been recorded for this shop.
+          </p>
+        )}
+      </WorkspacePanel>
     </section>
+  );
+}
+
+function RefundEventRow({ item, icon }: { item: ActivityItem; icon: ReactNode }) {
+  const saleLink =
+    item.canonicalRef.kind === 'sale'
+      ? `/owner/reports/sale/${item.canonicalRef.id}`
+      : item.detailRoute.startsWith('/owner/reports/sale/')
+        ? item.detailRoute
+        : null;
+  return (
+    <li className="luna-refunds-event">
+      <span className="luna-refunds-event-icon">{icon}</span>
+      <div className="luna-refunds-event-body">
+        <div className="luna-refunds-row-head">
+          <strong>{refundActivityLabel(item.eventType, item.summaryCode)}</strong>
+          <RefundBadge
+            state={
+              item.effectStatus === 'FINANCIAL_EFFECT_FINALISED'
+                ? 'CONFIRMED'
+                : item.effectStatus === 'EFFECT_UNRESOLVED' ||
+                    item.effectStatus === 'COMMAND_REJECTED_EFFECT_NOT_IMPLIED'
+                  ? 'UNAVAILABLE'
+                  : 'NEUTRAL'
+            }
+          >
+            {effectStatusLabel(item.effectStatus)}
+          </RefundBadge>
+        </div>
+        <span className="luna-fp-muted">
+          <time dateTime={item.serverTime}>{formatOwnerTime(item.serverTime)}</time> ·{' '}
+          {actorLabel(item.actorRole)}
+          {item.amountCents && /^\d+$/u.test(item.amountCents)
+            ? ` · ${money(item.amountCents)}`
+            : ''}
+          {saleLink ? (
+            <>
+              {' · '}
+              <Link to={saleLink}>Open sale</Link>
+            </>
+          ) : null}
+        </span>
+        <details className="luna-refunds-disclosure luna-refunds-event-details">
+          <summary>Details</summary>
+          <dl className="luna-fp-list luna-refunds-compact-rows">
+            <InfoRow label="Recorded state">{effectStatusLabel(item.effectStatus)}</InfoRow>
+            <InfoRow label="Event">{sentence(item.summaryCode)}</InfoRow>
+            <InfoRow label="Actor">{actorLabel(item.actorRole)} (role only)</InfoRow>
+            <InfoRow label="Recorded by the server">{formatOwnerTime(item.serverTime)}</InfoRow>
+            {item.clientCreatedAt && (
+              <InfoRow label="Created on the device">
+                {formatOwnerTime(item.clientCreatedAt)}
+              </InfoRow>
+            )}
+          </dl>
+        </details>
+      </div>
+    </li>
   );
 }

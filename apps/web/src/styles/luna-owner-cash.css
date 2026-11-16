@@ -1,0 +1,482 @@
+/*
+ * Shop Cash. Builds on Financial Performance (luna-financial-performance.css) and the Owner
+ * workspace pieces (luna-owner-workspaces.css). Every rule is scoped to the Cash page root
+ * `.luna-cash`: the deposit custody panel and expense forms are shared with other screens
+ * (the Worker deposit page among them), and those screens must not change.
+ */
+
+.luna-cash {
+  display: grid;
+  gap: clamp(0.75rem, 1.6vh, 1.1rem);
+  min-width: 0;
+}
+.luna-cash .luna-ws-intro {
+  max-width: 62rem;
+  margin: 0;
+  color: var(--luna-muted);
+  line-height: 1.5;
+}
+.luna-cash .luna-cash-content,
+.luna-cash .luna-cash-section {
+  display: grid;
+  gap: clamp(0.75rem, 1.6vh, 1.1rem);
+  min-width: 0;
+}
+
+/* Section pills: on phones, two even columns (four sections, one long label). */
+@container luna-fp (max-width: 30rem) {
+  .luna-cash .luna-cash-tabs ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .luna-cash .luna-cash-tabs .luna-cc-tab {
+    width: 100%;
+  }
+}
+.luna-cash :is(a, button, input, select, summary):focus-visible {
+  outline: 3px solid var(--luna-focus);
+  outline-offset: 2px;
+}
+
+/* Which session the figures belong to. */
+.luna-cash .luna-cash-session {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1.5rem;
+}
+.luna-cash .luna-cash-session-main {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.owner-shell .luna-cash .luna-cash-session h2 {
+  margin: 0;
+  font-size: 0.74rem;
+}
+.luna-cash .luna-cash-session .luna-fp-period[data-state='UNAVAILABLE'] {
+  color: var(--luna-muted);
+}
+.luna-cash .luna-cash-session-times {
+  font-size: 0.86rem;
+}
+.luna-cash .luna-cash-session-side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.9rem;
+}
+.luna-cash .luna-cash-session[data-compact] {
+  padding-block: 0.7rem;
+}
+.luna-cash .luna-cash-session[data-compact] .luna-fp-period {
+  font-size: clamp(1rem, 1.3vw, 1.2rem);
+}
+.luna-cash .luna-cash-asof {
+  margin: 0;
+  font-size: 0.86rem;
+}
+.luna-cash .luna-fp-badge[data-state='NEUTRAL'] {
+  color: var(--luna-ink);
+}
+.luna-cash .luna-fp-badge[data-state='ACTIVE'] {
+  color: #2f4fb8;
+}
+.luna-cash .luna-fp-banner[data-status='INFO'] {
+  border-left-color: var(--luna-purple) !important;
+}
+.luna-cash .luna-cash-banner-body {
+  margin: 0.15rem 0 0;
+}
+
+/* Headline figures. */
+.luna-cash .luna-cash-metrics .luna-fp-metric {
+  justify-content: flex-start;
+}
+.luna-cash .luna-cash-difference,
+.luna-cash .luna-cash-basis {
+  font-family: var(--luna-display);
+}
+.luna-cash .luna-cash-difference[data-kind='SHORT'],
+.luna-cash .luna-cash-difference[data-kind='OVER'] {
+  color: var(--luna-fp-unavailable);
+}
+.luna-cash .luna-cash-basis[data-state='UNAVAILABLE'] {
+  color: var(--luna-muted);
+}
+
+/* Quality and warnings. */
+.luna-cash .luna-cash-warnings {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.2rem 0 0.6rem;
+  padding: 0;
+  list-style: none;
+}
+.luna-cash .luna-cash-warnings li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.5rem;
+  align-items: start;
+  padding: 0.45rem 0.7rem;
+  border-radius: 0.8rem;
+  background: rgb(255 244 228 / 85%);
+  color: #4a2a00;
+  font-size: 0.9rem;
+}
+.luna-cash .luna-cash-warnings svg {
+  width: 1.05rem;
+  height: 1.05rem;
+  margin-top: 0.1rem;
+}
+.luna-cash .luna-cash-ok {
+  margin: 0.2rem 0 0.6rem;
+  padding: 0.45rem 0.7rem;
+  border-radius: 0.8rem;
+  background: rgb(231 246 236 / 92%);
+  color: var(--luna-fp-confirmed);
+  font-weight: 600;
+}
+
+/* Signed movements: the sign is visible and spoken; direction also has a tone. */
+.luna-cash .luna-cash-signed[data-direction='OUT'] {
+  color: var(--luna-fp-unavailable);
+}
+.luna-cash .luna-cash-signed[data-direction='IN'] {
+  color: var(--luna-fp-confirmed);
+}
+.owner-shell .luna-cash .luna-cash-group-title {
+  margin: 0 0 0.45rem;
+  color: var(--luna-muted);
+  font-size: 0.74rem;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.luna-cash .luna-cash-breakdown {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+}
+.luna-cash .luna-cash-totals {
+  margin-top: 0.75rem;
+}
+.luna-cash .luna-cash-notes {
+  margin-top: 0.75rem;
+  color: var(--luna-muted);
+  font-size: 0.86rem;
+}
+
+/* Expense forms (shared components, restyled here only). */
+.luna-cash .luna-cash-expenses {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  align-items: start;
+  gap: clamp(0.7rem, 1.1vw, 1.05rem);
+}
+.luna-cash .luna-cash-form {
+  display: grid;
+  gap: 0.6rem;
+}
+.luna-cash .luna-cash-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 0.75rem;
+}
+.luna-cash .luna-cash-field {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+.luna-cash .luna-cash-field-wide {
+  grid-column: 1 / -1;
+}
+.luna-cash .luna-cash-field :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid #8a8a90;
+  border-radius: 0.6rem;
+  background: #fff;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 400;
+}
+.luna-cash .luna-cash-field :is(input, select):disabled,
+.luna-cash .luna-cash-field input:read-only {
+  background: rgb(255 255 255 / 60%);
+}
+.luna-cash .luna-cash-hint {
+  margin: 0;
+  font-size: 0.82rem;
+}
+.luna-cash .luna-cash-fixed {
+  margin: 0;
+  padding: 0.4rem 0.7rem;
+  border-radius: 0.8rem;
+  background: var(--luna-fp-row-bg);
+  font-weight: 600;
+}
+.luna-cash .luna-cash-error {
+  margin: 0;
+  padding: 0.55rem 0.85rem;
+  border-radius: 0.8rem;
+  background: rgb(253 236 238 / 94%);
+  color: var(--luna-fp-unavailable);
+  font-weight: 600;
+}
+.luna-cash .luna-cash-result {
+  padding: 0.6rem 0.85rem;
+  border-radius: 0.8rem;
+  background: rgb(231 246 236 / 92%);
+}
+.luna-cash .luna-cash-result[data-outcome='rejected'] {
+  background: rgb(253 236 238 / 94%);
+}
+.luna-cash .luna-cash-result p {
+  margin: 0.15rem 0;
+}
+.luna-cash .luna-cash-result-title {
+  font-weight: 700;
+}
+
+/* Deposit custody (shared panel, restyled here only). */
+.owner-shell .luna-cash .cash-custody h2 {
+  margin: 0;
+}
+.luna-cash .cash-custody-intro {
+  margin: 0.35rem 0 0.6rem;
+  color: var(--luna-muted);
+  max-width: 62rem;
+}
+.luna-cash :is(.cash-custody-message, .cash-custody-error) {
+  margin: 0 0 0.6rem;
+  padding: 0.55rem 0.85rem;
+  border-radius: 0.8rem;
+  font-weight: 600;
+}
+.luna-cash .cash-custody-message {
+  background: rgb(231 246 236 / 92%);
+  color: var(--luna-fp-confirmed);
+}
+.luna-cash .cash-custody-error {
+  background: rgb(253 236 238 / 94%);
+  color: var(--luna-fp-unavailable);
+}
+.luna-cash .cash-custody-empty {
+  margin: 0;
+  padding: 0.55rem 0.8rem;
+  border-radius: 0.8rem;
+  background: var(--luna-fp-row-bg);
+  color: var(--luna-muted);
+}
+.luna-cash .cash-custody-list {
+  display: grid;
+  gap: 0.7rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.luna-cash .cash-custody-item {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: 0.95rem;
+  background: var(--luna-fp-row-bg);
+}
+.owner-shell .luna-cash .cash-custody-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.8rem;
+  margin: 0;
+  font-size: 1rem;
+}
+.luna-cash .cash-custody-amount {
+  font-family: var(--luna-display);
+  font-size: 1.2rem;
+  font-variant-numeric: tabular-nums;
+}
+.luna-cash .cash-custody-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.35rem 1rem;
+  margin: 0;
+}
+.luna-cash .cash-custody-facts dt {
+  color: var(--luna-muted);
+  font-size: 0.72rem;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.luna-cash .cash-custody-facts dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.luna-cash .cash-custody-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.6rem;
+}
+.luna-cash .cash-custody-actions p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.luna-cash .cash-custody-note {
+  color: var(--luna-muted);
+  font-size: 0.84rem;
+}
+.luna-cash .cash-custody-actions label {
+  display: grid;
+  gap: 0.25rem;
+  min-width: min(100%, 16rem);
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+.luna-cash .cash-custody-actions :is(input, select) {
+  min-height: 2.75rem;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid #8a8a90;
+  border-radius: 0.6rem;
+  background: #fff;
+  font: inherit;
+  font-weight: 400;
+  max-width: 100%;
+}
+.luna-cash .cash-custody-actions button {
+  min-height: 2.75rem;
+  padding: 0.45rem 1.05rem;
+  border: 1px solid #8a8a90;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 78%);
+  color: var(--luna-ink);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.luna-cash .cash-custody-actions button.cash-custody-primary {
+  border-color: var(--luna-purple);
+  background: var(--luna-purple);
+  color: #fff;
+}
+.luna-cash .cash-custody-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.luna-cash .cash-custody-history summary {
+  min-height: 2.75rem;
+  display: flex;
+  align-items: center;
+  color: var(--luna-purple);
+  font-weight: 650;
+  cursor: pointer;
+}
+.luna-cash .cash-custody-history ol {
+  margin: 0.2rem 0 0;
+  padding-left: 1.2rem;
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+.luna-cash .cash-custody-event {
+  font-weight: 650;
+}
+
+/* Reconciliation. */
+.luna-cash .luna-cash-status-detail {
+  margin: 0.3rem 0;
+  font-weight: 600;
+}
+.luna-cash .luna-cash-review .cash-variance-review {
+  display: grid;
+  gap: 0.5rem;
+}
+.luna-cash .luna-cash-review .cash-variance-review p {
+  margin: 0;
+}
+.luna-cash .luna-cash-review .cash-variance-review button {
+  justify-self: start;
+  min-height: 2.75rem;
+  padding: 0.45rem 1.05rem;
+  border: 1px solid var(--luna-purple);
+  border-radius: 999px;
+  background: var(--luna-purple);
+  color: #fff;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.luna-cash .luna-cash-review .cash-variance-review [role='group'] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+.luna-cash .luna-cash-review .cash-variance-review [role='group'] p {
+  flex-basis: 100%;
+}
+.luna-cash .luna-cash-review .cash-variance-review button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+/* History. */
+.luna-cash .luna-cash-verified {
+  display: grid;
+  gap: 0.6rem;
+}
+.luna-cash .luna-cash-verified-amount {
+  display: grid;
+  gap: 0.1rem;
+  margin: 0;
+}
+.luna-cash .luna-cash-empty {
+  margin: 0;
+  padding: 0.55rem 0.8rem;
+  border-radius: 0.8rem;
+  background: var(--luna-fp-row-bg);
+  color: var(--luna-muted);
+}
+.luna-cash .luna-fp-table .luna-ws-num {
+  text-align: right;
+  white-space: nowrap;
+}
+.luna-cash .luna-cash-history-table th[scope='row'] .luna-fp-row-note,
+.luna-cash .luna-cash-history-table td .luna-fp-row-note {
+  display: block;
+}
+.luna-cash .luna-cash-warn {
+  color: var(--luna-fp-incomplete) !important;
+  font-weight: 650 !important;
+}
+.luna-cash .luna-cash-cell-main {
+  font-weight: 600;
+}
+@container luna-fp (max-width: 37.99rem) {
+  .luna-cash .luna-fp-table .luna-ws-num {
+    text-align: left;
+    white-space: normal;
+  }
+  .luna-cash .luna-fp-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--luna-muted);
+    font-size: 0.7rem;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+  }
+}
+.luna-cash .luna-cash-pager {
+  align-items: center;
+}
+.luna-cash .luna-cash-related {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+}
+.luna-cash .luna-cash-related a {
+  color: var(--luna-purple);
+  font-weight: 650;
+}

@@ -18,6 +18,37 @@ function dollars(cents: string) {
   }
 }
 
+const STATE_COPY: Record<CustodyItem['state'], string> = {
+  REQUESTED: 'Waiting for Owner approval',
+  APPROVED: 'Approved · waiting for handover',
+  REJECTED: 'Rejected',
+  CANCELLED: 'Cancelled',
+  HANDED_OVER: 'Handed to custodian',
+  DELIVERY_REPORTED: 'Delivery reported · evidence to review',
+  OWNER_REVIEWED: 'Evidence reviewed',
+};
+const STATE_TONE: Record<CustodyItem['state'], 'good' | 'warn' | 'bad' | 'neutral' | 'active'> = {
+  REQUESTED: 'warn',
+  APPROVED: 'active',
+  REJECTED: 'neutral',
+  CANCELLED: 'neutral',
+  HANDED_OVER: 'active',
+  DELIVERY_REPORTED: 'warn',
+  OWNER_REVIEWED: 'good',
+};
+const timeFormat = new Intl.DateTimeFormat('en-ZA', {
+  timeZone: 'Africa/Johannesburg',
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+function when(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : timeFormat.format(date);
+}
+
 function cashInputFromCents(cents: string) {
   const amount = BigInt(cents);
   return `${amount / 100n}.${(amount % 100n).toString().padStart(2, '0')}`;
@@ -162,12 +193,19 @@ export function CashDepositCustodyPanel({ sessionId }: { readonly sessionId: str
   const eligible = isOwner
     ? custodians
     : custodians.filter((member) => member.userId !== account.userId);
+  const person = (userId: string | null, role?: 'owner' | 'worker') => {
+    if (!userId) return null;
+    if (userId === account.userId) return 'You';
+    const known = role ?? custodians.find((member) => member.userId === userId)?.role;
+    const label = known === 'owner' ? 'Owner' : known === 'worker' ? 'Worker' : 'Shop member';
+    return `${label} · ${userId.slice(0, 8)}`;
+  };
   return (
-    <section aria-labelledby="cash-custody-title">
+    <section className="cash-custody" aria-labelledby="cash-custody-title">
       <h2 id="cash-custody-title">Bank deposit custody</h2>
-      <p>
+      <p className="cash-custody-intro">
         Cash removed from till is recorded at physical handover. Delivery reported is a custodian
-        claim. Bank settlement is not confirmed in Sprint 3E.
+        claim. LUNA does not confirm bank settlement.
       </p>
       {!online && (
         <p role="alert">
@@ -175,15 +213,19 @@ export function CashDepositCustodyPanel({ sessionId }: { readonly sessionId: str
         </p>
       )}
       {!sessionId && !isOwner && <p role="alert">No eligible current session is available.</p>}
-      {message && <p role="status">{message}</p>}
+      {message && (
+        <p className="cash-custody-message" role="status">
+          {message}
+        </p>
+      )}
       {(error || custodyQuery.error) && (
-        <p role="alert">
+        <p className="cash-custody-error" role="alert">
           {error ?? 'Cash custody history could not be loaded. Reconnect and refresh.'}
         </p>
       )}
 
       {!isOwner && sessionId && (
-        <form onSubmit={(event) => void requestDeposit(event)}>
+        <form className="cash-custody-request" onSubmit={(event) => void requestDeposit(event)}>
           <label>
             Amount to request
             <input
@@ -200,9 +242,15 @@ export function CashDepositCustodyPanel({ sessionId }: { readonly sessionId: str
       )}
 
       {(read?.items ?? []).length === 0 ? (
-        <p>No cash custody requests.</p>
+        custodyQuery.isLoading ? (
+          <p className="cash-custody-empty" role="status">
+            Loading cash custody…
+          </p>
+        ) : custodyQuery.error ? null : (
+          <p className="cash-custody-empty">No cash custody requests.</p>
+        )
       ) : (
-        <ol>
+        <ol className="cash-custody-list">
           {read?.items.map((item) => {
             const latest = item.timeline.at(-1);
             const amountCents = item.amountCents;
@@ -211,35 +259,51 @@ export function CashDepositCustodyPanel({ sessionId }: { readonly sessionId: str
               payload: unknown,
             ) => void act(item, type, payload);
             return (
-              <li key={item.requestId}>
-                <h3>
-                  {dollars(amountCents)} · {item.state.replaceAll('_', ' ')}
+              <li key={item.requestId} className="cash-custody-item" data-state={item.state}>
+                <h3 className="cash-custody-item-head">
+                  <span className="cash-custody-amount">{dollars(amountCents)}</span>
+                  <span
+                    className="luna-ws-status cash-custody-state"
+                    data-tone={STATE_TONE[item.state]}
+                  >
+                    {STATE_COPY[item.state]}
+                  </span>
                 </h3>
-                <dl>
-                  <dt>Request</dt>
-                  <dd>{item.requestId}</dd>
-                  <dt>Requester</dt>
-                  <dd>{item.requesterUserId}</dd>
-                  <dt>Named custodian</dt>
-                  <dd>
-                    {item.custodianUserId ?? 'Owner selection pending'}
-                    {item.selfReported ? ' · self-reported delivery' : ''}
-                  </dd>
-                  <dt>Session</dt>
-                  <dd>{item.sessionId}</dd>
-                  <dt>Cash removed from till</dt>
-                  <dd>{item.handoverAt ? `Yes · ${item.handoverAt}` : 'No'}</dd>
-                  <dt>Delivery reported</dt>
-                  <dd>
-                    {item.state === 'DELIVERY_REPORTED' || item.state === 'OWNER_REVIEWED'
-                      ? 'Yes'
-                      : 'No'}
-                  </dd>
-                  <dt>Bank settlement confirmed</dt>
-                  <dd>No</dd>
+                <dl className="cash-custody-facts">
+                  <div>
+                    <dt>Requested by</dt>
+                    <dd>{person(item.requesterUserId)}</dd>
+                  </div>
+                  <div>
+                    <dt>Named custodian</dt>
+                    <dd>
+                      {person(item.custodianUserId) ?? 'Owner selection pending'}
+                      {item.selfReported ? ' · self-reported delivery' : ''}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Cash removed from till</dt>
+                    <dd>{item.handoverAt ? `Yes · ${when(item.handoverAt)}` : 'No'}</dd>
+                  </div>
+                  <div>
+                    <dt>Delivery reported</dt>
+                    <dd>
+                      {item.state === 'DELIVERY_REPORTED' || item.state === 'OWNER_REVIEWED'
+                        ? 'Yes · custodian’s claim'
+                        : 'No'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Bank settlement confirmed</dt>
+                    <dd>No · not confirmed by LUNA</dd>
+                  </div>
+                  <div>
+                    <dt>Request</dt>
+                    <dd className="cash-custody-ref">{item.requestId.slice(0, 8)}</dd>
+                  </div>
                 </dl>
                 {isOwner && item.state === 'REQUESTED' && (
-                  <div>
+                  <div className="cash-custody-actions">
                     <label>
                       Select eligible custodian
                       <select
@@ -254,12 +318,15 @@ export function CashDepositCustodyPanel({ sessionId }: { readonly sessionId: str
                         <option value="">Select a same-shop member</option>
                         {eligible.map((member) => (
                           <option key={member.userId} value={member.userId}>
-                            {member.role === 'owner' ? 'Owner' : 'Worker'} · {member.userId}
+                            {member.userId === account.userId
+                              ? 'You (Owner)'
+                              : `${member.role === 'owner' ? 'Owner' : 'Worker'} · ${member.userId}`}
                           </option>
                         ))}
                       </select>
                     </label>
                     <button
+                      className="cash-custody-primary"
                       disabled={!online || !!busyId || !selectedCustodians[item.requestId]}
                       onClick={() =>
                         onItem('cash_deposit.decision', {
@@ -288,37 +355,43 @@ export function CashDepositCustodyPanel({ sessionId }: { readonly sessionId: str
                 )}
                 {(item.state === 'REQUESTED' || item.state === 'APPROVED') &&
                   (isOwner || account.userId === item.requesterUserId) && (
-                    <button
-                      disabled={!online || !!busyId}
-                      onClick={() =>
-                        onItem('cash_deposit.cancel', {
-                          requestId: item.requestId,
-                          reason: 'Cancelled before physical handover',
-                        })
-                      }
-                    >
-                      Cancel before handover
-                    </button>
+                    <div className="cash-custody-actions">
+                      <button
+                        disabled={!online || !!busyId}
+                        onClick={() =>
+                          onItem('cash_deposit.cancel', {
+                            requestId: item.requestId,
+                            reason: 'Cancelled before physical handover',
+                          })
+                        }
+                      >
+                        Cancel before handover
+                      </button>
+                    </div>
                   )}
                 {!isOwner &&
                   account.userId === item.requesterUserId &&
                   item.state === 'APPROVED' && (
-                    <button
-                      disabled={!online || !!busyId || !sessionId}
-                      onClick={() =>
-                        onItem('bank_deposit.record', {
-                          depositId: item.requestId,
-                          requestId: item.requestId,
-                          custodianUserId: item.custodianUserId,
-                          amountCents: item.amountCents,
-                        })
-                      }
-                    >
-                      Record physical handover · remove cash from till
-                    </button>
+                    <div className="cash-custody-actions">
+                      <button
+                        className="cash-custody-primary"
+                        disabled={!online || !!busyId || !sessionId}
+                        onClick={() =>
+                          onItem('bank_deposit.record', {
+                            depositId: item.requestId,
+                            requestId: item.requestId,
+                            custodianUserId: item.custodianUserId,
+                            amountCents: item.amountCents,
+                          })
+                        }
+                      >
+                        Record physical handover · remove cash from till
+                      </button>
+                    </div>
                   )}
                 {account.userId === item.custodianUserId && item.state === 'HANDED_OVER' && (
                   <form
+                    className="cash-custody-actions cash-custody-delivery"
                     onSubmit={(event) => {
                       event.preventDefault();
                       void (async () => {
@@ -348,19 +421,31 @@ export function CashDepositCustodyPanel({ sessionId }: { readonly sessionId: str
                         onChange={(event) => setEvidence(event.target.value)}
                       />
                     </label>
-                    <button type="submit" disabled={!online || !!busyId}>
+                    <button
+                      type="submit"
+                      className="cash-custody-primary"
+                      disabled={!online || !!busyId}
+                    >
                       Report delivery to bank
                     </button>
                   </form>
                 )}
                 {isOwner && item.state === 'DELIVERY_REPORTED' && (
-                  <div>
+                  <div className="cash-custody-actions cash-custody-evidence">
                     {latest?.bankReference && <p>Bank reference: {latest.bankReference}</p>}
                     {latest?.evidenceMetadata && <p>Evidence: {latest.evidenceMetadata}</p>}
+                    {!latest?.bankReference && !latest?.evidenceMetadata && (
+                      <p>No bank reference or evidence description was given.</p>
+                    )}
                     {item.selfReported && (
                       <p>Owner acted as custodian; delivery is self-reported.</p>
                     )}
+                    <p className="cash-custody-note">
+                      Evidence is a text description from the custodian; no bank document is
+                      attached or verified.
+                    </p>
                     <button
+                      className="cash-custody-primary"
                       disabled={!online || !!busyId}
                       onClick={() =>
                         onItem('cash_deposit.evidence_review', {
@@ -386,13 +471,16 @@ export function CashDepositCustodyPanel({ sessionId }: { readonly sessionId: str
                     </button>
                   </div>
                 )}
-                <details>
+                <details className="cash-custody-history">
                   <summary>Custody history</summary>
                   <ol>
                     {item.timeline.map((event) => (
                       <li key={event.eventId}>
-                        {event.type.replaceAll('_', ' ')} · {event.actorRole} · {event.actorUserId}{' '}
-                        · {event.recordedAt}
+                        <span className="cash-custody-event">
+                          {event.type.charAt(0) +
+                            event.type.slice(1).toLowerCase().replaceAll('_', ' ')}
+                        </span>{' '}
+                        · {person(event.actorUserId, event.actorRole)} · {when(event.recordedAt)}
                         {event.note ? ` · ${event.note}` : ''}
                       </li>
                     ))}

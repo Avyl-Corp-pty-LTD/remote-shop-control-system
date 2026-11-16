@@ -1,0 +1,839 @@
+/*
+ * Shop Attention in the Financial Performance language. The page carries the `luna-fp` root, so
+ * it uses that page's tokens, container queries and rows (luna-financial-performance.css) on LUNA
+ * panels (luna-owner.css). Every rule here is scoped to `.luna-attention`, because the rows keep
+ * the legacy `.owner-attention*` class names (tests and the Home preview use them) and the review
+ * panels inside are shared with Shop Cash and the Home dashboard.
+ */
+
+.owner-shell .luna-attention {
+  --luna-attn-critical: #8a1c2b;
+  --luna-attn-action: #7a4300;
+  --luna-attn-warning: #5f4b00;
+  --luna-attn-info: #3f5560;
+  --luna-attn-critical-bar: #b3263a;
+  --luna-attn-action-bar: #c47a12;
+  --luna-attn-warning-bar: #c9a227;
+  --luna-attn-info-bar: #7f9aa6;
+  gap: clamp(0.65rem, 1.4vh, 0.95rem);
+}
+.owner-shell .luna-attention :is(a, button, summary):focus-visible {
+  outline: 3px solid var(--luna-focus);
+  outline-offset: 2px;
+}
+
+/* Introduction: one line, with the longer explanation as a disclosure beside it. */
+.owner-shell .luna-attention .luna-attn-intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 1rem;
+}
+.owner-shell .luna-attention .luna-attn-intro .luna-ws-intro {
+  margin: 0;
+  color: var(--luna-muted);
+  line-height: 1.5;
+}
+.owner-shell .luna-attention .luna-attn-about summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.25rem;
+  color: var(--luna-purple);
+  font-size: 0.9rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.owner-shell .luna-attention .luna-attn-about summary svg {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+}
+.owner-shell .luna-attention .luna-attn-about-inline[open] {
+  flex-basis: 100%;
+}
+.owner-shell .luna-attention .luna-attn-about-inline p {
+  max-width: 62rem;
+  margin: 0.15rem 0 0;
+  padding: 0.55rem 0.8rem;
+  border-radius: 0.8rem;
+  background: var(--luna-fp-row-bg);
+  color: var(--luna-ink);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.owner-shell .luna-attention .luna-attn-overview .luna-attn-about {
+  margin-top: 0.35rem;
+}
+.owner-shell .luna-attention .luna-attn-overview .luna-attn-about[open] .luna-fp-list {
+  margin-top: 0.25rem;
+}
+
+/* Page-level banners: updates available, list changed, linked-item search. */
+.owner-shell .luna-attention .luna-attn-banner {
+  margin: 0;
+  padding: 0.55rem 0.85rem;
+  border-radius: 0.8rem;
+  background: rgb(255 255 255 / 70%);
+  font-weight: 600;
+}
+.owner-shell .luna-attention .luna-attn-banner[data-tone='warn'] {
+  box-shadow: inset 0.3rem 0 0 var(--luna-attn-action-bar);
+}
+
+/* Overview: headline, four severity cards, assessment, areas. */
+.owner-shell .luna-attention .luna-attn-headline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.1rem 0.85rem;
+  margin: 0.35rem 0 0.7rem;
+}
+.owner-shell .luna-attention .luna-attn-headline .owner-attention-headline {
+  font-family: var(--luna-display);
+  font-size: clamp(1.15rem, 1.7vw, 1.5rem);
+  font-weight: 700;
+}
+.owner-shell .luna-attention .luna-attn-headline-total {
+  color: var(--luna-muted);
+}
+.owner-shell .luna-attention .luna-attn-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(0.5rem, 1vw, 0.85rem);
+}
+@container luna-fp (min-width: 46rem) {
+  .owner-shell .luna-attention .luna-attn-metrics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.owner-shell .luna-attention .luna-attn-metric {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  min-width: 0;
+  padding: 0.75rem 0.9rem 0.8rem;
+  border-radius: 1rem;
+  background: var(--luna-fp-row-bg);
+  box-shadow: inset 0 0.25rem 0 var(--luna-attn-info-bar);
+}
+.owner-shell .luna-attention .luna-attn-metric[data-severity='CRITICAL'] {
+  box-shadow: inset 0 0.25rem 0 var(--luna-attn-critical-bar);
+}
+.owner-shell .luna-attention .luna-attn-metric[data-severity='ACTION_REQUIRED'] {
+  box-shadow: inset 0 0.25rem 0 var(--luna-attn-action-bar);
+}
+.owner-shell .luna-attention .luna-attn-metric[data-severity='WARNING'] {
+  box-shadow: inset 0 0.25rem 0 var(--luna-attn-warning-bar);
+}
+.owner-shell .luna-attention .luna-attn-metric h3 {
+  margin: 0;
+}
+.owner-shell .luna-attention .luna-attn-metric[data-severity='CRITICAL'] .luna-fp-value {
+  color: var(--luna-attn-critical);
+}
+.owner-shell .luna-attention .luna-attn-metric[data-severity='ACTION_REQUIRED'] .luna-fp-value {
+  color: var(--luna-attn-action);
+}
+.owner-shell .luna-attention .luna-attn-metric[data-zero] .luna-fp-value {
+  color: var(--luna-muted);
+}
+.owner-shell .luna-attention .luna-attn-metric .luna-fp-definition {
+  line-height: 1.35;
+}
+@container luna-fp (max-width: 26rem) {
+  .owner-shell .luna-attention .luna-attn-metric {
+    padding: 0.6rem 0.7rem;
+  }
+  .owner-shell .luna-attention .luna-attn-metric .luna-fp-definition {
+    display: none;
+  }
+}
+
+.owner-shell .luna-attention .luna-attn-assessment {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.35rem 0.7rem;
+  margin-top: 0.75rem;
+  padding: 0.6rem 0.85rem;
+  border-radius: 0.9rem;
+  background: var(--luna-fp-row-bg);
+  box-shadow: inset 0.3rem 0 0 #8a8a90;
+}
+.owner-shell .luna-attention .luna-attn-assessment[data-tone='good'] {
+  box-shadow: inset 0.3rem 0 0 var(--luna-fp-confirmed);
+}
+.owner-shell .luna-attention .luna-attn-assessment[data-tone='warn'] {
+  box-shadow: inset 0.3rem 0 0 var(--luna-attn-action-bar);
+}
+.owner-shell .luna-attention .luna-attn-assessment > svg {
+  width: 1.2rem;
+  height: 1.2rem;
+  align-self: start;
+  margin-top: 0.15rem;
+}
+.owner-shell .luna-attention .luna-attn-assessment[data-tone='good'] > svg {
+  color: var(--luna-fp-confirmed);
+}
+.owner-shell .luna-attention .luna-attn-assessment[data-tone='warn'] > svg {
+  color: var(--luna-attn-action);
+}
+.owner-shell .luna-attention .luna-attn-assessment p {
+  margin: 0;
+}
+.owner-shell .luna-attention .luna-attn-assessment-title {
+  font-weight: 700;
+}
+@container luna-fp (max-width: 30rem) {
+  .owner-shell .luna-attention .luna-attn-assessment {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .owner-shell .luna-attention .luna-attn-assessment > button {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+
+.owner-shell .luna-attention .luna-attn-areas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.7rem;
+}
+.owner-shell .luna-attention .luna-attn-area {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.25rem;
+  padding: 0.2rem 0.75rem;
+  border: 1px solid #9a9aa0;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 72%);
+  color: var(--luna-ink);
+  font-size: 0.85rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+.owner-shell .luna-attention a.luna-attn-area:hover {
+  border-color: var(--luna-purple);
+  background: #fff;
+  color: var(--luna-purple);
+}
+.owner-shell .luna-attention .luna-attn-area span {
+  font-variant-numeric: tabular-nums;
+  color: var(--luna-purple);
+}
+.owner-shell .luna-attention .luna-attn-area[data-tone='warn'] {
+  border-color: var(--luna-attn-action-bar);
+  color: var(--luna-attn-action);
+}
+.owner-shell .luna-attention .luna-attn-area[data-kind='expenses'] {
+  border-style: dashed;
+}
+
+/* Severity badge: icon plus words; the colour only reinforces the text. */
+.owner-shell .luna-attention .luna-attn-severity {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 85%);
+  color: var(--luna-attn-info);
+  font-size: 0.76rem;
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.owner-shell .luna-attention .luna-attn-severity svg {
+  width: 0.9rem;
+  height: 0.9rem;
+  flex: none;
+}
+.owner-shell .luna-attention .luna-attn-severity[data-severity='CRITICAL'] {
+  color: var(--luna-attn-critical);
+}
+.owner-shell .luna-attention .luna-attn-severity[data-severity='ACTION_REQUIRED'] {
+  color: var(--luna-attn-action);
+}
+.owner-shell .luna-attention .luna-attn-severity[data-severity='WARNING'] {
+  color: var(--luna-attn-warning);
+}
+
+/* The issue queue panel and its two groups. */
+.owner-shell .luna-attention .luna-attn-queue > .luna-ws-panel-head {
+  margin-bottom: 0.2rem;
+}
+.owner-shell .luna-attention .luna-attn-group + .luna-attn-group {
+  margin-top: 0.9rem;
+}
+.owner-shell .luna-attention .luna-attn-group-head h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.6rem 0 0.1rem;
+}
+.owner-shell .luna-attention .luna-attn-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.5rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 85%);
+  color: var(--luna-ink);
+  font-size: 0.78rem;
+  letter-spacing: normal;
+  font-variant-numeric: tabular-nums;
+}
+.owner-shell .luna-attention .luna-attn-group-head p,
+.owner-shell .luna-attention .luna-attn-group-empty {
+  margin: 0 0 0.45rem;
+  color: var(--luna-muted);
+  font-size: 0.84rem;
+}
+.owner-shell .luna-attention .luna-attn-group-empty {
+  padding: 0.5rem 0.8rem;
+  border-radius: 0.8rem;
+  background: rgb(255 255 255 / 40%);
+}
+
+/* Inline rows (below 1024px). They replace the older three-column .owner-attention grid. */
+.owner-shell .luna-attention .luna-panel .luna-attn-list {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.owner-shell .luna-attention .luna-panel li.luna-attn-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: none;
+  align-items: start;
+  gap: 0.15rem 0.75rem;
+  margin: 0;
+  padding: 0.6rem 0.8rem;
+  border: 0;
+  border-radius: 0.85rem;
+  background: var(--luna-fp-row-bg);
+  box-shadow: inset 0.25rem 0 0 var(--luna-attn-info-bar);
+}
+.owner-shell .luna-attention .luna-panel li.luna-attn-row[data-severity='CRITICAL'] {
+  box-shadow: inset 0.25rem 0 0 var(--luna-attn-critical-bar);
+}
+.owner-shell .luna-attention .luna-panel li.luna-attn-row[data-severity='ACTION_REQUIRED'] {
+  box-shadow: inset 0.25rem 0 0 var(--luna-attn-action-bar);
+}
+.owner-shell .luna-attention .luna-panel li.luna-attn-row[data-severity='WARNING'] {
+  box-shadow: inset 0.25rem 0 0 var(--luna-attn-warning-bar);
+}
+.owner-shell .luna-attention .luna-attn-row-icon {
+  display: grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 0.65rem;
+  background: rgb(255 255 255 / 85%);
+  color: var(--luna-title);
+}
+.owner-shell .luna-attention .luna-attn-row-icon svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  stroke-width: 1.75;
+}
+.owner-shell .luna-attention .luna-panel li.luna-attn-row > .luna-attn-row-main {
+  grid-area: auto;
+  grid-column: 2;
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.owner-shell
+  .luna-attention
+  .luna-panel
+  li.luna-attn-row:not(:has(> .luna-attn-row-icon))
+  > .luna-attn-row-main {
+  grid-column: 1 / -1;
+}
+.owner-shell .luna-attention .luna-panel .luna-attn-row h4 {
+  margin: 0;
+  color: var(--luna-ink);
+  font-size: 0.95rem;
+  font-weight: 700;
+  overflow-wrap: break-word;
+}
+.owner-shell .luna-attention .luna-panel li.luna-attn-row .luna-attn-row-main > p {
+  display: block;
+  margin: 0;
+}
+.owner-shell .luna-attention .luna-panel li.luna-attn-row .luna-attn-row-main > p + p::before {
+  content: none;
+}
+.owner-shell .luna-attention .luna-attn-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  color: var(--luna-muted);
+  font-size: 0.84rem;
+}
+.owner-shell .luna-attention .luna-panel li.luna-attn-row time {
+  display: inline;
+  margin: 0;
+  color: inherit;
+  font-size: inherit;
+}
+.owner-shell .luna-attention .luna-attn-fact {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.owner-shell .luna-attention .luna-ws-status {
+  max-width: 100%;
+  white-space: normal;
+}
+.owner-shell .luna-attention .luna-attn-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  margin-top: 0.2rem;
+}
+.owner-shell .luna-attention .luna-attn-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 2.5rem;
+  padding: 0 0.1rem;
+  border: 0;
+  background: none;
+  color: var(--luna-purple);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.owner-shell .luna-attention .luna-attn-toggle svg {
+  width: 1rem;
+  height: 1rem;
+  transition: transform 150ms ease;
+}
+.owner-shell .luna-attention .luna-attn-toggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.owner-shell .luna-attention .luna-attn-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.25rem;
+  color: var(--luna-purple);
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+.owner-shell .luna-attention .luna-attn-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  margin: 0.25rem 0 0;
+}
+.owner-shell .luna-attention .luna-attn-small {
+  margin: 0.25rem 0;
+  color: var(--luna-muted);
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+/* Desktop master/detail (1024px and wider). */
+@media (min-width: 1024px) {
+  .owner-shell .luna-attention .owner-attention-workspace.luna-attn-workspace {
+    grid-template-columns: minmax(18rem, 0.85fr) minmax(0, 1.15fr);
+    gap: 1rem;
+    margin-top: 0.4rem;
+  }
+  .owner-shell .luna-attention .owner-attention-master.luna-attn-master {
+    max-height: min(46rem, 78vh);
+    padding: 0 0.35rem 0 0;
+    border-top: 0;
+    overscroll-behavior: contain;
+  }
+  .owner-shell .luna-attention .owner-attention-master.luna-attn-master li {
+    border-bottom: 0;
+  }
+  .owner-shell .luna-attention .luna-attn-master-group + .luna-attn-master-group {
+    margin-top: 0.75rem;
+  }
+  .owner-shell .luna-attention .luna-attn-master-group > ol {
+    display: grid;
+    gap: 0.35rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .owner-shell .luna-attention .owner-attention-master-row.luna-attn-master-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 0.65rem;
+    min-height: 3.5rem;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid transparent;
+    border-left: 0;
+    border-radius: 0.85rem;
+    background: var(--luna-fp-row-bg);
+    box-shadow: inset 0.25rem 0 0 var(--luna-attn-info-bar);
+    color: var(--luna-ink);
+  }
+  .owner-shell .luna-attention .luna-attn-master-row[data-severity='CRITICAL'] {
+    box-shadow: inset 0.25rem 0 0 var(--luna-attn-critical-bar);
+  }
+  .owner-shell .luna-attention .luna-attn-master-row[data-severity='ACTION_REQUIRED'] {
+    box-shadow: inset 0.25rem 0 0 var(--luna-attn-action-bar);
+  }
+  .owner-shell .luna-attention .luna-attn-master-row[data-severity='WARNING'] {
+    box-shadow: inset 0.25rem 0 0 var(--luna-attn-warning-bar);
+  }
+  .owner-shell .luna-attention .owner-attention-master-row.luna-attn-master-row:hover {
+    background: rgb(255 255 255 / 85%);
+  }
+  .owner-shell
+    .luna-attention
+    .owner-attention-master-row.luna-attn-master-row[aria-pressed='true'] {
+    border-color: rgb(123 63 152 / 55%);
+    background: #fff;
+  }
+  .owner-shell .luna-attention .owner-attention-master-static.luna-attn-master-row {
+    grid-template-columns: minmax(0, 1fr);
+    cursor: default;
+  }
+  .owner-shell .luna-attention .luna-attn-master-text {
+    display: grid;
+    gap: 0.15rem;
+    min-width: 0;
+  }
+  .owner-shell
+    .luna-attention
+    .owner-attention-master-row
+    > .luna-attn-master-text
+    > span:nth-child(2) {
+    font-weight: 600;
+  }
+  .owner-shell .luna-attention .luna-attn-master-title {
+    font-weight: 700;
+    overflow-wrap: break-word;
+  }
+  .owner-shell .luna-attention .luna-attn-master-fact {
+    color: var(--luna-ink);
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: break-word;
+  }
+  .owner-shell .luna-attention .luna-attn-master-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.55rem;
+    color: var(--luna-muted);
+    font-size: 0.8rem;
+  }
+  .owner-shell .luna-attention .owner-attention-master-row time {
+    color: inherit;
+    font-size: inherit;
+  }
+  .owner-shell .luna-attention .owner-attention-detail.luna-attn-detail {
+    position: sticky;
+    top: 1rem;
+    max-height: calc(100vh - 2rem);
+    overflow: auto;
+    padding: 0.95rem 1.1rem 1.1rem;
+    border: 0;
+    border-radius: 1rem;
+    background: rgb(255 255 255 / 58%);
+  }
+}
+.owner-shell .luna-attention .luna-attn-eyebrow {
+  margin: 0;
+  color: var(--luna-muted);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.owner-shell .luna-attention .luna-panel .luna-attn-detail h3 {
+  margin: 0.15rem 0 0.35rem;
+  color: var(--luna-ink);
+  font-family: var(--luna-display);
+  font-size: clamp(1.05rem, 1.3vw, 1.25rem);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+/* Detail body: What happened, Why it matters, Affected record and evidence, Next action. */
+.owner-shell .luna-attention .luna-attn-detail-body {
+  display: grid;
+  gap: 0.7rem;
+  margin-top: 0.5rem;
+}
+.owner-shell .luna-attention .luna-attn-row .luna-attn-detail-body {
+  padding-top: 0.5rem;
+  border-top: 1px solid rgb(0 0 0 / 8%);
+}
+.owner-shell .luna-attention .luna-attn-detail-block h4 {
+  margin: 0 0 0.25rem;
+  color: var(--luna-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.owner-shell .luna-attention .luna-attn-detail-block > p {
+  margin: 0.15rem 0;
+  line-height: 1.45;
+}
+.owner-shell .luna-attention .luna-attn-detail-block .luna-fp-row {
+  background: rgb(255 255 255 / 78%);
+}
+.owner-shell .luna-attention .luna-attn-reasons {
+  margin: 0.25rem 0 0;
+  padding-left: 1.15rem;
+  line-height: 1.45;
+}
+
+/* Existing review controls, restyled in place without changing their behaviour. */
+.owner-shell .luna-attention .luna-attn-next {
+  display: grid;
+  gap: 0.4rem;
+}
+.owner-shell .luna-attention .luna-attn-cash-review {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.8rem;
+  background: rgb(255 255 255 / 78%);
+}
+.owner-shell .luna-attention .cash-variance-review dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.25rem 0.9rem;
+  margin: 0.25rem 0;
+}
+.owner-shell .luna-attention .cash-variance-review dt {
+  color: var(--luna-muted);
+  font-weight: 600;
+}
+.owner-shell .luna-attention .cash-variance-review dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.owner-shell
+  .luna-attention
+  :is(.cash-variance-review, .owner-resolution-panel, .owner-dialog-actions)
+  button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  margin: 0.15rem 0.4rem 0.15rem 0;
+  padding: 0.4rem 1rem;
+  border: 1px solid var(--luna-purple);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 85%);
+  color: var(--luna-purple);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.owner-shell
+  .luna-attention
+  :is(.cash-variance-review, .owner-resolution-panel, .owner-dialog-actions)
+  button:hover:not(:disabled) {
+  background: var(--luna-purple);
+  color: #fff;
+}
+.owner-shell
+  .luna-attention
+  :is(.cash-variance-review, .owner-resolution-panel, .owner-dialog-actions)
+  button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.owner-shell .luna-attention .owner-resolution-panel {
+  padding: 0;
+}
+.owner-shell .luna-attention :is(.owner-resolution-panel, .owner-resolution-dialog) select {
+  min-height: 2.75rem;
+  margin: 0 0.4rem;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid #8a8a90;
+  border-radius: 0.6rem;
+  background: #fff;
+  font: inherit;
+}
+.owner-shell
+  .luna-attention
+  :is(.owner-resolution-status, .owner-resolution-pending, .owner-claim-facts) {
+  border: 0;
+  border-radius: 0.8rem;
+  background: rgb(255 255 255 / 78%);
+}
+.owner-shell .luna-attention .owner-resolution-alarm {
+  border: 0;
+  border-radius: 0.8rem;
+  box-shadow: inset 0.3rem 0 0 var(--luna-attn-action-bar);
+}
+.owner-shell .luna-attention .owner-resolution-panel :focus-visible {
+  outline-color: var(--luna-focus);
+}
+.owner-shell .luna-attention .owner-refund-status {
+  display: grid;
+  gap: 0.4rem;
+}
+
+/* Bottom of the queue: Show more and its failure. */
+.owner-shell .luna-attention .luna-attn-more {
+  display: grid;
+  justify-items: start;
+  gap: 0.35rem;
+  margin-top: 0.85rem;
+}
+
+/* Empty, failure and loading states inside a panel. */
+.owner-shell .luna-attention .luna-attn-inline-state {
+  display: grid;
+  justify-items: start;
+  gap: 0.4rem;
+  margin: 0.5rem 0 0;
+  padding: 0.75rem 0.95rem;
+  border-radius: 0.9rem;
+  background: var(--luna-fp-row-bg);
+}
+.owner-shell .luna-attention .luna-attn-inline-state[data-kind='failure'] {
+  box-shadow: inset 0.3rem 0 0 var(--luna-fp-unavailable);
+}
+.owner-shell .luna-attention .luna-attn-inline-state[data-kind='failure'] p {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  color: var(--luna-fp-unavailable);
+  font-weight: 650;
+}
+.owner-shell .luna-attention .luna-attn-inline-state svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: none;
+}
+.owner-shell .luna-attention .luna-attn-loading {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+/* Rejected Worker Expense Attempts. */
+.owner-shell .luna-attention .luna-attn-ledger-note {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.55rem 0.8rem;
+  border-radius: 0.8rem;
+  background: rgb(255 244 228 / 85%);
+  color: #4a2a00;
+  font-size: 0.87rem;
+}
+.owner-shell .luna-attention .luna-attn-ledger-note p {
+  margin: 0;
+  line-height: 1.45;
+}
+.owner-shell .luna-attention .luna-attn-ledger-note a {
+  color: var(--luna-purple);
+  font-weight: 650;
+}
+.owner-shell .luna-attention .luna-attn-expenses > .luna-fp-muted {
+  margin-top: 0.6rem;
+}
+.owner-shell .luna-attention .luna-attn-expense-list {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.35rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.owner-shell .luna-attention .luna-attn-expense {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.15rem 0.75rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.85rem;
+  background: var(--luna-fp-row-bg);
+  box-shadow: inset 0.25rem 0 0 var(--luna-attn-critical-bar);
+}
+.owner-shell .luna-attention .luna-attn-expense-main {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.owner-shell .luna-attention .luna-attn-expense-main > p {
+  margin: 0;
+}
+.owner-shell .luna-attention .luna-attn-expense-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.65rem;
+}
+.owner-shell .luna-attention .luna-attn-expense-title strong {
+  font-size: 1.05rem;
+}
+.owner-shell .luna-attention .luna-attn-facts {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: 0.3rem;
+  margin-top: 0.2rem;
+}
+.owner-shell .luna-attention .luna-attn-facts .luna-fp-row {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.05rem;
+  background: rgb(255 255 255 / 78%);
+  font-size: 0.86rem;
+}
+.owner-shell .luna-attention .luna-attn-facts .luna-fp-row dt {
+  color: var(--luna-muted);
+  font-size: 0.78rem;
+}
+.owner-shell .luna-attention .luna-attn-facts .luna-fp-row dd {
+  justify-items: start;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.owner-shell .luna-attention .luna-attn-facts .luna-fp-row-note {
+  color: var(--luna-muted);
+  font-size: 0.78rem;
+}
+.owner-shell .luna-attention .luna-attn-expenses .luna-attn-more {
+  margin-top: 0.7rem;
+}
+.owner-shell .luna-attention .luna-attn-expenses .luna-attn-inline-state[data-kind='empty'] {
+  margin-top: 0.6rem;
+}
+
+@container luna-fp (max-width: 30rem) {
+  .owner-shell .luna-attention .luna-panel li.luna-attn-row,
+  .owner-shell .luna-attention .luna-attn-expense {
+    gap: 0.15rem 0.55rem;
+    padding-inline: 0.65rem;
+  }
+  .owner-shell .luna-attention .luna-attn-row-icon {
+    width: 1.8rem;
+    height: 1.8rem;
+  }
+  .owner-shell .luna-attention .cash-variance-review dl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0 0.5rem;
+  }
+  .owner-shell .luna-attention .cash-variance-review dd + dt {
+    margin-top: 0.3rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .owner-shell .luna-attention .luna-attn-toggle svg {
+    transition: none;
+  }
+}
