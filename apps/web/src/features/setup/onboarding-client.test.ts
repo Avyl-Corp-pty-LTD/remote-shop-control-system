@@ -63,6 +63,17 @@ describe('createFirstShop', () => {
     await expect(attempt).rejects.not.toThrow('bootstrap_closed');
   });
 
+  it.each([
+    'sprint13_3_capabilities_incomplete',
+    'closing_regime_capabilities_incomplete',
+    'sprint13_3_finite_timeout_contract_incomplete',
+  ])('explains a failed platform prerequisite (%s) without a database message', (code) => {
+    const text = shopCreationMessage({ message: code });
+    expect(text).toContain('isn’t fully set up on this system');
+    expect(text).toContain('Contact the person who installed LUNA');
+    expect(text).not.toContain(code);
+  });
+
   it('never shows an unknown backend code', () => {
     expect(shopCreationMessage({ message: 'XX000 internal_assertion' })).toBe(
       'Your shop wasn’t created. Please try again.',

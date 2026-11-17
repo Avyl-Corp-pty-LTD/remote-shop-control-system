@@ -19,6 +19,7 @@ import { Money } from './OwnerMoney';
 import { formatOwnerTime } from './owner-formatters';
 import { cashSections } from './owner-navigation';
 import { useOwnerRead } from './use-owner-read';
+import { CashCutoverProvenance } from './CashCutoverProvenance';
 import { formatBusinessDate } from './report-period';
 import {
   InfoRow,
@@ -872,6 +873,7 @@ export function CashReconciliationSection() {
   const history = useHistoryFirstPage();
   return (
     <section className="luna-cash-section" aria-label="Cash reconciliation">
+      <CashCutoverProvenance />
       <CashSummaryFrame read={cashRead} name="cash reconciliation">
         {(cash) => {
           const matched = matchSession(cash, session);
@@ -991,6 +993,7 @@ export function CashHistorySection() {
         that is still open is marked, and its live cash position is on Overview. Dates are shop
         business dates (Johannesburg time).
       </Banner>
+      <CashCutoverProvenance />
       <OwnerLastVerifiedCash />
       <OwnerSessionHistory />
       <Related>

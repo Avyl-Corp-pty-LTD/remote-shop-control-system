@@ -29,14 +29,43 @@ function money(cents?: string | null) {
   }
 }
 
-function cashContextFailure(error: unknown, state: string | undefined): string {
-  const detail = error instanceof Error ? error.message.toLowerCase() : '';
+/**
+ * PostgREST reports an RPC failure as a plain `{ code, message }` object, not an Error instance,
+ * so the code has to be read from either shape. Reading only `Error` hid every specific reason.
+ */
+function errorDetail(error: unknown): string {
+  if (error instanceof Error) return error.message.toLowerCase();
+  if (typeof error === 'object' && error !== null && 'message' in error) {
+    const { message } = error as { message: unknown };
+    if (typeof message === 'string') return message.toLowerCase();
+  }
+  return '';
+}
+
+type ContextFailure = { readonly text: string; readonly guidance: string };
+
+const CONTEXT_GUIDANCE =
+  'Ask the Owner to check closing setup. Submit count stays unavailable until the server confirms the blind count context.';
+
+function cashContextFailure(error: unknown, state: string | undefined): ContextFailure {
+  const detail = errorDetail(error);
   if (detail.includes('session_not_closing') && state === 'closing')
-    return "Closing isn't activated for this shop, or the server no longer sees this session as closing.";
-  if (detail.includes('session_not_closing')) return 'The shop session is not in closing mode.';
+    return {
+      text: "The server can't start the blind count for this session. Either closing isn't set up for this shop, or the session is no longer in closing mode. Nothing has been counted or recorded.",
+      guidance:
+        'Ask the Owner to open Home and check the session. If it is still closing, press Resume trading to return the shop to trading, then tell AVYL that closing needs to be set up.',
+    };
+  if (detail.includes('session_not_closing'))
+    return { text: 'The shop session is not in closing mode.', guidance: CONTEXT_GUIDANCE };
   if (detail.includes('count_client_required') || detail.includes('blind_context_invalid'))
-    return 'The blind cash-count context is incomplete. Ask the Owner to check the closing setup.';
-  return 'The cash-count setup could not be loaded. Check the connection and try again.';
+    return {
+      text: 'The blind cash-count context is incomplete. Ask the Owner to check the closing setup.',
+      guidance: CONTEXT_GUIDANCE,
+    };
+  return {
+    text: 'The cash-count setup could not be loaded. Check the connection and try again.',
+    guidance: CONTEXT_GUIDANCE,
+  };
 }
 
 type CashCountMessage = { readonly text: string; readonly severity: 'alert' | 'status' };
@@ -55,7 +84,7 @@ export default function WorkerCashCountPage() {
   const [savedAttemptState, setSavedAttemptState] = useState<'PREPARED' | 'SUBMITTED' | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<CashCountMessage | null>(null);
-  const [contextError, setContextError] = useState<string | null>(null);
+  const [contextError, setContextError] = useState<ContextFailure | null>(null);
   const [closeId] = useState(() => crypto.randomUUID());
   const connected = startupState === 'ONLINE_READY';
   const online = connected && !session.stale;
@@ -119,9 +148,7 @@ export default function WorkerCashCountPage() {
       .catch(() => {
         if (!live) return;
         setContext(null);
-        setContextError(
-          'The cash-count setup could not be loaded. Check the connection and try again.',
-        );
+        setContextError(cashContextFailure(new Error('unknown'), undefined));
       });
     return () => {
       live = false;
@@ -306,11 +333,8 @@ export default function WorkerCashCountPage() {
         )}
         {session.session?.state === 'closing' && contextError && (
           <div role="alert">
-            <p>{contextError}</p>
-            <p>
-              Ask the Owner to check closing setup. Submit count stays unavailable until the server
-              confirms the blind count context.
-            </p>
+            <p>{contextError.text}</p>
+            <p>{contextError.guidance}</p>
           </div>
         )}
         {session.session?.state === 'closing' &&

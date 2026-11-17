@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { OwnerProductCostEntry, type ProductCostWriter } from './OwnerProductCostEntry';
 import { Link } from 'react-router-dom';
 import type { OwnerInventoryValuationV1 } from '@avyl/sync-contracts';
 import type {
@@ -46,8 +47,10 @@ type Props = {
   readonly setup: CostingSetupState;
   readonly retrySetup: () => unknown;
   readonly rows: readonly StockProductRow[] | null;
-  readonly children: ReactNode; // guided Cost setup
+  readonly children: ReactNode; // the Activate costing card
   readonly emergency: EmergencyCostRead;
+  /** Lets the Owner enter an opening cost from a product's Details; null hides the form. */
+  readonly costWriter?: ProductCostWriter | null;
 };
 
 /** Amounts are shown only when the reader says they are trustworthy. Null is never zero. */
@@ -209,7 +212,15 @@ function productCoverageTone(v: OwnerInventoryValuationV1, p: Product) {
   return p.costCoverage.toLowerCase();
 }
 
-function ProductRow({ v, p }: { v: OwnerInventoryValuationV1; p: Product }) {
+function ProductRow({
+  v,
+  p,
+  costWriter,
+}: {
+  v: OwnerInventoryValuationV1;
+  p: Product;
+  costWriter: ProductCostWriter | null;
+}) {
   const [open, setOpen] = useState(false);
   const detailsId = `costing-detail-${p.productId}`;
   const qty = (value: string) =>
@@ -321,6 +332,7 @@ function ProductRow({ v, p }: { v: OwnerInventoryValuationV1; p: Product }) {
                 </dd>
               </div>
             </dl>
+            <OwnerProductCostEntry productId={p.productId} writer={costWriter} />
           </td>
         </tr>
       ) : null}
@@ -331,9 +343,11 @@ function ProductRow({ v, p }: { v: OwnerInventoryValuationV1; p: Product }) {
 function ProductValuation({
   v,
   phase,
+  costWriter,
 }: {
   v: OwnerInventoryValuationV1 | undefined;
   phase: ReaderLoadState;
+  costWriter: ProductCostWriter | null;
 }) {
   return (
     <section aria-labelledby="costing-products-title" className="costing-card">
@@ -366,7 +380,7 @@ function ProductValuation({
             </thead>
             <tbody>
               {v.costProducts.map((p) => (
-                <ProductRow key={p.productId} v={v} p={p} />
+                <ProductRow key={p.productId} v={v} p={p} costWriter={costWriter} />
               ))}
             </tbody>
           </table>
@@ -430,7 +444,7 @@ function Attention({
     state === 'BLOCKED' ||
     state === 'AWAITING_AUTHORIZATION' ||
     state === 'READY';
-  // Without a current declarations read, "missing" or "stale" cannot be known; Cost setup
+  // Without a current declarations read, "missing" or "stale" cannot be known; the Activate costing card
   // reports that failure once, so nothing is classified here.
   if (preparing && rows && setup.declarationsState === 'loaded') {
     const latest = latestRevisionByProduct(setup.revisions);
@@ -617,7 +631,9 @@ function StatusBanner({ setup, retry }: { setup: CostingSetupState; retry: () =>
     return (
       <div className="costing-banner costing-banner-attention" role="alert">
         <h3>Costing status could not be loaded</h3>
-        <p>Cost setup stays hidden until LUNA can confirm this shop’s costing status.</p>
+        <p>
+          The Activate costing card stays hidden until LUNA can confirm this shop’s costing status.
+        </p>
         <p>
           <button type="button" className="costing-text-button" onClick={() => void retry()}>
             Retry costing status
@@ -648,6 +664,7 @@ export function OwnerCostingWorkspace({
   rows,
   children,
   emergency,
+  costWriter = null,
 }: Props) {
   const [refreshing, setRefreshing] = useState(false);
   const v = valuation && !valuation.failed ? valuation.data : undefined;
@@ -714,7 +731,7 @@ export function OwnerCostingWorkspace({
         </p>
       ) : null}
       <Attention v={v ?? null} setup={setup} rows={rows} emergency={emergency} />
-      <ProductValuation v={v} phase={valuationPhase} />
+      <ProductValuation v={v} phase={valuationPhase} costWriter={costWriter} />
       {children}
       <Advanced
         v={v ?? null}

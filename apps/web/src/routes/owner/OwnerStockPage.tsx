@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { InventoryRecoveryPanel } from './InventoryRecoveryPanel';
 import { OwnerStockReconciliation } from './OwnerStockReconciliation';
-import { OwnerCostSetup } from './OwnerCostSetup';
+import { ActivateCostingCard } from './ActivateCostingCard';
 import { OwnerCostingWorkspace, type CostingValuationRead } from './OwnerCostingWorkspace';
 import { useCostingSetupState } from './ownerCostingSetupState';
 import { logReaderFailure, readerDiagnostic } from './ownerCostingCopy';
@@ -74,6 +74,7 @@ export default function OwnerStockPage({
   const [openingQuantities, setOpeningQuantities] = useState<Record<string, string>>({});
   const [openingSelected, setOpeningSelected] = useState<Record<string, boolean>>({});
   const [openingBusy, setOpeningBusy] = useState(false);
+  const [costUnresolved, setCostUnresolved] = useState(false);
   const [openingOutcomeUnknown, setOpeningOutcomeUnknown] = useState(false);
   const [productSearch, setProductSearch] = useState('');
   const [productFilter, setProductFilter] = useState<
@@ -876,8 +877,33 @@ export default function OwnerStockPage({
         <OwnerCostingWorkspace
           valuation={costingValuation}
           setup={costingSetup}
-          retrySetup={() => costingSetup.reload().catch(() => undefined)}
+          retrySetup={() =>
+            costingSetup
+              .reload()
+              .then(() => setCostUnresolved(false))
+              .catch(() => undefined)
+          }
           rows={rows}
+          costWriter={
+            rows !== null && rows !== undefined && ownerCostClient.kind === 'ready'
+              ? {
+                  shopId: account.shopId,
+                  actorId: account.userId,
+                  deviceId: account.deviceId,
+                  membershipId: account.membershipId,
+                  shopSessionId: shopSession.session?.id ?? null,
+                  sessionActive: shopSession.session?.state === 'active' && !shopSession.stale,
+                  canSync: capabilities.canSync,
+                  client: ownerCostClient.client,
+                  db: localDatabase,
+                  rows,
+                  setup: costingSetup,
+                  onValuationChange: invalidateStockReads,
+                  unresolved: costUnresolved,
+                  onUnresolvedChange: setCostUnresolved,
+                }
+              : null
+          }
           emergency={{
             state: costsLoadState,
             items: currentCosts,
@@ -886,7 +912,7 @@ export default function OwnerStockPage({
           }}
         >
           {rows !== null && rows !== undefined && ownerCostClient.kind === 'ready' ? (
-            <OwnerCostSetup
+            <ActivateCostingCard
               shopId={account.shopId}
               actorId={account.userId}
               deviceId={account.deviceId}
@@ -899,6 +925,8 @@ export default function OwnerStockPage({
               rows={rows}
               setup={costingSetup}
               onValuationChange={invalidateStockReads}
+              unresolved={costUnresolved}
+              onUnresolvedChange={setCostUnresolved}
             />
           ) : null}
         </OwnerCostingWorkspace>

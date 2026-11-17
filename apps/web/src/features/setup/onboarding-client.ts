@@ -33,6 +33,10 @@ export function shopCreationMessage(
 ): string {
   const key = error?.message?.trim() ?? '';
   if (shopCreationMessages[key]) return shopCreationMessages[key];
+  // A platform prerequisite of the closing regime failed (for example a role timeout). The installer can see the exact
+  // item in the deployment readiness report; the Owner only needs to know to ask them, never a database message.
+  if (/capabilities_incomplete|timeout_contract_incomplete/i.test(key))
+    return 'LUNA isn’t fully set up on this system yet, so your shop can’t be created. Contact the person who installed LUNA.';
   if (typeof navigator !== 'undefined' && !navigator.onLine)
     return 'You’re offline. Connect to the internet and try again.';
   if (/network|fetch|timeout/i.test(key))

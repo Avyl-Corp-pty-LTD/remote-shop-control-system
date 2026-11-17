@@ -46,7 +46,7 @@ export function costingBannerCopy(status: CostingStatus): CostingBannerCopy {
         title: 'Opening cost details need attention',
         body:
           status.missingDeclarations > 0
-            ? `${status.missingDeclarations} ${status.missingDeclarations === 1 ? 'product with stock still needs' : 'products with stock still need'} a valid opening cost declaration. Complete Step 1 below.`
+            ? `${status.missingDeclarations} ${status.missingDeclarations === 1 ? 'product with stock still needs' : 'products with stock still need'} a valid opening cost declaration. Press Details on each product to enter its cost.`
             : 'Review the opening cost details below, then confirm shop readiness.',
         tone: 'attention',
       };
@@ -58,14 +58,14 @@ export function costingBannerCopy(status: CostingStatus): CostingBannerCopy {
       };
     case 'AWAITING_AUTHORIZATION':
       return {
-        title: 'Waiting for AVYL authorization',
-        body: 'Your setup checks are complete. AVYL must issue the controlled, shop-specific authorization before you can activate costing. There is nothing more for you to do here.',
+        title: 'Waiting for release',
+        body: 'Your setup checks are complete. Costing has not been released for this shop yet. There is nothing more for you to do here.',
         tone: 'waiting',
       };
     case 'READY':
       return {
         title: 'Ready for final Owner review',
-        body: 'All requirements are met. Review the opening quantities and cost declarations in Step 3. Activation is permanent and cannot be undone.',
+        body: 'All requirements are met. Confirm your device check in the Activate costing card below. Activation is permanent and cannot be undone.',
         tone: 'ready',
       };
     case 'ACTIVE':
