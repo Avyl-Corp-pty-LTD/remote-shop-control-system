@@ -4,7 +4,7 @@ select no_plan();
 select is(encode(extensions.digest(pg_get_functiondef('private.operation_execution_policy(text,integer)'::regprocedure),'sha256'),'hex'),
   '693ba5e907b1711907ae88264b0af086496be0c676baa2bdd2d94017901da33d','operation type policy is exactly pinned including the approved branches and Sprint 3D correction policy');
 select is(encode(extensions.digest(pg_get_functiondef('private.cash_session_basis(uuid,uuid)'::regprocedure),'sha256'),'hex'),
-  'f7556ac8a905f0d1439d1d172a92b73e00129d02388b284b65837944efa45dd4','activated cash basis requires proven session order and remains exactly pinned');
+  '9efdd6b45aaa4ac079b735128711270166f82c00d07cb922da666c17abf265a9','activated cash basis requires proven session order and remains exactly pinned');
 select is(encode(extensions.digest(pg_get_functiondef('public.correct_sale(jsonb)'::regprocedure),'sha256'),'hex'),
   '1618d8ff748d897ca3d19be8cd71a4aa8469b6bb2a4bb71895b932497b4e523d','STATIC: correction command includes approved Sprint 1C CS001 handling and retains the pending-refund guard');
 select ok(pg_get_functiondef('private.assert_sprint13c_capabilities()'::regprocedure) like

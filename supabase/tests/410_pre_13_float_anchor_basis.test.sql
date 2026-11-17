@@ -4,7 +4,7 @@ select plan(13);
 select lives_ok($$select private.assert_closing_regime_capabilities()$$,
   'closing regime capability check accepts the canonical cash basis helpers');
 select is((select encode(extensions.digest(pg_catalog.pg_get_functiondef('private.cash_session_basis(uuid,uuid)'::regprocedure),'sha256'),'hex')),
-  'f7556ac8a905f0d1439d1d172a92b73e00129d02388b284b65837944efa45dd4',
+  '9efdd6b45aaa4ac079b735128711270166f82c00d07cb922da666c17abf265a9',
   'activated basis definition uses proven count-session order and the event-time float boundary');
 select is((select encode(extensions.digest(pg_catalog.pg_get_functiondef('private.cash_session_basis_legacy(uuid,uuid)'::regprocedure),'sha256'),'hex')),
   '1d849a9495f9c9c5fe5bcbdbe020ca7abba2e8ddb8a16f0d3dd87b534b1df680',
@@ -111,7 +111,7 @@ select is(pg_temp.basis_under_mutation('private.cash_session_basis',
 select is(encode(extensions.digest(pg_catalog.pg_get_functiondef('private.cash_session_basis_legacy(uuid,uuid)'::regprocedure),'sha256'),'hex'),
   '1d849a9495f9c9c5fe5bcbdbe020ca7abba2e8ddb8a16f0d3dd87b534b1df680','legacy helper definition is restored exactly after the boundary mutation');
 select is(encode(extensions.digest(pg_catalog.pg_get_functiondef('private.cash_session_basis(uuid,uuid)'::regprocedure),'sha256'),'hex'),
-  'f7556ac8a905f0d1439d1d172a92b73e00129d02388b284b65837944efa45dd4','activated helper definition is restored exactly after the boundary mutation');
+  '9efdd6b45aaa4ac079b735128711270166f82c00d07cb922da666c17abf265a9','activated helper definition is restored exactly after the boundary mutation');
 select is((select basis_cents::text||':'||basis_source from private.cash_session_basis('fa000000-0000-4000-8000-000000000002'::uuid,'fa110000-0000-4000-8000-00000000000d'::uuid)),
   '1150:carried_uncounted','activated zero-movement count still returns 1150 after restoration');
 

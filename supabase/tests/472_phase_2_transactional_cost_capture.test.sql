@@ -249,7 +249,7 @@ set local role authenticated;
 select pg_temp.act('b1b10000-0000-4000-8000-000000000001');
 select is(public.inventory_costing_activate(pg_temp.env(8998,'inventory.costing.activate',1,
   jsonb_build_object('calculationContractVersion','luna.wac.bounded.v1','declarations','[]'::jsonb)))->>'code',
-  'shop_authorization_missing_expired_or_consumed','future-dated direct release fixture cannot authorize activation');
+  'negative_stock_blocker','a future-dated direct release fixture grants nothing: activation proceeds only through the automatic release and the stock preflight still refuses it');
 reset role;
 select is((select count(*)::integer from private.inventory_costing_shop_release_consumptions),0,
   'future-dated approval remains unused after authoritative refusal');

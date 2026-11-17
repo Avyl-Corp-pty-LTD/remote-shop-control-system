@@ -55,6 +55,7 @@ insert into sprint133_fixture_relations values
   ('public','cash_movements','F','["shop_id","id"]'::jsonb),
   ('public','cash_opening_floats','F','["shop_id","id"]'::jsonb),
   ('public','cash_policies','C','["shop_id","id"]'::jsonb),
+  ('public','cash_regime_cutover_anchors','F','["shop_id"]'::jsonb),
   ('public','closing_attempt_contexts','F','["shop_id","session_id","closing_attempt_seq"]'::jsonb),
   ('public','closing_regime_activation_gate','C','["id"]'::jsonb),
   ('public','closing_regime_activations','C','["shop_id"]'::jsonb),

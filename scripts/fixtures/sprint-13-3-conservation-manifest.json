@@ -493,6 +493,14 @@
       ]
     },
     {
+      "name": "cash_regime_cutover_anchors",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id"
+      ]
+    },
+    {
       "name": "closing_attempt_contexts",
       "class": "F",
       "schema": "public",
