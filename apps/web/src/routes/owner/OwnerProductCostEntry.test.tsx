@@ -38,10 +38,11 @@ const revision = (over: Partial<CostingRevision> = {}): CostingRevision => ({
   ...over,
 });
 const statusOf = (state: CostingStatus['state']) => ({ state }) as CostingStatus;
-const reload = vi.fn(async () => undefined);
+const reload = vi.fn<() => Promise<void>>(async () => undefined);
 
 function renderEntry(opts: {
-  state?: CostingStatus['state'];
+  state?: CostingStatus['state'] | null;
+  loadState?: CostingSetupState['loadState'];
   rows?: StockProductRow[];
   revisions?: CostingRevision[];
   canSync?: boolean;
@@ -49,7 +50,8 @@ function renderEntry(opts: {
   declarationsState?: CostingSetupState['declarationsState'];
 }) {
   const setup = {
-    status: statusOf(opts.state ?? 'PREPARING'),
+    status: opts.state === null ? null : statusOf(opts.state ?? 'PREPARING'),
+    loadState: opts.loadState ?? 'loaded',
     revisions: opts.revisions ?? [],
     declarationsState: opts.declarationsState ?? 'loaded',
     reload,
@@ -78,7 +80,8 @@ function renderEntry(opts: {
 
 beforeEach(() => {
   mocks.submitDeclaration.mockReset();
-  reload.mockClear();
+  reload.mockReset();
+  reload.mockResolvedValue(undefined);
 });
 afterEach(cleanup);
 
@@ -112,6 +115,19 @@ describe('OwnerProductCostEntry — states', () => {
     renderEntry({ state: 'NOT_RELEASED' });
     expect(screen.getByText(/has not been released/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /save cost/i })).toBeNull();
+  });
+
+  it('says status is unavailable, not that costing is unreleased, when the status read failed', () => {
+    renderEntry({ state: null, loadState: 'failed' });
+    expect(screen.getByText(/status is unavailable/i)).toBeInTheDocument();
+    expect(screen.queryByText(/has not been released/i)).toBeNull();
+    expect(screen.queryByRole('button', { name: /save cost/i })).toBeNull();
+  });
+
+  it('says it is checking while the first status read is loading', () => {
+    renderEntry({ state: null, loadState: 'loading' });
+    expect(screen.getByText(/Checking costing status/)).toBeInTheDocument();
+    expect(screen.queryByText(/has not been released/i)).toBeNull();
   });
 
   it('says opening costs are locked once costing is active', () => {
@@ -149,6 +165,20 @@ describe('OwnerProductCostEntry — saving', () => {
     });
     expect(reload).toHaveBeenCalled();
     expect(await screen.findByText('Cost saved.')).toBeInTheDocument();
+  });
+
+  it('keeps the saved confirmation when the follow-up refresh fails, and reports that separately', async () => {
+    mocks.submitDeclaration.mockResolvedValue({ kind: 'recorded', code: 'ok' });
+    reload.mockRejectedValue(new Error('PGRST000 fetch failed'));
+    const user = userEvent.setup();
+    renderEntry({});
+    await user.type(screen.getByLabelText(/Total paid/), '12.50');
+    await user.type(screen.getByLabelText(/Where does this figure/), 'Invoice 7');
+    await user.click(screen.getByRole('button', { name: 'Save cost' }));
+    expect(await screen.findByText('Cost saved.')).toBeInTheDocument();
+    expect(await screen.findByTestId('refresh-failed')).toBeInTheDocument();
+    expect(screen.queryByText(/PGRST000/)).toBeNull();
+    expect(mocks.submitDeclaration).toHaveBeenCalledTimes(1);
   });
 
   it('keeps Save disabled for an invalid amount', async () => {

@@ -95,11 +95,24 @@ export function ActivateCostingCard(props: Props) {
   const [busy, setBusy] = useState(false);
   const { unresolved, onUnresolvedChange: setUnresolved } = props;
   const [message, setMessage] = useState<Outcome | null>(null);
+  // The server outcome above is final once shown; a failed re-read afterwards is reported on its
+  // own and never replaces it.
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  const [stockChanged, setStockChanged] = useState(false);
   const stockedRows = useMemo(
     () => props.rows.filter((row) => BigInt(row.expectedQuantityThousandths) > 0n),
     [props.rows],
   );
   const latestByProduct = useMemo(() => latestRevisionByProduct(revisions), [revisions]);
+
+  // Products whose saved cost no longer matches the stock now on hand (or has none). Computed from
+  // the refreshed stock and declarations, so it names only what actually needs a renewed cost and
+  // leaves every still-current declaration alone.
+  const outdatedProducts = stockedRows.filter(
+    (row) =>
+      declarationCondition(row.expectedQuantityThousandths, latestByProduct.get(row.productId)) !==
+      'current',
+  );
 
   if (!status) return null;
 
@@ -168,10 +181,21 @@ export function ActivateCostingCard(props: Props) {
     });
   }
 
+  /** Re-reads the server state after a confirmed outcome, reporting a failed read separately. */
+  async function refreshAfterOutcome() {
+    try {
+      await reload();
+    } catch {
+      setRefreshFailed(true);
+    }
+  }
+
   async function activate() {
     if (!canActivate || devices === null) return;
     setBusy(true);
     setMessage(null);
+    setRefreshFailed(false);
+    setStockChanged(false);
     try {
       // 1. Record the Owner's device check now, so the server's 30-minute window starts here.
       const attestation = await submitCostingCheckpointAttestation(recordContext(), {
@@ -195,7 +219,7 @@ export function ActivateCostingCard(props: Props) {
                 error: true,
               },
         );
-        await reload();
+        await refreshAfterOutcome();
         return;
       }
       // 2. Activate with exactly the declarations the Owner can see; the server rechecks them all.
@@ -218,6 +242,16 @@ export function ActivateCostingCard(props: Props) {
       });
       if (result.kind === 'recorded') void props.onValuationChange?.().catch(() => undefined);
       if (result.kind === 'unresolved') setUnresolved(true);
+      const stockMoved =
+        (result.kind === 'rejected' ||
+          result.kind === 'needs_attention' ||
+          result.kind === 'not_recorded') &&
+        STOCK_CHANGED_CODES.has(outcomeCode(result) ?? '');
+      if (stockMoved) {
+        // Bring the authoritative quantities up to date. Nothing is retried: the Owner re-confirms.
+        setStockChanged(true);
+        void props.onValuationChange?.().catch(() => undefined);
+      }
       setMessage(
         result.kind === 'recorded'
           ? { text: 'Costing activation confirmed by the server.' }
@@ -226,14 +260,14 @@ export function ActivateCostingCard(props: Props) {
                 text: 'Activation result is still being confirmed. Do not press Activate again. Use “Refresh activation status” to check the outcome.',
               }
             : {
-                text: STOCK_CHANGED_CODES.has(outcomeCode(result) ?? '')
-                  ? 'Stock changed while you were activating, so nothing was activated. Refresh the page, confirm the updated stock quantities and costs, then press Activate again.'
+                text: stockMoved
+                  ? 'Stock changed while you were activating, so nothing was activated and nothing was retried. LUNA is refreshing the stock quantities. Costs for products whose stock did not change were kept.'
                   : 'Activation was refused and nothing was changed. Your device check was recorded and stays valid for 30 minutes.',
                 code: outcomeCode(result) ?? 'connection',
                 error: true,
               },
       );
-      await reload();
+      await refreshAfterOutcome();
     } catch (error) {
       setMessage({
         text: error instanceof Error ? error.message : 'Activation was not confirmed.',
@@ -351,17 +385,52 @@ export function ActivateCostingCard(props: Props) {
           ) : null}
         </div>
       ) : null}
+      {stockChanged && !busy ? (
+        <div role="status" className="costing-message" data-testid="stock-changed-products">
+          {outdatedProducts.length > 0 ? (
+            <>
+              <p>
+                {outdatedProducts.length === 1
+                  ? 'This product’s stock changed, so its cost needs to be entered again:'
+                  : 'These products’ stock changed, so their costs need to be entered again:'}
+              </p>
+              <ul>
+                {outdatedProducts.map((row) => (
+                  <li key={row.productId}>{row.name}</li>
+                ))}
+              </ul>
+              <p>
+                Press Details on each one and enter the total for the quantity now in stock. Your
+                other saved costs and your device check (valid for 30 minutes) are unchanged. Then
+                press Activate costing again.
+              </p>
+            </>
+          ) : (
+            <p>
+              The refreshed stock now matches every saved cost. Nothing has been activated yet:
+              review the checks above and press Activate costing again to confirm.
+            </p>
+          )}
+        </div>
+      ) : null}
+      {refreshFailed ? (
+        <p role="status" className="costing-inline-error" data-testid="refresh-failed">
+          The result above is confirmed by the server. LUNA could not refresh this page afterwards,
+          so the checks above may be out of date. Use “Refresh activation status”.
+        </p>
+      ) : null}
       <button
         type="button"
         className="inventory-touch"
         disabled={busy}
-        onClick={() =>
+        onClick={() => {
+          setRefreshFailed(false);
           void reload()
             .then(() => setUnresolved(false))
             .catch(() =>
               setMessage({ text: 'Costing status could not be refreshed.', error: true }),
-            )
-        }
+            );
+        }}
       >
         Refresh activation status
       </button>

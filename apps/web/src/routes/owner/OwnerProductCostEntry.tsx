@@ -56,11 +56,21 @@ export function OwnerProductCostEntry({
   const [message, setMessage] = useState<{ text: string; error: boolean; code?: string } | null>(
     null,
   );
+  // A failed re-read after a confirmed write is reported beside the result, never instead of it.
+  const [refreshFailed, setRefreshFailed] = useState(false);
 
   if (!writer) return null;
   const { unresolved, onUnresolvedChange: setUnresolved } = writer;
   const status = writer.setup.status;
-  if (!status || status.state === 'NOT_RELEASED')
+  if (!status)
+    return (
+      <p className="costing-secondary" role="status">
+        {writer.setup.loadState === 'loading'
+          ? 'Checking costing status…'
+          : 'Costing status is unavailable right now, so a cost cannot be entered here. Use Refresh.'}
+      </p>
+    );
+  if (status.state === 'NOT_RELEASED')
     return (
       <p className="costing-secondary">
         Costing has not been released for this shop yet, so a cost cannot be entered here.
@@ -120,6 +130,7 @@ export function OwnerProductCostEntry({
     };
     setBusy(true);
     setMessage(null);
+    setRefreshFailed(false);
     try {
       const result = await submitOpeningCostDeclaration(
         createRecordContext({
@@ -163,7 +174,11 @@ export function OwnerProductCostEntry({
               : 'connection',
         });
       }
-      await writer.setup.reload();
+      try {
+        await writer.setup.reload();
+      } catch {
+        setRefreshFailed(true);
+      }
     } catch (error) {
       setMessage({
         text: error instanceof Error ? error.message : 'The cost was not saved.',
@@ -252,6 +267,12 @@ export function OwnerProductCostEntry({
             </details>
           ) : null}
         </div>
+      ) : null}
+      {refreshFailed ? (
+        <p role="status" className="costing-inline-error" data-testid="refresh-failed">
+          The result above is confirmed by the server. LUNA could not refresh this page afterwards,
+          so the figures shown may be out of date. Use Refresh.
+        </p>
       ) : null}
     </form>
   );

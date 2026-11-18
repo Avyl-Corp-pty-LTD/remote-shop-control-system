@@ -54,11 +54,14 @@ const status = (over: Partial<CostingStatus> = {}): CostingStatus => ({
   ...over,
 });
 
-const reload = vi.fn(async () => undefined);
+const reload = vi.fn<() => Promise<void>>(async () => undefined);
+const valuationRefresh = vi.fn();
 type Opts = {
   status?: Partial<CostingStatus>;
   revisions?: CostingRevision[];
   rows?: StockProductRow[];
+  /** Rows the stock reader returns after the card asks for a refresh. */
+  rowsAfterRefresh?: StockProductRow[];
   canSync?: boolean;
   sessionActive?: boolean;
   declarationsState?: CostingSetupState['declarationsState'];
@@ -75,6 +78,7 @@ function renderCard(opts: Opts = {}) {
   };
   function Harness() {
     const [unresolved, setUnresolved] = useState(false);
+    const [rows, setRows] = useState(opts.rows ?? [row()]);
     return (
       <MemoryRouter>
         <ActivateCostingCard
@@ -87,8 +91,12 @@ function renderCard(opts: Opts = {}) {
           canSync={opts.canSync ?? true}
           client={{} as never}
           db={{} as never}
-          rows={opts.rows ?? [row()]}
+          rows={rows}
           setup={setup}
+          onValuationChange={async () => {
+            valuationRefresh();
+            if (opts.rowsAfterRefresh) setRows(opts.rowsAfterRefresh);
+          }}
           unresolved={unresolved}
           onUnresolvedChange={setUnresolved}
         />
@@ -107,7 +115,9 @@ async function confirm(user: ReturnType<typeof userEvent.setup>) {
 
 beforeEach(() => {
   Object.values(mocks).forEach((m) => m.mockReset());
-  reload.mockClear();
+  reload.mockReset();
+  reload.mockResolvedValue(undefined);
+  valuationRefresh.mockClear();
 });
 afterEach(cleanup);
 
@@ -354,25 +364,84 @@ describe('Activate costing card — activation', () => {
   });
 
   it.each(['declaration_quantity_mismatch', 'declaration_revision_stale'])(
-    'asks the Owner to refresh and confirm changed stock after %s, without retrying',
+    'after %s names only the products whose cost is outdated, keeps the rest, and never retries',
     async (code) => {
+      const COFFEE = '10000000-0000-4000-8000-000000000002';
+      const coffee = { ...row('2000'), productId: COFFEE, name: 'Coffee' } as StockProductRow;
+      const coffeeRevision = revision({
+        productId: COFFEE,
+        revisionId: '30000000-0000-4000-8000-000000000002',
+        declaredQuantityThousandths: '2000',
+      });
       mocks.submitCheckpoint.mockResolvedValue({ kind: 'recorded', code: 'ok' });
       mocks.submitActivation.mockResolvedValue({ kind: 'rejected', code });
       const user = userEvent.setup();
-      renderCard();
+      renderCard({
+        rows: [row('5000'), coffee],
+        revisions: [revision(), coffeeRevision],
+        // A Worker sold one Tea while the Owner was activating.
+        rowsAfterRefresh: [row('4000'), coffee],
+      });
       await confirm(user);
       await user.click(button());
       expect(
         await screen.findByText(
-          /Stock changed while you were activating, so nothing was activated/,
+          /Stock changed while you were activating, so nothing was activated and nothing was retried/,
         ),
       ).toBeInTheDocument();
-      expect(screen.getByRole('alert')).toHaveTextContent(
-        'Refresh the page, confirm the updated stock',
-      );
+      expect(valuationRefresh).toHaveBeenCalledTimes(1);
+      const panel = await screen.findByTestId('stock-changed-products');
+      expect(within(panel).getByText('Tea')).toBeInTheDocument();
+      expect(within(panel).queryByText('Coffee')).toBeNull();
+      expect(panel).toHaveTextContent('device check (valid for 30 minutes) are unchanged');
       expect(mocks.submitActivation).toHaveBeenCalledTimes(1);
+      expect(mocks.submitCheckpoint).toHaveBeenCalledTimes(1);
     },
   );
+
+  it('does not claim a mismatch it cannot see: with unchanged refreshed stock it asks for renewed confirmation only', async () => {
+    mocks.submitCheckpoint.mockResolvedValue({ kind: 'recorded', code: 'ok' });
+    mocks.submitActivation.mockResolvedValue({
+      kind: 'rejected',
+      code: 'declaration_quantity_mismatch',
+    });
+    const user = userEvent.setup();
+    renderCard();
+    await confirm(user);
+    await user.click(button());
+    const panel = await screen.findByTestId('stock-changed-products');
+    expect(panel).toHaveTextContent('Nothing has been activated yet');
+    expect(mocks.submitActivation).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the server-confirmed success when the follow-up refresh fails, and says so separately', async () => {
+    mocks.submitCheckpoint.mockResolvedValue({ kind: 'recorded', code: 'ok' });
+    mocks.submitActivation.mockResolvedValue({ kind: 'recorded', code: 'ok' });
+    reload.mockRejectedValue(new Error('PGRST000 fetch failed'));
+    const user = userEvent.setup();
+    renderCard();
+    await confirm(user);
+    await user.click(button());
+    expect(await screen.findByText(/Costing activation confirmed by the server/)).toBeVisible();
+    expect(await screen.findByTestId('refresh-failed')).toHaveTextContent(
+      'could not refresh this page afterwards',
+    );
+    expect(screen.queryByText(/PGRST000/)).toBeNull();
+    expect(mocks.submitActivation).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a server refusal when the follow-up refresh fails', async () => {
+    mocks.submitCheckpoint.mockResolvedValue({ kind: 'recorded', code: 'ok' });
+    mocks.submitActivation.mockResolvedValue({ kind: 'rejected', code: 'PENDING_OPERATION' });
+    reload.mockRejectedValue(new Error('network down'));
+    const user = userEvent.setup();
+    renderCard();
+    await confirm(user);
+    await user.click(button());
+    expect(await screen.findByText(/Activation was refused and nothing was changed/)).toBeVisible();
+    expect(await screen.findByTestId('refresh-failed')).toBeVisible();
+    expect(screen.queryByText(/network down/)).toBeNull();
+  });
 
   it('blocks a second attempt after an unresolved result until status is refreshed', async () => {
     mocks.submitCheckpoint.mockResolvedValue({ kind: 'recorded', code: 'ok' });
