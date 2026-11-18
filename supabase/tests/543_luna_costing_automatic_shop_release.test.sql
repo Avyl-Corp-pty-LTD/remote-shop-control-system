@@ -147,5 +147,124 @@ select ok((select not has_table_privilege('authenticated','private.inventory_cos
   and not has_table_privilege('service_role','private.inventory_costing_shop_release_authorizations','INSERT')),
   'application roles still cannot write authorizations directly');
 
+
+-- 7. Authorization time-window guards (authorized_at <= now() and expires_at > now()). With the automatic release a direct
+-- row that is outside its window must be IGNORED (the activation mints its own row), and a row inside it must be the one consumed.
+insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data) values
+ ('54310000-0000-4000-8000-000000000003','authenticated','authenticated','ar-owner-c@example.test','',now(),'{}','{}');
+insert into public.shops(id,name) values ('54300000-0000-4000-8000-000000000003','Time window shop C');
+insert into public.shop_memberships(shop_id,user_id,role) values ('54300000-0000-4000-8000-000000000003','54310000-0000-4000-8000-000000000003','owner');
+insert into public.devices(shop_id,id,first_seen_by) values ('54300000-0000-4000-8000-000000000003','54330000-0000-4000-8000-000000000003','54310000-0000-4000-8000-000000000003');
+set local role authenticated;
+select pg_temp.ar_act('54310000-0000-4000-8000-000000000003');
+select lives_ok($$select public.open_shop_session('54320000-0000-4000-8000-000000000003','54300000-0000-4000-8000-000000000003')$$,'shop C: prior session opens');
+select lives_ok($$select public.activate_shop_session('54320000-0000-4000-8000-000000000003')$$,'shop C: prior session activates');
+select lives_ok($$select public.begin_shop_closing('54320000-0000-4000-8000-000000000003')$$,'shop C: prior session begins closing');
+select lives_ok($$select public.close_shop_session('54320000-0000-4000-8000-000000000003')$$,'shop C: prior session closes');
+select lives_ok($$select public.open_shop_session('54320000-0000-4000-8000-000000000031','54300000-0000-4000-8000-000000000003')$$,'shop C: fresh session opens');
+select lives_ok($$select public.activate_shop_session('54320000-0000-4000-8000-000000000031')$$,'shop C: fresh session activates');
+select lives_ok($$select public.create_product('54340000-0000-4000-8000-000000000003','54300000-0000-4000-8000-000000000003','Window product C','physical','each','fixed','54350000-0000-4000-8000-000000000003',1000)$$,'shop C: product is created');
+select is(public.inventory_opening_balance(pg_temp.ar_env(131,'54310000-0000-4000-8000-000000000003','54330000-0000-4000-8000-000000000003','54320000-0000-4000-8000-000000000031','54300000-0000-4000-8000-000000000003','inventory.opening_balance',
+  jsonb_build_object('openingId','54363000-0000-4000-8000-000000000001','lines',jsonb_build_array(jsonb_build_object(
+    'lineId','54373000-0000-4000-8000-000000000001','productId','54340000-0000-4000-8000-000000000003','quantityThousandths','3000')))))->>'code','opening_recorded','shop C: opening stock');
+select is(public.inventory_costing_declaration_save_v1(pg_temp.ar_env(132,'54310000-0000-4000-8000-000000000003','54330000-0000-4000-8000-000000000003','54320000-0000-4000-8000-000000000031','54300000-0000-4000-8000-000000000003','inventory.costing.declaration_save',
+  jsonb_build_object('productId','54340000-0000-4000-8000-000000000003','expectedQuantityThousandths','3000','basis','known','valueMinor','600',
+    'evidence','Verified opening receipt record','expectedRevisionId',null)))->>'code','declaration_saved','shop C: declaration saved');
+select is(public.inventory_costing_checkpoint_attest(pg_temp.ar_env(133,'54310000-0000-4000-8000-000000000003','54330000-0000-4000-8000-000000000003','54320000-0000-4000-8000-000000000031','54300000-0000-4000-8000-000000000003','inventory.costing.checkpoint_attest',
+  jsonb_build_object('knownDeviceCount',1,'evidence','Owner checked the known device')))->>'code','checkpoint_attested','shop C: device check attested');
+reset role;
+insert into private.inventory_costing_shop_release_authorizations(shop_id,contract_version,approval_reference,authorized_by,authorized_at,expires_at)
+values ('54300000-0000-4000-8000-000000000003','luna.wac.bounded.v1','TEST-ONLY expired window','pgTAP 543',clock_timestamp()-interval '2 days',clock_timestamp()-interval '1 day');
+set local role authenticated;
+select pg_temp.ar_act('54310000-0000-4000-8000-000000000003');
+select is(public.inventory_costing_activate(pg_temp.ar_env(134,'54310000-0000-4000-8000-000000000003','54330000-0000-4000-8000-000000000003','54320000-0000-4000-8000-000000000031','54300000-0000-4000-8000-000000000003','inventory.costing.activate',
+  jsonb_build_object('calculationContractVersion','luna.wac.bounded.v1','declarations',jsonb_build_array(jsonb_build_object(
+    'productId','54340000-0000-4000-8000-000000000003','expectedQuantityThousandths','3000','basis','known','valueMinor','600','evidence','Verified opening receipt record')))))->>'code',
+  'costing_activated','shop C (only an EXPIRED direct authorization): activation succeeds');
+reset role;
+select is((select a.approval_reference from private.inventory_costing_shop_release_consumptions c
+  join private.inventory_costing_shop_release_authorizations a using(authorization_id) where a.shop_id='54300000-0000-4000-8000-000000000003'),
+  'automatic:global-release:luna.wac.bounded.v1',
+  'WINDOW NEGATIVE (expired): the out-of-window direct row was ignored and the activation consumed its own automatic row');
+select is((select count(*)::integer from private.inventory_costing_shop_release_consumptions c
+  join private.inventory_costing_shop_release_authorizations a using(authorization_id) where a.shop_id='54300000-0000-4000-8000-000000000003' and a.approval_reference='TEST-ONLY expired window'),0,
+  'WINDOW NEGATIVE (expired): the out-of-window row stays unconsumed');
+insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data) values
+ ('54310000-0000-4000-8000-000000000004','authenticated','authenticated','ar-owner-d@example.test','',now(),'{}','{}');
+insert into public.shops(id,name) values ('54300000-0000-4000-8000-000000000004','Time window shop D');
+insert into public.shop_memberships(shop_id,user_id,role) values ('54300000-0000-4000-8000-000000000004','54310000-0000-4000-8000-000000000004','owner');
+insert into public.devices(shop_id,id,first_seen_by) values ('54300000-0000-4000-8000-000000000004','54330000-0000-4000-8000-000000000004','54310000-0000-4000-8000-000000000004');
+set local role authenticated;
+select pg_temp.ar_act('54310000-0000-4000-8000-000000000004');
+select lives_ok($$select public.open_shop_session('54320000-0000-4000-8000-000000000004','54300000-0000-4000-8000-000000000004')$$,'shop D: prior session opens');
+select lives_ok($$select public.activate_shop_session('54320000-0000-4000-8000-000000000004')$$,'shop D: prior session activates');
+select lives_ok($$select public.begin_shop_closing('54320000-0000-4000-8000-000000000004')$$,'shop D: prior session begins closing');
+select lives_ok($$select public.close_shop_session('54320000-0000-4000-8000-000000000004')$$,'shop D: prior session closes');
+select lives_ok($$select public.open_shop_session('54320000-0000-4000-8000-000000000041','54300000-0000-4000-8000-000000000004')$$,'shop D: fresh session opens');
+select lives_ok($$select public.activate_shop_session('54320000-0000-4000-8000-000000000041')$$,'shop D: fresh session activates');
+select lives_ok($$select public.create_product('54340000-0000-4000-8000-000000000004','54300000-0000-4000-8000-000000000004','Window product D','physical','each','fixed','54350000-0000-4000-8000-000000000004',1000)$$,'shop D: product is created');
+select is(public.inventory_opening_balance(pg_temp.ar_env(141,'54310000-0000-4000-8000-000000000004','54330000-0000-4000-8000-000000000004','54320000-0000-4000-8000-000000000041','54300000-0000-4000-8000-000000000004','inventory.opening_balance',
+  jsonb_build_object('openingId','54364000-0000-4000-8000-000000000001','lines',jsonb_build_array(jsonb_build_object(
+    'lineId','54374000-0000-4000-8000-000000000001','productId','54340000-0000-4000-8000-000000000004','quantityThousandths','3000')))))->>'code','opening_recorded','shop D: opening stock');
+select is(public.inventory_costing_declaration_save_v1(pg_temp.ar_env(142,'54310000-0000-4000-8000-000000000004','54330000-0000-4000-8000-000000000004','54320000-0000-4000-8000-000000000041','54300000-0000-4000-8000-000000000004','inventory.costing.declaration_save',
+  jsonb_build_object('productId','54340000-0000-4000-8000-000000000004','expectedQuantityThousandths','3000','basis','known','valueMinor','600',
+    'evidence','Verified opening receipt record','expectedRevisionId',null)))->>'code','declaration_saved','shop D: declaration saved');
+select is(public.inventory_costing_checkpoint_attest(pg_temp.ar_env(143,'54310000-0000-4000-8000-000000000004','54330000-0000-4000-8000-000000000004','54320000-0000-4000-8000-000000000041','54300000-0000-4000-8000-000000000004','inventory.costing.checkpoint_attest',
+  jsonb_build_object('knownDeviceCount',1,'evidence','Owner checked the known device')))->>'code','checkpoint_attested','shop D: device check attested');
+reset role;
+insert into private.inventory_costing_shop_release_authorizations(shop_id,contract_version,approval_reference,authorized_by,authorized_at,expires_at)
+values ('54300000-0000-4000-8000-000000000004','luna.wac.bounded.v1','TEST-ONLY future window','pgTAP 543',clock_timestamp()+interval '1 day',clock_timestamp()+interval '7 days');
+set local role authenticated;
+select pg_temp.ar_act('54310000-0000-4000-8000-000000000004');
+select is(public.inventory_costing_activate(pg_temp.ar_env(144,'54310000-0000-4000-8000-000000000004','54330000-0000-4000-8000-000000000004','54320000-0000-4000-8000-000000000041','54300000-0000-4000-8000-000000000004','inventory.costing.activate',
+  jsonb_build_object('calculationContractVersion','luna.wac.bounded.v1','declarations',jsonb_build_array(jsonb_build_object(
+    'productId','54340000-0000-4000-8000-000000000004','expectedQuantityThousandths','3000','basis','known','valueMinor','600','evidence','Verified opening receipt record')))))->>'code',
+  'costing_activated','shop D (only a FUTURE-DATED direct authorization): activation succeeds');
+reset role;
+select is((select a.approval_reference from private.inventory_costing_shop_release_consumptions c
+  join private.inventory_costing_shop_release_authorizations a using(authorization_id) where a.shop_id='54300000-0000-4000-8000-000000000004'),
+  'automatic:global-release:luna.wac.bounded.v1',
+  'WINDOW NEGATIVE (future): the out-of-window direct row was ignored and the activation consumed its own automatic row');
+select is((select count(*)::integer from private.inventory_costing_shop_release_consumptions c
+  join private.inventory_costing_shop_release_authorizations a using(authorization_id) where a.shop_id='54300000-0000-4000-8000-000000000004' and a.approval_reference='TEST-ONLY future window'),0,
+  'WINDOW NEGATIVE (future): the out-of-window row stays unconsumed');
+insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data) values
+ ('54310000-0000-4000-8000-000000000005','authenticated','authenticated','ar-owner-e@example.test','',now(),'{}','{}');
+insert into public.shops(id,name) values ('54300000-0000-4000-8000-000000000005','Time window shop E');
+insert into public.shop_memberships(shop_id,user_id,role) values ('54300000-0000-4000-8000-000000000005','54310000-0000-4000-8000-000000000005','owner');
+insert into public.devices(shop_id,id,first_seen_by) values ('54300000-0000-4000-8000-000000000005','54330000-0000-4000-8000-000000000005','54310000-0000-4000-8000-000000000005');
+set local role authenticated;
+select pg_temp.ar_act('54310000-0000-4000-8000-000000000005');
+select lives_ok($$select public.open_shop_session('54320000-0000-4000-8000-000000000005','54300000-0000-4000-8000-000000000005')$$,'shop E: prior session opens');
+select lives_ok($$select public.activate_shop_session('54320000-0000-4000-8000-000000000005')$$,'shop E: prior session activates');
+select lives_ok($$select public.begin_shop_closing('54320000-0000-4000-8000-000000000005')$$,'shop E: prior session begins closing');
+select lives_ok($$select public.close_shop_session('54320000-0000-4000-8000-000000000005')$$,'shop E: prior session closes');
+select lives_ok($$select public.open_shop_session('54320000-0000-4000-8000-000000000051','54300000-0000-4000-8000-000000000005')$$,'shop E: fresh session opens');
+select lives_ok($$select public.activate_shop_session('54320000-0000-4000-8000-000000000051')$$,'shop E: fresh session activates');
+select lives_ok($$select public.create_product('54340000-0000-4000-8000-000000000005','54300000-0000-4000-8000-000000000005','Window product E','physical','each','fixed','54350000-0000-4000-8000-000000000005',1000)$$,'shop E: product is created');
+select is(public.inventory_opening_balance(pg_temp.ar_env(151,'54310000-0000-4000-8000-000000000005','54330000-0000-4000-8000-000000000005','54320000-0000-4000-8000-000000000051','54300000-0000-4000-8000-000000000005','inventory.opening_balance',
+  jsonb_build_object('openingId','54365000-0000-4000-8000-000000000001','lines',jsonb_build_array(jsonb_build_object(
+    'lineId','54375000-0000-4000-8000-000000000001','productId','54340000-0000-4000-8000-000000000005','quantityThousandths','3000')))))->>'code','opening_recorded','shop E: opening stock');
+select is(public.inventory_costing_declaration_save_v1(pg_temp.ar_env(152,'54310000-0000-4000-8000-000000000005','54330000-0000-4000-8000-000000000005','54320000-0000-4000-8000-000000000051','54300000-0000-4000-8000-000000000005','inventory.costing.declaration_save',
+  jsonb_build_object('productId','54340000-0000-4000-8000-000000000005','expectedQuantityThousandths','3000','basis','known','valueMinor','600',
+    'evidence','Verified opening receipt record','expectedRevisionId',null)))->>'code','declaration_saved','shop E: declaration saved');
+select is(public.inventory_costing_checkpoint_attest(pg_temp.ar_env(153,'54310000-0000-4000-8000-000000000005','54330000-0000-4000-8000-000000000005','54320000-0000-4000-8000-000000000051','54300000-0000-4000-8000-000000000005','inventory.costing.checkpoint_attest',
+  jsonb_build_object('knownDeviceCount',1,'evidence','Owner checked the known device')))->>'code','checkpoint_attested','shop E: device check attested');
+reset role;
+insert into private.inventory_costing_shop_release_authorizations(shop_id,contract_version,approval_reference,authorized_by,authorized_at,expires_at)
+values ('54300000-0000-4000-8000-000000000005','luna.wac.bounded.v1','TEST-ONLY valid window','pgTAP 543',clock_timestamp()-interval '1 minute',clock_timestamp()+interval '1 day');
+set local role authenticated;
+select pg_temp.ar_act('54310000-0000-4000-8000-000000000005');
+select is(public.inventory_costing_activate(pg_temp.ar_env(154,'54310000-0000-4000-8000-000000000005','54330000-0000-4000-8000-000000000005','54320000-0000-4000-8000-000000000051','54300000-0000-4000-8000-000000000005','inventory.costing.activate',
+  jsonb_build_object('calculationContractVersion','luna.wac.bounded.v1','declarations',jsonb_build_array(jsonb_build_object(
+    'productId','54340000-0000-4000-8000-000000000005','expectedQuantityThousandths','3000','basis','known','valueMinor','600','evidence','Verified opening receipt record')))))->>'code',
+  'costing_activated','shop E (a VALID direct authorization): activation succeeds');
+reset role;
+select is((select a.approval_reference from private.inventory_costing_shop_release_consumptions c
+  join private.inventory_costing_shop_release_authorizations a using(authorization_id) where a.shop_id='54300000-0000-4000-8000-000000000005'),'TEST-ONLY valid window',
+  'WINDOW POSITIVE: a direct authorization with authorized_at <= now() < expires_at is the one consumed');
+select is((select count(*)::integer from private.inventory_costing_shop_release_authorizations where shop_id='54300000-0000-4000-8000-000000000005'),1,
+  'WINDOW POSITIVE: and no automatic row was minted beside it');
+
 select * from finish();
 rollback;

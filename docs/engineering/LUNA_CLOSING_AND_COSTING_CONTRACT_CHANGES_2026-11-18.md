@@ -1,0 +1,78 @@
+# LUNA closing and costing contract changes (2026-11-18)
+
+Status: item 1 is implemented in migration `20261118100000` and verified on a disposable stack. Item 6 is a **proposal only**: no migration for it exists and none may be applied anywhere until the exact text below has been reviewed.
+
+## Item 1 — creating a shop must not change how other shops close
+
+### Verified behaviour (before this change)
+
+- `private.activate_closing_regime_for_new_shop_v1` (20261117110000) inserted the global, immutable `public.closing_regime_activation_gate` row as a side effect of preparing one shop.
+- `begin_shop_closing_v2` and `begin_shop_closing` (20261117130000) refuse every shop without a `closing_regime_activations` row as soon as that gate exists.
+- Therefore preparing one shop could switch on a deployment-wide refusal for every unactivated shop, irreversibly. The 20261117110000 header said the opposite.
+- Reachability: the only caller, `luna_create_first_owner_shop_v1`, runs only while `public.shops` is empty, so it cannot reach a pre-existing shop today. It does affect every shop provisioned afterwards by another path (operator, seed, integration provisioning), and any future second-shop onboarding would turn the fault into an outage. The architecture was wrong even though the shipped trigger path was narrow.
+
+### Contract after this change
+
+1. The gate means exactly one thing: an operator ran `enable_closing_regime_activation`. Onboarding no longer writes it.
+2. A new shop receives its two per-shop rows under a narrow token (`avyl.closing_regime_activation = 'new_shop'`). The choke accepts that token only for an INSERT with no boundary session, no closing attempt and no history sequence. Its original rule (token `trusted` and gate present) is unchanged for every other writer. Updates and deletes stay refused and the activation tables stay immutable.
+3. The row carries its own provenance, `automatic-new-shop-v1`.
+4. The begin-closing preflight is unchanged in meaning: with the operator gate enabled, an unactivated shop is refused before any state change. It ignores a gate row whose version is `automatic-new-shop-v1` (written only by the superseded implicit path), so a database that already carries such a row is not switched to enforcement by it.
+5. Authorisation still precedes the preflight, so a stranger learns nothing about activation state.
+6. Legacy cash-history integrity: no cash count, movement, float, session or anchor is read or written by the change. `activate_stock_count_regime` and `record_cash_cutover_anchor_v1` are untouched except that the anchor guard now spends its write token on first use.
+
+### Operational consequences (decisions for the operator, not defects)
+
+- A database that already holds an `automatic-new-shop-v1` gate row cannot have enforcement switched on, because the gate row is immutable. Only throw-away databases are known to be in that state (the CEO preview carries the operator gate `ceo-approved-universal-closing-20261117`). If a real database is found in that state it needs an engineering decision, not a quiet edit.
+- In a deployment where the operator has not enabled the gate, an unactivated legacy shop that uses the new application's blind-count flow (`begin_shop_closing_v2`) still reaches the old CLOSING dead end. That behaviour existed before the first-run work and is closed by the operator enabling the gate after activating every shop, which is the order `closing_regime_rollout_status.outstanding_action` already reports.
+
+### Evidence
+
+pgTAP 550 (59 assertions): legacy shops L1 and L3 and a prepared shop N2 in one database. N2 is prepared while L1 and L3 are unactivated. The gate stays absent. L1 closes normally on the legacy path and N2 completes the blind stock count, blind cash count and normal close. After the operator enables the gate, L1 is refused with `closing_not_activated`, N2 still closes, and the operator activation of L1 anchors its R95 legacy count. 544 and 545 assert the new provenance and the explicit operator gate. 547 (guard) and 546 (cash cutover) are unchanged and pass.
+
+## Item 6 — per-shop costing authorization (PROPOSAL, NOT APPLIED)
+
+### Verified effect of `20261117100000_luna_costing_automatic_shop_release`
+
+- `inventory_costing_status_v1` now sets `shop_release := global_release`, so `AWAITING_AUTHORIZATION` can no longer be returned. The Owner UI's "Waiting for release" banner, the "Activation authorization" readiness row and the stubbed e2e state are unreachable against a real backend.
+- `cost_activate_shop` mints a per-shop authorization row (`automatic:global-release:<contract>`) inside the activation transaction and consumes it in the same transaction. Provenance still records the Owner, session, operation and contract, and the Owner's device-check attestation (device count, how checked, tick) is still required.
+- What was removed: AVYL's ability to hold back one shop after the global approval exists. Any Owner whose shop satisfies the technical preconditions can activate an irreversible costing regime. The only remaining control is the global contract approval.
+
+### Smallest safe correction: an explicit per-shop HOLD (default allow, auditable deny)
+
+This keeps the Owner self-service the CEO wants and restores the brake without a daily AVYL step:
+
+```sql
+-- private, maintenance-only; never granted to an API role
+create table private.inventory_costing_shop_holds (
+  hold_id uuid primary key default gen_random_uuid(),
+  shop_id uuid not null references public.shops(id) on delete restrict,
+  contract_version text not null,
+  reason text not null check (length(btrim(reason)) between 1 and 500),
+  placed_by text not null check (length(btrim(placed_by)) between 1 and 200),
+  placed_at timestamptz not null default clock_timestamp(),
+  released_at timestamptz,
+  released_by text,
+  release_reason text,
+  check ((released_at is null) = (released_by is null and release_reason is null))
+);
+-- Append-only except the single release transition (null -> set); no delete, no truncate.
+```
+
+- `private.place_inventory_costing_shop_hold(shop, contract, reason, placed_by)` and `private.release_inventory_costing_shop_hold(hold_id, release_reason, released_by)`: SECURITY DEFINER, `search_path=''`, revoked from `public, anon, authenticated, service_role`, run only from a trusted maintenance session (same posture as `issue_inventory_costing_shop_authorization`).
+- `inventory_costing_status_v1`: `shop_release := global_release and not exists(unreleased hold for the shop and contract)`. `AWAITING_AUTHORIZATION` becomes reachable again with accurate meaning ("held for this shop").
+- `cost_activate_shop`: before the lookup and before any automatic mint, an unreleased hold for the shop and contract raises the existing `COSTING_ACTIVATION_REFUSED: SHOP_AUTHORIZATION_MISSING_EXPIRED_OR_CONSUMED` (CA001). A hold blocks both a direct authorization and the automatic one.
+- No Owner-visible change for shops without a hold. The activation record already names the authorising path, the Owner, the session and the operation, so the "explicit, auditable shop activation authorization" is the minted row, its consumption record and the provenance row, plus the new hold ledger for denials.
+
+### Alternatives considered
+
+| Option                               | Effect                           | Why not first choice                                                                                |
+| ------------------------------------ | -------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Per-shop positive allow-list (waves) | Strongest control                | Reintroduces a per-shop AVYL ticket for every new customer shop, the exact friction the CEO removed |
+| Time-boxed global approval           | Control by contract version only | Cannot stop one shop                                                                                |
+| Do nothing                           | Simplest                         | Leaves no way to stop a single shop; UI and e2e keep describing an unreachable state                |
+
+### Required before any application
+
+- pgTAP: hold blocks activation and status `AWAITING_AUTHORIZATION`; release restores; a hold on another shop or contract has no effect; hold rows are append-only; API roles cannot read, write or execute anything new; 472/476/543 expectations unchanged for shops without a hold.
+- Classification: new private table in the conservation manifest (`.json` and `.inc`), new SECURITY DEFINER functions in suite 130's manifest.
+- Independent review of the exact SQL, then application first to a disposable stack only.

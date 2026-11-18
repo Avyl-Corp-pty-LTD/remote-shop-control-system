@@ -201,6 +201,14 @@ select is(public.inventory_opening_balance(pg_temp.env(20,'54500000-0000-4000-80
   jsonb_build_object('openingId','54560000-0000-4000-8000-0000000000a1','lines',jsonb_build_array(jsonb_build_object(
     'lineId','54570000-0000-4000-8000-0000000000a1','productId','54540000-0000-4000-8000-0000000000a1','quantityThousandths','5000')))))->>'code',
   'opening_recorded','LEGACY opening stock of 5 is recorded');
+reset role;
+-- The operator, not onboarding, switches the refusal on for the deployment.
+select ok(not exists(select 1 from public.closing_regime_activation_gate),'LEGACY onboarding the first shop left the deployment gate unrecorded');
+set local role service_role;
+select set_config('request.jwt.claims','{"role":"service_role","aud":"service_role"}',true);
+select is(public.enable_closing_regime_activation('545-test-v1','54500000-0000-4000-8000-000000000003')->>'enabled','true','LEGACY the operator enables the deployment gate');
+reset role;
+set local role authenticated;
 select pg_temp.act('54500000-0000-4000-8000-000000000004');
 select throws_ok($$select public.begin_shop_closing_v2('54520000-0000-4000-8000-0000000000a1',3)$$,
   'P0001','closing_not_activated','LEGACY the Worker is refused with closing_not_activated (v2): the dead end can no longer be entered');

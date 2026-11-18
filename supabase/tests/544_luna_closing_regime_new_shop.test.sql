@@ -59,9 +59,10 @@ select ok((select boundary_session_id is null and boundary_closing_attempt_seq i
     and activated_by='54400000-0000-4000-8000-000000000001'::uuid
   from public.closing_regime_activations where shop_id=current_setting('closing.new_shop')::uuid),
   'a new shop has no boundary: there is no history to grandfather, and the Owner is recorded');
-select is((select capability_version from public.closing_regime_activation_gate),'automatic-new-shop-v1',
-  'the deployment gate was recorded by the automatic path, naming its capability version');
-select is((select count(*)::integer from public.closing_regime_activation_gate),1,'exactly one gate row exists');
+select is((select count(*)::integer from public.closing_regime_activation_gate),0,
+  'CROSS-SHOP ISOLATION: preparing a new shop does not record the deployment-wide gate (that is an operator decision)');
+select is((select capability_version from public.closing_regime_activations where shop_id=current_setting('closing.new_shop')::uuid),'automatic-new-shop-v1',
+  'the new shop row names its own automatic provenance');
 
 -- Repeating onboarding is idempotent ---------------------------------------------------
 set local role authenticated;
@@ -106,14 +107,19 @@ insert into public.shop_memberships(shop_id,user_id,role) values
  ('54400000-0000-4000-8000-0000000000c1','54400000-0000-4000-8000-000000000003','owner');
 set local role service_role;
 select set_config('request.jwt.claims','{"role":"service_role","aud":"service_role"}',true);
+select throws_ok($$select public.activate_stock_count_regime('54400000-0000-4000-8000-0000000000c1','54400000-0000-4000-8000-000000000003')$$,
+  'P0001','closing_regime_activation_not_enabled','the operator path still needs the operator-enabled gate (it is no longer implied by onboarding)');
+select is(public.enable_closing_regime_activation('544-test-v1','54400000-0000-4000-8000-000000000003')->>'enabled','true','the operator enables the gate explicitly');
 select is(public.activate_stock_count_regime('54400000-0000-4000-8000-0000000000c1','54400000-0000-4000-8000-000000000003')->>'activated','true',
   'the operator path activates an empty shop');
 reset role;
-select is((select row(a.boundary_session_id,a.boundary_closing_attempt_seq,a.boundary_history_seq,a.capability_version)::text
+select is((select row(a.boundary_session_id,a.boundary_closing_attempt_seq,a.boundary_history_seq)::text
     from public.closing_regime_activations a where a.shop_id='54400000-0000-4000-8000-0000000000c1'),
-  (select row(a.boundary_session_id,a.boundary_closing_attempt_seq,a.boundary_history_seq,a.capability_version)::text
+  (select row(a.boundary_session_id,a.boundary_closing_attempt_seq,a.boundary_history_seq)::text
     from public.closing_regime_activations a where a.shop_id=current_setting('closing.new_shop')::uuid),
   'the closing activation written for a new shop has the same shape as the operator path writes for an empty shop');
+select is((select capability_version from public.closing_regime_activations where shop_id='54400000-0000-4000-8000-0000000000c1'),'544-test-v1',
+  'the operator row carries the operator gate version, the automatic row its own');
 select is((select row(a.boundary_session_id,a.boundary_history_seq)::text from public.stock_count_regime_activations a
     where a.shop_id='54400000-0000-4000-8000-0000000000c1'),
   (select row(a.boundary_session_id,a.boundary_history_seq)::text from public.stock_count_regime_activations a
