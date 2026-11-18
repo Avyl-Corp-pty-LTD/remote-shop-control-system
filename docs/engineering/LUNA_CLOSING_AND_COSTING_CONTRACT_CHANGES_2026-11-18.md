@@ -53,7 +53,9 @@ create table private.inventory_costing_shop_holds (
   released_at timestamptz,
   released_by text,
   release_reason text,
-  check ((released_at is null) = (released_by is null and release_reason is null))
+  check ((released_at is null and released_by is null and release_reason is null)
+    or (released_at is not null and length(btrim(released_by)) between 1 and 200
+        and length(btrim(release_reason)) between 1 and 500))
 );
 alter table private.inventory_costing_shop_holds enable row level security;
 alter table private.inventory_costing_shop_holds force row level security;
@@ -80,6 +82,7 @@ create trigger inventory_costing_shop_hold_no_truncate before truncate on privat
   for each statement execute function private.guard_inventory_costing_shop_hold();
 ```
 
+- Serialization: placing a hold takes the same per-shop costing advisory lock that `cost_activate_shop` holds (`pg_advisory_xact_lock(private.cost_gate_key(shop))`) for the whole transaction, so a hold either commits before an activation reads it (activation refused) or waits until that activation has committed (the hold then reports the shop as already active and changes nothing). A hold can never be placed "during" an activation and be silently ignored.
 - `private.place_inventory_costing_shop_hold(shop, contract, reason, placed_by)` and `private.release_inventory_costing_shop_hold(hold_id, release_reason, released_by)`: SECURITY DEFINER, `search_path=''`, revoked from `public, anon, authenticated, service_role`, run only from a trusted maintenance session (same posture as `issue_inventory_costing_shop_authorization`).
 - `inventory_costing_status_v1`: `shop_release := global_release and not exists(unreleased hold for the shop and contract)`. `AWAITING_AUTHORIZATION` becomes reachable again with accurate meaning ("held for this shop").
 - `cost_activate_shop`: before the lookup and before any automatic mint, an unreleased hold for the shop and contract raises the existing `COSTING_ACTIVATION_REFUSED: SHOP_AUTHORIZATION_MISSING_EXPIRED_OR_CONSUMED` (CA001). A hold blocks both a direct authorization and the automatic one.
