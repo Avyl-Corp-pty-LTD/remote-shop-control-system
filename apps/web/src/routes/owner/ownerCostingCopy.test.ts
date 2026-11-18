@@ -22,11 +22,18 @@ const status = (patch: Partial<CostingStatus>): CostingStatus => ({
 describe('costing phase and banner', () => {
   it('a shop whose only unmet requirement is the unrecorded device check is pending, not blocked', () => {
     const s = status({});
-    expect(costingPhase(s)).toBe('pending_attestation');
-    const copy = costingBannerCopy(s);
+    expect(costingPhase(s, true)).toBe('pending_attestation');
+    const copy = costingBannerCopy(s, true);
     expect(copy.title).toBe('Ready for your device check');
     expect(copy.tone).toBe('ready');
     expect(copy.title + copy.body).not.toMatch(/needs attention/iu);
+  });
+
+  it('without a confirmed active session the missing device check is a real blocker, not a pending confirmation', () => {
+    const s = status({});
+    expect(costingPhase(s, false)).toBe('blocked');
+    expect(costingPhase(s)).toBe('blocked');
+    expect(costingBannerCopy(s, false).title).toBe('Costing setup needs attention');
   });
 
   it.each([

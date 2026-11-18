@@ -49,7 +49,11 @@ export type CostingPhase =
   | 'ready'
   | 'active';
 
-export function costingPhase(status: CostingStatus): CostingPhase {
+export function costingPhase(
+  status: CostingStatus,
+  /** True only when the Owner's own client confirmed a current ACTIVE shop session. */
+  sessionActive: boolean = false,
+): CostingPhase {
   switch (status.state) {
     case 'NOT_RELEASED':
       return 'not_released';
@@ -68,13 +72,21 @@ export function costingPhase(status: CostingStatus): CostingPhase {
         status.reconciliationPending ||
         status.sessionConflict ||
         status.missingDeclarations > 0;
-      return !prerequisitesBlocked && !status.checkpointReady ? 'pending_attestation' : 'blocked';
+      // The server also reports BLOCKED with checkpointReady=false when there is no current active session
+      // (the checkpoint belongs to a session). Only a confirmed active session means the device check is
+      // the one thing still outstanding.
+      return !prerequisitesBlocked && !status.checkpointReady && sessionActive
+        ? 'pending_attestation'
+        : 'blocked';
     }
   }
 }
 
-export function costingBannerCopy(status: CostingStatus): CostingBannerCopy {
-  switch (costingPhase(status)) {
+export function costingBannerCopy(
+  status: CostingStatus,
+  sessionActive: boolean = false,
+): CostingBannerCopy {
+  switch (costingPhase(status, sessionActive)) {
     case 'not_released':
       return {
         title: 'Costing is not yet released',

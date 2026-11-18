@@ -55,7 +55,29 @@ create table private.inventory_costing_shop_holds (
   release_reason text,
   check ((released_at is null) = (released_by is null and release_reason is null))
 );
--- Append-only except the single release transition (null -> set); no delete, no truncate.
+alter table private.inventory_costing_shop_holds enable row level security;
+alter table private.inventory_costing_shop_holds force row level security;
+revoke all on private.inventory_costing_shop_holds from public, anon, authenticated, service_role;
+
+-- Enforced, not merely described: the only permitted change to a row is the one-time release (released_* null -> set),
+-- every other column is frozen, and delete and truncate are refused.
+create function private.guard_inventory_costing_shop_hold() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if tg_op = 'UPDATE' and old.released_at is null and new.released_at is not null
+     and (new.hold_id, new.shop_id, new.contract_version, new.reason, new.placed_by, new.placed_at)
+         is not distinct from (old.hold_id, old.shop_id, old.contract_version, old.reason, old.placed_by, old.placed_at) then
+    return new;
+  end if;
+  if tg_op = 'INSERT' and new.released_at is null and new.released_by is null and new.release_reason is null then
+    return new;
+  end if;
+  raise exception 'costing shop holds are append-only; the single permitted change is the one-time release' using errcode = '42501';
+end $$;
+create trigger inventory_costing_shop_hold_guard before insert or update or delete on private.inventory_costing_shop_holds
+  for each row execute function private.guard_inventory_costing_shop_hold();
+create trigger inventory_costing_shop_hold_no_truncate before truncate on private.inventory_costing_shop_holds
+  for each statement execute function private.guard_inventory_costing_shop_hold();
 ```
 
 - `private.place_inventory_costing_shop_hold(shop, contract, reason, placed_by)` and `private.release_inventory_costing_shop_hold(hold_id, release_reason, released_by)`: SECURITY DEFINER, `search_path=''`, revoked from `public, anon, authenticated, service_role`, run only from a trusted maintenance session (same posture as `issue_inventory_costing_shop_authorization`).
