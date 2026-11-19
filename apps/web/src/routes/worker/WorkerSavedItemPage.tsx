@@ -255,8 +255,8 @@ function SavedItemContent({
   const shell = (children: ReactNode) => (
     <WorkerShell>
       <div className="worker-saved-detail">
-        <Link className="worker-text-button" to="/worker">
-          <ChevronLeft aria-hidden="true" size={18} /> Home
+        <Link className="worker-text-button" to="/worker/saved">
+          <ChevronLeft aria-hidden="true" size={18} /> Saved work & sync
         </Link>
         {children}
       </div>
@@ -273,8 +273,8 @@ function SavedItemContent({
     return shell(
       <section className="worker-saved-status">
         <h1>{NOT_ON_THIS_TABLET}</h1>
-        <Link className="worker-button worker-button-secondary" to="/worker">
-          Home
+        <Link className="worker-button worker-button-secondary" to="/worker/saved">
+          Saved work & sync
         </Link>
       </section>,
     );

@@ -1,5 +1,6 @@
 import {
   ClipboardList,
+  CloudUpload,
   House,
   RotateCcw,
   ShoppingCart,
@@ -47,6 +48,13 @@ export const workerDestinations: readonly WorkerDestination[] = [
     owns: ['/worker/register-customer', '/worker/repayment'],
   },
   { id: 'refunds', label: 'Refunds', path: '/worker/refunds', icon: RotateCcw, owns: [] },
+  {
+    id: 'saved',
+    label: 'Saved work & sync',
+    path: '/worker/saved',
+    icon: CloudUpload,
+    owns: [],
+  },
 ];
 
 function normalise(pathname: string): string {

@@ -15,6 +15,8 @@ describe('Worker navigation model', () => {
     ['/worker/sale', 'sale'],
     ['/worker/refunds', 'refunds'],
     ['/worker/customers', 'customers'],
+    ['/worker/saved', 'saved'],
+    ['/worker/saved/40000000-0000-4000-8000-000000000001', 'saved'],
     ['/worker/operations', 'operations'],
     ['/worker/stock', 'operations'],
     ['/worker/stock-count', 'operations'],

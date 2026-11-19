@@ -2250,7 +2250,7 @@ export default function WorkerSalePage() {
           <>
             {recoveryNotice && (
               <p role="status">
-                {recoveryNotice} <Link to="/worker">Open Saved work</Link>.
+                {recoveryNotice} <Link to="/worker/saved">Open Saved work</Link>.
               </p>
             )}
             {recoveryError && <p role="alert">{recoveryError}</p>}

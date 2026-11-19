@@ -896,7 +896,7 @@ describe('Worker cash/card sale flow', () => {
       expect(await screen.findByText(/This sale is preserved in Saved work/)).toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'Open Saved work' })).toHaveAttribute(
         'href',
-        '/worker',
+        '/worker/saved',
       );
       expect(await screen.findByRole('button', { name: /Add Paraffin/ })).toBeEnabled();
       expect(mocks.outbox.get(submission.operationId)).toBeDefined();

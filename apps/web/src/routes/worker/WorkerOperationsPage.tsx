@@ -148,7 +148,7 @@ function WorkerOperationsContent({ shopId }: { readonly shopId: string }) {
             variant="operations"
           />
           {state === 'closing' && closing.enabled ? (
-            <dl className="worker-luna-progress" aria-label="Closing progress">
+            <dl aria-label="Closing progress" className="worker-luna-progress" role="group">
               <div>
                 <dt>Stock count</dt>
                 <dd>
