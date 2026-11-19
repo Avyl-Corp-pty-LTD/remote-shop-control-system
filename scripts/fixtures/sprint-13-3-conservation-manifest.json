@@ -204,6 +204,14 @@
       ]
     },
     {
+      "name": "inventory_costing_shop_holds",
+      "class": "F",
+      "schema": "private",
+      "primaryKey": [
+        "hold_id"
+      ]
+    },
+    {
       "name": "inventory_costing_shop_release_authorizations",
       "class": "C",
       "schema": "private",

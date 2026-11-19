@@ -173,7 +173,7 @@ export function activationReadiness(input: Input): Readiness {
         id: 'authorization',
         label: 'Activation authorization',
         state: 'blocked',
-        text: 'Costing has not been released for this shop yet. There is nothing for you to do.',
+        text: 'Costing activation is on hold for this shop. There is nothing for you to do.',
       };
 
   const rows = [costs, session, pending, reconciliation, authorization] as const;
@@ -185,7 +185,7 @@ export function activationReadiness(input: Input): Readiness {
     : unknown && blocked.length === 0
       ? { text: 'Checking', tone: 'neutral' }
       : blocked.length === 1 && blocked[0]!.id === 'authorization' && !unknown
-        ? { text: 'Waiting for release', tone: 'waiting' }
+        ? { text: 'On hold', tone: 'waiting' }
         : {
             text: `${blocked.length + (unknown ? 1 : 0)} ${blocked.length + (unknown ? 1 : 0) === 1 ? 'check needs' : 'checks need'} attention`,
             tone: 'attention',

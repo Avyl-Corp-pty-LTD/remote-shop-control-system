@@ -165,7 +165,7 @@ describe('Activate costing card — blocked states keep the button disabled', ()
   it('tells the Owner nothing is theirs to do while costing is not released', async () => {
     const user = userEvent.setup();
     renderCard({ status: { shopAuthorizationAvailable: false } });
-    expect(screen.getByText('Waiting for release')).toBeInTheDocument();
+    expect(screen.getByText('On hold')).toBeInTheDocument();
     expect(screen.getByText(/nothing for you to do/)).toBeInTheDocument();
     await confirm(user);
     expect(button()).toBeDisabled();

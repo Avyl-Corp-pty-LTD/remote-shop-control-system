@@ -521,7 +521,7 @@ describe('Costing workspace — status banner for all six states', () => {
     ['NOT_RELEASED', 'Costing is not yet released', { globalRelease: false }],
     ['PREPARING', 'Opening cost details need attention', { missingDeclarations: 2 }],
     ['BLOCKED', 'Costing setup needs attention', { unresolvedOperations: 1 }],
-    ['AWAITING_AUTHORIZATION', 'Waiting for release', { shopAuthorizationAvailable: false }],
+    ['AWAITING_AUTHORIZATION', 'Costing is on hold for this shop', { shopAuthorizationAvailable: false }],
     ['READY', 'Ready for final Owner review', {}],
     ['ACTIVE', 'Costing is active', {}],
   ];

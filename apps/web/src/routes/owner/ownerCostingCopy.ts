@@ -116,8 +116,8 @@ export function costingBannerCopy(
       };
     case 'awaiting_authorization':
       return {
-        title: 'Waiting for release',
-        body: 'Your setup checks are complete. Costing has not been released for this shop yet. There is nothing more for you to do here.',
+        title: 'Costing is on hold for this shop',
+        body: 'Your setup checks are complete, but costing activation is on hold for this shop. Nothing more is needed from you here.',
         tone: 'waiting',
       };
     case 'ready':

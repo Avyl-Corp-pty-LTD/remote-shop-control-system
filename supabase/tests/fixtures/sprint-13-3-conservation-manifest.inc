@@ -23,6 +23,7 @@ insert into sprint133_fixture_relations values
   ('private','inventory_costing_declaration_revisions','F','["shop_id","revision_id"]'::jsonb),
   ('private','inventory_costing_opening_declarations','F','["shop_id","product_id"]'::jsonb),
   ('private','inventory_costing_release_approvals','C','["calculation_contract_version"]'::jsonb),
+  ('private','inventory_costing_shop_holds','F','["hold_id"]'::jsonb),
   ('private','inventory_costing_shop_release_authorizations','C','["authorization_id"]'::jsonb),
   ('private','inventory_costing_shop_release_consumptions','F','["authorization_id"]'::jsonb),
   ('private','luna_first_owner_bootstrap','F','["singleton"]'::jsonb),

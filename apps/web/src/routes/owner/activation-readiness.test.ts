@@ -141,7 +141,7 @@ describe('activationReadiness', () => {
     expect(row(r, 'authorization')).toMatchObject({ state: 'blocked' });
     expect(row(r, 'authorization').text).toMatch(/nothing for you to do/);
     expect(row(r, 'authorization').link).toBeUndefined();
-    expect(r.badge).toEqual({ text: 'Waiting for release', tone: 'waiting' });
+    expect(r.badge).toEqual({ text: 'On hold', tone: 'waiting' });
     expect(r.allReady).toBe(false);
   });
 

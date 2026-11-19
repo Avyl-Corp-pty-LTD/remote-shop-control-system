@@ -720,6 +720,10 @@ with baseline(signature) as (values
  -- Deployment readiness (migration 20261117140000): service_role-only reader and its private implementation.
  'private.luna_closing_readiness_v1()'::regprocedure,
  'public.luna_deployment_readiness_v1()'::regprocedure,
+ -- Per-shop costing activation hold (migration 20261119100000): maintenance-only placement, release and append-only guard.
+ 'private.place_inventory_costing_shop_hold(uuid,text,text,text)'::regprocedure,
+ 'private.release_inventory_costing_shop_hold(uuid,text,text)'::regprocedure,
+ 'private.guard_inventory_costing_shop_hold()'::regprocedure,
  'public.luna_record_first_owner_attempt_v1(text)'::regprocedure,
  'public.luna_worker_invitation_delivery_context_v1(uuid,uuid)'::regprocedure,
  'public.luna_worker_invitation_delivery_result_v1(uuid,uuid,uuid,text)'::regprocedure,
