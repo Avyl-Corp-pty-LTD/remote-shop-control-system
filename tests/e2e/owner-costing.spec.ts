@@ -274,7 +274,11 @@ test('Costing banner follows each of the six server states without changing the 
       { missingDeclarations: 2, checkpointReady: false },
     ],
     ['BLOCKED', 'Costing setup needs attention', { unresolvedOperations: 2 }],
-    ['AWAITING_AUTHORIZATION', 'Costing is on hold for this shop', { shopAuthorizationAvailable: false }],
+    [
+      'AWAITING_AUTHORIZATION',
+      'Costing is on hold for this shop',
+      { shopAuthorizationAvailable: false },
+    ],
     ['READY', 'Ready for final Owner review', {}],
     ['ACTIVE', 'Costing is active', {}],
   ];
