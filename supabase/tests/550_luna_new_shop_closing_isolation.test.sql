@@ -133,7 +133,10 @@ set local role service_role;
 select set_config('request.jwt.claims','{"role":"service_role","aud":"service_role"}',true);
 select throws_ok($$select public.enable_closing_regime_activation('automatic-new-shop-v1','55000000-0000-4000-8000-000000000001')$$,'42501','not_authorized',
   'RESERVED: the operator cannot enable the gate under the superseded automatic version, which the preflight ignores');
+reset role;
 select is((select count(*)::integer from public.closing_regime_activation_gate),0,'RESERVED: the refused attempt recorded no gate');
+set local role service_role;
+select set_config('request.jwt.claims','{"role":"service_role","aud":"service_role"}',true);
 select is(public.enable_closing_regime_activation('iso-test-v1','55000000-0000-4000-8000-000000000001')->>'enabled','true','the operator enables the gate explicitly');
 reset role;
 set local role authenticated;
