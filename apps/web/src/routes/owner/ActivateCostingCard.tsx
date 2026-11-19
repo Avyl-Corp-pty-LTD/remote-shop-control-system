@@ -101,6 +101,8 @@ export function ActivateCostingCard(props: Props) {
   // own and never replaces it.
   const [refreshFailed, setRefreshFailed] = useState(false);
   const [stockChanged, setStockChanged] = useState(false);
+  // A failed stock re-read must never be presented as "the figures now match".
+  const [stockRefreshFailed, setStockRefreshFailed] = useState(false);
   const stockedRows = useMemo(
     () => props.rows.filter((row) => BigInt(row.expectedQuantityThousandths) > 0n),
     [props.rows],
@@ -116,7 +118,34 @@ export function ActivateCostingCard(props: Props) {
       'current',
   );
 
-  if (!status) return null;
+  if (!status) {
+    // A failed status re-read clears the status. If the server has just answered a press, that answer must not vanish.
+    if (!message && !refreshFailed) return null;
+    return (
+      <section aria-labelledby={`${fieldId}-title`} className="costing-card luna-activate">
+        <h2 id={`${fieldId}-title`}>Activate costing</h2>
+        {message ? (
+          <div role={message.error ? 'alert' : 'status'} className="costing-message">
+            <p className={message.error ? 'costing-inline-error' : undefined}>{message.text}</p>
+          </div>
+        ) : null}
+        <p role="status" className="costing-inline-error" data-testid="refresh-failed">
+          LUNA could not re-read the costing status after that result, so this card cannot show the
+          current checks. Use “Refresh activation status”.
+        </p>
+        <button
+          type="button"
+          className="inventory-touch"
+          onClick={() => {
+            setRefreshFailed(false);
+            void reload().catch(() => setRefreshFailed(true));
+          }}
+        >
+          Refresh activation status
+        </button>
+      </section>
+    );
+  }
 
   if (status.state === 'NOT_RELEASED' || status.state === 'ACTIVE') {
     const active = status.state === 'ACTIVE';
@@ -210,6 +239,7 @@ export function ActivateCostingCard(props: Props) {
     setMessage(null);
     setRefreshFailed(false);
     setStockChanged(false);
+    setStockRefreshFailed(false);
     try {
       // 1. Record the Owner's device check now, so the server's 30-minute window starts here.
       const attestation = await submitCostingCheckpointAttestation(recordContext(), {
@@ -265,7 +295,10 @@ export function ActivateCostingCard(props: Props) {
         // Bring the authoritative quantities up to date. Nothing is retried: the Owner re-confirms.
         setStockChanged(true);
         void props.onValuationChange?.().catch(() => undefined);
-        void props.onRefreshStock?.().catch(() => undefined);
+        void props.onRefreshStock?.().then(
+          () => setStockRefreshFailed(false),
+          () => setStockRefreshFailed(true),
+        );
       }
       setMessage(
         result.kind === 'recorded'
@@ -402,7 +435,12 @@ export function ActivateCostingCard(props: Props) {
       ) : null}
       {stockChanged && !busy ? (
         <div role="status" className="costing-message" data-testid="stock-changed-products">
-          {outdatedProducts.length > 0 ? (
+          {stockRefreshFailed ? (
+            <p className="costing-inline-error" data-testid="stock-refresh-failed">
+              LUNA could not re-read the stock quantities, so nothing below can be trusted as
+              current. Use “Refresh activation status” and check again before pressing Activate.
+            </p>
+          ) : outdatedProducts.length > 0 ? (
             <>
               <p>
                 {outdatedProducts.length === 1
@@ -440,7 +478,13 @@ export function ActivateCostingCard(props: Props) {
         disabled={busy}
         onClick={() => {
           setRefreshFailed(false);
-          void Promise.all([reload(), props.onRefreshStock?.().catch(() => undefined)])
+          setStockRefreshFailed(false);
+          void Promise.all([
+            reload(),
+            props.onRefreshStock?.().catch(() => {
+              setStockRefreshFailed(true);
+            }),
+          ])
             .then(() => setUnresolved(false))
             .catch(() =>
               setMessage({ text: 'Costing status could not be refreshed.', error: true }),

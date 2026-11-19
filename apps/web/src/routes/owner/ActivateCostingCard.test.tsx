@@ -57,6 +57,7 @@ const status = (over: Partial<CostingStatus> = {}): CostingStatus => ({
 const reload = vi.fn<() => Promise<void>>(async () => undefined);
 const valuationRefresh = vi.fn();
 const stockRefresh = vi.fn();
+const stockRefreshImpl = vi.fn<() => Promise<void>>(async () => undefined);
 type Opts = {
   status?: Partial<CostingStatus>;
   revisions?: CostingRevision[];
@@ -68,19 +69,27 @@ type Opts = {
   declarationsState?: CostingSetupState['declarationsState'];
   /** The status re-read after the press reports ACTIVE, as it does after a real activation. */
   activeAfterReload?: boolean;
+  /** A failed status read clears the status, as the real hook does. */
+  clearStatusOnFailedReload?: boolean;
 };
 function renderCard(opts: Opts = {}) {
   function Harness() {
     const [active, setActive] = useState(false);
+    const [cleared, setCleared] = useState(false);
     const setup: CostingSetupState = {
-      status: status(active ? { ...opts.status, state: 'ACTIVE' } : opts.status),
+      status: cleared ? null : status(active ? { ...opts.status, state: 'ACTIVE' } : opts.status),
       revisions: opts.revisions ?? [revision()],
       loadState: 'loaded',
       statusDiagnostic: null,
       declarationsState: opts.declarationsState ?? 'loaded',
       declarationsDiagnostic: null,
       reload: async () => {
-        await reload();
+        try {
+          await reload();
+        } catch (error) {
+          if (opts.clearStatusOnFailedReload) setCleared(true);
+          throw error;
+        }
         if (opts.activeAfterReload) setActive(true);
       },
     };
@@ -105,6 +114,7 @@ function renderCard(opts: Opts = {}) {
           }}
           onRefreshStock={async () => {
             stockRefresh();
+            await stockRefreshImpl();
             if (opts.rowsAfterRefresh) setRows(opts.rowsAfterRefresh);
           }}
           unresolved={unresolved}
@@ -129,6 +139,8 @@ beforeEach(() => {
   reload.mockResolvedValue(undefined);
   valuationRefresh.mockClear();
   stockRefresh.mockClear();
+  stockRefreshImpl.mockReset();
+  stockRefreshImpl.mockResolvedValue(undefined);
 });
 afterEach(cleanup);
 
@@ -440,6 +452,37 @@ describe('Activate costing card — activation', () => {
     ).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Activate costing' })).toBeNull();
     expect(screen.getByText(/Costing activation confirmed by the server/)).toBeVisible();
+  });
+
+  it('never says the figures match when the stock re-read itself failed', async () => {
+    mocks.submitCheckpoint.mockResolvedValue({ kind: 'recorded', code: 'ok' });
+    mocks.submitActivation.mockResolvedValue({
+      kind: 'rejected',
+      code: 'declaration_quantity_mismatch',
+    });
+    stockRefreshImpl.mockRejectedValueOnce(new Error('network down'));
+    const user = userEvent.setup();
+    renderCard();
+    await confirm(user);
+    await user.click(button());
+    const panel = await screen.findByTestId('stock-changed-products');
+    expect(await within(panel).findByTestId('stock-refresh-failed')).toBeVisible();
+    expect(panel).not.toHaveTextContent('now matches every saved cost');
+    expect(mocks.submitActivation).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the server confirmation and the refresh warning when the status re-read clears the status', async () => {
+    mocks.submitCheckpoint.mockResolvedValue({ kind: 'recorded', code: 'ok' });
+    mocks.submitActivation.mockResolvedValue({ kind: 'recorded', code: 'ok' });
+    reload.mockRejectedValue(new Error('network down'));
+    const user = userEvent.setup();
+    renderCard({ clearStatusOnFailedReload: true });
+    await confirm(user);
+    await user.click(button());
+    expect(await screen.findByText(/Costing activation confirmed by the server/)).toBeVisible();
+    expect(await screen.findByTestId('refresh-failed')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Refresh activation status' })).toBeVisible();
+    expect(mocks.submitActivation).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the server-confirmed success when the follow-up refresh fails, and says so separately', async () => {
