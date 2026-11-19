@@ -34,6 +34,12 @@ select pg_temp.act('28000000-0000-4000-8000-000000000001');
 select lives_ok($$select public.open_shop_session('28400000-0000-4000-8000-000000000002','28100000-0000-4000-8000-000000000002')$$,'Owner opens session');
 select lives_ok($$select public.activate_shop_session('28400000-0000-4000-8000-000000000002')$$,'Owner activates session');
 select lives_ok($$select public.begin_shop_closing_v2('28400000-0000-4000-8000-000000000002',3)$$,'Owner begins the 11.5 closing attempt');
+-- The dormant shop enters legacy CLOSING BEFORE the deployment gate is enabled (once the gate is on, an unactivated
+-- shop can no longer enter CLOSING, by migration 20261117130000); the assertions below still prove the dormant
+-- shop cannot use the 11.5 close paths.
+select lives_ok($$select public.open_shop_session('28400000-0000-4000-8000-000000000003','28100000-0000-4000-8000-000000000003')$$,'Owner opens a separate dormant shop session');
+select lives_ok($$select public.activate_shop_session('28400000-0000-4000-8000-000000000003')$$,'Owner activates the dormant shop session');
+select lives_ok($$select public.begin_shop_closing('28400000-0000-4000-8000-000000000003')$$,'dormant shop enters legacy CLOSING');
 reset role;
 
 set local role service_role;
@@ -46,9 +52,6 @@ reset role;
 -- dormant shop, even after the deployment-wide gate has been enabled.
 set local role authenticated;
 select pg_temp.act('28000000-0000-4000-8000-000000000001');
-select lives_ok($$select public.open_shop_session('28400000-0000-4000-8000-000000000003','28100000-0000-4000-8000-000000000003')$$,'Owner opens a separate dormant shop session');
-select lives_ok($$select public.activate_shop_session('28400000-0000-4000-8000-000000000003')$$,'Owner activates the dormant shop session');
-select lives_ok($$select public.begin_shop_closing('28400000-0000-4000-8000-000000000003')$$,'dormant shop enters legacy CLOSING');
 select throws_ok($$select public.close_shop_session_v2('28400000-0000-4000-8000-000000000003',3,'28500000-0000-4000-8000-000000000010','{}'::jsonb)$$,
  'P0001','closing_regime_not_active','dormant shop cannot use the new normal close path');
 select throws_ok($$select public.close_shop_session_with_exception('28400000-0000-4000-8000-000000000003',3,'28500000-0000-4000-8000-000000000011','device_or_system_failure',null,'{}'::text[])$$,

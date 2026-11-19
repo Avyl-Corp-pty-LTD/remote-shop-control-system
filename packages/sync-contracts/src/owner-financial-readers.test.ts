@@ -5,6 +5,7 @@ import {
   ownerExpenseRegisterV2Schema,
   ownerExpenseRegisterV3Schema,
   ownerCashReportV4Schema,
+  ownerCashCutoverProvenanceV1Schema,
   ownerLastVerifiedCashV1Schema,
   ownerSessionHistoryV1Schema,
 } from './owner-financial-readers';
@@ -387,6 +388,59 @@ describe('Owner financial read contracts', () => {
         periodAdjustmentCents: '-600',
         adjustedOperatingExpenseCents: '-600',
       },
+    });
+  });
+
+  describe('cash cutover provenance', () => {
+    const anchored = {
+      contractVersion: 1,
+      asOf,
+      status: 'AVAILABLE',
+      anchored: true,
+      evidenceClass: 'legacy_regime_1',
+      anchorCountId: '11111111-1111-4111-8111-111111111111',
+      anchorSessionId: '22222222-2222-4222-8222-222222222222',
+      anchorBusinessDate: '2026-11-10',
+      countedCents: '9500',
+      selectedAt: '2026-11-17T09:00:00+00:00',
+      supersededBySessionId: null,
+      supersededBySessionBusinessDate: null,
+    };
+
+    it('accepts an anchored record and the no-anchor answer', () => {
+      expect(ownerCashCutoverProvenanceV1Schema.parse(anchored).anchored).toBe(true);
+      expect(
+        ownerCashCutoverProvenanceV1Schema.parse({
+          contractVersion: 1,
+          asOf,
+          status: 'AVAILABLE',
+          anchored: false,
+        }).anchored,
+      ).toBe(false);
+    });
+
+    it('rejects an invented source label, a negative or non-integer amount and unknown fields', () => {
+      expect(() =>
+        ownerCashCutoverProvenanceV1Schema.parse({ ...anchored, evidenceClass: 'blind' }),
+      ).toThrow();
+      expect(() =>
+        ownerCashCutoverProvenanceV1Schema.parse({ ...anchored, countedCents: '95.00' }),
+      ).toThrow();
+      expect(() =>
+        ownerCashCutoverProvenanceV1Schema.parse({ ...anchored, balance: '1' }),
+      ).toThrow();
+    });
+
+    it('does not accept an anchor-less answer that carries an amount', () => {
+      expect(() =>
+        ownerCashCutoverProvenanceV1Schema.parse({
+          contractVersion: 1,
+          asOf,
+          status: 'AVAILABLE',
+          anchored: false,
+          countedCents: '9500',
+        }),
+      ).toThrow();
     });
   });
 });

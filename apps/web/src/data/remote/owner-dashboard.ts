@@ -21,6 +21,7 @@ import {
   ownerExpenseRegisterV2Schema,
   ownerExpenseRegisterV3Schema,
   ownerLastVerifiedCashV1Schema,
+  ownerCashCutoverProvenanceV1Schema,
   ownerSessionHistoryV1Schema,
   ownerProcurementReportV1Schema,
   ownerCreditReportV1Schema,
@@ -565,6 +566,11 @@ export const ownerDashboardReads = {
         p_cursor: cursor,
       }),
       ownerSessionHistoryV1Schema,
+    ),
+  cashCutoverProvenanceV1: (client: Client, shopId: string) =>
+    parseRpc(
+      client.rpc('owner_cash_cutover_provenance_v1', { p_shop_id: shopId }),
+      ownerCashCutoverProvenanceV1Schema,
     ),
   lastVerifiedCashV1: (client: Client, shopId: string) =>
     parseRpc(

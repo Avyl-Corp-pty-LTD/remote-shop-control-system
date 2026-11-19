@@ -523,7 +523,7 @@ describe('Costing workspace — status banner for all six states', () => {
     ['BLOCKED', 'Costing setup needs attention', { unresolvedOperations: 1 }],
     [
       'AWAITING_AUTHORIZATION',
-      'Waiting for AVYL authorization',
+      'Costing is on hold for this shop',
       { shopAuthorizationAvailable: false },
     ],
     ['READY', 'Ready for final Owner review', {}],

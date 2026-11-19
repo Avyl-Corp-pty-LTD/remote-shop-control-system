@@ -1,5 +1,9 @@
 # Sprint 1C shop costing release authorization
 
+> **Update 17 November 2026 (migration `20261117100000_luna_costing_automatic_shop_release`).** Per-shop authorization is now automatic. The only AVYL gate is the **global** contract approval (`private.inventory_costing_release_approvals`), issued by a privileged maintenance session once per calculation contract version. Once it exists, an Owner's own activation request mints the per-shop authorization inside the same transaction that consumes it (reference `automatic:global-release:<contract>`, authority `LUNA automatic release (global contract approval)`). Every other activation safeguard is unchanged: Owner-only operation, fresh active session, 30-minute device attestation, no open or closing session, no pending operations, no unreconciled stock count, declaration preflight, per-shop advisory lock, single use, and irreversibility. A manually issued authorization is still honoured first and the manual procedure below remains valid for exceptional cases. A shop that has already activated is refused with `shop_authorization_missing_expired_or_consumed`.
+>
+> To revert to manual per-shop authorization, a new migration must restore the refusal in `private.cost_activate_shop` and the availability test in `public.inventory_costing_status_v1`.
+
 This is an operator procedure for a future release. It does not authorize a shop, approve the global costing contract, or permit activation during development. Sprint 1C implementation and test environments must not issue a release authorization.
 
 ## Preconditions

@@ -204,6 +204,14 @@
       ]
     },
     {
+      "name": "inventory_costing_shop_holds",
+      "class": "F",
+      "schema": "private",
+      "primaryKey": [
+        "hold_id"
+      ]
+    },
+    {
       "name": "inventory_costing_shop_release_authorizations",
       "class": "C",
       "schema": "private",
@@ -490,6 +498,14 @@
       "primaryKey": [
         "shop_id",
         "id"
+      ]
+    },
+    {
+      "name": "cash_regime_cutover_anchors",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id"
       ]
     },
     {

@@ -5,6 +5,7 @@ apps/web/dist-e2e/
 coverage/
 playwright-report/
 test-results/
+test-results-costing/
 .env
 .env.*
 !.env.example

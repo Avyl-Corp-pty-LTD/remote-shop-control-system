@@ -32,5 +32,7 @@ export default defineConfig({
     command: `VITE_AVYL_E2E=true VITE_SUPABASE_URL=${apiUrl} VITE_SUPABASE_ANON_KEY=${anonKey} pnpm --filter @avyl/web build && node scripts/prepare-e2e-service-worker.mjs && VITE_AVYL_E2E=true pnpm --filter @avyl/web preview`,
     url: 'http://127.0.0.1:4173',
     reuseExistingServer: false,
+    // A cold production build can exceed the 60s default on a busy machine.
+    timeout: 240_000,
   },
 });

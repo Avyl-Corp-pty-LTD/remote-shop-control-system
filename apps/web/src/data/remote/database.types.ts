@@ -6058,6 +6058,7 @@ export type Database = {
         }
         Returns: Json
       }
+      owner_cash_cutover_provenance_v1: { Args: { p_shop_id: string }; Returns: Json }
       owner_last_verified_cash_v1: { Args: { p_shop_id: string }; Returns: Json }
       owner_session_history_v1: {
         Args: { p_cursor?: Json | null; p_limit?: number; p_shop_id: string }

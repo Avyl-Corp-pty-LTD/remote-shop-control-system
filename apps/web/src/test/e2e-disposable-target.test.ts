@@ -150,6 +150,40 @@ describe('E2E disposable target guard (INC-13.4-1)', () => {
     ).toThrow(/not the approved disposable/u);
   });
 
+  it('accepts Docker Desktop all-interface publishing only when the verified profile acknowledged it', () => {
+    const api = 'http://127.0.0.1:56541';
+    const db = 'postgresql://postgres:postgres@127.0.0.1:56542/postgres';
+    const wildcard = { ...internalIdentity, apiHostIp: '', dbHostIp: '' };
+    expect(() =>
+      assertDisposableTargetShape(api, db, { ...wildcard, allInterfaceBindings: true }),
+    ).not.toThrow();
+    expect(() =>
+      assertDisposableTargetShape(api, db, { ...wildcard, allInterfaceBindings: false }),
+    ).toThrow(/not the approved disposable/u);
+    // Mixed or non-empty non-loopback host IPs are never accepted, acknowledged or not.
+    expect(() =>
+      assertDisposableTargetShape(api, db, {
+        ...wildcard,
+        dbHostIp: '127.0.0.1',
+        allInterfaceBindings: true,
+      }),
+    ).toThrow(/not the approved disposable/u);
+    expect(() =>
+      assertDisposableTargetShape(api, db, {
+        ...wildcard,
+        apiHostIp: '0.0.0.0',
+        allInterfaceBindings: true,
+      }),
+    ).toThrow(/not the approved disposable/u);
+    // The target URLs themselves must still be loopback.
+    expect(() =>
+      assertDisposableTargetShape('http://192.168.1.5:56541', db, {
+        ...wildcard,
+        allInterfaceBindings: true,
+      }),
+    ).toThrow(/loopback/u);
+  });
+
   it('rejects malformed paths, credentials, query strings, and incomplete profile metadata', () => {
     expect(() =>
       assertDisposableTargetShape(

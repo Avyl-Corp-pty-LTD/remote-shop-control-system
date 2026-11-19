@@ -162,8 +162,24 @@ describe('Worker cash count', () => {
   it('explains an inactive closing regime and keeps Submit count disabled', async () => {
     mocks.loadContext.mockRejectedValue(new Error('session_not_closing'));
     renderPage();
-    expect(await screen.findByText(/Closing isn't activated for this shop/)).toBeTruthy();
+    expect(await screen.findByText(/can't start the blind count for this session/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Submit count' })).toHaveProperty('disabled', true);
+  });
+
+  it('reads the PostgREST plain-object error, which is what the real client returns', async () => {
+    mocks.loadContext.mockRejectedValue({ code: 'P0001', message: 'session_not_closing' });
+    renderPage();
+    expect(await screen.findByText(/can't start the blind count for this session/)).toBeTruthy();
+    expect(screen.getByRole('alert')).toHaveTextContent(/Nothing has been counted or recorded/);
+    expect(screen.getByRole('alert')).toHaveTextContent(/press Resume trading/);
+    expect(screen.queryByText(/Check the connection and try again/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Submit count' })).toHaveProperty('disabled', true);
+  });
+
+  it('still reports a plain-object failure it does not recognise as a generic load failure', async () => {
+    mocks.loadContext.mockRejectedValue({ code: '57014', message: 'canceling statement' });
+    renderPage();
+    expect(await screen.findByText(/cash-count setup could not be loaded/)).toBeTruthy();
   });
 
   it('surfaces a context request failure instead of silently disabling the count', async () => {

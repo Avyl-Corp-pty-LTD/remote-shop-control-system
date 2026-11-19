@@ -33,42 +33,100 @@ export function costingBlockers(status: CostingStatus): string[] {
   return blockers;
 }
 
-export function costingBannerCopy(status: CostingStatus): CostingBannerCopy {
+/**
+ * What the Owner is actually waiting on. The server reports BLOCKED for every unmet requirement,
+ * including the device-check attestation, which the Activate card records only when the Owner
+ * presses Activate. A shop whose ONLY unmet requirement is that attestation is therefore not
+ * blocked at all: it is waiting for the Owner's own confirmation. Nothing here is inferred beyond
+ * the fields the server reported.
+ */
+export type CostingPhase =
+  | 'not_released'
+  | 'preparing'
+  | 'blocked'
+  | 'pending_attestation'
+  | 'awaiting_authorization'
+  | 'ready'
+  | 'active';
+
+export function costingPhase(
+  status: CostingStatus,
+  /** True only when the Owner's own client confirmed a current ACTIVE shop session. */
+  sessionActive: boolean = false,
+): CostingPhase {
   switch (status.state) {
     case 'NOT_RELEASED':
+      return 'not_released';
+    case 'PREPARING':
+      return 'preparing';
+    case 'AWAITING_AUTHORIZATION':
+      return 'awaiting_authorization';
+    case 'READY':
+      return 'ready';
+    case 'ACTIVE':
+      return 'active';
+    case 'BLOCKED': {
+      const prerequisitesBlocked =
+        status.negativePositions > 0 ||
+        status.unresolvedOperations > 0 ||
+        status.reconciliationPending ||
+        status.sessionConflict ||
+        status.missingDeclarations > 0;
+      // The server also reports BLOCKED with checkpointReady=false when there is no current active session
+      // (the checkpoint belongs to a session). Only a confirmed active session means the device check is
+      // the one thing still outstanding.
+      return !prerequisitesBlocked && !status.checkpointReady && sessionActive
+        ? 'pending_attestation'
+        : 'blocked';
+    }
+  }
+}
+
+export function costingBannerCopy(
+  status: CostingStatus,
+  sessionActive: boolean = false,
+): CostingBannerCopy {
+  switch (costingPhase(status, sessionActive)) {
+    case 'not_released':
       return {
         title: 'Costing is not yet released',
         body: 'Your shop can view potential sales value, but acquisition-cost valuation and activation are not available yet.',
         tone: 'neutral',
       };
-    case 'PREPARING':
+    case 'preparing':
       return {
         title: 'Opening cost details need attention',
         body:
           status.missingDeclarations > 0
-            ? `${status.missingDeclarations} ${status.missingDeclarations === 1 ? 'product with stock still needs' : 'products with stock still need'} a valid opening cost declaration. Complete Step 1 below.`
+            ? `${status.missingDeclarations} ${status.missingDeclarations === 1 ? 'product with stock still needs' : 'products with stock still need'} a valid opening cost declaration. Press Details on each product to enter its cost.`
             : 'Review the opening cost details below, then confirm shop readiness.',
         tone: 'attention',
       };
-    case 'BLOCKED':
+    case 'blocked':
       return {
         title: 'Costing setup needs attention',
         body: 'Resolve the items listed below before costing can be activated.',
         tone: 'attention',
       };
-    case 'AWAITING_AUTHORIZATION':
+    case 'pending_attestation':
       return {
-        title: 'Waiting for AVYL authorization',
-        body: 'Your setup checks are complete. AVYL must issue the controlled, shop-specific authorization before you can activate costing. There is nothing more for you to do here.',
-        tone: 'waiting',
-      };
-    case 'READY':
-      return {
-        title: 'Ready for final Owner review',
-        body: 'All requirements are met. Review the opening quantities and cost declarations in Step 3. Activation is permanent and cannot be undone.',
+        title: 'Ready for your device check',
+        body: 'Stock, costs and operations are all in order. LUNA records your device check when you press Activate in the Activate costing card below. Activation is permanent and cannot be undone.',
         tone: 'ready',
       };
-    case 'ACTIVE':
+    case 'awaiting_authorization':
+      return {
+        title: 'Costing is on hold for this shop',
+        body: 'Your setup checks are complete, but costing activation is on hold for this shop. Nothing more is needed from you here.',
+        tone: 'waiting',
+      };
+    case 'ready':
+      return {
+        title: 'Ready for final Owner review',
+        body: 'All requirements are met. Confirm your device check in the Activate costing card below. Activation is permanent and cannot be undone.',
+        tone: 'ready',
+      };
+    case 'active':
       return {
         title: 'Costing is active',
         body: 'LUNA now tracks recorded acquisition cost. To record costs on future stock, add them when you record purchases in Procurement.',

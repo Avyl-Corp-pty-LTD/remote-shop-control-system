@@ -69,8 +69,7 @@
     .inventory-page > .owner-procurement,
     .inventory-opening-panel,
     .costing-card,
-    .costing-header,
-    .owner-cost-setup
+    .costing-header
   ) {
   min-width: 0;
   padding: clamp(0.85rem, 1.3vw, 1.45rem);
@@ -378,8 +377,8 @@
     .owner-procurement label > input,
     .owner-procurement label > select,
     .owner-procurement label > textarea,
-    .owner-cost-setup input,
-    .owner-cost-setup select
+    .luna-activate input,
+    .luna-activate select
   ):not([type='checkbox']):not([type='radio']) {
   width: 100%;
   min-width: 0;
@@ -982,4 +981,130 @@
   .owner-shell .luna-stock .owner-stock-navigation a:last-child:nth-child(odd) {
     grid-column: 1 / -1;
   }
+}
+
+/* ── Activate costing: one translucent panel, a readiness checklist, one confirmation ───── */
+.owner-shell .luna-stock .luna-activate {
+  display: grid;
+  gap: 0.9rem;
+}
+.owner-shell .luna-stock .luna-activate-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+}
+.owner-shell .luna-stock .luna-activate-head p {
+  margin: 0.3rem 0 0;
+  color: var(--luna-muted);
+}
+.owner-shell .luna-stock .luna-activate-badge {
+  flex: none;
+  padding: 0.28rem 0.8rem;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 85%);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 8%);
+  color: var(--luna-muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.owner-shell .luna-stock .luna-activate-badge-ready {
+  color: var(--luna-fp-confirmed);
+}
+.owner-shell .luna-stock .luna-activate-badge-attention {
+  color: var(--luna-fp-incomplete);
+}
+.owner-shell .luna-stock .luna-activate-badge-waiting {
+  color: #2f4fb8;
+}
+.owner-shell .luna-stock .luna-activate-checks {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.owner-shell .luna-stock .luna-activate-check {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.75rem;
+  align-items: start;
+  padding: 0.7rem 0.95rem;
+  border-radius: 1rem;
+  background: var(--luna-fp-row-bg);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 6%);
+}
+.owner-shell .luna-stock .luna-activate-check > svg {
+  margin-top: 0.1rem;
+}
+.owner-shell .luna-stock .luna-activate-check-ready > svg {
+  color: var(--luna-fp-confirmed);
+}
+.owner-shell .luna-stock .luna-activate-check-blocked > svg {
+  color: var(--luna-fp-incomplete);
+}
+.owner-shell .luna-stock .luna-activate-check-unknown > svg {
+  color: var(--luna-muted);
+}
+.owner-shell .luna-stock .luna-activate-check p {
+  margin: 0.15rem 0 0;
+  color: var(--luna-muted);
+  font-size: 0.92rem;
+}
+.owner-shell .luna-stock .luna-activate-link {
+  display: inline-block;
+  margin-top: 0.3rem;
+  color: var(--luna-purple);
+  font-weight: 650;
+}
+.owner-shell .luna-stock .luna-activate-confirm {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+  margin: 0;
+  padding: clamp(0.85rem, 1.2vw, 1.15rem);
+  border: 0;
+  border-radius: 1rem;
+  background: rgb(255 255 255 / 52%);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 6%);
+}
+.owner-shell .luna-stock .luna-activate-confirm legend {
+  padding: 0;
+  font-weight: 700;
+}
+.owner-shell .luna-stock .luna-activate-confirm > p {
+  margin: 0;
+}
+.owner-shell .luna-stock .luna-activate-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+@media (min-width: 640px) {
+  .owner-shell .luna-stock .luna-activate-fields {
+    grid-template-columns: minmax(0, 12rem) minmax(0, 1fr);
+  }
+}
+.owner-shell .luna-stock .luna-activate-tick {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+}
+.owner-shell .luna-stock .luna-activate-tick input {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin-top: 0.2rem;
+  accent-color: var(--luna-purple);
+}
+.owner-shell .luna-stock .luna-activate-button {
+  justify-self: start;
+  min-width: min(100%, 14rem);
+}
+.owner-shell .luna-stock .luna-activate-hint {
+  margin: 0;
+  color: var(--luna-muted);
+  font-size: 0.88rem;
 }

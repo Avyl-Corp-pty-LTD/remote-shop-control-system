@@ -276,7 +276,7 @@ test('Costing banner follows each of the six server states without changing the 
     ['BLOCKED', 'Costing setup needs attention', { unresolvedOperations: 2 }],
     [
       'AWAITING_AUTHORIZATION',
-      'Waiting for AVYL authorization',
+      'Costing is on hold for this shop',
       { shopAuthorizationAvailable: false },
     ],
     ['READY', 'Ready for final Owner review', {}],
@@ -287,11 +287,12 @@ test('Costing banner follows each of the six server states without changing the 
     await navigateInApp(page, '/owner/stock?view=products');
     await navigateInApp(page, '/owner/stock?view=costing');
     await expect(page.getByRole('heading', { name: title })).toBeVisible();
-    const activate = page.getByRole('button', { name: 'Activate costing for this shop' });
-    if (state === 'READY') await expect(activate).toBeDisabled();
-    else await expect(activate).toHaveCount(0);
-    const setup = page.getByRole('heading', { name: 'Cost setup' });
-    await expect(setup).toHaveCount(state === 'NOT_RELEASED' || state === 'ACTIVE' ? 0 : 1);
+    const activate = page.getByRole('button', { name: 'Activate costing', exact: true });
+    // The single card always shows; its button exists only while activation is still possible
+    // and stays disabled until every readiness check, the device check and the tick are done.
+    await expect(page.getByRole('heading', { name: 'Activate costing' })).toHaveCount(1);
+    if (state === 'NOT_RELEASED' || state === 'ACTIVE') await expect(activate).toHaveCount(0);
+    else await expect(activate).toBeDisabled();
     await noHorizontalScroll(page);
   }
 });

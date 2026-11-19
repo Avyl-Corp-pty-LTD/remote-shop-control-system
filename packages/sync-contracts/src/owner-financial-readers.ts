@@ -200,6 +200,29 @@ export const ownerLastVerifiedCashV1Schema = z.discriminatedUnion('availability'
 ]);
 export type OwnerLastVerifiedCashV1 = z.infer<typeof ownerLastVerifiedCashV1Schema>;
 
+/**
+ * Provenance of the cash basis carried across the closing-regime cutover. It points at an existing count; the
+ * reader never carries a computed balance and the evidence class names only what the record is.
+ */
+export const ownerCashCutoverProvenanceV1Schema = z.discriminatedUnion('anchored', [
+  z.object({ ...pageMeta, anchored: z.literal(false) }).strict(),
+  z
+    .object({
+      ...pageMeta,
+      anchored: z.literal(true),
+      evidenceClass: z.literal('legacy_regime_1'),
+      anchorCountId: uuid,
+      anchorSessionId: uuid,
+      anchorBusinessDate: localDate,
+      countedCents: cents,
+      selectedAt: instant,
+      supersededBySessionId: uuid.nullable(),
+      supersededBySessionBusinessDate: localDate.nullable(),
+    })
+    .strict(),
+]);
+export type OwnerCashCutoverProvenanceV1 = z.infer<typeof ownerCashCutoverProvenanceV1Schema>;
+
 const ownerCreditCustomerV1 = z
   .object({
     customerRef: z.string().min(1).max(24),
