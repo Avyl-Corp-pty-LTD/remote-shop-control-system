@@ -1,6 +1,8 @@
 # LUNA closing and costing contract changes (2026-11-18)
 
-Status: item 1 is implemented in migration `20261118100000` and verified on a disposable stack. Item 6 is a **proposal only**: no migration for it exists and none may be applied anywhere until the exact text below has been reviewed.
+Status (updated 2026-11-19): item 1 is implemented in migrations `20261118100000` and `20261119110000`. Item 6 is implemented as the per-shop hold in migration `20261119100000` (product decision approved in principle on 2026-11-18). All three exist only in the repository and on the dedicated disposable stack: none has been applied to the CEO preview, hosted development or production, and none may be until the release process applies them.
+
+Additional rule from review: the gate version `automatic-new-shop-v1` is reserved. The begin-closing preflight ignores a gate carrying it, so `enable_closing_regime_activation` refuses that name (migration `20261119110000`).
 
 ## Item 1 — creating a shop must not change how other shops close
 
@@ -29,7 +31,9 @@ Status: item 1 is implemented in migration `20261118100000` and verified on a di
 
 pgTAP 550 (59 assertions): legacy shops L1 and L3 and a prepared shop N2 in one database. N2 is prepared while L1 and L3 are unactivated. The gate stays absent. L1 closes normally on the legacy path and N2 completes the blind stock count, blind cash count and normal close. After the operator enables the gate, L1 is refused with `closing_not_activated`, N2 still closes, and the operator activation of L1 anchors its R95 legacy count. 544 and 545 assert the new provenance and the explicit operator gate. 547 (guard) and 546 (cash cutover) are unchanged and pass.
 
-## Item 6 — per-shop costing authorization (PROPOSAL, NOT APPLIED)
+## Item 6 — per-shop costing activation hold (IMPLEMENTED in `20261119100000`, disposable stack only)
+
+The text below is the reviewed proposal. Differences in the implementation: the release audit constraint uses `coalesce(..., false)` so a NULL cannot satisfy it (found by pgTAP 552); the wrapper records the refusal `shop_activation_held`; the hold is checked before any authorization is read or minted; the Owner UI reports "Costing is on hold for this shop". Verification: pgTAP 552 (67 assertions), a two-session lock test (hold placement waited about 5 s on the per-shop lock an activation holds), and the manifests (`.inc`, `.json`, suite 130).
 
 ### Verified effect of `20261117100000_luna_costing_automatic_shop_release`
 
