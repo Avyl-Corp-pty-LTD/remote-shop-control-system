@@ -2,6 +2,7 @@ import {
   ClipboardList,
   CloudUpload,
   House,
+  ReceiptText,
   RotateCcw,
   ShoppingCart,
   UsersRound,
@@ -25,6 +26,13 @@ export interface WorkerDestination {
 export const workerDestinations: readonly WorkerDestination[] = [
   { id: 'home', label: 'Home', path: '/worker', icon: House, owns: [] },
   { id: 'sale', label: 'New Sale', path: '/worker/sale', icon: ShoppingCart, owns: [] },
+  {
+    id: 'past-sales',
+    label: 'Past Sales',
+    path: '/worker/past-sales',
+    icon: ReceiptText,
+    owns: [],
+  },
   {
     id: 'operations',
     label: 'Operations',

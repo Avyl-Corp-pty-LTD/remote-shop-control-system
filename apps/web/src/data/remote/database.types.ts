@@ -6168,6 +6168,10 @@ export type Database = {
         Args: { p_plan?: Json; p_sale_id: string; p_shop_id: string }
         Returns: Json
       }
+      worker_sales_history_v1: {
+        Args: { p_cursor?: Json; p_filters?: Json; p_limit?: number; p_shop_id: string }
+        Returns: Json
+      }
       owner_set_refund_policy_v2: {
         Args: {
           p_shop_id: string

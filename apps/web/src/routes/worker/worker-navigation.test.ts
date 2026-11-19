@@ -13,6 +13,7 @@ describe('Worker navigation model', () => {
     ['/worker', 'home'],
     ['/worker/', 'home'],
     ['/worker/sale', 'sale'],
+    ['/worker/past-sales', 'past-sales'],
     ['/worker/refunds', 'refunds'],
     ['/worker/customers', 'customers'],
     ['/worker/saved', 'saved'],
