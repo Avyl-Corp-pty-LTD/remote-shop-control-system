@@ -48,16 +48,26 @@ function renderEntry(opts: {
   canSync?: boolean;
   sessionActive?: boolean;
   declarationsState?: CostingSetupState['declarationsState'];
+  /** A failed status read clears the status, as the real hook does. */
+  clearStatusOnFailedReload?: boolean;
 }) {
-  const setup = {
-    status: opts.state === null ? null : statusOf(opts.state ?? 'PREPARING'),
-    loadState: opts.loadState ?? 'loaded',
-    revisions: opts.revisions ?? [],
-    declarationsState: opts.declarationsState ?? 'loaded',
-    reload,
-  } as unknown as CostingSetupState;
   function Harness() {
     const [unresolved, setUnresolved] = useState(false);
+    const [cleared, setCleared] = useState(false);
+    const setup = {
+      status: cleared || opts.state === null ? null : statusOf(opts.state ?? 'PREPARING'),
+      loadState: opts.loadState ?? 'loaded',
+      revisions: opts.revisions ?? [],
+      declarationsState: opts.declarationsState ?? 'loaded',
+      reload: async () => {
+        try {
+          await reload();
+        } catch (error) {
+          if (opts.clearStatusOnFailedReload) setCleared(true);
+          throw error;
+        }
+      },
+    } as unknown as CostingSetupState;
     const writer: ProductCostWriter = {
       shopId: 's',
       actorId: 'a',
@@ -179,6 +189,19 @@ describe('OwnerProductCostEntry — saving', () => {
     expect(await screen.findByTestId('refresh-failed')).toBeInTheDocument();
     expect(screen.queryByText(/PGRST000/)).toBeNull();
     expect(mocks.submitDeclaration).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the saved confirmation when the failed status re-read clears the status', async () => {
+    mocks.submitDeclaration.mockResolvedValue({ kind: 'recorded', code: 'ok' });
+    reload.mockRejectedValue(new Error('PGRST000 fetch failed'));
+    const user = userEvent.setup();
+    renderEntry({ clearStatusOnFailedReload: true });
+    await user.type(screen.getByLabelText(/Total paid/), '12.50');
+    await user.type(screen.getByLabelText(/Where does this figure/), 'Invoice 7');
+    await user.click(screen.getByRole('button', { name: 'Save cost' }));
+    expect(await screen.findByText('Cost saved.')).toBeInTheDocument();
+    expect(await screen.findByTestId('refresh-failed')).toBeInTheDocument();
+    expect(screen.queryByText(/PGRST000/)).toBeNull();
   });
 
   it('keeps Save disabled for an invalid amount', async () => {

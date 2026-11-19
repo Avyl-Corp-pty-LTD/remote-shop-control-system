@@ -105,4 +105,3 @@ select throws_ok($$select public.begin_shop_closing('54720000-0000-4000-8000-000
 reset role;
 select * from finish();
 rollback;
-

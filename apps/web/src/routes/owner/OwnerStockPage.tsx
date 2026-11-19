@@ -115,7 +115,7 @@ export default function OwnerStockPage({
    */
   async function refreshStockQuietly() {
     const state = getSupabaseClient();
-    if (!account || state.kind !== 'ready') return;
+    if (!account || state.kind !== 'ready') throw new Error('Stock is unavailable.');
     const shopId = account.shopId;
     const stock = await loadStockProducts(state.client, shopId);
     setStockStateShopId(shopId);

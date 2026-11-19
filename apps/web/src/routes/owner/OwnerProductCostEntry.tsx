@@ -64,11 +64,25 @@ export function OwnerProductCostEntry({
   const status = writer.setup.status;
   if (!status)
     return (
-      <p className="costing-secondary" role="status">
-        {writer.setup.loadState === 'loading'
-          ? 'Checking costing status…'
-          : 'Costing status is unavailable right now, so a cost cannot be entered here. Use Refresh.'}
-      </p>
+      <>
+        {/* A confirmed save must stay visible even if the status re-read that followed it failed. */}
+        {message ? (
+          <div role={message.error ? 'alert' : 'status'} className="costing-message">
+            <p className={message.error ? 'costing-inline-error' : undefined}>{message.text}</p>
+          </div>
+        ) : null}
+        {refreshFailed ? (
+          <p role="status" className="costing-inline-error" data-testid="refresh-failed">
+            The result above is confirmed by the server. LUNA could not refresh this page
+            afterwards, so the figures shown may be out of date. Use Refresh.
+          </p>
+        ) : null}
+        <p className="costing-secondary" role="status">
+          {writer.setup.loadState === 'loading'
+            ? 'Checking costing status…'
+            : 'Costing status is unavailable right now, so a cost cannot be entered here. Use Refresh.'}
+        </p>
+      </>
     );
   if (status.state === 'NOT_RELEASED')
     return (
