@@ -727,7 +727,9 @@ with baseline(signature) as (values
  'public.luna_record_first_owner_attempt_v1(text)'::regprocedure,
  'public.luna_worker_invitation_delivery_context_v1(uuid,uuid)'::regprocedure,
  'public.luna_worker_invitation_delivery_result_v1(uuid,uuid,uuid,text)'::regprocedure,
- 'private.reject_luna_access_event_mutation()'::regprocedure
+ 'private.reject_luna_access_event_mutation()'::regprocedure,
+ -- Worker Past Sales (migration 20261119120000): authenticated-only, read-only shop sales history for an active Worker.
+ 'public.worker_sales_history_v1(uuid,jsonb,integer,jsonb)'::regprocedure
 ]::oid[])), expected(signature) as (
  select signature from baseline
  union select format('%I.%I(%s)',n.nspname,p.proname,oidvectortypes(p.proargtypes))
