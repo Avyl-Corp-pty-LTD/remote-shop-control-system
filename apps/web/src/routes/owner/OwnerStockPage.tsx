@@ -109,6 +109,20 @@ export default function OwnerStockPage({
     }
   }
 
+  /**
+   * Re-reads the on-hand quantities in place. Unlike reloadProducts it never blanks the rows, so a card that is
+   * showing an outcome or holds what the Owner typed stays mounted while the figures catch up.
+   */
+  async function refreshStockQuietly() {
+    const state = getSupabaseClient();
+    if (!account || state.kind !== 'ready') return;
+    const shopId = account.shopId;
+    const stock = await loadStockProducts(state.client, shopId);
+    setStockStateShopId(shopId);
+    setStockRows(stock);
+    setStockReaderState('loaded');
+  }
+
   useEffect(() => {
     let current = true;
     const state = getSupabaseClient();
@@ -925,6 +939,7 @@ export default function OwnerStockPage({
               rows={rows}
               setup={costingSetup}
               onValuationChange={invalidateStockReads}
+              onRefreshStock={refreshStockQuietly}
               unresolved={costUnresolved}
               onUnresolvedChange={setCostUnresolved}
             />

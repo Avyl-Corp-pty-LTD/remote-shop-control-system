@@ -31,6 +31,8 @@ type Props = {
   readonly rows: readonly StockProductRow[];
   readonly setup: CostingSetupState;
   readonly onValuationChange?: () => Promise<void>;
+  /** Re-reads the on-hand stock quantities without unmounting this card or losing what the Owner typed. */
+  readonly onRefreshStock?: () => Promise<void>;
   /** Shared with the Details cost form: after an unresolved write no new write may start. */
   readonly unresolved: boolean;
   readonly onUnresolvedChange: (value: boolean) => void;
@@ -251,6 +253,7 @@ export function ActivateCostingCard(props: Props) {
         // Bring the authoritative quantities up to date. Nothing is retried: the Owner re-confirms.
         setStockChanged(true);
         void props.onValuationChange?.().catch(() => undefined);
+        void props.onRefreshStock?.().catch(() => undefined);
       }
       setMessage(
         result.kind === 'recorded'
@@ -425,7 +428,7 @@ export function ActivateCostingCard(props: Props) {
         disabled={busy}
         onClick={() => {
           setRefreshFailed(false);
-          void reload()
+          void Promise.all([reload(), props.onRefreshStock?.().catch(() => undefined)])
             .then(() => setUnresolved(false))
             .catch(() =>
               setMessage({ text: 'Costing status could not be refreshed.', error: true }),

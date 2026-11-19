@@ -56,6 +56,7 @@ const status = (over: Partial<CostingStatus> = {}): CostingStatus => ({
 
 const reload = vi.fn<() => Promise<void>>(async () => undefined);
 const valuationRefresh = vi.fn();
+const stockRefresh = vi.fn();
 type Opts = {
   status?: Partial<CostingStatus>;
   revisions?: CostingRevision[];
@@ -95,6 +96,9 @@ function renderCard(opts: Opts = {}) {
           setup={setup}
           onValuationChange={async () => {
             valuationRefresh();
+          }}
+          onRefreshStock={async () => {
+            stockRefresh();
             if (opts.rowsAfterRefresh) setRows(opts.rowsAfterRefresh);
           }}
           unresolved={unresolved}
@@ -118,6 +122,7 @@ beforeEach(() => {
   reload.mockReset();
   reload.mockResolvedValue(undefined);
   valuationRefresh.mockClear();
+  stockRefresh.mockClear();
 });
 afterEach(cleanup);
 
@@ -390,6 +395,7 @@ describe('Activate costing card — activation', () => {
         ),
       ).toBeInTheDocument();
       expect(valuationRefresh).toHaveBeenCalledTimes(1);
+      expect(stockRefresh).toHaveBeenCalledTimes(1);
       const panel = await screen.findByTestId('stock-changed-products');
       expect(within(panel).getByText('Tea')).toBeInTheDocument();
       expect(within(panel).queryByText('Coffee')).toBeNull();
