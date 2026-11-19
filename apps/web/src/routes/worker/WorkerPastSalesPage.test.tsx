@@ -230,6 +230,21 @@ describe('Worker Past Sales', () => {
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 
+  it('labels loaded rows as a last-loaded snapshot when the connection drops', async () => {
+    const view = renderPage();
+    await screen.findByRole('list', { name: 'Sales, newest first' });
+    mocks.startupState = 'OFFLINE_READY';
+    view.rerender(
+      <MemoryRouter initialEntries={['/worker/past-sales']}>
+        <WorkerPastSalesPage />
+      </MemoryRouter>,
+    );
+    expect(
+      await screen.findByText(/Last loaded from the server at .* It may be out of date\./),
+    ).toBeVisible();
+    expect(screen.getByText(/Past Sales needs an internet connection/)).toBeVisible();
+  });
+
   it('offline: makes no request and does not claim history is available', async () => {
     mocks.startupState = 'OFFLINE_READY';
     renderPage();

@@ -400,7 +400,9 @@ function WorkerPastSalesContent({ shopId }: { readonly shopId: string }) {
             </h2>
             <p aria-live="polite" className="worker-luna-results-meta">
               {!online
-                ? null
+                ? loaded && asOf
+                  ? `Last loaded from the server at ${timeFormat.format(new Date(asOf))}. It may be out of date.`
+                  : null
                 : busy && !state.append
                   ? 'Loading sales…'
                   : loaded
