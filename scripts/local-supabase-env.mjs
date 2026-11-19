@@ -73,6 +73,8 @@ function verifiedInternalEnvironment(env) {
     E2E_DB_PORT: String(dbPort),
     E2E_API_HOST_IP: String(apiBinding?.hostIp ?? ''),
     E2E_DB_HOST_IP: String(dbBinding?.hostIp ?? ''),
+    E2E_ALL_INTERFACE_BINDINGS:
+      profile.allowDockerDesktopAllInterfaceBindings === true ? 'true' : 'false',
     E2E_DATABASE: profile.database,
     E2E_PROJECT_ID: profile.projectId,
     E2E_WORKDIR: profile.workdir,

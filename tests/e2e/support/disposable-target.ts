@@ -20,6 +20,8 @@ export interface VerifiedInternalE2EIdentity {
   readonly dbPort: string;
   readonly apiHostIp: string;
   readonly dbHostIp: string;
+  /** Docker Desktop all-interface publishing, acknowledged by the verified profile (host IP recorded as ''). */
+  readonly allInterfaceBindings?: boolean;
   readonly database: string;
   readonly projectId: string;
   readonly workdir: string;
@@ -61,8 +63,13 @@ export function assertDisposableTargetShape(
       (!internalIdentity.projectId ||
         !internalIdentity.workdir ||
         !/^\d{10,20}$/u.test(internalIdentity.systemIdentifier) ||
-        internalIdentity.apiHostIp !== '127.0.0.1' ||
-        internalIdentity.dbHostIp !== '127.0.0.1')) ||
+        !(
+          (internalIdentity.apiHostIp === '127.0.0.1' &&
+            internalIdentity.dbHostIp === '127.0.0.1') ||
+          (internalIdentity.allInterfaceBindings &&
+            internalIdentity.apiHostIp === '' &&
+            internalIdentity.dbHostIp === '')
+        ))) ||
     api.origin !== allowedApiOrigin ||
     api.pathname !== '/' ||
     api.username ||
@@ -104,6 +111,7 @@ export function requireDisposableE2ETarget(): DisposableE2ETarget {
           dbPort: String(local.E2E_DB_PORT),
           apiHostIp: String(local.E2E_API_HOST_IP),
           dbHostIp: String(local.E2E_DB_HOST_IP),
+          allInterfaceBindings: local.E2E_ALL_INTERFACE_BINDINGS === 'true',
           database: String(local.E2E_DATABASE),
           projectId: String(local.E2E_PROJECT_ID),
           workdir: String(local.E2E_WORKDIR),

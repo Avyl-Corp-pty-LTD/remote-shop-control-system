@@ -335,6 +335,123 @@ test('Supabase target verifies a distinct bridge and only explicitly profiled lo
   }
 });
 
+function supabaseAllInterfaceFixture({ hostIp, allow }) {
+  const { root, profile, container, network, run } = fixture();
+  const apiId = 'c'.repeat(64);
+  const apiName = `${projectId}-api`;
+  const api = {
+    Id: apiId,
+    Name: `/${apiName}`,
+    Config: {
+      Image: 'public.ecr.aws/supabase/kong:2.8.1',
+      Labels: {
+        'com.supabase.cli.project': projectId,
+        'com.supabase.cli.workdir': resolve(profile.workdir),
+      },
+    },
+    HostConfig: {
+      PortBindings: { '8000/tcp': [{ HostIp: hostIp, HostPort: '55441' }] },
+      Memory: 268435456,
+      NanoCpus: 500000000,
+    },
+    Image: `sha256:${'e'.repeat(64)}`,
+    NetworkSettings: { Networks: { [networkName]: { Aliases: [apiName] } } },
+    State: { Status: 'running' },
+  };
+  profile.networkInternal = false;
+  profile.platformLabelMode = 'supabase';
+  profile.requireHostLoopbackBindings = true;
+  profile.requireLoopbackBindings = false;
+  if (allow !== undefined) profile.allowDockerDesktopAllInterfaceBindings = allow;
+  profile.networkOptions = {
+    'com.docker.network.bridge.host_binding_ipv4': '127.0.0.1',
+    'com.docker.network.enable_ipv4': 'true',
+    'com.docker.network.enable_ipv6': 'false',
+  };
+  network.Options = { ...profile.networkOptions };
+  profile.apiContainer = apiName;
+  profile.containers[0].publishedPorts = [
+    { containerPort: '5432/tcp', hostIp: hostIp, hostPort: '55442' },
+  ];
+  profile.containers.push({
+    name: apiName,
+    id: apiId,
+    image: api.Config.Image,
+    imageId: api.Image,
+    publishedPorts: [{ containerPort: '8000/tcp', hostIp: hostIp, hostPort: '55441' }],
+  });
+  container.Config.Labels = {
+    'com.supabase.cli.project': projectId,
+    'com.supabase.cli.workdir': resolve(profile.workdir),
+  };
+  container.HostConfig.PortBindings = {
+    '5432/tcp': [{ HostIp: hostIp, HostPort: '55442' }],
+  };
+  container.HostConfig.Memory = 268435456;
+  container.HostConfig.NanoCpus = 500000000;
+  network.Internal = false;
+  network.Containers = {
+    [dbId]: { Name: dbContainer },
+    [apiId]: { Name: apiName },
+  };
+  const supabaseRun = (_command, args) => {
+    if (args[0] === 'inspect' && args[1] === apiId) return JSON.stringify([api]);
+    return run(_command, args);
+  };
+  return { root, profile, supabaseRun };
+}
+
+test('Docker Desktop all-interface publishing is accepted only with an explicit profile acknowledgement', () => {
+  const ok = supabaseAllInterfaceFixture({ hostIp: '', allow: true });
+  try {
+    const evidence = verifyInternalTarget(ok.profile, {
+      run: ok.supabaseRun,
+      expectedWorkdir: ok.profile.workdir,
+    });
+    assert.equal(evidence.containers.length, 2);
+  } finally {
+    rmSync(ok.root, { recursive: true, force: true });
+  }
+  for (const [hostIp, allow] of [
+    ['', undefined],
+    ['', false],
+    ['0.0.0.0', true],
+    ['::', true],
+    ['192.168.1.20', true],
+  ]) {
+    const bad = supabaseAllInterfaceFixture({ hostIp, allow });
+    try {
+      assert.throws(
+        () =>
+          verifyInternalTarget(bad.profile, {
+            run: bad.supabaseRun,
+            expectedWorkdir: bad.profile.workdir,
+          }),
+        /public or non-loopback port binding/u,
+        `host IP ${JSON.stringify(hostIp)} with allowance ${String(allow)} must be refused`,
+      );
+    } finally {
+      rmSync(bad.root, { recursive: true, force: true });
+    }
+  }
+});
+
+test('the all-interface allowance cannot be combined with another platform profile or a non-boolean', () => {
+  const a = supabaseAllInterfaceFixture({ hostIp: '', allow: true });
+  try {
+    a.profile.platformLabelMode = 'internal';
+    assert.throws(
+      () => validateInternalProfile(a.profile, a.profile.workdir),
+      /requires the separately identified Supabase platform profile/u,
+    );
+    a.profile.platformLabelMode = 'supabase';
+    a.profile.allowDockerDesktopAllInterfaceBindings = 'yes';
+    assert.throws(() => validateInternalProfile(a.profile, a.profile.workdir), /explicit boolean/u);
+  } finally {
+    rmSync(a.root, { recursive: true, force: true });
+  }
+});
+
 test('Supabase target rejects any port beyond its exact database and API profile', () => {
   const { root, profile, container, network, run } = fixture();
   const apiId = 'c'.repeat(64);

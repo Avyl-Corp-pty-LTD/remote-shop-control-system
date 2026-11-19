@@ -78,6 +78,23 @@ export function validateInternalProfile(profile, expectedWorkdir = profile?.work
       fail('loopback Supabase target requires explicit positive per-container resource limits');
   }
   if (
+    profile.allowDockerDesktopAllInterfaceBindings !== undefined &&
+    typeof profile.allowDockerDesktopAllInterfaceBindings !== 'boolean'
+  )
+    fail('all-interface binding allowance must be an explicit boolean');
+  // Docker Desktop publishes every port on all host interfaces and records the host IP as ''. A profile may
+  // acknowledge exactly that, and only for the separately identified Supabase platform profile. Any other host
+  // IP (including '::' and '0.0.0.0') stays refused, and the identity checks below are unchanged.
+  if (
+    profile.allowDockerDesktopAllInterfaceBindings === true &&
+    (profile.platformLabelMode !== 'supabase' ||
+      profile.requireHostLoopbackBindings !== true ||
+      profile.requireLoopbackBindings === true)
+  )
+    fail(
+      'all-interface binding allowance requires the separately identified Supabase platform profile',
+    );
+  if (
     profile.platformLabelMode !== undefined &&
     !['internal', 'supabase'].includes(profile.platformLabelMode)
   )
@@ -237,7 +254,11 @@ export function verifyInternalTarget(profile, { run = execFileSync, expectedWork
     );
     if (
       (profile.requireLoopbackBindings || profile.requireHostLoopbackBindings) &&
-      [...actualBindings, ...expectedBindings].some((binding) => binding.hostIp !== '127.0.0.1')
+      [...actualBindings, ...expectedBindings].some(
+        (binding) =>
+          binding.hostIp !== '127.0.0.1' &&
+          !(profile.allowDockerDesktopAllInterfaceBindings === true && binding.hostIp === ''),
+      )
     )
       fail(`public or non-loopback port binding detected for ${expected.name}`);
     if (JSON.stringify(actualBindings) !== JSON.stringify(expectedBindings))
