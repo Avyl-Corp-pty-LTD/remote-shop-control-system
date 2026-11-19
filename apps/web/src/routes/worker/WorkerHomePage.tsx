@@ -1,15 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   AlertCircle,
-  Banknote,
-  Check,
   ChevronRight,
-  HandCoins,
   CloudUpload,
+  HandCoins,
   LoaderCircle,
-  Package,
-  Store,
-  WifiOff,
+  ReceiptText,
+  ShoppingCart,
+  Truck,
+  UserRoundPlus,
 } from 'lucide-react';
 import { formatCents } from '@avyl/domain';
 import { Link } from 'react-router-dom';
@@ -18,52 +17,23 @@ import { localDatabase } from '../../data/local/database';
 import { useShopSession } from '../../features/sessions/useShopSession';
 import { isSyncPassInFlight } from '../../offline/sync-coordinator';
 import { workerExpenseAvailability } from '../../features/expenses/expense-availability';
-import { mayRenderWorkerExpected } from '../../features/inventory/worker-stock-visibility';
-import { useWorkerStockVisibility } from '../../features/inventory/useWorkerStockVisibility';
-import { WorkerShell, type WorkerConnectionState } from './WorkerShell';
+import { WorkerShell } from './WorkerShell';
 import { readWorkerHomeData, type WorkerHomeData } from './worker-home-data';
 import { additionalAttentionCount } from './saved-item-data';
-import { SavedItemChip } from './SavedItemChip';
-import { workerHeadlineCopy } from '../../features/resolution/worker-presentation';
-import { SessionStartActions } from '../../features/sessions/SessionStartActions';
-import { getSupabaseClient } from '../../data/remote/client';
-import {
-  readWorkerRecordedDigitalSales,
-  type WorkerRecordedDigitalSale,
-} from './worker-recorded-sales';
+import { WorkerActionGroup, WorkerActionTile } from './WorkerWorkspace';
+import { WorkerSessionPanel } from './WorkerSessionPanel';
+import { procurementGate, registrationGate, repaymentGate } from './worker-availability';
+import { workerSessionLabel } from './useWorkerShellStatus';
 
-function connectionState(startupState: string): WorkerConnectionState {
-  if (startupState === 'ONLINE_READY') return 'online';
-  if (startupState === 'OFFLINE_READY') return 'offline';
-  return 'checking';
+function plural(count: number, one: string, many: string) {
+  return count === 1 ? one : many;
 }
 
-function sessionLabel(state: string | undefined): string {
-  switch (state) {
-    case 'active':
-      return 'Shop open';
-    case 'closing':
-      return 'Closing in progress';
-    case 'open':
-      return 'Shop preparing to open';
-    default:
-      return 'Shop closed';
-  }
-}
-
-function stockSummary(data: WorkerHomeData | null) {
-  return data?.stock ?? { available: false, outOfStock: 0, tracked: 0 };
-}
-
-function cashAmount(
-  data: WorkerHomeData | null,
-  session: ReturnType<typeof useShopSession>['session'],
-) {
-  if (!data || !session || session.state !== 'active') return null;
-  if (data.cash.sessionId !== session.id) return null;
-  return data.cash.projectedCurrentCashCents;
-}
-
+/**
+ * Worker Home is action-first: the shop's state, the next sale, four everyday tasks, anything the
+ * Worker must act on, and the one valid session step. Saved-work rows live in Saved work & sync;
+ * stock and cash summaries live in Operations.
+ */
 function WorkerHomeContent({
   shopId,
   shopName,
@@ -78,24 +48,7 @@ function WorkerHomeContent({
   const [dataLoading, setDataLoading] = useState(true);
   const [dataUnavailable, setDataUnavailable] = useState(false);
   const [syncing, setSyncing] = useState(isSyncPassInFlight());
-  const [recordedDigitalSales, setRecordedDigitalSales] = useState<
-    readonly WorkerRecordedDigitalSale[]
-  >([]);
-  const [recordedSalesUnavailable, setRecordedSalesUnavailable] = useState(false);
-  const connection = connectionState(startupState);
   const actorId = account?.userId;
-
-  const refreshRecordedSales = useCallback(async () => {
-    if (!actorId || startupState !== 'ONLINE_READY') return;
-    const state = getSupabaseClient();
-    if (state.kind !== 'ready') return;
-    try {
-      setRecordedDigitalSales(await readWorkerRecordedDigitalSales(state.client, shopId, actorId));
-      setRecordedSalesUnavailable(false);
-    } catch {
-      setRecordedSalesUnavailable(true);
-    }
-  }, [actorId, shopId, startupState]);
 
   const refreshHomeData = useCallback(async () => {
     try {
@@ -112,28 +65,21 @@ function WorkerHomeContent({
 
   useEffect(() => {
     const initialLoad = window.setTimeout(() => void refreshHomeData(), 0);
-    const initialSalesLoad = window.setTimeout(() => void refreshRecordedSales(), 0);
     const onProjectionChanged = () => void refreshHomeData();
     const onSyncActivityChanged = () => {
       setSyncing(isSyncPassInFlight());
       void refreshHomeData();
     };
-    const onReturnOnline = () => void refreshRecordedSales();
-    window.addEventListener('online', onReturnOnline);
-    window.addEventListener('focus', onReturnOnline);
     window.addEventListener('avyl:projection-changed', onProjectionChanged);
     window.addEventListener('avyl:operation-enqueued', onProjectionChanged);
     window.addEventListener('avyl:sync-activity-changed', onSyncActivityChanged);
     return () => {
       window.clearTimeout(initialLoad);
-      window.clearTimeout(initialSalesLoad);
-      window.removeEventListener('online', onReturnOnline);
-      window.removeEventListener('focus', onReturnOnline);
       window.removeEventListener('avyl:projection-changed', onProjectionChanged);
       window.removeEventListener('avyl:operation-enqueued', onProjectionChanged);
       window.removeEventListener('avyl:sync-activity-changed', onSyncActivityChanged);
     };
-  }, [refreshHomeData, refreshRecordedSales]);
+  }, [refreshHomeData]);
 
   const sessionCheckFailed = session.stale && !session.session && !session.loading;
   const label =
@@ -141,21 +87,13 @@ function WorkerHomeContent({
       ? 'Getting shop ready…'
       : sessionCheckFailed
         ? 'Shop status unavailable'
-        : sessionLabel(session.session?.state);
-  const stockVisibility = useWorkerStockVisibility();
-  const stock = mayRenderWorkerExpected(stockVisibility.state)
-    ? stockSummary(homeData)
-    : { available: false, outOfStock: 0, tracked: 0 };
-  const expectedCash = cashAmount(homeData, session.session);
-  const safeCash = expectedCash === null ? null : formatCents(expectedCash);
+        : workerSessionLabel(session.session?.state);
   const work = homeData?.work;
   const statuses = homeData?.savedItemStatuses ?? [];
-  const recordedOperationIds = new Set(recordedDigitalSales.map((sale) => sale.operationId));
-  const localStatuses = statuses.filter((item) => !recordedOperationIds.has(item.operationId));
   // design §6.4: the existing count plus persistent faults and claim conflicts it does not count.
   const attentionCount =
     work?.recoveryOrAttentionCount === null || work?.recoveryOrAttentionCount === undefined
-      ? work?.recoveryOrAttentionCount
+      ? null
       : work.recoveryOrAttentionCount + additionalAttentionCount(statuses);
   const firstAttentionItem = statuses.find(
     (item) =>
@@ -165,7 +103,7 @@ function WorkerHomeContent({
       item.journalFault ||
       item.headline === 'claim_unconfirmed',
   );
-  const pendingCount = work?.pendingSyncCount;
+  const pendingCount = work?.pendingSyncCount ?? 0;
   const saleAvailable =
     account?.role === 'worker' &&
     capabilities.canCreateOfflineOperation &&
@@ -183,21 +121,15 @@ function WorkerHomeContent({
     sessionCheckFailed,
   });
   const expenseAvailable = expense.enabled && !dataLoading && !dataUnavailable;
-  const repaymentAvailable =
-    account?.role === 'worker' &&
-    capabilities.canCreateOfflineOperation &&
-    startupState === 'ONLINE_READY' &&
-    !session.loading &&
-    !session.stale &&
-    session.session?.state === 'active';
-  const repaymentHelp =
-    startupState !== 'ONLINE_READY'
-      ? 'Credit repayments need an internet connection. Nothing is saved offline.'
-      : sessionCheckFailed || session.stale
-        ? 'Check the shop status before recording a repayment.'
-        : session.session?.state !== 'active'
-          ? 'The shop must be actively trading before a repayment can be recorded.'
-          : 'Record cash received toward a customer’s outstanding credit debt.';
+  const gateInput = {
+    role: account?.role,
+    canCreateOfflineOperation: capabilities.canCreateOfflineOperation,
+    startupState,
+    session,
+  };
+  const repayment = repaymentGate(gateInput);
+  const registration = registrationGate(gateInput);
+  const procurement = procurementGate(gateInput);
   const unfinishedDrafts = homeData?.unfinishedExpenseDrafts ?? 0;
   const historicalUnresolved = BigInt(homeData?.cash.historicalUnresolvedCashCents ?? '0');
   const currentUnresolved = BigInt(homeData?.cash.currentUnresolvedCashCents ?? '0');
@@ -213,445 +145,157 @@ function WorkerHomeContent({
             : dataUnavailable || !homeData?.projectionAvailable
               ? 'Saved products or shop information are not available.'
               : 'Choose products and record a cash or card sale.';
-  const sessionStartState =
-    session.loading || session.stale
-      ? 'unavailable'
-      : session.session?.state === 'open' ||
-          session.session?.state === 'active' ||
-          session.session?.state === 'closing'
-        ? session.session.state
-        : 'closed';
-  const procurementAvailable =
-    startupState === 'ONLINE_READY' &&
-    !session.loading &&
-    !session.stale &&
-    session.session?.state === 'active';
-  const procurementUnavailableReason =
-    startupState !== 'ONLINE_READY'
-      ? 'Connect to receive stock or record an emergency purchase.'
-      : session.loading || session.stale
-        ? 'Shop session status is unavailable. Check the shop status first.'
-        : session.session?.state === 'closing'
-          ? 'Receiving and local purchases are unavailable while the shop is closing.'
-          : session.session?.state === 'open'
-            ? 'Start trading before receiving stock or recording an emergency purchase.'
-            : 'Open and start the shop session before using these actions.';
-
-  async function openShopSession() {
-    try {
-      await session.runAsync('open');
-    } catch {
-      // The session hook exposes the canonical action error for this panel.
-    }
-  }
-
-  async function startShopTrading() {
-    if (!session.session) return;
-    try {
-      await session.runAsync('activate', session.session.id);
-    } catch {
-      // The session hook exposes the canonical action error for this panel.
-    }
-  }
+  const expenseHelp =
+    unfinishedDrafts > 0
+      ? `You have ${unfinishedDrafts} unfinished ${plural(unfinishedDrafts, 'expense', 'expenses')}. Not saved yet — do not take cash for ${plural(unfinishedDrafts, 'it', 'them')}.`
+      : expense.reason;
+  const savedWorkLine = dataLoading
+    ? 'Checking this tablet…'
+    : !work?.inspectionAvailable
+      ? 'Saved work status could not be checked.'
+      : pendingCount > 0
+        ? `${pendingCount} ${plural(pendingCount, 'item', 'items')} waiting to sync.`
+        : 'No items waiting to sync.';
 
   return (
-    <WorkerShell>
-      <div className="worker-home">
-        <div className="worker-page-heading">
+    <WorkerShell surface="branded">
+      <div className="worker-luna-workspace worker-luna-home">
+        <header className="worker-luna-page-header">
           <p className="worker-eyebrow">SHOP HOME</p>
           <h1>Today at {shopName}</h1>
-        </div>
-
-        <section aria-labelledby="worker-next-title" className="worker-hero">
-          <div className="worker-hero-status">
-            <div aria-hidden="true" className="worker-hero-icon">
-              <Store size={25} />
-            </div>
-            <div>
-              <p className="worker-eyebrow">SHOP STATUS</p>
-              <h2>{label}</h2>
-              {session.session?.businessDate && (
-                <p className="worker-muted">Business day · {session.session.businessDate}</p>
-              )}
-              {session.stale && session.session && (
-                <p className="worker-muted">Showing the last saved shop status.</p>
-              )}
-              {sessionCheckFailed && (
-                <p className="worker-muted">
-                  Session status is unavailable. Connect and try again.
-                </p>
-              )}
-            </div>
-          </div>
-          <div className="worker-next-action">
-            <div>
-              <p className="worker-eyebrow">NEXT ACTION</p>
-              <h2 id="worker-next-title">New sale</h2>
-              <p id="worker-sale-help">{saleHelp}</p>
-            </div>
-            {saleAvailable ? (
-              <Link
-                aria-describedby="worker-sale-help"
-                className="worker-button worker-button-primary worker-sale-button"
-                to="/worker/sale"
-              >
-                New sale
-              </Link>
-            ) : (
-              <button
-                aria-describedby="worker-sale-help"
-                className="worker-button worker-button-primary worker-sale-button"
-                disabled
-                type="button"
-              >
-                New sale
-              </button>
-            )}
-          </div>
-        </section>
-
-        {account?.role === 'worker' && (
-          <SessionStartActions
-            state={sessionStartState}
-            online={session.isOnline}
-            busy={session.busy || session.loading}
-            error={session.error}
-            onOpen={() => void openShopSession()}
-            onActivate={() => void startShopTrading()}
-          />
-        )}
-
-        {account?.role === 'worker' ? (
-          <section
-            className="worker-procurement-actions"
-            aria-labelledby="worker-procurement-title"
-          >
-            <div>
-              <p className="worker-eyebrow">STOCK TASKS</p>
-              <h2 id="worker-procurement-title">Deliveries and local purchases</h2>
-              {!procurementAvailable ? <p role="status">{procurementUnavailableReason}</p> : null}
-            </div>
-            <div className="worker-procurement-actions-list">
-              {procurementAvailable ? (
-                <>
-                  <Link className="worker-button worker-button-secondary" to="/worker/receive">
-                    Receive delivery
-                  </Link>
-                  <Link className="worker-button worker-button-secondary" to="/worker/emergency">
-                    Record emergency purchase
-                  </Link>
-                </>
-              ) : (
-                <>
-                  <button className="worker-button worker-button-secondary" disabled type="button">
-                    Receive delivery
-                  </button>
-                  <button className="worker-button worker-button-secondary" disabled type="button">
-                    Record emergency purchase
-                  </button>
-                </>
-              )}
-            </div>
-          </section>
-        ) : null}
-
-        {session.session?.state === 'closing' &&
-        !session.stale &&
-        startupState === 'ONLINE_READY' ? (
-          <>
-            <section
-              className="worker-expense-secondary-action"
-              aria-labelledby="worker-count-title"
-            >
-              <div>
-                <h2 id="worker-count-title">Count physical stock</h2>
-                <p>Expected stock and stock warnings stay hidden until your count is confirmed.</p>
-              </div>
-              <Link className="worker-button worker-button-secondary" to="/worker/stock-count">
-                Start stock count
-              </Link>
-            </section>
-            <section
-              className="worker-expense-secondary-action"
-              aria-labelledby="worker-cash-title"
-            >
-              <div>
-                <h2 id="worker-cash-title">Count cash</h2>
-                <p>
-                  Count the cash physically in the shop. Expected cash stays hidden until you
-                  submit.
-                </p>
-              </div>
-              <Link className="worker-button worker-button-secondary" to="/worker/cash-count">
-                Count cash
-              </Link>
-            </section>
-            <section
-              className="worker-expense-secondary-action"
-              aria-labelledby="worker-deposit-title"
-            >
-              <div>
-                <h2 id="worker-deposit-title">Bank deposit custody</h2>
-                <p>
-                  Request Owner approval and record cash only when it is physically handed over.
-                </p>
-              </div>
-              <Link className="worker-button worker-button-secondary" to="/worker/cash-deposits">
-                Manage deposit custody
-              </Link>
-            </section>
-          </>
-        ) : null}
-
-        {session.session?.state === 'active' &&
-        !session.stale &&
-        startupState === 'ONLINE_READY' ? (
-          <section
-            className="worker-expense-secondary-action"
-            aria-labelledby="worker-close-mode-title"
-          >
-            <div>
-              <h2 id="worker-close-mode-title">Closing Mode</h2>
-              <p>Pause shop activity and count stock and cash before closing.</p>
-            </div>
-            <button
-              className="worker-button worker-button-secondary"
-              disabled={session.busy}
-              onClick={() => session.run('begin_closing')}
-              type="button"
-            >
-              Start closing
-            </button>
-          </section>
-        ) : null}
-
-        <section aria-labelledby="worker-expense-title" className="worker-expense-secondary-action">
-          <div>
-            <h2 id="worker-expense-title">Record expense</h2>
-            <p id="worker-expense-help">
-              {unfinishedDrafts > 0
-                ? `You have ${unfinishedDrafts} unfinished expense${unfinishedDrafts === 1 ? '' : 's'}. Not saved yet — do not take cash for ${unfinishedDrafts === 1 ? 'it' : 'them'}.`
-                : expense.reason}
+          <div className="worker-luna-page-intro">
+            <p>
+              <span className="worker-luna-home-state">{label}</span>
+              {session.session?.businessDate ? (
+                <> · Business day {session.session.businessDate}</>
+              ) : null}
             </p>
-          </div>
-          {expenseAvailable ? (
-            <Link
-              aria-describedby="worker-expense-help"
-              className="worker-button worker-button-secondary"
-              to="/worker/expense"
-            >
-              <HandCoins aria-hidden="true" size={19} />
-              {unfinishedDrafts > 0 ? 'Review expense' : 'Record expense'}
-            </Link>
-          ) : (
-            <button
-              aria-describedby="worker-expense-help"
-              className="worker-button worker-button-secondary"
-              disabled
-              type="button"
-            >
-              <HandCoins aria-hidden="true" size={19} />
-              Record expense
-            </button>
-          )}
-        </section>
-
-        <section
-          aria-labelledby="worker-repayment-title"
-          className="worker-expense-secondary-action"
-        >
-          <div>
-            <h2 id="worker-repayment-title">Record Credit Repayment</h2>
-            <p id="worker-repayment-help">{repaymentHelp}</p>
-          </div>
-          {repaymentAvailable ? (
-            <Link
-              aria-describedby="worker-repayment-help"
-              className="worker-button worker-button-secondary"
-              to="/worker/repayment"
-            >
-              <HandCoins aria-hidden="true" size={19} />
-              Record Credit Repayment
-            </Link>
-          ) : (
-            <button
-              aria-describedby="worker-repayment-help"
-              className="worker-button worker-button-secondary"
-              disabled
-              type="button"
-            >
-              <HandCoins aria-hidden="true" size={19} />
-              Record Credit Repayment
-            </button>
-          )}
-        </section>
-
-        <section aria-label="Connection and saved work" className="worker-work-status">
-          <div className={`worker-status-line worker-status-${connection}`}>
-            {connection === 'offline' ? (
-              <WifiOff aria-hidden="true" size={19} />
-            ) : connection === 'checking' ? (
-              <LoaderCircle aria-hidden="true" size={19} />
-            ) : (
-              <Check aria-hidden="true" size={19} />
-            )}
-            <div>
-              <strong>
-                {connection === 'offline'
-                  ? 'Offline ready'
-                  : connection === 'checking'
-                    ? 'Connecting…'
-                    : 'Online'}
-              </strong>
-              <span>
-                {connection === 'offline'
-                  ? 'Saved work will sync when the internet returns.'
-                  : connection === 'checking'
-                    ? 'Checking the shop connection.'
-                    : 'Internet is available.'}
-              </span>
-            </div>
-          </div>
-          <div className="worker-status-line">
-            {syncing ? (
-              <LoaderCircle aria-hidden="true" className="worker-spin" size={19} />
-            ) : (
-              <CloudUpload aria-hidden="true" size={19} />
-            )}
-            <div aria-live="polite">
-              <strong>{syncing ? 'Syncing saved work' : 'Saved work'}</strong>
-              <span>
-                {dataLoading
-                  ? 'Checking this tablet…'
-                  : work?.inspectionAvailable
-                    ? pendingCount
-                      ? `${pendingCount} item${pendingCount === 1 ? '' : 's'} waiting to sync.`
-                      : 'No items waiting to sync.'
-                    : 'Saved work status could not be checked.'}
-              </span>
-            </div>
-          </div>
-        </section>
-
-        <section aria-labelledby="worker-saved-items-title" className="worker-saved-items">
-          <h2 id="worker-saved-items-title">Your saved items</h2>
-          {dataLoading ? (
-            <p>Checking saved items…</p>
-          ) : localStatuses.length ? (
-            <ul>
-              {localStatuses.map((item) => (
-                <li key={item.operationId}>
-                  <Link
-                    aria-label={`${item.typeLabel}, ${workerHeadlineCopy[item.headline].label}`}
-                    className="worker-saved-link"
-                    to={`/worker/saved/${item.operationId}`}
-                  >
-                    <div>
-                      <strong>{item.typeLabel}</strong>
-                      <span>{new Date(item.createdAt).toLocaleString()}</span>
-                    </div>
-                    <div>
-                      {item.totalCents !== null && <strong>{formatCents(item.totalCents)}</strong>}
-                      <SavedItemChip headline={item.headline} />
-                      <span>{workerHeadlineCopy[item.headline].copy}</span>
-                    </div>
-                    <ChevronRight aria-hidden="true" size={18} />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p>No saved items yet.</p>
-          )}
-          <h3>Recorded digital sales</h3>
-          {recordedSalesUnavailable ? (
-            <p role="status">
-              Recorded sales could not be refreshed. Saved work status is shown separately.
-            </p>
-          ) : recordedDigitalSales.length ? (
-            <ul>
-              {recordedDigitalSales.map((sale) => (
-                <li key={sale.operationId}>
-                  <div>
-                    <strong>{sale.productNames.join(', ')}</strong>
-                    <span>{new Date(sale.recordedAt).toLocaleString()}</span>
-                  </div>
-                  <div>
-                    <strong>{formatCents(sale.totalCents)}</strong>
-                    <span>{sale.paymentMethod}</span>
-                    <span>Recorded · Sale {sale.saleId.slice(0, 8)}</span>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p>No recorded digital sales found for this Worker.</p>
-          )}
-        </section>
-
-        <section aria-label="Operational summaries" className="worker-summary-grid">
-          <article className="worker-summary">
-            <div className="worker-summary-heading">
-              <Banknote aria-hidden="true" size={20} />
-              <h2>Cash in till</h2>
-            </div>
-            {dataLoading || session.loading ? (
-              <p className="worker-summary-value worker-value-muted">Checking…</p>
-            ) : safeCash !== null ? (
-              <p className="worker-summary-value">{safeCash}</p>
-            ) : (
-              <p className="worker-summary-unavailable">
-                {session.session?.state === 'closing'
-                  ? 'Hidden while closing'
-                  : sessionCheckFailed
-                    ? 'Shop status must be checked first.'
-                    : session.session?.state === 'active'
-                      ? 'Cash total is not available yet.'
-                      : 'Available while the shop is trading.'}
-              </p>
-            )}
-            {session.session?.state === 'closing' ? (
-              <p className="worker-muted">Expected cash stays hidden while the shop is closing.</p>
-            ) : session.session?.state === 'active' ? (
-              <p className="worker-muted">Expected cash for the current session</p>
+            {session.stale && session.session ? <p>Showing the last saved shop status.</p> : null}
+            {sessionCheckFailed ? (
+              <p>Session status is unavailable. Connect and try again.</p>
             ) : null}
-          </article>
+          </div>
+        </header>
 
-          <article className="worker-summary">
-            <div className="worker-summary-heading">
-              <Package aria-hidden="true" size={20} />
-              <h2>Stock</h2>
-            </div>
-            {dataLoading ? (
-              <p className="worker-summary-value worker-value-muted">Checking…</p>
-            ) : stock.available ? (
-              <>
-                <p className="worker-summary-value">{stock.outOfStock}</p>
-                <p className="worker-summary-label">out of stock</p>
-              </>
-            ) : (
-              <p className="worker-summary-unavailable">
-                {dataUnavailable
-                  ? 'Stock information is unavailable.'
-                  : 'Stock information is not ready yet.'}
-              </p>
-            )}
-            <p className="worker-muted">
-              {stock.available && stock.tracked === 0
-                ? 'No active physical products.'
-                : stock.available
-                  ? `${stock.tracked} active stock product${stock.tracked === 1 ? '' : 's'}`
-                  : 'Based on saved shop stock'}
-            </p>
-          </article>
+        <section aria-labelledby="worker-next-title" className="worker-luna-sale">
+          <span aria-hidden="true" className="worker-luna-sale-icon">
+            <ShoppingCart size={30} />
+          </span>
+          <div className="worker-luna-sale-text">
+            <h2 id="worker-next-title">New sale</h2>
+            <p id="worker-sale-help">{saleHelp}</p>
+          </div>
+          {saleAvailable ? (
+            <Link
+              aria-describedby="worker-sale-help"
+              className="worker-button worker-button-primary worker-sale-button"
+              to="/worker/sale"
+            >
+              New sale
+            </Link>
+          ) : (
+            <button
+              aria-describedby="worker-sale-help"
+              className="worker-button worker-button-primary worker-sale-button"
+              disabled
+              type="button"
+            >
+              New sale
+            </button>
+          )}
         </section>
 
-        {(historicalUnresolved !== 0n || currentUnresolved !== 0n) && (
-          <section aria-labelledby="worker-cash-review-title" className="worker-cash-review">
-            <AlertCircle aria-hidden="true" size={21} />
+        <WorkerActionGroup id="worker-quick-actions" title="Quick actions">
+          <WorkerActionTile
+            available={expenseAvailable}
+            description={expenseHelp}
+            emphasis={unfinishedDrafts > 0 ? 'attention' : 'normal'}
+            icon={ReceiptText}
+            id="worker-home-expense"
+            title={unfinishedDrafts > 0 && expenseAvailable ? 'Review expense' : 'Record expense'}
+            to="/worker/expense"
+            unavailableReason={expenseHelp}
+          />
+          <WorkerActionTile
+            available={repayment.enabled}
+            description={repayment.reason}
+            icon={HandCoins}
+            id="worker-home-repayment"
+            title="Credit repayment"
+            to="/worker/repayment"
+            unavailableReason={repayment.reason}
+          />
+          <WorkerActionTile
+            available={registration.enabled}
+            description="Check the customer’s ID, then register them for credit."
+            icon={UserRoundPlus}
+            id="worker-home-register"
+            title="Register customer"
+            to="/worker/register-customer"
+            unavailableReason={registration.reason}
+          />
+          <WorkerActionTile
+            available={procurement.enabled}
+            description="Confirm an expected delivery line by line."
+            icon={Truck}
+            id="worker-home-receive"
+            title="Receive delivery"
+            to="/worker/receive"
+            unavailableReason={procurement.reason}
+          />
+        </WorkerActionGroup>
+
+        {attentionCount ? (
+          <section
+            aria-labelledby="worker-attention-title"
+            className="worker-luna-notice worker-luna-notice-alert"
+          >
+            <AlertCircle aria-hidden="true" size={22} />
+            <div>
+              <h2 id="worker-attention-title">Needs Owner review</h2>
+              <p>
+                {attentionCount} {plural(attentionCount, 'item needs', 'items need')} review. Do not
+                enter them again.
+              </p>
+              <p className="worker-luna-notice-links">
+                {firstAttentionItem ? (
+                  <Link
+                    className="worker-text-button"
+                    to={`/worker/saved/${firstAttentionItem.operationId}`}
+                  >
+                    View items
+                  </Link>
+                ) : null}
+                <Link className="worker-text-button" to="/worker/saved">
+                  Open Saved work & sync
+                </Link>
+              </p>
+            </div>
+          </section>
+        ) : null}
+
+        {!dataLoading && work && !work.inspectionAvailable ? (
+          <section
+            aria-labelledby="worker-attention-title"
+            className="worker-luna-notice worker-luna-notice-warn"
+          >
+            <AlertCircle aria-hidden="true" size={22} />
+            <div>
+              <h2 id="worker-attention-title">Saved work status</h2>
+              <p>Saved work status is unavailable. Ask the Owner if you are unsure.</p>
+            </div>
+          </section>
+        ) : null}
+
+        {historicalUnresolved !== 0n || currentUnresolved !== 0n ? (
+          <section
+            aria-labelledby="worker-cash-review-title"
+            className="worker-luna-notice worker-luna-notice-warn"
+          >
+            <AlertCircle aria-hidden="true" size={22} />
             <div>
               <h2 id="worker-cash-review-title">Cash needs Owner review</h2>
-              {historicalUnresolved !== 0n && (
+              {historicalUnresolved !== 0n ? (
                 <p>
                   <strong>Previous cash still needs Owner review.</strong>{' '}
                   {formatCents(
@@ -659,65 +303,53 @@ function WorkerHomeContent({
                   )}{' '}
                   from an earlier shop day is still unresolved.
                 </p>
-              )}
-              {currentUnresolved !== 0n && (
+              ) : null}
+              {currentUnresolved !== 0n ? (
                 <p>
                   Some cash from today needs Owner review. Expected cash includes{' '}
                   {formatCents(currentUnresolved < 0n ? -currentUnresolved : currentUnresolved)}.
                 </p>
-              )}
+              ) : null}
             </div>
           </section>
-        )}
+        ) : null}
 
-        <section
-          aria-labelledby="worker-attention-title"
-          className={`worker-attention${attentionCount ? ' worker-attention-needed' : ''}`}
-        >
-          <div aria-hidden="true" className="worker-attention-icon">
-            <AlertCircle size={21} />
+        {dataUnavailable ? (
+          <div className="worker-luna-notice worker-luna-notice-warn" role="status">
+            <AlertCircle aria-hidden="true" size={22} />
+            <div>
+              <p>Some shop information could not be loaded.</p>
+              <button className="worker-text-button" onClick={retry} type="button">
+                Try again
+              </button>
+            </div>
           </div>
-          <div>
-            <h2 id="worker-attention-title">
-              {!work?.inspectionAvailable
-                ? 'Saved work status'
-                : attentionCount
-                  ? 'Needs Owner review'
-                  : 'All clear'}
-            </h2>
-            <p>
-              {dataLoading
-                ? 'Checking saved work…'
-                : work?.inspectionAvailable
-                  ? attentionCount
-                    ? `${attentionCount} item${attentionCount === 1 ? '' : 's'} ${attentionCount === 1 ? 'needs' : 'need'} review. Do not enter them again.`
-                    : 'No items need review.'
-                  : 'Saved work status is unavailable. Ask the Owner if you are unsure.'}
-            </p>
-            {attentionCount && firstAttentionItem ? (
-              <Link
-                className="worker-text-button"
-                to={`/worker/saved/${firstAttentionItem.operationId}`}
-              >
-                View items
-              </Link>
-            ) : null}
-          </div>
-        </section>
-
-        {dataUnavailable && (
-          <div className="worker-data-error" role="status">
-            <p>Some shop information could not be loaded.</p>
-            <button className="worker-text-button" onClick={retry} type="button">
-              Try again
-            </button>
-          </div>
-        )}
-        {signOutError && (
+        ) : null}
+        {signOutError ? (
           <p className="worker-data-error" role="alert">
             AVYL could not finish signing out. Try again.
           </p>
-        )}
+        ) : null}
+
+        <Link className="worker-luna-saved-link" to="/worker/saved">
+          {syncing ? (
+            <LoaderCircle aria-hidden="true" className="worker-spin" size={20} />
+          ) : (
+            <CloudUpload aria-hidden="true" size={20} />
+          )}
+          <span aria-live="polite">
+            <strong>{syncing ? 'Syncing saved work' : 'Saved work & sync'}</strong>
+            <span>{savedWorkLine}</span>
+          </span>
+          <ChevronRight aria-hidden="true" size={18} />
+        </Link>
+
+        <WorkerSessionPanel
+          role={account?.role}
+          session={session}
+          startupState={startupState}
+          variant="home"
+        />
       </div>
     </WorkerShell>
   );

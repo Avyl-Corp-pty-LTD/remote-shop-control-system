@@ -48,6 +48,7 @@ export function WorkerActionTile({
   readonly emphasis?: 'normal' | 'attention';
 }) {
   const helpId = `${id}-help`;
+  const titleId = `${id}-title`;
   const help = available ? description : (unavailableReason ?? description);
   const body = (
     <>
@@ -55,7 +56,9 @@ export function WorkerActionTile({
         <Icon size={22} />
       </span>
       <span className="worker-luna-tile-text">
-        <span className="worker-luna-tile-title">{title}</span>
+        <span className="worker-luna-tile-title" id={titleId}>
+          {title}
+        </span>
         {help ? (
           <span className="worker-luna-tile-help" id={helpId}>
             {help}
@@ -69,12 +72,18 @@ export function WorkerActionTile({
   );
   const className = `worker-luna-tile${emphasis === 'attention' ? ' worker-luna-tile-attention' : ''}`;
   return available ? (
-    <Link aria-describedby={help ? helpId : undefined} className={className} to={to}>
+    <Link
+      aria-describedby={help ? helpId : undefined}
+      aria-labelledby={titleId}
+      className={className}
+      to={to}
+    >
       {body}
     </Link>
   ) : (
     <button
       aria-describedby={help ? helpId : undefined}
+      aria-labelledby={titleId}
       className={className}
       disabled
       type="button"

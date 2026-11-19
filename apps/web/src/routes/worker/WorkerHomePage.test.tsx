@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => ({
   syncing: false,
   stockVisibility: 'VISIBLE_CONFIRMED_ACTIVE' as string,
   runAsync: vi.fn(),
+  run: vi.fn(),
 }));
 
 vi.mock('../../auth/useAccess', () => ({
@@ -61,6 +62,7 @@ vi.mock('../../features/sessions/useShopSession', () => ({
       busy: false,
       error: null,
       runAsync: mocks.runAsync,
+      run: mocks.run,
     };
   },
 }));
@@ -113,7 +115,7 @@ function renderWorkerHome() {
   );
 }
 
-describe('Worker operational Home', () => {
+describe('Worker action-first Home', () => {
   beforeEach(() => {
     mocks.startupState = 'ONLINE_READY';
     mocks.shopId = shopId;
@@ -129,31 +131,25 @@ describe('Worker operational Home', () => {
     mocks.syncing = false;
     mocks.stockVisibility = 'VISIBLE_CONFIRMED_ACTIVE';
     mocks.runAsync.mockReset().mockResolvedValue(undefined);
+    mocks.run.mockReset();
   });
   afterEach(cleanup);
 
-  it('renders a Worker shell with Home, unavailable New sale, and Account navigation', async () => {
+  it('renders the LUNA shell with Home current and an unavailable New sale', async () => {
     renderWorkerHome();
-    expect(screen.getByRole('heading', { name: 'Today at Test Shop' })).toBeInTheDocument();
-    expect(screen.getByRole('navigation', { name: 'Worker navigation' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('button', { name: 'Account' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Today at Test Shop' })).toBeVisible();
+    const nav = screen.getByRole('navigation', { name: 'Worker navigation' });
+    expect(within(nav).getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
     // The shell always links to New Sale; the Sale page itself decides whether a sale may start.
-    expect(
-      within(screen.getByRole('navigation', { name: 'Worker navigation' })).getByRole('link', {
-        name: 'New Sale',
-      }),
-    ).toHaveAttribute('href', '/worker/sale');
-    expect(screen.getAllByRole('button', { name: 'New sale' }).length).toBe(1);
-    expect(
-      screen
-        .getAllByRole('button', { name: 'New sale' })
-        .every((button) => button.hasAttribute('disabled')),
-    ).toBe(true);
+    expect(within(nav).getByRole('link', { name: 'New Sale' })).toHaveAttribute(
+      'href',
+      '/worker/sale',
+    );
+    expect(screen.getByRole('button', { name: 'Account' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'New sale' })).toBeDisabled();
     expect(
       screen.queryByRole('link', { name: /catalogue|prices|users|recovery|analytics/i }),
     ).not.toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: /catalogue/i })).not.toBeInTheDocument();
     await waitFor(() =>
       expect(mocks.dataRead).toHaveBeenCalledWith(
         {},
@@ -164,24 +160,49 @@ describe('Worker operational Home', () => {
     );
   });
 
-  // Sprint 13.4 §6.1 replaces the one-line state text with the §8.3.3 chip and status sentence;
-  // the list stays minimal and plain-language, and each row now links to its detail screen.
-  it('shows a minimal plain-language list of the current Worker saved items', async () => {
-    const item = savedItemStatusForTest();
-    mocks.homeData = operationalData({ savedItemStatuses: [item] });
+  it('puts New sale first, then the four quick actions, then the session step', async () => {
+    mocks.session = { id: sessionId, state: 'active', businessDate: '2026-10-10' };
     renderWorkerHome();
-    expect(await screen.findByRole('heading', { name: 'Your saved items' })).toBeInTheDocument();
-    expect(await screen.findByText('Sale')).toBeInTheDocument();
-    expect(screen.getByText('R12.00')).toBeInTheDocument();
-    expect(screen.getByText('Saved on this tablet')).toBeInTheDocument();
-    expect(screen.getByText('Waiting to send. Do not enter it again.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Sale, Saved on this tablet' })).toHaveAttribute(
-      'href',
-      `/worker/saved/${item.operationId}`,
-    );
+    const sale = await screen.findByRole('link', { name: 'New sale' });
+    expect(sale).toHaveAttribute('href', '/worker/sale');
+    const quick = screen.getByRole('region', { name: 'Quick actions' });
+    expect(
+      within(quick)
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual([
+      '/worker/expense',
+      '/worker/repayment',
+      '/worker/register-customer',
+      '/worker/receive',
+    ]);
+    const order = [
+      sale,
+      quick,
+      within(screen.getByRole('main')).getByRole('link', { name: /Saved work & sync/ }),
+      screen.getByRole('button', { name: 'Start closing' }),
+    ];
+    for (let index = 1; index < order.length; index += 1)
+      expect(
+        order[index - 1]!.compareDocumentPosition(order[index]!) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
   });
 
-  it('§6.4 the attention card counts persistent faults and links to the first such item', async () => {
+  it('no longer lists saved items, digital sales or cash and stock summaries on Home', async () => {
+    mocks.session = { id: sessionId, state: 'active', businessDate: '2026-10-10' };
+    mocks.homeData = operationalData({ savedItemStatuses: [savedItemStatusForTest()] });
+    renderWorkerHome();
+    await screen.findByRole('link', { name: 'New sale' });
+    expect(screen.queryByRole('heading', { name: 'Your saved items' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Recorded digital sales')).not.toBeInTheDocument();
+    expect(screen.queryByText('R123.45')).not.toBeInTheDocument();
+    expect(screen.queryByText('out of stock')).not.toBeInTheDocument();
+    expect(
+      within(screen.getByRole('main')).getByRole('link', { name: /Saved work & sync/ }),
+    ).toHaveAttribute('href', '/worker/saved');
+  });
+
+  it('§6.4 counts persistent faults and links to the first such item and to Saved work', async () => {
     const faulted = savedItemStatusForTest({
       operationId: '40000000-0000-4000-8000-0000000000f1',
       deliveryState: 'DELIVERED',
@@ -201,53 +222,45 @@ describe('Worker operational Home', () => {
       'href',
       `/worker/saved/${faulted.operationId}`,
     );
+    expect(screen.getByRole('link', { name: 'Open Saved work & sync' })).toHaveAttribute(
+      'href',
+      '/worker/saved',
+    );
+  });
+
+  it('shows no review notice when nothing needs review', async () => {
+    renderWorkerHome();
+    await waitFor(() => expect(mocks.dataRead).toHaveBeenCalled());
+    await screen.findByText('No items waiting to sync.');
+    expect(screen.queryByRole('heading', { name: 'Needs Owner review' })).not.toBeInTheDocument();
   });
 
   it('maps ACTIVE to Shop open and enables the real sale flow after local data is ready', async () => {
     mocks.session = { id: sessionId, state: 'active', businessDate: '2026-10-10' };
     renderWorkerHome();
     expect(screen.getAllByText('Shop open').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Online').length).toBeGreaterThan(0);
-    expect(await screen.findByText('R123.45')).toBeInTheDocument();
-    expect(screen.getByText('out of stock')).toBeInTheDocument();
-    await waitFor(() => {
-      expect(screen.getAllByRole('link', { name: 'New sale' })).toHaveLength(1);
-      expect(
-        screen
-          .getAllByRole('link', { name: 'New sale' })
-          .every((link) => link.getAttribute('href') === '/worker/sale'),
-      ).toBe(true);
-    });
+    expect(screen.getByText(/Business day 2026-10-10/)).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'New sale' })).toHaveAttribute(
+      'href',
+      '/worker/sale',
+    );
   });
 
-  it('makes receiving and emergency purchase routes discoverable only with a current online session', async () => {
+  it('makes receiving discoverable only with a current online session', async () => {
     mocks.session = { id: sessionId, state: 'active', businessDate: '2026-10-10' };
     renderWorkerHome();
     expect(await screen.findByRole('link', { name: 'Receive delivery' })).toHaveAttribute(
       'href',
       '/worker/receive',
     );
-    expect(screen.getByRole('link', { name: 'Record emergency purchase' })).toHaveAttribute(
-      'href',
-      '/worker/emergency',
-    );
 
     cleanup();
     mocks.session = null;
     renderWorkerHome();
     expect(screen.getByRole('button', { name: 'Receive delivery' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Record emergency purchase' })).toBeDisabled();
     expect(
       screen.getByText('Open and start the shop session before using these actions.'),
     ).toBeInTheDocument();
-  });
-
-  it('hides cached out-of-stock aggregate when stock visibility is unconfirmed', async () => {
-    mocks.stockVisibility = 'HIDDEN_UNCONFIRMED';
-    mocks.session = { id: sessionId, state: 'active', businessDate: '2026-10-10' };
-    renderWorkerHome();
-    await screen.findByText('R123.45');
-    expect(screen.queryByText('out of stock')).not.toBeInTheDocument();
   });
 
   it.each([
@@ -260,49 +273,88 @@ describe('Worker operational Home', () => {
     expect(screen.getAllByText(label).length).toBeGreaterThan(0);
     expect(screen.queryByText(`State: ${state}`)).not.toBeInTheDocument();
     expect(screen.queryByText(state.toUpperCase())).not.toBeInTheDocument();
-    expect(
-      screen
-        .getAllByRole('button', { name: 'New sale' })
-        .every((button) => button.hasAttribute('disabled')),
-    ).toBe(true);
+    expect(screen.getByRole('button', { name: 'New sale' })).toBeDisabled();
     if (state === 'closing') {
-      expect(screen.getAllByText('Sales are paused while the shop is closing.')).toHaveLength(1);
+      expect(screen.getByText('Sales are paused while the shop is closing.')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Receive delivery' })).toBeDisabled();
       expect(
-        screen.getByRole('region', { name: 'Deliveries and local purchases' }).textContent,
-      ).not.toMatch(/ask the Owner|Owner approval|required to reopen/i);
-      expect(await screen.findByText('Hidden while closing')).toBeInTheDocument();
-      expect(
-        screen.getByText('Expected cash stays hidden while the shop is closing.'),
+        screen.getByText(
+          'Receiving and local purchases are unavailable while the shop is closing.',
+        ),
       ).toBeInTheDocument();
-      expect(screen.queryByText('R123.45')).not.toBeInTheDocument();
-      expect(screen.queryByText('Expected cash for the current session')).not.toBeInTheDocument();
-    }
-    if (state === 'closed') {
-      expect(screen.queryByText('R123.45')).not.toBeInTheDocument();
-      expect(screen.queryByText('Expected cash for the current session')).not.toBeInTheDocument();
-      expect(await screen.findByText('Available while the shop is trading.')).toBeInTheDocument();
+      expect(document.body.textContent).not.toMatch(
+        /ask the Owner|Owner approval|required to reopen/i,
+      );
     }
   });
 
-  it('shows a calm offline-ready state without using navigator.onLine or disabling Home', async () => {
+  it('shows Resume closing prominently and never starts a second closing attempt', async () => {
+    mocks.session = { id: sessionId, state: 'closing', businessDate: '2026-10-10' };
+    renderWorkerHome();
+    const panel = screen.getByRole('region', { name: 'Resume closing' });
+    expect(within(panel).getByRole('link', { name: 'Resume closing' })).toHaveAttribute(
+      'href',
+      '/worker/operations#closing',
+    );
+    expect(within(panel).getByRole('link', { name: /Count stock/ })).toHaveAttribute(
+      'href',
+      '/worker/stock-count',
+    );
+    expect(within(panel).getByRole('link', { name: /Count cash and close/ })).toHaveAttribute(
+      'href',
+      '/worker/cash-count',
+    );
+    expect(within(panel).getByRole('link', { name: /Bank deposit custody/ })).toHaveAttribute(
+      'href',
+      '/worker/cash-deposits',
+    );
+    expect(screen.queryByRole('button', { name: 'Start closing' })).not.toBeInTheDocument();
+    expect(mocks.run).not.toHaveBeenCalled();
+    expect(mocks.runAsync).not.toHaveBeenCalled();
+    // Blind counts: no expected cash or stock figure is shown while closing.
+    expect(screen.queryByText('R123.45')).not.toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/expected cash is|expected stock is/i);
+  });
+
+  it('keeps a stale closing session from offering count links', () => {
+    mocks.session = { id: sessionId, state: 'closing', businessDate: '2026-10-10' };
+    mocks.sessionStale = true;
+    renderWorkerHome();
+    expect(screen.queryByRole('link', { name: /Count stock/ })).not.toBeInTheDocument();
+    expect(
+      within(screen.getByRole('main')).queryByRole('link', { name: 'Resume closing' }),
+    ).toBeNull();
+    expect(screen.getByText(/last saved status\). Connect and refresh/)).toBeInTheDocument();
+  });
+
+  it('starts closing only through the canonical begin_closing action', async () => {
+    const user = userEvent.setup();
+    mocks.session = { id: sessionId, state: 'active', businessDate: '2026-10-10' };
+    renderWorkerHome();
+    await user.click(screen.getByRole('button', { name: 'Start closing' }));
+    expect(mocks.run).toHaveBeenCalledWith('begin_closing');
+  });
+
+  it('shows a calm offline-ready state and keeps an offline sale available', async () => {
     mocks.startupState = 'OFFLINE_READY';
     mocks.session = { id: sessionId, state: 'active', businessDate: '2026-10-10' };
     renderWorkerHome();
     expect(screen.getAllByText('Offline ready').length).toBeGreaterThan(0);
-    expect(screen.getByText('Saved work will sync when the internet returns.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Home' })).toBeEnabled();
-    await waitFor(() => {
-      expect(screen.getAllByRole('link', { name: 'New sale' })).toHaveLength(1);
-    });
-    expect(await screen.findByText('R123.45')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Record Credit Repayment' })).toBeDisabled();
+    expect(await screen.findByRole('link', { name: 'New sale' })).toHaveAttribute(
+      'href',
+      '/worker/sale',
+    );
+    expect(screen.getByRole('button', { name: 'Credit repayment' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Register customer' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Start closing' })).toBeDisabled();
+    expect(screen.getByText('Connect to the internet before starting to close.')).toBeVisible();
   });
 
   it('offers credit repayment only while online in an active session', async () => {
     mocks.session = { id: sessionId, state: 'active', businessDate: '2026-10-10' };
     renderWorkerHome();
-
-    expect(await screen.findByRole('link', { name: 'Record Credit Repayment' })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: 'Credit repayment' })).toHaveAttribute(
       'href',
       '/worker/repayment',
     );
@@ -313,15 +365,14 @@ describe('Worker operational Home', () => {
     mocks.sessionStale = true;
     renderWorkerHome();
     expect(screen.getAllByText('Shop status unavailable').length).toBeGreaterThan(0);
+    expect(screen.getByText('Check the shop status before entering a sale.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'New sale' })).toBeDisabled();
     expect(
-      screen.getAllByText('Check the shop status before entering a sale.').length,
-    ).toBeGreaterThan(0);
-    expect(await screen.findByText('Shop status must be checked first.')).toBeInTheDocument();
-    expect(
-      screen
-        .getAllByRole('button', { name: 'New sale' })
-        .every((button) => button.hasAttribute('disabled')),
-    ).toBe(true);
+      screen.getByText(
+        'Shop status is unavailable. Refresh the shop status before starting a session.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Shop closed')).not.toBeInTheDocument();
   });
 
   it('offers explicit session opening and activation through the canonical session actions', async () => {
@@ -360,6 +411,23 @@ describe('Worker operational Home', () => {
     expect(document.body.textContent).not.toContain(privateNote);
   });
 
+  it('says plainly when saved work could not be checked', async () => {
+    mocks.homeData = operationalData({
+      work: {
+        status: 'LOCAL_RECOVERY_OR_ATTENTION',
+        inspectionAvailable: false,
+        unresolvedCount: null,
+        pendingSyncCount: null,
+        recoveryOrAttentionCount: null,
+      },
+    });
+    renderWorkerHome();
+    expect(
+      await screen.findByText('Saved work status is unavailable. Ask the Owner if you are unsure.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Saved work status could not be checked.')).toBeInTheDocument();
+  });
+
   it('drops the prior actor summary when the authenticated actor changes in the same shop', async () => {
     mocks.homeData = operationalData({
       work: {
@@ -383,8 +451,7 @@ describe('Worker operational Home', () => {
       </MemoryRouter>,
     );
 
-    await waitFor(() => expect(screen.getByText('No items need review.')).toBeInTheDocument());
-    expect(screen.getByRole('heading', { name: 'All clear' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('No items waiting to sync.')).toBeInTheDocument());
     expect(
       screen.queryByText('1 item needs review. Do not enter them again.'),
     ).not.toBeInTheDocument();
@@ -397,20 +464,11 @@ describe('Worker operational Home', () => {
     expect(document.body.textContent).not.toMatch(/\d+%/);
   });
 
-  it('keeps cash and stock unavailable when their canonical projection is missing', async () => {
-    mocks.homeData = operationalData({
-      cash: {
-        sessionId: null,
-        projectedCurrentCashCents: null,
-        currentUnresolvedCashCents: '0',
-        historicalUnresolvedCashCents: '0',
-      },
-      stock: { available: false, tracked: 2, outOfStock: 0 },
-    });
-    mocks.session = { id: sessionId, state: 'active', businessDate: '2026-10-10' };
+  it('offers a retry when local shop information is unavailable', async () => {
+    mocks.homeData = operationalData({ projectionAvailable: false });
     renderWorkerHome();
-    expect(await screen.findByText('Cash total is not available yet.')).toBeInTheDocument();
-    expect(screen.getByText('Stock information is not ready yet.')).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    expect(mocks.retry).toHaveBeenCalledOnce();
   });
 
   it('uses a deliberate sign-out dialog and preserves the option to stay', async () => {
@@ -460,10 +518,8 @@ describe('Worker operational Home', () => {
     it('enables Record expense only while the shop is open and local data is ready', async () => {
       mocks.session = { id: sessionId, state: 'active', businessDate: '2026-10-10' };
       renderWorkerHome();
-      await screen.findByText('R123.45');
-      const links = screen.getAllByRole('link', { name: /Record expense/ });
-      expect(links.length).toBe(1);
-      for (const link of links) expect(link).toHaveAttribute('href', '/worker/expense');
+      const link = await screen.findByRole('link', { name: 'Record expense' });
+      expect(link).toHaveAttribute('href', '/worker/expense');
     });
 
     it.each([
@@ -475,8 +531,7 @@ describe('Worker operational Home', () => {
       await waitFor(() => expect(mocks.dataRead).toHaveBeenCalled());
       expect(screen.queryByRole('link', { name: /Record expense/ })).not.toBeInTheDocument();
       expect(screen.getAllByText(copy).length).toBeGreaterThan(0);
-      const buttons = screen.getAllByRole('button', { name: 'Record expense' });
-      expect(buttons.every((button) => button.hasAttribute('disabled'))).toBe(true);
+      expect(screen.getByRole('button', { name: 'Record expense' })).toBeDisabled();
     });
 
     it('shows a visible historical unresolved warning with only an aggregate amount', async () => {
@@ -522,7 +577,8 @@ describe('Worker operational Home', () => {
     it('shows no cash review card when nothing is unresolved', async () => {
       mocks.session = { id: sessionId, state: 'active', businessDate: '2026-10-10' };
       renderWorkerHome();
-      await screen.findByText('R123.45');
+      await waitFor(() => expect(mocks.dataRead).toHaveBeenCalled());
+      await screen.findByRole('link', { name: 'New sale' });
       expect(
         screen.queryByRole('heading', { name: 'Cash needs Owner review' }),
       ).not.toBeInTheDocument();
@@ -537,9 +593,10 @@ describe('Worker operational Home', () => {
           /You have 1 unfinished expense\. Not saved yet — do not take cash for it\./,
         ),
       ).toBeInTheDocument();
-      expect(
-        screen.getAllByRole('link', { name: /Review expense|Record expense/ }).length,
-      ).toBeGreaterThan(0);
+      expect(screen.getByRole('link', { name: 'Review expense' })).toHaveAttribute(
+        'href',
+        '/worker/expense',
+      );
     });
 
     it('warns before sign-out when an expense draft is not saved yet', async () => {
