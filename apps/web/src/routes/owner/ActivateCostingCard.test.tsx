@@ -66,18 +66,24 @@ type Opts = {
   canSync?: boolean;
   sessionActive?: boolean;
   declarationsState?: CostingSetupState['declarationsState'];
+  /** The status re-read after the press reports ACTIVE, as it does after a real activation. */
+  activeAfterReload?: boolean;
 };
 function renderCard(opts: Opts = {}) {
-  const setup: CostingSetupState = {
-    status: status(opts.status),
-    revisions: opts.revisions ?? [revision()],
-    loadState: 'loaded',
-    statusDiagnostic: null,
-    declarationsState: opts.declarationsState ?? 'loaded',
-    declarationsDiagnostic: null,
-    reload,
-  };
   function Harness() {
+    const [active, setActive] = useState(false);
+    const setup: CostingSetupState = {
+      status: status(active ? { ...opts.status, state: 'ACTIVE' } : opts.status),
+      revisions: opts.revisions ?? [revision()],
+      loadState: 'loaded',
+      statusDiagnostic: null,
+      declarationsState: opts.declarationsState ?? 'loaded',
+      declarationsDiagnostic: null,
+      reload: async () => {
+        await reload();
+        if (opts.activeAfterReload) setActive(true);
+      },
+    };
     const [unresolved, setUnresolved] = useState(false);
     const [rows, setRows] = useState(opts.rows ?? [row()]);
     return (
@@ -418,6 +424,22 @@ describe('Activate costing card — activation', () => {
     const panel = await screen.findByTestId('stock-changed-products');
     expect(panel).toHaveTextContent('Nothing has been activated yet');
     expect(mocks.submitActivation).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the server confirmation on screen after the refreshed status turns ACTIVE and the form is gone', async () => {
+    mocks.submitCheckpoint.mockResolvedValue({ kind: 'recorded', code: 'ok' });
+    mocks.submitActivation.mockResolvedValue({ kind: 'recorded', code: 'ok' });
+    const user = userEvent.setup();
+    renderCard({ activeAfterReload: true });
+    await confirm(user);
+    await user.click(button());
+    expect(
+      await screen.findByText(
+        'Costing is active for this shop. Activation is permanent, and new stock takes its cost from purchase receipts.',
+      ),
+    ).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Activate costing' })).toBeNull();
+    expect(screen.getByText(/Costing activation confirmed by the server/)).toBeVisible();
   });
 
   it('keeps the server-confirmed success when the follow-up refresh fails, and says so separately', async () => {

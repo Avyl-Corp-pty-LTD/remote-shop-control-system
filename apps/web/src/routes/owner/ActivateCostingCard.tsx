@@ -138,6 +138,18 @@ export function ActivateCostingCard(props: Props) {
             ? 'Costing is active for this shop. Activation is permanent, and new stock takes its cost from purchase receipts.'
             : 'Costing has not been released yet, so it cannot be activated.'}
         </p>
+        {/* The server's own answer to the press that just activated costing must not vanish with the form. */}
+        {active && message ? (
+          <div role={message.error ? 'alert' : 'status'} className="costing-message">
+            <p className={message.error ? 'costing-inline-error' : undefined}>{message.text}</p>
+          </div>
+        ) : null}
+        {active && refreshFailed ? (
+          <p role="status" className="costing-inline-error" data-testid="refresh-failed">
+            The result above is confirmed by the server. LUNA could not refresh this page
+            afterwards, so the checks above may be out of date. Use “Refresh activation status”.
+          </p>
+        ) : null}
       </section>
     );
   }
