@@ -9,18 +9,11 @@ import {
   searchWorkerCreditCustomers,
   type WorkerCreditCustomer,
 } from '../../features/sales/credit-client';
-import { useShopSession } from '../../features/sessions/useShopSession';
-import { WorkerShell, type WorkerConnectionState } from './WorkerShell';
+import { WorkerShell } from './WorkerShell';
 
 type RegistrationStage = 'details' | 'review' | 'lookup' | 'success';
 type RegistrationField = 'name' | 'surname' | 'phone' | 'idNumber' | 'identityInspected';
 type RegistrationFieldErrors = Partial<Record<RegistrationField, string>>;
-
-function connectionState(startupState: string): WorkerConnectionState {
-  if (startupState === 'ONLINE_READY') return 'online';
-  if (startupState === 'OFFLINE_READY') return 'offline';
-  return 'checking';
-}
 
 function normalizedPhone(value: string) {
   return value.replace(/\D/gu, '').replace(/^27/u, '0');
@@ -54,7 +47,6 @@ function validateRegistration(input: {
 
 export default function WorkerCustomerRegistrationPage() {
   const { account, startupState } = useAccess();
-  const session = useShopSession({ includeClosed: true });
   const [name, setName] = useState('');
   const [surname, setSurname] = useState('');
   const [phone, setPhone] = useState('');
@@ -266,12 +258,7 @@ export default function WorkerCustomerRegistrationPage() {
   const title = stage === 'review' ? 'Review and register' : 'Register Customer';
 
   return (
-    <WorkerShell
-      shopName={worker?.shopName ?? 'Shop'}
-      sessionLabel={session.session?.state === 'active' ? 'Shop open' : 'Shop closed'}
-      connection={connectionState(startupState)}
-      roleLabel="Worker"
-    >
+    <WorkerShell>
       <div className="worker-customer-registration">
         <header className="worker-sale-heading">
           <Link className="worker-sale-back" to="/worker">

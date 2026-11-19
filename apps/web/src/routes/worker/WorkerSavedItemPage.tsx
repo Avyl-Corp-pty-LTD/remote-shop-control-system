@@ -28,15 +28,9 @@ import {
 import { useShopSession } from '../../features/sessions/useShopSession';
 import { readOwnWorkerSavedItemStatuses, type WorkerSavedItemStatus } from './saved-item-data';
 import { SavedItemChip } from './SavedItemChip';
-import { WorkerShell, type WorkerConnectionState } from './WorkerShell';
+import { WorkerShell } from './WorkerShell';
 
 export const NOT_ON_THIS_TABLET = 'This item is not on this tablet for your account.';
-
-function connectionState(startupState: string): WorkerConnectionState {
-  if (startupState === 'ONLINE_READY') return 'online';
-  if (startupState === 'OFFLINE_READY') return 'offline';
-  return 'checking';
-}
 
 function quantityText(quantityThousandths: string, unitCode: string | null): string {
   try {
@@ -157,13 +151,11 @@ function SendDialog({
 function SavedItemContent({
   operationId,
   shopId,
-  shopName,
 }: {
   readonly operationId: string;
   readonly shopId: string;
-  readonly shopName: string;
 }) {
-  const { account, startupState, capabilities } = useAccess();
+  const { account, capabilities } = useAccess();
   const session = useShopSession({ includeClosed: true });
   const [item, setItem] = useState<WorkerSavedItemStatus | null | 'loading'>('loading');
   const [dialog, setDialog] = useState<DialogKind>(null);
@@ -260,13 +252,8 @@ function SavedItemContent({
     }
   };
 
-  const connection = connectionState(startupState);
   const shell = (children: ReactNode) => (
-    <WorkerShell
-      connection={connection}
-      sessionLabel={session.session?.state === 'active' ? 'Shop open' : 'Shop closed'}
-      shopName={shopName}
-    >
+    <WorkerShell>
       <div className="worker-saved-detail">
         <Link className="worker-text-button" to="/worker">
           <ChevronLeft aria-hidden="true" size={18} /> Home
@@ -439,7 +426,6 @@ export default function WorkerSavedItemPage() {
       key={`${account.shopId}:${account.userId}:${operationId}`}
       operationId={operationId.toLowerCase()}
       shopId={account.shopId}
-      shopName={account.shopName || 'Your shop'}
     />
   );
 }

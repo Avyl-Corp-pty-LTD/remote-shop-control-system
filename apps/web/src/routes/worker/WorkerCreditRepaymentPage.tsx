@@ -26,13 +26,6 @@ import {
 } from '../../features/credit/worker-repayment-domain';
 import { WorkerShell } from './WorkerShell';
 
-function sessionLabel(state: string | undefined): string {
-  if (state === 'active') return 'Shop open';
-  if (state === 'closing') return 'Closing in progress';
-  if (state === 'open') return 'Shop preparing to open';
-  return 'Shop closed';
-}
-
 function resultHeading(result: WorkerCreditRepaymentResult): string {
   if (result.kind === 'recorded') return 'Credit repayment recorded';
   if (result.kind === 'rejected') return 'Credit repayment rejected';
@@ -329,10 +322,6 @@ export default function WorkerCreditRepaymentPage() {
     position &&
     BigInt(repaymentAmountToCents(amountText)) > BigInt(position.outstandingCents),
   );
-  const recoveryLocked = Boolean(draft && draft.state !== 'ready' && result?.kind !== 'recorded');
-  const sessionStatus = sessionState.stale
-    ? 'Shop status unavailable'
-    : sessionLabel(session?.state);
   const unavailableReason =
     startupState !== 'ONLINE_READY'
       ? 'Credit repayments need an internet connection. Nothing is saved offline.'
@@ -343,24 +332,7 @@ export default function WorkerCreditRepaymentPage() {
           : 'Credit repayment is unavailable for this account.';
 
   return (
-    <WorkerShell
-      connection={
-        startupState === 'ONLINE_READY'
-          ? 'online'
-          : startupState === 'OFFLINE_READY'
-            ? 'offline'
-            : 'checking'
-      }
-      roleLabel="Worker"
-      sessionLabel={sessionStatus}
-      shopName={account?.shopName ?? 'Shop'}
-      repaymentEnabled={onlineActive && !recoveryLocked}
-      repaymentUnavailableReason={
-        recoveryLocked
-          ? 'Finish checking the saved repayment before starting another.'
-          : unavailableReason
-      }
-    >
+    <WorkerShell>
       <div className="worker-home worker-repayment-page">
         <div className="worker-page-heading">
           <p className="worker-eyebrow">CUSTOMER PAYMENTS</p>

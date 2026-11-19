@@ -150,11 +150,7 @@ export default function WorkerEmergencyPage() {
   const initialized = (products ?? []).filter((row) => row.isInitialized && row.isActive);
 
   return (
-    <WorkerShell
-      shopName={account?.shopName ?? 'Your shop'}
-      sessionLabel="Emergency purchase"
-      connection={online ? 'online' : 'offline'}
-    >
+    <WorkerShell>
       <main className="inventory-page" aria-labelledby="emergency-title">
         <h1 id="emergency-title">Emergency purchase</h1>
         <p className="inventory-caption">

@@ -287,11 +287,7 @@ export default function WorkerStockCountPage() {
   }
 
   return (
-    <WorkerShell
-      shopName={account?.shopName ?? 'Your shop'}
-      sessionLabel="Closing in progress"
-      connection={startupState === 'ONLINE_READY' ? 'online' : 'offline'}
-    >
+    <WorkerShell>
       <main className="inventory-page" aria-labelledby="stock-count-title">
         <h1 id="stock-count-title">Stock count</h1>
         <p className="inventory-caption">

@@ -306,18 +306,8 @@ export default function WorkerCashCountPage() {
   const blockingPendingCount = pending
     ? pending.queued + pending.leased + pending.awaitingDependencies
     : null;
-  const workerConnection = online ? 'online' : 'offline';
   return (
-    <WorkerShell
-      connection={workerConnection}
-      roleLabel="Worker"
-      expenseEnabled={false}
-      expenseUnavailableReason="Closing is in progress."
-      saleEnabled={false}
-      saleUnavailableReason="Sales are paused while the shop is closing."
-      sessionLabel="Closing in progress"
-      shopName="Shop"
-    >
+    <WorkerShell>
       <section className="worker-home" aria-labelledby="cash-count-title">
         <p className="worker-eyebrow">CLOSING MODE</p>
         <h1 id="cash-count-title">Count cash</h1>

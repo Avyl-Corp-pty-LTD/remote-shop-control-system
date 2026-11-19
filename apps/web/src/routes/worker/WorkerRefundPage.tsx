@@ -748,19 +748,8 @@ export default function WorkerRefundPage() {
     }
   }
 
-  const connection = startupState === 'ONLINE_READY' ? 'online' : 'offline';
   return (
-    <WorkerShell
-      shopName={account?.shopName ?? 'Shop'}
-      sessionLabel={
-        session?.state === 'active'
-          ? 'Shop open'
-          : session?.state === 'closing'
-            ? 'Closing in progress'
-            : 'Shop closed'
-      }
-      connection={connection}
-    >
+    <WorkerShell>
       <div className="worker-page worker-refund-page">
         <p>
           <Link to="/worker">Back to home</Link>

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -138,7 +138,13 @@ describe('Worker operational Home', () => {
     expect(screen.getByRole('navigation', { name: 'Worker navigation' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('button', { name: 'Account' })).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'New sale' }).length).toBe(2);
+    // The shell always links to New Sale; the Sale page itself decides whether a sale may start.
+    expect(
+      within(screen.getByRole('navigation', { name: 'Worker navigation' })).getByRole('link', {
+        name: 'New Sale',
+      }),
+    ).toHaveAttribute('href', '/worker/sale');
+    expect(screen.getAllByRole('button', { name: 'New sale' }).length).toBe(1);
     expect(
       screen
         .getAllByRole('button', { name: 'New sale' })
@@ -205,7 +211,7 @@ describe('Worker operational Home', () => {
     expect(await screen.findByText('R123.45')).toBeInTheDocument();
     expect(screen.getByText('out of stock')).toBeInTheDocument();
     await waitFor(() => {
-      expect(screen.getAllByRole('link', { name: 'New sale' })).toHaveLength(2);
+      expect(screen.getAllByRole('link', { name: 'New sale' })).toHaveLength(1);
       expect(
         screen
           .getAllByRole('link', { name: 'New sale' })
@@ -260,7 +266,7 @@ describe('Worker operational Home', () => {
         .every((button) => button.hasAttribute('disabled')),
     ).toBe(true);
     if (state === 'closing') {
-      expect(screen.getAllByText('Sales are paused while the shop is closing.')).toHaveLength(2);
+      expect(screen.getAllByText('Sales are paused while the shop is closing.')).toHaveLength(1);
       expect(
         screen.getByRole('region', { name: 'Deliveries and local purchases' }).textContent,
       ).not.toMatch(/ask the Owner|Owner approval|required to reopen/i);
@@ -286,7 +292,7 @@ describe('Worker operational Home', () => {
     expect(screen.getByText('Saved work will sync when the internet returns.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Home' })).toBeEnabled();
     await waitFor(() => {
-      expect(screen.getAllByRole('link', { name: 'New sale' })).toHaveLength(2);
+      expect(screen.getAllByRole('link', { name: 'New sale' })).toHaveLength(1);
     });
     expect(await screen.findByText('R123.45')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Record Credit Repayment' })).toBeDisabled();
@@ -456,7 +462,7 @@ describe('Worker operational Home', () => {
       renderWorkerHome();
       await screen.findByText('R123.45');
       const links = screen.getAllByRole('link', { name: /Record expense/ });
-      expect(links.length).toBe(2);
+      expect(links.length).toBe(1);
       for (const link of links) expect(link).toHaveAttribute('href', '/worker/expense');
     });
 

@@ -29,7 +29,7 @@ import { listPreparedExpenseAttempts } from '../../data/local/expense-attempts';
 import { useShopSession } from '../../features/sessions/useShopSession';
 import { loadWorkerOperationalProjection } from '../../offline/projection-coordinator';
 import { createCoordinationChannel } from '../../offline/browser-coordination';
-import { WorkerShell, type WorkerConnectionState } from './WorkerShell';
+import { WorkerShell } from './WorkerShell';
 import { workerExpenseAvailability } from '../../features/expenses/expense-availability';
 import {
   amountTextDisplay,
@@ -80,25 +80,6 @@ const KEYPAD: readonly KeypadKey[] = [
   '0',
   'back',
 ];
-
-function connectionState(startupState: string): WorkerConnectionState {
-  if (startupState === 'ONLINE_READY') return 'online';
-  if (startupState === 'OFFLINE_READY') return 'offline';
-  return 'checking';
-}
-
-function sessionLabel(state: string | undefined): string {
-  switch (state) {
-    case 'active':
-      return 'Shop open';
-    case 'closing':
-      return 'Closing in progress';
-    case 'open':
-      return 'Shop preparing to open';
-    default:
-      return 'Shop closed';
-  }
-}
 
 function categoryLabel(code: WorkerExpenseCategoryCode): string {
   return WORKER_EXPENSE_CATEGORIES.find((category) => category.code === code)!.label;
@@ -159,7 +140,6 @@ export default function WorkerExpensePage() {
     session: session ? { state: session.state, stale: sessionState.stale } : null,
     sessionCheckFailed,
   });
-  const connection = connectionState(startupState);
   const sleepNote =
     startupState === 'OFFLINE_READY' ? 'You are offline. Expenses are saved on this tablet.' : null;
 
@@ -379,11 +359,7 @@ export default function WorkerExpensePage() {
 
   if (!account || account.role !== 'worker') {
     return (
-      <WorkerShell
-        connection={connection}
-        sessionLabel={sessionLabel(session?.state)}
-        shopName={account?.shopName ?? 'Your shop'}
-      >
+      <WorkerShell>
         <section className="worker-expense-page">
           <p className="worker-sale-gate">Expenses are recorded from a Worker account.</p>
         </section>
@@ -403,19 +379,7 @@ export default function WorkerExpensePage() {
     !discardOpen;
 
   return (
-    <WorkerShell
-      connection={connection}
-      expenseEnabled={availability.enabled}
-      expenseUnavailableReason={availability.reason}
-      saleEnabled={availability.enabled}
-      saleUnavailableReason={
-        session?.state === 'closing'
-          ? 'Sales are paused while the shop is closing.'
-          : 'The shop must be open before a sale can be entered.'
-      }
-      sessionLabel={session ? sessionLabel(session.state) : sessionLabel(undefined)}
-      shopName={account.shopName || 'Your shop'}
-    >
+    <WorkerShell>
       <section
         className="worker-expense-page"
         onKeyDown={(event) => {

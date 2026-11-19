@@ -30,8 +30,7 @@ import {
   refreshAndRebase,
   type RefreshRebaseResult,
 } from '../../offline/projection-coordinator';
-import { workerExpenseAvailability } from '../../features/expenses/expense-availability';
-import { WorkerShell, type WorkerConnectionState } from './WorkerShell';
+import { WorkerShell } from './WorkerShell';
 import {
   calculateCashChange,
   changeLineByOneUnit,
@@ -88,27 +87,8 @@ import {
   type SalePageDraft,
 } from '../../features/sales/sale-draft-store';
 
-function connectionState(startupState: string): WorkerConnectionState {
-  if (startupState === 'ONLINE_READY') return 'online';
-  if (startupState === 'OFFLINE_READY') return 'offline';
-  return 'checking';
-}
-
 function formatCartTotal(cents: bigint | null): string {
   return cents === null ? '—' : formatCents(cents);
-}
-
-function sessionLabel(state: string | undefined): string {
-  switch (state) {
-    case 'active':
-      return 'Shop open';
-    case 'closing':
-      return 'Closing in progress';
-    case 'open':
-      return 'Shop preparing to open';
-    default:
-      return 'Shop closed';
-  }
 }
 
 function productSupportsSale(product: CatalogueProductProjection): boolean {
@@ -844,7 +824,6 @@ export default function WorkerSalePage() {
     workerAccount,
   ]);
 
-  const connection = connectionState(startupState);
   const currentSession = sessionState.session;
   const workerAuthorityReady =
     account?.role === 'worker' &&
@@ -2219,28 +2198,8 @@ export default function WorkerSalePage() {
     !cartFull &&
     !unresolvedCreditOperationId;
 
-  const expenseNav = workerExpenseAvailability({
-    account,
-    capabilities,
-    startupState,
-    session: currentSession ? { state: currentSession.state, stale: sessionState.stale } : null,
-  });
-
   return (
-    <WorkerShell
-      connection={connection}
-      expenseEnabled={expenseNav.enabled}
-      expenseUnavailableReason={expenseNav.reason}
-      roleLabel="Worker"
-      saleEnabled={saleReady}
-      saleUnavailableReason={saleUnavailableReason}
-      sessionLabel={
-        sessionState.loading && !currentSession
-          ? 'Getting shop ready…'
-          : sessionLabel(currentSession?.state)
-      }
-      shopName={account?.shopName ?? 'Shop'}
-    >
+    <WorkerShell>
       <div className="worker-sale-page">
         <header className="worker-sale-heading">
           <Link className="worker-sale-back" to="/worker">

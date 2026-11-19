@@ -140,11 +140,7 @@ export default function WorkerReceivePage() {
   }
 
   return (
-    <WorkerShell
-      shopName={account?.shopName ?? 'Your shop'}
-      sessionLabel="Receive"
-      connection={online ? 'online' : 'offline'}
-    >
+    <WorkerShell>
       <main className="inventory-page" aria-labelledby="receive-title">
         <h1 id="receive-title">Receive expected delivery</h1>
         <p className="inventory-caption">

@@ -29,11 +29,7 @@ export default function WorkerStockPage() {
   }, [account]);
 
   return (
-    <WorkerShell
-      shopName={account?.shopName ?? 'Your shop'}
-      sessionLabel="Stock"
-      connection="online"
-    >
+    <WorkerShell>
       <main className="inventory-page" aria-labelledby="stock-title">
         <h1 id="stock-title">Stock</h1>
         {canShowExpected ? <p className="inventory-caption">{EXPECTED_STOCK_CAPTION}</p> : null}

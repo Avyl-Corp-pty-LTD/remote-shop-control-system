@@ -67,11 +67,9 @@ function cashAmount(
 function WorkerHomeContent({
   shopId,
   shopName,
-  roleLabel,
 }: {
   readonly shopId: string;
   readonly shopName: string;
-  readonly roleLabel: string;
 }) {
   const { startupState, capabilities, account, inspectSignOutWork, retry, signOutError } =
     useAccess();
@@ -257,18 +255,7 @@ function WorkerHomeContent({
   }
 
   return (
-    <WorkerShell
-      connection={connection}
-      roleLabel={roleLabel}
-      expenseEnabled={expenseAvailable}
-      expenseUnavailableReason={expense.reason}
-      repaymentEnabled={repaymentAvailable}
-      repaymentUnavailableReason={repaymentHelp}
-      saleEnabled={saleAvailable}
-      saleUnavailableReason={saleHelp}
-      sessionLabel={label}
-      shopName={shopName}
-    >
+    <WorkerShell>
       <div className="worker-home">
         <div className="worker-page-heading">
           <p className="worker-eyebrow">SHOP HOME</p>
@@ -753,7 +740,6 @@ export default function WorkerHomePage() {
       key={`${account.shopId}:${account.userId}`}
       shopId={account.shopId}
       shopName={account.shopName || 'Your shop'}
-      roleLabel={account.role === 'owner' ? 'Owner · offline' : 'Worker'}
     />
   );
 }

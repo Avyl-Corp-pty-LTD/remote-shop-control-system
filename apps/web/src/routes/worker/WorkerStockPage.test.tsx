@@ -1,5 +1,6 @@
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StockProductRow } from '../../features/inventory/inventory-client';
 
@@ -20,6 +21,9 @@ vi.mock('../../auth/useAccess', () => ({
       verifiedAt: '2026-10-12T08:00:00.000Z',
       authGeneration: 3,
     },
+    startupState: 'ONLINE_READY',
+    // The Worker shell reads the shop session itself; this suite is about Stock, so it stays local.
+    capabilities: { canSync: false, canViewOperationalProjection: true },
   }),
 }));
 vi.mock('../../data/remote/client', () => ({
@@ -55,9 +59,13 @@ function row(overrides: Partial<StockProductRow>): StockProductRow {
 
 function renderPage() {
   return render(
-    <MemoryRouter>
-      <WorkerStockPage />
-    </MemoryRouter>,
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <MemoryRouter>
+        <WorkerStockPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 }
 
@@ -140,11 +148,12 @@ describe('Worker stock page', () => {
     expect(within(stockPage).getByText('Paraffin')).toBeTruthy();
     const pageText = (stockPage.textContent ?? '').toLowerCase();
     for (const term of forbidden) expect(pageText).not.toContain(term);
-    // The shared Worker navigation legitimately offers "Repayment"; every other restricted
-    // term must stay absent from the whole screen as well.
+    // The shared Worker navigation legitimately names the "Operations" workspace; every other
+    // restricted term must stay absent from the whole screen as well.
     const screenText = (document.body.textContent ?? '').toLowerCase();
-    for (const term of forbidden.filter((value) => value !== 'payment'))
+    for (const term of forbidden.filter((value) => value !== 'operation'))
       expect(screenText).not.toContain(term);
+    expect(screenText.replaceAll('operations', '')).not.toContain('operation');
   });
 
   it('shows a loading state, an empty state and an error state', async () => {
