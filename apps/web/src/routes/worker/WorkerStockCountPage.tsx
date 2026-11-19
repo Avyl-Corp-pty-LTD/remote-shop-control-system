@@ -288,7 +288,7 @@ export default function WorkerStockCountPage() {
 
   return (
     <WorkerShell>
-      <main className="inventory-page" aria-labelledby="stock-count-title">
+      <section className="inventory-page" aria-labelledby="stock-count-title">
         <h1 id="stock-count-title">Stock count</h1>
         <p className="inventory-caption">
           Count the products you can see. Expected stock and stock warnings stay hidden until the
@@ -501,7 +501,7 @@ export default function WorkerStockCountPage() {
           </button>
         )}
         <Link to="/worker">Back to Home</Link>
-      </main>
+      </section>
     </WorkerShell>
   );
 }

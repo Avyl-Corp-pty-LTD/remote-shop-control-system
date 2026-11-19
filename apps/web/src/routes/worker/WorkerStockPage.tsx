@@ -30,7 +30,7 @@ export default function WorkerStockPage() {
 
   return (
     <WorkerShell>
-      <main className="inventory-page" aria-labelledby="stock-title">
+      <section className="inventory-page" aria-labelledby="stock-title">
         <h1 id="stock-title">Stock</h1>
         {canShowExpected ? <p className="inventory-caption">{EXPECTED_STOCK_CAPTION}</p> : null}
         {failed ? (
@@ -77,7 +77,7 @@ export default function WorkerStockPage() {
             })}
           </ul>
         )}
-      </main>
+      </section>
     </WorkerShell>
   );
 }

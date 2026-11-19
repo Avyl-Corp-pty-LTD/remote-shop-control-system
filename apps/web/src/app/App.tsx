@@ -363,7 +363,11 @@ function AppRoutes() {
   ].includes(location.pathname);
   return (
     <>
-      <main className={workerExperience ? 'app-shell app-shell-worker' : 'app-shell'}>
+      {/* The Worker shell supplies the page's own <main>; a wrapper main would nest two. */}
+      <div
+        className={workerExperience ? 'app-shell app-shell-worker' : 'app-shell'}
+        role={workerExperience ? undefined : 'main'}
+      >
         {!workerExperience && (
           <>
             {!ownerShellExperience && !focusedSetup && (
@@ -500,7 +504,7 @@ function AppRoutes() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Suspense>
-      </main>
+      </div>
       <UpdatePrompt />
     </>
   );

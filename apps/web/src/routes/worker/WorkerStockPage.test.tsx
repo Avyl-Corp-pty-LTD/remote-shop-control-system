@@ -144,7 +144,7 @@ describe('Worker stock page', () => {
       '20000000-0000',
     ];
     // The Stock page's own content: the loaded product rows and their stock facts.
-    const stockPage = screen.getByRole('main', { name: 'Stock' });
+    const stockPage = screen.getByRole('region', { name: 'Stock' });
     expect(within(stockPage).getByText('Paraffin')).toBeTruthy();
     const pageText = (stockPage.textContent ?? '').toLowerCase();
     for (const term of forbidden) expect(pageText).not.toContain(term);

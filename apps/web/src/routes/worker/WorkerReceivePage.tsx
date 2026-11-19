@@ -141,7 +141,7 @@ export default function WorkerReceivePage() {
 
   return (
     <WorkerShell>
-      <main className="inventory-page" aria-labelledby="receive-title">
+      <section className="inventory-page" aria-labelledby="receive-title">
         <h1 id="receive-title">Receive expected delivery</h1>
         <p className="inventory-caption">
           Choose a delivery, then confirm each line as Received or Short.
@@ -348,7 +348,7 @@ export default function WorkerReceivePage() {
             {notice ? <p>{notice}</p> : null}
           </section>
         )}
-      </main>
+      </section>
     </WorkerShell>
   );
 }

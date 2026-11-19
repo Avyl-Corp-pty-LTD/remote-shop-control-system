@@ -6,14 +6,14 @@ export default function WorkerCashDepositPage() {
   const session = useShopSession({ includeClosed: true });
   return (
     <WorkerShell>
-      <main className="worker-home">
+      <section aria-labelledby="cash-deposit-title" className="worker-home">
         <p className="worker-eyebrow">CASH CUSTODY</p>
-        <h1>Bank deposit</h1>
+        <h1 id="cash-deposit-title">Bank deposit</h1>
         {session.stale && (
           <p role="alert">Refresh shop status before starting a cash custody action.</p>
         )}
         <CashDepositCustodyPanel sessionId={session.stale ? null : (session.session?.id ?? null)} />
-      </main>
+      </section>
     </WorkerShell>
   );
 }

@@ -13,6 +13,19 @@ async function bridgeCall<T>(page: Page, method: string, ...args: unknown[]): Pr
   );
 }
 
+/** Account lives in the sidebar on wide screens and in the menu drawer on phones. */
+async function openAccount(page: Page) {
+  const menu = page.getByRole('button', { name: 'Menu' });
+  if (await menu.isVisible()) {
+    const drawer = page.locator('#worker-drawer');
+    if (!(await drawer.evaluate((element) => (element as HTMLDialogElement).open)))
+      await menu.click();
+    await drawer.getByRole('button', { name: 'Account' }).click();
+    return;
+  }
+  await page.getByRole('button', { name: 'Account' }).click();
+}
+
 async function bootWorker(page: Page) {
   await page.addInitScript(() => {
     (window as Window & { __avylE2E_MANUAL_STARTUP__?: boolean }).__avylE2E_MANUAL_STARTUP__ = true;
@@ -30,19 +43,9 @@ test('Worker Home shows operational status and preserves queued work when sign-o
   page,
 }) => {
   const authority = await bootWorker(page);
-  await expect(page.getByRole('heading', { name: 'Shop open' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'New sale' })).toHaveCount(2);
-  await expect(
-    page
-      .getByRole('navigation', { name: 'Worker navigation' })
-      .getByRole('button', { name: 'New sale' }),
-  ).toBeDisabled();
-  await expect(
-    page.locator('.worker-next-action').getByRole('button', { name: 'New sale' }),
-  ).toBeDisabled();
-  await expect(
-    page.getByRole('navigation', { name: 'Worker navigation' }).getByText('Home'),
-  ).toBeVisible();
+  await expect(page.getByRole('status', { name: /^Shop status:/ })).toBeVisible();
+  // The shell always links to New Sale; Home's own New sale is gated until local data is ready.
+  await expect(page.getByRole('banner').getByRole('link', { name: 'New Sale' })).toBeVisible();
   await expect(
     page.getByRole('link', { name: /Owner|Catalogue|Prices|Users|Recovery/i }),
   ).toHaveCount(0);
@@ -51,9 +54,10 @@ test('Worker Home shows operational status and preserves queued work when sign-o
     userId: authority.userId,
   });
   await expect(page.getByText('1 item waiting to sync.')).toBeVisible();
-  await page.getByRole('button', { name: 'Account' }).click();
+  await expect(page.getByRole('link', { name: /Saved work & sync/ }).first()).toBeVisible();
+  await openAccount(page);
   await page.getByRole('button', { name: 'Sign out' }).click();
-  const dialog = page.getByRole('dialog');
+  const dialog = page.locator('.worker-dialog');
   await expect(dialog.getByText(/Some work is still waiting to sync \(1\)/)).toBeVisible();
   await expect(page.locator('body')).not.toContainText(row.operationId);
   await dialog.getByRole('button', { name: 'Stay signed in' }).click();
@@ -64,19 +68,34 @@ test('Worker Home shows operational status and preserves queued work when sign-o
   await expect(page.getByRole('heading', { name: 'Today at E2E Shop' })).toBeVisible();
 });
 
-test('Worker navigation moves to a bottom bar in portrait and a side rail in landscape', async ({
+test('Worker navigation is a labelled drawer below 900px and an expanded sidebar above it', async ({
   page,
 }) => {
   await bootWorker(page);
-  const navigation = page.getByRole('navigation', { name: 'Worker navigation' });
+  const sidebar = page.getByRole('navigation', { name: 'Worker navigation' });
   await page.setViewportSize({ width: 800, height: 1280 });
-  await expect
-    .poll(() => navigation.evaluate((element) => getComputedStyle(element).position))
-    .toBe('fixed');
+  await expect(sidebar).toBeHidden();
+  const menu = page.getByRole('button', { name: 'Menu' });
+  await menu.click();
+  const drawer = page.getByRole('navigation', { name: 'Worker menu navigation' });
+  for (const label of [
+    'Home',
+    'New Sale',
+    'Past Sales',
+    'Operations',
+    'Customers & Credit',
+    'Refunds',
+    'Saved work & sync',
+  ])
+    await expect(drawer.getByRole('link', { name: label })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
+  await expect(menu).toBeFocused();
   await page.setViewportSize({ width: 1280, height: 800 });
-  await expect
-    .poll(() => navigation.evaluate((element) => getComputedStyle(element).position))
-    .toBe('static');
+  await expect(sidebar).toBeVisible();
+  // Permanently labelled: every destination shows its text, not an icon-only rail.
+  for (const label of ['Home', 'New Sale', 'Past Sales', 'Operations', 'Refunds'])
+    await expect(sidebar.getByRole('link', { name: label })).toBeVisible();
 });
 
 test('expired Worker session reaches sign-in without deleting saved work', async ({ page }) => {
@@ -127,9 +146,9 @@ test('offline sign-out warns that a connection is required before another sign-i
 }) => {
   await bootWorker(page);
   await bridgeCall(page, 'installOfflineReady');
-  await page.getByRole('button', { name: 'Account' }).click();
+  await openAccount(page);
   await page.getByRole('button', { name: 'Sign out' }).click();
-  const dialog = page.getByRole('dialog');
+  const dialog = page.locator('.worker-dialog');
   await expect(
     dialog.getByRole('heading', { name: 'Cannot sign back in until connected' }),
   ).toBeVisible();

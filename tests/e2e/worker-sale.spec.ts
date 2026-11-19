@@ -4,6 +4,23 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
 type E2EBridge = Record<string, (...args: unknown[]) => unknown>;
 
+/** Opens a Worker destination from the sidebar, or from the drawer on phones and portrait tablets. */
+async function gotoWorkerDestination(page: Page, name: string) {
+  const menu = page.getByRole('button', { name: 'Menu' });
+  if (await menu.isVisible()) {
+    await menu.click();
+    await page
+      .getByRole('navigation', { name: 'Worker menu navigation' })
+      .getByRole('link', { name })
+      .click();
+  } else {
+    await page
+      .getByRole('navigation', { name: 'Worker navigation' })
+      .getByRole('link', { name })
+      .click();
+  }
+}
+
 async function bridgeCall<T>(page: Page, method: string, ...args: unknown[]): Promise<T> {
   return page.evaluate(
     async ({ callName, callArgs }) => {
@@ -44,9 +61,8 @@ async function bootOfflineWorker(page: Page) {
   await bridgeCall(page, 'readWorkerHomeData');
   await expect(page.getByRole('heading', { name: 'Today at E2E Shop' })).toBeVisible();
   await bridgeCall(page, 'installOfflineReady');
-  const navigation = page.getByRole('navigation', { name: 'Worker navigation' });
-  await expect(navigation.getByRole('link', { name: 'New sale' })).toBeEnabled();
-  await page.locator('.worker-next-action').getByRole('link', { name: 'New sale' }).click();
+  await expect(page.getByRole('main').getByRole('link', { name: 'New sale' })).toBeEnabled();
+  await page.locator('.worker-luna-sale').getByRole('link', { name: 'New sale' }).click();
   await expect(page.getByRole('heading', { name: 'New sale' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Add E2E test item/ })).toBeEnabled();
   return authority;
@@ -244,7 +260,7 @@ async function bootOnlineCreditWorker(
   await bridgeCall(page, 'setSupabaseIdentity', authority.userId);
   await bridgeCall(page, 'readWorkerHomeData');
   await expect(page.getByRole('heading', { name: 'Today at E2E Shop' })).toBeVisible();
-  await page.locator('.worker-next-action').getByRole('link', { name: 'New sale' }).click();
+  await page.locator('.worker-luna-sale').getByRole('link', { name: 'New sale' }).click();
   await expect(page.getByRole('heading', { name: 'New sale' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Add E2E test item/ })).toBeEnabled();
   return { authority, customerId, readSale: () => saleEnvelope };
@@ -269,7 +285,7 @@ async function restoreOnlineWorkerAfterReload(
   await bridgeCall(page, 'readWorkerHomeData');
   const home = page.getByRole('heading', { name: 'Today at E2E Shop' });
   if (await home.isVisible().catch(() => false))
-    await page.locator('.worker-next-action').getByRole('link', { name: 'New sale' }).click();
+    await page.locator('.worker-luna-sale').getByRole('link', { name: 'New sale' }).click();
   await expect(page.getByRole('heading', { name: 'New sale' })).toBeVisible();
 }
 
@@ -311,8 +327,8 @@ test('Worker can start a new digital sale after confirmed cash and card records'
     },
     { shopId: authority.shopId, productId: digitalProductId },
   );
-  await page.getByRole('link', { name: 'Home' }).last().click();
-  await page.locator('.worker-next-action').getByRole('link', { name: 'New sale' }).click();
+  await gotoWorkerDestination(page, 'Home');
+  await page.locator('.worker-luna-sale').getByRole('link', { name: 'New sale' }).click();
 
   const recorded = new Map<
     string,
@@ -498,10 +514,44 @@ test('Worker can start a new digital sale after confirmed cash and card records'
     navigationEntry,
   );
 
-  await page.getByRole('link', { name: 'Home' }).last().click();
-  await expect(page.getByRole('heading', { name: 'Recorded digital sales' })).toBeVisible();
+  // Recorded sales are read from the server in Past Sales (not from Home or the saved-work queue).
+  await context.route('**/rest/v1/rpc/worker_sales_history_v1', async (route) => {
+    const sales = [...recorded.values()];
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        contractVersion: 1,
+        asOf: new Date().toISOString(),
+        filters: {
+          fromDate: null,
+          toDate: null,
+          method: null,
+          item: null,
+          reference: null,
+          kind: null,
+        },
+        rows: sales.map((sale) => ({
+          saleId: sale.saleId,
+          reference: sale.saleId,
+          recordedAt: sale.recordedAt,
+          totalCents: String(sale.payload.lines[0]?.unitPriceCents),
+          kind: 'digital',
+          tenders: [sale.payload.payments[0]?.method],
+          lines: [{ name: 'Synthetic Airtime', quantity: '1.000', unitCode: 'each' }],
+          changedAfterSale: false,
+        })),
+        hasMore: false,
+        nextCursor: null,
+      }),
+    });
+  });
+  await gotoWorkerDestination(page, 'Past Sales');
+  await expect(page.getByRole('heading', { level: 1, name: 'Past Sales' })).toBeVisible();
   await expect(page.getByText('Synthetic Airtime').first()).toBeVisible();
-  await expect(page.getByText('Recorded · Sale', { exact: false })).toHaveCount(2);
+  await expect(
+    page.getByRole('list', { name: 'Sales, newest first' }).getByRole('listitem'),
+  ).toHaveCount(2);
   expect(recorded.has(firstOperationId!)).toBe(true);
 });
 
@@ -523,7 +573,8 @@ test('Worker records an eligible offline cash sale and starts a clean next sale'
   await expect(
     page.getByText('AVYL will sync automatically when the connection is ready.'),
   ).toBeVisible();
-  await expect(page.getByText('Waiting to sync')).toBeVisible();
+  // The header reports device-side work only: it is waiting to sync, not recorded by the server.
+  await expect(page.getByRole('link', { name: /waiting to sync/i })).toBeVisible();
   await expect(page.locator('body')).not.toContainText(/outbox|operation id|local sequence/i);
   const outbox = await bridgeCall<
     Array<{

@@ -151,7 +151,7 @@ export default function WorkerEmergencyPage() {
 
   return (
     <WorkerShell>
-      <main className="inventory-page" aria-labelledby="emergency-title">
+      <section className="inventory-page" aria-labelledby="emergency-title">
         <h1 id="emergency-title">Emergency purchase</h1>
         <p className="inventory-caption">
           For stock bought locally with no expected delivery. Not for Owner deliveries.
@@ -342,7 +342,7 @@ export default function WorkerEmergencyPage() {
             </button>
           </section>
         ) : null}
-      </main>
+      </section>
     </WorkerShell>
   );
 }

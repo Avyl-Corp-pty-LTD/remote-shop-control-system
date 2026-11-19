@@ -74,7 +74,20 @@ test('Worker opens a kept sale, sees its status and tablet reference, and the se
   );
   await page.evaluate(() => window.dispatchEvent(new Event('avyl:projection-changed')));
 
-  const link = page.getByRole('link', { name: 'Sale, Kept on this tablet' });
+  const menu = page.getByRole('button', { name: 'Menu' });
+  if (await menu.isVisible()) {
+    await menu.click();
+    await page
+      .getByRole('navigation', { name: 'Worker menu navigation' })
+      .getByRole('link', { name: 'Saved work & sync' })
+      .click();
+  } else {
+    await page
+      .getByRole('navigation', { name: 'Worker navigation' })
+      .getByRole('link', { name: 'Saved work & sync' })
+      .click();
+  }
+  const link = page.getByRole('link', { name: /Sale.*Kept on this tablet/ });
   await expect(link).toBeVisible();
   await expect(page.locator('body')).not.toContainText(row.operationId);
   await link.click();

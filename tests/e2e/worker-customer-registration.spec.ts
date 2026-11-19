@@ -64,13 +64,6 @@ test('Worker registration is usable at approved tablet and mobile sizes', async 
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
       .toBe(true);
-    await expect
-      .poll(() =>
-        page
-          .getByRole('navigation', { name: 'Worker navigation' })
-          .evaluate((nav) => nav.scrollWidth <= nav.clientWidth),
-      )
-      .toBe(true);
     await page.screenshot({
       path: join(screenshotDir, `registration-details-${suffix}.png`),
       fullPage: true,

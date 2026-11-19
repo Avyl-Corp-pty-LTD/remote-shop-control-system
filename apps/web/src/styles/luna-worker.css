@@ -410,7 +410,9 @@
     display: grid;
     flex: none;
     gap: 0.1rem;
-    padding: 0 0.85rem;
+    padding: 0.6rem 0.9rem;
+    border-radius: 1rem;
+    background: var(--worker-luna-surface);
   }
   .worker-app .worker-sidebar-identity .worker-shop-name {
     font-family: var(--worker-luna-display);
