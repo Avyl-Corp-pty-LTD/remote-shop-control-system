@@ -20,6 +20,13 @@ begin;
 -- credit portion exists (payments, including credit, must equal the sale total). The customer id
 -- itself is never returned.
 --
+-- Cost: the item filter is a shop-scoped substring scan with no text index. Measured on a disposable
+-- database with 200,000 sales and 400,000 lines in one shop, the worst case (an item that matches
+-- nothing) took about 0.5 s and an unfiltered page about 60 ms, against the 5 s statement timeout.
+-- Add a reviewed trigram index only if a real shop approaches an order of magnitude more history.
+-- Known limitation: the asOf watermark is a timestamp, not a commit-visible snapshot, so a sale whose
+-- transaction stamped recorded_at before page one but committed after it can appear on a later page.
+--
 -- Pagination is keyset over (recorded_at desc, id desc) under a fixed asOf watermark. The cursor is
 -- a position, not a capability: authorization, shop scope and every filter are re-applied on each
 -- call, and a cursor only continues the exact shop and filter set that produced it.
@@ -80,6 +87,10 @@ begin
     begin to_date:=(filters->>'toDate')::date;
     exception when others then raise exception 'invalid_filter' using errcode='22023';
     end;
+  end if;
+  if from_date<'2000-01-01'::date or from_date>'2100-01-01'::date
+    or to_date<'2000-01-01'::date or to_date>'2100-01-01'::date then
+    raise exception 'invalid_filter' using errcode='22023';
   end if;
   if from_date is not null and to_date is not null and from_date>to_date then
     raise exception 'invalid_filter' using errcode='22023';

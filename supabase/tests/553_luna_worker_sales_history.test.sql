@@ -328,6 +328,8 @@ select throws_ok($$select pg_temp.history('55310000-0000-4000-8000-000000000001'
 select throws_ok($$select pg_temp.history('55310000-0000-4000-8000-000000000001','{"method":1}')$$,'22023','invalid_filter','non-string filter value rejected');
 select throws_ok($$select pg_temp.history('55310000-0000-4000-8000-000000000001','{"fromDate":"2026-02-30"}')$$,'22023','invalid_filter','impossible date rejected');
 select throws_ok($$select pg_temp.history('55310000-0000-4000-8000-000000000001','{"fromDate":"2026-11-19T00:00"}')$$,'22023','invalid_filter','timestamp text is not a date filter');
+select throws_ok($$select pg_temp.history('55310000-0000-4000-8000-000000000001','{"toDate":"9999-12-31"}')$$,'22023','invalid_filter','a date that would overflow is rejected, not raised as a date error');
+select throws_ok($$select pg_temp.history('55310000-0000-4000-8000-000000000001','{"fromDate":"1999-12-31"}')$$,'22023','invalid_filter','dates before 2000 are rejected');
 select throws_ok($$select pg_temp.history('55310000-0000-4000-8000-000000000001','{"fromDate":"2026-11-20","toDate":"2026-11-19"}')$$,'22023','invalid_filter','reversed range rejected');
 select throws_ok($$select pg_temp.history('55310000-0000-4000-8000-000000000001','{"reference":"a1%"}')$$,'22023','invalid_filter','reference pattern characters rejected');
 select throws_ok($$select pg_temp.history('55310000-0000-4000-8000-000000000001','{"reference":"a1"}')$$,'22023','invalid_filter','reference shorter than four characters rejected');
@@ -449,6 +451,18 @@ select throws_ok($$select pg_temp.history('55310000-0000-4000-8000-000000000001'
 reset role;
 set local role anon;
 select throws_ok($$select public.worker_sales_history_v1('55310000-0000-4000-8000-000000000001')$$,'42501',null,'anon cannot execute the reader');
+reset role;
+
+-- A Worker here who is Owner of another shop gets no Owner reach through this reader.
+reset role;
+insert into public.shop_memberships(id,shop_id,user_id,role) values
+ ('55320000-0000-4000-8000-000000000007','55310000-0000-4000-8000-000000000002','55300000-0000-4000-8000-000000000002','owner');
+set local role authenticated;
+select pg_temp.act('55300000-0000-4000-8000-000000000002');
+select throws_ok($$select pg_temp.history('55310000-0000-4000-8000-000000000002')$$,'42501','not_authorized',
+  'a Worker of shop A who is Owner of shop B cannot read shop B through the Worker reader');
+select is(jsonb_array_length(pg_temp.history('55310000-0000-4000-8000-000000000001')->'rows'),7,
+  'the same identity still reads shop A as a Worker');
 reset role;
 
 -- Owner sale detail is unchanged and still Owner-only.
