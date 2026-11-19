@@ -340,6 +340,7 @@ describe('Worker action-first Home', () => {
     mocks.session = { id: sessionId, state: 'active', businessDate: '2026-10-10' };
     renderWorkerHome();
     expect(screen.getAllByText('Offline ready').length).toBeGreaterThan(0);
+    expect(screen.getByText('Saved work will sync when the internet returns.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Home' })).toBeEnabled();
     expect(await screen.findByRole('link', { name: 'New sale' })).toHaveAttribute(
       'href',

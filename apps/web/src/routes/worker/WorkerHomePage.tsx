@@ -340,6 +340,9 @@ function WorkerHomeContent({
           <span aria-live="polite">
             <strong>{syncing ? 'Syncing saved work' : 'Saved work & sync'}</strong>
             <span>{savedWorkLine}</span>
+            {startupState === 'OFFLINE_READY' ? (
+              <span>Saved work will sync when the internet returns.</span>
+            ) : null}
           </span>
           <ChevronRight aria-hidden="true" size={18} />
         </Link>
