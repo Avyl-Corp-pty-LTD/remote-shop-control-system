@@ -1,4 +1,11 @@
-import { House, RotateCcw, ShoppingCart, UsersRound, type LucideIcon } from 'lucide-react';
+import {
+  ClipboardList,
+  House,
+  RotateCcw,
+  ShoppingCart,
+  UsersRound,
+  type LucideIcon,
+} from 'lucide-react';
 
 /**
  * The approved Worker information architecture (one LUNA brand, Worker-specific destinations).
@@ -17,6 +24,21 @@ export interface WorkerDestination {
 export const workerDestinations: readonly WorkerDestination[] = [
   { id: 'home', label: 'Home', path: '/worker', icon: House, owns: [] },
   { id: 'sale', label: 'New Sale', path: '/worker/sale', icon: ShoppingCart, owns: [] },
+  {
+    id: 'operations',
+    label: 'Operations',
+    path: '/worker/operations',
+    icon: ClipboardList,
+    owns: [
+      '/worker/stock',
+      '/worker/stock-count',
+      '/worker/cash-count',
+      '/worker/cash-deposits',
+      '/worker/receive',
+      '/worker/emergency',
+      '/worker/expense',
+    ],
+  },
   {
     id: 'customers',
     label: 'Customers & Credit',

@@ -56,7 +56,6 @@ export function WorkerSessionPanel({
       <section
         aria-labelledby={`worker-closing-${variant}-title`}
         className="worker-luna-session worker-luna-session-closing"
-        id={variant === 'operations' ? 'closing' : undefined}
       >
         <div className="worker-luna-session-head">
           <span aria-hidden="true" className="worker-luna-session-icon">
@@ -124,7 +123,6 @@ export function WorkerSessionPanel({
       <section
         aria-labelledby={`worker-close-mode-${variant}-title`}
         className="worker-luna-session"
-        id={variant === 'operations' ? 'closing' : undefined}
       >
         <div className="worker-luna-session-head">
           <span aria-hidden="true" className="worker-luna-session-icon">

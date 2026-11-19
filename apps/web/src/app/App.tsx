@@ -47,6 +47,7 @@ const WorkerReceivePage = lazy(() => import('../routes/worker/WorkerReceivePage'
 const WorkerEmergencyPage = lazy(() => import('../routes/worker/WorkerEmergencyPage'));
 const WorkerSavedItemPage = lazy(() => import('../routes/worker/WorkerSavedItemPage'));
 const WorkerCustomersPage = lazy(() => import('../routes/worker/WorkerCustomersPage'));
+const WorkerOperationsPage = lazy(() => import('../routes/worker/WorkerOperationsPage'));
 const OwnerShell = lazy(() =>
   import('../routes/owner/OwnerShell').then((module) => ({ default: module.OwnerShell })),
 );
@@ -442,6 +443,10 @@ function AppRoutes() {
               </Route>
             </Route>
             <Route path="/worker/sale" element={<WorkerSaleRoute />} />
+            <Route
+              path="/worker/operations"
+              element={<WorkerOnlineInventoryRoute page={WorkerOperationsPage} />}
+            />
             <Route
               path="/worker/customers"
               element={<WorkerOnlineInventoryRoute page={WorkerCustomersPage} />}

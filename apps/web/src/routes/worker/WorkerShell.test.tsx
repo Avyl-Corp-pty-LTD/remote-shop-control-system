@@ -119,6 +119,8 @@ describe('LUNA Worker shell', () => {
     ['/worker/repayment', 'Customers & Credit'],
     ['/worker/customers', 'Customers & Credit'],
     ['/worker/refunds', 'Refunds'],
+    ['/worker/stock-count', 'Operations'],
+    ['/worker/expense', 'Operations'],
     ['/worker/sale', 'New Sale'],
   ])('marks the owning destination current for %s', (path, label) => {
     renderShell(path);
