@@ -1,41 +1,32 @@
 begin;
 select no_plan();
 
--- Migration 20261120110000: an Owner may record the device check and activate costing while the shop
--- session is open but not yet trading. Closing still refuses; every other activation rule is unchanged.
+-- Migration 20261120110000: an Owner may activate costing while the shop session is open but not yet
+-- trading. Closing still refuses; every other activation rule is unchanged. (The device attestation this
+-- migration originally also relaxed was removed entirely by 20261120120000; see suite 556.)
 -- Shop A: full setup and activation before trading, then trading costs sales at the declared cost.
--- Shop B: a closing session still refuses the device check and activation.
+-- Shop B: a closing session still refuses activation.
 
 select ok(position('s.state in (''open'',''active'') for update;' in pg_get_functiondef('private.cost_activate_shop(uuid,uuid,text,jsonb)'::regprocedure))>0
   and position('s.shop_id=p_shop_id and s.state=''active'' for update;' in pg_get_functiondef('private.cost_activate_shop(uuid,uuid,text,jsonb)'::regprocedure))=0,
   'activation accepts an open or active session');
-select ok(position('current_session.state not in (''open'',''active'')' in pg_get_functiondef('public.inventory_costing_checkpoint_attest(jsonb)'::regprocedure))>0
-  and position('current_session.state<>''active''' in pg_get_functiondef('public.inventory_costing_checkpoint_attest(jsonb)'::regprocedure))=0,
-  'the device check accepts an open or active session');
 select ok(position('where s.shop_id=p_shop_id and s.state in (''open'',''active'')' in pg_get_functiondef('public.inventory_costing_status_v1(uuid)'::regprocedure))>0
   and position('where s.shop_id=p_shop_id and s.state=''active''' in pg_get_functiondef('public.inventory_costing_status_v1(uuid)'::regprocedure))=0,
   'status treats an open or active session as current');
 select ok(position('COSTING_ACTIVATION_REFUSED: OPEN_SESSION' in pg_get_functiondef('private.cost_activate_shop(uuid,uuid,text,jsonb)'::regprocedure))>0
-  and position('OFFLINE_CHECKPOINT_ATTESTATION_MISSING_OR_STALE' in pg_get_functiondef('private.cost_activate_shop(uuid,uuid,text,jsonb)'::regprocedure))>0
   and position('PENDING_OPERATION' in pg_get_functiondef('private.cost_activate_shop(uuid,uuid,text,jsonb)'::regprocedure))>0
   and position('RELEASE_NOT_APPROVED' in pg_get_functiondef('private.cost_activate_shop(uuid,uuid,text,jsonb)'::regprocedure))>0
   and position('s.state in (''active'',''closing'')' in pg_get_functiondef('private.cost_activate_shop(uuid,uuid,text,jsonb)'::regprocedure))>0,
-  'activation keeps its other-session, checkpoint, pending-operation and release refusals');
-select ok(position('closed_at is not null and current_session.opened_at<=closed_at' in pg_get_functiondef('public.inventory_costing_checkpoint_attest(jsonb)'::regprocedure))>0
-  and position('o.state in (''claimed'',''awaiting_dependencies'')' in pg_get_functiondef('public.inventory_costing_checkpoint_attest(jsonb)'::regprocedure))>0,
-  'the device check keeps its session-ordering and pending-operation refusals');
+  'activation keeps its other-session, pending-operation and release refusals');
 select ok((select bool_and(p.prosecdef and p.proowner='postgres'::regrole and p.proconfig @> array['search_path=""']) from pg_proc p
-    where p.oid in ('public.inventory_costing_checkpoint_attest(jsonb)'::regprocedure,
-      'public.inventory_costing_status_v1(uuid)'::regprocedure,'public.inventory_costing_activate(jsonb)'::regprocedure)),
+    where p.oid in ('public.inventory_costing_status_v1(uuid)'::regprocedure,'public.inventory_costing_activate(jsonb)'::regprocedure)),
   'the public functions are still SECURITY DEFINER, postgres-owned, pinned search_path');
 select ok((select not p.prosecdef and p.proowner='postgres'::regrole and p.proconfig @> array['search_path=""'] from pg_proc p
     where p.oid='private.cost_activate_shop(uuid,uuid,text,jsonb)'::regprocedure),
   'the private activation core keeps its attributes (invoker, postgres-owned, pinned search_path)');
 select ok(has_function_privilege('authenticated','public.inventory_costing_activate(jsonb)','EXECUTE')
-  and has_function_privilege('authenticated','public.inventory_costing_checkpoint_attest(jsonb)','EXECUTE')
   and has_function_privilege('authenticated','public.inventory_costing_status_v1(uuid)','EXECUTE')
   and not has_function_privilege('anon','public.inventory_costing_activate(jsonb)','EXECUTE')
-  and not has_function_privilege('anon','public.inventory_costing_checkpoint_attest(jsonb)','EXECUTE')
   and not has_function_privilege('anon','public.inventory_costing_status_v1(uuid)','EXECUTE')
   and not has_function_privilege('authenticated','private.cost_activate_shop(uuid,uuid,text,jsonb)','EXECUTE'),
   'grants unchanged: authenticated may call the public functions, anon may not; the core stays private');
@@ -99,15 +90,8 @@ select is(public.inventory_costing_declaration_save_v1(pg_temp.a(3,'55500000-000
   jsonb_build_object('productId','55540000-0000-4000-8000-000000000002','expectedQuantityThousandths','3000','basis','unknown','evidence','Old stock, no receipt','expectedRevisionId',null)))->>'code',
   'declaration_saved','A: unknown cost declared before trading');
 
-select is((select (r->>'checkpointReady')||'|'||(r->>'sessionConflict')||'|'||(r->>'state') from (select public.inventory_costing_status_v1('55510000-0000-4000-8000-000000000001') r) x),
-  'false|false|BLOCKED','A: before the device check, status reports no checkpoint and no session conflict');
-select is(public.inventory_costing_activate(pg_temp.a(4,'55500000-0000-4000-8000-000000000001','inventory.costing.activate',pg_temp.activation_payload()))->>'code',
-  'offline_checkpoint_attestation_missing_or_stale','A: activation without a device check is still refused');
-select is(public.inventory_costing_checkpoint_attest(pg_temp.a(5,'55500000-0000-4000-8000-000000000001','inventory.costing.checkpoint_attest',
-  jsonb_build_object('knownDeviceCount',2,'evidence','Owner checked both devices')))->>'code','checkpoint_attested','A: the device check is recorded before trading');
-select is((select (r->>'checkpointReady')||'|'||(r->>'sessionConflict') from (select public.inventory_costing_status_v1('55510000-0000-4000-8000-000000000001') r) x),
-  'true|false','A: status sees the fresh device check in the open session');
-select isnt((select public.inventory_costing_status_v1('55510000-0000-4000-8000-000000000001')->>'state'),'BLOCKED','A: status is no longer blocked by the session');
+select is((select (r->>'sessionConflict')||'|'||(r->>'state') from (select public.inventory_costing_status_v1('55510000-0000-4000-8000-000000000001') r) x),
+  'false|READY','A: in the open, not-trading session, status is READY with no session conflict');
 
 select pg_temp.act('55500000-0000-4000-8000-000000000002');
 select throws_ok($$select public.inventory_costing_activate(pg_temp.a(6,'55500000-0000-4000-8000-000000000002','inventory.costing.activate',pg_temp.activation_payload()))$$,
@@ -149,12 +133,10 @@ update public.shop_sessions set state='closing' where id='55520000-0000-4000-800
 set local session_replication_role=origin;
 set local role authenticated;
 select pg_temp.act('55500000-0000-4000-8000-000000000003');
-select is(public.inventory_costing_checkpoint_attest(pg_temp.b(1,'inventory.costing.checkpoint_attest',
-  jsonb_build_object('knownDeviceCount',1,'evidence','Owner checked the device')))->>'code','session_not_active','B: the device check is refused while closing');
 select is(public.inventory_costing_activate(pg_temp.b(2,'inventory.costing.activate',
   jsonb_build_object('calculationContractVersion','luna.wac.bounded.v1','declarations','[]'::jsonb)))->>'code','session_not_active','B: activation is refused while closing');
-select is((select (r->>'checkpointReady')||'|'||(r->>'sessionConflict') from (select public.inventory_costing_status_v1('55510000-0000-4000-8000-000000000002') r) x),
-  'false|true','B: status reports the closing session as a conflict, never as current');
+select is((select (r->>'sessionConflict')||'|'||(r->>'state') from (select public.inventory_costing_status_v1('55510000-0000-4000-8000-000000000002') r) x),
+  'true|BLOCKED','B: status reports the closing session as a conflict, never as current');
 reset role;
 select is((select count(*)::integer from private.inventory_costing_activations where shop_id='55510000-0000-4000-8000-000000000002'),0,'B: nothing was activated');
 

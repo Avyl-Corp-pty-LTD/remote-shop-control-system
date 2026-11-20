@@ -84,9 +84,9 @@ select ok((select pg_get_functiondef('public.inventory_costing_activate(jsonb)':
   'activation refusals use the operation kernel result-code contract');
 select ok((select pg_get_functiondef('public.inventory_costing_status_v1(uuid)'::regprocedure) ilike '%select o.result_code into last_refusal%'),
   'Owner status reads the bounded refusal reason from the immutable operation result');
-select ok(position('stock_counts c join public.stock_count_lines' in pg_get_functiondef('private.cost_activate_shop(uuid,uuid,text,jsonb)'::regprocedure))
-    < position('inventory_costing_checkpoint_attestations a' in pg_get_functiondef('private.cost_activate_shop(uuid,uuid,text,jsonb)'::regprocedure)),
-  'pending reconciliation is reported before checkpoint freshness when both block activation');
+select ok(position('stock_counts c join public.stock_count_lines' in pg_get_functiondef('private.cost_activate_shop(uuid,uuid,text,jsonb)'::regprocedure))>0
+    and position('inventory_costing_checkpoint_attestations' in pg_get_functiondef('private.cost_activate_shop(uuid,uuid,text,jsonb)'::regprocedure))=0,
+  'activation checks pending reconciliation and no longer consults the device attestation (CEO decision 2026-11-20)');
 
 -- Authenticated behavioral contract coverage. Setup rows are disposable test identities; all costing
 -- operations below use the public RPCs under the authenticated database role.
@@ -350,6 +350,9 @@ select is(public.inventory_costing_checkpoint_attest(pg_temp.s1c_env(20,'4741000
   jsonb_build_object('knownDeviceCount',0,'evidence','deliberately invalid test fixture'),1,
   '47400000-0000-4000-8000-000000000002'))->>'code','invalid_payload',
   'test fixture operation exists without a valid checkpoint attestation');
+-- The attestation is no longer required, so an expired one must not matter. This activation is undone
+-- (savepoint) so the shop can still exercise the reconciliation refusal below.
+savepoint attestation_not_required;
 reset role;
 insert into private.inventory_costing_checkpoint_attestations
   (shop_id,operation_id,shop_session_id,actor_user_id,known_device_count,evidence,attested_at)
@@ -361,8 +364,9 @@ select pg_temp.s1c_act('47410000-0000-4000-8000-000000000003');
 select is(public.inventory_costing_activate(pg_temp.s1c_env(21,'47410000-0000-4000-8000-000000000003',
   '47430000-0000-4000-8000-000000000003','47420000-0000-4000-8000-000000000012','inventory.costing.activate',
   jsonb_build_object('calculationContractVersion','luna.wac.bounded.v1','declarations','[]'::jsonb),1,
-  '47400000-0000-4000-8000-000000000002'))->>'code','offline_checkpoint_attestation_missing_or_stale',
-  'activation rejects an expired Owner checkpoint attestation');
+  '47400000-0000-4000-8000-000000000002'))->>'code','costing_activated',
+  'an expired Owner checkpoint attestation no longer blocks activation');
+rollback to savepoint attestation_not_required;
 reset role;
 
 -- A valid stock count with an unresolved difference must block activation through

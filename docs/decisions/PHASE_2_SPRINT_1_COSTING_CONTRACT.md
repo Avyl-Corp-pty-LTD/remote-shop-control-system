@@ -189,3 +189,17 @@ No VAT accounting, cost UI, procurement UI, stock valuation/profit views, sale-c
 ## U. Implementation closeout and release condition
 
 Batch 1 implementation is complete as an inert development foundation. Prior recorded isolated-disposable pgTAP runs passed the costing foundation test 470 (59/59 assertions) and lock-audit test 471 (10/10 assertions); conservation test 457 also passed (16/16 assertions) on a restored disposable target. These results do not establish the clean-baseline CK19 regression gate. Tests 420, 445, and 455 remain unverified against an identity-verified clean 156-migration template followed by migration 157. Do not begin operational integration or activate costing until that clean-baseline regression gate passes and receives independent review. This closeout does not claim the full regression suite passed or authorize deployment.
+
+## V. Amendment 2026-11-20: the Owner device attestation is no longer part of activation
+
+Decision (CEO): costing activation no longer requires an Owner device attestation. This supersedes every earlier statement in this document that an activation needs a recent checkpoint (including the fresh-checkpoint window and the `OWNER_ATTESTATION_REQUIRED` completeness marker).
+
+Why: the attestation was an Owner-supplied statement. The server never compared the device count with a device registry or any local operation queue, and neither the count nor the explanation feeds any costing calculation, so it did not establish that offline work had been synchronised. The Owner's deliberate press of Activate costing is the explicit decision.
+
+What changed (migration `20261120120000_luna_costing_remove_device_attestation_requirement`): `private.cost_activate_shop` no longer reads attestations, and `inventory_costing_status_v1` no longer reports `checkpointReady` or `offlineCompleteness` or lets a missing attestation block readiness.
+
+What did not change, and remains enforced on the server: Owner-only operation, a payload bound to the claimed operation, an open or active session, no other active or closing session, no unreconciled stock count, no claimed or awaiting operation, global release, per-shop hold and single-use shop authorisation, product locks and the per-shop cost gate lock, the exact declaration-versus-ledger preflight, current-revision binding, single-use activation, and prospective-only costing. Late offline sales that reach the server after activation are costed once at the server inventory-movement boundary; a day containing both pre- and post-activation sales reports partial cost coverage.
+
+What this does not claim: a server-visible pending-operation check is not proof that every device has synchronised, and agreement between declarations and the recorded ledger is not proof of the physical shelf quantity. Work saved only on a disconnected device is invisible to the server until it syncs.
+
+Audit: activation evidence is the immutable `inventory_costing_activations` row (shop, Owner, activation time, operation, session, contract version), its `inventory_costing_activation_provenance` row, and the accepted `inventory.costing.activate` operation. Historical rows in `inventory_costing_checkpoint_attestations` are kept and remain immutable. `inventory_costing_checkpoint_attest` stays callable but is deprecated and unread; revoking its execute grant is a separate follow-up once no client calls it.

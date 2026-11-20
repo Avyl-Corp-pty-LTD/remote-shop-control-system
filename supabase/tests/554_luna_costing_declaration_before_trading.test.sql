@@ -115,12 +115,12 @@ select is(pg_temp.declare_cost('55400000-0000-4000-8000-000000000002',1,'5547000
     pg_temp.latest_revision('55450000-0000-4000-8000-000000000001'))->>'code','invalid_payload',
   'a Worker still cannot declare a cost (Owner-only)');
 
--- Saving costs never activates costing: activation still needs its own device check (20261120110000
--- lets that happen before trading; see suite 555).
+-- Saving costs never activates costing: activation is a separate Owner action with its own gates (here
+-- the fixture has no global release approval, so it is refused; see suites 555 and 556).
 select pg_temp.act('55400000-0000-4000-8000-000000000001');
 select is(public.inventory_costing_activate(pg_temp.env('55400000-0000-4000-8000-000000000001',6,'55470000-0000-4000-8000-000000000007',
   'inventory.costing.activate',jsonb_build_object('calculationContractVersion','luna.wac.bounded.v1','declarations','[]'::jsonb)))->>'code',
-  'offline_checkpoint_attestation_missing_or_stale','activation without a device check is refused; saving costs never activates costing');
+  'global_release_not_approved','saving costs never activates costing; activation keeps its own gates');
 
 -- Trading: still accepted while active.
 select lives_ok($$select public.activate_shop_session('55440000-0000-4000-8000-000000000001')$$,'Owner starts trading');
