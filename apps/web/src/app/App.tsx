@@ -279,6 +279,23 @@ function AccessMessage() {
   return <Navigate to="/sign-in" replace />;
 }
 
+/**
+ * An unknown address. A signed-in person keeps the safe, inspected sign-out they had on every neutral
+ * page; someone who is not signed in sees only the way home.
+ */
+function NotFoundRoute() {
+  const { capabilities } = useAccess();
+  return (
+    <NotFoundScreen
+      extraActions={
+        capabilities.canViewOperationalProjection ? (
+          <WorkerAccountAccess label="Sign out" />
+        ) : undefined
+      }
+    />
+  );
+}
+
 function HomeRedirect() {
   const { access, capabilities, account } = useAccess();
   if (capabilities.canAccessOwnerOnlineRoutes) {
@@ -500,7 +517,7 @@ function AppRoutes() {
             {import.meta.env.VITE_AVYL_E2E === 'true' && (
               <Route path="/e2e-crash" element={<E2eCrash />} />
             )}
-            <Route path="*" element={<NotFoundScreen />} />
+            <Route path="*" element={<NotFoundRoute />} />
           </Routes>
         </Suspense>
       </div>

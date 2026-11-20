@@ -615,6 +615,25 @@ describe('LUNA system screens across the application shell', () => {
     expect(screen.getByText('Your saved work remains on this tablet.')).toBeInTheDocument();
   });
 
+  it('a signed-in person on an unknown address can still sign out, through the inspected path', async () => {
+    mocks.access = {
+      kind: 'owner_ready',
+      membership: { id: 'm1', shopId: 's1', shopName: 'Test Shop', role: 'owner', revokedAt: null },
+    };
+    renderAt('/owner/not-a-real-page');
+    await screen.findByRole('heading', { name: 'Page not found' });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: /sign out/iu }));
+    await waitFor(() => expect(mocks.inspectSignOutWork).toHaveBeenCalled());
+  });
+
+  it('someone who is not signed in sees no sign-out on an unknown address', async () => {
+    renderAt('/not-a-real-page');
+    await screen.findByRole('heading', { name: 'Page not found' });
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
+  });
+
   it('the old white "AVYL Digital Labs" page header never appears', async () => {
     mocks.access = { kind: 'retryable_error', message: 'x' };
     renderAt('/owner');

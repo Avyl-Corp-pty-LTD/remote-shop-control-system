@@ -229,10 +229,15 @@ export function AccessDeniedScreen({
 }
 
 /** A route that does not exist. */
-export function NotFoundScreen() {
+export function NotFoundScreen({ extraActions }: { readonly extraActions?: ReactNode }) {
   return (
     <SystemScreen
-      actions={<SystemLink to="/">Go to LUNA home</SystemLink>}
+      actions={
+        <>
+          <SystemLink to="/">Go to LUNA home</SystemLink>
+          {extraActions}
+        </>
+      }
       icon={<Compass size={24} />}
       message="That page does not exist, or the link is out of date."
       title="Page not found"
