@@ -96,7 +96,10 @@ Excluded COGS is **never** shown or estimated. No extrapolation, no "estimated t
 ## 5. Reconciliation invariants (R-P8 to R-P10, in the v2 reconciliation block)
 
 - **R-P8 (partition):** `coveredRevenueCents + excludedPhysicalRevenueCents = revenue.physicalNetSalesCents`. Both sides are net of corrections and refunds, so the identity holds even when the sum is zero or negative.
-- **R-P9 (equality at full coverage):** when `cost.availability = 'AVAILABLE'`, `excludedSaleCount = 0` and the covered exact sub-minor equals `cost.exactSubminor`, so covered gross profit equals overall gross profit exactly. Conversely, when `cost.availability = 'PARTIAL_COST_COVERAGE'`, `excludedSaleCount >= 1` (a covered figure can never claim full coverage).
+- **R-P9 (one-directional agreement with the overall measure):**
+  - (a) when `cost.availability = 'AVAILABLE'` **and** `excludedSaleCount = 0`, the covered exact sub-minor equals `cost.exactSubminor` and covered gross profit equals overall gross profit exactly;
+  - (b) when `cost.availability = 'PARTIAL_COST_COVERAGE'`, `excludedSaleCount >= 1` (an uncovered in-period event always excludes its group, so a covered figure can never claim full coverage).
+  - **The converse is deliberately not asserted.** The overall measure checks only the period's own required events, while a group is covered only if its whole lifetime is. Example: a correction in this period of a sale from an earlier period, whose original sale movement is UNKNOWN. The period's own events are all known, so overall can be `AVAILABLE`, yet that group is excluded from the covered measure (`excludedSaleCount >= 1`, covered revenue below overall physical revenue). The covered measure is therefore always a subset of what the overall measure would count, never a superset, and the partition identity R-P8 still holds. Fixtures include this cross-period case.
 - **R-P10 (count partition):** `includedSaleCount + excludedSaleCount` equals the number of distinct in-period groups (§3.2), and the reason counts sum to `excludedSaleCount`.
 - Test 476's assertion that the profitability reader does not reference `cost_adjustment` stays true.
 
