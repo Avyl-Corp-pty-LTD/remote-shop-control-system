@@ -680,6 +680,15 @@
       ]
     },
     {
+      "name": "inventory_cost_resolutions",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "resolution_id"
+      ]
+    },
+    {
       "name": "inventory_movements",
       "class": "F",
       "schema": "public",

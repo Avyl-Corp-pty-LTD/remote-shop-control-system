@@ -666,7 +666,11 @@ with baseline(signature) as (values
 ]::oid[])), phase2_s4b(oid) as (select unnest(array[
  'public.owner_financial_performance_v1(uuid,date,date)'::regprocedure,
  'public.owner_financial_performance_v2(uuid,date,date)'::regprocedure,
- 'private.fp_covered_sales_v1(uuid,date,date,jsonb)'::regprocedure
+ 'private.fp_covered_sales_v1(uuid,date,date,jsonb)'::regprocedure,
+ 'public.inventory_cost_resolve(jsonb)'::regprocedure,
+ 'public.owner_unknown_cost_stock_v1(uuid)'::regprocedure,
+ 'private.assert_cost_resolution(uuid,uuid)'::regprocedure,
+ 'private.check_cost_resolution()'::regprocedure
 ]::oid[])), phase2_s4c(oid) as (select unnest(array[
  'public.owner_financial_position_v1(uuid,date)'::regprocedure
 ]::oid[])), luna_s5_analytics(oid) as (select unnest(array[

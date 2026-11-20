@@ -76,6 +76,7 @@ insert into sprint133_fixture_relations values
   ('public','expense_categories','C','["code"]'::jsonb),
   ('public','expenses','F','["shop_id","id"]'::jsonb),
   ('public','inventory_conversions','F','["shop_id","id"]'::jsonb),
+  ('public','inventory_cost_resolutions','F','["shop_id","resolution_id"]'::jsonb),
   ('public','inventory_movements','F','["id"]'::jsonb),
   ('public','inventory_opening_line_costs','F','["shop_id","opening_line_id"]'::jsonb),
   ('public','inventory_opening_lines','F','["shop_id","id"]'::jsonb),
