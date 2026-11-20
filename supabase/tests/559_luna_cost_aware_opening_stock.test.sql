@@ -292,11 +292,12 @@ select is(pg_temp.pos(2,pg_temp.u(2,4,3)),'20 known / 0 unknown / valueMinor 100
 set local role authenticated;
 select pg_temp.act(pg_temp.u(3,1,1));
 select pg_temp.prep(3,false);
-select pg_temp.newprod(3,3,'Pre-activation product');
-select is(public.inventory_opening_balance(pg_temp.op2(3,20,1,jsonb_build_array(pg_temp.line(3,20,3,'5000',pg_temp.k('1000')))))->>'code','cost_input_not_supported_before_activation','3/D1: a v2 opening is refused before activation (the declaration flow owns opening costs, so there is never a second source)');
-select is(public.inventory_opening_balance(pg_temp.op1(3,21,jsonb_build_array(pg_temp.line(3,21,3,'5000'))))->>'code','opening_recorded','3: a v1 opening before activation is unchanged');
+select pg_temp.newprod(3,3,'Pre-activation product'); select pg_temp.newprod(3,4,'Pre-activation v1 product');
+select is(public.inventory_opening_balance(pg_temp.op2(3,20,1,jsonb_build_array(pg_temp.line(3,20,3,'5000',pg_temp.k('1000')))))->>'code','opening_recorded','3/D1: a v2 opening is accepted before activation (its cost is also recorded as the revisioned declaration, see suite 561)');
+select is(public.inventory_opening_balance(pg_temp.op1(3,21,jsonb_build_array(pg_temp.line(3,21,4,'5000'))))->>'code','opening_recorded','3: a v1 opening before activation is unchanged');
 reset role;
-select is((select count(*)::integer from public.inventory_opening_line_costs where shop_id=pg_temp.u(3,0,1)),0,'3: no cost fact exists before activation');
+select is((select count(*)::integer from public.inventory_opening_line_costs where shop_id=pg_temp.u(3,0,1)),1,'3: only the v2 opening has a cost fact; the v1 opening has none');
+select is((select count(*)::integer from private.inventory_costing_declaration_revisions where shop_id=pg_temp.u(3,0,1) and product_id=pg_temp.u(3,4,4)),0,'3: the v1 opening wrote no declaration');
 
 -- ====================== shop 4: closing session ======================
 set local role authenticated;

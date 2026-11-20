@@ -326,6 +326,8 @@ export function submitOpeningStock(
       readonly unitMaxDecimals: number;
       readonly quantityText: string;
       readonly cost?: OpeningLineCost;
+      /** A stable line id, so a retry of the same draft resends the identical request. */
+      readonly lineId?: string;
     }[];
   },
 ): Promise<InventorySubmitResult> {
@@ -336,7 +338,11 @@ export function submitOpeningStock(
     const quantityThousandths = parseQuantityThousandths(line.quantityText, line.unitMaxDecimals);
     if (quantityThousandths === null)
       throw new TypeError(`Enter a valid quantity for ${line.productName ?? 'this product'}.`);
-    const base = { lineId: crypto.randomUUID(), productId: line.productId, quantityThousandths };
+    const base = {
+      lineId: line.lineId ?? crypto.randomUUID(),
+      productId: line.productId,
+      quantityThousandths,
+    };
     if (!input.costAware) {
       if (line.cost !== undefined)
         throw new TypeError('A cost can only be recorded once costing is active.');

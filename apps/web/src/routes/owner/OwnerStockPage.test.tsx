@@ -186,6 +186,16 @@ function renderPage(
   return { ...view, queryClient };
 }
 
+/** Every stocked product states its cost; these older tests are not about cost, so they answer "Cost unknown". */
+function pickUnknownCosts() {
+  for (const select of screen.queryAllByLabelText('Cost of these units') as HTMLSelectElement[])
+    if (select.value === '') fireEvent.change(select, { target: { value: 'unknown' } });
+}
+function recordOpening() {
+  pickUnknownCosts();
+  fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
+}
+
 describe('Owner stock page', () => {
   beforeEach(() => {
     sessionState.value = 'active';
@@ -274,7 +284,7 @@ describe('Owner stock page', () => {
     fireEvent.change(await screen.findByLabelText(/Opening quantity for/), {
       target: { value: '8' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
+    recordOpening();
   }
 
   it('sets opening stock with no session by opening a not-yet-trading one, never starting trading', async () => {
@@ -337,7 +347,7 @@ describe('Owner stock page', () => {
     fireEvent.change(await screen.findByLabelText(/Opening quantity for/), {
       target: { value: '8' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
+    recordOpening();
 
     await waitFor(() => expect(mocks.submitOpening).toHaveBeenCalledOnce());
     expect(mocks.submitOpening.mock.calls[0]![1].lines).toEqual([
@@ -418,7 +428,7 @@ describe('Owner stock page', () => {
     fireEvent.change(await screen.findByLabelText(/Opening quantity for/), {
       target: { value: '8' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
+    recordOpening();
 
     await waitFor(() => expect(mocks.submitOpening).toHaveBeenCalledOnce());
     expect(screen.queryByText(/Delivery reports could not be loaded/)).not.toBeInTheDocument();
@@ -442,7 +452,7 @@ describe('Owner stock page', () => {
     fireEvent.change(await screen.findByLabelText(/Opening quantity for/), {
       target: { value: '3' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
+    recordOpening();
     await waitFor(() => {
       expect(view.queryClient.getQueryState(stockKey)?.isInvalidated).toBe(true);
       expect(view.queryClient.getQueryState(valuationKey)?.isInvalidated).toBe(true);
@@ -464,7 +474,7 @@ describe('Owner stock page', () => {
     fireEvent.change(await screen.findByLabelText(/Opening quantity for/), {
       target: { value: '0' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
+    recordOpening();
     await waitFor(() => expect(mocks.submitOpening).toHaveBeenCalledTimes(1));
     expect(mocks.submitOpening.mock.calls[0]![0]).toMatchObject({
       shopId: account.shopId,
@@ -527,7 +537,7 @@ describe('Owner stock page', () => {
       fireEvent.change(await qty('Soap'), { target: { value: '0' } });
       fireEvent.change(await qty('Rice'), { target: { value: '2.5' } });
       expect(screen.getByText('2 of 3 entered')).toBeVisible();
-      fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
+      recordOpening();
       await waitFor(() => expect(mocks.submitOpening).toHaveBeenCalledOnce());
       const lines = mocks.submitOpening.mock.calls[0]![1].lines;
       expect(lines).toEqual([
@@ -544,7 +554,7 @@ describe('Owner stock page', () => {
       renderPage();
       fireEvent.change(await qty('Soap'), { target: { value: '   ' } });
       fireEvent.change(await qty('Tea'), { target: { value: '5' } });
-      fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
+      recordOpening();
       await waitFor(() => expect(mocks.submitOpening).toHaveBeenCalledOnce());
       expect(
         mocks.submitOpening.mock.calls[0]![1].lines.map(
@@ -570,7 +580,7 @@ describe('Owner stock page', () => {
       fireEvent.change(await qty('Soap'), { target: { value: '1.5' } });
       fireEvent.change(await qty('Rice'), { target: { value: '1.2345' } });
       fireEvent.change(await qty('Tea'), { target: { value: '-2' } });
-      fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
+      recordOpening();
       expect(
         await screen.findByText('Check the highlighted quantities. Nothing was recorded.'),
       ).toBeVisible();
@@ -599,7 +609,7 @@ describe('Owner stock page', () => {
       mocks.loadStock.mockResolvedValue(items);
       renderPage();
       fireEvent.change(await qty('Rice'), { target: { value: text } });
-      fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
+      recordOpening();
       expect(await qty('Rice')).toHaveAccessibleDescription(message);
       expect(mocks.submitOpening).not.toHaveBeenCalled();
     });
@@ -608,7 +618,7 @@ describe('Owner stock page', () => {
       mocks.loadStock.mockResolvedValue(items);
       renderPage();
       fireEvent.change(await qty('Rice'), { target: { value: '9999999999.999' } });
-      fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
+      recordOpening();
       await waitFor(() => expect(mocks.submitOpening).toHaveBeenCalledOnce());
     });
 
@@ -638,7 +648,7 @@ describe('Owner stock page', () => {
       renderPage();
       fireEvent.change(await qty('Soap'), { target: { value: '3' } });
       fireEvent.change(await qty('Rice'), { target: { value: '1' } });
-      fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
+      recordOpening();
       expect(
         await screen.findByText(/Soap already has opening stock or is no longer active/u),
       ).toBeVisible();
@@ -648,7 +658,7 @@ describe('Owner stock page', () => {
       expect(screen.queryByLabelText('Opening quantity for Soap')).toBeNull();
       expect(await qty('Rice')).toHaveValue('1');
       mocks.loadStock.mockResolvedValue([{ ...items[0]!, isInitialized: true }, ...items.slice(1)]);
-      fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
+      recordOpening();
       await waitFor(() => expect(mocks.submitOpening).toHaveBeenCalledOnce());
       expect(
         mocks.submitOpening.mock.calls[0]![1].lines.map(
@@ -664,7 +674,7 @@ describe('Owner stock page', () => {
         .mockReturnValueOnce(new Promise((resolve) => (resolveCheck = resolve)));
       const view = renderPage();
       fireEvent.change(await qty('Soap'), { target: { value: '3' } });
-      fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
+      recordOpening();
       await waitFor(() => expect(mocks.loadStock).toHaveBeenCalledTimes(2));
       view.unmount();
       resolveCheck(items);
@@ -681,7 +691,7 @@ describe('Owner stock page', () => {
       const view = { unmount: cleanup };
       fireEvent.change(await qty('Soap'), { target: { value: '3' } });
       mocks.listRecovery.mockReturnValueOnce(new Promise((resolve) => (resolveRecovery = resolve)));
-      fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
+      recordOpening();
       await waitFor(() => expect(mocks.listRecovery).toHaveBeenCalled());
       await new Promise((resolve) => setTimeout(resolve, 20));
       view.unmount();
@@ -694,7 +704,7 @@ describe('Owner stock page', () => {
       mocks.loadStock.mockResolvedValueOnce(items).mockRejectedValueOnce(new Error('offline'));
       renderPage();
       fireEvent.change(await qty('Soap'), { target: { value: '3' } });
-      fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
+      recordOpening();
       expect(await screen.findByText(/Stock could not be checked just now/u)).toBeVisible();
       expect(mocks.submitOpening).not.toHaveBeenCalled();
       expect(await qty('Soap')).toHaveValue('3');
@@ -704,7 +714,7 @@ describe('Owner stock page', () => {
       mocks.loadStock.mockResolvedValue(items);
       renderPage();
       fireEvent.change(await qty('Soap'), { target: { value: '3' } });
-      fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
+      recordOpening();
       expect(await screen.findByText(/Opening stock recorded/)).toBeInTheDocument();
       await waitFor(async () => expect(await qty('Soap')).toHaveValue(''));
     });
@@ -721,7 +731,7 @@ describe('Owner stock page', () => {
       renderPage();
       fireEvent.change(await qty('Soap'), { target: { value: '3' } });
       fireEvent.change(await qty('Tea'), { target: { value: '2' } });
-      fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
+      recordOpening();
       expect(await screen.findByText(/product_already_initialized/u)).toBeInTheDocument();
       await waitFor(() => expect(screen.queryByLabelText('Opening quantity for Soap')).toBeNull());
       expect(await qty('Tea')).toHaveValue('2');
@@ -735,7 +745,7 @@ describe('Owner stock page', () => {
       mocks.loadStock.mockResolvedValue(items);
       renderPage();
       fireEvent.change(await qty('Soap'), { target: { value: '3' } });
-      fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
+      recordOpening();
       expect(
         await screen.findByText(/Opening stock was not recorded \(product_already_initialized\)/),
       ).toBeInTheDocument();
@@ -748,7 +758,7 @@ describe('Owner stock page', () => {
       mocks.loadStock.mockResolvedValue(items);
       renderPage();
       fireEvent.change(await qty('Soap'), { target: { value: '3' } });
-      fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
+      recordOpening();
       await waitFor(() =>
         expect(screen.getByRole('button', { name: 'Recording opening stock…' })).toBeDisabled(),
       );
@@ -779,7 +789,7 @@ describe('Owner stock page', () => {
     fireEvent.change(await screen.findByLabelText(/Opening quantity for/), {
       target: { value: '1' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
+    recordOpening();
     await waitFor(() => expect(mocks.submitOpening).toHaveBeenCalledOnce());
   });
 
@@ -1133,25 +1143,19 @@ describe('Owner stock page', () => {
       expect(lines.find((l: { productId: string }) => l.productId === 'g3').cost).toBeUndefined();
     });
 
-    it('stays version 1 with no cost field while costing is not active', async () => {
-      mocks.loadStock.mockResolvedValue([soap]);
-      renderPage();
-      fireEvent.change(await qty('Soap'), { target: { value: '5' } });
-      expect(screen.queryByLabelText('Cost of these units')).not.toBeInTheDocument();
-      record();
-      await waitFor(() => expect(mocks.submitOpening).toHaveBeenCalledOnce());
-      expect(mocks.submitOpening.mock.calls[0]![1].costAware).toBe(false);
-      expect(mocks.submitOpening.mock.calls[0]![1].lines[0].cost).toBeUndefined();
-    });
-
-    it('records nothing when costing status cannot be read', async () => {
-      costing.state = 'FAIL';
-      mocks.loadStock.mockResolvedValue([soap]);
-      renderPage();
-      fireEvent.change(await qty('Soap'), { target: { value: '5' } });
-      expect(await screen.findByText(/could not check whether costing is on/)).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Record opening stock' })).toBeDisabled();
-      expect(mocks.submitOpening).not.toHaveBeenCalled();
+    it('asks the same cost question whether or not costing has been activated', async () => {
+      for (const state of ['NOT_RELEASED', 'ACTIVE']) {
+        cleanup();
+        costing.state = state;
+        mocks.loadStock.mockResolvedValue([soap]);
+        mocks.submitOpening.mockClear();
+        renderPage();
+        fireEvent.change(await qty('Soap'), { target: { value: '5' } });
+        expect(await screen.findByLabelText('Cost of these units')).toBeTruthy();
+        record();
+        expect(await screen.findByText(/Say what Soap cost/)).toBeInTheDocument();
+        expect(mocks.submitOpening).not.toHaveBeenCalled();
+      }
     });
   });
 });

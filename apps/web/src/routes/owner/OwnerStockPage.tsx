@@ -6,7 +6,6 @@ import { OwnerStockReconciliation } from './OwnerStockReconciliation';
 import { ActivateCostingCard } from './ActivateCostingCard';
 import { OwnerCostingWorkspace, type CostingValuationRead } from './OwnerCostingWorkspace';
 import { useCostingSetupState } from './ownerCostingSetupState';
-import { useCostingActive } from './useCostingActive';
 import {
   EMPTY_OPENING_COST_DRAFT,
   OPENING_EVIDENCE_MAX_LENGTH,
@@ -16,6 +15,11 @@ import {
 } from './opening-stock-cost';
 import { logReaderFailure, readerDiagnostic } from './ownerCostingCopy';
 import { OwnerProcurementPanel } from './OwnerProcurementPanel';
+import {
+  AddProductPanel,
+  type StartingStockInput,
+  type StartingStockOutcome,
+} from './AddProductPanel';
 import { useAccess } from '../../auth/useAccess';
 import { localDatabase } from '../../data/local/database';
 import { getSupabaseClient } from '../../data/remote/client';
@@ -45,6 +49,7 @@ import {
 import '../../styles/luna-financial-performance.css';
 import '../../styles/luna-owner-workspaces.css';
 import '../../styles/luna-owner-stock.css';
+import '../../styles/luna-owner-stock-flows.css';
 
 type CostAttention = Awaited<ReturnType<typeof loadEmergencyCostAttention>>;
 type ReaderLoadState = 'loading' | 'loaded' | 'failed';
@@ -115,14 +120,9 @@ export default function OwnerStockPage({
   const [openingErrors, setOpeningErrors] = useState<Record<string, string>>({});
   const [openingFormMessage, setOpeningFormMessage] = useState<string | null>(null);
   const [openingBusy, setOpeningBusy] = useState(false);
-  // Cost answers for new products, used only once costing is active (see useCostingActive).
+  // Cost answers for products opened with stock. The same question is asked before and after costing activation.
   const [openingCosts, setOpeningCosts] = useState<Record<string, OpeningCostDraft>>({});
   const [openingCostErrors, setOpeningCostErrors] = useState<Record<string, string>>({});
-  const activeCostClient = getSupabaseClient();
-  const costingActive = useCostingActive(
-    account?.role === 'owner' && activeCostClient.kind === 'ready' ? activeCostClient.client : null,
-    account?.shopId ?? null,
-  );
   const [costUnresolved, setCostUnresolved] = useState(false);
   const [openingOutcomeUnknown, setOpeningOutcomeUnknown] = useState(false);
   const [productSearch, setProductSearch] = useState('');
@@ -375,14 +375,9 @@ export default function OwnerStockPage({
       setNotice('Connect to set opening stock. Nothing was recorded.');
       return;
     }
-    if (costingActive.state === 'checking' || costingActive.state === 'unavailable') {
-      setOpeningFormMessage(
-        'LUNA could not confirm whether costing is active, so nothing was recorded. Check your connection and try again.',
-      );
-      if (costingActive.state === 'unavailable') costingActive.retry();
-      return;
-    }
-    const costAware = costingActive.state === 'active';
+    // Every stocked product states its cost, in both costing regimes: the server records it as the
+    // revisioned declaration before activation and as the cost fact after it.
+    const costAware = true;
     const lineCosts = new Map<string, ReturnType<typeof resolveOpeningCost>>();
     if (costAware) {
       const costProblems: Record<string, string> = {};
@@ -551,6 +546,106 @@ export default function OwnerStockPage({
   }
 
   const ownerCostClient = getSupabaseClient();
+  /** Creates a physical, fixed-price product through the catalogue RPC. A repeat of the same id is not an error. */
+  async function createProductForAdd(input: {
+    readonly productId: string;
+    readonly priceId: string;
+    readonly name: string;
+    readonly unitCode: string;
+    readonly priceCents: string;
+  }): Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }> {
+    const state = getSupabaseClient();
+    if (!account || account.role !== 'owner')
+      return { ok: false, message: 'Products are added from the Owner account.' };
+    if (state.kind !== 'ready' || !capabilities.canSync)
+      return { ok: false, message: 'LUNA could not reach the server.' };
+    try {
+      const { error } = await state.client.rpc('create_product', {
+        p_product_id: input.productId,
+        p_shop_id: account.shopId,
+        p_name: input.name,
+        p_kind: 'physical',
+        p_unit_code: input.unitCode,
+        p_pricing_mode: 'fixed',
+        p_price_id: input.priceId,
+        p_price_cents: input.priceCents,
+      } as never);
+      // A unique violation on our own fresh id means this exact request already succeeded.
+      if (error && error.code !== '23505') {
+        return {
+          ok: false,
+          message: /already exists|duplicate/iu.test(error.message ?? '')
+            ? 'A product with that name already exists.'
+            : 'LUNA could not add the product.',
+        };
+      }
+      return { ok: true };
+    } catch {
+      return { ok: false, message: 'LUNA could not reach the server.' };
+    }
+  }
+
+  /** Records a new product's starting stock and cost as one operation, in whichever costing regime applies. */
+  async function recordStartingStockForAdd(
+    input: StartingStockInput,
+  ): Promise<StartingStockOutcome> {
+    const state = getSupabaseClient();
+    if (!account || account.role !== 'owner')
+      return { kind: 'refused', message: 'Starting stock is set from the Owner account.' };
+    if (state.kind !== 'ready' || !capabilities.canSync)
+      return { kind: 'not_sent', message: 'Connect to the internet, then try again.' };
+    const setupSession = await ensureSetupSession(shopSession);
+    if (!setupSession.ok) return { kind: 'not_sent', message: setupSession.message };
+    const unresolved = (await listOpenInventoryAttemptRecovery(localDatabase, account.shopId)).some(
+      (entry) => entry.operationType === 'inventory.opening_balance',
+    );
+    if (unresolved) return { kind: 'unresolved' };
+    assertOnline();
+    const outcome = await submitOpeningStock(
+      {
+        ...createRecordContext({
+          db: localDatabase,
+          client: state.client,
+          shopId: account.shopId,
+          actorId: account.userId,
+          deviceId: account.deviceId,
+          membershipId: account.membershipId,
+          shopSessionId: setupSession.sessionId,
+        }),
+        sessionAvailable: async () => {
+          const { data } = await state.client.auth.getSession();
+          return data.session !== null;
+        },
+      },
+      {
+        attemptId: input.attemptId,
+        openingId: input.openingId,
+        costAware: true,
+        lines: [
+          {
+            productId: input.productId,
+            productName: input.productName,
+            unitCode: input.unitCode,
+            unitMaxDecimals: input.unitMaxDecimals,
+            quantityText: input.quantityText,
+            lineId: input.lineId,
+            ...(input.cost ? { cost: input.cost } : {}),
+          },
+        ],
+      },
+    );
+    if (outcome.kind === 'recorded') {
+      void invalidateStockReads().catch(() => undefined);
+      return { kind: 'recorded' };
+    }
+    if (outcome.kind === 'unresolved') return { kind: 'unresolved' };
+    if (outcome.kind === 'not_sent') return { kind: 'not_sent', message: outcome.message };
+    return {
+      kind: 'refused',
+      message: `LUNA did not accept it (${outcome.code}). Check the Stock list, then try again.`,
+    };
+  }
+
   const costingSetup = useCostingSetupState(
     section === 'costing' && account?.role === 'owner' && ownerCostClient.kind === 'ready'
       ? ownerCostClient.client
@@ -730,6 +825,19 @@ export default function OwnerStockPage({
             </p>
           </div>
 
+          {account?.role === 'owner' ? (
+            <AddProductPanel
+              createProduct={createProductForAdd}
+              onChanged={async () => {
+                const state = getSupabaseClient();
+                if (state.kind !== 'ready' || !account) return;
+                setStockRows(await loadStockProducts(state.client, account.shopId));
+              }}
+              online={capabilities.canSync}
+              recordStock={recordStartingStockForAdd}
+            />
+          ) : null}
+
           <section aria-labelledby="owner-opening-stock" className="inventory-opening-panel">
             {rows.length === 0 ? (
               <>
@@ -778,24 +886,9 @@ export default function OwnerStockPage({
                 >
                   <p className="luna-opening-help" id="opening-stock-help">
                     Type what you have on hand now. Enter 0 if you have none. Products left blank
-                    are not recorded and stay here for later.
-                    {costingActive.state === 'active'
-                      ? ' Costing is on, so for each product you stock, say what it cost: this is how LUNA works out your profit.'
-                      : ''}
+                    are not recorded and stay here for later. For each product you stock, say what
+                    it cost: this is how LUNA works out your profit.
                   </p>
-                  {costingActive.state === 'unavailable' ? (
-                    <p className="luna-opening-message" role="alert">
-                      LUNA could not check whether costing is on, so it is not offering to record
-                      opening stock yet.{' '}
-                      <button
-                        className="inventory-touch"
-                        onClick={costingActive.retry}
-                        type="button"
-                      >
-                        Try again
-                      </button>
-                    </p>
-                  ) : null}
                   <table className="luna-opening-table">
                     <caption className="sr-only">Opening quantities</caption>
                     <thead>
@@ -812,7 +905,6 @@ export default function OwnerStockPage({
                           const error = openingErrors[row.productId];
                           const inputId = `opening-qty-${row.productId}`;
                           const needsCost =
-                            costingActive.state === 'active' &&
                             (openingQuantities[row.productId] ?? '').trim() !== '' &&
                             parseQuantityThousandths(
                               openingQuantities[row.productId] ?? '',
@@ -1001,8 +1093,6 @@ export default function OwnerStockPage({
                       disabled={
                         openingBusy ||
                         openingOutcomeUnknown ||
-                        costingActive.state === 'checking' ||
-                        costingActive.state === 'unavailable' ||
                         !capabilities.canSync ||
                         account?.role !== 'owner'
                       }

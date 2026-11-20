@@ -1,0 +1,117 @@
+/* Add product, Receive stock and Resolve unknown stock cost: one family of compact transactional forms.
+   Scoped like luna-owner-stock.css so nothing leaks, and kept in its own file. */
+.owner-shell .luna-stock .luna-addproduct,
+.owner-shell .luna-stock .luna-receive,
+.owner-shell .luna-stock .luna-resolve {
+  display: grid;
+  gap: 0.85rem;
+  padding: 1.1rem 1.25rem;
+  border-radius: 1.25rem;
+  background: rgb(255 255 255 / 72%);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+  backdrop-filter: blur(6px);
+}
+.owner-shell .luna-stock .luna-addproduct h2,
+.owner-shell .luna-stock .luna-receive h2,
+.owner-shell .luna-stock .luna-resolve h2 {
+  margin: 0;
+}
+.owner-shell .luna-stock .luna-addproduct-form,
+.owner-shell .luna-stock .luna-receive-form {
+  display: grid;
+  gap: 0.85rem;
+}
+.owner-shell .luna-stock .luna-addproduct-grid {
+  display: grid;
+  grid-template-columns: minmax(9rem, 12rem) minmax(0, 1fr);
+  gap: 0.6rem 1rem;
+  align-items: center;
+}
+.owner-shell .luna-stock .luna-addproduct-grid .luna-opening-error {
+  grid-column: 2;
+}
+.owner-shell .luna-stock :is(.luna-addproduct, .luna-receive, .luna-resolve) :is(input, select) {
+  min-height: 2.75rem;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid #c9c9d1;
+  border-radius: 0.75rem;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+.owner-shell
+  .luna-stock
+  :is(.luna-addproduct, .luna-receive, .luna-resolve)
+  :is(input, select)[aria-invalid='true'] {
+  border-color: #a12b2b;
+}
+.owner-shell .luna-stock .luna-stock-cost {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.85rem 1rem;
+  border: 1px solid #e0e0e4;
+  border-radius: 1rem;
+  background: rgb(255 255 255 / 85%);
+}
+.owner-shell .luna-stock .luna-stock-cost legend {
+  padding: 0 0.35rem;
+  font-weight: 700;
+}
+.owner-shell .luna-stock .luna-stock-cost small {
+  color: var(--luna-muted);
+  line-height: 1.4;
+}
+.owner-shell .luna-stock .luna-addproduct-partial,
+.owner-shell .luna-stock .luna-addproduct-result {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.85rem 1rem;
+  border-radius: 1rem;
+  background: #fff7e0;
+}
+.owner-shell .luna-stock .luna-addproduct-result {
+  background: #e9f7ee;
+}
+.owner-shell .luna-stock .luna-addproduct-partial p,
+.owner-shell .luna-stock .luna-addproduct-result p {
+  margin: 0;
+  font-weight: 600;
+}
+.owner-shell .luna-stock .luna-receive-lines {
+  display: grid;
+  gap: 0.75rem;
+}
+.owner-shell .luna-stock .luna-receive-line {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid #e0e0e4;
+  border-radius: 1rem;
+  background: #fff;
+}
+.owner-shell .luna-stock .luna-receive-line-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(7rem, 1fr);
+  gap: 0.6rem 1rem;
+  align-items: end;
+}
+.owner-shell .luna-stock .luna-receive-line-row label {
+  display: grid;
+  gap: 0.3rem;
+}
+@media (max-width: 640px) {
+  .owner-shell .luna-stock .luna-addproduct-grid,
+  .owner-shell .luna-stock .luna-receive-line-row {
+    grid-template-columns: 1fr;
+  }
+  .owner-shell .luna-stock .luna-addproduct-grid .luna-opening-error {
+    grid-column: 1;
+  }
+  .owner-shell
+    .luna-stock
+    :is(.luna-addproduct, .luna-receive, .luna-resolve)
+    .luna-opening-submit {
+    width: 100%;
+  }
+}
