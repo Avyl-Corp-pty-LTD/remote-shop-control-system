@@ -1247,3 +1247,301 @@
     width: 100%;
   }
 }
+
+/* ── Costing → Product valuation: compact rows that open one at a time ──────────── */
+.owner-shell .luna-stock .luna-cv-intro,
+.owner-shell .luna-stock .luna-cv-unsaved-note {
+  margin: 0.35rem 0 0.75rem;
+}
+.owner-shell .luna-stock .luna-cv-unsaved-note {
+  padding: 0.55rem 0.85rem;
+  border-radius: 0.8rem;
+  background: #fbf2e0;
+  color: #6b4409;
+  font-weight: 600;
+}
+.owner-shell .luna-stock .luna-cv-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.owner-shell .luna-stock .luna-cv-product {
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: 1rem;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+}
+.owner-shell .luna-stock .luna-cv-product[data-open='true'] {
+  border-color: #cdb2db;
+  box-shadow: 0 10px 26px -18px rgb(77 33 99 / 55%);
+}
+.owner-shell .luna-stock .luna-cv-product[data-unsaved='true']:not([data-open='true']) {
+  border-color: #e9cf9c;
+}
+.owner-shell .luna-stock .luna-cv-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(6rem, 1fr) minmax(0, 2fr) auto;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  min-height: 3.75rem;
+  padding: 0.6rem 0.75rem 0.6rem 1rem;
+}
+.owner-shell .luna-stock .luna-cv-name {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+.owner-shell .luna-stock .luna-cv-name h3 {
+  margin: 0;
+  color: var(--luna-ink);
+  font-size: 1rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.owner-shell .luna-stock .luna-cv-fact {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.owner-shell .luna-stock .luna-cv-label {
+  color: var(--luna-muted);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.owner-shell .luna-stock .luna-cv-fact strong {
+  font-variant-numeric: tabular-nums;
+}
+.owner-shell .luna-stock .luna-cv-status-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.5rem;
+}
+.owner-shell .luna-stock .luna-cv-cost {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+.owner-shell .luna-stock .luna-cv-declaration {
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+.owner-shell .luna-stock .luna-cv-declaration-missing,
+.owner-shell .luna-stock .luna-cv-declaration-stale {
+  color: #85540e;
+}
+.owner-shell .luna-stock .luna-cv-declaration-current {
+  color: #2c6a48;
+}
+.owner-shell .luna-stock .luna-cv-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.4rem 0.6rem;
+}
+.owner-shell .luna-stock .luna-cv-unsaved {
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: #fbf2e0;
+  color: #6b4409;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.owner-shell .luna-stock .luna-cv-product[data-open='true'] .costing-expander {
+  border-color: var(--luna-purple);
+  color: var(--luna-purple);
+}
+.owner-shell .luna-stock .luna-cv-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: 1rem 1.5rem;
+  padding: 1rem;
+  border-top: 1px solid #ece4f1;
+  background: #faf7fc;
+}
+.owner-shell .luna-stock .luna-cv-figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 0.6rem 1rem;
+  margin: 0;
+}
+.owner-shell .luna-stock .luna-cv-figures > div {
+  padding: 0.55rem 0.7rem;
+  border-radius: 0.75rem;
+  background: #fff;
+}
+.owner-shell .luna-stock .luna-cv-figures dt {
+  color: var(--luna-muted);
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+.owner-shell .luna-stock .luna-cv-figures dd {
+  margin: 0.15rem 0 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+.owner-shell .luna-stock .luna-cv-panel .costing-cost-entry {
+  display: grid;
+  gap: 0.7rem;
+  margin: 0;
+  padding: 1rem;
+  border-radius: 1rem;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+}
+.owner-shell .luna-stock .luna-cv-panel .costing-cost-entry h4 {
+  margin: 0;
+  font-family: var(--luna-display);
+  font-size: 1.05rem;
+}
+.owner-shell .luna-stock .luna-cv-panel .costing-cost-entry p {
+  margin: 0;
+}
+.owner-shell .luna-stock .costing-cost-explain {
+  color: var(--luna-muted);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+.owner-shell .luna-stock .costing-cost-choice {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.owner-shell .luna-stock .costing-cost-choice legend {
+  margin-bottom: 0.35rem;
+  padding: 0;
+  font-weight: 650;
+}
+.owner-shell .luna-stock .costing-cost-choice label {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid #b9b9c2;
+  border-radius: 0.8rem;
+  cursor: pointer;
+}
+.owner-shell .luna-stock .costing-cost-choice label:has(input:checked) {
+  border-color: var(--luna-purple);
+  background: #f3ebf7;
+  font-weight: 650;
+}
+.owner-shell .luna-stock .costing-cost-choice input {
+  width: 1.15rem;
+  height: 1.15rem;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--luna-purple);
+}
+.owner-shell .luna-stock .costing-cost-amount-input {
+  display: flex;
+  align-items: center;
+  margin-top: 0.3rem;
+  border: 1px solid #8a8a90;
+  border-radius: 0.7rem;
+  background: #fff;
+}
+.owner-shell .luna-stock .costing-cost-amount-input:focus-within {
+  outline: 3px solid var(--luna-focus);
+  outline-offset: 2px;
+}
+.owner-shell .luna-stock .costing-cost-amount-input > span {
+  padding: 0 0.2rem 0 0.75rem;
+  color: var(--luna-muted);
+  font-weight: 700;
+}
+.owner-shell
+  .luna-stock
+  .costing-cost-entry
+  .costing-cost-amount-input
+  input:not([type='checkbox']):not([type='radio']) {
+  min-height: 2.75rem;
+  padding: 0.45rem 0.75rem 0.45rem 0.2rem;
+  border-radius: 0.7rem;
+  box-shadow: none;
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+}
+.owner-shell .luna-stock .costing-cost-entry textarea {
+  min-height: 3.5rem;
+  border: 1px solid #8a8a90;
+  border-radius: 0.7rem;
+  background: #fff;
+}
+.owner-shell .luna-stock .costing-cost-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+.owner-shell .luna-stock .costing-cost-actions .inventory-touch {
+  min-width: 10rem;
+}
+
+/* Products needing attention: one line per product with a way to open it. */
+.owner-shell .luna-stock .luna-cv-attention-list {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.5rem 0;
+  padding: 0;
+  list-style: none;
+}
+.owner-shell .luna-stock .luna-cv-attention-list > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.55rem 0.6rem 0.55rem 0.9rem;
+  border-radius: 0.85rem;
+  background: #fff;
+}
+.owner-shell .luna-stock .luna-cv-attention-text {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+.owner-shell .luna-stock .luna-cv-attention-text > span {
+  color: var(--luna-muted);
+  font-size: 0.9rem;
+}
+
+@media (max-width: 760px) {
+  .owner-shell .luna-stock .luna-cv-summary {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .owner-shell .luna-stock .luna-cv-name {
+    grid-column: 1 / -1;
+  }
+  .owner-shell .luna-stock .luna-cv-status {
+    grid-column: 1 / -1;
+  }
+  .owner-shell .luna-stock .luna-cv-toggle {
+    grid-row: 2;
+    grid-column: 2;
+  }
+  .owner-shell .luna-stock .luna-cv-panel {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0.75rem;
+  }
+  .owner-shell .luna-stock .costing-cost-actions .inventory-touch {
+    width: 100%;
+  }
+  .owner-shell .luna-stock .luna-cv-attention-list > li {
+    flex-wrap: wrap;
+  }
+}

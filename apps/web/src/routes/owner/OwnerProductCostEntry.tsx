@@ -12,6 +12,7 @@ import { formatThousandths } from '../../features/inventory/inventory-domain';
 import { declarationCondition, type CostingSetupState } from './ownerCostingSetupState';
 import { Money } from './OwnerMoney';
 import { randsToCents } from './product-cost-amount';
+import { EMPTY_COST_DRAFT, isCostDraftDirty, type ProductCostDraft } from './product-cost-draft';
 
 /** Everything the Owner needs to save one opening cost declaration from a product's Details. */
 export type ProductCostWriter = {
@@ -45,13 +46,30 @@ function centsToRands(cents: string): string {
 export function OwnerProductCostEntry({
   productId,
   writer,
+  draft,
+  onDraftChange,
 }: {
   readonly productId: string;
   readonly writer: ProductCostWriter | null;
+  /** When given, the unsaved entry is kept by the caller, so it survives this form closing. */
+  readonly draft?: ProductCostDraft;
+  readonly onDraftChange?: (draft: ProductCostDraft) => void;
 }) {
-  const [basis, setBasis] = useState<'known' | 'unknown' | null>(null);
-  const [rands, setRands] = useState<string | null>(null);
-  const [evidence, setEvidence] = useState<string | null>(null);
+  const [localDraft, setLocalDraft] = useState<ProductCostDraft>(EMPTY_COST_DRAFT);
+  const current = draft ?? localDraft;
+  const updateDraft = (patch: Partial<ProductCostDraft>) => {
+    const next = { ...current, ...patch };
+    if (onDraftChange) onDraftChange(next);
+    else setLocalDraft(next);
+  };
+  const { basis, rands, evidence } = current;
+  const setBasis = (value: 'known' | 'unknown') => updateDraft({ basis: value });
+  const setRands = (value: string) => updateDraft({ rands: value });
+  const setEvidence = (value: string) => updateDraft({ evidence: value });
+  const clearDraft = () => {
+    if (onDraftChange) onDraftChange(EMPTY_COST_DRAFT);
+    else setLocalDraft(EMPTY_COST_DRAFT);
+  };
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; error: boolean; code?: string } | null>(
     null,
@@ -160,9 +178,7 @@ export function OwnerProductCostEntry({
       );
       if (result.kind === 'recorded') {
         void writer.onValuationChange?.().catch(() => undefined);
-        setBasis(null);
-        setRands(null);
-        setEvidence(null);
+        clearDraft();
         setMessage({
           text:
             result.code === 'declaration_saved_stale'
@@ -204,10 +220,15 @@ export function OwnerProductCostEntry({
   }
 
   const fieldId = `product-cost-${productId}`;
+  const dirty = isCostDraftDirty(current);
   return (
-    <form className="costing-cost-entry" onSubmit={(event) => void save(event)}>
-      <h4>Cost you paid</h4>
-      <p className="costing-secondary">
+    <form
+      aria-labelledby={`${fieldId}-title`}
+      className="costing-cost-entry"
+      onSubmit={(event) => void save(event)}
+    >
+      <h4 id={`${fieldId}-title`}>Cost you paid</h4>
+      <p className="costing-secondary costing-cost-status">
         {!loaded
           ? writer.setup.declarationsState === 'failed'
             ? 'Saved costs could not be checked, so a cost cannot be saved right now.'
@@ -223,32 +244,53 @@ export function OwnerProductCostEntry({
           <Money cents={latest.valueMinor} />
         ) : null}
       </p>
+      <p className="costing-cost-explain">
+        Enter the <strong>total</strong> you paid for all {quantity} now in stock, not the price of
+        one item. If you don’t know it, choose “No”: an unknown cost stays unknown and is never
+        counted as R0.
+      </p>
       {!writer.canSync || !writer.sessionActive ? (
         <p role="status" className="costing-secondary">
           Saving a cost needs a connection and an open shop session.
         </p>
       ) : null}
-      <label className="inventory-field">
-        Do you know the cost?
-        <select
-          value={shownBasis}
-          onChange={(event) => setBasis(event.target.value as 'known' | 'unknown')}
-        >
-          <option value="known">Yes, I know what I paid</option>
-          <option value="unknown">No, the cost is unknown</option>
-        </select>
-      </label>
-      {shownBasis === 'known' ? (
-        <label className="inventory-field" htmlFor={`${fieldId}-amount`}>
-          Total paid for all {quantity}, in rand (R120 for the whole lot, not per item)
+      <fieldset className="costing-cost-choice">
+        <legend>Do you know the cost?</legend>
+        <label>
           <input
-            id={`${fieldId}-amount`}
-            inputMode="decimal"
-            placeholder="0.00"
-            value={shownRands}
-            onChange={(event) => setRands(event.target.value)}
-            aria-invalid={shownRands !== '' && cents === null}
+            checked={shownBasis === 'known'}
+            name={`${fieldId}-basis`}
+            onChange={() => setBasis('known')}
+            type="radio"
+            value="known"
           />
+          <span>Yes, I know what I paid</span>
+        </label>
+        <label>
+          <input
+            checked={shownBasis === 'unknown'}
+            name={`${fieldId}-basis`}
+            onChange={() => setBasis('unknown')}
+            type="radio"
+            value="unknown"
+          />
+          <span>No, the cost is unknown</span>
+        </label>
+      </fieldset>
+      {shownBasis === 'known' ? (
+        <label className="inventory-field costing-cost-amount" htmlFor={`${fieldId}-amount`}>
+          Total paid for all {quantity}, in rand (R120 for the whole lot, not per item)
+          <span className="costing-cost-amount-input">
+            <span aria-hidden="true">R</span>
+            <input
+              id={`${fieldId}-amount`}
+              inputMode="decimal"
+              placeholder="0.00"
+              value={shownRands}
+              onChange={(event) => setRands(event.target.value)}
+              aria-invalid={shownRands !== '' && cents === null}
+            />
+          </span>
         </label>
       ) : null}
       {shownBasis === 'known' && shownRands !== '' && cents === null ? (
@@ -264,13 +306,20 @@ export function OwnerProductCostEntry({
           onChange={(event) => setEvidence(event.target.value)}
         />
       </label>
-      <button
-        type="submit"
-        className="inventory-touch"
-        disabled={!canWrite || !amountOk || !evidenceOk}
-      >
-        {busy ? 'Saving…' : 'Save cost'}
-      </button>
+      <div className="costing-cost-actions">
+        <button
+          type="submit"
+          className="inventory-touch inventory-primary"
+          disabled={!canWrite || !amountOk || !evidenceOk}
+        >
+          {busy ? 'Saving…' : 'Save cost'}
+        </button>
+        {dirty && !busy ? (
+          <button className="costing-text-button" onClick={clearDraft} type="button">
+            Discard changes
+          </button>
+        ) : null}
+      </div>
       {message ? (
         <div role={message.error ? 'alert' : 'status'} className="costing-message">
           <p className={message.error ? 'costing-inline-error' : undefined}>{message.text}</p>

@@ -1,5 +1,6 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { OwnerProductCostEntry, type ProductCostWriter } from './OwnerProductCostEntry';
+import { EMPTY_COST_DRAFT, isCostDraftDirty, type ProductCostDraft } from './product-cost-draft';
 import { Link } from 'react-router-dom';
 import type { OwnerInventoryValuationV1 } from '@avyl/sync-contracts';
 import type {
@@ -212,131 +213,185 @@ function productCoverageTone(v: OwnerInventoryValuationV1, p: Product) {
   return p.costCoverage.toLowerCase();
 }
 
+type DeclarationState = 'missing' | 'stale' | 'current';
+
+const declarationText: Record<DeclarationState, string> = {
+  missing: 'Opening cost not entered',
+  stale: 'Stock changed: enter the cost again',
+  current: 'Opening cost saved',
+};
+
+/** Opening-cost declaration state per product, only while costing is being prepared and readable. */
+function declarationStates(
+  setup: CostingSetupState,
+  rows: readonly StockProductRow[] | null,
+): ReadonlyMap<string, DeclarationState> {
+  const state = setup.status?.state;
+  const preparing =
+    state === 'PREPARING' ||
+    state === 'BLOCKED' ||
+    state === 'AWAITING_AUTHORIZATION' ||
+    state === 'READY';
+  const result = new Map<string, DeclarationState>();
+  if (!preparing || !rows || setup.declarationsState !== 'loaded') return result;
+  const latest = latestRevisionByProduct(setup.revisions);
+  for (const row of rows) {
+    if (BigInt(row.expectedQuantityThousandths) <= 0n) continue;
+    const condition = declarationCondition(
+      row.expectedQuantityThousandths,
+      latest.get(row.productId),
+    );
+    if (condition === 'missing' || condition === 'stale' || condition === 'current')
+      result.set(row.productId, condition);
+  }
+  return result;
+}
+
 function ProductRow({
   v,
   p,
   costWriter,
+  open,
+  onToggle,
+  draft,
+  onDraftChange,
+  declaration,
 }: {
   v: OwnerInventoryValuationV1;
   p: Product;
   costWriter: ProductCostWriter | null;
+  open: boolean;
+  onToggle: () => void;
+  draft: ProductCostDraft | undefined;
+  onDraftChange: (draft: ProductCostDraft) => void;
+  declaration: DeclarationState | undefined;
 }) {
-  const [open, setOpen] = useState(false);
   const detailsId = `costing-detail-${p.productId}`;
+  const titleId = `costing-product-${p.productId}`;
   const qty = (value: string) =>
     formatOwnerInventoryQuantity(value, p.unitMaxDecimals, p.unitCode) ?? 'Unavailable';
   const costed = v.costValuationState !== 'NOT_ACTIVATED';
   const costTrusted = !untrusted(v.costValuationState);
   const retailTrusted = !untrusted(v.retailValuationState);
+  const dirty = isCostDraftDirty(draft);
   return (
-    <>
-      <tr>
-        <th scope="row" data-label="Product">
-          <span className="costing-product-name">{p.name}</span>
+    <li
+      aria-labelledby={titleId}
+      className="luna-cv-product"
+      data-open={open ? 'true' : undefined}
+      data-unsaved={dirty ? 'true' : undefined}
+    >
+      <div className="luna-cv-summary">
+        <div className="luna-cv-name">
+          <h3 id={titleId}>{p.name}</h3>
           <span className="costing-secondary">
             {hasAmount(p.sellingPriceCents)
               ? `Sells at ${formatOwnerMoney(p.sellingPriceCents)}`
               : 'No current selling price'}
           </span>
-        </th>
-        <td data-label="On hand">{qty(p.stockQuantity)}</td>
-        <td data-label="Cost coverage">
-          <span className={`costing-badge costing-badge-${productCoverageTone(v, p)}`}>
-            {productCoverageText(v, p)}
+        </div>
+        <div className="luna-cv-fact">
+          <span className="luna-cv-label">On hand</span>
+          <strong>{qty(p.stockQuantity)}</strong>
+        </div>
+        <div className="luna-cv-fact luna-cv-status">
+          <span className="luna-cv-label">Cost</span>
+          <span className="luna-cv-status-line">
+            <span className={`costing-badge costing-badge-${productCoverageTone(v, p)}`}>
+              {productCoverageText(v, p)}
+            </span>
+            <span className="luna-cv-cost">{productCostCell(v, p)}</span>
           </span>
-        </td>
-        <td data-label="Known cost">{productCostCell(v, p)}</td>
-        <td data-label="Potential sales">
-          {!retailTrusted ? (
-            'Unavailable'
-          ) : p.retailExclusionReason ? (
-            <span className="costing-secondary">Not included</span>
-          ) : hasAmount(p.retailValueCents) ? (
-            <Money cents={p.retailValueCents} />
-          ) : (
-            'Unavailable'
-          )}
-        </td>
-        <td className="costing-expander-cell">
+          {declaration ? (
+            <span className={`luna-cv-declaration luna-cv-declaration-${declaration}`}>
+              {declarationText[declaration]}
+            </span>
+          ) : null}
+        </div>
+        <div className="luna-cv-toggle">
+          {dirty ? <span className="luna-cv-unsaved">Unsaved cost</span> : null}
           <button
             type="button"
             className="costing-expander"
             aria-expanded={open}
-            aria-controls={detailsId}
-            onClick={() => setOpen(!open)}
+            aria-controls={open ? detailsId : undefined}
+            onClick={onToggle}
           >
             {open ? 'Hide details' : 'Details'}{' '}
             <span className="costing-visually-hidden">for {p.name}</span>
           </button>
-        </td>
-      </tr>
+        </div>
+      </div>
       {open ? (
-        <tr id={detailsId} className="costing-detail-row">
-          <td colSpan={6}>
-            <dl className="costing-detail-list">
-              {!costTrusted ? (
-                <div>
-                  <dt>Cost</dt>
-                  <dd>Cost information needs review, so no cost amounts are shown.</dd>
-                </div>
-              ) : costed ? (
-                <>
-                  <div>
-                    <dt>Known-cost quantity</dt>
-                    <dd>{qty(p.costedQuantity)}</dd>
-                  </div>
-                  <div>
-                    <dt>Unknown-cost quantity</dt>
-                    <dd>{qty(p.unknownQuantity)}</dd>
-                  </div>
-                  <div>
-                    <dt>Average known unit cost</dt>
-                    <dd>
-                      {hasAmount(p.averageKnownCostCents) ? (
-                        <>
-                          <Money cents={p.averageKnownCostCents} />
-                          {p.costCoverage === 'PARTIAL' ? ' (costed portion only)' : ''}
-                        </>
-                      ) : (
-                        'Not available'
-                      )}
-                    </dd>
-                  </div>
-                </>
-              ) : (
-                <div>
-                  <dt>Cost</dt>
-                  <dd>Costing is not active, so no acquisition cost is recorded.</dd>
-                </div>
-              )}
+        <div className="luna-cv-panel" id={detailsId}>
+          <dl className="luna-cv-figures" aria-label={`Valuation for ${p.name}`}>
+            {!costTrusted ? (
               <div>
-                <dt>Selling price</dt>
-                <dd>
-                  {hasAmount(p.sellingPriceCents) ? (
-                    <Money cents={p.sellingPriceCents} />
-                  ) : (
-                    'Not set'
-                  )}
-                </dd>
+                <dt>Cost</dt>
+                <dd>Cost information needs review, so no cost amounts are shown.</dd>
               </div>
+            ) : costed ? (
+              <>
+                <div>
+                  <dt>Known cost</dt>
+                  <dd>{productCostCell(v, p)}</dd>
+                </div>
+                <div>
+                  <dt>Known-cost quantity</dt>
+                  <dd>{qty(p.costedQuantity)}</dd>
+                </div>
+                <div>
+                  <dt>Unknown-cost quantity</dt>
+                  <dd>{qty(p.unknownQuantity)}</dd>
+                </div>
+                <div>
+                  <dt>Average known unit cost</dt>
+                  <dd>
+                    {hasAmount(p.averageKnownCostCents) ? (
+                      <>
+                        <Money cents={p.averageKnownCostCents} />
+                        {p.costCoverage === 'PARTIAL' ? ' (costed portion only)' : ''}
+                      </>
+                    ) : (
+                      'Not available'
+                    )}
+                  </dd>
+                </div>
+              </>
+            ) : (
               <div>
-                <dt>Potential sales value</dt>
-                <dd>
-                  {!retailTrusted
-                    ? 'Unavailable'
-                    : p.retailExclusionReason
-                      ? `Not included: ${exclusionLabel[p.retailExclusionReason]}`
-                      : hasAmount(p.retailValueCents)
-                        ? formatOwnerMoney(p.retailValueCents)
-                        : 'Unavailable'}
-                </dd>
+                <dt>Cost</dt>
+                <dd>Costing is not active, so no acquisition cost is recorded.</dd>
               </div>
-            </dl>
-            <OwnerProductCostEntry productId={p.productId} writer={costWriter} />
-          </td>
-        </tr>
+            )}
+            <div>
+              <dt>Selling price</dt>
+              <dd>
+                {hasAmount(p.sellingPriceCents) ? <Money cents={p.sellingPriceCents} /> : 'Not set'}
+              </dd>
+            </div>
+            <div>
+              <dt>Potential sales value</dt>
+              <dd>
+                {!retailTrusted
+                  ? 'Unavailable'
+                  : p.retailExclusionReason
+                    ? `Not included: ${exclusionLabel[p.retailExclusionReason]}`
+                    : hasAmount(p.retailValueCents)
+                      ? formatOwnerMoney(p.retailValueCents)
+                      : 'Unavailable'}
+              </dd>
+            </div>
+          </dl>
+          <OwnerProductCostEntry
+            productId={p.productId}
+            writer={costWriter}
+            draft={draft ?? EMPTY_COST_DRAFT}
+            onDraftChange={onDraftChange}
+          />
+        </div>
       ) : null}
-    </>
+    </li>
   );
 }
 
@@ -344,13 +399,26 @@ function ProductValuation({
   v,
   phase,
   costWriter,
+  openId,
+  setOpenId,
+  drafts,
+  setDraft,
+  declarations,
 }: {
   v: OwnerInventoryValuationV1 | undefined;
   phase: ReaderLoadState;
   costWriter: ProductCostWriter | null;
+  openId: string | null;
+  setOpenId: (id: string | null) => void;
+  drafts: Readonly<Record<string, ProductCostDraft>>;
+  setDraft: (productId: string, draft: ProductCostDraft) => void;
+  declarations: ReadonlyMap<string, DeclarationState>;
 }) {
+  const unsaved = v
+    ? v.costProducts.filter((p) => isCostDraftDirty(drafts[p.productId]) && p.productId !== openId)
+    : [];
   return (
-    <section aria-labelledby="costing-products-title" className="costing-card">
+    <section aria-labelledby="costing-products-title" className="costing-card luna-cv">
       <h2 id="costing-products-title">Product valuation</h2>
       {!v ? (
         <p className="costing-secondary" aria-busy={phase === 'loading'}>
@@ -361,30 +429,32 @@ function ProductValuation({
       ) : v.costProducts.length === 0 ? (
         <p>No stocked products. Nothing is valued.</p>
       ) : (
-        <div className="costing-table-wrap">
-          <table className="costing-table">
-            <caption className="costing-visually-hidden">
-              Stock quantities and valuation by product
-            </caption>
-            <thead>
-              <tr>
-                <th scope="col">Product</th>
-                <th scope="col">On hand</th>
-                <th scope="col">Cost coverage</th>
-                <th scope="col">Known cost</th>
-                <th scope="col">Potential sales</th>
-                <th scope="col">
-                  <span className="costing-visually-hidden">Details</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {v.costProducts.map((p) => (
-                <ProductRow key={p.productId} v={v} p={p} costWriter={costWriter} />
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <>
+          <p className="costing-secondary luna-cv-intro">
+            Open a product to see its figures and enter what you paid for the stock on hand.
+          </p>
+          {unsaved.length > 0 ? (
+            <p className="luna-cv-unsaved-note" role="status">
+              Unsaved cost entered for {unsaved.map((p) => p.name).join(', ')}. Open the product to
+              save it or discard it.
+            </p>
+          ) : null}
+          <ul className="luna-cv-list" aria-label="Products">
+            {v.costProducts.map((p) => (
+              <ProductRow
+                key={p.productId}
+                v={v}
+                p={p}
+                costWriter={costWriter}
+                open={openId === p.productId}
+                onToggle={() => setOpenId(openId === p.productId ? null : p.productId)}
+                draft={drafts[p.productId]}
+                onDraftChange={(draft) => setDraft(p.productId, draft)}
+                declaration={declarations.get(p.productId)}
+              />
+            ))}
+          </ul>
+        </>
       )}
     </section>
   );
@@ -431,11 +501,14 @@ function Attention({
   setup,
   rows,
   emergency,
+  onOpen,
 }: {
   v: OwnerInventoryValuationV1 | null;
   setup: CostingSetupState;
   rows: readonly StockProductRow[] | null;
   emergency: EmergencyCostRead;
+  /** Opens the product in Product valuation; only offered for products listed there. */
+  onOpen: (productId: string) => void;
 }) {
   const state = setup.status?.state;
   const items: { key: string; name: string; text: string }[] = [];
@@ -481,14 +554,31 @@ function Attention({
     emergency.state === 'failed' ||
     (emergency.state === 'loaded' && (emergency.items?.length ?? 0) > 0);
   if (items.length === 0 && missingPrice.length === 0 && !emergencyShown) return null;
+  const listed = new Set(v?.costProducts.map((p) => p.productId) ?? []);
+  const all = [
+    ...items,
+    ...missingPrice.map((p) => ({
+      key: p.productId,
+      name: p.name,
+      text: 'No current selling price, so it is left out of potential sales value.',
+    })),
+  ];
   return (
-    <section aria-labelledby="costing-attention-title" className="costing-card">
+    <section aria-labelledby="costing-attention-title" className="costing-card luna-cv-attention">
       <h2 id="costing-attention-title">Products needing attention</h2>
-      {items.length > 0 ? (
-        <ul className="costing-attention-list">
-          {items.map((item) => (
-            <li key={item.key}>
-              <strong>{item.name}</strong> — {item.text}
+      {all.length > 0 ? (
+        <ul className="luna-cv-attention-list">
+          {all.map((item, index) => (
+            <li key={`${item.key}-${index}`}>
+              <span className="luna-cv-attention-text">
+                <strong>{item.name}</strong>
+                <span>{item.text}</span>
+              </span>
+              {listed.has(item.key) ? (
+                <button className="costing-expander" onClick={() => onOpen(item.key)} type="button">
+                  Open product <span className="costing-visually-hidden">{item.name}</span>
+                </button>
+              ) : null}
             </li>
           ))}
         </ul>
@@ -498,18 +588,6 @@ function Attention({
           Unknown acquisition cost stays unknown until that stock is sold. Recording a cost on a
           later purchase does not correct stock that already has unknown cost.
         </p>
-      ) : null}
-      {missingPrice.length > 0 ? (
-        <>
-          <h3>Left out of potential sales value</h3>
-          <ul className="costing-attention-list">
-            {missingPrice.map((p) => (
-              <li key={p.productId}>
-                <strong>{p.name}</strong> — no current selling price.
-              </li>
-            ))}
-          </ul>
-        </>
       ) : null}
       <EmergencyAttention emergency={emergency} />
     </section>
@@ -675,6 +753,41 @@ export function OwnerCostingWorkspace({
   costWriter = null,
 }: Props) {
   const [refreshing, setRefreshing] = useState(false);
+  // At most one product is open, and none by default. Unsaved costs are kept per product here, so
+  // switching products (or a valuation reload) never loses what the Owner typed.
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [drafts, setDrafts] = useState<Record<string, ProductCostDraft>>({});
+  const pendingFocus = useRef<string | null>(null);
+  const anyUnsaved = Object.values(drafts).some((draft) => isCostDraftDirty(draft));
+  useEffect(() => {
+    if (!anyUnsaved) return;
+    // Closing or reloading the tab would lose unsaved costs: ask the browser to confirm first.
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [anyUnsaved]);
+  useEffect(() => {
+    const id = pendingFocus.current;
+    if (!id || openId !== id) return;
+    pendingFocus.current = null;
+    const item = document.querySelector<HTMLElement>(`[aria-labelledby="costing-product-${id}"]`);
+    item?.scrollIntoView?.({ block: 'start' });
+    item?.querySelector<HTMLButtonElement>('.costing-expander')?.focus();
+  }, [openId]);
+  const setDraft = (productId: string, draft: ProductCostDraft) =>
+    setDrafts((current) => {
+      const next = { ...current };
+      if (isCostDraftDirty(draft)) next[productId] = draft;
+      else delete next[productId];
+      return next;
+    });
+  const openFromAttention = (productId: string) => {
+    pendingFocus.current = productId;
+    setOpenId(productId);
+  };
   const v = valuation && !valuation.failed ? valuation.data : undefined;
   // A failed refetch keeps the last good data in the query cache; it is never shown as current.
   const valuationPhase: ReaderLoadState = v
@@ -742,8 +855,23 @@ export function OwnerCostingWorkspace({
           </button>
         </p>
       ) : null}
-      <Attention v={v ?? null} setup={setup} rows={rows} emergency={emergency} />
-      <ProductValuation v={v} phase={valuationPhase} costWriter={costWriter} />
+      <Attention
+        v={v ?? null}
+        setup={setup}
+        rows={rows}
+        emergency={emergency}
+        onOpen={openFromAttention}
+      />
+      <ProductValuation
+        v={v}
+        phase={valuationPhase}
+        costWriter={costWriter}
+        openId={openId}
+        setOpenId={setOpenId}
+        drafts={drafts}
+        setDraft={setDraft}
+        declarations={declarationStates(setup, rows)}
+      />
       {children}
       <Advanced
         v={v ?? null}

@@ -217,7 +217,7 @@ describe('OwnerProductCostEntry — saving', () => {
     mocks.submitDeclaration.mockResolvedValue({ kind: 'recorded', code: 'ok' });
     const user = userEvent.setup();
     renderEntry({});
-    await user.selectOptions(screen.getByLabelText('Do you know the cost?'), 'unknown');
+    await user.click(screen.getByRole('radio', { name: 'No, the cost is unknown' }));
     await user.type(
       screen.getByLabelText(/Where does this figure/),
       'Not recorded by previous owner',

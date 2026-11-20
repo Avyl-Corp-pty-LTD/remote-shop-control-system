@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -9,13 +9,24 @@ import {
   type EmergencyCostRead,
 } from './OwnerCostingWorkspace';
 import type { StockProductRow } from '../../features/inventory/inventory-client';
+import type { ProductCostWriter } from './OwnerProductCostEntry';
 import {
   CLIENT_UNAVAILABLE,
   type CostingSetupState,
   type CostingStatus,
 } from './ownerCostingSetupState';
 
-afterEach(cleanup);
+const mocks = vi.hoisted(() => ({ submitDeclaration: vi.fn() }));
+vi.mock('../../features/inventory/inventory-client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../features/inventory/inventory-client')>()),
+  createRecordContext: () => ({}),
+  submitOpeningCostDeclaration: mocks.submitDeclaration,
+}));
+
+afterEach(() => {
+  cleanup();
+  mocks.submitDeclaration.mockReset();
+});
 
 type Product = OwnerInventoryValuationV1['costProducts'][number];
 const product = (over: Partial<Product> = {}): Product => ({
@@ -124,6 +135,7 @@ function renderWorkspace(
     emergency?: Partial<EmergencyCostRead>;
     setup?: Partial<CostingSetupState>;
     rows?: StockProductRow[];
+    writer?: boolean;
   } = {},
 ) {
   const retry = vi.fn(async () => undefined);
@@ -142,6 +154,25 @@ function renderWorkspace(
         setup={{ ...setupOf(s, extra.loadState), ...extra.setup }}
         retrySetup={retrySetup}
         rows={extra.rows ?? []}
+        costWriter={
+          extra.writer
+            ? ({
+                shopId: 's',
+                actorId: 'a',
+                deviceId: 'd',
+                membershipId: 'm',
+                shopSessionId: 'sess',
+                sessionActive: true,
+                canSync: true,
+                client: {} as never,
+                db: {} as never,
+                rows: extra.rows ?? [],
+                setup: { ...setupOf(s, extra.loadState), ...extra.setup },
+                unresolved: false,
+                onUnresolvedChange: () => undefined,
+              } as ProductCostWriter)
+            : null
+        }
         emergency={{
           state: 'loaded',
           items: [],
@@ -221,7 +252,7 @@ describe('Costing workspace — financial display', () => {
     expect(card('Recorded cost of stock')).toHaveTextContent('Not available');
     expect(card('Recorded cost of stock')).not.toHaveTextContent('R0');
     expect(card('Products fully costed')).toHaveTextContent('Not available');
-    const row = screen.getByRole('row', { name: /Tea/ });
+    const row = screen.getByRole('listitem', { name: /Tea/ });
     expect(within(row).getByText('Not activated')).toBeInTheDocument();
     // The badge style follows the displayed state, not the raw UNKNOWN coverage.
     expect(within(row).getByText('Not activated')).toHaveClass('costing-badge-not_activated');
@@ -247,10 +278,10 @@ describe('Costing workspace — financial display', () => {
     );
     expect(card('Recorded cost of stock')).toHaveTextContent('R0.00');
     expect(
-      within(screen.getByRole('row', { name: /Tea/ })).getAllByText('R0.00').length,
+      within(screen.getByRole('listitem', { name: /Tea/ })).getAllByText('R0.00').length,
     ).toBeGreaterThan(0);
     expect(
-      within(screen.getByRole('row', { name: /Mystery/ })).getAllByText('Unknown'),
+      within(screen.getByRole('listitem', { name: /Mystery/ })).getAllByText('Unknown'),
     ).toHaveLength(2);
   });
 
@@ -287,10 +318,13 @@ describe('Costing workspace — financial display', () => {
       status(),
     );
     expect(card('Potential sales value')).toHaveTextContent('1 product is not included');
-    const row = screen.getByRole('row', { name: /Unpriced/ });
+    const row = screen.getByRole('listitem', { name: /Unpriced/ });
     expect(row).toHaveTextContent('No current selling price');
-    expect(within(row).getByText('Not included')).toBeInTheDocument();
-    expect(screen.getByText('Left out of potential sales value')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('region', { name: 'Products needing attention' })).getByText(
+        /left out of potential sales value/,
+      ),
+    ).toBeInTheDocument();
     await userEvent.setup().click(within(row).getByRole('button', { name: /Details/ }));
     expect(screen.getByText(/Not included: No current selling price/)).toBeInTheDocument();
   });
@@ -325,11 +359,17 @@ describe('Costing workspace — financial display', () => {
     expect(screen.getByText('Average known unit cost')).toBeInTheDocument();
   });
 
-  it('uses a table with column headers and row headers', () => {
+  it('lists each product as a named item with its name, quantity on hand, price and cost status', () => {
     renderWorkspace(valuation(), status());
-    for (const name of ['Product', 'On hand', 'Cost coverage', 'Known cost', 'Potential sales'])
-      expect(screen.getByRole('columnheader', { name })).toBeInTheDocument();
-    expect(screen.getByRole('rowheader', { name: /Tea/ })).toBeInTheDocument();
+    const list = screen.getByRole('list', { name: 'Products' });
+    const tea = within(list).getByRole('listitem', { name: /Tea/ });
+    expect(within(tea).getByRole('heading', { level: 3, name: 'Tea' })).toBeInTheDocument();
+    expect(tea).toHaveTextContent('On hand');
+    expect(tea).toHaveTextContent('5');
+    expect(tea).toHaveTextContent('Sells at R3.00');
+    expect(within(tea).getByText('R10.00')).toBeInTheDocument();
+    // Potential sales and the unit-cost breakdown live in the opened panel, not the summary line.
+    expect(tea).not.toHaveTextContent('R15.00');
   });
 });
 
@@ -401,7 +441,7 @@ describe('Costing workspace — resilience', () => {
     ).toBeInTheDocument();
     expect(card('Recorded cost of stock')).toHaveTextContent('R10.00');
     expect(card('Potential sales value')).toHaveTextContent('R15.00');
-    expect(screen.getByRole('row', { name: /Tea/ })).toBeInTheDocument();
+    expect(screen.getByRole('listitem', { name: /Tea/ })).toBeInTheDocument();
     expect(screen.getAllByRole('alert')).toHaveLength(1);
   });
 
@@ -498,7 +538,7 @@ describe('Costing workspace — emergency purchases without a recorded cost', ()
       'Emergency purchases could not be checked for missing costs',
     );
     expect(card('Recorded cost of stock')).toHaveTextContent('R10.00');
-    expect(screen.getByRole('row', { name: /Tea/ })).toBeInTheDocument();
+    expect(screen.getByRole('listitem', { name: /Tea/ })).toBeInTheDocument();
     await userEvent
       .setup()
       .click(within(screen.getByRole('alert')).getByRole('button', { name: 'Retry' }));
@@ -566,7 +606,7 @@ describe('Costing workspace — aggregate integrity gates row amounts', () => {
         }),
         status(),
       );
-      const row = screen.getByRole('row', { name: /Tea/ });
+      const row = screen.getByRole('listitem', { name: /Tea/ });
       expect(row).not.toHaveTextContent('R10.00');
       expect(row).toHaveTextContent('Unavailable');
       await userEvent.setup().click(within(row).getByRole('button', { name: /details/i }));
@@ -576,12 +616,17 @@ describe('Costing workspace — aggregate integrity gates row amounts', () => {
     }
   });
 
-  it('shows no row potential-sales amounts when the retail reader is unavailable', () => {
+  it('shows no row potential-sales amounts when the retail reader is unavailable', async () => {
     renderWorkspace(
       valuation({ retailValuationState: 'UNAVAILABLE', retailValueCents: null }),
       status(),
     );
-    expect(screen.getByRole('row', { name: /Tea/ })).not.toHaveTextContent('R15.00');
+    const row = screen.getByRole('listitem', { name: /Tea/ });
+    await userEvent.setup().click(within(row).getByRole('button', { name: /Details for Tea/ }));
+    expect(row).not.toHaveTextContent('R15.00');
+    expect(within(row).getByText('Potential sales value').nextSibling).toHaveTextContent(
+      'Unavailable',
+    );
   });
 });
 
@@ -621,5 +666,211 @@ describe('Costing workspace — unverifiable setup state', () => {
     expect(screen.getByText(/not connected to its online service/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Retry costing status' })).toBeNull();
     expect(card('Potential sales value')).toHaveTextContent('R15.00');
+  });
+});
+
+describe('Costing workspace — expandable products and unsaved costs', () => {
+  const SUGAR = '10000000-0000-4000-8000-000000000002';
+  const stocked = (productId: string, name: string) =>
+    ({
+      productId,
+      name,
+      unitCode: 'unit',
+      unitMaxDecimals: 0,
+      isActive: true,
+      isInitialized: true,
+      expectedQuantityThousandths: '5000',
+    }) as unknown as StockProductRow;
+  const rows = [stocked('10000000-0000-4000-8000-000000000001', 'Tea'), stocked(SUGAR, 'Sugar')];
+  const twoProducts = () =>
+    valuation({ costProducts: [product(), product({ productId: SUGAR, name: 'Sugar' })] });
+  const preparing = () => status({ state: 'PREPARING', missingDeclarations: 2 });
+  const toggle = (name: string) =>
+    screen.getByRole('button', { name: new RegExp(`details for ${name}`, 'i') });
+
+  it('opens no product by default and at most one at a time', async () => {
+    const user = userEvent.setup();
+    renderWorkspace(twoProducts(), preparing(), { rows, writer: true });
+    expect(toggle('Tea')).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle('Sugar')).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('form', { name: 'Cost you paid' })).toBeNull();
+    await user.click(toggle('Tea'));
+    expect(toggle('Tea')).toHaveAttribute('aria-expanded', 'true');
+    await user.click(toggle('Sugar'));
+    expect(toggle('Tea')).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle('Sugar')).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getAllByRole('form', { name: 'Cost you paid' })).toHaveLength(1);
+    await user.click(toggle('Sugar'));
+    expect(screen.queryByRole('form', { name: 'Cost you paid' })).toBeNull();
+  });
+
+  it('keeps an unsaved cost when switching products and flags it on the closed product', async () => {
+    const user = userEvent.setup();
+    renderWorkspace(twoProducts(), preparing(), { rows, writer: true });
+    await user.click(toggle('Tea'));
+    await user.type(screen.getByLabelText(/Total paid/), '120.50');
+    await user.type(screen.getByLabelText(/Where does this figure/), 'Invoice 1042');
+    await user.click(toggle('Sugar'));
+    const tea = screen.getByRole('listitem', { name: /Tea/ });
+    expect(within(tea).getByText('Unsaved cost')).toBeInTheDocument();
+    expect(screen.getByText(/Unsaved cost entered for Tea/)).toBeInTheDocument();
+    await user.click(toggle('Tea'));
+    expect(screen.getByLabelText(/Total paid/)).toHaveValue('120.50');
+    expect(screen.getByLabelText(/Where does this figure/)).toHaveValue('Invoice 1042');
+    expect(mocks.submitDeclaration).not.toHaveBeenCalled();
+  });
+
+  it('keeps an explicit unknown choice across a switch and never sends a value for it', async () => {
+    const user = userEvent.setup();
+    mocks.submitDeclaration.mockResolvedValue({ kind: 'recorded', code: 'ok' });
+    renderWorkspace(twoProducts(), preparing(), { rows, writer: true });
+    await user.click(toggle('Tea'));
+    await user.click(screen.getByRole('radio', { name: 'No, the cost is unknown' }));
+    expect(screen.queryByLabelText(/Total paid/)).toBeNull();
+    await user.type(screen.getByLabelText(/Where does this figure/), 'Previous owner records lost');
+    await user.click(toggle('Sugar'));
+    await user.click(toggle('Tea'));
+    expect(screen.getByRole('radio', { name: 'No, the cost is unknown' })).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Save cost' }));
+    await waitFor(() => expect(mocks.submitDeclaration).toHaveBeenCalledOnce());
+    const declaration = mocks.submitDeclaration.mock.calls[0]![1].declaration;
+    expect(declaration).toMatchObject({
+      basis: 'unknown',
+      productId: '10000000-0000-4000-8000-000000000001',
+    });
+    expect(declaration).not.toHaveProperty('valueMinor');
+  });
+
+  it('sends an explicit R0 as a known zero cost, distinct from unknown', async () => {
+    const user = userEvent.setup();
+    mocks.submitDeclaration.mockResolvedValue({ kind: 'recorded', code: 'ok' });
+    renderWorkspace(twoProducts(), preparing(), { rows, writer: true });
+    await user.click(toggle('Sugar'));
+    await user.type(screen.getByLabelText(/Total paid/), '0');
+    await user.type(screen.getByLabelText(/Where does this figure/), 'Donated stock');
+    await user.click(screen.getByRole('button', { name: 'Save cost' }));
+    await waitFor(() => expect(mocks.submitDeclaration).toHaveBeenCalledOnce());
+    expect(mocks.submitDeclaration.mock.calls[0]![1].declaration).toMatchObject({
+      productId: SUGAR,
+      basis: 'known',
+      valueMinor: '0',
+    });
+  });
+
+  it('clears the unsaved marker only after the server confirms the save', async () => {
+    const user = userEvent.setup();
+    let resolve: (value: unknown) => void = () => undefined;
+    mocks.submitDeclaration.mockReturnValue(new Promise((r) => (resolve = r)));
+    renderWorkspace(twoProducts(), preparing(), { rows, writer: true });
+    await user.click(toggle('Tea'));
+    await user.type(screen.getByLabelText(/Total paid/), '50');
+    await user.type(screen.getByLabelText(/Where does this figure/), 'Till slip');
+    await user.click(screen.getByRole('button', { name: 'Save cost' }));
+    expect(
+      within(screen.getByRole('listitem', { name: /Tea/ })).getByText('Unsaved cost'),
+    ).toBeInTheDocument();
+    resolve({ kind: 'recorded', code: 'ok' });
+    expect(await screen.findByText('Cost saved.')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('listitem', { name: /Tea/ })).queryByText('Unsaved cost'),
+    ).toBeNull();
+  });
+
+  it('keeps the entry after a failed save so nothing typed is lost', async () => {
+    const user = userEvent.setup();
+    mocks.submitDeclaration.mockResolvedValue({
+      kind: 'rejected',
+      code: 'declaration_revision_stale',
+    });
+    renderWorkspace(twoProducts(), preparing(), { rows, writer: true });
+    await user.click(toggle('Tea'));
+    await user.type(screen.getByLabelText(/Total paid/), '75');
+    await user.type(screen.getByLabelText(/Where does this figure/), 'Invoice 9');
+    await user.click(screen.getByRole('button', { name: 'Save cost' }));
+    expect(await screen.findByText(/The cost was not saved/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Total paid/)).toHaveValue('75');
+    expect(
+      within(screen.getByRole('listitem', { name: /Tea/ })).getByText('Unsaved cost'),
+    ).toBeInTheDocument();
+  });
+
+  it('discards an unsaved cost only when the Owner asks', async () => {
+    const user = userEvent.setup();
+    renderWorkspace(twoProducts(), preparing(), { rows, writer: true });
+    await user.click(toggle('Tea'));
+    await user.type(screen.getByLabelText(/Total paid/), '10');
+    await user.click(screen.getByRole('button', { name: 'Discard changes' }));
+    expect(screen.getByLabelText(/Total paid/)).toHaveValue('');
+    expect(
+      within(screen.getByRole('listitem', { name: /Tea/ })).queryByText('Unsaved cost'),
+    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Discard changes' })).toBeNull();
+  });
+
+  it('asks the browser to confirm closing the tab only while a cost is unsaved', async () => {
+    const user = userEvent.setup();
+    renderWorkspace(twoProducts(), preparing(), { rows, writer: true });
+    const unload = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(unload()).toBe(false);
+    await user.click(toggle('Tea'));
+    await user.type(screen.getByLabelText(/Total paid/), '10');
+    expect(unload()).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'Discard changes' }));
+    expect(unload()).toBe(false);
+  });
+
+  it('shows the authoritative opening-cost state on each closed product', () => {
+    renderWorkspace(twoProducts(), preparing(), {
+      rows,
+      writer: true,
+      setup: {
+        declarationsState: 'loaded',
+        revisions: [
+          {
+            productId: SUGAR,
+            revisionId: 'r1',
+            revisionNumber: 1,
+            basis: 'known',
+            valueMinor: '500',
+            evidence: 'Invoice',
+            declaredQuantityThousandths: '5000',
+          },
+        ] as unknown as CostingSetupState['revisions'],
+      },
+    });
+    expect(
+      within(screen.getByRole('listitem', { name: /Tea/ })).getByText('Opening cost not entered'),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('listitem', { name: /Sugar/ })).getByText('Opening cost saved'),
+    ).toBeInTheDocument();
+  });
+
+  it('opens the relevant product from Products needing attention', async () => {
+    const user = userEvent.setup();
+    renderWorkspace(twoProducts(), preparing(), {
+      rows,
+      writer: true,
+      setup: { declarationsState: 'loaded', revisions: [] },
+    });
+    const attention = screen.getByRole('region', { name: 'Products needing attention' });
+    await user.click(within(attention).getByRole('button', { name: /Open product Sugar/ }));
+    expect(toggle('Sugar')).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle('Sugar')).toHaveFocus();
+    expect(toggle('Tea')).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('keeps an unsaved cost through a valuation reload', async () => {
+    const user = userEvent.setup();
+    renderWorkspace(twoProducts(), preparing(), { rows, writer: true });
+    await user.click(toggle('Tea'));
+    fireEvent.change(screen.getByLabelText(/Total paid/), { target: { value: '33' } });
+    // A reload replaces the valuation object; the open product and its draft stay.
+    await user.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(screen.getByLabelText(/Total paid/)).toHaveValue('33');
   });
 });
