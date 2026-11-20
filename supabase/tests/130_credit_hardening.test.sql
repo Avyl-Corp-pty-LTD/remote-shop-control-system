@@ -307,6 +307,7 @@ with baseline(signature) as (values
  ('public.expense_record(jsonb)'),
  ('public.inventory_convert(jsonb)'),
  ('public.inventory_opening_balance(jsonb)'),
+ ('public.inventory_stock_receive(jsonb)'),
  ('public.inventory_write_off(jsonb)'),
  ('public.open_shop_session(uuid, uuid)'),
  ('public.purchase_receive(jsonb)'),

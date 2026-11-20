@@ -311,7 +311,7 @@ describe('movement coverage matrix', () => {
     expect(coverageFor('refund_restore').companion).toBe('amendment_snapshot');
   });
 
-  it('names the ten registered writers', () => {
+  it('names the eleven registered writers', () => {
     expect([...new Set(MOVEMENT_COVERAGE.flatMap((r) => r.writers))].sort()).toEqual([
       'private.purchase_record_emergency_v1(jsonb)',
       'private.purchase_record_emergency_v2(jsonb)',
@@ -320,6 +320,7 @@ describe('movement coverage matrix', () => {
       'public.create_sale(jsonb)',
       'public.inventory_convert(jsonb)',
       'public.inventory_opening_balance(jsonb)',
+      'public.inventory_stock_receive(jsonb)',
       'public.inventory_write_off(jsonb)',
       'public.purchase_receive(jsonb)',
       'public.stock_reconciliation_decide(jsonb)',

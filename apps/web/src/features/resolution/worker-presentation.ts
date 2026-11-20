@@ -212,6 +212,7 @@ const TYPE_LABELS: Readonly<Record<string, string>> = {
   'bank_deposit.record': 'Bank deposit',
   'purchase.receive': 'Stock delivery',
   'purchase.record_emergency': 'Emergency purchase',
+  'inventory.stock_receive': 'Stock received',
   'stock.count_submit': 'Stock count',
   'cash.count': 'Cash count',
   'inventory.write_off': 'Stock write-off',

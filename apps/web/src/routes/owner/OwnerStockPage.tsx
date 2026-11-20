@@ -17,6 +17,11 @@ import { logReaderFailure, readerDiagnostic } from './ownerCostingCopy';
 import { OwnerProcurementPanel } from './OwnerProcurementPanel';
 import { createPhysicalProduct } from './add-product-client';
 import {
+  ReceiveStockPanel,
+  type StockReceiveOutcome,
+  type StockReceiveSubmission,
+} from './ReceiveStockPanel';
+import {
   AddProductPanel,
   type StartingStockInput,
   type StartingStockOutcome,
@@ -38,6 +43,7 @@ import {
   setLowStockThreshold,
   createRecordContext,
   submitOpeningStock,
+  submitStockReceive,
   type StockProductRow,
 } from '../../features/inventory/inventory-client';
 import {
@@ -96,7 +102,13 @@ export default function OwnerStockPage({
   costingValuation = null,
 }: {
   readonly showTitle?: boolean;
-  readonly section?: 'overview' | 'products' | 'procurement' | 'reconciliation' | 'costing';
+  readonly section?:
+    | 'overview'
+    | 'products'
+    | 'procurement'
+    | 'receive'
+    | 'reconciliation'
+    | 'costing';
   readonly costingValuation?: CostingValuationRead | null;
 } = {}) {
   const { account, capabilities } = useAccess();
@@ -623,6 +635,47 @@ export default function OwnerStockPage({
     };
   }
 
+  /** Receives stock for the Owner: same session handling as opening stock, no trading required. */
+  async function receiveStockForOwner(input: StockReceiveSubmission): Promise<StockReceiveOutcome> {
+    const state = getSupabaseClient();
+    if (!account || account.role !== 'owner') return { kind: 'refused', code: 'not_authorized' };
+    if (state.kind !== 'ready' || !capabilities.canSync)
+      return { kind: 'not_sent', message: 'Connect to the internet, then try again.' };
+    const setupSession = await ensureSetupSession(shopSession);
+    if (!setupSession.ok) return { kind: 'not_sent', message: setupSession.message };
+    assertOnline();
+    const outcome = await submitStockReceive(
+      {
+        ...createRecordContext({
+          db: localDatabase,
+          client: state.client,
+          shopId: account.shopId,
+          actorId: account.userId,
+          deviceId: account.deviceId,
+          membershipId: account.membershipId,
+          shopSessionId: setupSession.sessionId,
+        }),
+        sessionAvailable: async () => {
+          const { data } = await state.client.auth.getSession();
+          return data.session !== null;
+        },
+      },
+      {
+        attemptId: input.attemptId,
+        receiptId: input.receiptId,
+        role: 'owner',
+        lines: input.lines,
+      },
+    );
+    if (outcome.kind === 'recorded') {
+      void invalidateStockReads().catch(() => undefined);
+      return { kind: 'recorded' };
+    }
+    if (outcome.kind === 'unresolved') return { kind: 'unresolved' };
+    if (outcome.kind === 'not_sent') return { kind: 'not_sent', message: outcome.message };
+    return { kind: 'refused', code: outcome.code };
+  }
+
   const costingSetup = useCostingSetupState(
     section === 'costing' && account?.role === 'owner' && ownerCostClient.kind === 'ready'
       ? ownerCostClient.client
@@ -740,6 +793,24 @@ export default function OwnerStockPage({
           )}
         </section>
       )}
+
+      {section === 'receive' && account?.role === 'owner' ? (
+        <ReceiveStockPanel
+          onReceived={() => void reloadProducts()}
+          onRetryProducts={() => void reloadProducts()}
+          online={capabilities.canSync}
+          products={rows ?? null}
+          productsState={
+            stockLoadState === 'loaded'
+              ? 'loaded'
+              : stockLoadState === 'failed'
+                ? 'failed'
+                : 'loading'
+          }
+          role="owner"
+          submit={receiveStockForOwner}
+        />
+      ) : null}
 
       {section === 'procurement' &&
       account?.role === 'owner' &&

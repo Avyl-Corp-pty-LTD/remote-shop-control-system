@@ -32,6 +32,8 @@ import {
   inventoryWriteOffPayloadV1Schema,
   inventoryOpeningPayloadV1Schema,
   inventoryOpeningPayloadV2Schema,
+  inventoryStockReceivePayloadV1Schema,
+  OFFLINE_ELIGIBLE_OPERATIONS,
 } from './index';
 import { semanticHashGoldenVectors } from './golden-vectors';
 
@@ -716,6 +718,43 @@ describe('Sprint 7 inventory payload contracts', () => {
       minPayloadVersion: 1,
       maxPayloadVersion: 2,
     });
+  });
+
+  it('stock receive v1 needs a positive quantity and an explicit cost on every line, and is online-only', () => {
+    expect(OPERATION_TYPE_REGISTRY['inventory.stock_receive']).toEqual({
+      minPayloadVersion: 1,
+      maxPayloadVersion: 1,
+    });
+    expect(
+      OFFLINE_ELIGIBLE_OPERATIONS.some((o) => o.operationType === 'inventory.stock_receive'),
+    ).toBe(false);
+    const line = { lineId: a, productId: c, quantityThousandths: '1000' };
+    const ok = (lines: unknown[]) =>
+      inventoryStockReceivePayloadV1Schema.safeParse({ receiptId: a, lines }).success;
+    expect(
+      ok([{ ...line, cost: { basis: 'known', totalCostCents: '500', evidence: 'Invoice 9' } }]),
+    ).toBe(true);
+    expect(
+      ok([
+        { ...line, cost: { basis: 'known_zero', totalCostCents: '0', evidence: 'Free sample' } },
+      ]),
+    ).toBe(true);
+    expect(ok([{ ...line, cost: { basis: 'unknown' } }])).toBe(true);
+    expect(ok([line])).toBe(false); // a blank is never zero
+    expect(ok([{ ...line, quantityThousandths: '0', cost: { basis: 'unknown' } }])).toBe(false);
+    expect(ok([{ ...line, cost: { basis: 'known', totalCostCents: '0', evidence: 'x' } }])).toBe(
+      false,
+    );
+    expect(
+      ok([
+        { ...line, cost: { basis: 'unknown' } },
+        { ...line, cost: { basis: 'unknown' } },
+      ]),
+    ).toBe(false);
+    expect(
+      inventoryStockReceivePayloadV1Schema.safeParse({ receiptId: a, lines: [], supplierId: a })
+        .success,
+    ).toBe(false);
   });
 
   it('opening stock v2 requires an explicit cost per stocked line and none on a zero line', () => {

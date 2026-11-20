@@ -1050,6 +1050,15 @@
       ]
     },
     {
+      "name": "stock_receipt_line_costs",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "receipt_line_id"
+      ]
+    },
+    {
       "name": "stock_reconciliation_decision_lines",
       "class": "F",
       "schema": "public",

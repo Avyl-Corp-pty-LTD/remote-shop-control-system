@@ -31,7 +31,7 @@ select is((select min_payload_version||':'||max_payload_version from public.oper
 select is((select min_payload_version||':'||max_payload_version from public.operation_types where code='purchase.record_emergency'),'1:2','emergency purchase accepts v1 (terminal/cutover) and v2 (Sprint 11.4)');
 select is((select min_payload_version||':'||max_payload_version from public.operation_types where code='inventory.convert'),'1:1','conversion is v1 only');
 select is((select min_payload_version||':'||max_payload_version from public.operation_types where code='inventory.write_off'),'1:1','write-off is v1 only');
-select is((select min_payload_version||':'||max_payload_version from public.operation_types where code='inventory.opening_balance'),'1:1','opening is v1 only');
+select is((select min_payload_version||':'||max_payload_version from public.operation_types where code='inventory.opening_balance'),'1:2','opening registers v1 and the cost-aware v2');
 select is((select count(*)::int from public.operation_types where code in ('purchase.record','purchase.receive','purchase.record_emergency','inventory.convert','inventory.write_off','inventory.opening_balance')),6,'exactly six inventory operation types are registered');
 
 -- Exercise the cost view as real RLS principals against a real, guarded cost row.

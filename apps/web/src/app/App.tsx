@@ -45,6 +45,7 @@ const WorkerCashCountPage = lazy(() => import('../routes/worker/WorkerCashCountP
 const WorkerCashDepositPage = lazy(() => import('../routes/worker/WorkerCashDepositPage'));
 const WorkerReceivePage = lazy(() => import('../routes/worker/WorkerReceivePage'));
 const WorkerEmergencyPage = lazy(() => import('../routes/worker/WorkerEmergencyPage'));
+const WorkerReceiveStockPage = lazy(() => import('../routes/worker/WorkerReceiveStockPage'));
 const WorkerSavedItemPage = lazy(() => import('../routes/worker/WorkerSavedItemPage'));
 const WorkerCustomersPage = lazy(() => import('../routes/worker/WorkerCustomersPage'));
 const WorkerOperationsPage = lazy(() => import('../routes/worker/WorkerOperationsPage'));
@@ -491,6 +492,10 @@ function AppRoutes() {
             <Route
               path="/worker/emergency"
               element={<WorkerOnlineInventoryRoute page={WorkerEmergencyPage} />}
+            />
+            <Route
+              path="/worker/receive-stock"
+              element={<WorkerOnlineInventoryRoute page={WorkerReceiveStockPage} />}
             />
             <Route
               path="/worker/saved"

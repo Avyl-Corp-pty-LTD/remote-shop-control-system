@@ -731,6 +731,40 @@ export const inventoryOpeningPayloadV2Schema = z
       });
   });
 
+/**
+ * Receive stock, payload version 1 (inventory.stock_receive): quantity added to existing, initialized products. Every
+ * line states its acquisition cost explicitly (the same three shapes as opening v2); there is no supplier, no
+ * purchase order and no payment. Online only. A Worker's lines must be `unknown` (the server enforces it).
+ */
+export const inventoryStockReceivePayloadV1Schema = z
+  .object({
+    receiptId: inventoryId,
+    lines: z
+      .array(
+        z
+          .object({
+            lineId: inventoryId,
+            productId: inventoryId,
+            quantityThousandths: positiveQuantity,
+            cost: inventoryOpeningLineCostV2Schema,
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(100),
+  })
+  .strict()
+  .superRefine(({ lines }, ctx) => {
+    const lineIds = lines.map((line) => line.lineId.toLowerCase());
+    const productIds = lines.map((line) => line.productId.toLowerCase());
+    if (new Set(lineIds).size !== lineIds.length || new Set(productIds).size !== productIds.length)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['lines'],
+        message: 'Line IDs and products must be unique.',
+      });
+  });
+
 /** Controlled emergency reasons (Sprint 11.4). Free text is not part of the contract. */
 export const EMERGENCY_REASON_CODES = [
   'urgent_restock',
@@ -924,6 +958,7 @@ export const OPERATION_TYPE_REGISTRY = createOperationTypeRegistry({
   'inventory.convert': { minPayloadVersion: 1, maxPayloadVersion: 1 },
   'inventory.write_off': { minPayloadVersion: 1, maxPayloadVersion: 1 },
   'inventory.opening_balance': { minPayloadVersion: 1, maxPayloadVersion: 2 },
+  'inventory.stock_receive': { minPayloadVersion: 1, maxPayloadVersion: 1 },
   'stock.count_submit': { minPayloadVersion: 1, maxPayloadVersion: 1 },
   'stock.reconciliation_decide': { minPayloadVersion: 1, maxPayloadVersion: 1 },
   'credit.repayment.record': { minPayloadVersion: 1, maxPayloadVersion: 1 },

@@ -136,9 +136,9 @@ select ok(exists(select 1 from pg_trigger t where t.tgrelid='private.inventory_c
   and t.tgname='inventory_cost_entries_commit_check' and t.tgdeferrable and t.tginitdeferred),'deferred commit-time invariant check is installed');
 select is((select array_agg(writer_signature order by writer_signature) from private.inventory_cost_registered_writers),
   array['private.purchase_record_emergency_v1(jsonb)','private.purchase_record_emergency_v2(jsonb)','private.sale_refund_complete(uuid,uuid,uuid,text)',
-    'public.correct_sale(jsonb)','public.create_sale(jsonb)','public.inventory_convert(jsonb)','public.inventory_opening_balance(jsonb)',
+    'public.correct_sale(jsonb)','public.create_sale(jsonb)','public.inventory_convert(jsonb)','public.inventory_opening_balance(jsonb)','public.inventory_stock_receive(jsonb)',
     'public.inventory_write_off(jsonb)','public.purchase_receive(jsonb)','public.stock_reconciliation_decide(jsonb)'],
-  'the reviewed writer registry lists exactly the ten movement writers');
+  'the reviewed writer registry lists exactly the eleven movement writers');
 select is((select array_agg(x.sig order by x.sig) from (select format('%s.%s(%s)',n.nspname,p.proname,replace(oidvectortypes(p.proargtypes),', ',',')) sig
     from pg_proc p join pg_namespace n on n.oid=p.pronamespace
     where n.nspname in ('public','private') and p.prosrc ilike '%insert into public.'||'inventory_movements%') x),

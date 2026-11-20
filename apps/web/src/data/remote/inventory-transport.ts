@@ -9,6 +9,7 @@ export const INVENTORY_RPC_NAMES = {
   'cash.count': 'cash_count',
   'stock.reconciliation_decide': 'stock_reconciliation_decide',
   'inventory.opening_balance': 'inventory_opening_balance',
+  'inventory.stock_receive': 'inventory_stock_receive',
   'inventory.costing.checkpoint_attest': 'inventory_costing_checkpoint_attest',
   'inventory.costing.declaration_save': 'inventory_costing_declaration_save_v1',
   'inventory.costing.activate': 'inventory_costing_activate',
@@ -127,6 +128,7 @@ export function createInventoryOperationTransport(port: InventoryRpcPort) {
       operationType !== 'cash.count' &&
       operationType !== 'stock.reconciliation_decide' &&
       operationType !== 'inventory.opening_balance' &&
+      operationType !== 'inventory.stock_receive' &&
       operationType !== 'inventory.costing.checkpoint_attest' &&
       operationType !== 'inventory.costing.declaration_save' &&
       operationType !== 'inventory.costing.activate'

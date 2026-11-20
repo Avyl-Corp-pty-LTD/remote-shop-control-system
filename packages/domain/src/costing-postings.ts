@@ -366,21 +366,23 @@ export const MOVEMENT_COVERAGE: readonly MovementCoverageRow[] = Object.freeze([
     direction: 'inflow',
     operationTypes: ['inventory.opening_balance'],
     writers: ['public.inventory_opening_balance(jsonb)'],
-    basis: 'UNKNOWN: the writer carries no authoritative cost input',
+    basis:
+      'UNKNOWN for a version-1 opening (no cost input); a version-2 opening states its cost (inventory_opening_line_costs): known and known_zero are KNOWN at the stated total, unknown is UNKNOWN',
     companion: null,
     failsClosedWhen: ['position bound exceeded'],
   },
   {
     movementType: 'receipt',
     direction: 'inflow',
-    operationTypes: ['purchase.receive', 'purchase.record_emergency'],
+    operationTypes: ['purchase.receive', 'purchase.record_emergency', 'inventory.stock_receive'],
     writers: [
       'public.purchase_receive(jsonb)',
       'private.purchase_record_emergency_v1(jsonb)',
       'private.purchase_record_emergency_v2(jsonb)',
+      'public.inventory_stock_receive(jsonb)',
     ],
     basis:
-      'purchase_line_costs.line_cost_cents by cumulative share; UNKNOWN without a recorded line cost',
+      'purchase_line_costs.line_cost_cents by cumulative share; UNKNOWN without a recorded line cost. A stock_in receipt (inventory.stock_receive) is costed from its own stock_receipt_line_costs fact: known and known_zero are KNOWN at the stated total, unknown is UNKNOWN',
     companion: null,
     failsClosedWhen: ['cumulative receipts exceed the purchase line', 'position bound exceeded'],
   },

@@ -1912,7 +1912,14 @@ export function OwnerOperatingExpenseForm({
 
 export function OwnerStockRoutePage() {
   const [searchParams] = useSearchParams();
-  const stockViews = ['overview', 'products', 'procurement', 'reconciliation', 'costing'] as const;
+  const stockViews = [
+    'overview',
+    'products',
+    'receive',
+    'procurement',
+    'reconciliation',
+    'costing',
+  ] as const;
   const requested = searchParams.get('view');
   const view = stockViews.find((item) => item === requested) ?? 'overview';
   return (
@@ -1927,13 +1934,15 @@ export function OwnerStockRoutePage() {
             aria-current={view === item ? 'page' : undefined}
             className={view === item ? 'owner-stock-navigation-active' : ''}
           >
-            {item[0]!.toUpperCase() + item.slice(1)}
+            {item === 'receive' ? 'Receive stock' : item[0]!.toUpperCase() + item.slice(1)}
           </Link>
         ))}
       </nav>
       <p className="owner-stock-context luna-ws-intro">
         {view === 'overview' && 'Current stock position, selling risk and integrity.'}
         {view === 'products' && 'Manage stock visibility, thresholds and opening quantities.'}
+        {view === 'receive' &&
+          'Add stock that has arrived and say what it cost. No supplier or order needed.'}
         {view === 'procurement' && 'Track suppliers, purchase orders and recorded receipts.'}
         {view === 'reconciliation' && 'Review submitted differences and inventory exceptions.'}
         {view === 'costing' && 'Review stock valuation and guided acquisition-cost setup.'}

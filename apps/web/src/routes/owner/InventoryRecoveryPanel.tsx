@@ -12,6 +12,7 @@ const OPERATION_LABEL: Record<InventoryAttemptRecoveryRecord['operationType'], s
   'purchase.record': 'Purchase order',
   'purchase.receive': 'Receive expected delivery',
   'purchase.record_emergency': 'Emergency purchase',
+  'inventory.stock_receive': 'Stock received',
   'stock.count_submit': 'Stock count',
   'cash.count': 'Cash count',
   'stock.reconciliation_decide': 'Stock reconciliation',

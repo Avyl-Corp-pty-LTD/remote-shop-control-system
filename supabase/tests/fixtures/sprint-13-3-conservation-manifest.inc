@@ -117,6 +117,7 @@ insert into sprint133_fixture_relations values
   ('public','stock_count_regime_activations','C','["shop_id"]'::jsonb),
   ('public','stock_count_scope_exclusions','F','["shop_id","count_id","product_id"]'::jsonb),
   ('public','stock_counts','F','["shop_id","id"]'::jsonb),
+  ('public','stock_receipt_line_costs','F','["shop_id","receipt_line_id"]'::jsonb),
   ('public','stock_reconciliation_decision_lines','F','["shop_id","id"]'::jsonb),
   ('public','stock_reconciliation_decisions','F','["shop_id","id"]'::jsonb),
   ('public','stock_write_off_lines','F','["shop_id","id"]'::jsonb),

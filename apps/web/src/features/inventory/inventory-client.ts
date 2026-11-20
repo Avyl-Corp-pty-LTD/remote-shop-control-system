@@ -130,6 +130,7 @@ async function submit(
       | 'purchase.receive'
       | 'purchase.record_emergency'
       | 'inventory.opening_balance'
+      | 'inventory.stock_receive'
       | 'inventory.costing.checkpoint_attest'
       | 'inventory.costing.declaration_save'
       | 'inventory.costing.activate';
@@ -364,6 +365,67 @@ export function submitOpeningStock(
     operationType: 'inventory.opening_balance',
     payloadVersion: input.costAware ? 2 : 1,
     payload: { openingId: input.openingId, lines },
+  });
+}
+
+export interface StockReceiveLineInput {
+  readonly productId: string;
+  readonly productName?: string;
+  readonly unitMaxDecimals: number;
+  readonly quantityText: string;
+  /** A stable id so a retry of the same draft resends the identical request. */
+  readonly lineId: string;
+  /** The Owner states every line's cost; a Worker's lines are always unknown (enforced by the server too). */
+  readonly cost?: OpeningLineCost;
+}
+
+/**
+ * Receive stock: add quantity to existing, initialized products, with each line's acquisition cost stated as the
+ * total paid, free (known R0.00) or unknown. No supplier, no purchase order, no payment: acquisition cost is not
+ * cash. Online only. A Worker's receipt carries unknown cost by contract.
+ */
+export function submitStockReceive(
+  ctx: InventoryRecordContext,
+  input: {
+    readonly attemptId: string;
+    readonly receiptId: string;
+    readonly role: 'owner' | 'worker';
+    readonly lines: readonly StockReceiveLineInput[];
+  },
+): Promise<InventorySubmitResult> {
+  if (input.lines.length < 1 || input.lines.length > 100)
+    throw new TypeError('Add between one and 100 products.');
+  if (new Set(input.lines.map((line) => line.productId)).size !== input.lines.length)
+    throw new TypeError('A product can only be included once.');
+  const lines = input.lines.map((line) => {
+    const name = line.productName ?? 'this product';
+    const quantityThousandths = parseQuantityThousandths(line.quantityText, line.unitMaxDecimals);
+    if (quantityThousandths === null || quantityThousandths === '0')
+      throw new TypeError(`Enter a quantity above zero for ${name}.`);
+    if (input.role === 'worker') {
+      if (line.cost !== undefined && line.cost.basis !== 'unknown')
+        throw new TypeError('A Worker records the quantity received; the Owner adds the cost.');
+      return {
+        lineId: line.lineId,
+        productId: line.productId,
+        quantityThousandths,
+        cost: { basis: 'unknown' as const },
+      };
+    }
+    if (line.cost === undefined)
+      throw new TypeError(`Say what ${name} cost: the total paid, Free, or Cost unknown.`);
+    return {
+      lineId: line.lineId,
+      productId: line.productId,
+      quantityThousandths,
+      cost: openingCostPayload({ productName: name }, line.cost),
+    };
+  });
+  return submit(ctx, {
+    attemptId: input.attemptId,
+    operationType: 'inventory.stock_receive',
+    payloadVersion: 1,
+    payload: { receiptId: input.receiptId, lines },
   });
 }
 

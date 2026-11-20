@@ -8,6 +8,7 @@ import {
   loadStockProducts,
   submitOpeningStock,
   submitReceive,
+  submitStockReceive,
   type InventoryRecordContext,
 } from './inventory-client';
 
@@ -295,6 +296,79 @@ describe('receiving submit through the durable attempt (Sprint 11.4)', () => {
       await submitOpeningStock(ctx(rpc), { ...base, lines: [{ ...soap, quantityText: '5' }] });
       expect(sent[0]).toMatchObject({ payloadVersion: 1 });
       expect(JSON.stringify(sent[0]!.payload)).not.toContain('cost');
+    });
+  });
+
+  describe('stock receive', () => {
+    const base = {
+      attemptId: 'c1000000-0000-4000-8000-000000000031',
+      receiptId: 'd1000000-0000-4000-8000-000000000031',
+    };
+    const line = {
+      productId: 'e1000000-0000-4000-8000-000000000031',
+      productName: 'Soap',
+      unitMaxDecimals: 0,
+      quantityText: '5',
+      lineId: 'f1000000-0000-4000-8000-000000000031',
+    };
+    const capture = () => {
+      const sent: Record<string, unknown>[] = [];
+      const rpc = {
+        invoke: async (_n: string, envelope: unknown) => {
+          sent.push(envelope as Record<string, unknown>);
+          return { data: { state: 'accepted', code: 'stock_received' }, error: null, status: 200 };
+        },
+      } as unknown as InventoryRpcPort;
+      return { rpc, sent };
+    };
+
+    it("sends payload version 1 with the Owner's explicit cost and no supplier, order or payment", async () => {
+      const { rpc, sent } = capture();
+      await submitStockReceive(ctx(rpc), {
+        ...base,
+        role: 'owner',
+        lines: [
+          { ...line, cost: { basis: 'known', totalCostCents: '12000', evidence: ' Invoice 7 ' } },
+        ],
+      });
+      expect(sent[0]).toMatchObject({
+        operationType: 'inventory.stock_receive',
+        payloadVersion: 1,
+      });
+      const payload = sent[0]!.payload as { receiptId: string; lines: Record<string, unknown>[] };
+      expect(payload.lines[0]).toMatchObject({
+        quantityThousandths: '5000',
+        cost: { basis: 'known', totalCostCents: '12000', evidence: 'Invoice 7' },
+      });
+      expect(Object.keys(payload).sort()).toEqual(['lines', 'receiptId']);
+    });
+
+    it('requires a cost for every Owner line and a quantity above zero', () => {
+      const { rpc } = capture();
+      expect(() => submitStockReceive(ctx(rpc), { ...base, role: 'owner', lines: [line] })).toThrow(
+        /Say what Soap cost/,
+      );
+      expect(() =>
+        submitStockReceive(ctx(rpc), {
+          ...base,
+          role: 'owner',
+          lines: [{ ...line, quantityText: '0', cost: { basis: 'unknown' } }],
+        }),
+      ).toThrow(/above zero/);
+    });
+
+    it('sends a Worker line as unknown and refuses a Worker cost', async () => {
+      const { rpc, sent } = capture();
+      await submitStockReceive(ctx(rpc), { ...base, role: 'worker', lines: [line] });
+      const payload = sent[0]!.payload as { lines: { cost: unknown }[] };
+      expect(payload.lines[0]!.cost).toEqual({ basis: 'unknown' });
+      expect(() =>
+        submitStockReceive(ctx(rpc), {
+          ...base,
+          role: 'worker',
+          lines: [{ ...line, cost: { basis: 'known_zero', evidence: 'x' } }],
+        }),
+      ).toThrow(/Owner adds the cost/);
     });
   });
 });

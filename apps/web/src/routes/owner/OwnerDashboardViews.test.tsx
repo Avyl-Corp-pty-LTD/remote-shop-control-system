@@ -948,7 +948,8 @@ describe('LUNA dashboard views', () => {
     );
     const nav = screen.getByRole('navigation', { name: 'Stock sections' });
     const products = within(nav).getByRole('link', { name: 'Products' });
-    expect(within(nav).getAllByRole('link')).toHaveLength(5);
+    expect(within(nav).getAllByRole('link')).toHaveLength(6);
+    expect(within(nav).getByRole('link', { name: 'Receive stock' })).toBeInTheDocument();
     expect(within(nav).getByRole('link', { name: 'Overview' })).toHaveAttribute(
       'aria-current',
       'page',

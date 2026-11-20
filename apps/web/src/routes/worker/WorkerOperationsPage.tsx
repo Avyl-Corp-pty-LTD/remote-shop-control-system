@@ -194,6 +194,15 @@ function WorkerOperationsContent({ shopId }: { readonly shopId: string }) {
           />
           <WorkerActionTile
             available={procurement.enabled}
+            description="Record stock that has arrived. The Owner adds the cost."
+            icon={PackagePlus}
+            id="worker-ops-receive-stock"
+            title="Receive stock"
+            to="/worker/receive-stock"
+            unavailableReason={procurement.reason}
+          />
+          <WorkerActionTile
+            available={procurement.enabled}
             description="Confirm an expected delivery line by line."
             icon={Truck}
             id="worker-ops-receive"
