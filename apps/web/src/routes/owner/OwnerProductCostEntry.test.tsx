@@ -44,7 +44,8 @@ const reload = vi.fn<() => Promise<void>>(async () => undefined);
 const controls: {
   setRows: (rows: StockProductRow[]) => void;
   setRevisions: (revisions: CostingRevision[]) => void;
-} = { setRows: () => undefined, setRevisions: () => undefined };
+  setState: (state: CostingStatus['state']) => void;
+} = { setRows: () => undefined, setRevisions: () => undefined, setState: () => undefined };
 
 function renderEntry(opts: {
   state?: CostingStatus['state'] | null;
@@ -66,9 +67,14 @@ function renderEntry(opts: {
     const [draft, setDraft] = useState<ProductCostDraft>(EMPTY_COST_DRAFT);
     controls.setRows = setRowsState;
     controls.setRevisions = setRevisionsState;
+    const [stateOverride, setStateOverride] = useState<CostingStatus['state'] | null>(null);
+    controls.setState = (state) => act(() => setStateOverride(state));
     const [cleared, setCleared] = useState(false);
     const setup = {
-      status: cleared || opts.state === null ? null : statusOf(opts.state ?? 'PREPARING'),
+      status:
+        cleared || opts.state === null
+          ? null
+          : statusOf(stateOverride ?? opts.state ?? 'PREPARING'),
       loadState: opts.loadState ?? 'loaded',
       revisions: revisionsState,
       declarationsState: opts.declarationsState ?? 'loaded',
@@ -384,6 +390,17 @@ describe('OwnerProductCostEntry — kept drafts never outlive the stock they wer
     await user.click(await screen.findByRole('button', { name: 'Discard it' }));
     expect(screen.getByLabelText(/Total paid for all 8/)).toHaveValue('');
     expect(screen.queryByText(/Your unsaved entry was typed before/)).toBeNull();
+  });
+
+  it('explains and lets the Owner discard a draft stranded by costing becoming active', async () => {
+    const user = userEvent.setup();
+    renderEntry({ controlled: true });
+    await typeEntry(user);
+    controls.setState('ACTIVE');
+    expect(await screen.findByText(/can no longer be saved/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save cost' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Discard it' }));
+    expect(screen.queryByText(/can no longer be saved/)).toBeNull();
   });
 
   it('keeps a draft usable when nothing it depends on changed', async () => {

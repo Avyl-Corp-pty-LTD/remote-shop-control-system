@@ -119,10 +119,21 @@ export function OwnerProductCostEntry({
     );
   if (status.state === 'ACTIVE')
     return (
-      <p className="costing-secondary">
-        Costing is active. Opening costs are locked; new stock takes its cost from purchase
-        receipts.
-      </p>
+      <>
+        <p className="costing-secondary">
+          Costing is active. Opening costs are locked; new stock takes its cost from purchase
+          receipts.
+        </p>
+        {isCostDraftDirty(stored) ? (
+          <p className="costing-cost-outdated" role="status">
+            An opening cost you typed was not saved before costing became active, and it can no
+            longer be saved.{' '}
+            <button className="costing-text-button" onClick={clearDraft} type="button">
+              Discard it
+            </button>
+          </p>
+        ) : null}
+      </>
     );
   const row = writer.rows.find((item) => item.productId === productId);
   if (!row || BigInt(row.expectedQuantityThousandths) <= 0n)
