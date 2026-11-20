@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   ownerFinancialPerformancePeriodInputSchema,
   ownerFinancialPerformanceV1Schema,
+  ownerFinancialPerformanceV2Schema,
+  COVERED_GROSS_PROFIT_DISCLOSURE,
   validateOwnerFinancialPerformancePeriod,
   type OwnerFinancialPerformanceV1,
 } from './owner-financial-performance';
@@ -342,6 +344,102 @@ describe('expense integrity refinements', () => {
         ...validReport,
         reconciliation: { ...validReport.reconciliation, expenseCorrections: 'MISMATCH' as const },
       }).success,
+    ).toBe(false);
+  });
+});
+
+describe('ownerFinancialPerformanceV2Schema (covered gross profit)', () => {
+  const covered = {
+    availability: 'AVAILABLE',
+    scope: 'fully_costed_sales_only',
+    salesDataStatus: 'AVAILABLE',
+    includedSaleCount: 3,
+    excludedSaleCount: 5,
+    coveredRevenueCents: '40000',
+    coveredCogsCents: '6800',
+    coveredGrossProfitCents: '33200',
+    coveredMarginPercent: '83.00',
+    excludedPhysicalRevenueCents: '72500',
+    coverageBasisPoints: '3556',
+    excludedReasons: [
+      { reason: 'UNKNOWN_COST', saleCount: 4 },
+      { reason: 'PARTIAL_COST', saleCount: 1 },
+    ],
+    disclosure: COVERED_GROSS_PROFIT_DISCLOSURE,
+    checks: { 'R-P8': 'PASS', 'R-P9': 'PASS', 'R-P10': 'PASS' },
+  };
+  const v2 = (overrides: Record<string, unknown> = {}) => ({
+    ...validReport,
+    contractVersion: 2,
+    report: 'owner_financial_performance_v2',
+    coveredGrossProfit: covered,
+    ...overrides,
+  });
+
+  it('accepts v1 content unchanged plus the covered block, and returns both', () => {
+    const parsed = ownerFinancialPerformanceV2Schema.parse(v2());
+    expect(parsed.contractVersion).toBe(2);
+    expect(parsed.coveredGrossProfit.coveredGrossProfitCents).toBe('33200');
+    expect(parsed.physicalCogs.amountCents).toBe(validReport.physicalCogs.amountCents);
+  });
+
+  it('keeps every v1 rule: an invalid v1 part is rejected through the v1 schema', () => {
+    expect(ownerFinancialPerformanceV2Schema.safeParse(v2({ currency: 'USD' })).success).toBe(
+      false,
+    );
+    expect(ownerFinancialPerformanceV2Schema.safeParse(v2({ netProfitCents: '0' })).success).toBe(
+      false,
+    );
+  });
+
+  it('requires the version, the report name and the covered block', () => {
+    expect(ownerFinancialPerformanceV2Schema.safeParse(validReport).success).toBe(false);
+    expect(ownerFinancialPerformanceV2Schema.safeParse(v2({ contractVersion: 1 })).success).toBe(
+      false,
+    );
+    expect(
+      ownerFinancialPerformanceV2Schema.safeParse(v2({ coveredGrossProfit: undefined })).success,
+    ).toBe(false);
+    expect(ownerFinancialPerformanceV1Schema.safeParse(v2()).success).toBe(false);
+  });
+
+  it('rejects a covered block that could mislead', () => {
+    const bad = (patch: Record<string, unknown>) =>
+      ownerFinancialPerformanceV2Schema.safeParse(
+        v2({ coveredGrossProfit: { ...covered, ...patch } }),
+      ).success;
+    expect(bad({})).toBe(true);
+    expect(bad({ scope: 'all_sales' })).toBe(false);
+    expect(bad({ disclosure: 'Total shop profit' })).toBe(false);
+    expect(bad({ coveredGrossProfitCents: '33201' })).toBe(false); // revenue minus COGS must hold
+    expect(bad({ excludedReasons: [{ reason: 'UNKNOWN_COST', saleCount: 4 }] })).toBe(false); // must sum to 5
+    expect(bad({ checks: { 'R-P8': 'MISMATCH', 'R-P9': 'PASS', 'R-P10': 'PASS' } })).toBe(false);
+    expect(bad({ includedSaleCount: 0 })).toBe(false); // AVAILABLE needs a covered sale
+    expect(bad({ estimatedTotalProfitCents: '1' })).toBe(false); // no estimated total, ever
+    expect(bad({ coveredRevenueCents: null })).toBe(false);
+  });
+
+  it('requires a withheld measure to carry no figure', () => {
+    const withheld = {
+      ...covered,
+      availability: 'INTEGRITY_ERROR',
+      includedSaleCount: null,
+      excludedSaleCount: null,
+      coveredRevenueCents: null,
+      coveredCogsCents: null,
+      coveredGrossProfitCents: null,
+      coveredMarginPercent: null,
+      excludedPhysicalRevenueCents: null,
+      coverageBasisPoints: null,
+      excludedReasons: [],
+    };
+    expect(
+      ownerFinancialPerformanceV2Schema.safeParse(v2({ coveredGrossProfit: withheld })).success,
+    ).toBe(true);
+    expect(
+      ownerFinancialPerformanceV2Schema.safeParse(
+        v2({ coveredGrossProfit: { ...withheld, coveredRevenueCents: '1' } }),
+      ).success,
     ).toBe(false);
   });
 });

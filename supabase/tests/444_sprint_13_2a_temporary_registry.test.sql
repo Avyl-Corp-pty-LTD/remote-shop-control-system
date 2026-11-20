@@ -4,7 +4,7 @@ select plan(20);
 -- Temporary classifications are local test state.  Every row written here is rolled back.
 select is((select count(*)::integer from private.credit_consumer_test_registry),0,
  'temporary consumer registry starts empty');
-select is((select count(*)::integer from private.credit_consumer_registry),68,
+select is((select count(*)::integer from private.credit_consumer_registry),70,
  'production consumer registry includes approved Sprint 3A credit and profitability consumers');
 select is((select count(*)::integer from private.credit_consumer_registry where (consumer_signature,classification) in
  (('public.owner_credit_customers_page_v1(uuid,integer,text)','ledger_consumer'),
@@ -62,7 +62,7 @@ select is((select jsonb_object_agg(consumer_signature,classification)::text from
  'temporary rows leave the production registry literal unchanged');
 select is((select classification from private.credit_consumer_registry where consumer_signature='public.create_sale(jsonb)'),'ledger_consumer',
  'temporary row cannot override the production classification of create_sale');
-select is((select count(*)::integer from private.credit_consumer_registry),68,
+select is((select count(*)::integer from private.credit_consumer_registry),70,
  'temporary rows do not change the production entry count');
 
 -- API roles cannot write temporary or production classifications.

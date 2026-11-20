@@ -165,6 +165,7 @@ select is((select array_agg(consumer_signature||'='||classification order by con
   'private.credit_position_current(uuid,uuid)=ledger_consumer',
   'private.customer_credit_state_now(uuid,uuid)=ledger_consumer',
   'private.customer_credit_state(uuid,uuid,date)=ledger_consumer',
+  'private.fp_covered_sales_v1(uuid,date,date,jsonb)=ledger_consumer',
   'private.guard_credit_fact_insert()=trusted_guard',
   'private.guard_credit_obligation_reduction()=trusted_guard',
   'private.guard_legacy_after_repayment()=history_integrity',
@@ -194,6 +195,7 @@ select is((select array_agg(consumer_signature||'='||classification order by con
   'public.owner_credit_summary(uuid)=ledger_consumer',
   'public.owner_customer_management(uuid)=ledger_consumer',
   'public.owner_financial_performance_v1(uuid,date,date)=ledger_consumer',
+  'public.owner_financial_performance_v2(uuid,date,date)=ledger_consumer',
   'public.owner_financial_position_v1(uuid,date)=approved_direct_source_exception',
   'public.owner_home_summary(uuid)=ledger_consumer',
   'public.owner_report_credit_v1(uuid,text,date)=independent_conservation',
@@ -213,7 +215,7 @@ select is((select array_agg(consumer_signature||'='||classification order by con
   'public.sale_refund_finalize(jsonb)=ledger_consumer',
   'public.worker_sale_refund_preview_v1(uuid,uuid,jsonb)=approved_direct_source_exception'
  ]::text[],
- 'the exact 68-entry credit consumer registry, including Sprint 3A and Sprint 2 readers and the 3D, 4B, 4C, 3F, Sprint 5 and worker refund-preview consumers, matches the approved set');
+ 'the exact 70-entry credit consumer registry, including Sprint 3A and Sprint 2 readers and the 3D, 4B, 4C, 3F, Sprint 5 and worker refund-preview consumers, matches the approved set');
 delete from private.credit_consumer_registry where consumer_signature='public.get_credit_repayment_detail(uuid,uuid)';
 select is((select count(*)::integer from private.credit_catalog_consumer_signatures() c
  left join private.credit_consumer_registry r using(consumer_signature)
@@ -222,7 +224,7 @@ select is((select count(*)::integer from private.credit_catalog_consumer_signatu
 insert into private.credit_consumer_registry values('public.get_credit_repayment_detail(uuid,uuid)','repayment_history');
 update private.credit_consumer_registry set classification='history_integrity'
  where consumer_signature='private.credit_obligation_ledger(uuid,uuid)';
-select is((select count(*)::integer from private.credit_consumer_registry),68,
+select is((select count(*)::integer from private.credit_consumer_registry),70,
  'registry mutation preserves the expanded catalog set size');
 select throws_ok($$select private.assert_sprint13_2a_capabilities()$$,'P0001',
  'sprint13_2a_capabilities_incomplete','capability assertion rejects a required consumer misclassification');

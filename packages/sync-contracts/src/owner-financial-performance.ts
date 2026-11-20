@@ -278,3 +278,167 @@ export const ownerFinancialPerformanceV1Schema = z
       });
   });
 export type OwnerFinancialPerformanceV1 = z.infer<typeof ownerFinancialPerformanceV1Schema>;
+
+/**
+ * Gross profit on fully costed sales (decision D6), added by owner_financial_performance_v2. It is NEVER total
+ * shop profit: whole sale groups are included only when every physical cost movement of the group is fully costed,
+ * revenue and COGS come from the same groups, and the excluded revenue is disclosed. Contract:
+ * docs/proposals/LUNA_COVERED_SALES_GROSS_PROFIT_CONTRACT_2026-11-20.md.
+ */
+export const COVERED_GROSS_PROFIT_SCOPE = 'fully_costed_sales_only' as const;
+export const COVERED_GROSS_PROFIT_DISCLOSURE =
+  'Gross profit on fully costed physical sales only. Excludes digital services. This is not total shop profit.' as const;
+export const COVERED_EXCLUSION_REASONS = [
+  'REQUIRED_MOVEMENT_MISSING',
+  'MOVEMENT_COST_ENTRY_MISSING',
+  'PRE_ACTIVATION_EVENT',
+  'UNKNOWN_COST',
+  'PARTIAL_COST',
+  'REFUND_ORIGINAL_COST_UNKNOWN',
+  'REFUND_RESTORATION_COST_UNKNOWN',
+] as const;
+const signedCents = z.string().regex(/^-?\d+$/u);
+const checkState = z.enum(['PASS', 'MISMATCH', 'NOT_APPLICABLE']);
+const nullableCount = z.number().int().nonnegative().nullable();
+
+export const ownerCoveredGrossProfitSchema = z
+  .object({
+    availability: z.enum([
+      'AVAILABLE',
+      'NO_COVERED_SALES',
+      'NO_SESSIONS_IN_PERIOD',
+      'NOT_ACTIVATED',
+      'INTEGRITY_ERROR',
+    ]),
+    scope: z.literal(COVERED_GROSS_PROFIT_SCOPE),
+    /** The sales-data status the report gives the period (an in-progress day is not final). */
+    salesDataStatus: z.string().nullable().optional(),
+    includedSaleCount: nullableCount,
+    excludedSaleCount: nullableCount,
+    coveredRevenueCents: signedCents.nullable(),
+    coveredCogsCents: signedCents.nullable(),
+    coveredGrossProfitCents: signedCents.nullable(),
+    coveredMarginPercent: z
+      .string()
+      .regex(/^-?\d+\.\d{2}$/u)
+      .nullable(),
+    excludedPhysicalRevenueCents: signedCents.nullable(),
+    /** Share of net physical revenue that is covered, in basis points. Null whenever it is not meaningful. */
+    coverageBasisPoints: z
+      .string()
+      .regex(/^\d{1,5}$/u)
+      .nullable(),
+    excludedReasons: z.array(
+      z
+        .object({
+          reason: z.enum(COVERED_EXCLUSION_REASONS),
+          saleCount: z.number().int().positive(),
+        })
+        .strict(),
+    ),
+    disclosure: z.literal(COVERED_GROSS_PROFIT_DISCLOSURE),
+    checks: z.object({ 'R-P8': checkState, 'R-P9': checkState, 'R-P10': checkState }).strict(),
+  })
+  .strict()
+  .superRefine((covered, context) => {
+    const figures = [
+      covered.includedSaleCount,
+      covered.excludedSaleCount,
+      covered.coveredRevenueCents,
+      covered.coveredCogsCents,
+      covered.coveredGrossProfitCents,
+      covered.excludedPhysicalRevenueCents,
+    ];
+    const withheld = ['NOT_ACTIVATED', 'INTEGRITY_ERROR'].includes(covered.availability);
+    if (
+      withheld &&
+      (figures.some((figure) => figure !== null) || covered.excludedReasons.length > 0)
+    )
+      context.addIssue({
+        code: 'custom',
+        message: 'A withheld covered measure must carry no figure.',
+      });
+    if (!withheld && figures.some((figure) => figure === null))
+      context.addIssue({
+        code: 'custom',
+        message: 'An available covered measure needs its figures.',
+      });
+    if (withheld || covered.excludedSaleCount === null) return;
+    if (
+      covered.excludedReasons.reduce((sum, item) => sum + item.saleCount, 0) !==
+      covered.excludedSaleCount
+    )
+      context.addIssue({
+        code: 'custom',
+        message: 'Exclusion reasons must add up to the excluded sale count.',
+      });
+    if (covered.availability === 'AVAILABLE' && (covered.includedSaleCount ?? 0) < 1)
+      context.addIssue({ code: 'custom', message: 'AVAILABLE needs at least one covered sale.' });
+    if (covered.availability === 'NO_COVERED_SALES' && covered.includedSaleCount !== 0)
+      context.addIssue({ code: 'custom', message: 'NO_COVERED_SALES means no covered sale.' });
+    if (
+      covered.coveredRevenueCents !== null &&
+      covered.coveredCogsCents !== null &&
+      covered.coveredGrossProfitCents !== null &&
+      BigInt(covered.coveredRevenueCents) - BigInt(covered.coveredCogsCents) !==
+        BigInt(covered.coveredGrossProfitCents)
+    )
+      context.addIssue({
+        code: 'custom',
+        message: 'Covered gross profit must equal covered revenue minus covered COGS.',
+      });
+    if (Object.values(covered.checks).includes('MISMATCH'))
+      context.addIssue({
+        code: 'custom',
+        message: 'A failed covered check must withhold the figures.',
+      });
+  });
+export type OwnerCoveredGrossProfit = z.infer<typeof ownerCoveredGrossProfitSchema>;
+
+/**
+ * owner_financial_performance_v2 is owner_financial_performance_v1 unchanged plus `coveredGrossProfit`. The v1
+ * schema (and every rule in it) validates everything else, so the two can never drift apart.
+ */
+export type OwnerFinancialPerformanceV2 = Omit<
+  OwnerFinancialPerformanceV1,
+  'contractVersion' | 'report'
+> & {
+  readonly contractVersion: 2;
+  readonly report: 'owner_financial_performance_v2';
+  readonly coveredGrossProfit: OwnerCoveredGrossProfit;
+};
+export const ownerFinancialPerformanceV2Schema = z
+  .unknown()
+  .transform((input, context): OwnerFinancialPerformanceV2 => {
+    const header = z
+      .object({
+        contractVersion: z.literal(2),
+        report: z.literal('owner_financial_performance_v2'),
+        coveredGrossProfit: ownerCoveredGrossProfitSchema,
+      })
+      .passthrough()
+      .safeParse(input);
+    if (!header.success) {
+      for (const issue of header.error.issues) context.addIssue({ ...issue });
+      return z.NEVER;
+    }
+    const { coveredGrossProfit, ...rest } = header.data;
+    const base = ownerFinancialPerformanceV1Schema.safeParse({
+      ...rest,
+      contractVersion: 1,
+      report: 'owner_financial_performance_v1',
+    });
+    if (!base.success) {
+      for (const issue of base.error.issues) context.addIssue({ ...issue });
+      return z.NEVER;
+    }
+    const { contractVersion: _v1Version, report: _v1Report, ...figures } = base.data;
+    void _v1Version;
+    void _v1Report;
+    return {
+      ...figures,
+      contractVersion: 2,
+      report: 'owner_financial_performance_v2',
+      coveredGrossProfit,
+    };
+  });
