@@ -1,3 +1,4 @@
+import type { SetupSessionAvailability } from '../../features/sessions/ensure-setup-session';
 import {
   declarationCondition,
   latestRevisionByProduct,
@@ -41,7 +42,8 @@ type Input = {
   readonly revisions: readonly CostingRevision[];
   readonly declarationsState: ReaderLoadState;
   readonly canSync: boolean;
-  readonly sessionActive: boolean;
+  /** Activation no longer needs trading: a current open/active session, or none (one is opened on Activate). */
+  readonly session: SetupSessionAvailability;
 };
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -108,18 +110,21 @@ export function activationReadiness(input: Input): Readiness {
           state: 'blocked',
           text: 'Another shop session is still active or closing. Close it first.',
         }
-      : !input.sessionActive
+      : input.session === 'unavailable'
         ? {
             id: 'session',
             label: 'Shop session',
             state: 'blocked',
-            text: 'There is no current open shop session. Open one before activating.',
+            text: 'The shop session could not be confirmed, or the shop is closing. Refresh, or finish closing, then try again.',
           }
         : {
             id: 'session',
             label: 'Shop session',
             state: 'ready',
-            text: 'A current shop session is open.',
+            text:
+              input.session === 'current'
+                ? 'The shop is open. Trading does not need to start.'
+                : 'LUNA opens the shop for setup when you press Activate. Trading does not start.',
           };
 
   const pending: ReadinessRow =

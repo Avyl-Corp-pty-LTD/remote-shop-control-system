@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ensureSetupSession } from './ensure-setup-session';
+import { ensureSetupSession, setupSessionAvailability } from './ensure-setup-session';
 
 type Input = Parameters<typeof ensureSetupSession>[0];
 
@@ -69,5 +69,27 @@ describe('ensureSetupSession', () => {
         ok: false,
         reason: 'failed',
       });
+  });
+});
+
+describe('setupSessionAvailability', () => {
+  const base = { stale: false, loading: false };
+  it.each([
+    ['open', 'current'],
+    ['active', 'current'],
+    ['closing', 'unavailable'],
+    ['closed', 'none'],
+  ] as const)('a %s session is %s', (state, expected) => {
+    expect(setupSessionAvailability({ ...base, session: { id: 's', state } as never })).toBe(
+      expected,
+    );
+  });
+  it('no session means one can be opened for setup', () => {
+    expect(setupSessionAvailability({ ...base, session: null as never })).toBe('none');
+  });
+  it('a stale or loading status is never treated as usable', () => {
+    const session = { id: 's', state: 'open' } as never;
+    expect(setupSessionAvailability({ ...base, stale: true, session })).toBe('unavailable');
+    expect(setupSessionAvailability({ ...base, loading: true, session })).toBe('unavailable');
   });
 });

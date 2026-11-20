@@ -19,6 +19,24 @@ const messages = {
 } as const;
 
 /**
+ * Whether setup work can use a shop session right now, without trading:
+ * - 'current': an open or active session is confirmed;
+ * - 'none': there is no session, so ensureSetupSession will open one (not trading) when needed;
+ * - 'unavailable': the status is loading or stale, or the shop is closing.
+ */
+export type SetupSessionAvailability = 'current' | 'none' | 'unavailable';
+
+export function setupSessionAvailability(
+  shopSession: Pick<ShopSession, 'session' | 'stale' | 'loading'>,
+): SetupSessionAvailability {
+  if (shopSession.stale || shopSession.loading) return 'unavailable';
+  const state = shopSession.session?.state;
+  if (state === 'open' || state === 'active') return 'current';
+  if (state === 'closing') return 'unavailable';
+  return 'none';
+}
+
+/**
  * Setup records (opening stock, the opening float, product costs) are stored against a shop session,
  * but the Owner should not have to open one or start trading to make them. This returns the current
  * open or active session, or opens one that is NOT yet trading (no sales, no Start trading) when the

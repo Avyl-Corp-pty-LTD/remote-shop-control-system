@@ -14,7 +14,10 @@ import { getSupabaseClient } from '../../data/remote/client';
 import { invalidateOwnerModules } from '../../data/remote/owner-dashboard';
 import { useOwnerOnlineGuard } from '../../features/owner/assert-owner-online';
 import { useShopSession } from '../../features/sessions/useShopSession';
-import { ensureSetupSession } from '../../features/sessions/ensure-setup-session';
+import {
+  ensureSetupSession,
+  setupSessionAvailability,
+} from '../../features/sessions/ensure-setup-session';
 import { listOpenInventoryAttemptRecovery } from '../../data/local/inventory-attempts';
 import {
   loadEmergencyCostAttention,
@@ -1076,7 +1079,7 @@ export default function OwnerStockPage({
                   deviceId: account.deviceId,
                   membershipId: account.membershipId,
                   shopSessionId: shopSession.session?.id ?? null,
-                  sessionActive: shopSession.session?.state === 'active' && !shopSession.stale,
+                  sessionActive: setupSessionAvailability(shopSession) !== 'unavailable',
                   ensureSession: () => ensureSetupSession(shopSession),
                   canSync: capabilities.canSync,
                   client: ownerCostClient.client,
@@ -1103,7 +1106,8 @@ export default function OwnerStockPage({
               deviceId={account.deviceId}
               membershipId={account.membershipId}
               shopSessionId={shopSession.session?.id ?? null}
-              sessionActive={shopSession.session?.state === 'active' && !shopSession.stale}
+              session={setupSessionAvailability(shopSession)}
+              ensureSession={() => ensureSetupSession(shopSession)}
               canSync={capabilities.canSync}
               client={ownerCostClient.client}
               db={localDatabase}

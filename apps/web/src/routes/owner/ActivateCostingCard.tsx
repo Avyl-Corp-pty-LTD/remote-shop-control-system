@@ -1,3 +1,4 @@
+import type { SetupSessionAvailability } from '../../features/sessions/ensure-setup-session';
 import { useId, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CircleAlert, CircleCheck, CircleHelp } from 'lucide-react';
@@ -24,7 +25,13 @@ type Props = {
   readonly deviceId: string;
   readonly membershipId: string;
   readonly shopSessionId: string | null;
-  readonly sessionActive: boolean;
+  /** Whether a session can be used for activation without trading (see setupSessionAvailability). */
+  readonly session: SetupSessionAvailability;
+  /** Returns the current open/active session, or opens one that is not trading. Never starts trading. */
+  readonly ensureSession?: () => Promise<
+    | { readonly ok: true; readonly sessionId: string }
+    | { readonly ok: false; readonly message: string }
+  >;
   readonly canSync: boolean;
   readonly client: SupabaseClient<Database>;
   readonly db: ShopLocalDatabase;
@@ -189,18 +196,12 @@ export function ActivateCostingCard(props: Props) {
     revisions,
     declarationsState: props.setup.declarationsState,
     canSync: props.canSync,
-    sessionActive: props.sessionActive,
+    session: props.session,
   });
   const devices = parseDeviceCount(deviceCount);
   const evidenceOk = checkEvidence.trim().length >= 1 && checkEvidence.length <= 500;
   const canActivate =
-    readiness.allReady &&
-    devices !== null &&
-    evidenceOk &&
-    confirmed &&
-    !busy &&
-    !unresolved &&
-    props.shopSessionId !== null;
+    readiness.allReady && devices !== null && evidenceOk && confirmed && !busy && !unresolved;
 
   // Say exactly what is holding the button off, so a disabled button is never a mystery.
   const waitingFor = [
@@ -208,11 +209,9 @@ export function ActivateCostingCard(props: Props) {
     ...(devices === null ? ['the number of devices you checked'] : []),
     ...(evidenceOk ? [] : ['how you checked them']),
     ...(confirmed ? [] : ['the confirmation tick']),
-    ...(props.shopSessionId === null ? ['an open shop session'] : []),
   ];
 
-  function recordContext() {
-    if (!props.shopSessionId) throw new Error('Open a current shop session before continuing.');
+  function recordContext(shopSessionId: string) {
     return createRecordContext({
       db: props.db,
       client: props.client,
@@ -220,7 +219,7 @@ export function ActivateCostingCard(props: Props) {
       actorId: props.actorId,
       deviceId: props.deviceId,
       membershipId: props.membershipId,
-      shopSessionId: props.shopSessionId,
+      shopSessionId,
     });
   }
 
@@ -241,12 +240,28 @@ export function ActivateCostingCard(props: Props) {
     setStockChanged(false);
     setStockRefreshFailed(false);
     try {
+      // 0. Use the current session, or open one for setup. Trading is never started.
+      const session = props.ensureSession
+        ? await props.ensureSession()
+        : props.shopSessionId
+          ? ({ ok: true, sessionId: props.shopSessionId } as const)
+          : ({
+              ok: false,
+              message: 'The shop could not be prepared. Nothing was activated.',
+            } as const);
+      if (!session.ok) {
+        setMessage({ text: session.message, error: true });
+        return;
+      }
       // 1. Record the Owner's device check now, so the server's 30-minute window starts here.
-      const attestation = await submitCostingCheckpointAttestation(recordContext(), {
-        attemptId: crypto.randomUUID(),
-        knownDeviceCount: devices,
-        evidence: checkEvidence.trim(),
-      });
+      const attestation = await submitCostingCheckpointAttestation(
+        recordContext(session.sessionId),
+        {
+          attemptId: crypto.randomUUID(),
+          knownDeviceCount: devices,
+          evidence: checkEvidence.trim(),
+        },
+      );
       if (attestation.kind !== 'recorded') {
         if (attestation.kind === 'unresolved') setUnresolved(true);
         setMessage(
@@ -257,7 +272,7 @@ export function ActivateCostingCard(props: Props) {
             : {
                 text:
                   outcomeCode(attestation) === 'operational_checkpoint_incomplete'
-                    ? 'Nothing was activated. You can activate while the shop is trading, but something is still unfinished: another session is open, a Worker device has an operation that has not finished syncing, or a stock count has differences nobody has reviewed. Let devices finish syncing and review any stock count differences, then try again.'
+                    ? 'Nothing was activated. Something is still unfinished: another session is open, a Worker device has an operation that has not finished syncing, or a stock count has differences nobody has reviewed. Let devices finish syncing and review any stock count differences, then try again.'
                     : 'LUNA could not record the device check, so nothing was activated. Check the items above and try again.',
                 code: outcomeCode(attestation) ?? 'connection',
                 error: true,
@@ -280,7 +295,7 @@ export function ActivateCostingCard(props: Props) {
           expectedRevisionId: latest.revisionId,
         } satisfies OpeningCostDeclarationInput;
       });
-      const result = await submitCostingActivation(recordContext(), {
+      const result = await submitCostingActivation(recordContext(session.sessionId), {
         attemptId: crypto.randomUUID(),
         declarations,
       });

@@ -9,7 +9,8 @@ import type { CostingRevision, CostingSetupState, CostingStatus } from './ownerC
 
 const mocks = vi.hoisted(() => ({ submitCheckpoint: vi.fn(), submitActivation: vi.fn() }));
 vi.mock('../../features/inventory/inventory-client', () => ({
-  createRecordContext: () => ({}),
+  // Passes the record context through so tests can see which session each write is bound to.
+  createRecordContext: (input: Record<string, unknown>) => ({ ...input }),
   submitCostingCheckpointAttestation: mocks.submitCheckpoint,
   submitCostingActivation: mocks.submitActivation,
 }));
@@ -65,7 +66,12 @@ type Opts = {
   /** Rows the stock reader returns after the card asks for a refresh. */
   rowsAfterRefresh?: StockProductRow[];
   canSync?: boolean;
-  sessionActive?: boolean;
+  session?: 'current' | 'none' | 'unavailable';
+  shopSessionId?: string | null;
+  ensureSession?: () => Promise<
+    | { readonly ok: true; readonly sessionId: string }
+    | { readonly ok: false; readonly message: string }
+  >;
   declarationsState?: CostingSetupState['declarationsState'];
   /** The status re-read after the press reports ACTIVE, as it does after a real activation. */
   activeAfterReload?: boolean;
@@ -102,8 +108,9 @@ function renderCard(opts: Opts = {}) {
           actorId="a"
           deviceId="d"
           membershipId="m"
-          shopSessionId="sess"
-          sessionActive={opts.sessionActive ?? true}
+          shopSessionId={opts.shopSessionId === undefined ? 'sess' : opts.shopSessionId}
+          session={opts.session ?? 'current'}
+          {...(opts.ensureSession ? { ensureSession: opts.ensureSession } : {})}
           canSync={opts.canSync ?? true}
           client={{} as never}
           db={{} as never}
@@ -229,9 +236,9 @@ describe('Activate costing card — blocked states keep the button disabled', ()
     expect(screen.getByText(/2 products have negative stock/)).toBeInTheDocument();
   });
 
-  it('blocks without an open shop session, offline, and with a conflicting session', () => {
-    renderCard({ sessionActive: false });
-    expect(screen.getByText(/no current open shop session/)).toBeInTheDocument();
+  it('blocks while the session is unconfirmed or closing, offline, and with a conflicting session', () => {
+    renderCard({ session: 'unavailable' });
+    expect(screen.getByText(/could not be confirmed, or the shop is closing/)).toBeInTheDocument();
     expect(button()).toBeDisabled();
     cleanup();
     renderCard({ canSync: false });
@@ -342,6 +349,42 @@ describe('Activate costing card — activation', () => {
     expect(reload).toHaveBeenCalled();
   });
 
+  it('before trading: opens a setup session on Activate and binds the check and activation to it', async () => {
+    mocks.submitCheckpoint.mockResolvedValue({ kind: 'recorded', code: 'ok' });
+    mocks.submitActivation.mockResolvedValue({ kind: 'recorded', code: 'ok' });
+    const ensureSession = vi.fn().mockResolvedValue({ ok: true, sessionId: 'setup-session' });
+    const user = userEvent.setup();
+    renderCard({ session: 'none', shopSessionId: null, ensureSession });
+    expect(
+      screen.getByText(/opens the shop for setup when you press Activate/),
+    ).toBeInTheDocument();
+    await confirm(user);
+    expect(button()).toBeEnabled();
+    await user.click(button());
+    expect(await screen.findByText(/confirmed by the server/)).toBeInTheDocument();
+    expect(ensureSession).toHaveBeenCalledOnce();
+    expect(mocks.submitCheckpoint.mock.calls[0]![0]).toMatchObject({
+      shopSessionId: 'setup-session',
+    });
+    expect(mocks.submitActivation.mock.calls[0]![0]).toMatchObject({
+      shopSessionId: 'setup-session',
+    });
+  });
+
+  it('records nothing when no setup session can be prepared, and says why', async () => {
+    const ensureSession = vi.fn().mockResolvedValue({
+      ok: false,
+      message: 'Connect to the internet to set up the shop. Nothing was recorded.',
+    });
+    const user = userEvent.setup();
+    renderCard({ session: 'none', shopSessionId: null, ensureSession });
+    await confirm(user);
+    await user.click(button());
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Connect to the internet/);
+    expect(mocks.submitCheckpoint).not.toHaveBeenCalled();
+    expect(mocks.submitActivation).not.toHaveBeenCalled();
+  });
+
   it('does not activate when the device check is refused', async () => {
     mocks.submitCheckpoint.mockResolvedValue({
       kind: 'needs_attention',
@@ -352,7 +395,7 @@ describe('Activate costing card — activation', () => {
     await confirm(user);
     await user.click(button());
     expect(
-      await screen.findByText(/You can activate while the shop is trading/),
+      await screen.findByText(/Nothing was activated. Something is still unfinished/),
     ).toBeInTheDocument();
     expect(screen.queryByText(/close today’s session/)).not.toBeInTheDocument();
     expect(mocks.submitActivation).not.toHaveBeenCalled();

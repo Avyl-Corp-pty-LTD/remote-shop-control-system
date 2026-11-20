@@ -51,7 +51,11 @@ export type CostingPhase =
 
 export function costingPhase(
   status: CostingStatus,
-  /** True only when the Owner's own client confirmed a current ACTIVE shop session. */
+  /**
+   * True when the Owner's client confirmed a session usable for activation without trading: a current
+   * open or active session, or none (one is opened for setup on Activate). False while loading, stale
+   * or closing.
+   */
   sessionActive: boolean = false,
 ): CostingPhase {
   switch (status.state) {
@@ -72,9 +76,9 @@ export function costingPhase(
         status.reconciliationPending ||
         status.sessionConflict ||
         status.missingDeclarations > 0;
-      // The server also reports BLOCKED with checkpointReady=false when there is no current active session
-      // (the checkpoint belongs to a session). Only a confirmed active session means the device check is
-      // the one thing still outstanding.
+      // The server also reports BLOCKED with checkpointReady=false when there is no current open or
+      // active session (the checkpoint belongs to a session). Only a confirmed usable session means the
+      // device check is the one thing still outstanding.
       return !prerequisitesBlocked && !status.checkpointReady && sessionActive
         ? 'pending_attestation'
         : 'blocked';
