@@ -585,3 +585,27 @@ describe('LUNA Account pill retraction', () => {
     }
   });
 });
+
+describe('Owner shell while a page is still loading', () => {
+  it('keeps the Owner navigation on screen and shows a compact loading state inside the content area', async () => {
+    const { lazy } = await import('react');
+    const NeverLoads = lazy(() => new Promise<never>(() => undefined));
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/owner']}>
+          <Routes>
+            <Route path="/owner" element={<OwnerShell />}>
+              <Route index element={<NeverLoads />} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const status = await screen.findByRole('status');
+    expect(status).toHaveTextContent('Loading this page…');
+    // The shell's own navigation is still there, so the Owner is not dropped onto a bare screen.
+    expect(screen.getAllByRole('navigation').length).toBeGreaterThan(0);
+    expect(document.querySelector('.luna-system-page')).toBeNull();
+    cleanup();
+  });
+});

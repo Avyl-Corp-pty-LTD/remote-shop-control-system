@@ -1,11 +1,23 @@
 import { Suspense, lazy, type ComponentType } from 'react';
-import { Link, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { AccessProvider } from '../auth/AccessProvider';
 import { useAccess } from '../auth/useAccess';
 import { WorkerAccountAccess } from '../routes/worker/WorkerAccountAccess';
 import { WorkerStartupPage } from '../routes/worker/WorkerStartupPage';
 import { UpdatePrompt } from './UpdatePrompt';
-import { signOutAfterInspection } from './sign-out';
+
+import {
+  AccessDeniedScreen,
+  AuthLoadingScreen,
+  ErrorScreen,
+  NotFoundScreen,
+  OfflineScreen,
+  PageLoadingScreen,
+  RecoveryScreen,
+  SystemButton,
+  SystemLink,
+} from './system/SystemScreen';
+import { RoutedErrorBoundary } from './system/AppErrorBoundary';
 
 const SignInPage = lazy(() => import('../routes/auth/SignInPage'));
 const FirstRunEntry = lazy(() =>
@@ -117,140 +129,151 @@ const OwnerCataloguePage = lazy(() =>
   import('../routes/owner/OwnerPages').then((module) => ({ default: module.OwnerCataloguePage })),
 );
 
-function LoadingPage() {
-  return <p role="status">Checking your sign-in and shop access…</p>;
-}
-
 function AccessMessage() {
   const { access, retry, startupState } = useAccess();
   const location = useLocation();
-  if (access.kind === 'loading') return <LoadingPage />;
+  const tryAgain = <SystemButton onClick={retry}>Try again</SystemButton>;
+  if (access.kind === 'loading') return <AuthLoadingScreen />;
   if (access.kind === 'configuration_error') {
     return (
-      <section className="placeholder">
-        <h1>AVYL is not ready</h1>
-        <p role="alert">Contact the shop Owner or support for help.</p>
-      </section>
+      <ErrorScreen
+        message="Contact the shop Owner or support for help."
+        title="LUNA is not ready"
+      />
     );
   }
   if (access.kind === 'revoked' || access.kind === 'no_active_membership') {
     return (
-      <section className="placeholder">
-        <h1>Shop access ended</h1>
-        <p>Shop access has been removed. Contact the Owner if this is unexpected.</p>
-        <WorkerAccountAccess label="Return to sign in" />
-      </section>
+      <AccessDeniedScreen
+        actions={<WorkerAccountAccess label="Return to sign in" />}
+        message="Shop access has been removed. Contact the Owner if this is unexpected."
+        title="Shop access ended"
+      />
     );
   }
   if (access.kind === 'ambiguous') {
     return (
-      <section className="placeholder">
-        <h1>Shop access needs attention</h1>
-        <p role="alert">Contact the Owner to restore access to this shop.</p>
-        <button onClick={retry}>Try again</button>
-        <WorkerAccountAccess label="Return to sign in" />
-      </section>
+      <AccessDeniedScreen
+        actions={
+          <>
+            {tryAgain}
+            <WorkerAccountAccess label="Return to sign in" />
+          </>
+        }
+        message="Contact the Owner to restore access to this shop."
+        title="Shop access needs attention"
+      />
     );
   }
   if (access.kind === 'account_changed') {
     return (
-      <section className="placeholder">
-        <h1>Checking this account</h1>
-        <p>Wait while AVYL verifies access to this shop.</p>
-        <button onClick={retry}>Try again</button>
-      </section>
+      <RecoveryScreen
+        actions={tryAgain}
+        message="Wait while LUNA verifies access to this shop."
+        title="Checking this account"
+      />
     );
   }
   if (access.kind === 'needs_verification') {
     return (
-      <section className="placeholder">
-        <h1>Internet needed to verify this tablet</h1>
-        <p role="status">Connect to the internet, then try again.</p>
-        <button onClick={retry}>Try again</button>
-      </section>
+      <OfflineScreen
+        actions={tryAgain}
+        message="Connect to the internet, then try again."
+        title="Internet needed to verify this tablet"
+      />
     );
   }
   if (access.kind === 'local_state_incompatible') {
     return (
-      <section className="placeholder">
-        <h1>This tablet needs attention</h1>
-        <p role="alert">
-          AVYL cannot safely use the saved shop information. Contact the Owner or support.
-        </p>
-      </section>
+      <ErrorScreen
+        message="LUNA cannot safely use the saved shop information. Contact the Owner or support."
+        title="This tablet needs attention"
+      />
     );
   }
   if (access.kind === 'unsupported_browser') {
     return (
-      <section className="placeholder">
-        <h1>AVYL needs Chrome on this tablet</h1>
-        <p role="alert">Open AVYL in a supported version of Chrome to continue.</p>
-      </section>
+      <ErrorScreen
+        message="Open LUNA in a supported version of Chrome to continue."
+        title="LUNA needs Chrome on this tablet"
+      />
     );
   }
   if (access.kind === 'app_update_required') {
     return (
-      <section className="placeholder">
-        <h1>Update AVYL before continuing</h1>
-        <p role="alert">Use the update button when it appears.</p>
-      </section>
+      <RecoveryScreen
+        message="Use the update button when it appears."
+        title="Update LUNA before continuing"
+      />
     );
   }
   if (access.kind === 'storage_unavailable') {
     return (
-      <section className="placeholder">
-        <h1>AVYL cannot safely save work on this tablet</h1>
-        <p role="alert">Free space on this tablet or contact the Owner for help.</p>
-      </section>
+      <ErrorScreen
+        message="Free space on this tablet or contact the Owner for help."
+        title="LUNA cannot safely save work on this tablet"
+      />
     );
   }
   if (access.kind === 'fatal_startup_error') {
     return (
-      <section className="placeholder">
-        <h1>Something went wrong starting AVYL</h1>
-        <p role="alert">Try again. Your saved work remains on this tablet.</p>
-        <button onClick={retry}>Try again</button>
-        <WorkerAccountAccess label="Sign out" />
-      </section>
+      <ErrorScreen
+        actions={
+          <>
+            {tryAgain}
+            <WorkerAccountAccess label="Sign out" />
+          </>
+        }
+        message="Try again. Your saved work remains on this tablet."
+        title="Something went wrong starting LUNA"
+      />
     );
   }
   if (access.kind === 'offline_unverified') {
     return (
-      <section className="placeholder">
-        <h1>Internet needed to verify this tablet</h1>
-        <p>Connect to the internet before continuing with shop work.</p>
-      </section>
+      <OfflineScreen
+        message="Connect to the internet before continuing with shop work."
+        title="Internet needed to verify this tablet"
+      />
     );
   }
   if (access.kind === 'offline_blocked') {
     return (
-      <section className="placeholder">
-        <h1>Connect to sign in</h1>
-        <p>A fresh sign-in needs an internet connection.</p>
-      </section>
+      <OfflineScreen
+        message="A fresh sign-in needs an internet connection."
+        title="Connect to sign in"
+      />
     );
   }
   if (access.kind === 'auth_failure') {
     return (
-      <section className="placeholder">
-        <h1>Please sign in again</h1>
-        <p role="alert">Your saved work remains on this tablet.</p>
-        <Link to="/sign-in" state={{ from: location }}>
-          Go to sign in
-        </Link>
-      </section>
+      <AccessDeniedScreen
+        actions={
+          <SystemLink state={{ from: location }} to="/sign-in">
+            Go to sign in
+          </SystemLink>
+        }
+        message="Your saved work remains on this tablet."
+        title="Please sign in again"
+      />
     );
   }
   if (startupState === 'ACCOUNT_CHANGED') {
-    return <p role="status">Checking this account…</p>;
+    return (
+      <RecoveryScreen
+        busy
+        message="Wait while LUNA verifies this account."
+        title="Checking this account…"
+      />
+    );
   }
   if (access.kind === 'retryable_error') {
     return (
-      <section className="placeholder">
-        <h1>Could not check shop access</h1>
-        <p role="alert">Check the connection and try again.</p>
-        <button onClick={retry}>Try again</button>
-      </section>
+      <ErrorScreen
+        actions={tryAgain}
+        message="Check the connection and try again."
+        title="Could not check shop access"
+      />
     );
   }
   return <Navigate to="/sign-in" replace />;
@@ -345,22 +368,11 @@ function WorkerCreditRepaymentRoute() {
 }
 
 function AppRoutes() {
-  const { capabilities, account, signOut, inspectSignOutWork, signOutError } = useAccess();
+  const { capabilities, account, signOutError } = useAccess();
   const location = useLocation();
   const workerRoute = location.pathname.startsWith('/worker');
   const workerExperience =
     workerRoute || account?.role === 'worker' || capabilities.canUseCachedWorkerShell;
-  const protectedAccess = capabilities.canViewOperationalProjection;
-  // The LUNA Owner shell carries its own brand, account menu and sign-out.
-  const ownerShellExperience =
-    location.pathname.startsWith('/owner') && capabilities.canAccessOwnerOnlineRoutes;
-  const focusedSetup = [
-    '/',
-    '/sign-in',
-    '/auth/callback',
-    '/first-run/shop',
-    '/worker/invitations',
-  ].includes(location.pathname);
   return (
     <>
       {/* The Worker shell supplies the page's own <main>; a wrapper main would nest two. */}
@@ -368,28 +380,12 @@ function AppRoutes() {
         className={workerExperience ? 'app-shell app-shell-worker' : 'app-shell'}
         role={workerExperience ? undefined : 'main'}
       >
-        {!workerExperience && (
-          <>
-            {!ownerShellExperience && !focusedSetup && (
-              <header className="site-header">
-                <Link to="/" className="brand">
-                  AVYL Digital Labs
-                </Link>
-                <span>Remote Shop Control</span>
-                {protectedAccess && (
-                  <button
-                    className="quiet-button"
-                    onClick={() => void signOutAfterInspection(inspectSignOutWork, signOut)}
-                  >
-                    Sign out
-                  </button>
-                )}
-              </header>
-            )}
-            {signOutError && <p role="alert">{signOutError}</p>}
-          </>
+        {!workerExperience && signOutError && (
+          <p className="luna-system-inline-alert" role="alert">
+            {signOutError}
+          </p>
         )}
-        <Suspense fallback={<LoadingPage />}>
+        <Suspense fallback={<PageLoadingScreen />}>
           <Routes>
             {import.meta.env.VITE_AVYL_E2E === 'true' && (
               <Route path="/e2e-update/*" element={<div data-testid="e2e-update-shell" />} />
@@ -501,7 +497,10 @@ function AppRoutes() {
               element={<WorkerOnlineInventoryRoute page={WorkerSavedItemPage} />}
             />
             <Route path="/worker/*" element={<WorkerRoute />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
+            {import.meta.env.VITE_AVYL_E2E === 'true' && (
+              <Route path="/e2e-crash" element={<E2eCrash />} />
+            )}
+            <Route path="*" element={<NotFoundScreen />} />
           </Routes>
         </Suspense>
       </div>
@@ -510,10 +509,17 @@ function AppRoutes() {
   );
 }
 
+/** Browser-test only (VITE_AVYL_E2E): proves the error boundary shows the LUNA recovery screen. */
+function E2eCrash(): never {
+  throw new Error('e2e deliberate render failure');
+}
+
 export function App() {
   return (
-    <AccessProvider>
-      <AppRoutes />
-    </AccessProvider>
+    <RoutedErrorBoundary>
+      <AccessProvider>
+        <AppRoutes />
+      </AccessProvider>
+    </RoutedErrorBoundary>
   );
 }

@@ -4,11 +4,110 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#173b35" />
-    <meta name="description" content="AVYL Remote Shop Control System" />
-    <title>AVYL Remote Shop Control</title>
+    <meta name="description" content="LUNA by AVYL Digital Labs" />
+    <title>LUNA</title>
+    <style>
+      /* Shown until the app script has loaded, so a refresh never starts as a blank white page.
+         It names no shop, person or data: it exists before anything is known. */
+      html:has(.luna-boot) {
+        scrollbar-gutter: auto;
+      }
+      .luna-boot {
+        box-sizing: border-box;
+        min-height: 100vh;
+        min-height: 100dvh;
+        display: grid;
+        align-content: center;
+        justify-items: center;
+        gap: 0.9rem;
+        padding: 1rem;
+        color: #121212;
+        background: #f0efed url('/brand/luna/luna-background.webp') center / cover no-repeat;
+        font-family:
+          Inter,
+          ui-sans-serif,
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          sans-serif;
+        text-align: center;
+      }
+      .luna-boot img {
+        width: 3.4rem;
+        height: 3.4rem;
+        object-fit: contain;
+      }
+      .luna-boot-name {
+        margin: 0;
+        color: #7b3f98;
+        font:
+          750 1.4rem/1 Futura,
+          'Century Gothic',
+          'Avenir Next',
+          sans-serif;
+        letter-spacing: 0.14em;
+      }
+      .luna-boot-button {
+        min-height: 2.75rem;
+        padding: 0.65rem 1.15rem;
+        border: 2px solid #7b3f98;
+        border-radius: 0.6rem;
+        background: #7b3f98;
+        color: #fff;
+        font:
+          700 1rem/1 Inter,
+          ui-sans-serif,
+          system-ui,
+          sans-serif;
+        cursor: pointer;
+      }
+      .luna-boot-button[hidden] {
+        display: none;
+      }
+      .luna-boot-text {
+        margin: 0;
+        padding: 0.6rem 1.1rem;
+        border-radius: 0.8rem;
+        background: rgb(229 229 231 / 92%);
+        color: #4a4a52;
+        font-weight: 650;
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="luna-boot" role="status">
+        <img src="/brand/luna/luna-symbol.png" alt="" width="54" height="54" />
+        <p class="luna-boot-name">LUNA</p>
+        <p class="luna-boot-text">Starting LUNA…</p>
+        <button class="luna-boot-button" type="button" hidden>Reload LUNA</button>
+      </div>
+    </div>
+    <noscript>
+      <p style="padding: 1rem; font-family: system-ui, sans-serif">
+        LUNA needs JavaScript to run. Turn JavaScript on in this browser, then reload.
+      </p>
+    </noscript>
+    <script>
+      // If the app script cannot be downloaded, say so (with a way forward) instead of showing
+      // "Starting LUNA…" forever. Event-driven: no timer is used to guess at a failure.
+      document.addEventListener(
+        'error',
+        function (event) {
+          var target = event.target;
+          if (!target || target.tagName !== 'SCRIPT') return;
+          var text = document.querySelector('.luna-boot-text');
+          var button = document.querySelector('.luna-boot-button');
+          if (!text || !button) return;
+          text.textContent = 'LUNA could not load. Check your connection, then reload.';
+          button.hidden = false;
+          button.onclick = function () {
+            location.reload();
+          };
+        },
+        true,
+      );
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

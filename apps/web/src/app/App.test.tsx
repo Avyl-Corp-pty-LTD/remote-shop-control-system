@@ -151,9 +151,8 @@ describe('authentication and access routes', () => {
   it('shows the authentication restoration loading state', async () => {
     mocks.access = { kind: 'loading' };
     renderAt('/owner');
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      'Checking your sign-in and shop access',
-    );
+    expect(await screen.findByRole('heading', { name: 'Checking your access…' })).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent('Preparing your LUNA workspace.');
   });
 
   it('redirects unauthenticated protected navigation to sign in', async () => {
@@ -164,7 +163,7 @@ describe('authentication and access routes', () => {
   it('keeps the Worker route behind the startup authority gate', async () => {
     mocks.access = { kind: 'loading' };
     renderAt('/worker');
-    expect(await screen.findByRole('heading', { name: 'Starting AVYL…' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Starting LUNA…' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: /Today at/ })).not.toBeInTheDocument();
   });
 
@@ -494,5 +493,132 @@ describe('authentication and access routes', () => {
     expect(await screen.findByText(/AVYL could not check saved work/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Stay signed in' }));
     expect(mocks.signOut).not.toHaveBeenCalled();
+  });
+});
+
+describe('LUNA system screens across the application shell', () => {
+  afterEach(() => {
+    cleanup();
+  });
+  beforeEach(() => {
+    mocks.access = { kind: 'unauthenticated' };
+    mocks.retry.mockReset();
+  });
+
+  function expectBranded(container: HTMLElement) {
+    expect(container.querySelector('.luna-system-page')).not.toBeNull();
+    expect(container.querySelector('img[src="/brand/luna/luna-symbol.png"]')).not.toBeNull();
+    // Nothing unstyled, development-looking or carrying the retired product name.
+    expect(container.querySelector('.placeholder')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/AVYL/u);
+    expect(screen.queryByText('Remote Shop Control')).toBeNull();
+  }
+
+  it('shows a branded Page not found for an unknown route instead of silently redirecting', async () => {
+    const { container } = renderAt('/definitely-not-a-page');
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Sign in' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Go to LUNA home' })).toHaveAttribute('href', '/');
+    expectBranded(container);
+  });
+
+  it('shows the same Page not found for an unknown path under /owner, even when signed in as an Owner', async () => {
+    mocks.access = {
+      kind: 'owner_ready',
+      membership: { id: 'm1', shopId: 's1', shopName: 'Test Shop', role: 'owner', revokedAt: null },
+    };
+    const { container } = renderAt('/owner/not-a-real-page');
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
+    expectBranded(container);
+    // A 404 never exposes the shop.
+    expect(screen.queryByText('Test Shop')).toBeNull();
+  });
+
+  it.each([
+    '/owner',
+    '/owner/stock?view=costing',
+    '/owner/cash/movements',
+    '/owner/settings/workers',
+  ])(
+    'opening the protected Owner deep link %s shows only the branded access check while loading',
+    async (path) => {
+      mocks.access = { kind: 'loading' };
+      const { container } = renderAt(path);
+      expect(await screen.findByRole('heading', { name: 'Checking your access…' })).toBeVisible();
+      expect(screen.getByRole('status')).toHaveTextContent('Preparing your LUNA workspace.');
+      expectBranded(container);
+      // No protected workspace, navigation, shop or account detail is rendered while authority is unknown.
+      expect(screen.queryByRole('navigation')).toBeNull();
+      expect(screen.queryByRole('heading', { name: 'Shop Overview' })).toBeNull();
+      expect(document.body.textContent).not.toMatch(/Test Shop|Owner home|Sign out/u);
+    },
+  );
+
+  it.each(['/worker', '/worker/sale', '/worker/stock', '/worker/saved'])(
+    'opening the protected Worker deep link %s shows only the branded startup while loading',
+    async (path) => {
+      mocks.access = { kind: 'loading' };
+      const { container } = renderAt(path);
+      expect(await screen.findByRole('heading', { name: 'Starting LUNA…' })).toBeVisible();
+      expectBranded(container);
+      expect(screen.queryByRole('heading', { name: /Today at/u })).toBeNull();
+      expect(document.body.textContent).not.toMatch(/Test Shop/u);
+    },
+  );
+
+  it.each([
+    ['configuration_error', 'LUNA is not ready'],
+    ['no_active_membership', 'Shop access ended'],
+    ['revoked', 'Shop access ended'],
+    ['ambiguous', 'Shop access needs attention'],
+    ['account_changed', 'Checking this account'],
+    ['needs_verification', 'Internet needed to verify this tablet'],
+    ['local_state_incompatible', 'This tablet needs attention'],
+    ['unsupported_browser', 'LUNA needs Chrome on this tablet'],
+    ['app_update_required', 'Update LUNA before continuing'],
+    ['storage_unavailable', 'LUNA cannot safely save work on this tablet'],
+    ['fatal_startup_error', 'Something went wrong starting LUNA'],
+    ['auth_failure', 'Please sign in again'],
+    ['retryable_error', 'Could not check shop access'],
+  ])(
+    'the %s state ends in a branded LUNA screen, never an endless loading screen',
+    async (kind, heading) => {
+      mocks.access = { kind };
+      const { container } = renderAt('/owner');
+      expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument();
+      expectBranded(container);
+      expect(screen.queryByRole('heading', { name: 'Checking your access…' })).toBeNull();
+      expect(container.querySelector('[aria-busy="true"]')).toBeNull();
+    },
+  );
+
+  it('access-denied screens name no shop or person', async () => {
+    mocks.access = { kind: 'revoked' };
+    renderAt('/owner');
+    await screen.findByRole('heading', { name: 'Shop access ended' });
+    expect(document.body.textContent).not.toMatch(/Test Shop|@|owner@|worker@/u);
+  });
+
+  it('a failed access read offers Try again, which asks the app to re-check (no sign-out, no guess)', async () => {
+    mocks.access = { kind: 'retryable_error', message: 'x' };
+    renderAt('/owner');
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    expect(mocks.retry).toHaveBeenCalledOnce();
+    expect(mocks.signOut).not.toHaveBeenCalled();
+  });
+
+  it('an expired session offers a link to sign in and keeps the saved-work promise', async () => {
+    mocks.access = { kind: 'auth_failure' };
+    renderAt('/owner');
+    const link = await screen.findByRole('link', { name: 'Go to sign in' });
+    expect(link).toHaveAttribute('href', '/sign-in');
+    expect(screen.getByText('Your saved work remains on this tablet.')).toBeInTheDocument();
+  });
+
+  it('the old white "AVYL Digital Labs" page header never appears', async () => {
+    mocks.access = { kind: 'retryable_error', message: 'x' };
+    renderAt('/owner');
+    await screen.findByRole('heading', { name: 'Could not check shop access' });
+    expect(screen.queryByText('AVYL Digital Labs')).toBeNull();
   });
 });

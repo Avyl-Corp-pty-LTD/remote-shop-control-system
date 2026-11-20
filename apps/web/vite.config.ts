@@ -36,7 +36,8 @@ export default defineConfig({
       },
       workbox: {
         navigateFallback: '/index.html',
-        globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
+        // webp: the LUNA background image must also be available on an offline cold start.
+        globPatterns: ['**/*.{js,css,html,png,svg,webp,woff2}'],
         cacheId: 'avyl-shop-shell-v1',
         cleanupOutdatedCaches: false,
         clientsClaim: false,

@@ -28,19 +28,19 @@ describe('Worker startup messages', () => {
   });
 
   it.each([
-    ['loading', 'BOOTING', 'Starting AVYL…'],
-    ['loading', 'AUTH_UNKNOWN', 'Starting AVYL…'],
-    ['loading', 'AUTHENTICATED', 'Starting AVYL…'],
+    ['loading', 'BOOTING', 'Starting LUNA…'],
+    ['loading', 'AUTH_UNKNOWN', 'Starting LUNA…'],
+    ['loading', 'AUTHENTICATED', 'Starting LUNA…'],
     ['loading', 'MEMBERSHIP_LOADING', 'Getting the shop ready…'],
     ['account_changed', 'ACCOUNT_CHANGED', 'Checking this account'],
     ['needs_verification', 'NEEDS_VERIFICATION', 'Internet needed to verify this tablet'],
     ['auth_failure', 'AUTH_EXPIRED', 'Your session has expired'],
     ['revoked', 'MEMBERSHIP_REVOKED', 'Shop access has been removed'],
     ['local_state_incompatible', 'LOCAL_STATE_INCOMPATIBLE', 'This tablet needs attention'],
-    ['fatal_startup_error', 'FATAL_STARTUP_ERROR', 'Something went wrong starting AVYL'],
-    ['unsupported_browser', 'FATAL_STARTUP_ERROR', 'AVYL needs Chrome on this tablet'],
-    ['storage_unavailable', 'FATAL_STARTUP_ERROR', 'AVYL cannot safely save work'],
-    ['app_update_required', 'FATAL_STARTUP_ERROR', 'Update AVYL before continuing'],
+    ['fatal_startup_error', 'FATAL_STARTUP_ERROR', 'Something went wrong starting LUNA'],
+    ['unsupported_browser', 'FATAL_STARTUP_ERROR', 'LUNA needs Chrome on this tablet'],
+    ['storage_unavailable', 'FATAL_STARTUP_ERROR', 'LUNA cannot safely save work'],
+    ['app_update_required', 'FATAL_STARTUP_ERROR', 'Update LUNA before continuing'],
     ['offline_blocked', 'SIGNED_OUT', 'Internet needed to sign in'],
   ])('presents %s in plain Worker language', (kind, state, heading) => {
     mocks.access = { kind };
