@@ -45,8 +45,7 @@ export function OwnerOpeningFloat({
     let live = true;
     const client = getSupabaseClient();
     if (client.kind !== 'ready') return;
-    void client.client
-      .rpc('luna_owner_setup_readiness_v1', { p_shop_id: shopId })
+    void Promise.resolve(client.client.rpc('luna_owner_setup_readiness_v1', { p_shop_id: shopId }))
       .then(({ data, error }) => {
         if (!live) return;
         if (error || !data || typeof data !== 'object' || Array.isArray(data)) {
@@ -56,6 +55,13 @@ export function OwnerOpeningFloat({
           return;
         }
         if ((data as Record<string, unknown>).openingFloatRecorded === true) setDone(true);
+      })
+      .catch(() => {
+        // A failed status read must not become an unhandled rejection; the form stays usable.
+        if (live)
+          setMessage(
+            'Opening float status is unavailable. Refresh the shop status before continuing.',
+          );
       });
     return () => {
       live = false;

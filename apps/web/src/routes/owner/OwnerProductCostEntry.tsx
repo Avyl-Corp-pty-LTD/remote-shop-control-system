@@ -47,6 +47,24 @@ export type ProductCostWriter = {
   readonly onUnresolvedChange: (value: boolean) => void;
 };
 
+/** Says why the server refused a cost, so the Owner is not sent to re-check a correct amount. */
+function refusalText(code: string): string {
+  switch (code) {
+    case 'session_not_active':
+      return 'The cost was not saved: the shop is not open for setup right now (for example it is closing). Your entry is kept.';
+    case 'costing_already_active':
+      return 'The cost was not saved: costing is already active, so opening costs are locked.';
+    case 'declaration_revision_conflict':
+      return 'The cost was not saved: a newer cost was saved for this product meanwhile. Use Refresh, check it, then save again. Your entry is kept.';
+    case 'product_not_found':
+      return 'The cost was not saved: this product is no longer available for costing. Use Refresh.';
+    case 'connection':
+      return 'The cost was not saved because LUNA could not be reached. Check the connection and try again. Your entry is kept.';
+    default:
+      return 'The cost was not saved. Check the amount and note, then try again.';
+  }
+}
+
 function centsToRands(cents: string): string {
   const padded = cents.padStart(3, '0');
   return `${padded.slice(0, -2)}.${padded.slice(-2)}`;
@@ -252,15 +270,16 @@ export function OwnerProductCostEntry({
           error: false,
         });
       } else {
+        const code =
+          result.kind === 'rejected' ||
+          result.kind === 'needs_attention' ||
+          result.kind === 'not_recorded'
+            ? result.code
+            : 'connection';
         setMessage({
-          text: 'The cost was not saved. Check the amount and note, then try again.',
+          text: refusalText(code),
           error: true,
-          code:
-            result.kind === 'rejected' ||
-            result.kind === 'needs_attention' ||
-            result.kind === 'not_recorded'
-              ? result.code
-              : 'connection',
+          code,
         });
       }
       try {

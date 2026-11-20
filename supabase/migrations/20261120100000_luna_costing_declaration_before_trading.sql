@@ -19,6 +19,10 @@ declare source text; patched text;
   new_rule text:='s.id=op.shop_session_id and s.state in (''open'',''active'')) then';
 begin
   source:=pg_catalog.pg_get_functiondef('public.inventory_costing_declaration_save_v1(jsonb)'::regprocedure);
+  -- Already patched (a manual re-run): nothing to do.
+  if position(new_rule in source)>0 and position(old_rule in source)=0 then
+    return;
+  end if;
   if (length(source)-length(replace(source,old_rule,'')))/length(old_rule)<>1 then
     raise exception 'declaration_session_rule_anchor_missing_or_ambiguous' using errcode='P0001';
   end if;

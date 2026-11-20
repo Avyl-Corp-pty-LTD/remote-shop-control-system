@@ -361,6 +361,21 @@ describe('OwnerProductCostEntry — locks', () => {
     expect(screen.getByLabelText(/Total paid/)).toHaveValue('5');
   });
 
+  it.each([
+    ['session_not_active', /not open for setup right now/],
+    ['costing_already_active', /costing is already active/],
+    ['declaration_revision_conflict', /a newer cost was saved for this product/],
+  ])('says why the server refused a save (%s) and keeps the entry', async (code, text) => {
+    const user = userEvent.setup();
+    mocks.submitDeclaration.mockResolvedValue({ kind: 'needs_attention', code });
+    renderEntry({});
+    await user.type(screen.getByLabelText(/Total paid/), '5');
+    await user.type(screen.getByLabelText(/Where does this figure/), 'Invoice');
+    await user.click(screen.getByRole('button', { name: 'Save cost' }));
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Total paid/)).toHaveValue('5');
+  });
+
   it('when saved costs could not be read, never calls the cost missing and sends nothing on Save', async () => {
     const user = userEvent.setup();
     renderEntry({ declarationsState: 'failed' });
