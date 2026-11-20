@@ -192,11 +192,31 @@ function LoadingCard({ title, text }: { title: string; text: string }) {
   );
 }
 
-function UnreachableCard({ children }: { children?: ReactNode }) {
+/**
+ * "Check your internet connection" is only true when the browser is actually offline. When the person is online
+ * and LUNA's service refused or failed, telling them to check their connection sends them nowhere, so that case
+ * says what is true and offers the other way in.
+ */
+function browserIsOffline(error?: unknown): boolean {
+  if (error instanceof Error && error.message === 'offline') return true;
+  return typeof navigator !== 'undefined' && navigator.onLine === false;
+}
+
+function UnreachableCard({
+  offline = browserIsOffline(),
+  children,
+}: {
+  offline?: boolean;
+  children?: ReactNode;
+}) {
   return (
     <AuthCard
-      title="We couldn’t reach LUNA"
-      intro="Check your internet connection, then try again."
+      title={offline ? 'We couldn’t reach LUNA' : 'LUNA isn’t responding'}
+      intro={
+        offline
+          ? 'Check your internet connection, then try again.'
+          : 'You are connected to the internet, but LUNA did not answer as expected. Try again in a moment. If it keeps happening, contact the person who set up LUNA.'
+      }
     >
       <div className="luna-onboarding-actions">
         <button className="luna-onboarding-primary" onClick={() => window.location.reload()}>
@@ -227,9 +247,9 @@ export function FirstRunEntry() {
 }
 
 function OwnerRegistration() {
-  const [availability, setAvailability] = useState<'loading' | 'error' | RegistrationAvailability>(
-    'loading',
-  );
+  const [availability, setAvailability] = useState<
+    'loading' | 'error' | 'offline' | RegistrationAvailability
+  >('loading');
   const [attempt, setAttempt] = useState(0);
   const [pending, setPending] = useState<PendingRegistration | null>(() =>
     readPendingRegistration(),
@@ -240,7 +260,9 @@ function OwnerRegistration() {
     let live = true;
     getRegistrationAvailability()
       .then((value) => live && setAvailability(value))
-      .catch(() => live && setAvailability('error'));
+      .catch(
+        (error: unknown) => live && setAvailability(browserIsOffline(error) ? 'offline' : 'error'),
+      );
     return () => {
       live = false;
     };
@@ -248,11 +270,16 @@ function OwnerRegistration() {
 
   // An initialized deployment never shows first-Owner registration (state F).
   if (availability === 'initialized') return <Navigate to="/sign-in" replace />;
-  if (availability === 'error') {
+  if (availability === 'error' || availability === 'offline') {
+    const offline = availability === 'offline';
     return (
       <AuthCard
-        title="We couldn’t reach LUNA"
-        intro="Check your internet connection, then try again."
+        title={offline ? 'We couldn’t reach LUNA' : 'LUNA isn’t responding'}
+        intro={
+          offline
+            ? 'Check your internet connection, then try again.'
+            : 'You are connected to the internet, but LUNA did not answer as expected. Try again in a moment. If it keeps happening, contact the person who set up LUNA.'
+        }
       >
         <div className="luna-onboarding-actions">
           <button
@@ -264,6 +291,10 @@ function OwnerRegistration() {
           >
             Try again
           </button>
+          {/* Someone who already has a LUNA account must never be stuck behind a setup-service failure. */}
+          <Link className="luna-onboarding-secondary" to="/sign-in">
+            Sign in
+          </Link>
         </div>
       </AuthCard>
     );

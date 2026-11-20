@@ -1,4 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.117.0';
+import { allowedRequestOrigin, redirectOrigin } from '../_shared/origin.ts';
 
 const corsHeadersBase = {
   'Access-Control-Allow-Headers': 'authorization, apikey, x-client-info, content-type',
@@ -16,17 +17,14 @@ function json(status: number, body: Record<string, unknown>, origin: string) {
     },
   });
 }
+function originEnvironment() {
+  return {
+    allowed: Deno.env.get('LUNA_ALLOWED_ORIGIN'),
+    supabaseUrl: Deno.env.get('SUPABASE_URL'),
+  };
+}
 function allowedOrigin(request: Request) {
-  const configured = Deno.env.get('LUNA_ALLOWED_ORIGIN');
-  const actual = request.headers.get('origin');
-  if (!configured || !actual) return null;
-  try {
-    return new URL(actual).origin === new URL(configured).origin
-      ? new URL(configured).origin
-      : null;
-  } catch {
-    return null;
-  }
+  return allowedRequestOrigin(request.headers.get('origin'), originEnvironment());
 }
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -88,7 +86,7 @@ Deno.serve(async (request) => {
   }
   if (context.deliveryStatus === 'sent' && body.resend !== true)
     return json(200, { deliveryStatus: 'sent' }, origin);
-  const redirectTo = `${new URL(Deno.env.get('LUNA_ALLOWED_ORIGIN')!).origin}/auth/callback?flow=worker-invitation`;
+  const redirectTo = `${redirectOrigin(origin, originEnvironment())}/auth/callback?flow=worker-invitation`;
   let invitedUserId: string | null = null;
   let inviteError: { code?: string } | null = null;
   if (context.deliveryStatus === 'existing_account') {

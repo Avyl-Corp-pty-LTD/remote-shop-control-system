@@ -1,3 +1,4 @@
+import { allowedRequestOrigin, redirectOrigin } from '../_shared/origin.ts';
 const corsHeadersBase = {
   'Access-Control-Allow-Headers': 'authorization, apikey, x-client-info, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
@@ -16,16 +17,15 @@ function json(status: number, body: Record<string, unknown>, origin: string) {
   });
 }
 
+function originEnvironment() {
+  return {
+    allowed: Deno.env.get('LUNA_ALLOWED_ORIGIN'),
+    supabaseUrl: Deno.env.get('SUPABASE_URL'),
+  };
+}
+
 function originAllowed(request: Request) {
-  const configured = Deno.env.get('LUNA_ALLOWED_ORIGIN');
-  const requestOrigin = request.headers.get('origin');
-  if (!configured || !requestOrigin) return null;
-  try {
-    const expected = new URL(configured).origin;
-    return new URL(requestOrigin).origin === expected ? expected : null;
-  } catch {
-    return null;
-  }
+  return allowedRequestOrigin(request.headers.get('origin'), originEnvironment());
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -240,8 +240,7 @@ Deno.serve(async (request) => {
   if (outcome === 'recently_sent') return json(429, { error: 'recently_sent' }, origin);
   if (outcome === 'not_eligible') return json(403, { error: 'registration_not_permitted' }, origin);
 
-  const siteUrl = Deno.env.get('LUNA_ALLOWED_ORIGIN')!;
-  const redirectTo = `${new URL(siteUrl).origin}/auth/callback?flow=owner-registration`;
+  const redirectTo = `${redirectOrigin(origin, originEnvironment())}/auth/callback?flow=owner-registration`;
   const invite = () =>
     authPost(
       configuration.url,

@@ -217,11 +217,34 @@ describe('Welcome to LUNA registration', () => {
     expect(screen.queryByLabelText('Full name')).toBeNull();
   });
 
-  it('offers a retry when LUNA cannot be reached', async () => {
-    mocks.invoke.mockResolvedValue({ data: null, error: new TypeError('Failed to fetch') });
+  it('tells an offline person to check their connection, and offers a retry', async () => {
+    const { FunctionsFetchError } = await import('@supabase/supabase-js');
+    mocks.invoke.mockResolvedValue({
+      data: null,
+      error: new FunctionsFetchError(new TypeError('Failed to fetch')),
+    });
     renderAt('/');
     expect(await screen.findByRole('heading', { name: 'We couldn’t reach LUNA' })).toBeTruthy();
+    expect(screen.getByText('Check your internet connection, then try again.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  });
+
+  it('never blames the internet connection when LUNA refused or failed while the person is online', async () => {
+    const { FunctionsHttpError } = await import('@supabase/supabase-js');
+    for (const status of [403, 500, 503]) {
+      cleanup();
+      mocks.invoke.mockResolvedValue({
+        data: null,
+        error: new FunctionsHttpError(new Response('forbidden', { status })),
+      });
+      renderAt('/');
+      expect(await screen.findByRole('heading', { name: 'LUNA isn’t responding' })).toBeTruthy();
+      expect(screen.queryByText(/Check your internet connection/u)).toBeNull();
+      expect(screen.getByText(/You are connected to the internet/u)).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+      // A person who already has an account is never stuck behind a setup-service failure.
+      expect(screen.getByRole('link', { name: 'Sign in' })).toBeTruthy();
+    }
   });
 });
 
