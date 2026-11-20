@@ -108,6 +108,18 @@ export default function OwnerStockPage({
   const [editingThreshold, setEditingThreshold] = useState<string | null>(null);
   const [thresholdBusy, setThresholdBusy] = useState<string | null>(null);
   const openingSubmitLock = useRef(false);
+  // Async opening-stock continuations apply only to the same mounted page and shop they started for.
+  const openingShopRef = useRef<string | null>(account?.shopId ?? null);
+  useEffect(() => {
+    openingShopRef.current = account?.shopId ?? null;
+  }, [account?.shopId]);
+  const openingMountedRef = useRef(true);
+  useEffect(() => {
+    openingMountedRef.current = true;
+    return () => {
+      openingMountedRef.current = false;
+    };
+  }, []);
   const stockLoadState = stockStateShopId === account?.shopId ? stockReaderState : 'loading';
   const rows =
     stockStateShopId === account?.shopId && stockReaderState === 'loaded' ? stockRows : null;
@@ -346,10 +358,15 @@ export default function OwnerStockPage({
     try {
       // Re-read eligibility from the server right before sending: a product initialized or
       // deactivated since this list loaded must never be sent. Leave it out and let the Owner check.
+      const startedForShop = account.shopId;
+      const stillCurrent = () =>
+        openingMountedRef.current && openingShopRef.current === startedForShop;
       let fresh: StockProductRow[];
       try {
         fresh = await loadStockProducts(state.client, account.shopId);
+        if (!stillCurrent()) return;
       } catch {
+        if (!stillCurrent()) return;
         setOpeningFormMessage(
           'Stock could not be checked just now. Nothing was recorded. Try again.',
         );
@@ -375,6 +392,7 @@ export default function OwnerStockPage({
       }
       // Opening stock needs a session record but not trading: open one quietly if there is none.
       const setupSession = await ensureSetupSession(shopSession);
+      if (!stillCurrent()) return;
       if (!setupSession.ok) {
         setNotice(setupSession.message);
         return;
@@ -443,6 +461,7 @@ export default function OwnerStockPage({
         // sent again; quantities typed for products that are still eligible are kept.
         void loadStockProducts(state.client, account.shopId)
           .then((latest) => {
+            if (!stillCurrent()) return;
             setStockRows(latest);
             const eligible = new Set(
               latest
