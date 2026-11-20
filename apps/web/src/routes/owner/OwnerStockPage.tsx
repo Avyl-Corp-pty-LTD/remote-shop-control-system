@@ -351,6 +351,9 @@ export default function OwnerStockPage({
       setNotice('Connect to set opening stock. Nothing was recorded.');
       return;
     }
+    const startedForShop = account.shopId;
+    const stillCurrent = () =>
+      openingMountedRef.current && openingShopRef.current === startedForShop;
     const attemptId = crypto.randomUUID();
     openingSubmitLock.current = true;
     setOpeningBusy(true);
@@ -358,9 +361,6 @@ export default function OwnerStockPage({
     try {
       // Re-read eligibility from the server right before sending: a product initialized or
       // deactivated since this list loaded must never be sent. Leave it out and let the Owner check.
-      const startedForShop = account.shopId;
-      const stillCurrent = () =>
-        openingMountedRef.current && openingShopRef.current === startedForShop;
       let fresh: StockProductRow[];
       try {
         fresh = await loadStockProducts(state.client, account.shopId);
@@ -400,6 +400,7 @@ export default function OwnerStockPage({
       const unresolvedOpening = (
         await listOpenInventoryAttemptRecovery(localDatabase, account.shopId)
       ).some((entry) => entry.operationType === 'inventory.opening_balance');
+      if (!stillCurrent()) return;
       if (unresolvedOpening) {
         setOpeningOutcomeUnknown(true);
         setNotice(
@@ -436,6 +437,9 @@ export default function OwnerStockPage({
           })),
         },
       );
+      // The operation may already have reached the server; its attempt stays in this device's
+      // recovery list either way. Only the page and shop that sent it show the outcome.
+      if (!stillCurrent()) return;
       if (outcome.kind === 'recorded') {
         setNotice('Opening stock recorded. Stock values are refreshing.');
         void invalidateStockReads().catch(() => undefined);
@@ -479,7 +483,8 @@ export default function OwnerStockPage({
         setNotice(`Opening stock was not recorded (${outcome.code}).`);
       }
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Opening stock was not recorded.');
+      if (stillCurrent())
+        setNotice(error instanceof Error ? error.message : 'Opening stock was not recorded.');
     } finally {
       openingSubmitLock.current = false;
       setOpeningBusy(false);

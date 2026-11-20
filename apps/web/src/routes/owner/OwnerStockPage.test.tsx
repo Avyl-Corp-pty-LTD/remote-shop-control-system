@@ -665,6 +665,23 @@ describe('Owner stock page', () => {
       expect(sessionState.runAsync).not.toHaveBeenCalled();
     });
 
+    it('sends nothing if the page goes away while earlier requests are being checked', async () => {
+      let resolveRecovery: (rows: unknown) => void = () => undefined;
+      mocks.loadStock.mockResolvedValue(items);
+      sessionState.value = 'open';
+      renderPage();
+      const view = { unmount: cleanup };
+      fireEvent.change(await qty('Soap'), { target: { value: '3' } });
+      mocks.listRecovery.mockReturnValueOnce(new Promise((resolve) => (resolveRecovery = resolve)));
+      fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
+      await waitFor(() => expect(mocks.listRecovery).toHaveBeenCalled());
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      view.unmount();
+      resolveRecovery([]);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(mocks.submitOpening).not.toHaveBeenCalled();
+    });
+
     it('records nothing when eligibility cannot be re-read', async () => {
       mocks.loadStock.mockResolvedValueOnce(items).mockRejectedValueOnce(new Error('offline'));
       renderPage();
