@@ -1079,7 +1079,6 @@ export default function OwnerStockPage({
                   deviceId: account.deviceId,
                   membershipId: account.membershipId,
                   shopSessionId: shopSession.session?.id ?? null,
-                  sessionActive: setupSessionAvailability(shopSession) !== 'unavailable',
                   ensureSession: () => ensureSetupSession(shopSession),
                   canSync: capabilities.canSync,
                   client: ownerCostClient.client,

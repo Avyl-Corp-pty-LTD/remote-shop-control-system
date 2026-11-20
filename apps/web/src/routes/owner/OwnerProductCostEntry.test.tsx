@@ -54,7 +54,6 @@ function renderEntry(opts: {
   rows?: StockProductRow[];
   revisions?: CostingRevision[];
   canSync?: boolean;
-  sessionActive?: boolean;
   declarationsState?: CostingSetupState['declarationsState'];
   /** A failed status read clears the status, as the real hook does. */
   clearStatusOnFailedReload?: boolean;
@@ -95,7 +94,6 @@ function renderEntry(opts: {
       deviceId: 'd',
       membershipId: 'm',
       shopSessionId: 'sess',
-      sessionActive: opts.sessionActive ?? true,
       ...(opts.ensureSession ? { ensureSession: opts.ensureSession } : {}),
       canSync: opts.canSync ?? true,
       client: {} as never,
@@ -306,7 +304,7 @@ describe('OwnerProductCostEntry — saving', () => {
 describe('OwnerProductCostEntry — locks', () => {
   it('enables Save as soon as a valid entry exists, and not before', async () => {
     const user = userEvent.setup();
-    renderEntry({ sessionActive: false });
+    renderEntry({});
     const save = screen.getByRole('button', { name: 'Save cost' });
     expect(save).toBeDisabled();
     await user.type(screen.getByLabelText(/Total paid/), '5');
@@ -331,7 +329,7 @@ describe('OwnerProductCostEntry — locks', () => {
     const user = userEvent.setup();
     mocks.submitDeclaration.mockResolvedValue({ kind: 'recorded', code: 'declaration_saved' });
     const ensureSession = vi.fn().mockResolvedValue({ ok: true, sessionId: 'setup-session' });
-    renderEntry({ sessionActive: false, ensureSession });
+    renderEntry({ ensureSession });
     await user.type(screen.getByLabelText(/Total paid/), '5');
     await user.type(screen.getByLabelText(/Where does this figure/), 'Invoice');
     await user.click(screen.getByRole('button', { name: 'Save cost' }));
@@ -350,7 +348,7 @@ describe('OwnerProductCostEntry — locks', () => {
       message:
         'The shop is closing. Finish closing, or resume trading, before changing setup. Nothing was recorded.',
     });
-    renderEntry({ sessionActive: false, ensureSession });
+    renderEntry({ ensureSession });
     await user.type(screen.getByLabelText(/Total paid/), '5');
     await user.type(screen.getByLabelText(/Where does this figure/), 'Invoice');
     await user.click(screen.getByRole('button', { name: 'Save cost' }));

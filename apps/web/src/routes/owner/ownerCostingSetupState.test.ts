@@ -14,11 +14,9 @@ const statusFor = (state: string, lastRefusalCode: string | null = null) => ({
   missingDeclarations: 0,
   negativePositions: 0,
   unresolvedOperations: 0,
-  checkpointReady: true,
   reconciliationPending: false,
   sessionConflict: false,
   lastRefusalCode,
-  offlineCompleteness: 'OWNER_ATTESTATION_REQUIRED',
 });
 
 type Reply = { data: unknown; error: unknown };

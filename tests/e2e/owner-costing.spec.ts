@@ -96,11 +96,9 @@ const baseStatus = {
   missingDeclarations: 0,
   negativePositions: 0,
   unresolvedOperations: 0,
-  checkpointReady: true,
   reconciliationPending: false,
   sessionConflict: false,
   lastRefusalCode: null,
-  offlineCompleteness: 'OWNER_ATTESTATION_REQUIRED',
 };
 
 const stockRow = (productId: string, name: string) => ({
@@ -268,18 +266,14 @@ test('Costing banner follows each of the six server states without changing the 
   await boot(page, server);
   const cases: [string, string, Record<string, unknown>][] = [
     ['NOT_RELEASED', 'Costing is not yet released', { globalRelease: false }],
-    [
-      'PREPARING',
-      'Opening cost details need attention',
-      { missingDeclarations: 2, checkpointReady: false },
-    ],
+    ['PREPARING', 'Opening cost details need attention', { missingDeclarations: 2 }],
     ['BLOCKED', 'Costing setup needs attention', { unresolvedOperations: 2 }],
     [
       'AWAITING_AUTHORIZATION',
       'Costing is on hold for this shop',
       { shopAuthorizationAvailable: false },
     ],
-    ['READY', 'Ready for final Owner review', {}],
+    ['READY', 'Ready to activate', {}],
     ['ACTIVE', 'Costing is active', {}],
   ];
   for (const [state, title, over] of cases) {
@@ -288,11 +282,17 @@ test('Costing banner follows each of the six server states without changing the 
     await navigateInApp(page, '/owner/stock?view=costing');
     await expect(page.getByRole('heading', { name: title })).toBeVisible();
     const activate = page.getByRole('button', { name: 'Activate costing', exact: true });
-    // The single card always shows; its button exists only while activation is still possible
-    // and stays disabled until every readiness check, the device check and the tick are done.
+    // The single card always shows; its button exists only while activation is still possible.
+    // There is no device count, explanation or confirmation tick in any state.
     await expect(page.getByRole('heading', { name: 'Activate costing' })).toHaveCount(1);
+    await expect(page.getByRole('checkbox')).toHaveCount(0);
+    await expect(page.getByLabel(/How many shop devices/u)).toHaveCount(0);
     if (state === 'NOT_RELEASED' || state === 'ACTIVE') await expect(activate).toHaveCount(0);
-    else await expect(activate).toBeDisabled();
+    else {
+      await expect(page.getByText(/Costing starts when you activate it\./u)).toBeVisible();
+      // Any state with an unmet server prerequisite keeps the button off; only READY can be pressed.
+      if (state !== 'READY') await expect(activate).toBeDisabled();
+    }
     await noHorizontalScroll(page);
   }
 });

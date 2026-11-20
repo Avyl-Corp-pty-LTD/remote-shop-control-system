@@ -9,10 +9,9 @@ import type { StockProductRow } from '../../features/inventory/inventory-client'
 import {
   createRecordContext,
   submitCostingActivation,
-  submitCostingCheckpointAttestation,
   type OpeningCostDeclarationInput,
 } from '../../features/inventory/inventory-client';
-import { activationReadiness, parseDeviceCount, type ReadinessRow } from './activation-readiness';
+import { activationReadiness, type ReadinessRow } from './activation-readiness';
 import {
   declarationCondition,
   latestRevisionByProduct,
@@ -90,17 +89,18 @@ function RowLink({ link }: { link: NonNullable<ReadinessRow['link']> }) {
   );
 }
 
+/** Shown beside the button. It states the consequences; it is not a confirmation step. */
+export const ACTIVATION_NOTICE =
+  "Costing starts when you activate it. Earlier sales won't receive costs automatically. Work saved on offline devices may reach LUNA later. Activation cannot be undone.";
+
 /**
- * One card replaces the old three-step costing wizard. Readiness rows come from the server's own
- * status and declarations; the Owner supplies only what LUNA cannot know: how many devices were
- * checked and how. Nothing is pre-filled, and every server-side rule still decides the outcome.
+ * One card replaces the old costing wizard. Readiness rows come from the server's own status and
+ * declarations, and every server-side rule still decides the outcome. The Owner's deliberate press of
+ * Activate costing is the decision: there is no device count, explanation or tick to supply.
  */
 export function ActivateCostingCard(props: Props) {
   const { status, revisions, reload } = props.setup;
   const fieldId = useId();
-  const [deviceCount, setDeviceCount] = useState('');
-  const [checkEvidence, setCheckEvidence] = useState('');
-  const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const { unresolved, onUnresolvedChange: setUnresolved } = props;
   const [message, setMessage] = useState<Outcome | null>(null);
@@ -198,18 +198,10 @@ export function ActivateCostingCard(props: Props) {
     canSync: props.canSync,
     session: props.session,
   });
-  const devices = parseDeviceCount(deviceCount);
-  const evidenceOk = checkEvidence.trim().length >= 1 && checkEvidence.length <= 500;
-  const canActivate =
-    readiness.allReady && devices !== null && evidenceOk && confirmed && !busy && !unresolved;
+  const canActivate = readiness.allReady && !busy && !unresolved;
 
   // Say exactly what is holding the button off, so a disabled button is never a mystery.
-  const waitingFor = [
-    ...readiness.rows.filter((r) => r.state !== 'ready').map((r) => r.label),
-    ...(devices === null ? ['the number of devices you checked'] : []),
-    ...(evidenceOk ? [] : ['how you checked them']),
-    ...(confirmed ? [] : ['the confirmation tick']),
-  ];
+  const waitingFor = readiness.rows.filter((r) => r.state !== 'ready').map((r) => r.label);
 
   function recordContext(shopSessionId: string) {
     return createRecordContext({
@@ -233,7 +225,7 @@ export function ActivateCostingCard(props: Props) {
   }
 
   async function activate() {
-    if (!canActivate || devices === null) return;
+    if (!canActivate) return;
     setBusy(true);
     setMessage(null);
     setRefreshFailed(false);
@@ -253,35 +245,7 @@ export function ActivateCostingCard(props: Props) {
         setMessage({ text: session.message, error: true });
         return;
       }
-      // 1. Record the Owner's device check now, so the server's 30-minute window starts here.
-      const attestation = await submitCostingCheckpointAttestation(
-        recordContext(session.sessionId),
-        {
-          attemptId: crypto.randomUUID(),
-          knownDeviceCount: devices,
-          evidence: checkEvidence.trim(),
-        },
-      );
-      if (attestation.kind !== 'recorded') {
-        if (attestation.kind === 'unresolved') setUnresolved(true);
-        setMessage(
-          attestation.kind === 'unresolved'
-            ? {
-                text: 'The device check result is still being confirmed. Do not press Activate again. Use “Refresh activation status” to check the outcome.',
-              }
-            : {
-                text:
-                  outcomeCode(attestation) === 'operational_checkpoint_incomplete'
-                    ? 'Nothing was activated. Something is still unfinished: another session is open, a Worker device has an operation that has not finished syncing, or a stock count has differences nobody has reviewed. Let devices finish syncing and review any stock count differences, then try again.'
-                    : 'LUNA could not record the device check, so nothing was activated. Check the items above and try again.',
-                code: outcomeCode(attestation) ?? 'connection',
-                error: true,
-              },
-        );
-        await refreshAfterOutcome();
-        return;
-      }
-      // 2. Activate with exactly the declarations the Owner can see; the server rechecks them all.
+      // 1. Activate with exactly the declarations the Owner can see; the server rechecks them all.
       const declarations = stockedRows.map((row) => {
         const latest = latestByProduct.get(row.productId);
         if (!latest || declarationCondition(row.expectedQuantityThousandths, latest) !== 'current')
@@ -325,7 +289,7 @@ export function ActivateCostingCard(props: Props) {
             : {
                 text: stockMoved
                   ? 'Stock changed while you were activating, so nothing was activated and nothing was retried. LUNA is refreshing the stock quantities. Costs for products whose stock did not change were kept.'
-                  : 'Activation was refused and nothing was changed. Your device check was recorded and stays valid for 30 minutes.',
+                  : 'Activation was refused and nothing was changed. Check the items above and try again.',
                 code: outcomeCode(result) ?? 'connection',
                 error: true,
               },
@@ -372,58 +336,15 @@ export function ActivateCostingCard(props: Props) {
         })}
       </ul>
 
-      <fieldset className="luna-activate-confirm" disabled={busy || unresolved}>
-        <legend>Your confirmation</legend>
-        <p>
-          LUNA cannot see devices that are offline. Tell it what you checked. This is recorded with
-          your name and stays valid for 30 minutes, so it is saved when you press Activate.
+      <div className="luna-activate-confirm">
+        <p id={`${fieldId}-notice`} className="luna-activate-notice">
+          {ACTIVATION_NOTICE}
         </p>
-        <div className="luna-activate-fields">
-          <label className="inventory-field" htmlFor={`${fieldId}-devices`}>
-            How many shop devices did you check?
-            <input
-              id={`${fieldId}-devices`}
-              inputMode="numeric"
-              autoComplete="off"
-              placeholder="For example 2"
-              value={deviceCount}
-              onChange={(event) => setDeviceCount(event.target.value)}
-              aria-invalid={deviceCount.trim() !== '' && devices === null}
-            />
-          </label>
-          <label className="inventory-field" htmlFor={`${fieldId}-how`}>
-            How did you check them?
-            <input
-              id={`${fieldId}-how`}
-              autoComplete="off"
-              maxLength={500}
-              placeholder="For example: both tablets show nothing waiting to sync"
-              value={checkEvidence}
-              onChange={(event) => setCheckEvidence(event.target.value)}
-            />
-          </label>
-        </div>
-        {deviceCount.trim() !== '' && devices === null ? (
-          <p role="alert" className="costing-inline-error">
-            Enter a whole number of devices between 1 and 1000.
-          </p>
-        ) : null}
-        <label className="luna-activate-tick">
-          <input
-            type="checkbox"
-            checked={confirmed}
-            onChange={(event) => setConfirmed(event.target.checked)}
-          />
-          <span>
-            I confirm that every shop device I counted has synced, and I understand that activating
-            costing is permanent and cannot be undone.
-          </span>
-        </label>
         <button
           type="button"
           className="inventory-touch inventory-primary luna-activate-button"
           disabled={!canActivate}
-          aria-describedby={`${fieldId}-hint`}
+          aria-describedby={`${fieldId}-notice ${fieldId}-hint`}
           onClick={() => void activate()}
         >
           {busy ? 'Activating…' : 'Activate costing'}
@@ -435,7 +356,7 @@ export function ActivateCostingCard(props: Props) {
               ? `The button is off because of: ${waitingFor.join(', ')}.`
               : 'Ready. Press Activate costing.'}
         </p>
-      </fieldset>
+      </div>
 
       {message ? (
         <div role={message.error ? 'alert' : 'status'} className="costing-message">
@@ -469,8 +390,7 @@ export function ActivateCostingCard(props: Props) {
               </ul>
               <p>
                 Press Details on each one and enter the total for the quantity now in stock. Your
-                other saved costs and your device check (valid for 30 minutes) are unchanged. Then
-                press Activate costing again.
+                other saved costs are unchanged. Then press Activate costing again.
               </p>
             </>
           ) : (

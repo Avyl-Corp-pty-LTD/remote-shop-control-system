@@ -258,32 +258,7 @@ export function submitOpeningCostDeclaration(
   });
 }
 
-/** Owner attestation records the known device count and sync check; it cannot prove an offline device is connected. */
-export function submitCostingCheckpointAttestation(
-  ctx: InventoryRecordContext,
-  input: {
-    readonly attemptId: string;
-    readonly knownDeviceCount: number;
-    readonly evidence: string;
-  },
-): Promise<InventorySubmitResult> {
-  if (
-    !Number.isInteger(input.knownDeviceCount) ||
-    input.knownDeviceCount < 1 ||
-    input.knownDeviceCount > 1000
-  )
-    throw new TypeError('Enter the number of shop devices included in this sync check.');
-  if (input.evidence.trim().length < 1 || input.evidence.trim().length > 500)
-    throw new TypeError('Add checkpoint evidence between 1 and 500 characters.');
-  return submit(ctx, {
-    attemptId: input.attemptId,
-    operationType: 'inventory.costing.checkpoint_attest',
-    payloadVersion: 1,
-    payload: { knownDeviceCount: input.knownDeviceCount, evidence: input.evidence.trim() },
-  });
-}
-
-/** Activates only after the server rechecks declarations, stock, release gates and checkpoint evidence. */
+/** Activates only after the server rechecks declarations, stock, session state, pending operations and release gates. */
 export function submitCostingActivation(
   ctx: InventoryRecordContext,
   input: {

@@ -94,11 +94,9 @@ const status = (over: Partial<CostingStatus> = {}): CostingStatus => ({
   missingDeclarations: 0,
   negativePositions: 0,
   unresolvedOperations: 0,
-  checkpointReady: true,
   reconciliationPending: false,
   sessionConflict: false,
   lastRefusalCode: null,
-  offlineCompleteness: 'OWNER_ATTESTATION_REQUIRED',
   ...over,
 });
 const setupOf = (
@@ -162,7 +160,6 @@ function renderWorkspace(
                 deviceId: 'd',
                 membershipId: 'm',
                 shopSessionId: 'sess',
-                sessionActive: true,
                 canSync: true,
                 client: {} as never,
                 db: {} as never,
@@ -566,7 +563,7 @@ describe('Costing workspace — status banner for all six states', () => {
       'Costing is on hold for this shop',
       { shopAuthorizationAvailable: false },
     ],
-    ['READY', 'Ready for final Owner review', {}],
+    ['READY', 'Ready to activate', {}],
     ['ACTIVE', 'Costing is active', {}],
   ];
   it.each(cases)('%s shows exactly one banner titled "%s"', (state, title, over) => {

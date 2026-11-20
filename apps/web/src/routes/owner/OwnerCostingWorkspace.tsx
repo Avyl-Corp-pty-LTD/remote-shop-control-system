@@ -693,15 +693,7 @@ function Advanced({
   );
 }
 
-function StatusBanner({
-  setup,
-  retry,
-  sessionActive,
-}: {
-  setup: CostingSetupState;
-  retry: () => unknown;
-  sessionActive: boolean;
-}) {
+function StatusBanner({ setup, retry }: { setup: CostingSetupState; retry: () => unknown }) {
   if (setup.loadState === 'loading' && !setup.status)
     return (
       <div className="costing-banner costing-banner-neutral" aria-busy="true">
@@ -733,7 +725,7 @@ function StatusBanner({
         </p>
       </div>
     );
-  const copy = costingBannerCopy(setup.status, sessionActive);
+  const copy = costingBannerCopy(setup.status);
   return (
     <div className={`costing-banner costing-banner-${copy.tone}`} role="status">
       <h3>{copy.title}</h3>
@@ -843,11 +835,7 @@ export function OwnerCostingWorkspace({
           </button>
         </div>
       </header>
-      <StatusBanner
-        setup={setup}
-        retry={retrySetup}
-        sessionActive={costWriter?.sessionActive === true}
-      />
+      <StatusBanner setup={setup} retry={retrySetup} />
       <SummaryCards v={v} phase={valuationPhase} />
       {valuationPhase === 'failed' ? (
         <p role="alert" className="costing-inline-error">

@@ -19,11 +19,12 @@ export const costingStatusSchema = z.object({
   missingDeclarations: z.number().int().nonnegative(),
   negativePositions: z.number().int().nonnegative(),
   unresolvedOperations: z.number().int().nonnegative(),
-  checkpointReady: z.boolean(),
+  // Retired by migration 20261120120000. Older servers still send these two; they are ignored.
+  checkpointReady: z.boolean().optional(),
   reconciliationPending: z.boolean(),
   sessionConflict: z.boolean(),
   lastRefusalCode: z.string().nullable(),
-  offlineCompleteness: z.literal('OWNER_ATTESTATION_REQUIRED'),
+  offlineCompleteness: z.string().optional(),
 });
 export const costingRevisionsSchema = z.array(
   z.object({

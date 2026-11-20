@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { costingBannerCopy, costingPhase, readerDiagnostic } from './ownerCostingCopy';
+import {
+  costingBannerCopy,
+  costingBlockers,
+  costingPhase,
+  readerDiagnostic,
+} from './ownerCostingCopy';
 import type { CostingStatus } from './ownerCostingSetupState';
 
 const status = (patch: Partial<CostingStatus>): CostingStatus => ({
@@ -11,29 +16,37 @@ const status = (patch: Partial<CostingStatus>): CostingStatus => ({
   missingDeclarations: 0,
   negativePositions: 0,
   unresolvedOperations: 0,
-  checkpointReady: false,
   reconciliationPending: false,
   sessionConflict: false,
   lastRefusalCode: null,
-  offlineCompleteness: 'OWNER_ATTESTATION_REQUIRED',
   ...patch,
 });
 
 describe('costing phase and banner', () => {
-  it('a shop whose only unmet requirement is the unrecorded device check is pending, not blocked', () => {
-    const s = status({});
-    expect(costingPhase(s, true)).toBe('pending_attestation');
-    const copy = costingBannerCopy(s, true);
-    expect(copy.title).toBe('Ready for your device check');
-    expect(copy.tone).toBe('ready');
-    expect(copy.title + copy.body).not.toMatch(/needs attention/iu);
+  it('a BLOCKED shop is blocked: the server only reports it for a real prerequisite', () => {
+    expect(costingPhase(status({ unresolvedOperations: 1 }))).toBe('blocked');
+    expect(costingBannerCopy(status({ unresolvedOperations: 1 })).title).toBe(
+      'Costing setup needs attention',
+    );
   });
 
-  it('without a confirmed active session the missing device check is a real blocker, not a pending confirmation', () => {
-    const s = status({});
-    expect(costingPhase(s, false)).toBe('blocked');
-    expect(costingPhase(s)).toBe('blocked');
-    expect(costingBannerCopy(s, false).title).toBe('Costing setup needs attention');
+  it('no banner, blocker or phase mentions a device check, attestation or 30-minute checkpoint', () => {
+    const everything = [
+      status({ state: 'READY' }),
+      status({
+        state: 'BLOCKED',
+        unresolvedOperations: 1,
+        sessionConflict: true,
+        missingDeclarations: 1,
+        negativePositions: 1,
+        reconciliationPending: true,
+      }),
+      status({ state: 'PREPARING', missingDeclarations: 1 }),
+    ];
+    for (const s of everything) {
+      const text = JSON.stringify([costingBannerCopy(s), costingBlockers(s)]);
+      expect(text).not.toMatch(/device check|attest|checkpoint|30 minutes/iu);
+    }
   });
 
   it.each([
@@ -41,7 +54,7 @@ describe('costing phase and banner', () => {
     ['unresolved operations', { unresolvedOperations: 2 }],
     ['a pending reconciliation', { reconciliationPending: true }],
     ['a conflicting session', { sessionConflict: true }],
-  ] as const)('%s is a real blocker even when the device check is also missing', (_name, patch) => {
+  ] as const)('%s is a real blocker', (_name, patch) => {
     const s = status(patch);
     expect(costingPhase(s)).toBe('blocked');
     expect(costingBannerCopy(s).title).toBe('Costing setup needs attention');
@@ -49,10 +62,8 @@ describe('costing phase and banner', () => {
 
   it('keeps preparing, ready, active, not-released and awaiting-release distinct', () => {
     expect(costingPhase(status({ state: 'PREPARING', missingDeclarations: 1 }))).toBe('preparing');
-    expect(costingPhase(status({ state: 'READY', checkpointReady: true }))).toBe('ready');
-    expect(costingBannerCopy(status({ state: 'READY', checkpointReady: true })).title).toBe(
-      'Ready for final Owner review',
-    );
+    expect(costingPhase(status({ state: 'READY' }))).toBe('ready');
+    expect(costingBannerCopy(status({ state: 'READY' })).title).toBe('Ready to activate');
     expect(costingPhase(status({ state: 'ACTIVE' }))).toBe('active');
     expect(costingPhase(status({ state: 'NOT_RELEASED' }))).toBe('not_released');
     expect(costingPhase(status({ state: 'AWAITING_AUTHORIZATION' }))).toBe(

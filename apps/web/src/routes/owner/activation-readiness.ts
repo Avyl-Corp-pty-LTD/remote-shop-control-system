@@ -140,7 +140,7 @@ export function activationReadiness(input: Input): Readiness {
           id: 'pending',
           label: 'Pending operations',
           state: 'ready',
-          text: 'Nothing is waiting to be processed.',
+          text: 'LUNA has no unfinished operations on record. Work saved only on a device that has not reached LUNA cannot be seen here.',
         };
 
   const reconciliation: ReadinessRow =
@@ -196,11 +196,4 @@ export function activationReadiness(input: Input): Readiness {
             tone: 'attention',
           };
   return { rows, allReady, badge };
-}
-
-/** Whole device count the backend accepts (1 to 1000), or null. */
-export function parseDeviceCount(text: string): number | null {
-  if (!/^[1-9]\d{0,3}$/u.test(text.trim())) return null;
-  const value = Number(text.trim());
-  return value >= 1 && value <= 1000 ? value : null;
 }

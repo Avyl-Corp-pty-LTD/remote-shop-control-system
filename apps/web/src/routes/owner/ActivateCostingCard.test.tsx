@@ -4,14 +4,13 @@ import { useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StockProductRow } from '../../features/inventory/inventory-client';
-import { ActivateCostingCard } from './ActivateCostingCard';
+import { ACTIVATION_NOTICE, ActivateCostingCard } from './ActivateCostingCard';
 import type { CostingRevision, CostingSetupState, CostingStatus } from './ownerCostingSetupState';
 
-const mocks = vi.hoisted(() => ({ submitCheckpoint: vi.fn(), submitActivation: vi.fn() }));
+const mocks = vi.hoisted(() => ({ submitActivation: vi.fn() }));
 vi.mock('../../features/inventory/inventory-client', () => ({
   // Passes the record context through so tests can see which session each write is bound to.
   createRecordContext: (input: Record<string, unknown>) => ({ ...input }),
-  submitCostingCheckpointAttestation: mocks.submitCheckpoint,
   submitCostingActivation: mocks.submitActivation,
 }));
 
@@ -134,11 +133,6 @@ function renderCard(opts: Opts = {}) {
 }
 
 const button = () => screen.getByRole('button', { name: 'Activate costing' });
-async function confirm(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(screen.getByLabelText('How many shop devices did you check?'), '2');
-  await user.type(screen.getByLabelText('How did you check them?'), 'Both tablets are synced');
-  await user.click(screen.getByRole('checkbox'));
-}
 
 beforeEach(() => {
   Object.values(mocks).forEach((m) => m.mockReset());
@@ -192,12 +186,10 @@ describe('Activate costing card — layout', () => {
 });
 
 describe('Activate costing card — blocked states keep the button disabled', () => {
-  it('tells the Owner nothing is theirs to do while costing is not released', async () => {
-    const user = userEvent.setup();
+  it('tells the Owner nothing is theirs to do while costing is not released', () => {
     renderCard({ status: { shopAuthorizationAvailable: false } });
     expect(screen.getByText('On hold')).toBeInTheDocument();
     expect(screen.getByText(/nothing for you to do/)).toBeInTheDocument();
-    await confirm(user);
     expect(button()).toBeDisabled();
   });
 
@@ -267,70 +259,56 @@ describe('Activate costing card — why the button is off', () => {
     const hint = screen.getByText(/The button is off because of/);
     expect(hint).toHaveTextContent('Product costs');
     expect(hint).toHaveTextContent('Activation authorization');
-    expect(hint).toHaveTextContent('the number of devices you checked');
-    expect(hint).toHaveTextContent('how you checked them');
-    expect(hint).toHaveTextContent('the confirmation tick');
+    expect(hint).not.toHaveTextContent(/devices|how you checked|confirmation tick/);
     expect(button()).toBeDisabled();
   });
 
-  it('says it is ready once everything is satisfied', async () => {
-    const user = userEvent.setup();
+  it('says it is ready once everything is satisfied', () => {
     renderCard();
-    await confirm(user);
     expect(screen.getByText('Ready. Press Activate costing.')).toBeInTheDocument();
     expect(button()).toBeEnabled();
   });
 });
 
-describe('Activate costing card — Owner confirmation', () => {
-  it('starts empty: no device count, evidence or confirmation is pre-filled', () => {
+describe('Activate costing card — no device attestation (CEO decision 2026-11-20)', () => {
+  it('has no device count, explanation or confirmation tick, and the button is enabled when ready', () => {
     renderCard();
-    expect(screen.getByLabelText('How many shop devices did you check?')).toHaveValue('');
-    expect(screen.getByLabelText('How did you check them?')).toHaveValue('');
-    expect(screen.getByRole('checkbox')).not.toBeChecked();
-    expect(button()).toBeDisabled();
-  });
-
-  it('stays disabled until the count, the note and the tick are all given', async () => {
-    const user = userEvent.setup();
-    renderCard();
-    await user.type(screen.getByLabelText('How many shop devices did you check?'), '2');
-    expect(button()).toBeDisabled();
-    await user.type(screen.getByLabelText('How did you check them?'), 'Synced');
-    expect(button()).toBeDisabled();
-    await user.click(screen.getByRole('checkbox'));
+    expect(screen.queryByLabelText(/How many shop devices/)).toBeNull();
+    expect(screen.queryByLabelText(/How did you check them/)).toBeNull();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.queryByRole('group', { name: /confirmation/i })).toBeNull();
     expect(button()).toBeEnabled();
   });
 
-  it('rejects a device count the server would refuse', async () => {
-    const user = userEvent.setup();
+  it('shows the plain-language notice beside the button, wired as its description', () => {
     renderCard();
-    await user.type(screen.getByLabelText('How many shop devices did you check?'), '0');
-    await user.type(screen.getByLabelText('How did you check them?'), 'Synced');
-    await user.click(screen.getByRole('checkbox'));
-    expect(screen.getByRole('alert')).toHaveTextContent(/between 1 and 1000/);
-    expect(button()).toBeDisabled();
+    expect(screen.getByText(ACTIVATION_NOTICE)).toBeInTheDocument();
+    expect(ACTIVATION_NOTICE).toBe(
+      "Costing starts when you activate it. Earlier sales won't receive costs automatically. Work saved on offline devices may reach LUNA later. Activation cannot be undone.",
+    );
+    expect(button()).toHaveAccessibleDescription(new RegExp(ACTIVATION_NOTICE.slice(0, 40)));
   });
 
-  it('says the check is recorded on activation and stays valid for 30 minutes', () => {
+  it('never shows device-check or 30-minute wording anywhere on the card', () => {
     renderCard();
-    expect(screen.getByText(/stays valid for 30 minutes/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(
+      /device check|every shop device|sync check|30 minutes|attest/iu,
+    );
+  });
+
+  it('does not describe the server pending-operation check as proof of synchronization', () => {
+    renderCard();
+    expect(screen.getByText(/cannot be seen here/)).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing is waiting to be processed/)).toBeNull();
   });
 });
 
 describe('Activate costing card — activation', () => {
-  it('records the device check and then activates with the visible declarations', async () => {
-    mocks.submitCheckpoint.mockResolvedValue({ kind: 'recorded', code: 'ok' });
+  it('activates with one press and the visible declarations, and sends no device check', async () => {
     mocks.submitActivation.mockResolvedValue({ kind: 'recorded', code: 'ok' });
     const user = userEvent.setup();
     renderCard();
-    await confirm(user);
     await user.click(button());
-    expect(mocks.submitCheckpoint).toHaveBeenCalledTimes(1);
-    expect(mocks.submitCheckpoint.mock.calls[0]![1]).toMatchObject({
-      knownDeviceCount: 2,
-      evidence: 'Both tablets are synced',
-    });
     expect(mocks.submitActivation).toHaveBeenCalledTimes(1);
     expect(mocks.submitActivation.mock.calls[0]![1].declarations).toEqual([
       {
@@ -342,15 +320,11 @@ describe('Activate costing card — activation', () => {
         expectedRevisionId: REVISION,
       },
     ]);
-    expect(mocks.submitCheckpoint.mock.invocationCallOrder[0]).toBeLessThan(
-      mocks.submitActivation.mock.invocationCallOrder[0]!,
-    );
     expect(await screen.findByText(/confirmed by the server/)).toBeInTheDocument();
     expect(reload).toHaveBeenCalled();
   });
 
-  it('before trading: opens a setup session on Activate and binds the check and activation to it', async () => {
-    mocks.submitCheckpoint.mockResolvedValue({ kind: 'recorded', code: 'ok' });
+  it('before trading: opens a setup session on Activate and binds the activation to it', async () => {
     mocks.submitActivation.mockResolvedValue({ kind: 'recorded', code: 'ok' });
     const ensureSession = vi.fn().mockResolvedValue({ ok: true, sessionId: 'setup-session' });
     const user = userEvent.setup();
@@ -358,14 +332,10 @@ describe('Activate costing card — activation', () => {
     expect(
       screen.getByText(/opens the shop for setup when you press Activate/),
     ).toBeInTheDocument();
-    await confirm(user);
     expect(button()).toBeEnabled();
     await user.click(button());
     expect(await screen.findByText(/confirmed by the server/)).toBeInTheDocument();
     expect(ensureSession).toHaveBeenCalledOnce();
-    expect(mocks.submitCheckpoint.mock.calls[0]![0]).toMatchObject({
-      shopSessionId: 'setup-session',
-    });
     expect(mocks.submitActivation.mock.calls[0]![0]).toMatchObject({
       shopSessionId: 'setup-session',
     });
@@ -378,48 +348,15 @@ describe('Activate costing card — activation', () => {
     });
     const user = userEvent.setup();
     renderCard({ session: 'none', shopSessionId: null, ensureSession });
-    await confirm(user);
     await user.click(button());
     expect(await screen.findByRole('alert')).toHaveTextContent(/Connect to the internet/);
-    expect(mocks.submitCheckpoint).not.toHaveBeenCalled();
-    expect(mocks.submitActivation).not.toHaveBeenCalled();
-  });
-
-  it('does not activate when the device check is refused', async () => {
-    mocks.submitCheckpoint.mockResolvedValue({
-      kind: 'needs_attention',
-      code: 'operational_checkpoint_incomplete',
-    });
-    const user = userEvent.setup();
-    renderCard();
-    await confirm(user);
-    await user.click(button());
-    expect(
-      await screen.findByText(/Nothing was activated. Something is still unfinished/),
-    ).toBeInTheDocument();
-    expect(screen.queryByText(/close today’s session/)).not.toBeInTheDocument();
-    expect(mocks.submitActivation).not.toHaveBeenCalled();
-    const message = screen.getByRole('alert');
-    expect(message.querySelector('p')).not.toHaveTextContent('operational_checkpoint_incomplete');
-    expect(message).toHaveTextContent('Reference: operational_checkpoint_incomplete');
-  });
-
-  it('keeps the generic message for any other device-check refusal', async () => {
-    mocks.submitCheckpoint.mockResolvedValue({ kind: 'rejected', code: 'invalid_payload' });
-    const user = userEvent.setup();
-    renderCard();
-    await confirm(user);
-    await user.click(button());
-    expect(await screen.findByText(/could not record the device check/)).toBeInTheDocument();
     expect(mocks.submitActivation).not.toHaveBeenCalled();
   });
 
   it('reports a refused activation plainly, with the code only in technical details', async () => {
-    mocks.submitCheckpoint.mockResolvedValue({ kind: 'recorded', code: 'ok' });
     mocks.submitActivation.mockResolvedValue({ kind: 'rejected', code: 'PENDING_OPERATION' });
     const user = userEvent.setup();
     renderCard();
-    await confirm(user);
     await user.click(button());
     expect(
       await screen.findByText(/Activation was refused and nothing was changed/),
@@ -439,7 +376,6 @@ describe('Activate costing card — activation', () => {
         revisionId: '30000000-0000-4000-8000-000000000002',
         declaredQuantityThousandths: '2000',
       });
-      mocks.submitCheckpoint.mockResolvedValue({ kind: 'recorded', code: 'ok' });
       mocks.submitActivation.mockResolvedValue({ kind: 'rejected', code });
       const user = userEvent.setup();
       renderCard({
@@ -448,7 +384,6 @@ describe('Activate costing card — activation', () => {
         // A Worker sold one Tea while the Owner was activating.
         rowsAfterRefresh: [row('4000'), coffee],
       });
-      await confirm(user);
       await user.click(button());
       expect(
         await screen.findByText(
@@ -460,21 +395,18 @@ describe('Activate costing card — activation', () => {
       const panel = await screen.findByTestId('stock-changed-products');
       expect(within(panel).getByText('Tea')).toBeInTheDocument();
       expect(within(panel).queryByText('Coffee')).toBeNull();
-      expect(panel).toHaveTextContent('device check (valid for 30 minutes) are unchanged');
+      expect(panel).toHaveTextContent('other saved costs are unchanged');
       expect(mocks.submitActivation).toHaveBeenCalledTimes(1);
-      expect(mocks.submitCheckpoint).toHaveBeenCalledTimes(1);
     },
   );
 
   it('does not claim a mismatch it cannot see: with unchanged refreshed stock it asks for renewed confirmation only', async () => {
-    mocks.submitCheckpoint.mockResolvedValue({ kind: 'recorded', code: 'ok' });
     mocks.submitActivation.mockResolvedValue({
       kind: 'rejected',
       code: 'declaration_quantity_mismatch',
     });
     const user = userEvent.setup();
     renderCard();
-    await confirm(user);
     await user.click(button());
     const panel = await screen.findByTestId('stock-changed-products');
     expect(panel).toHaveTextContent('Nothing has been activated yet');
@@ -482,11 +414,9 @@ describe('Activate costing card — activation', () => {
   });
 
   it('keeps the server confirmation on screen after the refreshed status turns ACTIVE and the form is gone', async () => {
-    mocks.submitCheckpoint.mockResolvedValue({ kind: 'recorded', code: 'ok' });
     mocks.submitActivation.mockResolvedValue({ kind: 'recorded', code: 'ok' });
     const user = userEvent.setup();
     renderCard({ activeAfterReload: true });
-    await confirm(user);
     await user.click(button());
     expect(
       await screen.findByText(
@@ -498,7 +428,6 @@ describe('Activate costing card — activation', () => {
   });
 
   it('never says the figures match when the stock re-read itself failed', async () => {
-    mocks.submitCheckpoint.mockResolvedValue({ kind: 'recorded', code: 'ok' });
     mocks.submitActivation.mockResolvedValue({
       kind: 'rejected',
       code: 'declaration_quantity_mismatch',
@@ -506,7 +435,6 @@ describe('Activate costing card — activation', () => {
     stockRefreshImpl.mockRejectedValueOnce(new Error('network down'));
     const user = userEvent.setup();
     renderCard();
-    await confirm(user);
     await user.click(button());
     const panel = await screen.findByTestId('stock-changed-products');
     expect(await within(panel).findByTestId('stock-refresh-failed')).toBeVisible();
@@ -515,12 +443,10 @@ describe('Activate costing card — activation', () => {
   });
 
   it('keeps the server confirmation and the refresh warning when the status re-read clears the status', async () => {
-    mocks.submitCheckpoint.mockResolvedValue({ kind: 'recorded', code: 'ok' });
     mocks.submitActivation.mockResolvedValue({ kind: 'recorded', code: 'ok' });
     reload.mockRejectedValue(new Error('network down'));
     const user = userEvent.setup();
     renderCard({ clearStatusOnFailedReload: true });
-    await confirm(user);
     await user.click(button());
     expect(await screen.findByText(/Costing activation confirmed by the server/)).toBeVisible();
     expect(await screen.findByTestId('refresh-failed')).toBeVisible();
@@ -529,12 +455,10 @@ describe('Activate costing card — activation', () => {
   });
 
   it('keeps the server-confirmed success when the follow-up refresh fails, and says so separately', async () => {
-    mocks.submitCheckpoint.mockResolvedValue({ kind: 'recorded', code: 'ok' });
     mocks.submitActivation.mockResolvedValue({ kind: 'recorded', code: 'ok' });
     reload.mockRejectedValue(new Error('PGRST000 fetch failed'));
     const user = userEvent.setup();
     renderCard();
-    await confirm(user);
     await user.click(button());
     expect(await screen.findByText(/Costing activation confirmed by the server/)).toBeVisible();
     expect(await screen.findByTestId('refresh-failed')).toHaveTextContent(
@@ -545,12 +469,10 @@ describe('Activate costing card — activation', () => {
   });
 
   it('keeps a server refusal when the follow-up refresh fails', async () => {
-    mocks.submitCheckpoint.mockResolvedValue({ kind: 'recorded', code: 'ok' });
     mocks.submitActivation.mockResolvedValue({ kind: 'rejected', code: 'PENDING_OPERATION' });
     reload.mockRejectedValue(new Error('network down'));
     const user = userEvent.setup();
     renderCard();
-    await confirm(user);
     await user.click(button());
     expect(await screen.findByText(/Activation was refused and nothing was changed/)).toBeVisible();
     expect(await screen.findByTestId('refresh-failed')).toBeVisible();
@@ -558,27 +480,14 @@ describe('Activate costing card — activation', () => {
   });
 
   it('blocks a second attempt after an unresolved result until status is refreshed', async () => {
-    mocks.submitCheckpoint.mockResolvedValue({ kind: 'recorded', code: 'ok' });
     mocks.submitActivation.mockResolvedValue({ kind: 'unresolved' });
     const user = userEvent.setup();
     renderCard();
-    await confirm(user);
     await user.click(button());
     expect(await screen.findByText(/still being confirmed/)).toBeInTheDocument();
     expect(button()).toBeDisabled();
     expect(mocks.submitActivation).toHaveBeenCalledTimes(1);
     await user.click(screen.getByRole('button', { name: 'Refresh activation status' }));
     await vi.waitFor(() => expect(button()).toBeEnabled());
-  });
-
-  it('treats an unresolved device check as unresolved and never activates', async () => {
-    mocks.submitCheckpoint.mockResolvedValue({ kind: 'unresolved' });
-    const user = userEvent.setup();
-    renderCard();
-    await confirm(user);
-    await user.click(button());
-    expect(await screen.findByText(/still being confirmed/)).toBeInTheDocument();
-    expect(mocks.submitActivation).not.toHaveBeenCalled();
-    expect(button()).toBeDisabled();
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activationReadiness, parseDeviceCount } from './activation-readiness';
+import { activationReadiness } from './activation-readiness';
 import type { CostingRevision, CostingStatus } from './ownerCostingSetupState';
 
 const PRODUCT = '10000000-0000-4000-8000-000000000001';
@@ -11,11 +11,9 @@ const status = (over: Partial<CostingStatus> = {}): CostingStatus => ({
   missingDeclarations: 0,
   negativePositions: 0,
   unresolvedOperations: 0,
-  checkpointReady: false,
   reconciliationPending: false,
   sessionConflict: false,
   lastRefusalCode: null,
-  offlineCompleteness: 'OWNER_ATTESTATION_REQUIRED',
   ...over,
 });
 const revision = (over: Partial<CostingRevision> = {}): CostingRevision => ({
@@ -166,15 +164,4 @@ describe('activationReadiness', () => {
     });
     expect(r.badge).toEqual({ text: '3 checks need attention', tone: 'attention' });
   });
-});
-
-describe('parseDeviceCount', () => {
-  it.each([
-    ['1', 1],
-    [' 12 ', 12],
-    ['1000', 1000],
-  ])('accepts %s', (text, expected) => expect(parseDeviceCount(text)).toBe(expected));
-  it.each(['', '0', '-1', '1.5', 'two', '1001', '10000', '01'])('rejects %s', (text) =>
-    expect(parseDeviceCount(text)).toBeNull(),
-  );
 });

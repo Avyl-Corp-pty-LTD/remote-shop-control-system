@@ -25,39 +25,20 @@ export function costingBlockers(status: CostingStatus): string[] {
     );
   if (status.reconciliationPending) blockers.push('A stock reconciliation is still pending.');
   if (status.sessionConflict)
-    blockers.push('Another shop session conflicts with the activation checkpoint. Close it first.');
-  if (!status.checkpointReady)
-    blockers.push(
-      'The shop readiness checkpoint has not been recorded, or it has expired (checkpoints last 30 minutes).',
-    );
+    blockers.push('Another shop session is still active or closing. Close it first.');
   return blockers;
 }
 
-/**
- * What the Owner is actually waiting on. The server reports BLOCKED for every unmet requirement,
- * including the device-check attestation, which the Activate card records only when the Owner
- * presses Activate. A shop whose ONLY unmet requirement is that attestation is therefore not
- * blocked at all: it is waiting for the Owner's own confirmation. Nothing here is inferred beyond
- * the fields the server reported.
- */
+/** What the Owner is actually waiting on, from the fields the server reported. Nothing is inferred. */
 export type CostingPhase =
   | 'not_released'
   | 'preparing'
   | 'blocked'
-  | 'pending_attestation'
   | 'awaiting_authorization'
   | 'ready'
   | 'active';
 
-export function costingPhase(
-  status: CostingStatus,
-  /**
-   * True when the Owner's client confirmed a session usable for activation without trading: a current
-   * open or active session, or none (one is opened for setup on Activate). False while loading, stale
-   * or closing.
-   */
-  sessionActive: boolean = false,
-): CostingPhase {
+export function costingPhase(status: CostingStatus): CostingPhase {
   switch (status.state) {
     case 'NOT_RELEASED':
       return 'not_released';
@@ -69,28 +50,13 @@ export function costingPhase(
       return 'ready';
     case 'ACTIVE':
       return 'active';
-    case 'BLOCKED': {
-      const prerequisitesBlocked =
-        status.negativePositions > 0 ||
-        status.unresolvedOperations > 0 ||
-        status.reconciliationPending ||
-        status.sessionConflict ||
-        status.missingDeclarations > 0;
-      // The server also reports BLOCKED with checkpointReady=false when there is no current open or
-      // active session (the checkpoint belongs to a session). Only a confirmed usable session means the
-      // device check is the one thing still outstanding.
-      return !prerequisitesBlocked && !status.checkpointReady && sessionActive
-        ? 'pending_attestation'
-        : 'blocked';
-    }
+    case 'BLOCKED':
+      return 'blocked';
   }
 }
 
-export function costingBannerCopy(
-  status: CostingStatus,
-  sessionActive: boolean = false,
-): CostingBannerCopy {
-  switch (costingPhase(status, sessionActive)) {
+export function costingBannerCopy(status: CostingStatus): CostingBannerCopy {
+  switch (costingPhase(status)) {
     case 'not_released':
       return {
         title: 'Costing is not yet released',
@@ -103,7 +69,7 @@ export function costingBannerCopy(
         body:
           status.missingDeclarations > 0
             ? `${status.missingDeclarations} ${status.missingDeclarations === 1 ? 'product with stock still needs' : 'products with stock still need'} a valid opening cost declaration. Press Details on each product to enter its cost.`
-            : 'Review the opening cost details below, then confirm shop readiness.',
+            : 'Review the opening cost details below.',
         tone: 'attention',
       };
     case 'blocked':
@@ -111,12 +77,6 @@ export function costingBannerCopy(
         title: 'Costing setup needs attention',
         body: 'Resolve the items listed below before costing can be activated.',
         tone: 'attention',
-      };
-    case 'pending_attestation':
-      return {
-        title: 'Ready for your device check',
-        body: 'Stock, costs and operations are all in order. LUNA records your device check when you press Activate in the Activate costing card below. Activation is permanent and cannot be undone.',
-        tone: 'ready',
       };
     case 'awaiting_authorization':
       return {
@@ -126,8 +86,8 @@ export function costingBannerCopy(
       };
     case 'ready':
       return {
-        title: 'Ready for final Owner review',
-        body: 'All requirements are met. Confirm your device check in the Activate costing card below. Activation is permanent and cannot be undone.',
+        title: 'Ready to activate',
+        body: 'All requirements are met. Press Activate costing in the card below when you are ready. Activation is permanent and cannot be undone.',
         tone: 'ready',
       };
     case 'active':

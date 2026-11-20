@@ -28,11 +28,6 @@ export type ProductCostWriter = {
   readonly membershipId: string;
   readonly shopSessionId: string | null;
   /**
-   * True when setup can use a session without trading (a current open/active one, or none to open).
-   * Used by the costing banner; saving itself does not depend on it.
-   */
-  readonly sessionActive: boolean;
-  /**
    * Returns the current open or active session, or opens one that is not trading yet. Costs may be
    * saved before trading starts (migration 20261120100000); trading is never started here.
    */
