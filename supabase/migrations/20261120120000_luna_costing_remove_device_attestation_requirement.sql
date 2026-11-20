@@ -41,8 +41,24 @@ declare
   end if;
 $anchor$;
 begin
-  -- 1. Activation core.
+  -- 0. Preconditions: this migration assumes the earlier session and hold rewrites are already in place
+  -- (20261120110000: open or active session; 20261119100000: per-shop hold). Refuse to run, changing
+  -- nothing, if they are not, so a database applied out of order cannot end up half-converted.
   src := pg_catalog.pg_get_functiondef(core_sig::regprocedure);
+  if position('s.state in (''open'',''active'') for update;' in src) = 0 then
+    raise exception 'attestation_removal_requires_20261120110000: activation core does not accept an open session'
+      using errcode='P0001';
+  end if;
+  if position('SHOP_ACTIVATION_HELD' in src) = 0 then
+    raise exception 'attestation_removal_requires_20261119100000: activation core has no per-shop hold check'
+      using errcode='P0001';
+  end if;
+  if position('s.state in (''open'',''active'')' in pg_catalog.pg_get_functiondef(status_sig::regprocedure)) = 0 then
+    raise exception 'attestation_removal_requires_20261120110000: status reader does not treat an open session as current'
+      using errcode='P0001';
+  end if;
+
+  -- 1. Activation core.
   if position('OFFLINE_CHECKPOINT_ATTESTATION_MISSING_OR_STALE' in src) > 0 then
     n := (length(src) - length(replace(src, core_block, ''))) / length(core_block);
     if n <> 1 then

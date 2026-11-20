@@ -365,15 +365,13 @@ test('costing readiness, activation and a concurrent quantity change through the
 
   await signIn(page, ownerEmail, ownerPassword);
   await page.goto('/owner/stock?view=costing');
-  // Everything is in order and only the Owner's own device check is outstanding: not "needs attention".
-  await expect(page.getByRole('heading', { name: 'Ready for your device check' })).toBeVisible({
+  // Everything is in order: the Owner only has to press Activate. There is no device check to complete.
+  await expect(page.getByRole('heading', { name: 'Ready to activate' })).toBeVisible({
     timeout: 30_000,
   });
   await expect(page.getByText('Costing setup needs attention')).toHaveCount(0);
-
-  await page.getByLabel('How many shop devices did you check?').fill('1');
-  await page.getByLabel('How did you check them?').fill('Only the Owner device is in use');
-  await page.getByRole('checkbox').check();
+  await expect(page.getByLabel('How many shop devices did you check?')).toHaveCount(0);
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
 
   // A Worker sells one tea after the Owner's declarations and before the Owner presses Activate.
   const worker = await createUser('journey-worker');

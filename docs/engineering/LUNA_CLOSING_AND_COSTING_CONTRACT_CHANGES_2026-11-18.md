@@ -38,7 +38,7 @@ The text below is the reviewed proposal. Differences in the implementation: the 
 ### Verified effect of `20261117100000_luna_costing_automatic_shop_release`
 
 - `inventory_costing_status_v1` now sets `shop_release := global_release`, so `AWAITING_AUTHORIZATION` can no longer be returned. The Owner UI's "Waiting for release" banner, the "Activation authorization" readiness row and the stubbed e2e state are unreachable against a real backend.
-- `cost_activate_shop` mints a per-shop authorization row (`automatic:global-release:<contract>`) inside the activation transaction and consumes it in the same transaction. Provenance still records the Owner, session, operation and contract, and the Owner's device-check attestation (device count, how checked, tick) is still required.
+- `cost_activate_shop` mints a per-shop authorization row (`automatic:global-release:<contract>`) inside the activation transaction and consumes it in the same transaction. Provenance still records the Owner, session, operation and contract. (Superseded 2026-11-20 by migration `20261120120000`: the Owner's device-check attestation is no longer required for activation.)
 - What was removed: AVYL's ability to hold back one shop after the global approval exists. Any Owner whose shop satisfies the technical preconditions can activate an irreversible costing regime. The only remaining control is the global contract approval.
 
 ### Smallest safe correction: an explicit per-shop HOLD (default allow, auditable deny)
