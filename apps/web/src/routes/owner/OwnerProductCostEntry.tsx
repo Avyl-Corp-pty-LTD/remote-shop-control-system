@@ -28,6 +28,14 @@ export type ProductCostWriter = {
   readonly membershipId: string;
   readonly shopSessionId: string | null;
   readonly sessionActive: boolean;
+  /**
+   * Returns the current open or active session, or opens one that is not trading yet. Costs may be
+   * saved before trading starts (migration 20261120100000); trading is never started here.
+   */
+  readonly ensureSession?: () => Promise<
+    | { readonly ok: true; readonly sessionId: string }
+    | { readonly ok: false; readonly message: string }
+  >;
   readonly canSync: boolean;
   readonly client: SupabaseClient<Database>;
   readonly db: ShopLocalDatabase;
@@ -169,17 +177,28 @@ export function OwnerProductCostEntry({
   const cents = shownBasis === 'known' ? randsToCents(shownRands) : null;
   const evidenceOk = shownEvidence.trim().length >= 1 && shownEvidence.length <= 500;
   const amountOk = shownBasis === 'unknown' || cents !== null;
-  const canWrite =
-    !busy &&
-    !unresolved &&
-    loaded &&
-    writer.canSync &&
-    writer.sessionActive &&
-    writer.shopSessionId !== null;
+  // Save is available as soon as the entry is valid. Anything that still prevents saving (no
+  // connection, saved costs not readable yet, shop closing) is explained when it is pressed, and the
+  // entry is kept.
+  const canWrite = !busy && !unresolved;
 
   async function save(event: FormEvent) {
     event.preventDefault();
     if (outdated || !canWrite || !amountOk || !evidenceOk || !writer || !row) return;
+    if (!writer.canSync) {
+      setMessage({
+        text: 'Saving a cost needs an internet connection. Nothing was saved; your entry is kept.',
+        error: true,
+      });
+      return;
+    }
+    if (!loaded) {
+      setMessage({
+        text: 'Saved costs have not been checked yet, so this cost cannot be saved right now. Use Refresh, then save again. Your entry is kept.',
+        error: true,
+      });
+      return;
+    }
     const declaration: OpeningCostDeclarationInput = {
       productId,
       expectedQuantityThousandths: row.expectedQuantityThousandths,
@@ -192,6 +211,18 @@ export function OwnerProductCostEntry({
     setMessage(null);
     setRefreshFailed(false);
     try {
+      const session = writer.ensureSession
+        ? await writer.ensureSession()
+        : writer.shopSessionId
+          ? ({ ok: true, sessionId: writer.shopSessionId } as const)
+          : ({
+              ok: false,
+              message: 'The shop session could not be prepared. Nothing was saved.',
+            } as const);
+      if (!session.ok) {
+        setMessage({ text: `${session.message} Your entry is kept.`, error: true });
+        return;
+      }
       const result = await submitOpeningCostDeclaration(
         createRecordContext({
           db: writer.db,
@@ -200,7 +231,7 @@ export function OwnerProductCostEntry({
           actorId: writer.actorId,
           deviceId: writer.deviceId,
           membershipId: writer.membershipId,
-          shopSessionId: writer.shopSessionId as string,
+          shopSessionId: session.sessionId,
         }),
         { attemptId: crypto.randomUUID(), declaration },
       );
@@ -277,9 +308,9 @@ export function OwnerProductCostEntry({
         one item. If you don’t know it, choose “No”: an unknown cost stays unknown and is never
         counted as R0.
       </p>
-      {!writer.canSync || !writer.sessionActive ? (
+      {!writer.canSync ? (
         <p role="status" className="costing-secondary">
-          Saving a cost needs a connection and an open shop session.
+          You are offline. Saving a cost needs an internet connection.
         </p>
       ) : null}
       {outdated ? (

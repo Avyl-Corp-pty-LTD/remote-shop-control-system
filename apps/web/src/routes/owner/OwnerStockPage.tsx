@@ -1077,6 +1077,7 @@ export default function OwnerStockPage({
                   membershipId: account.membershipId,
                   shopSessionId: shopSession.session?.id ?? null,
                   sessionActive: shopSession.session?.state === 'active' && !shopSession.stale,
+                  ensureSession: () => ensureSetupSession(shopSession),
                   canSync: capabilities.canSync,
                   client: ownerCostClient.client,
                   db: localDatabase,

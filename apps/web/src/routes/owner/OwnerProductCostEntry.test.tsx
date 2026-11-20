@@ -10,7 +10,8 @@ import { randsToCents } from './product-cost-amount';
 
 const mocks = vi.hoisted(() => ({ submitDeclaration: vi.fn() }));
 vi.mock('../../features/inventory/inventory-client', () => ({
-  createRecordContext: () => ({}),
+  // Passes the record context through so tests can see which session a save is bound to.
+  createRecordContext: (input: Record<string, unknown>) => ({ ...input }),
   submitOpeningCostDeclaration: mocks.submitDeclaration,
 }));
 
@@ -59,6 +60,7 @@ function renderEntry(opts: {
   clearStatusOnFailedReload?: boolean;
   /** Keep the draft in the harness, as the valuation list does. */
   controlled?: boolean;
+  ensureSession?: ProductCostWriter['ensureSession'];
 }) {
   function Harness() {
     const [unresolved, setUnresolved] = useState(false);
@@ -94,6 +96,7 @@ function renderEntry(opts: {
       membershipId: 'm',
       shopSessionId: 'sess',
       sessionActive: opts.sessionActive ?? true,
+      ...(opts.ensureSession ? { ensureSession: opts.ensureSession } : {}),
       canSync: opts.canSync ?? true,
       client: {} as never,
       db: {} as never,
@@ -301,31 +304,73 @@ describe('OwnerProductCostEntry — saving', () => {
 });
 
 describe('OwnerProductCostEntry — locks', () => {
-  it('disables saving offline and says why', async () => {
-    const user = userEvent.setup();
-    renderEntry({ canSync: false });
-    await user.type(screen.getByLabelText(/Total paid/), '5');
-    await user.type(screen.getByLabelText(/Where does this figure/), 'x');
-    expect(screen.getByRole('button', { name: 'Save cost' })).toBeDisabled();
-    expect(screen.getByText(/needs a connection and an open shop session/)).toBeInTheDocument();
-  });
-
-  it('disables saving without a current shop session', async () => {
+  it('enables Save as soon as a valid entry exists, and not before', async () => {
     const user = userEvent.setup();
     renderEntry({ sessionActive: false });
+    const save = screen.getByRole('button', { name: 'Save cost' });
+    expect(save).toBeDisabled();
     await user.type(screen.getByLabelText(/Total paid/), '5');
+    expect(save).toBeDisabled();
     await user.type(screen.getByLabelText(/Where does this figure/), 'x');
-    expect(screen.getByRole('button', { name: 'Save cost' })).toBeDisabled();
+    expect(save).toBeEnabled();
   });
 
-  it('locks saving when saved costs could not be read, instead of calling it missing', async () => {
+  it('offline: Save stays available, explains the connection is needed, sends nothing and keeps the entry', async () => {
+    const user = userEvent.setup();
+    renderEntry({ canSync: false });
+    expect(screen.getByText(/You are offline/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/Total paid/), '5');
+    await user.type(screen.getByLabelText(/Where does this figure/), 'x');
+    await user.click(screen.getByRole('button', { name: 'Save cost' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/needs an internet connection/);
+    expect(mocks.submitDeclaration).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(/Total paid/)).toHaveValue('5');
+  });
+
+  it('before trading: saves against the session prepared for setup, never starting trading', async () => {
+    const user = userEvent.setup();
+    mocks.submitDeclaration.mockResolvedValue({ kind: 'recorded', code: 'declaration_saved' });
+    const ensureSession = vi.fn().mockResolvedValue({ ok: true, sessionId: 'setup-session' });
+    renderEntry({ sessionActive: false, ensureSession });
+    await user.type(screen.getByLabelText(/Total paid/), '5');
+    await user.type(screen.getByLabelText(/Where does this figure/), 'Invoice');
+    await user.click(screen.getByRole('button', { name: 'Save cost' }));
+    await waitFor(() => expect(mocks.submitDeclaration).toHaveBeenCalledOnce());
+    expect(ensureSession).toHaveBeenCalledOnce();
+    expect(mocks.submitDeclaration.mock.calls[0]![0]).toMatchObject({
+      shopSessionId: 'setup-session',
+    });
+    expect(await screen.findByText('Cost saved.')).toBeInTheDocument();
+  });
+
+  it('explains when no session can be prepared (for example while closing) and keeps the entry', async () => {
+    const user = userEvent.setup();
+    const ensureSession = vi.fn().mockResolvedValue({
+      ok: false,
+      message:
+        'The shop is closing. Finish closing, or resume trading, before changing setup. Nothing was recorded.',
+    });
+    renderEntry({ sessionActive: false, ensureSession });
+    await user.type(screen.getByLabelText(/Total paid/), '5');
+    await user.type(screen.getByLabelText(/Where does this figure/), 'Invoice');
+    await user.click(screen.getByRole('button', { name: 'Save cost' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /The shop is closing.*Your entry is kept/,
+    );
+    expect(mocks.submitDeclaration).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(/Total paid/)).toHaveValue('5');
+  });
+
+  it('when saved costs could not be read, never calls the cost missing and sends nothing on Save', async () => {
     const user = userEvent.setup();
     renderEntry({ declarationsState: 'failed' });
     await user.type(screen.getByLabelText(/Total paid/), '5');
     await user.type(screen.getByLabelText(/Where does this figure/), 'x');
     expect(screen.getByText(/could not be checked/)).toBeInTheDocument();
     expect(screen.queryByText(/No cost entered yet/)).toBeNull();
-    expect(screen.getByRole('button', { name: 'Save cost' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Save cost' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/have not been checked yet/);
+    expect(mocks.submitDeclaration).not.toHaveBeenCalled();
   });
 });
 
