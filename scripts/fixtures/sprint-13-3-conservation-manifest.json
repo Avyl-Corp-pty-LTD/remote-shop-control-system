@@ -680,6 +680,15 @@
       ]
     },
     {
+      "name": "inventory_opening_line_costs",
+      "class": "F",
+      "schema": "public",
+      "primaryKey": [
+        "shop_id",
+        "opening_line_id"
+      ]
+    },
+    {
       "name": "inventory_opening_lines",
       "class": "F",
       "schema": "public",
