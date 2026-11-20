@@ -1,8 +1,9 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StockProductRow } from '../../features/inventory/inventory-client';
+import { EMPTY_COST_DRAFT, type ProductCostDraft } from './product-cost-draft';
 import { OwnerProductCostEntry, type ProductCostWriter } from './OwnerProductCostEntry';
 import type { CostingRevision, CostingSetupState, CostingStatus } from './ownerCostingSetupState';
 import { randsToCents } from './product-cost-amount';
@@ -40,6 +41,11 @@ const revision = (over: Partial<CostingRevision> = {}): CostingRevision => ({
 const statusOf = (state: CostingStatus['state']) => ({ state }) as CostingStatus;
 const reload = vi.fn<() => Promise<void>>(async () => undefined);
 
+const controls: {
+  setRows: (rows: StockProductRow[]) => void;
+  setRevisions: (revisions: CostingRevision[]) => void;
+} = { setRows: () => undefined, setRevisions: () => undefined };
+
 function renderEntry(opts: {
   state?: CostingStatus['state'] | null;
   loadState?: CostingSetupState['loadState'];
@@ -50,14 +56,21 @@ function renderEntry(opts: {
   declarationsState?: CostingSetupState['declarationsState'];
   /** A failed status read clears the status, as the real hook does. */
   clearStatusOnFailedReload?: boolean;
+  /** Keep the draft in the harness, as the valuation list does. */
+  controlled?: boolean;
 }) {
   function Harness() {
     const [unresolved, setUnresolved] = useState(false);
+    const [rowsState, setRowsState] = useState<StockProductRow[]>(opts.rows ?? [row()]);
+    const [revisionsState, setRevisionsState] = useState<CostingRevision[]>(opts.revisions ?? []);
+    const [draft, setDraft] = useState<ProductCostDraft>(EMPTY_COST_DRAFT);
+    controls.setRows = setRowsState;
+    controls.setRevisions = setRevisionsState;
     const [cleared, setCleared] = useState(false);
     const setup = {
       status: cleared || opts.state === null ? null : statusOf(opts.state ?? 'PREPARING'),
       loadState: opts.loadState ?? 'loaded',
-      revisions: opts.revisions ?? [],
+      revisions: revisionsState,
       declarationsState: opts.declarationsState ?? 'loaded',
       reload: async () => {
         try {
@@ -78,12 +91,21 @@ function renderEntry(opts: {
       canSync: opts.canSync ?? true,
       client: {} as never,
       db: {} as never,
-      rows: opts.rows ?? [row()],
+      rows: rowsState,
       setup,
       unresolved,
       onUnresolvedChange: setUnresolved,
     };
-    return <OwnerProductCostEntry productId={PRODUCT} writer={writer} />;
+    return opts.controlled ? (
+      <OwnerProductCostEntry
+        productId={PRODUCT}
+        writer={writer}
+        draft={draft}
+        onDraftChange={setDraft}
+      />
+    ) : (
+      <OwnerProductCostEntry productId={PRODUCT} writer={writer} />
+    );
   }
   return render(<Harness />);
 }
@@ -298,5 +320,78 @@ describe('OwnerProductCostEntry — locks', () => {
     expect(screen.getByText(/could not be checked/)).toBeInTheDocument();
     expect(screen.queryByText(/No cost entered yet/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Save cost' })).toBeDisabled();
+  });
+});
+
+describe('OwnerProductCostEntry — kept drafts never outlive the stock they were typed for', () => {
+  async function typeEntry(user: ReturnType<typeof userEvent.setup>) {
+    await user.type(screen.getByLabelText(/Total paid/), '120.50');
+    await user.type(screen.getByLabelText(/Where does this figure/), 'Invoice 1042');
+  }
+
+  it('refuses to save a draft after the quantity on hand changes, and shows what was typed', async () => {
+    const user = userEvent.setup();
+    renderEntry({ controlled: true });
+    await typeEntry(user);
+    act(() => controls.setRows([row('8000')]));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Your unsaved entry was typed before this product changed.',
+    );
+    expect(
+      screen.getByText(/You entered: R120.50 in total, source “Invoice 1042”/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save cost' })).toBeNull();
+    expect(screen.queryByLabelText(/Total paid/)).toBeNull();
+    expect(mocks.submitDeclaration).not.toHaveBeenCalled();
+  });
+
+  it('uses the entry for the new quantity only when the Owner chooses, then needs an explicit Save', async () => {
+    const user = userEvent.setup();
+    mocks.submitDeclaration.mockResolvedValue({ kind: 'recorded', code: 'ok' });
+    renderEntry({ controlled: true });
+    await typeEntry(user);
+    act(() => controls.setRows([row('8000')]));
+    await user.click(
+      await screen.findByRole('button', { name: /Use it for the 8 .* now in stock/ }),
+    );
+    expect(screen.getByLabelText(/Total paid for all 8/)).toHaveValue('120.50');
+    expect(mocks.submitDeclaration).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Save cost' }));
+    await waitFor(() => expect(mocks.submitDeclaration).toHaveBeenCalledOnce());
+    expect(mocks.submitDeclaration.mock.calls[0]![1].declaration).toMatchObject({
+      expectedQuantityThousandths: '8000',
+      valueMinor: '12050',
+      evidence: 'Invoice 1042',
+    });
+  });
+
+  it('treats a newer saved revision the same way as a quantity change', async () => {
+    const user = userEvent.setup();
+    renderEntry({ controlled: true });
+    await typeEntry(user);
+    act(() => controls.setRevisions([revision()]));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Your unsaved entry was typed before',
+    );
+    expect(screen.queryByRole('button', { name: 'Save cost' })).toBeNull();
+  });
+
+  it('discards an outdated entry on request and returns to a fresh form', async () => {
+    const user = userEvent.setup();
+    renderEntry({ controlled: true });
+    await typeEntry(user);
+    act(() => controls.setRows([row('8000')]));
+    await user.click(await screen.findByRole('button', { name: 'Discard it' }));
+    expect(screen.getByLabelText(/Total paid for all 8/)).toHaveValue('');
+    expect(screen.queryByText(/Your unsaved entry was typed before/)).toBeNull();
+  });
+
+  it('keeps a draft usable when nothing it depends on changed', async () => {
+    const user = userEvent.setup();
+    renderEntry({ controlled: true });
+    await typeEntry(user);
+    act(() => controls.setRows([row('5000')]));
+    expect(screen.getByLabelText(/Total paid/)).toHaveValue('120.50');
+    expect(screen.queryByText(/Your unsaved entry was typed before/)).toBeNull();
   });
 });

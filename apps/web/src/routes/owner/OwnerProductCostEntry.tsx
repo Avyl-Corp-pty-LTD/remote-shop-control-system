@@ -12,7 +12,13 @@ import { formatThousandths } from '../../features/inventory/inventory-domain';
 import { declarationCondition, type CostingSetupState } from './ownerCostingSetupState';
 import { Money } from './OwnerMoney';
 import { randsToCents } from './product-cost-amount';
-import { EMPTY_COST_DRAFT, isCostDraftDirty, type ProductCostDraft } from './product-cost-draft';
+import {
+  EMPTY_COST_DRAFT,
+  isCostDraftDirty,
+  isCostDraftOutdated,
+  type CostDraftContext,
+  type ProductCostDraft,
+} from './product-cost-draft';
 
 /** Everything the Owner needs to save one opening cost declaration from a product's Details. */
 export type ProductCostWriter = {
@@ -56,13 +62,16 @@ export function OwnerProductCostEntry({
   readonly onDraftChange?: (draft: ProductCostDraft) => void;
 }) {
   const [localDraft, setLocalDraft] = useState<ProductCostDraft>(EMPTY_COST_DRAFT);
-  const current = draft ?? localDraft;
-  const updateDraft = (patch: Partial<ProductCostDraft>) => {
-    const next = { ...current, ...patch };
+  const stored = draft ?? localDraft;
+  // Set below once the current quantity and saved revision are known; edits stamp the draft with it.
+  let editContext: CostDraftContext | null = null;
+  const writeDraft = (next: ProductCostDraft) => {
     if (onDraftChange) onDraftChange(next);
     else setLocalDraft(next);
   };
-  const { basis, rands, evidence } = current;
+  const updateDraft = (patch: Partial<ProductCostDraft>) =>
+    writeDraft({ ...stored, ...patch, context: stored.context ?? editContext });
+  let current = stored;
   const setBasis = (value: 'known' | 'unknown') => updateDraft({ basis: value });
   const setRands = (value: string) => updateDraft({ rands: value });
   const setEvidence = (value: string) => updateDraft({ evidence: value });
@@ -129,6 +138,14 @@ export function OwnerProductCostEntry({
       (typeof writer.setup.revisions)[number] | undefined
     >((best, item) => (!best || item.revisionNumber > best.revisionNumber ? item : best), undefined);
   const condition = declarationCondition(row.expectedQuantityThousandths, latest);
+  editContext = {
+    quantityThousandths: row.expectedQuantityThousandths,
+    revisionId: latest?.revisionId ?? null,
+  };
+  // An entry typed for another quantity or saved revision is never used as if it were current.
+  const outdated = isCostDraftOutdated(stored, editContext);
+  if (outdated) current = EMPTY_COST_DRAFT;
+  const { basis, rands, evidence } = current;
   const loaded = writer.setup.declarationsState === 'loaded';
   const quantity = `${formatThousandths(row.expectedQuantityThousandths, row.unitMaxDecimals)} ${row.unitCode}`;
   const savedRands =
@@ -151,7 +168,7 @@ export function OwnerProductCostEntry({
 
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (!canWrite || !amountOk || !evidenceOk || !writer || !row) return;
+    if (outdated || !canWrite || !amountOk || !evidenceOk || !writer || !row) return;
     const declaration: OpeningCostDeclarationInput = {
       productId,
       expectedQuantityThousandths: row.expectedQuantityThousandths,
@@ -254,72 +271,105 @@ export function OwnerProductCostEntry({
           Saving a cost needs a connection and an open shop session.
         </p>
       ) : null}
-      <fieldset className="costing-cost-choice">
-        <legend>Do you know the cost?</legend>
-        <label>
-          <input
-            checked={shownBasis === 'known'}
-            name={`${fieldId}-basis`}
-            onChange={() => setBasis('known')}
-            type="radio"
-            value="known"
-          />
-          <span>Yes, I know what I paid</span>
-        </label>
-        <label>
-          <input
-            checked={shownBasis === 'unknown'}
-            name={`${fieldId}-basis`}
-            onChange={() => setBasis('unknown')}
-            type="radio"
-            value="unknown"
-          />
-          <span>No, the cost is unknown</span>
-        </label>
-      </fieldset>
-      {shownBasis === 'known' ? (
-        <label className="inventory-field costing-cost-amount" htmlFor={`${fieldId}-amount`}>
-          Total paid for all {quantity}, in rand (R120 for the whole lot, not per item)
-          <span className="costing-cost-amount-input">
-            <span aria-hidden="true">R</span>
-            <input
-              id={`${fieldId}-amount`}
-              inputMode="decimal"
-              placeholder="0.00"
-              value={shownRands}
-              onChange={(event) => setRands(event.target.value)}
-              aria-invalid={shownRands !== '' && cents === null}
+      {outdated ? (
+        <div className="costing-cost-outdated" role="alert">
+          <p>
+            <strong>Your unsaved entry was typed before this product changed.</strong> The stock on
+            hand or the saved cost is different now, so it has not been saved and will not be used
+            as it is.
+          </p>
+          <p className="costing-secondary">
+            You entered:{' '}
+            {stored.basis === 'unknown'
+              ? 'cost unknown'
+              : stored.rands
+                ? `R${stored.rands} in total`
+                : 'no amount'}
+            {stored.evidence ? `, source “${stored.evidence}”` : ''}.
+          </p>
+          <div className="costing-cost-actions">
+            <button
+              className="inventory-touch"
+              onClick={() => writeDraft({ ...stored, context: editContext })}
+              type="button"
+            >
+              Use it for the {quantity} now in stock
+            </button>
+            <button className="costing-text-button" onClick={clearDraft} type="button">
+              Discard it
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <fieldset className="costing-cost-choice">
+            <legend>Do you know the cost?</legend>
+            <label>
+              <input
+                checked={shownBasis === 'known'}
+                name={`${fieldId}-basis`}
+                onChange={() => setBasis('known')}
+                type="radio"
+                value="known"
+              />
+              <span>Yes, I know what I paid</span>
+            </label>
+            <label>
+              <input
+                checked={shownBasis === 'unknown'}
+                name={`${fieldId}-basis`}
+                onChange={() => setBasis('unknown')}
+                type="radio"
+                value="unknown"
+              />
+              <span>No, the cost is unknown</span>
+            </label>
+          </fieldset>
+          {shownBasis === 'known' ? (
+            <label className="inventory-field costing-cost-amount" htmlFor={`${fieldId}-amount`}>
+              Total paid for all {quantity}, in rand (R120 for the whole lot, not per item)
+              <span className="costing-cost-amount-input">
+                <span aria-hidden="true">R</span>
+                <input
+                  id={`${fieldId}-amount`}
+                  inputMode="decimal"
+                  placeholder="0.00"
+                  value={shownRands}
+                  onChange={(event) => setRands(event.target.value)}
+                  aria-invalid={shownRands !== '' && cents === null}
+                />
+              </span>
+            </label>
+          ) : null}
+          {shownBasis === 'known' && shownRands !== '' && cents === null ? (
+            <p role="alert" className="costing-inline-error">
+              Enter an amount in rand with at most two decimals, for example 120 or 120.50.
+            </p>
+          ) : null}
+          <label className="inventory-field">
+            Where does this figure come from? (for example “supplier invoice 1042”)
+            <textarea
+              maxLength={500}
+              value={shownEvidence}
+              onChange={(event) => setEvidence(event.target.value)}
             />
-          </span>
-        </label>
-      ) : null}
-      {shownBasis === 'known' && shownRands !== '' && cents === null ? (
-        <p role="alert" className="costing-inline-error">
-          Enter an amount in rand with at most two decimals, for example 120 or 120.50.
-        </p>
-      ) : null}
-      <label className="inventory-field">
-        Where does this figure come from? (for example “supplier invoice 1042”)
-        <textarea
-          maxLength={500}
-          value={shownEvidence}
-          onChange={(event) => setEvidence(event.target.value)}
-        />
-      </label>
-      <div className="costing-cost-actions">
-        <button
-          type="submit"
-          className="inventory-touch inventory-primary"
-          disabled={!canWrite || !amountOk || !evidenceOk}
-        >
-          {busy ? 'Saving…' : 'Save cost'}
-        </button>
-        {dirty && !busy ? (
-          <button className="costing-text-button" onClick={clearDraft} type="button">
-            Discard changes
-          </button>
-        ) : null}
-      </div>
+          </label>
+          <div className="costing-cost-actions">
+            <button
+              type="submit"
+              className="inventory-touch inventory-primary"
+              disabled={!canWrite || !amountOk || !evidenceOk}
+            >
+              {busy ? 'Saving…' : 'Save cost'}
+            </button>
+            {dirty && !busy ? (
+              <button className="costing-text-button" onClick={clearDraft} type="button">
+                Discard changes
+              </button>
+            ) : null}
+          </div>
+        </>
+      )}
       {message ? (
         <div role={message.error ? 'alert' : 'status'} className="costing-message">
           <p className={message.error ? 'costing-inline-error' : undefined}>{message.text}</p>

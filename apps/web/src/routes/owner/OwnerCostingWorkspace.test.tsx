@@ -860,7 +860,7 @@ describe('Costing workspace — expandable products and unsaved costs', () => {
     const attention = screen.getByRole('region', { name: 'Products needing attention' });
     await user.click(within(attention).getByRole('button', { name: /Open product Sugar/ }));
     expect(toggle('Sugar')).toHaveAttribute('aria-expanded', 'true');
-    expect(toggle('Sugar')).toHaveFocus();
+    expect(screen.getByRole('region', { name: 'Sugar details' })).toHaveFocus();
     expect(toggle('Tea')).toHaveAttribute('aria-expanded', 'false');
   });
 

@@ -323,7 +323,13 @@ function ProductRow({
         </div>
       </div>
       {open ? (
-        <div className="luna-cv-panel" id={detailsId}>
+        <div
+          aria-label={`${p.name} details`}
+          className="luna-cv-panel"
+          id={detailsId}
+          role="region"
+          tabIndex={-1}
+        >
           <dl className="luna-cv-figures" aria-label={`Valuation for ${p.name}`}>
             {!costTrusted ? (
               <div>
@@ -775,7 +781,8 @@ export function OwnerCostingWorkspace({
     pendingFocus.current = null;
     const item = document.querySelector<HTMLElement>(`[aria-labelledby="costing-product-${id}"]`);
     item?.scrollIntoView?.({ block: 'start' });
-    item?.querySelector<HTMLButtonElement>('.costing-expander')?.focus();
+    // Move keyboard focus into the newly opened details, not back onto the button.
+    item?.querySelector<HTMLElement>('.luna-cv-panel')?.focus();
   }, [openId]);
   const setDraft = (productId: string, draft: ProductCostDraft) =>
     setDrafts((current) => {
