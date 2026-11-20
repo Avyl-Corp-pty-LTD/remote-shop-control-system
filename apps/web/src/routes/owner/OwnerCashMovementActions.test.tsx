@@ -329,6 +329,11 @@ describe('Opening cash panel: outcomes', () => {
 });
 
 describe('Opening cash panel: cash that has already started', () => {
+  it('a shop whose basis comes from counts is still offered the form: the server refuses movements, not counts', async () => {
+    renderPanel({ basisSource: 'prior_count', cashStarted: false });
+    expect(await field()).toBeVisible();
+  });
+
   it('offers no form when the cash summary already shows cash activity, and says why', async () => {
     renderPanel({ cashStarted: true });
     expect(await screen.findByText(/Cash has already been recorded for this shop/u)).toBeVisible();

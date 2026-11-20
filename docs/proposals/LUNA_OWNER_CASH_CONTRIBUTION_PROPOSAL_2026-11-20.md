@@ -75,6 +75,6 @@ pgTAP: Owner records a contribution in an active session; replay returns the ori
 
 ## 8. Related, smaller read-only addition (also needs approval)
 
-The opening cash panel can only recognise cash activity that the **current session's** cash summary shows. The writer refuses opening cash once **any** cash movement exists for the shop (`cash_control_already_initialized`), and no reader reports that shop-wide. A shop that traded before an opening amount was set, with a new OPEN session, is therefore offered the form and refused afterwards (the refusal is explained and the form is then withdrawn).
+The opening cash panel can only recognise cash activity that the **current session's** cash summary shows (a non-zero movement total; a basis carried from counts is not treated as activity, because the writer does not refuse for counts). The writer refuses opening cash once **any** cash movement exists for the shop (`cash_control_already_initialized`), and no reader reports that shop-wide. A shop that traded before an opening amount was set, with a new OPEN session, is therefore offered the form and refused afterwards (the refusal is explained and the form is then withdrawn).
 
 Proposed: add one boolean, `cashControlStarted` (`exists(select 1 from public.cash_movements where shop_id = p_shop_id)`), to `luna_owner_setup_readiness_v1`, next to `openingFloatRecorded`. It is a read-only addition to an Owner-only `SECURITY DEFINER` reader, changes no ledger, and would let the UI withdraw the form up front. Not implemented.

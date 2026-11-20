@@ -143,26 +143,28 @@ export type OpeningCashSession =
 
 /**
  * Cash activity the Owner's own cash summary already shows. The server refuses opening cash once any cash
- * movement exists in the shop, but no reader reports that for the whole shop, so this only recognises what
- * the current summary reveals (a carried or counted basis, or a non-zero movement). It can miss earlier
- * activity; the server's refusal is then the authority and is shown as such.
+ * MOVEMENT exists in the shop (counts do not matter), but no reader reports that for the whole shop, so this
+ * only recognises what the current session's summary reveals: a non-zero movement total. It can miss earlier
+ * activity, or movements that net to zero; the server's refusal is then the authority and is shown as such.
+ * A basis carried from counts is deliberately NOT treated as activity: the server does not refuse for it.
  */
 export function cashAlreadyStarted(
   summary:
     | {
-        readonly basisSource?: string | null | undefined;
         readonly movementTotals?: Readonly<Record<string, string | undefined>> | undefined;
       }
     | null
     | undefined,
 ): boolean {
   if (!summary) return false;
-  if (summary.basisSource === 'prior_count' || summary.basisSource === 'carried_uncounted') {
-    return true;
-  }
-  return Object.values(summary.movementTotals ?? {}).some(
-    (value) => typeof value === 'string' && value !== '0',
-  );
+  return Object.values(summary.movementTotals ?? {}).some((value) => {
+    if (typeof value !== 'string') return false;
+    try {
+      return BigInt(value) !== 0n;
+    } catch {
+      return false;
+    }
+  });
 }
 
 export const CASH_ALREADY_STARTED_MESSAGE =

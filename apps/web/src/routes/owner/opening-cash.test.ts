@@ -227,27 +227,36 @@ describe('cashAlreadyStarted', () => {
     cashRefundsNetCents: '0',
   };
 
-  it('is false for a fresh shop: no basis and every movement total is zero', () => {
-    expect(cashAlreadyStarted({ basisSource: 'no_basis', movementTotals: zero })).toBe(false);
-    expect(cashAlreadyStarted({ basisSource: null })).toBe(false);
+  it('is false for a fresh shop: every movement total is zero', () => {
+    expect(cashAlreadyStarted({ movementTotals: zero })).toBe(false);
+    expect(cashAlreadyStarted({})).toBe(false);
     expect(cashAlreadyStarted(undefined)).toBe(false);
-  });
-
-  it.each(['prior_count', 'carried_uncounted'])('is true when the basis is %s', (basisSource) => {
-    expect(cashAlreadyStarted({ basisSource, movementTotals: zero })).toBe(true);
   });
 
   it.each(['cashSalesCents', 'cashExpensesCents', 'depositsCents', 'repaymentsCents'])(
     'is true when %s is not zero',
     (key) => {
-      expect(
-        cashAlreadyStarted({ basisSource: 'no_basis', movementTotals: { ...zero, [key]: '500' } }),
-      ).toBe(true);
+      expect(cashAlreadyStarted({ movementTotals: { ...zero, [key]: '500' } })).toBe(true);
     },
   );
 
-  it('does not count the opening float as cash activity', () => {
-    expect(cashAlreadyStarted({ basisSource: 'opening_float', movementTotals: zero })).toBe(false);
+  it('compares amounts numerically: "-0" and "00" are zero, a negative net is activity', () => {
+    expect(cashAlreadyStarted({ movementTotals: { ...zero, cashCorrectionsNetCents: '-0' } })).toBe(
+      false,
+    );
+    expect(
+      cashAlreadyStarted({ movementTotals: { ...zero, cashCorrectionsNetCents: '-250' } }),
+    ).toBe(true);
+  });
+
+  it('ignores values that are not exact integers instead of guessing', () => {
+    expect(cashAlreadyStarted({ movementTotals: { ...zero, cashSalesCents: 'abc' } })).toBe(false);
+  });
+
+  it('does not treat a count-derived basis as cash activity: the server does not refuse for it', () => {
+    // prior_count / carried_uncounted are basis sources, not movements, and the summary type no longer
+    // even takes them into account.
+    expect(cashAlreadyStarted({ movementTotals: zero })).toBe(false);
   });
 });
 
