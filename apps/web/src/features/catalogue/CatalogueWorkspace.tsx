@@ -356,7 +356,8 @@ export function CatalogueWorkspace({ owner, showTitle = true }: Props) {
       )}
       {newPhysicalProductName && (
         <p role="status">
-          {newPhysicalProductName} is ready for an opening balance.{' '}
+          {newPhysicalProductName} is ready for an opening balance. If you already have some on
+          hand, record it with what it cost so your profit stays accurate.{' '}
           <Link to="/owner/stock?view=products">Set its opening stock</Link>.
         </p>
       )}
