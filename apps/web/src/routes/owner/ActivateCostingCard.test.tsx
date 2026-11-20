@@ -65,7 +65,7 @@ type Opts = {
   /** Rows the stock reader returns after the card asks for a refresh. */
   rowsAfterRefresh?: StockProductRow[];
   canSync?: boolean;
-  session?: 'current' | 'none' | 'unavailable';
+  session?: 'open' | 'active' | 'none' | 'unavailable';
   shopSessionId?: string | null;
   ensureSession?: () => Promise<
     | { readonly ok: true; readonly sessionId: string }
@@ -108,7 +108,7 @@ function renderCard(opts: Opts = {}) {
           deviceId="d"
           membershipId="m"
           shopSessionId={opts.shopSessionId === undefined ? 'sess' : opts.shopSessionId}
-          session={opts.session ?? 'current'}
+          session={opts.session ?? 'open'}
           {...(opts.ensureSession ? { ensureSession: opts.ensureSession } : {})}
           canSync={opts.canSync ?? true}
           client={{} as never}
@@ -339,6 +339,25 @@ describe('Activate costing card — activation', () => {
     expect(mocks.submitActivation.mock.calls[0]![0]).toMatchObject({
       shopSessionId: 'setup-session',
     });
+  });
+
+  it('after activating before trading, says the shop is still open for setup, not trading', async () => {
+    mocks.submitActivation.mockResolvedValue({ kind: 'recorded', code: 'ok' });
+    const user = userEvent.setup();
+    renderCard({ session: 'open' });
+    expect(screen.getByText(/open for setup, not trading/)).toBeInTheDocument();
+    await user.click(button());
+    expect(await screen.findByText(/still open for setup, not trading/)).toBeInTheDocument();
+  });
+
+  it('does not add the setup note when the shop is already trading', async () => {
+    mocks.submitActivation.mockResolvedValue({ kind: 'recorded', code: 'ok' });
+    const user = userEvent.setup();
+    renderCard({ session: 'active' });
+    expect(screen.getByText(/The shop is trading/)).toBeInTheDocument();
+    await user.click(button());
+    expect(await screen.findByText(/confirmed by the server/)).toBeInTheDocument();
+    expect(screen.queryByText(/still open for setup/)).toBeNull();
   });
 
   it('records nothing when no setup session can be prepared, and says why', async () => {

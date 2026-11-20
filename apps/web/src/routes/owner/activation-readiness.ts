@@ -122,9 +122,11 @@ export function activationReadiness(input: Input): Readiness {
             label: 'Shop session',
             state: 'ready',
             text:
-              input.session === 'current'
-                ? 'The shop is open. Trading does not need to start.'
-                : 'LUNA opens the shop for setup when you press Activate. Trading does not start.',
+              input.session === 'open'
+                ? 'The shop is open for setup, not trading. Workers cannot sell until you start trading, and activating costing does not start it.'
+                : input.session === 'active'
+                  ? 'The shop is trading. Costing can be activated now; sales made from then on are costed.'
+                  : 'LUNA opens the shop for setup when you press Activate. Trading does not start.',
           };
 
   const pending: ReadinessRow =

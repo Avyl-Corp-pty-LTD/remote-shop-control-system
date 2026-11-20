@@ -38,7 +38,7 @@ function run(over: {
   stockedRows?: typeof stocked;
   declarationsState?: 'loading' | 'loaded' | 'failed';
   canSync?: boolean;
-  session?: 'current' | 'none' | 'unavailable';
+  session?: 'open' | 'active' | 'none' | 'unavailable';
 }) {
   return activationReadiness({
     status: status(over.status),
@@ -46,7 +46,7 @@ function run(over: {
     revisions: over.revisions ?? [revision()],
     declarationsState: over.declarationsState ?? 'loaded',
     canSync: over.canSync ?? true,
-    session: over.session ?? 'current',
+    session: over.session ?? 'open',
   });
 }
 const row = (r: ReturnType<typeof run>, id: string) => r.rows.find((item) => item.id === id)!;
@@ -108,10 +108,14 @@ describe('activationReadiness', () => {
     },
   );
 
-  it('never needs trading: ready with an open session or with none (opened on Activate)', () => {
-    expect(row(run({ session: 'current' }), 'session')).toMatchObject({
+  it('never needs trading, and says plainly whether the shop is open for setup or trading', () => {
+    expect(row(run({ session: 'open' }), 'session')).toMatchObject({
       state: 'ready',
-      text: expect.stringMatching(/Trading does not need to start/),
+      text: expect.stringMatching(/open for setup, not trading.*does not start it/),
+    });
+    expect(row(run({ session: 'active' }), 'session')).toMatchObject({
+      state: 'ready',
+      text: expect.stringMatching(/The shop is trading/),
     });
     expect(row(run({ session: 'none' }), 'session')).toMatchObject({
       state: 'ready',
@@ -176,7 +180,7 @@ describe('readiness agrees with the server verdict', () => {
       revisions: [revision()],
       declarationsState: 'loaded',
       canSync: true,
-      session: 'current',
+      session: 'open',
     });
     expect(r.allReady).toBe(false);
     const server = r.rows.find((x) => x.id === 'server');

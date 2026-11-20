@@ -20,18 +20,19 @@ const messages = {
 
 /**
  * Whether setup work can use a shop session right now, without trading:
- * - 'current': an open or active session is confirmed;
+ * - 'open': an OPEN (setup, not trading) session is confirmed;
+ * - 'active': an ACTIVE (trading) session is confirmed;
  * - 'none': there is no session, so ensureSetupSession will open one (not trading) when needed;
  * - 'unavailable': the status is loading or stale, or the shop is closing.
  */
-export type SetupSessionAvailability = 'current' | 'none' | 'unavailable';
+export type SetupSessionAvailability = 'open' | 'active' | 'none' | 'unavailable';
 
 export function setupSessionAvailability(
   shopSession: Pick<ShopSession, 'session' | 'stale' | 'loading'>,
 ): SetupSessionAvailability {
   if (shopSession.stale || shopSession.loading) return 'unavailable';
   const state = shopSession.session?.state;
-  if (state === 'open' || state === 'active') return 'current';
+  if (state === 'open' || state === 'active') return state;
   if (state === 'closing') return 'unavailable';
   return 'none';
 }

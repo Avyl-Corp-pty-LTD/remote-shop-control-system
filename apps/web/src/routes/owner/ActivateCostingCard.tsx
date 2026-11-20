@@ -301,7 +301,12 @@ export function ActivateCostingCard(props: Props) {
       }
       setMessage(
         result.kind === 'recorded'
-          ? { text: 'Costing activation confirmed by the server.' }
+          ? {
+              text:
+                props.session === 'active'
+                  ? 'Costing activation confirmed by the server.'
+                  : 'Costing activation confirmed by the server. The shop is still open for setup, not trading: start trading when you are ready to sell.',
+            }
           : result.kind === 'unresolved'
             ? {
                 text: 'Activation result is still being confirmed. Do not press Activate again. Use “Refresh activation status” to check the outcome.',

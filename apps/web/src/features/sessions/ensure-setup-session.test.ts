@@ -75,8 +75,8 @@ describe('ensureSetupSession', () => {
 describe('setupSessionAvailability', () => {
   const base = { stale: false, loading: false };
   it.each([
-    ['open', 'current'],
-    ['active', 'current'],
+    ['open', 'open'],
+    ['active', 'active'],
     ['closing', 'unavailable'],
     ['closed', 'none'],
   ] as const)('a %s session is %s', (state, expected) => {
