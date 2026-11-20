@@ -41,12 +41,14 @@ export function parseOpeningCash(text: string): OpeningCashAmount {
 
 /** Stable per attempt, so a retry after an unclear result replays the same request, never a second one. */
 export function openingCashAttemptId(shopId: string, sessionId: string, cents: string): string {
+  // Kept in localStorage, not per-tab sessionStorage: a retry from another tab or after a reload must send
+  // the same request id so the server replays the original record instead of refusing a "second" one.
   const key = `luna-opening-float:${shopId}:${sessionId}:${cents}`;
   try {
-    const saved = sessionStorage.getItem(key);
+    const saved = localStorage.getItem(key);
     if (saved) return saved;
     const id = crypto.randomUUID();
-    sessionStorage.setItem(key, id);
+    localStorage.setItem(key, id);
     return id;
   } catch {
     return crypto.randomUUID();
@@ -139,6 +141,33 @@ export type OpeningCashSession =
       readonly sessionId: string;
     };
 
+/**
+ * Cash activity the Owner's own cash summary already shows. The server refuses opening cash once any cash
+ * movement exists in the shop, but no reader reports that for the whole shop, so this only recognises what
+ * the current summary reveals (a carried or counted basis, or a non-zero movement). It can miss earlier
+ * activity; the server's refusal is then the authority and is shown as such.
+ */
+export function cashAlreadyStarted(
+  summary:
+    | {
+        readonly basisSource?: string | null | undefined;
+        readonly movementTotals?: Readonly<Record<string, string | undefined>> | undefined;
+      }
+    | null
+    | undefined,
+): boolean {
+  if (!summary) return false;
+  if (summary.basisSource === 'prior_count' || summary.basisSource === 'carried_uncounted') {
+    return true;
+  }
+  return Object.values(summary.movementTotals ?? {}).some(
+    (value) => typeof value === 'string' && value !== '0',
+  );
+}
+
+export const CASH_ALREADY_STARTED_MESSAGE =
+  'Cash has already been recorded for this shop (for example a sale or a till expense), so opening cash can no longer be set.';
+
 export type OpeningCashView =
   | { readonly kind: 'checking' }
   | { readonly kind: 'unavailable' }
@@ -154,11 +183,14 @@ export type OpeningCashView =
 export function openingCashView(input: {
   readonly readiness: OpeningCashReadiness;
   readonly session: OpeningCashSession;
+  /** True when cash activity is already visible (see cashAlreadyStarted) or the server has said so. */
+  readonly cashStarted?: boolean;
 }): OpeningCashView {
   const { readiness, session } = input;
   if (readiness.kind === 'failed') return { kind: 'unavailable' };
   if (readiness.kind === 'loading') return { kind: 'checking' };
   if (readiness.recorded) return { kind: 'recorded' };
+  if (input.cashStarted) return { kind: 'not_allowed', message: CASH_ALREADY_STARTED_MESSAGE };
   if (session.kind === 'failed') return { kind: 'unavailable' };
   if (session.kind === 'loading') return { kind: 'checking' };
   if (session.kind === 'none') return { kind: 'ready', needsSession: true };

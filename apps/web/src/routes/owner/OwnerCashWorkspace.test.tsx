@@ -27,7 +27,11 @@ vi.mock('../../auth/useAccess', () => ({
   }),
 }));
 vi.mock('../../data/remote/client', () => ({
-  getSupabaseClient: () => ({ kind: 'ready', client: {} }),
+  getSupabaseClient: () => ({
+    kind: 'ready',
+    // The Opening cash panel reads the shop's setup status; answer it as a shop with no opening cash.
+    client: { rpc: async () => ({ data: { openingFloatRecorded: false }, error: null }) },
+  }),
 }));
 vi.mock('./use-owner-read', () => ({
   useOwnerRead: (module: string, params: unknown) => {
@@ -470,6 +474,30 @@ describe('Shop Cash movements', () => {
     expect(container.querySelector('#cash-custody')).toContainElement(
       screen.getByTestId('custody'),
     );
+  });
+
+  it('scrolls to the section named in the link hash (Overview links to #cash-opening)', () => {
+    mocks.reads.session = { data: sessionWindows('OPEN') };
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    renderCash('/owner/cash/movements#cash-opening');
+    expect(scroll).toHaveBeenCalled();
+    const target = scroll.mock.contexts[0] as HTMLElement;
+    expect(target.id).toBe('cash-opening');
+  });
+
+  it('does not offer opening cash when the summary already shows cash activity', async () => {
+    mocks.reads.session = { data: sessionWindows('OPEN') };
+    mocks.reads.cash = { data: cash({ basisState: 'EXPECTED_UNKNOWN', basisSource: 'no_basis' }) };
+    renderCash('/owner/cash/movements');
+    expect(
+      await screen.findByText(
+        /Cash has already been recorded for this shop/u,
+        {},
+        { timeout: 4000 },
+      ),
+    ).toBeVisible();
+    expect(screen.queryByRole('textbox')).toBeNull();
   });
 
   it('still offers opening cash when there is no session, so a new shop can be set up before trading', () => {

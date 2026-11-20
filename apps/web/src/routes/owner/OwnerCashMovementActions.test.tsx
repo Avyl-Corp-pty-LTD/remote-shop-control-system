@@ -22,7 +22,7 @@ let readinessResult: { data: unknown; error: unknown } | 'reject' = {
 let writeResult: { data: unknown; error: unknown } | 'reject' = { data: { id: 'f' }, error: null };
 
 beforeEach(() => {
-  sessionStorage.clear();
+  localStorage.clear();
   rpc.mockReset();
   readinessResult = { data: { openingFloatRecorded: false }, error: null };
   writeResult = { data: { id: 'f' }, error: null };
@@ -41,6 +41,7 @@ function renderPanel(over: Partial<Parameters<typeof OwnerOpeningCashPanel>[0]> 
     shopId: SHOP,
     session: OPEN,
     basisSource: 'no_basis' as string | null,
+    cashStarted: false,
     online: true,
     ensureSession: vi.fn(async () => ({ ok: true as const, sessionId: SESSION })),
     onRecorded: vi.fn(async () => true),
@@ -254,7 +255,6 @@ describe('Opening cash panel: outcomes', () => {
 
   it.each([
     ['opening_float_already_initialized', /already set for this shop and cannot be changed/u],
-    ['cash_control_already_initialized', /Cash has already been recorded/u],
     ['session_not_current', /only be set while the shop is open for setup/u],
     ['not_authorized', /Only the shop Owner/u],
   ])('shows the server refusal %s plainly and does not claim success', async (code, text) => {
@@ -325,6 +325,65 @@ describe('Opening cash panel: outcomes', () => {
     release();
     await waitFor(() => expect(screen.getByText(/Opening cash set to/u)).toBeVisible());
     expect(writes()).toHaveLength(1);
+  });
+});
+
+describe('Opening cash panel: cash that has already started', () => {
+  it('offers no form when the cash summary already shows cash activity, and says why', async () => {
+    renderPanel({ cashStarted: true });
+    expect(await screen.findByText(/Cash has already been recorded for this shop/u)).toBeVisible();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(writes()).toHaveLength(0);
+  });
+
+  it('when the server refuses because cash already exists, the form is withdrawn and stays withdrawn', async () => {
+    writeResult = {
+      data: null,
+      error: { message: 'cash_control_already_initialized', code: 'P0001' },
+    };
+    const user = userEvent.setup();
+    renderPanel();
+    await user.type(await field(), '100');
+    await user.click(screen.getByRole('button', { name: 'Set opening cash' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm opening cash' }));
+    expect(await screen.findByText(/Cash has already been recorded for this shop/u)).toBeVisible();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Set opening cash' })).toBeNull();
+    expect(writes()).toHaveLength(1);
+  });
+});
+
+describe('Opening cash panel: focus and lifecycle', () => {
+  it('moves focus to the confirmation step so keyboard and screen-reader users land on it', async () => {
+    const user = userEvent.setup();
+    renderPanel();
+    await user.type(await field(), '100');
+    await user.click(screen.getByRole('button', { name: 'Set opening cash' }));
+    expect(screen.getByRole('group', { name: 'Confirm opening cash' })).toHaveFocus();
+  });
+
+  it('a result that arrives after the panel is gone changes nothing and raises no error', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    rpc.mockImplementation(async (name: string) => {
+      if (name === 'luna_owner_setup_readiness_v1') return readinessResult;
+      await gate;
+      return writeResult;
+    });
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const user = userEvent.setup();
+    const { unmount, props } = renderPanel();
+    await user.type(await field(), '100');
+    await user.click(screen.getByRole('button', { name: 'Set opening cash' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm opening cash' }));
+    unmount();
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(props.onRecorded).not.toHaveBeenCalled();
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
   });
 });
 

@@ -48,6 +48,8 @@ Scope: one new movement type, `owner_cash_in`. An Owner **withdrawal** is a sepa
    - `owner_report_cash_v*` and the Shop Cash UI: show "Owner cash added" as its own line. **It must never be added to sales, gross profit, expenses, or any revenue or profit figure**; add explicit tests that profitability and sales reports are unchanged by a contribution.
    - Count and closing: expected cash includes the contribution (it is a real till movement).
    - Registry and manifest guards that enumerate movement types or sources: the refund/credit consumer registry (word-boundary discovery), suite 130 SECURITY DEFINER manifest, the sprint 13.3 conservation manifest, `assert_sprint13c_capabilities`, and the sync-contracts / local-database operation-type lists.
+   - `owner_financial_position_v1` (reads `cash_movements` directly, migration `20261107110000`): decide and test whether Owner cash added is part of the shop's cash position (expected: yes, it is real cash) and that it is excluded from every performance figure.
+   - Bank deposit expectation and custody: `expectedDepositCents` is an estimate from expected cash and the shop's cash policy (petty-cash target), so a contribution raises expected cash and therefore the "expected to bank" estimate. Confirm that is intended, and that custody handover and bank deposit variance logic are unchanged and tested with a contribution present.
 5. **UI** (already designed): "Add cash to the till" in Shop Cash → Movements, Owner only, active session only, with the same review-then-confirm step and the exact copy "Owner cash added to the till. This is not sales revenue." Today the Movements tab shows this action as "Not available yet" with no button.
 
 ## 4. Not changed by this proposal
@@ -70,3 +72,9 @@ pgTAP: Owner records a contribution in an active session; replay returns the ori
 2. Require an established cash basis before a contribution is accepted (recommended), or allow it as expenses do today?
 3. Should Owner **withdrawals** (money taken for the Owner's own use) get a matching `owner_cash_out` type now, or stay out of scope? Until then LUNA tells the Owner not to record them as expenses.
 4. Should contributions also be allowed in an OPEN setup session? (Recommended: no, because opening cash is the setup path.)
+
+## 8. Related, smaller read-only addition (also needs approval)
+
+The opening cash panel can only recognise cash activity that the **current session's** cash summary shows. The writer refuses opening cash once **any** cash movement exists for the shop (`cash_control_already_initialized`), and no reader reports that shop-wide. A shop that traded before an opening amount was set, with a new OPEN session, is therefore offered the form and refused afterwards (the refusal is explained and the form is then withdrawn).
+
+Proposed: add one boolean, `cashControlStarted` (`exists(select 1 from public.cash_movements where shop_id = p_shop_id)`), to `luna_owner_setup_readiness_v1`, next to `openingFloatRecorded`. It is a read-only addition to an Owner-only `SECURITY DEFINER` reader, changes no ledger, and would let the UI withdraw the form up front. Not implemented.

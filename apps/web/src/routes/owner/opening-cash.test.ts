@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  CASH_ALREADY_STARTED_MESSAGE,
   OPENING_CASH_UNCONFIRMED,
+  cashAlreadyStarted,
   openingCashAttemptId,
   openingCashView,
   parseOpeningCash,
@@ -125,7 +127,7 @@ describe('openingCashView', () => {
 });
 
 describe('openingCashAttemptId', () => {
-  afterEach(() => sessionStorage.clear());
+  afterEach(() => localStorage.clear());
 
   it('is stable for the same shop, session and amount, so a retry replays the same request', () => {
     const first = openingCashAttemptId('shop', 'session', '50000');
@@ -140,7 +142,7 @@ describe('openingCashAttemptId', () => {
 });
 
 describe('recordOpeningCash', () => {
-  afterEach(() => sessionStorage.clear());
+  afterEach(() => localStorage.clear());
   const input = { shopId: 'shop', sessionId: 'session', cents: '0' };
   const clientReturning = (result: unknown) => ({
     rpc: vi.fn(async (...args: [string, unknown]) => (args.length >= 0 ? result : undefined)),
@@ -200,5 +202,72 @@ describe('recordOpeningCash', () => {
     });
     const odd = clientReturning({ data: null, error: { message: 'boom', code: '57014' } });
     expect((await recordOpeningCash(odd as never, input)).kind).toBe('unconfirmed');
+  });
+});
+
+describe('replay id survives a reload or another tab', () => {
+  afterEach(() => localStorage.clear());
+
+  it('is kept in localStorage, so a retry from another tab replays the same record', () => {
+    const first = openingCashAttemptId('shop', 'session', '50000');
+    expect(localStorage.getItem('luna-opening-float:shop:session:50000')).toBe(first);
+    // A "second tab" has no sessionStorage of its own but shares localStorage.
+    sessionStorage.clear();
+    expect(openingCashAttemptId('shop', 'session', '50000')).toBe(first);
+  });
+});
+
+describe('cashAlreadyStarted', () => {
+  const zero = {
+    cashSalesCents: '0',
+    cashExpensesCents: '0',
+    depositsCents: '0',
+    repaymentsCents: '0',
+    cashCorrectionsNetCents: '0',
+    cashRefundsNetCents: '0',
+  };
+
+  it('is false for a fresh shop: no basis and every movement total is zero', () => {
+    expect(cashAlreadyStarted({ basisSource: 'no_basis', movementTotals: zero })).toBe(false);
+    expect(cashAlreadyStarted({ basisSource: null })).toBe(false);
+    expect(cashAlreadyStarted(undefined)).toBe(false);
+  });
+
+  it.each(['prior_count', 'carried_uncounted'])('is true when the basis is %s', (basisSource) => {
+    expect(cashAlreadyStarted({ basisSource, movementTotals: zero })).toBe(true);
+  });
+
+  it.each(['cashSalesCents', 'cashExpensesCents', 'depositsCents', 'repaymentsCents'])(
+    'is true when %s is not zero',
+    (key) => {
+      expect(
+        cashAlreadyStarted({ basisSource: 'no_basis', movementTotals: { ...zero, [key]: '500' } }),
+      ).toBe(true);
+    },
+  );
+
+  it('does not count the opening float as cash activity', () => {
+    expect(cashAlreadyStarted({ basisSource: 'opening_float', movementTotals: zero })).toBe(false);
+  });
+});
+
+describe('openingCashView with cash activity', () => {
+  it('withdraws the form with the reason when cash has already started', () => {
+    const view = openingCashView({
+      readiness: { kind: 'loaded', recorded: false },
+      session: { kind: 'state', state: 'OPEN', sessionId: 's' },
+      cashStarted: true,
+    });
+    expect(view).toEqual({ kind: 'not_allowed', message: CASH_ALREADY_STARTED_MESSAGE });
+  });
+
+  it('an already-recorded opening amount still wins over everything', () => {
+    expect(
+      openingCashView({
+        readiness: { kind: 'loaded', recorded: true },
+        session: { kind: 'state', state: 'OPEN', sessionId: 's' },
+        cashStarted: true,
+      }),
+    ).toEqual({ kind: 'recorded' });
   });
 });

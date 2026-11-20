@@ -1,6 +1,6 @@
-import { Suspense, type ReactNode } from 'react';
+import { Suspense, useEffect, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   ArrowLeftRight,
   CircleAlert,
@@ -17,7 +17,7 @@ import { CashDepositCustodyPanel } from '../../features/cash/CashDepositCustodyP
 import { useShopSession } from '../../features/sessions/useShopSession';
 import { ensureSetupSession } from '../../features/sessions/ensure-setup-session';
 import { CashRecordGuide, OwnerOpeningCashPanel } from './OwnerCashMovementActions';
-import type { OpeningCashSession } from './opening-cash';
+import { cashAlreadyStarted, type OpeningCashSession } from './opening-cash';
 import { CashVarianceReview } from './CashVarianceReview';
 import { OwnerPageTitle } from './OwnerPageTitle';
 import { Money } from './OwnerMoney';
@@ -819,11 +819,19 @@ function LegacyDeposits({ cash }: { cash: OwnerCashSummary }) {
 export function CashMovementsSection() {
   const { account } = useAccess();
   const queryClient = useQueryClient();
+  const location = useLocation();
   const cashRead = useCashSummary();
   const session = useSessionWindows();
   const shopSession = useShopSession({ includeClosed: true });
   const current = session.data?.currentSession ?? null;
   const owner = account?.role === 'owner' ? account : null;
+
+  // A link such as /owner/cash/movements#cash-opening should land on that part of the page. The router
+  // changes the URL but does not scroll to a hash, so do it here.
+  useEffect(() => {
+    const id = location.hash.slice(1);
+    if (id) document.getElementById(id)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  }, [location.hash, owner?.shopId]);
 
   const openingSession: OpeningCashSession = session.isError
     ? { kind: 'failed' }
@@ -852,7 +860,9 @@ export function CashMovementsSection() {
       {owner?.shopId && (
         <>
           <OwnerOpeningCashPanel
+            key={owner.shopId}
             basisSource={cashRead.data?.basisSource}
+            cashStarted={cashAlreadyStarted(cashRead.data)}
             ensureSession={() => ensureSetupSession(shopSession)}
             online={shopSession.isOnline && !shopSession.loading}
             onRecorded={refreshAfterOpeningCash}

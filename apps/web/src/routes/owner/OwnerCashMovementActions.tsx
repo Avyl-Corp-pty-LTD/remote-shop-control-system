@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getSupabaseClient } from '../../data/remote/client';
 import {
@@ -53,6 +53,7 @@ export function OwnerOpeningCashPanel({
   shopId,
   session,
   basisSource,
+  cashStarted,
   online,
   ensureSession,
   onRecorded,
@@ -61,6 +62,8 @@ export function OwnerOpeningCashPanel({
   readonly session: OpeningCashSession;
   /** The cash summary's basis source for the current session, for display only. */
   readonly basisSource: string | null | undefined;
+  /** Cash activity already visible in the cash summary (see cashAlreadyStarted). */
+  readonly cashStarted: boolean;
   readonly online: boolean;
   /** Opens a not-yet-trading setup session when there is none. Never starts trading. */
   readonly ensureSession: () => Promise<
@@ -78,9 +81,27 @@ export function OwnerOpeningCashPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ display: string; refreshed: boolean } | null>(null);
+  // Once the server has said cash already exists, the form stays withdrawn until a refresh.
+  const [serverSaysCashStarted, setServerSaysCashStarted] = useState(false);
+  const alive = useRef(true);
+  const confirmRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+  // Moving to the confirmation step must move keyboard and screen-reader focus with it.
+  useEffect(() => {
+    if (stage === 'confirm') confirmRef.current?.focus();
+  }, [stage]);
 
   const parsed = parseOpeningCash(amount);
-  const view = openingCashView({ readiness, session });
+  const view = openingCashView({
+    readiness,
+    session,
+    cashStarted: cashStarted || serverSaysCashStarted,
+  });
 
   function review(event: FormEvent) {
     event.preventDefault();
@@ -122,22 +143,28 @@ export function OwnerOpeningCashPanel({
         sessionId,
         cents: parsed.cents,
       });
+      if (!alive.current) return;
       if (outcome.kind === 'recorded') {
         // The server accepted it. A failed re-read afterwards must never make that look like a failure.
         setDone({ display: parsed.display, refreshed: true });
         void queryClient.invalidateQueries({ queryKey: ['owner-opening-cash-readiness', shopId] });
         const refreshed = await onRecorded().catch(() => false);
-        setDone({ display: parsed.display, refreshed });
+        if (alive.current) setDone({ display: parsed.display, refreshed });
         return;
+      }
+      if (outcome.kind === 'refused' && outcome.reason === 'cash_already_started') {
+        setServerSaysCashStarted(true);
       }
       setError(outcome.message);
       setStage('edit');
       if (outcome.kind === 'refused') retry();
     } catch {
-      setError(OPENING_CASH_UNCONFIRMED);
-      setStage('edit');
+      if (alive.current) {
+        setError(OPENING_CASH_UNCONFIRMED);
+        setStage('edit');
+      }
     } finally {
-      setBusy(false);
+      if (alive.current) setBusy(false);
     }
   }
 
@@ -230,7 +257,13 @@ export function OwnerOpeningCashPanel({
             Set opening cash
           </button>
         ) : (
-          <div className="luna-cash-opening-confirm" role="group" aria-label="Confirm opening cash">
+          <div
+            aria-label="Confirm opening cash"
+            className="luna-cash-opening-confirm"
+            ref={confirmRef}
+            role="group"
+            tabIndex={-1}
+          >
             <p>
               Set opening cash to <strong>{parsed.ok ? parsed.display : ''}</strong>? It can only be
               set once and cannot be changed afterwards.
