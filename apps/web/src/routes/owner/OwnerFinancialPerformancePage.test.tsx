@@ -9,7 +9,7 @@ import {
   useSearchParams,
 } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { OwnerFinancialPerformanceV1 } from '@avyl/sync-contracts';
+import type { OwnerFinancialPerformanceV2 } from '@avyl/sync-contracts';
 import {
   FIXTURE_SHOP_ID,
   financialReport,
@@ -49,7 +49,7 @@ function samePeriod(a: Period, b: Period) {
   return a.fromDate === b.fromDate && a.toDateExclusive === b.toDateExclusive;
 }
 
-function ok(report: OwnerFinancialPerformanceV1): RpcResult {
+function ok(report: OwnerFinancialPerformanceV2): RpcResult {
   return { data: report, error: null, status: 200 };
 }
 
@@ -60,7 +60,7 @@ function serve(handler: (period: Period) => RpcResult | Promise<RpcResult> | und
       name: string,
       args: { p_shop_id: string; p_from_date: string; p_to_date_exclusive: string },
     ) => {
-      expect(name).toBe('owner_financial_performance_v1');
+      expect(name).toBe('owner_financial_performance_v2');
       expect(args.p_shop_id).toBe(FIXTURE_SHOP_ID);
       const period = periodOf(args);
       return (await handler(period)) ?? ok(financialReport({}, period));
@@ -205,7 +205,7 @@ describe('Owner Financial Performance screen', () => {
       const to = new Date(Date.UTC(2026, 9, day + 1)).toISOString().slice(0, 10);
       expect(periods).toContainEqual({ fromDate: from, toDateExclusive: to });
     }
-    expect(mocks.rpc.mock.calls.every(([name]) => name === 'owner_financial_performance_v1')).toBe(
+    expect(mocks.rpc.mock.calls.every(([name]) => name === 'owner_financial_performance_v2')).toBe(
       true,
     );
   });
@@ -306,6 +306,140 @@ describe('Owner Financial Performance screen', () => {
     const row = within(comparison).getByRole('row', { name: /Physical cost of goods sold/u });
     expect(within(row).getByText('Not comparable')).toBeVisible();
     expect(within(row).queryByText(/%/u)).toBeNull();
+  });
+
+  describe('gross profit on fully costed sales', () => {
+    const disclosure =
+      'Gross profit on fully costed physical sales only. Excludes digital services. This is not total shop profit.' as const;
+    const mixed = {
+      availability: 'AVAILABLE' as const,
+      scope: 'fully_costed_sales_only' as const,
+      salesDataStatus: 'AVAILABLE',
+      includedSaleCount: 3,
+      excludedSaleCount: 5,
+      coveredRevenueCents: '40000',
+      coveredCogsCents: '6800',
+      coveredGrossProfitCents: '33200',
+      coveredMarginPercent: '83.00',
+      excludedPhysicalRevenueCents: '72500',
+      coverageBasisPoints: '3556',
+      excludedReasons: [
+        { reason: 'UNKNOWN_COST' as const, saleCount: 4 },
+        { reason: 'PARTIAL_COST' as const, saleCount: 1 },
+      ],
+      disclosure,
+      checks: { 'R-P8': 'PASS' as const, 'R-P9': 'PASS' as const, 'R-P10': 'PASS' as const },
+    };
+    const panel = () => screen.getByRole('region', { name: 'Gross profit on fully costed sales' });
+
+    it('shows covered figures beside, not instead of, the withheld overall gross profit', async () => {
+      serve((period) =>
+        ok(
+          financialReport(
+            {
+              physicalCogs: {
+                availability: 'UNKNOWN',
+                amountCents: null,
+                grossProfitCents: null,
+                grossProfitAvailability: 'UNKNOWN',
+              },
+              coveredGrossProfit: mixed,
+            },
+            period,
+          ),
+        ),
+      );
+      renderPage();
+      await loaded();
+      const covered = panel();
+      expect(within(covered).getByText('3 of 8 sales')).toBeVisible();
+      expect(within(covered).getByText('R332.00')).toBeVisible();
+      expect(within(covered).getByText('R400.00')).toBeVisible();
+      expect(within(covered).getByText('Sales left out (5)')).toBeVisible();
+      expect(within(covered).getByText('R725.00')).toBeVisible();
+      expect(within(covered).getByText('35.56%')).toBeVisible();
+      expect(
+        within(covered).getByText(/The cost of the stock was never recorded: 4 sales/u),
+      ).toBeVisible();
+      expect(within(covered).getByText(/not your shop’s total gross profit/u)).toBeVisible();
+      // The overall physical gross profit remains unavailable and is a separate figure.
+      expect(screen.getAllByText('Physical gross profit').length).toBeGreaterThan(0);
+      expect(within(covered).queryByText('Physical gross profit')).toBeNull();
+    });
+
+    it('shows no figure when nothing is covered or the measure is withheld', async () => {
+      serve((period) =>
+        ok(
+          financialReport(
+            {
+              coveredGrossProfit: {
+                ...mixed,
+                availability: 'NO_COVERED_SALES',
+                includedSaleCount: 0,
+                coveredRevenueCents: '0',
+                coveredCogsCents: '0',
+                coveredGrossProfitCents: '0',
+                coveredMarginPercent: null,
+                coverageBasisPoints: '0',
+                excludedSaleCount: 5,
+                excludedReasons: [{ reason: 'UNKNOWN_COST', saleCount: 5 }],
+              },
+            },
+            period,
+          ),
+        ),
+      );
+      renderPage();
+      await loaded();
+      expect(
+        within(panel()).getByText(/None of this period’s sales have a fully recorded cost/u),
+      ).toBeVisible();
+      expect(within(panel()).queryByText('Gross profit on these sales')).toBeNull();
+    });
+
+    it('withholds the whole measure when the cost records did not reconcile', async () => {
+      serve((period) =>
+        ok(
+          financialReport(
+            {
+              coveredGrossProfit: {
+                ...mixed,
+                availability: 'INTEGRITY_ERROR',
+                includedSaleCount: null,
+                excludedSaleCount: null,
+                coveredRevenueCents: null,
+                coveredCogsCents: null,
+                coveredGrossProfitCents: null,
+                coveredMarginPercent: null,
+                excludedPhysicalRevenueCents: null,
+                coverageBasisPoints: null,
+                excludedReasons: [],
+              },
+            },
+            period,
+          ),
+        ),
+      );
+      renderPage();
+      await loaded();
+      expect(
+        within(panel()).getByText(/withheld because the period’s cost records did not reconcile/u),
+      ).toBeVisible();
+      expect(within(panel()).queryByText(/R\d/u)).toBeNull();
+    });
+
+    it('notes that an in-progress period may change', async () => {
+      serve((period) =>
+        ok(
+          financialReport({ coveredGrossProfit: { ...mixed, salesDataStatus: 'PARTIAL' } }, period),
+        ),
+      );
+      renderPage();
+      await loaded();
+      expect(
+        within(panel()).getByText(/still in progress, so these figures may change/u),
+      ).toBeVisible();
+    });
   });
 
   it('shows an empty period without presenting unknown credit repayments as R0.00', async () => {

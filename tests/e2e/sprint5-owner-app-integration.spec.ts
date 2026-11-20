@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page, type Request } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { ownerFinancialPerformanceV1Schema } from '../../packages/sync-contracts/src/owner-financial-performance';
+import { ownerFinancialPerformanceV2Schema } from '../../packages/sync-contracts/src/owner-financial-performance';
 import { ownerShopAnalyticsV1Schema } from '../../packages/sync-contracts/src/owner-shop-analytics';
 import { requireDisposableE2ETarget } from './support/disposable-target';
 
@@ -328,7 +328,7 @@ test('Owner navigation opens accepted financial screens with validated live read
   expect({ ...restoredReport, asOf: oracle.asOf }).toEqual(oracle);
 
   const performanceResponse = page.waitForResponse((candidate) =>
-    isRpcRequest(candidate.request(), 'owner_financial_performance_v1'),
+    isRpcRequest(candidate.request(), 'owner_financial_performance_v2'),
   );
   await dashboardViews.getByRole('link', { name: 'Performance' }).click();
   await expect(page).toHaveURL(/\/owner\?view=performance$/u);
@@ -338,7 +338,7 @@ test('Owner navigation opens accepted financial screens with validated live read
   ).toBeVisible();
   const performance = await performanceResponse;
   expect(performance.status()).toBe(200);
-  ownerFinancialPerformanceV1Schema.parse(await performance.json());
+  ownerFinancialPerformanceV2Schema.parse(await performance.json());
   await assertSelectedPurple('Performance');
 
   await dashboardViews.getByRole('link', { name: 'Operations' }).click();

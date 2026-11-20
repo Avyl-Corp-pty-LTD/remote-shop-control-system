@@ -17,6 +17,7 @@ import {
   OwnerFinancialPerformanceReadError,
 } from '../../data/remote/owner-dashboard';
 import { OwnerPageTitle } from './OwnerPageTitle';
+import { coveredPanelView } from './covered-gross-profit-model';
 import { formatOwnerMoney, formatOwnerTime } from './owner-formatters';
 import {
   CUSTOM_RANGE_ERROR_COPY,
@@ -859,6 +860,89 @@ function TrendPanel({ period, enabled }: { period: ReportPeriod; enabled: boolea
   );
 }
 
+/* ------------------------------------------------- covered-sales gross profit */
+
+/**
+ * Gross profit on the sales whose cost is fully recorded (D6). It sits beside, never in place of, the overall
+ * gross profit above it, states its scope in its description, and discloses what it leaves out.
+ */
+function CoveredGrossProfitPanel({ covered }: { covered: Report['coveredGrossProfit'] }) {
+  const view = coveredPanelView(covered);
+  const money = (cents: string | null) =>
+    figure(cents, cents === null ? 'UNAVAILABLE' : 'AVAILABLE');
+  const hasFigures = view.kind === 'figures';
+  const hasLeftOut = view.excludedRevenueCents !== null && (view.excludedSales ?? 0) > 0;
+  return (
+    <Panel id="financial-covered-profit" title={view.title} description={view.scope}>
+      {view.message && <p className="luna-fp-explanation">{view.message}</p>}
+      {(hasFigures || hasLeftOut) && (
+        <dl className="luna-fp-list">
+          {hasFigures && (
+            <>
+              <div className="luna-fp-row">
+                <dt>Sales counted</dt>
+                <dd>
+                  <span className="luna-fp-value">
+                    {view.includedSales} of {(view.includedSales ?? 0) + (view.excludedSales ?? 0)}{' '}
+                    sales
+                  </span>
+                </dd>
+              </div>
+              <FigureRow label="Value of those sales" value={money(view.revenueCents)} />
+              <FigureRow label="Less their cost of goods sold" value={money(view.cogsCents)} />
+              <FigureRow
+                label="Gross profit on these sales"
+                value={money(view.grossProfitCents)}
+                emphasis
+                note={
+                  view.marginPercent ? `Margin on these sales: ${view.marginPercent}` : undefined
+                }
+              />
+            </>
+          )}
+          {hasLeftOut && (
+            <>
+              <FigureRow
+                label={`Sales left out (${view.excludedSales})`}
+                value={money(view.excludedRevenueCents)}
+                note="Value of the sales whose cost is not fully recorded. They are not in the figures above."
+              />
+              {view.coveragePercent && (
+                <div className="luna-fp-row">
+                  <dt>Share of sales value counted</dt>
+                  <dd>
+                    <span className="luna-fp-value">{view.coveragePercent}</span>
+                  </dd>
+                </div>
+              )}
+            </>
+          )}
+        </dl>
+      )}
+      {view.reasons.length > 0 && (
+        <>
+          <p className="luna-fp-note">Why sales were left out:</p>
+          <ul className="luna-fp-list">
+            {view.reasons.map((reason) => (
+              <li key={reason.label}>
+                {reason.label}: {reason.saleCount} {reason.saleCount === 1 ? 'sale' : 'sales'}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {view.inProgressNote && <p className="luna-fp-explanation">{view.inProgressNote}</p>}
+      {hasLeftOut && (
+        <p className="luna-fp-note">
+          To have future sales counted, record what new stock cost when you add it (
+          <Link to="/owner/stock?view=products">Stock</Link>). Stock that was already sold cannot be
+          given a cost afterwards.
+        </p>
+      )}
+    </Panel>
+  );
+}
+
 /* -------------------------------------------------------------- breakdown */
 
 function BreakdownPanels({ report }: { report: Report }) {
@@ -1003,6 +1087,8 @@ function BreakdownPanels({ report }: { report: Report }) {
           <p className="luna-fp-explanation">{grossMetric.explanation}</p>
         )}
       </Panel>
+
+      <CoveredGrossProfitPanel covered={report.coveredGrossProfit} />
 
       <Panel
         id="financial-expenses"

@@ -1,20 +1,62 @@
 import {
-  ownerFinancialPerformanceV1Schema,
-  type OwnerFinancialPerformanceV1,
+  ownerFinancialPerformanceV2Schema,
+  type OwnerFinancialPerformanceV2,
 } from '@avyl/sync-contracts';
 
 export const FIXTURE_SHOP_ID = '10000000-0000-4000-8000-000000000001';
 
 type Sections = {
-  [K in keyof OwnerFinancialPerformanceV1]?: OwnerFinancialPerformanceV1[K] extends object
-    ? OwnerFinancialPerformanceV1[K] extends unknown[]
-      ? OwnerFinancialPerformanceV1[K]
-      : Partial<OwnerFinancialPerformanceV1[K]>
-    : OwnerFinancialPerformanceV1[K];
+  [K in keyof OwnerFinancialPerformanceV2]?: OwnerFinancialPerformanceV2[K] extends object
+    ? OwnerFinancialPerformanceV2[K] extends unknown[]
+      ? OwnerFinancialPerformanceV2[K]
+      : Partial<OwnerFinancialPerformanceV2[K]>
+    : OwnerFinancialPerformanceV2[K];
 };
 
+/** Placeholder replaced after merging, so the covered block always agrees with the report's own revenue and COGS. */
+function coveredDefault(): OwnerFinancialPerformanceV2['coveredGrossProfit'] {
+  return {
+    availability: 'NOT_ACTIVATED',
+    scope: 'fully_costed_sales_only',
+    salesDataStatus: 'AVAILABLE',
+    includedSaleCount: null,
+    excludedSaleCount: null,
+    coveredRevenueCents: null,
+    coveredCogsCents: null,
+    coveredGrossProfitCents: null,
+    coveredMarginPercent: null,
+    excludedPhysicalRevenueCents: null,
+    coverageBasisPoints: null,
+    excludedReasons: [],
+    disclosure:
+      'Gross profit on fully costed physical sales only. Excludes digital services. This is not total shop profit.',
+    checks: { 'R-P8': 'NOT_APPLICABLE', 'R-P9': 'NOT_APPLICABLE', 'R-P10': 'NOT_APPLICABLE' },
+  };
+}
+
+/** Everything fully costed: the covered figures equal the report's own physical net sales and COGS. */
+function coveredFrom(
+  report: OwnerFinancialPerformanceV2,
+): OwnerFinancialPerformanceV2['coveredGrossProfit'] {
+  const net = report.revenue.physicalNetRecognizedSalesCents;
+  const cogs = report.physicalCogs.amountCents;
+  if (net === null || cogs === null) return coveredDefault();
+  return {
+    ...coveredDefault(),
+    availability: 'AVAILABLE',
+    includedSaleCount: 1,
+    excludedSaleCount: 0,
+    coveredRevenueCents: net,
+    coveredCogsCents: cogs,
+    coveredGrossProfitCents: String(BigInt(net) - BigInt(cogs)),
+    excludedPhysicalRevenueCents: '0',
+    coverageBasisPoints: BigInt(net) > 0n ? '10000' : null,
+    checks: { 'R-P8': 'PASS', 'R-P9': 'PASS', 'R-P10': 'PASS' },
+  };
+}
+
 /**
- * A complete, settled `owner_financial_performance_v1` response. Overrides merge per section and
+ * A complete, settled `owner_financial_performance_v2` response. Overrides merge per section and
  * the result is parsed by the accepted Sprint 4B schema, so a fixture can never drift from the
  * contract the screen consumes.
  */
@@ -24,10 +66,10 @@ export function financialReport(
     fromDate: '2026-10-30',
     toDateExclusive: '2026-11-06',
   },
-): OwnerFinancialPerformanceV1 {
-  const base: OwnerFinancialPerformanceV1 = {
-    contractVersion: 1,
-    report: 'owner_financial_performance_v1',
+): OwnerFinancialPerformanceV2 {
+  const base: OwnerFinancialPerformanceV2 = {
+    contractVersion: 2,
+    report: 'owner_financial_performance_v2',
     shopId: FIXTURE_SHOP_ID,
     currency: 'ZAR',
     period: {
@@ -128,6 +170,8 @@ export function financialReport(
     limitations: [
       'Every result reflects the single database snapshot at asOf/cutoff. A later-committing transaction may change a subsequent read, including a closed historical business-date period.',
     ],
+
+    coveredGrossProfit: coveredDefault(),
   };
   const merged = { ...base } as Record<string, unknown>;
   for (const [key, value] of Object.entries(overrides)) {
@@ -137,5 +181,11 @@ export function financialReport(
         ? { ...(current as object), ...value }
         : value;
   }
-  return ownerFinancialPerformanceV1Schema.parse(merged);
+  const withCovered = overrides.coveredGrossProfit
+    ? merged
+    : {
+        ...merged,
+        coveredGrossProfit: coveredFrom(merged as unknown as OwnerFinancialPerformanceV2),
+      };
+  return ownerFinancialPerformanceV2Schema.parse(withCovered);
 }

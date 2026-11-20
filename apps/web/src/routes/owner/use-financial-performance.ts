@@ -8,7 +8,7 @@ import {
   OwnerFinancialPerformanceReadError,
   recordOwnerReceipt,
 } from '../../data/remote/owner-dashboard';
-import type { OwnerFinancialPerformanceV1 } from '@avyl/sync-contracts';
+import type { OwnerFinancialPerformanceV2 } from '@avyl/sync-contracts';
 import type { ReportPeriod, TrendBucket } from './financial-performance-periods';
 
 /** Query-key module; the Owner shell refresh and session signals invalidate it. */
@@ -42,13 +42,13 @@ async function loadPeriod(
   shopId: string,
   generation: number,
   period: ReportPeriod,
-): Promise<OwnerFinancialPerformanceV1> {
+): Promise<OwnerFinancialPerformanceV2> {
   const key = financialPerformanceKey(shopId, generation, period);
   try {
     const client = getSupabaseClient();
     if (client.kind !== 'ready')
       throw new OwnerFinancialPerformanceReadError('UNAVAILABLE', 'client_not_ready');
-    const value = await ownerDashboardReads.financialPerformanceV1(client.client, shopId, period);
+    const value = await ownerDashboardReads.financialPerformance(client.client, shopId, period);
     if (
       value.shopId !== shopId ||
       value.period.from !== period.fromDate ||
@@ -58,7 +58,7 @@ async function loadPeriod(
     const accepted = acceptOwnerSnapshot(
       key,
       value,
-      queryClient.getQueryData<OwnerFinancialPerformanceV1>(key),
+      queryClient.getQueryData<OwnerFinancialPerformanceV2>(key),
     );
     if (accepted === value) recordOwnerReceipt(key, accepted.asOf);
     return accepted;

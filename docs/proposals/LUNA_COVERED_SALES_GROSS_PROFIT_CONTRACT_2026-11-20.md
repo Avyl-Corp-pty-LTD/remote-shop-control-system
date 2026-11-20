@@ -139,3 +139,14 @@ Excluded COGS is **never** shown or estimated. No extrapolation, no "estimated t
 
 1. Is a single `(shop_id, sale_id)` relation through `sale_amendment_lines.sale_id` sufficient for every chain the correction and refund writers allow (correction of a correction, refund of a replacement line)? The fixtures in §8 test it; the reviewer should name any chain not covered.
 2. Should the covered measure be hidden (rather than `INTEGRITY_ERROR`) when `quality != PASS`? This revision keeps it visible as an error state so the Owner is told something is wrong.
+
+## 11. Implementation addendum (as built)
+
+The approved aggregation contract (§3, §5) is implemented unchanged. Three delivery details differ from the wording above and are recorded here for review:
+
+1. **Vehicle.** The approved text names `owner_report_profitability_v2`. The Owner Financial Performance screen reads `owner_financial_performance_v1` (a strict, versioned contract that composes per-day profitability facts over a date range). To avoid duplicating that read, `public.owner_financial_performance_v2` calls v1 **unchanged** and adds the `coveredGrossProfit` block (reconciliation checks R-P8 to R-P10 are in its `checks`). `owner_report_profitability_v1` and `owner_financial_performance_v1` are untouched. A separate profitability-report v2 was not built because no screen needs it.
+2. **Rounding unit.** v1 Financial Performance sums per-business-date rounded COGS. The covered COGS is rounded half-even per business date and then summed, so at full coverage covered COGS equals overall COGS exactly (R-P9(a), asserted by suite 560).
+3. **Sales-data status.** v1 withholds overall gross profit while the period's sales data is incomplete (for example an open session). The covered measure keeps the approved integrity gate and additionally returns `salesDataStatus` (v1's `completeness.physicalSales`) so the client can show an "in progress, may change" note. The covered figures themselves are never estimated.
+4. **R-P9(b) vocabulary.** Financial Performance v1 reports uncovered-event periods as COGS availability `UNKNOWN` or `PARTIAL` (the profitability reader's `PARTIAL_COST_COVERAGE` does not appear there); R-P9(b) is asserted for those values.
+
+Proof: pgTAP suite `560_luna_covered_sales_gross_profit` (mixed known, unknown, partial-pool and mixed-line sales; a refund of a known sale and of an unknown sale; corrections into a known and an unknown product; an independent ledger oracle for covered COGS; full coverage; no sessions; not activated; integrity error; Worker, other-shop and anonymous refusal; nothing written) and the TypeScript contract, view-model and page tests.

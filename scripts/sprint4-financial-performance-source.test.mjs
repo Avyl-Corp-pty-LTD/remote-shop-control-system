@@ -303,11 +303,13 @@ test('contract preserves decimal-string money, nullable components, ZAR, and ran
 });
 
 test('application reader uses one RPC and stable typed error categories', () => {
-  assert.match(appReader, /owner_financial_performance_v1/u);
+  // The app reads owner_financial_performance_v2: v1 unchanged plus the covered-sales block (decision D6).
+  assert.match(appReader, /owner_financial_performance_v2/u);
+  assert.doesNotMatch(appReader, /owner_financial_performance_v1/u);
   assert.match(appReader, /NOT_AUTHORIZED/u);
   assert.match(appReader, /INVALID_PERIOD/u);
   assert.match(appReader, /TRANSIENT_READ_FAILURE/u);
-  assert.match(appReader, /ownerFinancialPerformanceV1Schema\.parse/u);
+  assert.match(appReader, /ownerFinancialPerformanceV2Schema\.parse/u);
 });
 
 test('restricted runner accepts only explicit Gate A approval and source scenario identities', () => {

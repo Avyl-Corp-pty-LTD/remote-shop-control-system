@@ -28,11 +28,11 @@ import {
   ownerStockReportV1Schema,
   ownerRefundSettlementReportV1Schema,
   ownerProfitabilityReportV1Schema,
-  ownerFinancialPerformanceV1Schema,
+  ownerFinancialPerformanceV2Schema,
   ownerFinancialPositionV1Schema,
   validateOwnerFinancialPerformancePeriod,
   type OwnerFinancialPerformancePeriodInput,
-  type OwnerFinancialPerformanceV1,
+  type OwnerFinancialPerformanceV2,
   type OwnerFinancialPositionV1,
   ownerAttentionQualityTotalsV1Schema,
   ownerSaleDetailV1Schema,
@@ -166,16 +166,16 @@ async function readOwnerFinancialPerformance(
   client: Client,
   shopId: string,
   period: OwnerFinancialPerformancePeriodInput,
-): Promise<OwnerFinancialPerformanceV1> {
+): Promise<OwnerFinancialPerformanceV2> {
   let validated: OwnerFinancialPerformancePeriodInput;
   try {
     validated = validateOwnerFinancialPerformancePeriod(period, johannesburgToday());
   } catch {
     throw new OwnerFinancialPerformanceReadError('INVALID_PERIOD', 'client_period_validation');
   }
-  let result: Awaited<ReturnType<typeof client.rpc<'owner_financial_performance_v1'>>>;
+  let result: Awaited<ReturnType<typeof client.rpc<'owner_financial_performance_v2'>>>;
   try {
-    result = await client.rpc('owner_financial_performance_v1', {
+    result = await client.rpc('owner_financial_performance_v2', {
       p_shop_id: shopId,
       p_from_date: validated.fromDate,
       p_to_date_exclusive: validated.toDateExclusive,
@@ -208,7 +208,7 @@ async function readOwnerFinancialPerformance(
     throw new OwnerFinancialPerformanceReadError('UNAVAILABLE', diagnostic);
   }
   try {
-    return ownerFinancialPerformanceV1Schema.parse(data);
+    return ownerFinancialPerformanceV2Schema.parse(data);
   } catch (parseError) {
     throw new OwnerFinancialPerformanceReadError('UNAVAILABLE', schemaIssuePaths(parseError));
   }
@@ -409,7 +409,7 @@ export const ownerDashboardReads = {
       }),
       ownerProfitabilityReportV1Schema,
     ),
-  financialPerformanceV1: readOwnerFinancialPerformance,
+  financialPerformance: readOwnerFinancialPerformance,
   financialPositionV1: readOwnerFinancialPosition,
   cashReportV1: (
     client: Client,

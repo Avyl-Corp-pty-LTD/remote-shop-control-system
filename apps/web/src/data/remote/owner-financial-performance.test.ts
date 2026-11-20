@@ -5,8 +5,8 @@ const shopId = 'e7b87b40-4ee5-4fcb-8567-d1f0c80b8510';
 const period = { fromDate: '2026-11-02', toDateExclusive: '2026-11-03' };
 
 const report = {
-  contractVersion: 1 as const,
-  report: 'owner_financial_performance_v1' as const,
+  contractVersion: 2 as const,
+  report: 'owner_financial_performance_v2' as const,
   shopId,
   currency: 'ZAR' as const,
   period: {
@@ -104,18 +104,34 @@ const report = {
     },
   ],
   limitations: [],
+  coveredGrossProfit: {
+    availability: 'NOT_ACTIVATED' as const,
+    scope: 'fully_costed_sales_only' as const,
+    includedSaleCount: null,
+    excludedSaleCount: null,
+    coveredRevenueCents: null,
+    coveredCogsCents: null,
+    coveredGrossProfitCents: null,
+    coveredMarginPercent: null,
+    excludedPhysicalRevenueCents: null,
+    coverageBasisPoints: null,
+    excludedReasons: [],
+    disclosure:
+      'Gross profit on fully costed physical sales only. Excludes digital services. This is not total shop profit.' as const,
+    checks: {
+      'R-P8': 'NOT_APPLICABLE' as const,
+      'R-P9': 'NOT_APPLICABLE' as const,
+      'R-P10': 'NOT_APPLICABLE' as const,
+    },
+  },
 };
 
 describe('Owner financial performance application reader', () => {
   it('calls one authoritative RPC and returns the validated report contract', async () => {
     const rpc = vi.fn().mockResolvedValue({ data: report, error: null });
-    const result = await ownerDashboardReads.financialPerformanceV1(
-      { rpc } as never,
-      shopId,
-      period,
-    );
+    const result = await ownerDashboardReads.financialPerformance({ rpc } as never, shopId, period);
     expect(rpc).toHaveBeenCalledOnce();
-    expect(rpc).toHaveBeenCalledWith('owner_financial_performance_v1', {
+    expect(rpc).toHaveBeenCalledWith('owner_financial_performance_v2', {
       p_shop_id: shopId,
       p_from_date: period.fromDate,
       p_to_date_exclusive: period.toDateExclusive,
@@ -126,7 +142,7 @@ describe('Owner financial performance application reader', () => {
   it('rejects invalid ranges before making the RPC call', async () => {
     const rpc = vi.fn();
     await expect(
-      ownerDashboardReads.financialPerformanceV1({ rpc } as never, shopId, {
+      ownerDashboardReads.financialPerformance({ rpc } as never, shopId, {
         fromDate: '2026-11-03',
         toDateExclusive: '2026-11-02',
       }),
@@ -137,31 +153,31 @@ describe('Owner financial performance application reader', () => {
   it('classifies owner authorization and transient transport failures', async () => {
     const unauthorized = vi.fn().mockResolvedValue({ data: null, error: { code: '42501' } });
     await expect(
-      ownerDashboardReads.financialPerformanceV1({ rpc: unauthorized } as never, shopId, period),
+      ownerDashboardReads.financialPerformance({ rpc: unauthorized } as never, shopId, period),
     ).rejects.toMatchObject({ code: 'NOT_AUTHORIZED' });
 
     const unavailable = vi.fn().mockResolvedValue({ data: null, error: { code: '57014' } });
     await expect(
-      ownerDashboardReads.financialPerformanceV1({ rpc: unavailable } as never, shopId, period),
+      ownerDashboardReads.financialPerformance({ rpc: unavailable } as never, shopId, period),
     ).rejects.toMatchObject({ code: 'TRANSIENT_READ_FAILURE' });
 
     const rejected = vi.fn().mockRejectedValue(new Error('connection interrupted'));
     await expect(
-      ownerDashboardReads.financialPerformanceV1({ rpc: rejected } as never, shopId, period),
+      ownerDashboardReads.financialPerformance({ rpc: rejected } as never, shopId, period),
     ).rejects.toMatchObject({ code: 'TRANSIENT_READ_FAILURE' });
   });
 
   it('maps invalid database periods and malformed responses to stable errors', async () => {
     const invalidPeriod = vi.fn().mockResolvedValue({ data: null, error: { code: '22023' } });
     await expect(
-      ownerDashboardReads.financialPerformanceV1({ rpc: invalidPeriod } as never, shopId, period),
+      ownerDashboardReads.financialPerformance({ rpc: invalidPeriod } as never, shopId, period),
     ).rejects.toMatchObject({ code: 'INVALID_PERIOD' });
 
     const invalidResponse = vi
       .fn()
       .mockResolvedValue({ data: { ...report, currency: 'USD' }, error: null });
     await expect(
-      ownerDashboardReads.financialPerformanceV1({ rpc: invalidResponse } as never, shopId, period),
+      ownerDashboardReads.financialPerformance({ rpc: invalidResponse } as never, shopId, period),
     ).rejects.toMatchObject({ code: 'UNAVAILABLE' });
   });
 });
@@ -175,7 +191,7 @@ describe('Owner financial performance reader failure classification (Sprint 4D)'
       status: 0,
     });
     await expect(
-      ownerDashboardReads.financialPerformanceV1({ rpc } as never, shopId, period),
+      ownerDashboardReads.financialPerformance({ rpc } as never, shopId, period),
     ).rejects.toMatchObject({ code: 'TRANSIENT_READ_FAILURE', diagnostic: 'rpc:none:0' });
   });
 
@@ -187,7 +203,7 @@ describe('Owner financial performance reader failure classification (Sprint 4D)'
     ]) {
       const rpc = vi.fn().mockResolvedValue({ data: null, ...failure });
       await expect(
-        ownerDashboardReads.financialPerformanceV1({ rpc } as never, shopId, period),
+        ownerDashboardReads.financialPerformance({ rpc } as never, shopId, period),
       ).rejects.toMatchObject({ code: 'AUTHENTICATION_EXPIRED' });
     }
   });
@@ -195,18 +211,18 @@ describe('Owner financial performance reader failure classification (Sprint 4D)'
   it('keeps an Owner authorization denial distinct from authentication expiry', async () => {
     const rpc = vi.fn().mockResolvedValue({ data: null, error: { code: '42501' }, status: 403 });
     await expect(
-      ownerDashboardReads.financialPerformanceV1({ rpc } as never, shopId, period),
+      ownerDashboardReads.financialPerformance({ rpc } as never, shopId, period),
     ).rejects.toMatchObject({ code: 'NOT_AUTHORIZED', diagnostic: 'rpc:42501:403' });
   });
 
   it('treats gateway unavailability as transient and other server errors as unavailable', async () => {
     const gateway = vi.fn().mockResolvedValue({ data: null, error: { code: '' }, status: 503 });
     await expect(
-      ownerDashboardReads.financialPerformanceV1({ rpc: gateway } as never, shopId, period),
+      ownerDashboardReads.financialPerformance({ rpc: gateway } as never, shopId, period),
     ).rejects.toMatchObject({ code: 'TRANSIENT_READ_FAILURE' });
     const server = vi.fn().mockResolvedValue({ data: null, error: { code: 'XX000' }, status: 500 });
     await expect(
-      ownerDashboardReads.financialPerformanceV1({ rpc: server } as never, shopId, period),
+      ownerDashboardReads.financialPerformance({ rpc: server } as never, shopId, period),
     ).rejects.toMatchObject({ code: 'UNAVAILABLE', diagnostic: 'rpc:XX000:500' });
   });
 
@@ -219,7 +235,7 @@ describe('Owner financial performance reader failure classification (Sprint 4D)'
       error: null,
     });
     const failure = await ownerDashboardReads
-      .financialPerformanceV1({ rpc } as never, shopId, period)
+      .financialPerformance({ rpc } as never, shopId, period)
       .catch((error: unknown) => error);
     expect(failure).toMatchObject({ code: 'UNAVAILABLE' });
     const diagnostic = (failure as { diagnostic: string }).diagnostic;

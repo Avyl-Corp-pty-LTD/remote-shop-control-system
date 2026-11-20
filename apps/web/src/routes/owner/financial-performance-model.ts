@@ -1,15 +1,15 @@
 /**
  * View model for the Owner Financial Performance screen.
  *
- * Every figure comes from one field of the validated `owner_financial_performance_v1` response
+ * Every figure comes from one field of the validated `owner_financial_performance_v2` response
  * and is displayed only when its own Sprint 4B availability allows it. The screen performs no
  * financial calculation of its own; the only arithmetic is the display-only period comparison,
  * which uses exact BigInt cents.
  */
-import type { OwnerFinancialPerformanceV1 } from '@avyl/sync-contracts';
+import type { OwnerFinancialPerformanceV2 } from '@avyl/sync-contracts';
 import { formatOwnerMoney } from './owner-formatters';
 
-export type Report = OwnerFinancialPerformanceV1;
+export type Report = OwnerFinancialPerformanceV2;
 export type Availability = Report['completeness']['physicalSales'];
 
 /** The three states the Owner sees (spec §10), derived from the Sprint 4B availability. */

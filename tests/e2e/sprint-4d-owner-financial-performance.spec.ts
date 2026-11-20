@@ -4,8 +4,8 @@ import AxeBuilder from '@axe-core/playwright';
 import { requireDisposableE2ETarget } from './support/disposable-target';
 import { localSupabaseEnvironment } from '../../scripts/local-supabase-env.mjs';
 import {
-  ownerFinancialPerformanceV1Schema,
-  type OwnerFinancialPerformanceV1,
+  ownerFinancialPerformanceV2Schema,
+  type OwnerFinancialPerformanceV2,
 } from '../../packages/sync-contracts/src/owner-financial-performance';
 
 // Sprint 4D: the Owner Financial Performance screen against the live Sprint 4B reader on the
@@ -13,7 +13,7 @@ import {
 
 type Target = ReturnType<typeof requireDisposableE2ETarget>;
 const uid = () => randomUUID();
-const READER = 'owner_financial_performance_v1';
+const READER = 'owner_financial_performance_v2';
 
 function johannesburgDate(offsetDays = 0) {
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Johannesburg' }).format(
@@ -175,7 +175,7 @@ async function readerResponse(page: Page, from: string, to: string) {
     isReaderRequest(candidate.request(), from, to),
   );
   expect(response.status(), `${READER} ${from}..${to}`).toBe(200);
-  return ownerFinancialPerformanceV1Schema.parse(await response.json());
+  return ownerFinancialPerformanceV2Schema.parse(await response.json());
 }
 
 async function expectNoHorizontalOverflow(page: Page) {
@@ -321,7 +321,7 @@ test('Owner Financial Performance uses the live Sprint 4B reader end to end', as
   // --- Backend authorization contract through the real HTTP/Auth stack. ---
   const authorised = await readerAs(target, owner.token, shopId, today, tomorrow);
   expect(authorised.response.status).toBe(200);
-  const todayDirect = ownerFinancialPerformanceV1Schema.parse(authorised.value);
+  const todayDirect = ownerFinancialPerformanceV2Schema.parse(authorised.value);
   expect(todayDirect.shopId).toBe(shopId);
   expect(todayDirect.revenue.physicalOriginalGrossCents).toBe('2000');
   expect(todayDirect.operatingExpenses.totalCents).toBe('500');
@@ -399,7 +399,7 @@ test('Owner Financial Performance uses the live Sprint 4B reader end to end', as
   // --- Today: an open session with a real sale and expense. ---
   const todayResponse = readerResponse(page, today, tomorrow);
   await page.getByRole('radio', { name: 'Today' }).check();
-  const todayReport: OwnerFinancialPerformanceV1 = await todayResponse;
+  const todayReport: OwnerFinancialPerformanceV2 = await todayResponse;
   expect(todayReport.period.status).toBe('INCOMPLETE');
   expect(todayReport.revenue.physicalOriginalGrossCents).toBe('2000');
   await expect(page.getByText('Trading session open · will change')).toBeVisible();

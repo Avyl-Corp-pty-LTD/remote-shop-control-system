@@ -6119,6 +6119,14 @@ export type Database = {
         }
         Returns: Json
       }
+      owner_financial_performance_v2: {
+        Args: {
+          p_from_date: string
+          p_shop_id: string
+          p_to_date_exclusive: string
+        }
+        Returns: Json
+      }
       owner_financial_position_v1: {
         Args: { p_as_of_business_date: string; p_shop_id: string }
         Returns: Json
