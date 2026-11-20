@@ -54,6 +54,26 @@ function outcomeCode(result: { kind: string; code?: string }) {
     : undefined;
 }
 
+/** Plain-language reasons for the refusals an Owner can actually meet. Nothing was changed in any of them. */
+function refusalText(code: string | undefined): string {
+  switch (code) {
+    case 'session_not_active':
+      return 'Activation was refused and nothing was changed: the shop session is not in a state that allows it (for example the shop is closing), or this server has not been updated to allow activation before trading. Refresh the status; if it stays, contact AVYL support.';
+    case 'open_session':
+      return 'Activation was refused and nothing was changed: another shop session is still active or closing. Finish closing it first.';
+    case 'pending_operation':
+      return 'Activation was refused and nothing was changed: LUNA still has an unfinished operation on record. Review Shop Attention, then try again.';
+    case 'pending_reconciliation':
+      return 'Activation was refused and nothing was changed: a stock count has differences that are not reconciled yet.';
+    case 'shop_activation_held':
+      return 'Activation was refused and nothing was changed: costing activation is on hold for this shop. There is nothing for you to do.';
+    case 'offline_checkpoint_attestation_missing_or_stale':
+      return 'Activation was refused and nothing was changed: this server still asks for the old device check, which LUNA no longer uses, so it has not been updated. Contact AVYL support.';
+    default:
+      return 'Activation was refused and nothing was changed. Check the items above and try again.';
+  }
+}
+
 const STOCK_CHANGED_CODES = new Set([
   'declaration_quantity_mismatch',
   'declaration_revision_stale',
@@ -289,7 +309,7 @@ export function ActivateCostingCard(props: Props) {
             : {
                 text: stockMoved
                   ? 'Stock changed while you were activating, so nothing was activated and nothing was retried. LUNA is refreshing the stock quantities. Costs for products whose stock did not change were kept.'
-                  : 'Activation was refused and nothing was changed. Check the items above and try again.',
+                  : refusalText(outcomeCode(result)),
                 code: outcomeCode(result) ?? 'connection',
                 error: true,
               },

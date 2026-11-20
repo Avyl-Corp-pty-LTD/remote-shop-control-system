@@ -4,7 +4,7 @@ import type { CostingRevision, CostingStatus } from './ownerCostingSetupState';
 
 const PRODUCT = '10000000-0000-4000-8000-000000000001';
 const status = (over: Partial<CostingStatus> = {}): CostingStatus => ({
-  state: 'BLOCKED',
+  state: 'READY', // a consistent server: every field below is satisfied
   globalRelease: true,
   shopAuthorizationAvailable: true,
   positionCount: 1,
@@ -164,4 +164,45 @@ describe('activationReadiness', () => {
     });
     expect(r.badge).toEqual({ text: '3 checks need attention', tone: 'attention' });
   });
+});
+
+describe('readiness agrees with the server verdict', () => {
+  it('is NOT ready when every row is satisfied but the server reports BLOCKED (the preview case)', () => {
+    // The CEO preview's server returned exactly this while the app showed "Ready": an older server that
+    // still wanted an active session and a device check.
+    const r = activationReadiness({
+      status: status({ state: 'BLOCKED', lastRefusalCode: 'session_not_active' }),
+      stockedRows: [{ productId: PRODUCT, expectedQuantityThousandths: '5000' }],
+      revisions: [revision()],
+      declarationsState: 'loaded',
+      canSync: true,
+      session: 'current',
+    });
+    expect(r.allReady).toBe(false);
+    const server = r.rows.find((x) => x.id === 'server');
+    expect(server).toMatchObject({ state: 'blocked', label: 'LUNA server check' });
+    expect(server?.text).toMatch(/BLOCKED/);
+    expect(server?.text).toMatch(/do not activate/);
+    expect(r.badge.text).toBe('1 check needs attention');
+  });
+
+  it('adds no extra row when the server agrees, and does not duplicate an explained blocker', () => {
+    expect(run({}).rows.map((x) => x.id)).toEqual([
+      'costs',
+      'session',
+      'pending',
+      'reconciliation',
+      'authorization',
+    ]);
+    const blockedByPending = run({ status: { state: 'BLOCKED', unresolvedOperations: 1 } });
+    expect(blockedByPending.rows.some((x) => x.id === 'server')).toBe(false);
+    expect(blockedByPending.allReady).toBe(false);
+  });
+
+  it.each(['PREPARING', 'AWAITING_AUTHORIZATION', 'NOT_RELEASED'] as const)(
+    'never ready while the server says %s',
+    (state) => {
+      expect(run({ status: { state } }).allReady).toBe(false);
+    },
+  );
 });

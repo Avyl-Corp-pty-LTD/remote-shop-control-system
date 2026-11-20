@@ -39,7 +39,7 @@ const revision = (over: Partial<CostingRevision> = {}): CostingRevision => ({
   ...over,
 });
 const status = (over: Partial<CostingStatus> = {}): CostingStatus => ({
-  state: 'BLOCKED',
+  state: 'READY', // a consistent server: every field below is satisfied
   globalRelease: true,
   shopAuthorizationAvailable: true,
   positionCount: 1,
@@ -352,6 +352,37 @@ describe('Activate costing card — activation', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/Connect to the internet/);
     expect(mocks.submitActivation).not.toHaveBeenCalled();
   });
+
+  it('does not show Ready or enable the button when the server itself reports BLOCKED (older server)', () => {
+    renderCard({ status: { state: 'BLOCKED', lastRefusalCode: 'session_not_active' } });
+    expect(screen.queryByText('Ready. Press Activate costing.')).toBeNull();
+    const checklist = within(screen.getByRole('list', { name: 'Activation readiness' }));
+    expect(checklist.getByText(/LUNA server check/)).toBeInTheDocument();
+    expect(screen.getByText(/The button is off because of/)).toHaveTextContent('LUNA server check');
+    expect(button()).toBeDisabled();
+    expect(mocks.submitActivation).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['session_not_active', /not in a state that allows it.*has not been updated/],
+    ['open_session', /another shop session is still active or closing/],
+    ['pending_operation', /unfinished operation/],
+    ['pending_reconciliation', /not reconciled yet/],
+    ['shop_activation_held', /on hold for this shop/],
+    ['offline_checkpoint_attestation_missing_or_stale', /old device check.*has not been updated/],
+  ])(
+    'explains the %s refusal in plain language and shows the code only as a reference',
+    async (code, text) => {
+      mocks.submitActivation.mockResolvedValue({ kind: 'rejected', code });
+      const user = userEvent.setup();
+      renderCard();
+      await user.click(button());
+      const message = await screen.findByRole('alert');
+      expect(message.querySelector('p')).toHaveTextContent(text);
+      expect(message.querySelector('p')).not.toHaveTextContent(code);
+      expect(message).toHaveTextContent(`Reference: ${code}`);
+    },
+  );
 
   it('reports a refused activation plainly, with the code only in technical details', async () => {
     mocks.submitActivation.mockResolvedValue({ kind: 'rejected', code: 'PENDING_OPERATION' });

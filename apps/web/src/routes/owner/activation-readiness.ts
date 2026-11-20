@@ -10,7 +10,7 @@ import {
 export type ReadinessState = 'ready' | 'blocked' | 'unknown';
 
 export type ReadinessRow = {
-  readonly id: 'costs' | 'session' | 'pending' | 'reconciliation' | 'authorization';
+  readonly id: 'costs' | 'session' | 'pending' | 'reconciliation' | 'authorization' | 'server';
   readonly label: string;
   readonly state: ReadinessState;
   readonly text: string;
@@ -181,7 +181,22 @@ export function activationReadiness(input: Input): Readiness {
         text: 'Costing activation is on hold for this shop. There is nothing for you to do.',
       };
 
-  const rows = [costs, session, pending, reconciliation, authorization] as const;
+  const checks: ReadinessRow[] = [costs, session, pending, reconciliation, authorization];
+  // The server's own verdict is authoritative. Every row above is derived from fields the server
+  // reported, so if all of them are ready but the server still does not say READY, the app and the server
+  // disagree (for example the server has not been updated). Never call that ready.
+  const server: ReadinessRow[] =
+    checks.every((row) => row.state === 'ready') && status.state !== 'READY'
+      ? [
+          {
+            id: 'server',
+            label: 'LUNA server check',
+            state: 'blocked',
+            text: `LUNA’s server does not yet report this shop as ready (it says ${status.state}). Refresh the status. If this stays, the server may be out of date: do not activate, and contact AVYL support.`,
+          },
+        ]
+      : [];
+  const rows: readonly ReadinessRow[] = [...checks, ...server];
   const allReady = rows.every((row) => row.state === 'ready');
   const blocked = rows.filter((row) => row.state === 'blocked');
   const unknown = rows.some((row) => row.state === 'unknown');
