@@ -1108,3 +1108,142 @@
   color: var(--luna-muted);
   font-size: 0.88rem;
 }
+
+/* ── Set opening stock: one aligned list, type a quantity to include a product ─────── */
+.owner-shell .luna-stock .luna-opening-form {
+  display: grid;
+  gap: 0.85rem;
+  margin-top: 0.85rem;
+}
+.owner-shell .luna-stock .luna-opening-help {
+  margin: 0;
+  color: var(--luna-muted);
+  line-height: 1.45;
+}
+.owner-shell .luna-stock .luna-opening-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+}
+.owner-shell .luna-stock .luna-opening-table thead th {
+  padding: 0.6rem 1rem;
+  border-bottom: 1px solid #e0e0e4;
+  color: var(--luna-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-align: left;
+  text-transform: uppercase;
+}
+.owner-shell .luna-stock .luna-opening-table thead th:last-child {
+  width: 13.5rem;
+}
+.owner-shell .luna-stock .luna-opening-table tbody :is(th, td) {
+  padding: 0.55rem 1rem;
+  border-bottom: 1px solid #ececef;
+  vertical-align: middle;
+}
+.owner-shell .luna-stock .luna-opening-table tbody tr:last-child :is(th, td) {
+  border-bottom: 0;
+}
+.owner-shell .luna-stock .luna-opening-table tbody th {
+  font-weight: 650;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.owner-shell .luna-stock .luna-opening-table tbody tr[data-invalid='true'] {
+  background: #fdf0f0;
+}
+.owner-shell .luna-stock .luna-opening-unit {
+  white-space: nowrap;
+}
+.owner-shell .luna-stock .luna-opening-unit > span {
+  display: block;
+  font-weight: 600;
+}
+.owner-shell .luna-stock .luna-opening-unit > small {
+  color: var(--luna-muted);
+  font-size: 0.8rem;
+}
+.owner-shell .luna-stock .luna-opening-entry input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid #8a8a90;
+  border-radius: 0.7rem;
+  background: #fff;
+  color: var(--luna-ink);
+  font: inherit;
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.owner-shell .luna-stock .luna-opening-entry input::placeholder {
+  color: #77777e;
+  font-size: 0.9rem;
+  text-align: right;
+}
+.owner-shell .luna-stock .luna-opening-entry input[aria-invalid='true'] {
+  border: 2px solid #a12b2b;
+}
+.owner-shell .luna-stock .luna-opening-error {
+  display: block;
+  margin-top: 0.3rem;
+  color: #a12b2b;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.owner-shell .luna-stock .luna-opening-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+}
+.owner-shell .luna-stock .luna-opening-count {
+  margin: 0;
+  color: var(--luna-muted);
+  font-weight: 600;
+}
+.owner-shell .luna-stock .luna-opening-submit {
+  min-width: 13rem;
+  min-height: 3rem;
+}
+.owner-shell .luna-stock .luna-opening-message {
+  margin: 0;
+  color: #a12b2b;
+  font-weight: 600;
+}
+@media (max-width: 640px) {
+  .owner-shell .luna-stock .luna-opening-table thead {
+    display: none;
+  }
+  .owner-shell .luna-stock .luna-opening-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.35rem 0.75rem;
+    padding: 0.75rem 0.9rem;
+    border-bottom: 1px solid #ececef;
+  }
+  .owner-shell .luna-stock .luna-opening-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .owner-shell .luna-stock .luna-opening-table tbody :is(th, td) {
+    padding: 0;
+    border-bottom: 0;
+  }
+  .owner-shell .luna-stock .luna-opening-unit {
+    text-align: right;
+  }
+  .owner-shell .luna-stock .luna-opening-entry {
+    grid-column: 1 / -1;
+  }
+  .owner-shell .luna-stock .luna-opening-submit {
+    width: 100%;
+  }
+}

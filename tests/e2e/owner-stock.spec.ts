@@ -190,10 +190,19 @@ test('Owner stock renders expected-stock terminology, initialization and thresho
   await expect(rowFor(page, 'Soap')).toContainText('Negative expected');
   // Batch 1: only active, uninitialised products are offered an opening quantity.
   const opening = page.getByRole('region', { name: 'Set opening stock' });
-  await expect(opening.getByRole('listitem')).toHaveCount(1);
-  await expect(opening.getByRole('listitem')).toContainText('Candle');
-  await expect(opening.getByRole('textbox', { name: 'Opening quantity' })).toBeVisible();
+  const openingRows = opening
+    .getByRole('table', { name: 'Opening quantities' })
+    .locator('tbody tr');
+  await expect(openingRows).toHaveCount(1);
+  await expect(openingRows).toContainText('Candle');
+  // Always visible: no disclosure to open and no checkbox to tick before typing.
+  await expect(opening.getByRole('textbox', { name: 'Opening quantity for Candle' })).toBeVisible();
+  await expect(opening.getByRole('checkbox')).toHaveCount(0);
   await expect(opening.getByRole('button', { name: 'Record opening stock' })).toBeVisible();
+  if (process.env.LUNA_OPENING_STOCK_SCREENSHOT_DIR)
+    await opening.screenshot({
+      path: `${process.env.LUNA_OPENING_STOCK_SCREENSHOT_DIR}/opening-stock-${page.viewportSize()?.width ?? 0}.png`,
+    });
   expect(calls.map((call) => call.name)).toEqual(
     expect.arrayContaining([
       'list_stock_products',

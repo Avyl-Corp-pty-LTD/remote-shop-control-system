@@ -27,6 +27,7 @@ import {
 import {
   EXPECTED_STOCK_CAPTION,
   formatThousandths,
+  parseQuantityThousandths,
   STOCK_STATE_LABEL,
   stockStateFor,
 } from '../../features/inventory/inventory-domain';
@@ -73,7 +74,9 @@ export default function OwnerStockPage({
   const [thresholds, setThresholds] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<string | null>(null);
   const [openingQuantities, setOpeningQuantities] = useState<Record<string, string>>({});
-  const [openingSelected, setOpeningSelected] = useState<Record<string, boolean>>({});
+  // Per-product problems found before anything is sent; keyed by product id.
+  const [openingErrors, setOpeningErrors] = useState<Record<string, string>>({});
+  const [openingFormMessage, setOpeningFormMessage] = useState<string | null>(null);
   const [openingBusy, setOpeningBusy] = useState(false);
   const [costUnresolved, setCostUnresolved] = useState(false);
   const [openingOutcomeUnknown, setOpeningOutcomeUnknown] = useState(false);
@@ -276,22 +279,41 @@ export default function OwnerStockPage({
   async function saveOpeningStock() {
     if (openingSubmitLock.current || openingOutcomeUnknown) return;
     const state = getSupabaseClient();
+    // A typed quantity is what includes a product. Blank stays out (it is never zero), and only
+    // active products still without an opening record are eligible, re-read from the latest rows.
     const selected = (rows ?? []).filter(
-      (row) => !row.isInitialized && row.isActive && openingSelected[row.productId],
-    );
-    const typedButUnselected = (rows ?? []).find(
       (row) =>
         !row.isInitialized &&
         row.isActive &&
-        !openingSelected[row.productId] &&
         (openingQuantities[row.productId] ?? '').trim() !== '',
     );
-    if (typedButUnselected) {
-      setNotice(`Select ${typedButUnselected.name} or clear its opening quantity.`);
+    setOpeningFormMessage(null);
+    if (!account || account.role !== 'owner') {
+      setNotice('Opening stock is set from the Owner account.');
       return;
     }
-    if (!account || account.role !== 'owner' || !selected.length) {
-      setNotice('Choose at least one active product with no opening stock.');
+    if (!selected.length) {
+      setOpeningErrors({});
+      setOpeningFormMessage(
+        'Enter a quantity for at least one product. Enter 0 for a product you have none of.',
+      );
+      return;
+    }
+    const problems: Record<string, string> = {};
+    for (const row of selected)
+      if (
+        parseQuantityThousandths(openingQuantities[row.productId] ?? '', row.unitMaxDecimals) ===
+        null
+      )
+        problems[row.productId] =
+          row.unitMaxDecimals === 0
+            ? 'Enter a whole number, such as 0 or 12.'
+            : `Enter a number with up to ${row.unitMaxDecimals} decimal place${row.unitMaxDecimals === 1 ? '' : 's'}.`;
+    setOpeningErrors(problems);
+    const firstProblem = selected.find((row) => problems[row.productId]);
+    if (firstProblem) {
+      setOpeningFormMessage('Check the highlighted quantities. Nothing was recorded.');
+      document.getElementById(`opening-qty-${firstProblem.productId}`)?.focus();
       return;
     }
     if (state.kind !== 'ready' || !capabilities.canSync) {
@@ -351,8 +373,8 @@ export default function OwnerStockPage({
       if (outcome.kind === 'recorded') {
         setNotice('Opening stock recorded. Stock values are refreshing.');
         void invalidateStockReads().catch(() => undefined);
-        setOpeningSelected({});
         setOpeningQuantities({});
+        setOpeningErrors({});
         try {
           await reloadProducts();
         } catch {
@@ -599,67 +621,122 @@ export default function OwnerStockPage({
                     {rows.filter((row) => row.isActive && !row.isInitialized).length} remaining
                   </span>
                 </div>
-                <details>
-                  <summary>Enter opening quantities</summary>
-                  <ul className="inventory-list">
-                    {rows
-                      .filter((row) => !row.isInitialized && row.isActive)
-                      .map((row) => (
-                        <li
-                          className="inventory-item inventory-item-not_initialized"
-                          key={row.productId}
-                        >
-                          <label>
-                            <input
-                              type="checkbox"
-                              checked={openingSelected[row.productId] ?? false}
-                              onChange={(event) =>
-                                setOpeningSelected({
-                                  ...openingSelected,
-                                  [row.productId]: event.target.checked,
-                                })
-                              }
-                            />{' '}
-                            <strong>{row.name}</strong> · {row.unitCode} (up to{' '}
-                            {row.unitMaxDecimals} decimal places)
-                          </label>
-                          <label className="inventory-field">
-                            Opening quantity
-                            <input
-                              inputMode="decimal"
-                              value={openingQuantities[row.productId] ?? ''}
-                              onChange={(event) =>
-                                setOpeningQuantities({
-                                  ...openingQuantities,
-                                  [row.productId]: event.target.value,
-                                })
-                              }
-                              placeholder="Enter 0 if none is on hand"
-                            />
-                          </label>
-                        </li>
-                      ))}
-                  </ul>
-                  <button
-                    className="inventory-touch"
-                    type="button"
-                    disabled={
-                      openingBusy ||
-                      openingOutcomeUnknown ||
-                      !capabilities.canSync ||
-                      account?.role !== 'owner'
-                    }
-                    onClick={() => void saveOpeningStock()}
-                  >
-                    {openingBusy ? 'Recording opening stock…' : 'Record opening stock'}
-                  </button>
+                <form
+                  aria-describedby="opening-stock-help"
+                  className="luna-opening-form"
+                  noValidate
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void saveOpeningStock();
+                  }}
+                >
+                  <p className="luna-opening-help" id="opening-stock-help">
+                    Type what you have on hand now. Enter 0 if you have none. Products left blank
+                    are not recorded and stay here for later.
+                  </p>
+                  <table className="luna-opening-table">
+                    <caption className="sr-only">Opening quantities</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Product</th>
+                        <th scope="col">Unit</th>
+                        <th scope="col">Opening quantity</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows
+                        .filter((row) => !row.isInitialized && row.isActive)
+                        .map((row) => {
+                          const error = openingErrors[row.productId];
+                          const inputId = `opening-qty-${row.productId}`;
+                          return (
+                            <tr data-invalid={error ? 'true' : undefined} key={row.productId}>
+                              <th scope="row">
+                                <label htmlFor={inputId}>{row.name}</label>
+                              </th>
+                              <td className="luna-opening-unit">
+                                <span>{row.unitCode}</span>
+                                <small>
+                                  {row.unitMaxDecimals === 0
+                                    ? 'Whole numbers'
+                                    : `Up to ${row.unitMaxDecimals} decimal${row.unitMaxDecimals === 1 ? '' : 's'}`}
+                                </small>
+                              </td>
+                              <td className="luna-opening-entry">
+                                <input
+                                  aria-describedby={error ? `${inputId}-error` : undefined}
+                                  aria-invalid={error ? true : undefined}
+                                  aria-label={`Opening quantity for ${row.name}`}
+                                  autoComplete="off"
+                                  disabled={openingBusy || openingOutcomeUnknown}
+                                  id={inputId}
+                                  inputMode={row.unitMaxDecimals === 0 ? 'numeric' : 'decimal'}
+                                  onChange={(event) => {
+                                    setOpeningQuantities({
+                                      ...openingQuantities,
+                                      [row.productId]: event.target.value,
+                                    });
+                                    if (error) {
+                                      const next = { ...openingErrors };
+                                      delete next[row.productId];
+                                      setOpeningErrors(next);
+                                    }
+                                  }}
+                                  placeholder="Leave blank to skip"
+                                  value={openingQuantities[row.productId] ?? ''}
+                                />
+                                {error ? (
+                                  <span className="luna-opening-error" id={`${inputId}-error`}>
+                                    {error}
+                                  </span>
+                                ) : null}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                    </tbody>
+                  </table>
+                  <div className="luna-opening-footer">
+                    <p aria-live="polite" className="luna-opening-count">
+                      {(() => {
+                        const entered = rows
+                          .filter((row) => !row.isInitialized && row.isActive)
+                          .filter(
+                            (row) => (openingQuantities[row.productId] ?? '').trim() !== '',
+                          ).length;
+                        const total = rows.filter(
+                          (row) => !row.isInitialized && row.isActive,
+                        ).length;
+                        return entered === 0
+                          ? `${total} product${total === 1 ? '' : 's'} to set`
+                          : `${entered} of ${total} entered`;
+                      })()}
+                    </p>
+                    <button
+                      className="inventory-touch inventory-primary luna-opening-submit"
+                      disabled={
+                        openingBusy ||
+                        openingOutcomeUnknown ||
+                        !capabilities.canSync ||
+                        account?.role !== 'owner'
+                      }
+                      type="submit"
+                    >
+                      {openingBusy ? 'Recording opening stock…' : 'Record opening stock'}
+                    </button>
+                  </div>
+                  {openingFormMessage ? (
+                    <p className="luna-opening-message" role="alert">
+                      {openingFormMessage}
+                    </p>
+                  ) : null}
                   {openingOutcomeUnknown && (
                     <p role="alert">
                       This opening request is still being checked. Do not make another opening entry
                       until its status is confirmed below.
                     </p>
                   )}
-                </details>
+                </form>
               </>
             )}
           </section>

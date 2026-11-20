@@ -263,9 +263,9 @@ describe('Owner stock page', () => {
       },
     ]);
     renderPage();
-    fireEvent.click(await screen.findByText('Enter opening quantities'));
-    fireEvent.click(screen.getByLabelText(/Bread/));
-    fireEvent.change(screen.getByLabelText('Opening quantity'), { target: { value: '8' } });
+    fireEvent.change(await screen.findByLabelText(/Opening quantity for/), {
+      target: { value: '8' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
   }
 
@@ -326,10 +326,9 @@ describe('Owner stock page', () => {
     expect(
       openingSection.compareDocumentPosition(productsSection) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-
-    fireEvent.click(screen.getByText('Enter opening quantities'));
-    fireEvent.click(screen.getByLabelText(/Bread/));
-    fireEvent.change(screen.getByLabelText('Opening quantity'), { target: { value: '8' } });
+    fireEvent.change(await screen.findByLabelText(/Opening quantity for/), {
+      target: { value: '8' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
 
     await waitFor(() => expect(mocks.submitOpening).toHaveBeenCalledOnce());
@@ -351,8 +350,6 @@ describe('Owner stock page', () => {
     mocks.loadStock.mockResolvedValue(products);
 
     renderPage();
-
-    fireEvent.click(await screen.findByText('Enter opening quantities'));
     for (const name of ['Bread', 'Milk', 'Soap', 'Rice', 'Tea']) {
       expect(await screen.findByLabelText(new RegExp(name))).toBeInTheDocument();
     }
@@ -410,10 +407,9 @@ describe('Owner stock page', () => {
     mocks.loadCosts.mockRejectedValue(new Error('cost reader unavailable'));
 
     renderPage();
-
-    fireEvent.click(await screen.findByText('Enter opening quantities'));
-    fireEvent.click(await screen.findByLabelText(/Bread/));
-    fireEvent.change(screen.getByLabelText('Opening quantity'), { target: { value: '8' } });
+    fireEvent.change(await screen.findByLabelText(/Opening quantity for/), {
+      target: { value: '8' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
 
     await waitFor(() => expect(mocks.submitOpening).toHaveBeenCalledOnce());
@@ -435,9 +431,9 @@ describe('Owner stock page', () => {
     );
     view.queryClient.setQueryData(stockKey, { asOf: 'before' });
     view.queryClient.setQueryData(valuationKey, { asOf: 'before' });
-    fireEvent.click(await screen.findByText('Enter opening quantities'));
-    fireEvent.click(await screen.findByLabelText(/Paraffin/));
-    fireEvent.change(screen.getByLabelText('Opening quantity'), { target: { value: '3' } });
+    fireEvent.change(await screen.findByLabelText(/Opening quantity for/), {
+      target: { value: '3' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
     await waitFor(() => {
       expect(view.queryClient.getQueryState(stockKey)?.isInvalidated).toBe(true);
@@ -457,9 +453,9 @@ describe('Owner stock page', () => {
       },
     ]);
     renderPage();
-    fireEvent.click(await screen.findByText('Enter opening quantities'));
-    fireEvent.click(await screen.findByLabelText(/New item/));
-    fireEvent.change(screen.getByLabelText('Opening quantity'), { target: { value: '0' } });
+    fireEvent.change(await screen.findByLabelText(/Opening quantity for/), {
+      target: { value: '0' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
     await waitFor(() => expect(mocks.submitOpening).toHaveBeenCalledTimes(1));
     expect(mocks.submitOpening.mock.calls[0]![0]).toMatchObject({
@@ -473,20 +469,155 @@ describe('Owner stock page', () => {
     expect(await screen.findByText(/Opening stock recorded/)).toBeTruthy();
   });
 
-  it('explains a typed quantity on a product that was not selected', async () => {
-    mocks.loadStock.mockResolvedValue([
-      { ...product, productId: 'g2', name: 'Soap', isInitialized: false },
-    ]);
-    renderPage();
-    fireEvent.change(await screen.findByLabelText('Opening quantity'), {
-      target: { value: '4' },
+  describe('direct entry without a selection step', () => {
+    const items = [
+      {
+        ...product,
+        productId: 'g2',
+        name: 'Soap',
+        unitCode: 'each',
+        unitMaxDecimals: 0,
+        isInitialized: false,
+      },
+      {
+        ...product,
+        productId: 'g3',
+        name: 'Rice',
+        unitCode: 'kg',
+        unitMaxDecimals: 3,
+        isInitialized: false,
+      },
+      {
+        ...product,
+        productId: 'g4',
+        name: 'Tea',
+        unitCode: 'each',
+        unitMaxDecimals: 0,
+        isInitialized: false,
+      },
+      // Already initialized: never listed, never submitted.
+      { ...product, productId: 'g5', name: 'Paraffin done', isInitialized: true },
+    ];
+    const qty = (name: string) => screen.findByLabelText(`Opening quantity for ${name}`);
+
+    it('shows every uninitialized product with its unit, always visible, and never an initialized one', async () => {
+      mocks.loadStock.mockResolvedValue(items);
+      renderPage();
+      const table = await screen.findByRole('table', { name: 'Opening quantities' });
+      for (const name of ['Soap', 'Rice', 'Tea'])
+        expect(within(table).getByLabelText(`Opening quantity for ${name}`)).toBeVisible();
+      expect(within(table).getByText('kg')).toBeVisible();
+      expect(within(table).getByText('Up to 3 decimals')).toBeVisible();
+      expect(within(table).queryByText('Paraffin done')).toBeNull();
+      expect(screen.queryByRole('checkbox')).toBeNull();
+      expect(screen.queryByText('Enter opening quantities')).toBeNull();
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
-    expect(await screen.findByText('Select Soap or clear its opening quantity.')).toHaveAttribute(
-      'role',
-      'alert',
-    );
-    expect(mocks.submitOpening).not.toHaveBeenCalled();
+
+    it('submits only typed products: blank stays out, an explicit 0 is included', async () => {
+      mocks.loadStock.mockResolvedValue(items);
+      renderPage();
+      fireEvent.change(await qty('Soap'), { target: { value: '0' } });
+      fireEvent.change(await qty('Rice'), { target: { value: '2.5' } });
+      expect(screen.getByText('2 of 3 entered')).toBeVisible();
+      fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
+      await waitFor(() => expect(mocks.submitOpening).toHaveBeenCalledOnce());
+      const lines = mocks.submitOpening.mock.calls[0]![1].lines;
+      expect(lines).toEqual([
+        expect.objectContaining({ productId: 'g2', quantityText: '0', unitMaxDecimals: 0 }),
+        expect.objectContaining({ productId: 'g3', quantityText: '2.5', unitMaxDecimals: 3 }),
+      ]);
+      // Tea was left blank: not zero, not initialized. The initialized product is never sent.
+      expect(lines.map((line: { productId: string }) => line.productId)).not.toContain('g4');
+      expect(lines.map((line: { productId: string }) => line.productId)).not.toContain('g5');
+    });
+
+    it('treats a whitespace-only field as blank, not zero', async () => {
+      mocks.loadStock.mockResolvedValue(items);
+      renderPage();
+      fireEvent.change(await qty('Soap'), { target: { value: '   ' } });
+      fireEvent.change(await qty('Tea'), { target: { value: '5' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
+      await waitFor(() => expect(mocks.submitOpening).toHaveBeenCalledOnce());
+      expect(
+        mocks.submitOpening.mock.calls[0]![1].lines.map(
+          (line: { productId: string }) => line.productId,
+        ),
+      ).toEqual(['g4']);
+    });
+
+    it('records nothing when no quantity was entered', async () => {
+      mocks.loadStock.mockResolvedValue(items);
+      renderPage();
+      fireEvent.click(await screen.findByRole('button', { name: 'Record opening stock' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Enter a quantity for at least one product. Enter 0 for a product you have none of.',
+      );
+      expect(mocks.submitOpening).not.toHaveBeenCalled();
+      expect(sessionState.runAsync).not.toHaveBeenCalled();
+    });
+
+    it('flags invalid quantities beside the product, focuses the first, and sends nothing', async () => {
+      mocks.loadStock.mockResolvedValue(items);
+      renderPage();
+      fireEvent.change(await qty('Soap'), { target: { value: '1.5' } });
+      fireEvent.change(await qty('Rice'), { target: { value: '1.2345' } });
+      fireEvent.change(await qty('Tea'), { target: { value: '-2' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
+      expect(
+        await screen.findByText('Check the highlighted quantities. Nothing was recorded.'),
+      ).toBeVisible();
+      const soap = await qty('Soap');
+      expect(soap).toHaveAttribute('aria-invalid', 'true');
+      expect(soap).toHaveAccessibleDescription('Enter a whole number, such as 0 or 12.');
+      expect(await qty('Rice')).toHaveAccessibleDescription(
+        'Enter a number with up to 3 decimal places.',
+      );
+      expect(await qty('Tea')).toHaveAttribute('aria-invalid', 'true');
+      expect(soap).toHaveFocus();
+      expect(mocks.submitOpening).not.toHaveBeenCalled();
+      // Correcting a field clears its own error.
+      fireEvent.change(soap, { target: { value: '1' } });
+      expect(soap).not.toHaveAttribute('aria-invalid');
+    });
+
+    it('clears entered quantities after a recorded opening', async () => {
+      mocks.loadStock.mockResolvedValue(items);
+      renderPage();
+      fireEvent.change(await qty('Soap'), { target: { value: '3' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
+      expect(await screen.findByText(/Opening stock recorded/)).toBeInTheDocument();
+      await waitFor(async () => expect(await qty('Soap')).toHaveValue(''));
+    });
+
+    it('keeps the entry and explains a server rejection', async () => {
+      mocks.submitOpening.mockResolvedValue({
+        kind: 'rejected',
+        code: 'product_already_initialized',
+      });
+      mocks.loadStock.mockResolvedValue(items);
+      renderPage();
+      fireEvent.change(await qty('Soap'), { target: { value: '3' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
+      expect(
+        await screen.findByText(/Opening stock was not recorded \(product_already_initialized\)/),
+      ).toBeInTheDocument();
+      expect(await qty('Soap')).toHaveValue('3');
+    });
+
+    it('locks every field while a submission is in flight', async () => {
+      let release: (value: unknown) => void = () => undefined;
+      mocks.submitOpening.mockReturnValue(new Promise((resolve) => (release = resolve)));
+      mocks.loadStock.mockResolvedValue(items);
+      renderPage();
+      fireEvent.change(await qty('Soap'), { target: { value: '3' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Recording opening stock…' })).toBeDisabled(),
+      );
+      expect(await qty('Tea')).toBeDisabled();
+      release({ kind: 'recorded', code: 'opening_recorded' });
+      expect(await screen.findByText(/Opening stock recorded/)).toBeInTheDocument();
+    });
   });
 
   it('shows an unresolved opening-stock request again after page reload', async () => {
@@ -507,9 +638,9 @@ describe('Owner stock page', () => {
       { ...product, productId: 'g2', name: 'Soap', isInitialized: false },
     ]);
     renderPage();
-    fireEvent.click(await screen.findByText('Enter opening quantities'));
-    fireEvent.click(await screen.findByLabelText(/Soap/));
-    fireEvent.change(screen.getByLabelText('Opening quantity'), { target: { value: '1' } });
+    fireEvent.change(await screen.findByLabelText(/Opening quantity for/), {
+      target: { value: '1' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
     await waitFor(() => expect(mocks.submitOpening).toHaveBeenCalledOnce());
   });
