@@ -339,6 +339,7 @@ describe('Activate costing card — activation', () => {
     expect(mocks.submitActivation.mock.calls[0]![0]).toMatchObject({
       shopSessionId: 'setup-session',
     });
+    expect(screen.getByText(/still open for setup, not trading/)).toBeInTheDocument();
   });
 
   it('after activating before trading, says the shop is still open for setup, not trading', async () => {
