@@ -659,6 +659,64 @@ export const inventoryOpeningPayloadV1Schema = z
   })
   .strict();
 
+/**
+ * Opening stock, payload version 2 (cost-aware). Every stocked line states its acquisition cost explicitly:
+ * a known total paid for the whole line (with source evidence), an explicit known R0.00 (with evidence), or an
+ * explicit unknown. A blank is never read as zero, a zero-quantity line carries no cost, and the strict shapes
+ * match the server validator exactly. Only valid after costing is activated.
+ */
+const openingCostEvidence = z
+  .string()
+  .min(1)
+  .max(500)
+  .refine((value) => value === value.trim() && !/[\p{Cc}]/u.test(value), {
+    message: 'Evidence must be trimmed text without control characters.',
+  });
+export const inventoryOpeningLineCostV2Schema = z.discriminatedUnion('basis', [
+  z
+    .object({
+      basis: z.literal('known'),
+      totalCostCents: z.string().regex(/^[1-9][0-9]{0,10}$/u),
+      evidence: openingCostEvidence,
+    })
+    .strict(),
+  z
+    .object({
+      basis: z.literal('known_zero'),
+      totalCostCents: z.literal('0'),
+      evidence: openingCostEvidence,
+    })
+    .strict(),
+  z.object({ basis: z.literal('unknown') }).strict(),
+]);
+export const inventoryOpeningPayloadV2Schema = z
+  .object({
+    openingId: inventoryId,
+    lines: z
+      .array(
+        z.union([
+          z
+            .object({
+              lineId: inventoryId,
+              productId: inventoryId,
+              quantityThousandths: positiveQuantity,
+              cost: inventoryOpeningLineCostV2Schema,
+            })
+            .strict(),
+          z
+            .object({
+              lineId: inventoryId,
+              productId: inventoryId,
+              quantityThousandths: z.literal('0'),
+            })
+            .strict(),
+        ]),
+      )
+      .min(1)
+      .max(100),
+  })
+  .strict();
+
 /** Controlled emergency reasons (Sprint 11.4). Free text is not part of the contract. */
 export const EMERGENCY_REASON_CODES = [
   'urgent_restock',
@@ -851,7 +909,7 @@ export const OPERATION_TYPE_REGISTRY = createOperationTypeRegistry({
   'inventory.costing.activate': { minPayloadVersion: 1, maxPayloadVersion: 1 },
   'inventory.convert': { minPayloadVersion: 1, maxPayloadVersion: 1 },
   'inventory.write_off': { minPayloadVersion: 1, maxPayloadVersion: 1 },
-  'inventory.opening_balance': { minPayloadVersion: 1, maxPayloadVersion: 1 },
+  'inventory.opening_balance': { minPayloadVersion: 1, maxPayloadVersion: 2 },
   'stock.count_submit': { minPayloadVersion: 1, maxPayloadVersion: 1 },
   'stock.reconciliation_decide': { minPayloadVersion: 1, maxPayloadVersion: 1 },
   'credit.repayment.record': { minPayloadVersion: 1, maxPayloadVersion: 1 },

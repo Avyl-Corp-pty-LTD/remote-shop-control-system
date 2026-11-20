@@ -202,6 +202,16 @@ insert into rej select 'amount of twelve digits', public.inventory_opening_balan
 insert into rej select 'decimal amount', public.inventory_opening_balance(pg_temp.op2(1,52,1,jsonb_build_array(pg_temp.line(1,52,7,'5000',pg_temp.k('12.50')))))->>'code';
 insert into rej select 'an extra key on a line', public.inventory_opening_balance(pg_temp.op2(1,53,1,jsonb_build_array(pg_temp.line(1,53,7,'5000',pg_temp.k('100'))||'{"note":"x"}'::jsonb)))->>'code';
 insert into rej select 'cost missing basis', public.inventory_opening_balance(pg_temp.op2(1,54,1,jsonb_build_array(pg_temp.line(1,54,7,'5000',jsonb_build_object('totalCostCents','100','evidence','x')))))->>'code';
+insert into rej select 'scalar number line', public.inventory_opening_balance(pg_temp.op2(1,70,1,'[123]'::jsonb))->>'code';
+insert into rej select 'scalar string line', public.inventory_opening_balance(pg_temp.op2(1,71,1,'["x"]'::jsonb))->>'code';
+insert into rej select 'null line', public.inventory_opening_balance(pg_temp.op2(1,72,1,'[null]'::jsonb))->>'code';
+insert into rej select 'array line', public.inventory_opening_balance(pg_temp.op2(1,73,1,'[[1,2]]'::jsonb))->>'code';
+insert into rej select 'empty object line', public.inventory_opening_balance(pg_temp.op2(1,74,1,'[{}]'::jsonb))->>'code';
+insert into rej select 'lines is an object, not an array', public.inventory_opening_balance(pg_temp.env(1,75,1,'inventory.opening_balance',2,jsonb_build_object('openingId',pg_temp.u(1,6,75),'lines','{"a":1}'::jsonb)))->>'code';
+insert into rej select 'lines is a string', public.inventory_opening_balance(pg_temp.env(1,76,1,'inventory.opening_balance',2,jsonb_build_object('openingId',pg_temp.u(1,6,76),'lines','"x"'::jsonb)))->>'code';
+insert into rej select 'cost is a string', public.inventory_opening_balance(pg_temp.op2(1,77,1,jsonb_build_array(pg_temp.line(1,77,7,'5000','"known"'::jsonb))))->>'code';
+insert into rej select 'cost is an array', public.inventory_opening_balance(pg_temp.op2(1,78,1,jsonb_build_array(pg_temp.line(1,78,7,'5000','[1]'::jsonb))))->>'code';
+insert into rej select 'cost is null', public.inventory_opening_balance(pg_temp.op2(1,79,1,jsonb_build_array(pg_temp.line(1,79,7,'5000','null'::jsonb))))->>'code';
 select is((select count(*)::integer from rej where code<>'invalid_payload'),0,'1: every malformed cost is rejected as invalid_payload ('||(select count(*) from rej)||' cases)');
 select is((select string_agg(label,'; ') from rej where code<>'invalid_payload'),null,'1: no malformed cost was accepted');
 -- v1 with a cost field: never accepted, never silently ignored
@@ -249,6 +259,21 @@ insert into public.inventory_opening_line_costs(shop_id,opening_id,opening_line_
   select pg_temp.u(1,0,1),pg_temp.u(1,6,61),pg_temp.u(1,6,561),'559c1000-0000-4000-8000-000000000061',pg_temp.u(1,1,1),'known',1,'x';
 set local session_replication_role=origin;
 select throws_ok($$select private.assert_inventory_source('55910000-0000-4000-8000-000000000001','559c1000-0000-4000-8000-000000000061')$$,'23514','version-1 opening must not own cost rows','a version-1 opening that owns a cost row is caught');
+
+-- Lineage: a cost row must belong to the payload's opening, its line and the operation's actor.
+set local session_replication_role=replica;
+update public.inventory_opening_line_costs set opening_id=pg_temp.u(1,6,23) where shop_id=pg_temp.u(1,0,1) and opening_line_id=pg_temp.u(1,6,522);
+set local session_replication_role=origin;
+select throws_ok($$select private.assert_inventory_source('55910000-0000-4000-8000-000000000001','559c1000-0000-4000-8000-000000000022')$$,'23514','opening line cost row invariant failed','a cost row attached to another opening is caught');
+set local session_replication_role=replica;
+update public.inventory_opening_line_costs set opening_id=pg_temp.u(1,6,22) where shop_id=pg_temp.u(1,0,1) and opening_line_id=pg_temp.u(1,6,522);
+update public.inventory_opening_line_costs set actor_user_id=pg_temp.u(1,1,2) where shop_id=pg_temp.u(1,0,1) and opening_line_id=pg_temp.u(1,6,522);
+set local session_replication_role=origin;
+select throws_ok($$select private.assert_inventory_source('55910000-0000-4000-8000-000000000001','559c1000-0000-4000-8000-000000000022')$$,'23514','opening line cost row invariant failed','a cost row recorded by a different actor is caught');
+set local session_replication_role=replica;
+update public.inventory_opening_line_costs set actor_user_id=pg_temp.u(1,1,1) where shop_id=pg_temp.u(1,0,1) and opening_line_id=pg_temp.u(1,6,522);
+set local session_replication_role=origin;
+select lives_ok($$select private.assert_inventory_source('55910000-0000-4000-8000-000000000001','559c1000-0000-4000-8000-000000000022')$$,'with the lineage restored the same operation passes the deferred check again');
 
 -- ====================== shop 2: activated, OPEN (not trading) session ======================
 set local role authenticated;

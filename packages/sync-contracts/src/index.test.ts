@@ -31,6 +31,7 @@ import {
   inventoryConvertPayloadV1Schema,
   inventoryWriteOffPayloadV1Schema,
   inventoryOpeningPayloadV1Schema,
+  inventoryOpeningPayloadV2Schema,
 } from './index';
 import { semanticHashGoldenVectors } from './golden-vectors';
 
@@ -705,12 +706,57 @@ describe('Sprint 7 inventory payload contracts', () => {
       'purchase.receive',
       'inventory.convert',
       'inventory.write_off',
-      'inventory.opening_balance',
     ])
       expect(OPERATION_TYPE_REGISTRY[operationType]).toEqual({
         minPayloadVersion: 1,
         maxPayloadVersion: 1,
       });
+    // Opening stock gained a cost-aware version 2; version 1 stays valid.
+    expect(OPERATION_TYPE_REGISTRY['inventory.opening_balance']).toEqual({
+      minPayloadVersion: 1,
+      maxPayloadVersion: 2,
+    });
+  });
+
+  it('opening stock v2 requires an explicit cost per stocked line and none on a zero line', () => {
+    const line = { lineId: a, productId: c, quantityThousandths: '1000' };
+    const ok = (lines: unknown[]) =>
+      inventoryOpeningPayloadV2Schema.safeParse({ openingId: a, lines }).success;
+    expect(
+      ok([{ ...line, cost: { basis: 'known', totalCostCents: '25000', evidence: 'Invoice 1' } }]),
+    ).toBe(true);
+    expect(
+      ok([
+        { ...line, cost: { basis: 'known_zero', totalCostCents: '0', evidence: 'Free sample' } },
+      ]),
+    ).toBe(true);
+    expect(ok([{ ...line, cost: { basis: 'unknown' } }])).toBe(true);
+    expect(ok([{ lineId: a, productId: c, quantityThousandths: '0' }])).toBe(true);
+    // A blank is never zero; zero must be explicit.
+    expect(ok([line])).toBe(false);
+    expect(ok([{ ...line, cost: { basis: 'known', totalCostCents: '0', evidence: 'x' } }])).toBe(
+      false,
+    );
+    expect(ok([{ ...line, cost: { basis: 'known', totalCostCents: '', evidence: 'x' } }])).toBe(
+      false,
+    );
+    expect(ok([{ ...line, cost: { basis: 'known', totalCostCents: '100' } }])).toBe(false);
+    expect(ok([{ ...line, cost: { basis: 'known', totalCostCents: '100', evidence: '  ' } }])).toBe(
+      false,
+    );
+    expect(
+      ok([{ ...line, cost: { basis: 'known_zero', totalCostCents: '5', evidence: 'x' } }]),
+    ).toBe(false);
+    expect(ok([{ ...line, cost: { basis: 'unknown', totalCostCents: '100' } }])).toBe(false);
+    expect(
+      ok([{ lineId: a, productId: c, quantityThousandths: '0', cost: { basis: 'unknown' } }]),
+    ).toBe(false);
+    expect(
+      inventoryOpeningPayloadV1Schema.safeParse({
+        openingId: a,
+        lines: [{ ...line, cost: { basis: 'unknown' } }],
+      }).success,
+    ).toBe(false);
   });
 
   it('rejects malformed identifiers, missing data, bad amounts and invalid dates', () => {
