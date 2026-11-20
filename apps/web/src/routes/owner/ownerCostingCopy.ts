@@ -19,7 +19,9 @@ export function costingBlockers(status: CostingStatus): string[] {
     blockers.push(
       `${status.unresolvedOperations} ${status.unresolvedOperations === 1 ? 'operation is' : 'operations are'} still unresolved.`,
     );
-  if (status.missingDeclarations > 0)
+  // After activation a declaration can no longer be saved, so "missing declarations" is never a blocker then: it
+  // only counts products introduced since. Those are costed through opening stock or purchases instead.
+  if (status.state !== 'ACTIVE' && status.missingDeclarations > 0)
     blockers.push(
       `${status.missingDeclarations} ${status.missingDeclarations === 1 ? 'product needs' : 'products need'} a current opening cost declaration.`,
     );
@@ -93,7 +95,7 @@ export function costingBannerCopy(status: CostingStatus): CostingBannerCopy {
     case 'active':
       return {
         title: 'Costing is active',
-        body: 'LUNA now tracks recorded acquisition cost. To record costs on future stock, add them when you record purchases in Procurement.',
+        body: 'LUNA now tracks recorded acquisition cost. For a new product, record what it cost when you set its opening stock (Stock). For more stock of an existing product, add the cost when you record the purchase in Procurement.',
         tone: 'active',
       };
   }

@@ -23,6 +23,15 @@ const status = (patch: Partial<CostingStatus>): CostingStatus => ({
 });
 
 describe('costing phase and banner', () => {
+  it('after activation, new products without a declaration are not a blocker and the banner points to opening stock', () => {
+    const active = status({ state: 'ACTIVE', missingDeclarations: 2 });
+    expect(costingBlockers(active)).toEqual([]);
+    expect(costingBannerCopy(active).body).toMatch(/opening stock/u);
+    expect(costingBannerCopy(active).body).toMatch(/Procurement/u);
+    // Before activation a missing declaration still blocks.
+    expect(costingBlockers(status({ state: 'BLOCKED', missingDeclarations: 2 })).length).toBe(1);
+  });
+
   it('a BLOCKED shop is blocked: the server only reports it for a real prerequisite', () => {
     expect(costingPhase(status({ unresolvedOperations: 1 }))).toBe('blocked');
     expect(costingBannerCopy(status({ unresolvedOperations: 1 })).title).toBe(
