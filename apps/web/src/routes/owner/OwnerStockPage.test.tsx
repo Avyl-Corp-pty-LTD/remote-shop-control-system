@@ -568,16 +568,95 @@ describe('Owner stock page', () => {
       ).toBeVisible();
       const soap = await qty('Soap');
       expect(soap).toHaveAttribute('aria-invalid', 'true');
-      expect(soap).toHaveAccessibleDescription('Enter a whole number, such as 0 or 12.');
-      expect(await qty('Rice')).toHaveAccessibleDescription(
-        'Enter a number with up to 3 decimal places.',
-      );
-      expect(await qty('Tea')).toHaveAttribute('aria-invalid', 'true');
+      expect(soap).toHaveAccessibleDescription(/Enter a whole number, such as 0 or 12\./u);
+      expect(await qty('Rice')).toHaveAccessibleDescription(/Use at most 3 decimal places/u);
+      expect(await qty('Tea')).toHaveAccessibleDescription(/without a \+ or − sign/u);
       expect(soap).toHaveFocus();
       expect(mocks.submitOpening).not.toHaveBeenCalled();
+      expect(mocks.loadStock).toHaveBeenCalledTimes(1);
       // Correcting a field clears its own error.
       fireEvent.change(soap, { target: { value: '1' } });
       expect(soap).not.toHaveAttribute('aria-invalid');
+    });
+
+    it.each([
+      ['.5', /Write the number in full/u],
+      ['5.', /Write the number in full/u],
+      ['+5', /without a \+ or − sign/u],
+      ['1,5', /Use digits only/u],
+      ['1.2.3', /one decimal point at most/u],
+      ['999999999999', /too large/u],
+      ['10000000000', /too large/u],
+    ])('explains why %s cannot be used, in line with the payload parser', async (text, message) => {
+      mocks.loadStock.mockResolvedValue(items);
+      renderPage();
+      fireEvent.change(await qty('Rice'), { target: { value: text } });
+      fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
+      expect(await qty('Rice')).toHaveAccessibleDescription(message);
+      expect(mocks.submitOpening).not.toHaveBeenCalled();
+    });
+
+    it('accepts the largest quantity the parser allows', async () => {
+      mocks.loadStock.mockResolvedValue(items);
+      renderPage();
+      fireEvent.change(await qty('Rice'), { target: { value: '9999999999.999' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
+      await waitFor(() => expect(mocks.submitOpening).toHaveBeenCalledOnce());
+    });
+
+    it('describes each field with the skip/zero help and its unit rule', async () => {
+      mocks.loadStock.mockResolvedValue(items);
+      renderPage();
+      expect(await qty('Rice')).toHaveAccessibleDescription(
+        /Enter 0 if you have none.*Up to 3 decimals/su,
+      );
+      expect(await qty('Soap')).toHaveAccessibleDescription(/Whole numbers/u);
+    });
+
+    it('never lists or sends an inactive product', async () => {
+      mocks.loadStock.mockResolvedValue([
+        ...items,
+        { ...product, productId: 'g6', name: 'Old stock', isActive: false, isInitialized: false },
+      ]);
+      renderPage();
+      await qty('Soap');
+      expect(screen.queryByLabelText('Opening quantity for Old stock')).toBeNull();
+    });
+
+    it('re-reads eligibility before sending and leaves out a product initialized meanwhile', async () => {
+      mocks.loadStock
+        .mockResolvedValueOnce(items)
+        .mockResolvedValueOnce([{ ...items[0]!, isInitialized: true }, ...items.slice(1)]);
+      renderPage();
+      fireEvent.change(await qty('Soap'), { target: { value: '3' } });
+      fireEvent.change(await qty('Rice'), { target: { value: '1' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
+      expect(
+        await screen.findByText(/Soap already has opening stock or is no longer active/u),
+      ).toBeVisible();
+      expect(mocks.submitOpening).not.toHaveBeenCalled();
+      expect(sessionState.runAsync).not.toHaveBeenCalled();
+      // Soap left the list; Rice keeps its quantity and can be recorded on the next press.
+      expect(screen.queryByLabelText('Opening quantity for Soap')).toBeNull();
+      expect(await qty('Rice')).toHaveValue('1');
+      mocks.loadStock.mockResolvedValue([{ ...items[0]!, isInitialized: true }, ...items.slice(1)]);
+      fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
+      await waitFor(() => expect(mocks.submitOpening).toHaveBeenCalledOnce());
+      expect(
+        mocks.submitOpening.mock.calls[0]![1].lines.map(
+          (line: { productId: string }) => line.productId,
+        ),
+      ).toEqual(['g3']);
+    });
+
+    it('records nothing when eligibility cannot be re-read', async () => {
+      mocks.loadStock.mockResolvedValueOnce(items).mockRejectedValueOnce(new Error('offline'));
+      renderPage();
+      fireEvent.change(await qty('Soap'), { target: { value: '3' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
+      expect(await screen.findByText(/Stock could not be checked just now/u)).toBeVisible();
+      expect(mocks.submitOpening).not.toHaveBeenCalled();
+      expect(await qty('Soap')).toHaveValue('3');
     });
 
     it('clears entered quantities after a recorded opening', async () => {
@@ -587,6 +666,24 @@ describe('Owner stock page', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
       expect(await screen.findByText(/Opening stock recorded/)).toBeInTheDocument();
       await waitFor(async () => expect(await qty('Soap')).toHaveValue(''));
+    });
+
+    it('after a rejection, removes a product that now has opening stock so it cannot be resent', async () => {
+      mocks.submitOpening.mockResolvedValue({
+        kind: 'rejected',
+        code: 'product_already_initialized',
+      });
+      mocks.loadStock
+        .mockResolvedValueOnce(items)
+        .mockResolvedValueOnce(items)
+        .mockResolvedValue([{ ...items[0]!, isInitialized: true }, ...items.slice(1)]);
+      renderPage();
+      fireEvent.change(await qty('Soap'), { target: { value: '3' } });
+      fireEvent.change(await qty('Tea'), { target: { value: '2' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
+      expect(await screen.findByText(/product_already_initialized/u)).toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByLabelText('Opening quantity for Soap')).toBeNull());
+      expect(await qty('Tea')).toHaveValue('2');
     });
 
     it('keeps the entry and explains a server rejection', async () => {

@@ -47,6 +47,27 @@ function openingNoticeRole(notice: string | null): 'alert' | 'status' {
     : 'status';
 }
 
+/**
+ * Explains why an opening quantity cannot be used. Returns null exactly when the payload parser
+ * accepts the text, so the message can never disagree with what would be sent.
+ */
+function openingQuantityProblem(text: string, decimals: number): string | null {
+  if (parseQuantityThousandths(text, decimals) !== null) return null;
+  const value = text.trim();
+  const example =
+    decimals === 0 ? 'such as 0 or 12' : `such as 0, 12 or ${decimals === 1 ? '2.5' : '2.25'}`;
+  if (/^[+\-−]/u.test(value)) return `Enter the quantity without a + or − sign, ${example}.`;
+  if (!/^[\d.]+$/u.test(value)) return `Use digits only, ${example}.`;
+  if (value.split('.').length > 2) return `Use one decimal point at most, ${example}.`;
+  if (value.startsWith('.') || value.endsWith('.'))
+    return `Write the number in full, ${decimals === 0 ? 'such as 0 or 5' : 'such as 0.5 or 5'}.`;
+  const fraction = value.split('.')[1] ?? '';
+  if (decimals === 0 && fraction) return 'Enter a whole number, such as 0 or 12.';
+  if (fraction.length > decimals)
+    return `Use at most ${decimals} decimal place${decimals === 1 ? '' : 's'}, ${example}.`;
+  return 'That quantity is too large. The most LUNA can record is 9 999 999 999.';
+}
+
 export default function OwnerStockPage({
   showTitle = true,
   section = 'overview',
@@ -300,15 +321,13 @@ export default function OwnerStockPage({
       return;
     }
     const problems: Record<string, string> = {};
-    for (const row of selected)
-      if (
-        parseQuantityThousandths(openingQuantities[row.productId] ?? '', row.unitMaxDecimals) ===
-        null
-      )
-        problems[row.productId] =
-          row.unitMaxDecimals === 0
-            ? 'Enter a whole number, such as 0 or 12.'
-            : `Enter a number with up to ${row.unitMaxDecimals} decimal place${row.unitMaxDecimals === 1 ? '' : 's'}.`;
+    for (const row of selected) {
+      const problem = openingQuantityProblem(
+        openingQuantities[row.productId] ?? '',
+        row.unitMaxDecimals,
+      );
+      if (problem) problems[row.productId] = problem;
+    }
     setOpeningErrors(problems);
     const firstProblem = selected.find((row) => problems[row.productId]);
     if (firstProblem) {
@@ -325,6 +344,35 @@ export default function OwnerStockPage({
     setOpeningBusy(true);
     setNotice(null);
     try {
+      // Re-read eligibility from the server right before sending: a product initialized or
+      // deactivated since this list loaded must never be sent. Leave it out and let the Owner check.
+      let fresh: StockProductRow[];
+      try {
+        fresh = await loadStockProducts(state.client, account.shopId);
+      } catch {
+        setOpeningFormMessage(
+          'Stock could not be checked just now. Nothing was recorded. Try again.',
+        );
+        return;
+      }
+      setStockRows(fresh);
+      const freshById = new Map(fresh.map((row) => [row.productId, row]));
+      const stillEligible = selected
+        .map((row) => freshById.get(row.productId))
+        .filter(
+          (row): row is StockProductRow => row !== undefined && row.isActive && !row.isInitialized,
+        );
+      if (stillEligible.length !== selected.length) {
+        const kept = new Set(stillEligible.map((row) => row.productId));
+        const dropped = selected.filter((row) => !kept.has(row.productId));
+        const next = { ...openingQuantities };
+        for (const row of dropped) delete next[row.productId];
+        setOpeningQuantities(next);
+        setOpeningFormMessage(
+          `${dropped.map((row) => row.name).join(', ')} ${dropped.length === 1 ? 'already has' : 'already have'} opening stock or ${dropped.length === 1 ? 'is' : 'are'} no longer active, so ${dropped.length === 1 ? 'it was' : 'they were'} left out. Nothing was recorded. Check the list, then record again.`,
+        );
+        return;
+      }
       // Opening stock needs a session record but not trading: open one quietly if there is none.
       const setupSession = await ensureSetupSession(shopSession);
       if (!setupSession.ok) {
@@ -361,7 +409,7 @@ export default function OwnerStockPage({
         {
           attemptId,
           openingId: crypto.randomUUID(),
-          lines: selected.map((row) => ({
+          lines: stillEligible.map((row) => ({
             productId: row.productId,
             productName: row.name,
             unitCode: row.unitCode,
@@ -391,6 +439,21 @@ export default function OwnerStockPage({
         setNotice(
           `Opening stock was not recorded (${outcome.code}). Refresh the list and review the session.`,
         );
+        // Refresh quietly so a product that already has opening stock drops off the list and cannot be
+        // sent again; quantities typed for products that are still eligible are kept.
+        void loadStockProducts(state.client, account.shopId)
+          .then((latest) => {
+            setStockRows(latest);
+            const eligible = new Set(
+              latest
+                .filter((row) => row.isActive && !row.isInitialized)
+                .map((row) => row.productId),
+            );
+            setOpeningQuantities((current) =>
+              Object.fromEntries(Object.entries(current).filter(([id]) => eligible.has(id))),
+            );
+          })
+          .catch(() => undefined);
       } else if (outcome.kind === 'not_sent') {
         setNotice(outcome.message);
       } else {
@@ -656,7 +719,7 @@ export default function OwnerStockPage({
                               </th>
                               <td className="luna-opening-unit">
                                 <span>{row.unitCode}</span>
-                                <small>
+                                <small id={`${inputId}-rule`}>
                                   {row.unitMaxDecimals === 0
                                     ? 'Whole numbers'
                                     : `Up to ${row.unitMaxDecimals} decimal${row.unitMaxDecimals === 1 ? '' : 's'}`}
@@ -664,7 +727,11 @@ export default function OwnerStockPage({
                               </td>
                               <td className="luna-opening-entry">
                                 <input
-                                  aria-describedby={error ? `${inputId}-error` : undefined}
+                                  aria-describedby={[
+                                    'opening-stock-help',
+                                    `${inputId}-rule`,
+                                    ...(error ? [`${inputId}-error`] : []),
+                                  ].join(' ')}
                                   aria-invalid={error ? true : undefined}
                                   aria-label={`Opening quantity for ${row.name}`}
                                   autoComplete="off"
