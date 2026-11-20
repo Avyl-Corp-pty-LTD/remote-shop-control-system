@@ -15,6 +15,7 @@ import {
 } from './opening-stock-cost';
 import { logReaderFailure, readerDiagnostic } from './ownerCostingCopy';
 import { OwnerProcurementPanel } from './OwnerProcurementPanel';
+import { createPhysicalProduct } from './add-product-client';
 import {
   AddProductPanel,
   type StartingStockInput,
@@ -546,43 +547,19 @@ export default function OwnerStockPage({
   }
 
   const ownerCostClient = getSupabaseClient();
-  /** Creates a physical, fixed-price product through the catalogue RPC. A repeat of the same id is not an error. */
   async function createProductForAdd(input: {
     readonly productId: string;
     readonly priceId: string;
     readonly name: string;
     readonly unitCode: string;
     readonly priceCents: string;
-  }): Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }> {
+  }) {
     const state = getSupabaseClient();
     if (!account || account.role !== 'owner')
-      return { ok: false, message: 'Products are added from the Owner account.' };
+      return { ok: false as const, message: 'Products are added from the Owner account.' };
     if (state.kind !== 'ready' || !capabilities.canSync)
-      return { ok: false, message: 'LUNA could not reach the server.' };
-    try {
-      const { error } = await state.client.rpc('create_product', {
-        p_product_id: input.productId,
-        p_shop_id: account.shopId,
-        p_name: input.name,
-        p_kind: 'physical',
-        p_unit_code: input.unitCode,
-        p_pricing_mode: 'fixed',
-        p_price_id: input.priceId,
-        p_price_cents: input.priceCents,
-      } as never);
-      // A unique violation on our own fresh id means this exact request already succeeded.
-      if (error && error.code !== '23505') {
-        return {
-          ok: false,
-          message: /already exists|duplicate/iu.test(error.message ?? '')
-            ? 'A product with that name already exists.'
-            : 'LUNA could not add the product.',
-        };
-      }
-      return { ok: true };
-    } catch {
-      return { ok: false, message: 'LUNA could not reach the server.' };
-    }
+      return { ok: false as const, message: 'LUNA could not reach the server.' };
+    return createPhysicalProduct(state.client, account.shopId, input);
   }
 
   /** Records a new product's starting stock and cost as one operation, in whichever costing regime applies. */
