@@ -751,6 +751,25 @@ describe('Sprint 7 inventory payload contracts', () => {
     expect(
       ok([{ lineId: a, productId: c, quantityThousandths: '0', cost: { basis: 'unknown' } }]),
     ).toBe(false);
+    // Parity with the server validator: unique ids, spaces trimmed, characters (not UTF-16 units) counted.
+    const dup = [
+      { ...line, cost: { basis: 'unknown' } },
+      { ...line, cost: { basis: 'unknown' } },
+    ];
+    expect(ok(dup)).toBe(false);
+    expect(
+      ok([{ ...line, cost: { basis: 'known', totalCostCents: '100', evidence: ' invoice ' } }]),
+    ).toBe(true);
+    expect(
+      ok([
+        { ...line, cost: { basis: 'known', totalCostCents: '100', evidence: '😀'.repeat(251) } },
+      ]),
+    ).toBe(true);
+    expect(
+      ok([
+        { ...line, cost: { basis: 'known', totalCostCents: '100', evidence: '😀'.repeat(501) } },
+      ]),
+    ).toBe(false);
     expect(
       inventoryOpeningPayloadV1Schema.safeParse({
         openingId: a,

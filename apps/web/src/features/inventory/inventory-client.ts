@@ -281,18 +281,51 @@ export function submitCostingActivation(
   });
 }
 
-/** Records initial quantities as one canonical Owner operation; an empty list and duplicate products fail closed. */
+/**
+ * The acquisition cost of one opening line (payload version 2, costing already active). The total is what was
+ * paid for the whole quantity, in cents; zero must be stated explicitly as known_zero; unknown is a deliberate
+ * choice. There is no default and a blank is never zero.
+ */
+export type OpeningLineCost =
+  | { readonly basis: 'known'; readonly totalCostCents: string; readonly evidence: string }
+  | { readonly basis: 'known_zero'; readonly evidence: string }
+  | { readonly basis: 'unknown' };
+
+const OPENING_EVIDENCE_MAX = 500;
+
+function openingCostPayload(line: { productName?: string }, cost: OpeningLineCost) {
+  const name = line.productName ?? 'this product';
+  if (cost.basis === 'unknown') return { basis: 'unknown' as const };
+  const evidence = cost.evidence.trim();
+  if (evidence.length < 1 || evidence.length > OPENING_EVIDENCE_MAX || /\p{Cc}/u.test(evidence))
+    throw new TypeError(`Add where the cost of ${name} comes from (up to 500 characters).`);
+  if (cost.basis === 'known_zero')
+    return { basis: 'known_zero' as const, totalCostCents: '0', evidence };
+  if (!/^[1-9][0-9]{0,10}$/u.test(cost.totalCostCents))
+    throw new TypeError(`Enter the total paid for ${name}, or choose Free or Cost unknown.`);
+  return { basis: 'known' as const, totalCostCents: cost.totalCostCents, evidence };
+}
+
+/**
+ * Records initial quantities as one canonical Owner operation; an empty list and duplicate products fail closed.
+ * With costAware (the shop's costing is active) the operation is version 2: every stocked line must carry its
+ * explicit cost, a zero line carries none, and quantity and cost are recorded together by the server.
+ * Without it the operation is version 1 and no cost field is ever sent.
+ */
 export function submitOpeningStock(
   ctx: InventoryRecordContext,
   input: {
     readonly attemptId: string;
     readonly openingId: string;
+    /** True when costing is active: the operation is version 2 and each stocked line states its cost. */
+    readonly costAware?: boolean;
     readonly lines: readonly {
       readonly productId: string;
       readonly productName?: string;
       readonly unitCode: string;
       readonly unitMaxDecimals: number;
       readonly quantityText: string;
+      readonly cost?: OpeningLineCost;
     }[];
   },
 ): Promise<InventorySubmitResult> {
@@ -303,16 +336,27 @@ export function submitOpeningStock(
     const quantityThousandths = parseQuantityThousandths(line.quantityText, line.unitMaxDecimals);
     if (quantityThousandths === null)
       throw new TypeError(`Enter a valid quantity for ${line.productName ?? 'this product'}.`);
-    return {
-      lineId: crypto.randomUUID(),
-      productId: line.productId,
-      quantityThousandths,
-    };
+    const base = { lineId: crypto.randomUUID(), productId: line.productId, quantityThousandths };
+    if (!input.costAware) {
+      if (line.cost !== undefined)
+        throw new TypeError('A cost can only be recorded once costing is active.');
+      return base;
+    }
+    if (quantityThousandths === '0') {
+      if (line.cost !== undefined)
+        throw new TypeError(`${line.productName ?? 'A product'} has no stock, so it has no cost.`);
+      return base;
+    }
+    if (line.cost === undefined)
+      throw new TypeError(
+        `Say what ${line.productName ?? 'this product'} cost: the total paid, Free, or Cost unknown.`,
+      );
+    return { ...base, cost: openingCostPayload(line, line.cost) };
   });
   return submit(ctx, {
     attemptId: input.attemptId,
     operationType: 'inventory.opening_balance',
-    payloadVersion: 1,
+    payloadVersion: input.costAware ? 2 : 1,
     payload: { openingId: input.openingId, lines },
   });
 }

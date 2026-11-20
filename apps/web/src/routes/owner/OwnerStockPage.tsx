@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { InventoryRecoveryPanel } from './InventoryRecoveryPanel';
@@ -6,6 +6,14 @@ import { OwnerStockReconciliation } from './OwnerStockReconciliation';
 import { ActivateCostingCard } from './ActivateCostingCard';
 import { OwnerCostingWorkspace, type CostingValuationRead } from './OwnerCostingWorkspace';
 import { useCostingSetupState } from './ownerCostingSetupState';
+import { useCostingActive } from './useCostingActive';
+import {
+  EMPTY_OPENING_COST_DRAFT,
+  OPENING_EVIDENCE_MAX_LENGTH,
+  resolveOpeningCost,
+  type OpeningCostChoice,
+  type OpeningCostDraft,
+} from './opening-stock-cost';
 import { logReaderFailure, readerDiagnostic } from './ownerCostingCopy';
 import { OwnerProcurementPanel } from './OwnerProcurementPanel';
 import { useAccess } from '../../auth/useAccess';
@@ -48,6 +56,11 @@ function openingNoticeRole(notice: string | null): 'alert' | 'status' {
   )
     ? 'alert'
     : 'status';
+}
+
+/** True when the typed quantity is exactly zero (a product with none on hand has no cost to state). */
+function isZeroQuantity(text: string, decimals: number): boolean {
+  return parseQuantityThousandths(text, decimals) === '0';
 }
 
 /**
@@ -102,6 +115,14 @@ export default function OwnerStockPage({
   const [openingErrors, setOpeningErrors] = useState<Record<string, string>>({});
   const [openingFormMessage, setOpeningFormMessage] = useState<string | null>(null);
   const [openingBusy, setOpeningBusy] = useState(false);
+  // Cost answers for new products, used only once costing is active (see useCostingActive).
+  const [openingCosts, setOpeningCosts] = useState<Record<string, OpeningCostDraft>>({});
+  const [openingCostErrors, setOpeningCostErrors] = useState<Record<string, string>>({});
+  const activeCostClient = getSupabaseClient();
+  const costingActive = useCostingActive(
+    account?.role === 'owner' && activeCostClient.kind === 'ready' ? activeCostClient.client : null,
+    account?.shopId ?? null,
+  );
   const [costUnresolved, setCostUnresolved] = useState(false);
   const [openingOutcomeUnknown, setOpeningOutcomeUnknown] = useState(false);
   const [productSearch, setProductSearch] = useState('');
@@ -354,6 +375,31 @@ export default function OwnerStockPage({
       setNotice('Connect to set opening stock. Nothing was recorded.');
       return;
     }
+    if (costingActive.state === 'checking' || costingActive.state === 'unavailable') {
+      setOpeningFormMessage(
+        'LUNA could not confirm whether costing is active, so nothing was recorded. Check your connection and try again.',
+      );
+      if (costingActive.state === 'unavailable') costingActive.retry();
+      return;
+    }
+    const costAware = costingActive.state === 'active';
+    const lineCosts = new Map<string, ReturnType<typeof resolveOpeningCost>>();
+    if (costAware) {
+      const costProblems: Record<string, string> = {};
+      for (const row of selected) {
+        if (isZeroQuantity(openingQuantities[row.productId] ?? '', row.unitMaxDecimals)) continue;
+        const resolved = resolveOpeningCost(openingCosts[row.productId], row.name);
+        lineCosts.set(row.productId, resolved);
+        if (!resolved.ok) costProblems[row.productId] = resolved.message;
+      }
+      setOpeningCostErrors(costProblems);
+      const firstCostProblem = selected.find((row) => costProblems[row.productId]);
+      if (firstCostProblem) {
+        setOpeningFormMessage('Say what each product cost. Nothing was recorded.');
+        document.getElementById(`opening-cost-choice-${firstCostProblem.productId}`)?.focus();
+        return;
+      }
+    }
     const startedForShop = account.shopId;
     const stillCurrent = () =>
       openingMountedRef.current && openingShopRef.current === startedForShop;
@@ -431,13 +477,18 @@ export default function OwnerStockPage({
         {
           attemptId,
           openingId: crypto.randomUUID(),
-          lines: stillEligible.map((row) => ({
-            productId: row.productId,
-            productName: row.name,
-            unitCode: row.unitCode,
-            unitMaxDecimals: row.unitMaxDecimals,
-            quantityText: openingQuantities[row.productId] ?? '',
-          })),
+          costAware,
+          lines: stillEligible.map((row) => {
+            const resolved = lineCosts.get(row.productId);
+            return {
+              productId: row.productId,
+              productName: row.name,
+              unitCode: row.unitCode,
+              unitMaxDecimals: row.unitMaxDecimals,
+              quantityText: openingQuantities[row.productId] ?? '',
+              ...(resolved?.ok ? { cost: resolved.cost } : {}),
+            };
+          }),
         },
       );
       // The operation may already have reached the server; its attempt stays in this device's
@@ -448,6 +499,8 @@ export default function OwnerStockPage({
         void invalidateStockReads().catch(() => undefined);
         setOpeningQuantities({});
         setOpeningErrors({});
+        setOpeningCosts({});
+        setOpeningCostErrors({});
         // Quiet refresh: keep the page in place and apply the result only to the page that sent it.
         try {
           const latest = await loadStockProducts(state.client, account.shopId);
@@ -726,7 +779,23 @@ export default function OwnerStockPage({
                   <p className="luna-opening-help" id="opening-stock-help">
                     Type what you have on hand now. Enter 0 if you have none. Products left blank
                     are not recorded and stay here for later.
+                    {costingActive.state === 'active'
+                      ? ' Costing is on, so for each product you stock, say what it cost: this is how LUNA works out your profit.'
+                      : ''}
                   </p>
+                  {costingActive.state === 'unavailable' ? (
+                    <p className="luna-opening-message" role="alert">
+                      LUNA could not check whether costing is on, so it is not offering to record
+                      opening stock yet.{' '}
+                      <button
+                        className="inventory-touch"
+                        onClick={costingActive.retry}
+                        type="button"
+                      >
+                        Try again
+                      </button>
+                    </p>
+                  ) : null}
                   <table className="luna-opening-table">
                     <caption className="sr-only">Opening quantities</caption>
                     <thead>
@@ -742,53 +811,171 @@ export default function OwnerStockPage({
                         .map((row) => {
                           const error = openingErrors[row.productId];
                           const inputId = `opening-qty-${row.productId}`;
+                          const needsCost =
+                            costingActive.state === 'active' &&
+                            (openingQuantities[row.productId] ?? '').trim() !== '' &&
+                            parseQuantityThousandths(
+                              openingQuantities[row.productId] ?? '',
+                              row.unitMaxDecimals,
+                            ) !== null &&
+                            !isZeroQuantity(
+                              openingQuantities[row.productId] ?? '',
+                              row.unitMaxDecimals,
+                            );
+                          const draft = openingCosts[row.productId] ?? EMPTY_OPENING_COST_DRAFT;
+                          const costError = openingCostErrors[row.productId];
+                          const costId = `opening-cost-${row.productId}`;
+                          const setDraft = (patch: Partial<OpeningCostDraft>) => {
+                            setOpeningCosts({
+                              ...openingCosts,
+                              [row.productId]: { ...draft, ...patch },
+                            });
+                            if (costError) {
+                              const next = { ...openingCostErrors };
+                              delete next[row.productId];
+                              setOpeningCostErrors(next);
+                            }
+                          };
                           return (
-                            <tr data-invalid={error ? 'true' : undefined} key={row.productId}>
-                              <th scope="row">
-                                <label htmlFor={inputId}>{row.name}</label>
-                              </th>
-                              <td className="luna-opening-unit">
-                                <span>{row.unitCode}</span>
-                                <small id={`${inputId}-rule`}>
-                                  {row.unitMaxDecimals === 0
-                                    ? 'Whole numbers'
-                                    : `Up to ${row.unitMaxDecimals} decimal${row.unitMaxDecimals === 1 ? '' : 's'}`}
-                                </small>
-                              </td>
-                              <td className="luna-opening-entry">
-                                <input
-                                  aria-describedby={[
-                                    'opening-stock-help',
-                                    `${inputId}-rule`,
-                                    ...(error ? [`${inputId}-error`] : []),
-                                  ].join(' ')}
-                                  aria-invalid={error ? true : undefined}
-                                  aria-label={`Opening quantity for ${row.name}`}
-                                  autoComplete="off"
-                                  disabled={openingBusy || openingOutcomeUnknown}
-                                  id={inputId}
-                                  inputMode={row.unitMaxDecimals === 0 ? 'numeric' : 'decimal'}
-                                  onChange={(event) => {
-                                    setOpeningQuantities({
-                                      ...openingQuantities,
-                                      [row.productId]: event.target.value,
-                                    });
-                                    if (error) {
-                                      const next = { ...openingErrors };
-                                      delete next[row.productId];
-                                      setOpeningErrors(next);
-                                    }
-                                  }}
-                                  placeholder="Leave blank to skip"
-                                  value={openingQuantities[row.productId] ?? ''}
-                                />
-                                {error ? (
-                                  <span className="luna-opening-error" id={`${inputId}-error`}>
-                                    {error}
-                                  </span>
-                                ) : null}
-                              </td>
-                            </tr>
+                            <Fragment key={row.productId}>
+                              <tr data-invalid={error ? 'true' : undefined}>
+                                <th scope="row">
+                                  <label htmlFor={inputId}>{row.name}</label>
+                                </th>
+                                <td className="luna-opening-unit">
+                                  <span>{row.unitCode}</span>
+                                  <small id={`${inputId}-rule`}>
+                                    {row.unitMaxDecimals === 0
+                                      ? 'Whole numbers'
+                                      : `Up to ${row.unitMaxDecimals} decimal${row.unitMaxDecimals === 1 ? '' : 's'}`}
+                                  </small>
+                                </td>
+                                <td className="luna-opening-entry">
+                                  <input
+                                    aria-describedby={[
+                                      'opening-stock-help',
+                                      `${inputId}-rule`,
+                                      ...(error ? [`${inputId}-error`] : []),
+                                    ].join(' ')}
+                                    aria-invalid={error ? true : undefined}
+                                    aria-label={`Opening quantity for ${row.name}`}
+                                    autoComplete="off"
+                                    disabled={openingBusy || openingOutcomeUnknown}
+                                    id={inputId}
+                                    inputMode={row.unitMaxDecimals === 0 ? 'numeric' : 'decimal'}
+                                    onChange={(event) => {
+                                      setOpeningQuantities({
+                                        ...openingQuantities,
+                                        [row.productId]: event.target.value,
+                                      });
+                                      if (error) {
+                                        const next = { ...openingErrors };
+                                        delete next[row.productId];
+                                        setOpeningErrors(next);
+                                      }
+                                    }}
+                                    placeholder="Leave blank to skip"
+                                    value={openingQuantities[row.productId] ?? ''}
+                                  />
+                                  {error ? (
+                                    <span className="luna-opening-error" id={`${inputId}-error`}>
+                                      {error}
+                                    </span>
+                                  ) : null}
+                                </td>
+                              </tr>
+                              {needsCost ? (
+                                <tr
+                                  className="luna-opening-cost-row"
+                                  data-invalid={costError ? 'true' : undefined}
+                                >
+                                  <td colSpan={3}>
+                                    <fieldset
+                                      className="luna-opening-cost"
+                                      disabled={openingBusy || openingOutcomeUnknown}
+                                    >
+                                      <legend>What did {row.name} cost?</legend>
+                                      <label htmlFor={`opening-cost-choice-${row.productId}`}>
+                                        Cost of these units
+                                      </label>
+                                      <select
+                                        aria-describedby={costError ? `${costId}-error` : undefined}
+                                        aria-invalid={costError ? true : undefined}
+                                        id={`opening-cost-choice-${row.productId}`}
+                                        onChange={(event) =>
+                                          setDraft({
+                                            choice: event.target.value as OpeningCostChoice,
+                                          })
+                                        }
+                                        value={draft.choice}
+                                      >
+                                        <option value="">Choose…</option>
+                                        <option value="known">I know the total I paid</option>
+                                        <option value="free">It was free (R0.00)</option>
+                                        <option value="unknown">Cost unknown</option>
+                                      </select>
+                                      {draft.choice === 'known' ? (
+                                        <>
+                                          <label htmlFor={`${costId}-amount`}>
+                                            Total paid for all{' '}
+                                            {openingQuantities[row.productId]?.trim()}{' '}
+                                            {row.unitCode} (R)
+                                          </label>
+                                          <input
+                                            autoComplete="off"
+                                            id={`${costId}-amount`}
+                                            inputMode="decimal"
+                                            onChange={(event) =>
+                                              setDraft({ amount: event.target.value })
+                                            }
+                                            placeholder="e.g. 250.00"
+                                            value={draft.amount}
+                                          />
+                                        </>
+                                      ) : null}
+                                      {draft.choice === 'known' || draft.choice === 'free' ? (
+                                        <>
+                                          <label htmlFor={`${costId}-evidence`}>
+                                            {draft.choice === 'free'
+                                              ? 'Why was it free?'
+                                              : 'Where does this cost come from?'}
+                                          </label>
+                                          <input
+                                            autoComplete="off"
+                                            id={`${costId}-evidence`}
+                                            maxLength={OPENING_EVIDENCE_MAX_LENGTH}
+                                            onChange={(event) =>
+                                              setDraft({ evidence: event.target.value })
+                                            }
+                                            placeholder={
+                                              draft.choice === 'free'
+                                                ? 'e.g. free sample from the supplier'
+                                                : 'e.g. supplier invoice 1042'
+                                            }
+                                            value={draft.evidence}
+                                          />
+                                        </>
+                                      ) : null}
+                                      {draft.choice === 'unknown' ? (
+                                        <small>
+                                          Profit for these units stays unavailable until their cost
+                                          is known.
+                                        </small>
+                                      ) : null}
+                                      {costError ? (
+                                        <span
+                                          className="luna-opening-error"
+                                          id={`${costId}-error`}
+                                          role="alert"
+                                        >
+                                          {costError}
+                                        </span>
+                                      ) : null}
+                                    </fieldset>
+                                  </td>
+                                </tr>
+                              ) : null}
+                            </Fragment>
                           );
                         })}
                     </tbody>
@@ -814,6 +1001,8 @@ export default function OwnerStockPage({
                       disabled={
                         openingBusy ||
                         openingOutcomeUnknown ||
+                        costingActive.state === 'checking' ||
+                        costingActive.state === 'unavailable' ||
                         !capabilities.canSync ||
                         account?.role !== 'owner'
                       }

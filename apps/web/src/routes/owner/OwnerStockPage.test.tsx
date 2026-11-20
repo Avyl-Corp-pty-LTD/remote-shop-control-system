@@ -27,6 +27,8 @@ const account = vi.hoisted(() => ({
   authGeneration: 3,
 }));
 const access = vi.hoisted(() => ({ canSync: true }));
+// What inventory_costing_status_v1 reports; 'FAIL' makes the read fail.
+const costing = vi.hoisted(() => ({ state: 'NOT_RELEASED' as string }));
 const sessionState = vi.hoisted(() => ({
   value: 'active' as string | null,
   runAsync: vi.fn(),
@@ -51,31 +53,36 @@ vi.mock('../../data/remote/client', () => ({
     (stableClientState.current ??= {
       kind: 'ready',
       client: {
-        rpc: async (name: string) => ({
-          data:
-            name === 'owner_report_procurement_v1'
-              ? {
-                  definitionVersion: 1,
-                  report: 'procurement',
-                  period: {
-                    kind: 'MONTH',
-                    from: '2026-11-01',
-                    toExclusive: '2026-12-01',
-                    status: 'NO_SESSIONS_IN_PERIOD',
-                    sessionCount: 0,
-                    sessions: [],
-                  },
-                  asOf: '2026-11-11T12:00:00Z',
-                  assumptions: [],
-                  status: 'NO_SESSIONS_IN_PERIOD',
-                  quality: 'UNKNOWN',
-                  metrics: null,
-                }
-              : name === 'list_excess_delivery_attention'
-                ? { items: [], hasMore: false, nextCursor: null, totalCount: '0' }
-                : [],
-          error: null,
-        }),
+        rpc: async (name: string) =>
+          name === 'inventory_costing_status_v1'
+            ? costing.state === 'FAIL'
+              ? { data: null, error: { message: 'unavailable' } }
+              : { data: { state: costing.state }, error: null }
+            : {
+                data:
+                  name === 'owner_report_procurement_v1'
+                    ? {
+                        definitionVersion: 1,
+                        report: 'procurement',
+                        period: {
+                          kind: 'MONTH',
+                          from: '2026-11-01',
+                          toExclusive: '2026-12-01',
+                          status: 'NO_SESSIONS_IN_PERIOD',
+                          sessionCount: 0,
+                          sessions: [],
+                        },
+                        asOf: '2026-11-11T12:00:00Z',
+                        assumptions: [],
+                        status: 'NO_SESSIONS_IN_PERIOD',
+                        quality: 'UNKNOWN',
+                        metrics: null,
+                      }
+                    : name === 'list_excess_delivery_attention'
+                      ? { items: [], hasMore: false, nextCursor: null, totalCount: '0' }
+                      : [],
+                error: null,
+              },
         from: () => ({
           select: () => ({
             eq: () => ({
@@ -182,6 +189,7 @@ function renderPage(
 describe('Owner stock page', () => {
   beforeEach(() => {
     sessionState.value = 'active';
+    costing.state = 'NOT_RELEASED';
     sessionState.runAsync.mockReset().mockResolvedValue({
       id: '30000000-0000-4000-8000-0000000000aa',
       state: 'open',
@@ -1021,5 +1029,129 @@ describe('Owner stock page', () => {
     expect(document.body.textContent ?? '').not.toMatch(
       /supplierName|quantityThousandths|payload/i,
     );
+  });
+
+  describe('cost-aware opening stock (costing active)', () => {
+    const soap = { ...product, productId: 'g2', name: 'Soap', isInitialized: false };
+    const tea = { ...product, productId: 'g3', name: 'Tea', isInitialized: false };
+    const qty = (name: string) => screen.findByLabelText(`Opening quantity for ${name}`);
+
+    async function openForm(items = [soap]) {
+      costing.state = 'ACTIVE';
+      mocks.loadStock.mockResolvedValue(items);
+      renderPage();
+      return await screen.findByLabelText('Opening quantity for ' + items[0]!.name);
+    }
+    const record = () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
+
+    it('asks what a stocked product cost and sends nothing until it is answered', async () => {
+      const input = await openForm();
+      fireEvent.change(input, { target: { value: '5' } });
+      expect(await screen.findByLabelText('Cost of these units')).toHaveValue('');
+      record();
+      expect(await screen.findByText(/Say what Soap cost/)).toBeInTheDocument();
+      expect(mocks.submitOpening).not.toHaveBeenCalled();
+    });
+
+    it('sends the total paid with its evidence as a cost-aware operation', async () => {
+      const input = await openForm();
+      fireEvent.change(input, { target: { value: '5' } });
+      fireEvent.change(await screen.findByLabelText('Cost of these units'), {
+        target: { value: 'known' },
+      });
+      fireEvent.change(screen.getByLabelText(/Total paid for all 5/), {
+        target: { value: '250.00' },
+      });
+      fireEvent.change(screen.getByLabelText('Where does this cost come from?'), {
+        target: { value: ' Supplier invoice 1042 ' },
+      });
+      record();
+      await waitFor(() => expect(mocks.submitOpening).toHaveBeenCalledOnce());
+      const sent = mocks.submitOpening.mock.calls[0]![1];
+      expect(sent.costAware).toBe(true);
+      expect(sent.lines).toEqual([
+        expect.objectContaining({
+          productId: 'g2',
+          quantityText: '5',
+          cost: { basis: 'known', totalCostCents: '25000', evidence: 'Supplier invoice 1042' },
+        }),
+      ]);
+    });
+
+    it('treats free as an explicit R0.00 that needs a reason, and never reads a blank as zero', async () => {
+      const input = await openForm();
+      fireEvent.change(input, { target: { value: '5' } });
+      fireEvent.change(await screen.findByLabelText('Cost of these units'), {
+        target: { value: 'free' },
+      });
+      record();
+      expect(await screen.findByText(/Say why it cost nothing/)).toBeInTheDocument();
+      expect(mocks.submitOpening).not.toHaveBeenCalled();
+      fireEvent.change(screen.getByLabelText('Why was it free?'), {
+        target: { value: 'Free sample' },
+      });
+      record();
+      await waitFor(() => expect(mocks.submitOpening).toHaveBeenCalledOnce());
+      expect(mocks.submitOpening.mock.calls[0]![1].lines[0].cost).toEqual({
+        basis: 'known_zero',
+        evidence: 'Free sample',
+      });
+    });
+
+    it('does not accept a typed zero amount as the cost', async () => {
+      const input = await openForm();
+      fireEvent.change(input, { target: { value: '5' } });
+      fireEvent.change(await screen.findByLabelText('Cost of these units'), {
+        target: { value: 'known' },
+      });
+      fireEvent.change(screen.getByLabelText(/Total paid for all 5/), {
+        target: { value: '0.00' },
+      });
+      fireEvent.change(screen.getByLabelText('Where does this cost come from?'), {
+        target: { value: 'x' },
+      });
+      record();
+      expect(await screen.findByText(/Choose Free if it cost nothing/)).toBeInTheDocument();
+      expect(mocks.submitOpening).not.toHaveBeenCalled();
+    });
+
+    it('sends an explicit unknown, and no cost for a product with none on hand', async () => {
+      const input = await openForm([soap, tea]);
+      fireEvent.change(input, { target: { value: '5' } });
+      fireEvent.change(await screen.findByLabelText('Cost of these units'), {
+        target: { value: 'unknown' },
+      });
+      fireEvent.change(await qty('Tea'), { target: { value: '0' } });
+      expect(screen.getAllByLabelText('Cost of these units')).toHaveLength(1);
+      record();
+      await waitFor(() => expect(mocks.submitOpening).toHaveBeenCalledOnce());
+      const lines = mocks.submitOpening.mock.calls[0]![1].lines;
+      expect(lines.find((l: { productId: string }) => l.productId === 'g2').cost).toEqual({
+        basis: 'unknown',
+      });
+      expect(lines.find((l: { productId: string }) => l.productId === 'g3').cost).toBeUndefined();
+    });
+
+    it('stays version 1 with no cost field while costing is not active', async () => {
+      mocks.loadStock.mockResolvedValue([soap]);
+      renderPage();
+      fireEvent.change(await qty('Soap'), { target: { value: '5' } });
+      expect(screen.queryByLabelText('Cost of these units')).not.toBeInTheDocument();
+      record();
+      await waitFor(() => expect(mocks.submitOpening).toHaveBeenCalledOnce());
+      expect(mocks.submitOpening.mock.calls[0]![1].costAware).toBe(false);
+      expect(mocks.submitOpening.mock.calls[0]![1].lines[0].cost).toBeUndefined();
+    });
+
+    it('records nothing when costing status cannot be read', async () => {
+      costing.state = 'FAIL';
+      mocks.loadStock.mockResolvedValue([soap]);
+      renderPage();
+      fireEvent.change(await qty('Soap'), { target: { value: '5' } });
+      expect(await screen.findByText(/could not check whether costing is on/)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Record opening stock' })).toBeDisabled();
+      expect(mocks.submitOpening).not.toHaveBeenCalled();
+    });
   });
 });

@@ -194,4 +194,107 @@ describe('receiving submit through the durable attempt (Sprint 11.4)', () => {
         .count(),
     ).toBe(1);
   });
+
+  describe('cost-aware opening stock', () => {
+    const soap = {
+      productId: 'e1000000-0000-4000-8000-000000000021',
+      productName: 'Soap',
+      unitCode: 'each',
+      unitMaxDecimals: 0,
+    };
+    const base = {
+      attemptId: 'c1000000-0000-4000-8000-000000000021',
+      openingId: 'd1000000-0000-4000-8000-000000000021',
+    };
+    const capture = () => {
+      const sent: Record<string, unknown>[] = [];
+      const rpc: InventoryRpcPort = {
+        invoke: async (_name, envelope) => {
+          sent.push(envelope as Record<string, unknown>);
+          return {
+            data: { state: 'accepted', code: 'opening_recorded' },
+            error: null,
+            status: 200,
+          };
+        },
+      } as InventoryRpcPort;
+      return { rpc, sent };
+    };
+
+    it('sends payload version 2 with the explicit cost and trimmed evidence', async () => {
+      const { rpc, sent } = capture();
+      await submitOpeningStock(ctx(rpc), {
+        ...base,
+        costAware: true,
+        lines: [
+          {
+            ...soap,
+            quantityText: '5',
+            cost: { basis: 'known', totalCostCents: '25000', evidence: '  Invoice 7 ' },
+          },
+        ],
+      });
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).toMatchObject({
+        operationType: 'inventory.opening_balance',
+        payloadVersion: 2,
+      });
+      const payload = sent[0]!.payload as { lines: Record<string, unknown>[] };
+      expect(payload.lines[0]).toMatchObject({
+        quantityThousandths: '5000',
+        cost: { basis: 'known', totalCostCents: '25000', evidence: 'Invoice 7' },
+      });
+    });
+
+    it('requires a cost for every stocked line and refuses one on a zero line', () => {
+      const { rpc } = capture();
+      expect(() =>
+        submitOpeningStock(ctx(rpc), {
+          ...base,
+          costAware: true,
+          lines: [{ ...soap, quantityText: '5' }],
+        }),
+      ).toThrow(/Say what Soap cost/);
+      expect(() =>
+        submitOpeningStock(ctx(rpc), {
+          ...base,
+          costAware: true,
+          lines: [{ ...soap, quantityText: '0', cost: { basis: 'unknown' } }],
+        }),
+      ).toThrow(/has no stock/);
+    });
+
+    it('rejects known costs that are blank, zero, decimal or without evidence', () => {
+      const { rpc } = capture();
+      for (const cost of [
+        { basis: 'known', totalCostCents: '', evidence: 'x' },
+        { basis: 'known', totalCostCents: '0', evidence: 'x' },
+        { basis: 'known', totalCostCents: '12.5', evidence: 'x' },
+        { basis: 'known', totalCostCents: '123456789012', evidence: 'x' },
+        { basis: 'known', totalCostCents: '100', evidence: '   ' },
+        { basis: 'known_zero', evidence: '' },
+      ] as const) {
+        expect(() =>
+          submitOpeningStock(ctx(rpc), {
+            ...base,
+            costAware: true,
+            lines: [{ ...soap, quantityText: '5', cost }],
+          }),
+        ).toThrow();
+      }
+    });
+
+    it('stays version 1 and refuses a cost field when costing is not active', async () => {
+      const { rpc, sent } = capture();
+      expect(() =>
+        submitOpeningStock(ctx(rpc), {
+          ...base,
+          lines: [{ ...soap, quantityText: '5', cost: { basis: 'unknown' } }],
+        }),
+      ).toThrow(/once costing is active/);
+      await submitOpeningStock(ctx(rpc), { ...base, lines: [{ ...soap, quantityText: '5' }] });
+      expect(sent[0]).toMatchObject({ payloadVersion: 1 });
+      expect(JSON.stringify(sent[0]!.payload)).not.toContain('cost');
+    });
+  });
 });

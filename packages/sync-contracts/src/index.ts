@@ -665,13 +665,16 @@ export const inventoryOpeningPayloadV1Schema = z
  * explicit unknown. A blank is never read as zero, a zero-quantity line carries no cost, and the strict shapes
  * match the server validator exactly. Only valid after costing is activated.
  */
-const openingCostEvidence = z
-  .string()
-  .min(1)
-  .max(500)
-  .refine((value) => value === value.trim() && !/[\p{Cc}]/u.test(value), {
-    message: 'Evidence must be trimmed text without control characters.',
-  });
+const openingCostEvidence = z.string().refine(
+  (value) => {
+    // Mirrors the server validator: spaces around the text are trimmed (and the trimmed text is stored), the
+    // trimmed length is 1 to 500 characters (not UTF-16 units), and no control character is allowed.
+    const trimmed = value.replace(/^ +| +$/gu, '');
+    const length = Array.from(trimmed).length;
+    return length >= 1 && length <= 500 && !/\p{Cc}/u.test(value);
+  },
+  { message: 'Evidence must be 1 to 500 characters of plain text.' },
+);
 export const inventoryOpeningLineCostV2Schema = z.discriminatedUnion('basis', [
   z
     .object({
@@ -715,7 +718,18 @@ export const inventoryOpeningPayloadV2Schema = z
       .min(1)
       .max(100),
   })
-  .strict();
+  .strict()
+  .superRefine(({ lines }, ctx) => {
+    // The server requires distinct line ids and distinct products.
+    const lineIds = lines.map((line) => line.lineId.toLowerCase());
+    const productIds = lines.map((line) => line.productId.toLowerCase());
+    if (new Set(lineIds).size !== lineIds.length || new Set(productIds).size !== productIds.length)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['lines'],
+        message: 'Line IDs and products must be unique.',
+      });
+  });
 
 /** Controlled emergency reasons (Sprint 11.4). Free text is not part of the contract. */
 export const EMERGENCY_REASON_CODES = [
