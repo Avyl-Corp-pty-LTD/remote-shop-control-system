@@ -28,6 +28,7 @@ import {
   authStepMessage,
   createFirstShop,
   newRequestId,
+  OTHER_ACCOUNT_ON_DEVICE_MESSAGE,
   passwordMaxLength,
   registrationMessages,
   requestOwnerRegistration,
@@ -901,7 +902,7 @@ type CallbackFlow = 'owner-registration' | 'worker-invitation' | 'recovery' | 'o
 
 export function AuthCallbackPage() {
   const clientConfigured = getSupabaseClient().kind === 'ready';
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error' | 'discarded'>('loading');
   const [linkType, setLinkType] = useState<string | null>(null);
   const [email, setEmail] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -944,12 +945,39 @@ export function AuthCallbackPage() {
       .catch(() => setStatus('error'));
   }, []);
 
+  useEffect(() => {
+    // The app may discard a newly verified session when this browser still holds another
+    // account's device data. Check once that the session survived before showing a password form.
+    if (status !== 'ready') return;
+    const timer = window.setTimeout(() => {
+      const client = getSupabaseClient();
+      if (client.kind !== 'ready') return;
+      void client.client.auth
+        .getSession()
+        .then(({ data }) => {
+          if (!data.session) setStatus('discarded');
+        })
+        .catch(() => undefined);
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [status]);
+
   if (!clientConfigured)
     return (
       <AuthCard title="This link can’t be opened" intro="LUNA isn’t configured on this device." />
     );
   if (status === 'loading')
     return <LoadingCard title="Checking your link…" text="Verifying your email with LUNA." />;
+  if (status === 'discarded')
+    return (
+      <AuthCard title="This browser can’t use the link yet" intro={OTHER_ACCOUNT_ON_DEVICE_MESSAGE}>
+        <div className="luna-onboarding-actions">
+          <Link className="luna-onboarding-primary" to="/">
+            Return to LUNA
+          </Link>
+        </div>
+      </AuthCard>
+    );
   if (status === 'error')
     return (
       <AuthCard
@@ -1058,7 +1086,12 @@ export function WorkerInvitationPage() {
       .then(({ data, error: rpcError }) => {
         if (rpcError || !data || typeof data !== 'object' || Array.isArray(data)) {
           setState('error');
-          setError('Invitations could not be checked. Connect to the internet and try again.');
+          // 42501 means the request carried no signed-in user: say that, not "no internet".
+          setError(
+            rpcError?.code === '42501'
+              ? `You’re not signed in on this device. ${OTHER_ACCOUNT_ON_DEVICE_MESSAGE}`
+              : 'Invitations could not be checked. Connect to the internet and try again.',
+          );
           return;
         }
         const rows = Array.isArray(data.invitations) ? data.invitations : [];

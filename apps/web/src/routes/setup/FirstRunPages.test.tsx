@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   updateUser: vi.fn(),
   getUser: vi.fn(),
   setSession: vi.fn(),
+  getSession: vi.fn(),
   rpc: vi.fn(),
   signOut: vi.fn(),
   hardNavigate: vi.fn(),
@@ -34,6 +35,7 @@ vi.mock('../../data/remote/client', () => ({
         updateUser: mocks.updateUser,
         getUser: mocks.getUser,
         setSession: mocks.setSession,
+        getSession: mocks.getSession,
       },
     },
   }),
@@ -89,6 +91,7 @@ beforeEach(() => {
       : { data: { state: 'verification_sent' }, error: null },
   );
   mocks.getUser.mockResolvedValue({ data: { user: null }, error: null });
+  mocks.getSession.mockResolvedValue({ data: { session: { access_token: 'live' } }, error: null });
   mocks.updateUser.mockResolvedValue({ data: {}, error: null });
   mocks.verifyOtp.mockResolvedValue({ data: {}, error: null });
 });
@@ -309,6 +312,30 @@ describe('email verification', () => {
     // Wait for the settled form, not the loading card that shares the heading.
     expect(await screen.findByLabelText('Shop name')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Sign in' })).toBeNull();
+  });
+
+  it('explains a discarded session instead of showing a password form that cannot work', async () => {
+    mocks.setSession.mockResolvedValue({
+      data: { user: { email: 'worker@example.test' } },
+      error: null,
+    });
+    // The app removed the new session because the browser holds another account's device data.
+    mocks.getSession.mockResolvedValue({ data: { session: null }, error: null });
+    window.history.replaceState(
+      {},
+      '',
+      '/auth/callback?flow=worker-invitation#access_token=a&refresh_token=r&type=invite',
+    );
+    renderAt('/auth/callback?flow=worker-invitation');
+    expect(
+      await screen.findByRole(
+        'heading',
+        { name: 'This browser can’t use the link yet' },
+        { timeout: 4000 },
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText(/still holding a different LUNA account/u)).toBeTruthy();
+    expect(screen.queryByLabelText('Password')).toBeNull();
   });
 
   it('explains an expired email link without technical detail', async () => {

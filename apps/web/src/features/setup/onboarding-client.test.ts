@@ -7,6 +7,7 @@ import {
 import type { Database } from '../../data/remote/database.types';
 import {
   authStepMessage,
+  OTHER_ACCOUNT_ON_DEVICE_MESSAGE,
   createFirstShop,
   registrationMessages,
   requestOwnerRegistration,
@@ -175,6 +176,13 @@ describe('registration validation', () => {
       /incorrect or has expired/u,
     );
     expect(authStepMessage({ code: 'weak_password', status: 422 })).toMatch(/stronger password/u);
+    // A discarded session must say why, not "Something went wrong".
+    expect(authStepMessage({ name: 'AuthSessionMissingError', status: 400 })).toBe(
+      OTHER_ACCOUNT_ON_DEVICE_MESSAGE,
+    );
+    expect(authStepMessage({ message: 'Auth session missing!' })).toBe(
+      OTHER_ACCOUNT_ON_DEVICE_MESSAGE,
+    );
     expect(authStepMessage({ code: 'over_request_rate_limit', status: 429 })).toMatch(/Too many/u);
     expect(authStepMessage({ code: 'session_not_found', status: 403 })).toMatch(
       /session has ended/u,

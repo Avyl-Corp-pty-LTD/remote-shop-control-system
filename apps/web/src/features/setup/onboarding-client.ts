@@ -209,8 +209,16 @@ export function validateVerificationCode(value: string): string | null {
   return /^\d{6,10}$/u.test(code) ? null : 'Enter the code exactly as it appears in the email.';
 }
 
+/**
+ * LUNA deliberately discards a newly arrived sign-in when the browser still holds a different
+ * account's device data (shared-tablet protection). The user must hear that, not a generic error.
+ */
+export const OTHER_ACCOUNT_ON_DEVICE_MESSAGE =
+  'This browser is still holding a different LUNA account, so this step can’t continue. Sign out of that account, or open your link in a private window, then use the link again.';
+
 /** Maps Auth errors from code verification and password updates to plain language. */
 export function authStepMessage(error: {
+  name?: string | undefined;
   code?: string | undefined;
   status?: number | undefined;
   message?: string | undefined;
@@ -218,6 +226,8 @@ export function authStepMessage(error: {
   const code = error.code ?? '';
   if (typeof navigator !== 'undefined' && !navigator.onLine)
     return 'You’re offline. Connect to the internet and try again.';
+  if (error.name === 'AuthSessionMissingError' || /auth session missing/i.test(error.message ?? ''))
+    return OTHER_ACCOUNT_ON_DEVICE_MESSAGE;
   if (code === 'weak_password')
     return 'Choose a stronger password. Avoid common words and use at least 10 characters.';
   if (error.status === 429 || code.startsWith('over_'))
