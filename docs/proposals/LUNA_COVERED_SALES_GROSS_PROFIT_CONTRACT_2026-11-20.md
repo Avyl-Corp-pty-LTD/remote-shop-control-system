@@ -1,6 +1,8 @@
 # Covered-sales gross profit: exact aggregation contract (decision D6)
 
-Status: **proposal for independent review. No reporting backend has been changed.** Nothing here may be implemented until the contract below is approved.
+Status: **revision 2, for independent re-review. No reporting backend has been changed.** Nothing here may be implemented until this contract is approved.
+
+Revision 2 answers the first independent review (CHANGES REQUIRED): it versions the response instead of adding a key to a strict v1 schema, defines the group relation precisely, defines in-period membership independent of net amount, fixes the coverage ratio for non-positive revenue, and ties the integrity state to the existing quality fields.
 
 Source of truth read for this contract: `private.profitability_period_facts(uuid,text,date)` and `public.owner_report_profitability_v1(uuid,text,date)` as deployed by the migration chain up to `20261121120000`; `docs/investigations/post-activation-costing/REPORT.md` §4 and §8; suites 476 and 481.
 
@@ -16,57 +18,91 @@ Source of truth read for this contract: `private.profitability_period_facts(uuid
 
 ## 3. Definitions
 
-**Sale group.** The unit of inclusion is the **original sale** (`public.sales.id`) together with everything linked to it: its `sale_lines`, every `correction` amendment against it (`sale_amendments.amendment_kind='correction'`, via `sale_amendment_lines.original_sale_line_id` / `original_amendment_line_id` chains), and every refund (`private.sale_refund_completions` joined to `sale_amendments.amendment_kind='refund'`). Never a line, never a single event.
+### 3.1 Canonical group relation
 
-**Physical cost events of a group** are all `public.inventory_movements` rows of `movement_type` in (`sale`, `correction_replace`, `correction_restore`, `refund_restore`) with `product_kind='physical'` that belong to the group through `sale_line_id` or `sale_amendment_line_id`, **across the group's whole lifetime, not only the reporting period**. (A refund in this period of a sale from a prior period belongs to the group; the prior sale's cost must be known for the group to qualify, exactly as `REFUND_ORIGINAL_COST_UNKNOWN` already requires for the overall measure.)
+The unit of inclusion is the **sale group**, keyed by `(shop_id, sale_id)`. Every row that can carry revenue or cost is assigned to exactly one group through exactly one path:
 
-**Fully costed event.** The event has a row in `private.inventory_cost_entries` with `entry_purpose='inventory_movement'`, `cost_state='KNOWN'`, `value_minor_numerator is not null`, **and** `movement.recorded_at >= activated_at`. This is the existing coverage predicate (`covered_count`) reused verbatim.
+| Row | Group (sale) | Product kind used |
+|---|---|---|
+| `public.sale_lines` | `sale_lines.sale_id` | its own `product_kind` |
+| `public.sale_amendment_lines` (correction or refund) | `sale_amendment_lines.sale_id` (equal to its amendment's `sale_amendments.sale_id`; both columns exist and the amendment line carries its own `product_kind`) | the **line's own** `product_kind` (a correction may change composition, so it is never inherited from the original line) |
+| `private.sale_refund_completions` | via its `amendment_id` to `sale_amendments.sale_id` | n/a (event timing only) |
+| `public.inventory_movements` of type `sale` | `sale_lines.sale_id` through `sale_line_id` | `inventory_movements.product_kind` |
+| `public.inventory_movements` of type `correction_replace`, `correction_restore`, `refund_restore` | `sale_amendment_lines.sale_id` through `sale_amendment_line_id` | `inventory_movements.product_kind` |
 
-**Covered group.** A group is covered if and only if **all** of the following hold:
+`original_sale_line_id` and `original_amendment_line_id` are mutually exclusive source links used only to find the **original acquisition cost** of a restored line (§3.3 rule 3); they never decide group membership, so a correction of a replacement line, or a refund of a replacement line, stays in the same group as the original sale.
+
+### 3.2 In-period membership (one predicate, used for revenue, counts and the partition)
+
+A group is **in the period** iff it has at least one of:
+- a physical `sale_lines` row whose `sales.shop_session_id` is in the period's sessions;
+- a physical `sale_amendment_lines` row of a `correction` whose `event_session_id` is in the period;
+- a physical `reversed` `sale_amendment_lines` row of a refund whose `sale_refund_completions.event_session_id` is in the period;
+- a physical cost movement (`sale`, `correction_replace`, `correction_restore`, `refund_restore`) whose `shop_session_id` is in the period.
+
+Membership is **independent of the net amount**: a group whose in-period revenue nets to zero (a correction that exactly offsets) is still in the period. `includedSaleCount + excludedSaleCount` is the number of in-period groups; the revenue partition (R-P8) uses the same groups. Digital-only rows never create membership.
+
+### 3.3 Covered group
+
+Physical cost events of a group are the movements above across the group's **whole lifetime** (not only the period): a refund in this period of a sale from a prior period belongs to the group, and the prior sale's cost must be known for the group to qualify, exactly as `REFUND_ORIGINAL_COST_UNKNOWN` already requires for the overall measure.
+
+A **fully costed event** is the existing coverage predicate reused verbatim: a row in `private.inventory_cost_entries` with `entry_purpose='inventory_movement'`, `cost_state='KNOWN'`, `value_minor_numerator is not null`, and `movement.recorded_at >= activated_at`.
+
+A group is **covered** iff all hold:
 1. every physical cost event of the group is fully costed (no UNKNOWN, no PARTIAL, no missing entry, none before activation);
-2. no required movement is missing (the existing `missing_sales` / `missing_corrections` / `missing_refunds` tests, evaluated per group, are all zero);
-3. for every refund line in the group, the original acquisition cost movement is KNOWN (`unknown_refund_originals` evaluated per group is zero);
-4. the group has at least one physical sale line (a purely digital sale is not part of this measure);
-5. no integrity check R-P1 to R-P7 is in mismatch for the period (if the period is in `INTEGRITY_ERROR`, the covered measure is `INTEGRITY_ERROR` too: it never papers over a broken ledger).
+2. no required movement is missing for any physical sale line, correction line (replacement or reversed with a posted effect) or refund line of the group (the existing `missing_sales`, `missing_corrections`, `missing_refunds` tests evaluated per group);
+3. for every refund line of the group, the original acquisition cost movement (found through `original_sale_line_id` or `original_amendment_line_id`) is KNOWN (existing `unknown_refund_originals` logic per group);
+4. the group has at least one physical line (a purely digital sale is not part of this measure);
+5. the **period is clean**: no reconciliation check R-P1 to R-P7 mismatches and `quality = PASS`. If any check mismatches, the whole `coveredSales` object is `INTEGRITY_ERROR`, whatever `cost.availability` says, so the covered measure never papers over a broken ledger.
 
-A group with **any** unknown, partial, pre-activation, missing or unverifiable physical event is **excluded entirely**. Its known-cost lines are not counted, its revenue is not counted, and nothing about it contributes to covered COGS.
+Any group with an unknown, partial, pre-activation, missing or unverifiable physical event is **excluded entirely**: its known-cost lines are not counted, its revenue is not counted, nothing about it enters covered COGS. **Groups only gain inclusion if they were never partially costed:** a later resolution of unknown stock (D4) or a refund or correction attached to an old partially costed sale can never make that old group covered, because its already-recorded events stay UNKNOWN/PARTIAL (D5).
 
-**In-period contribution of a covered group.** Exactly the amounts the existing reader already attributes to the period, restricted to the group:
-- revenue: `sale_lines.line_total_cents` of physical lines of sales whose `shop_session_id` is in the period, plus `sale_amendment_lines` of correction events whose `event_session_id` is in the period (`reversed` negative, replacement positive), minus refund `reversed` lines whose `sale_refund_completions.event_session_id` is in the period. Physical lines only.
-- COGS (exact, sub-minor): `-sum(value_minor_numerator*1000000/value_minor_denominator)` over the group's physical cost events whose **movement session** is in the period, by `movement_type`, with the same sign handling as `sale_cost_subminor + correction_replace_subminor + correction_restore_subminor + refund_restore_subminor`.
+### 3.4 In-period amounts of a covered group
 
-Revenue and COGS for the group are therefore computed from the **same group set** by one query over one snapshot (the function is `STABLE`; one statement snapshot).
+Exactly what the existing reader attributes to the period, restricted to the group and to physical lines:
+- revenue: physical `sale_lines.line_total_cents` of sales in the period's sessions; plus physical correction lines of events in the period (`reversed` negative, `replacement` positive); minus physical `reversed` refund lines of refund events in the period;
+- COGS (exact, sub-minor): `-sum(value_minor_numerator*1000000/value_minor_denominator)` over the group's physical cost events whose **movement session** is in the period, with the same movement-type sign handling as `sale_cost_subminor + correction_replace_subminor + correction_restore_subminor + refund_restore_subminor`.
 
-## 4. Output (additive; nothing existing is renamed)
+Revenue and COGS come from the **same group set**, in one statement over one snapshot (the function is `STABLE`).
 
-New object `coveredSales` on the profitability response:
+## 4. Output: a new versioned reader (v1 is untouched)
+
+`ownerProfitabilityReportV1Schema` and the reconciliation schema are `.strict()` and pin exactly R-P1 to R-P7, so an added key under `definitionVersion: 1` would be rejected by deployed clients. Therefore:
+
+- **`public.owner_report_profitability_v2(uuid,text,date)`** is added; `owner_report_profitability_v1` and its schema, route and golden are unchanged and keep working.
+- v2 returns `definitionVersion: 2`: every v1 field with identical semantics, plus the `coveredSales` object and reconciliation checks **R-P8, R-P9, R-P10** (the reconciliation object lists R-P1 to R-P10).
+- The web client moves to v2 together with its new schema, route pin and golden fixture in one change. The v1 schema file stays for the existing contract tests.
+- The `NO_SESSIONS_IN_PERIOD` early return is defined: `coveredSales = {availability:'NO_SESSIONS_IN_PERIOD', scope, includedSaleCount:0, excludedSaleCount:0, all cents "0", coveredMarginPercent:null, coverageBasisPoints:null, excludedReasons:[]}` and R-P8 to R-P10 are `NOT_APPLICABLE`.
+- `NOT_ACTIVATED` shops return `availability:'NOT_ACTIVATED'` with null figures.
+
+`coveredSales` fields:
 
 | Field | Meaning |
 |---|---|
-| `availability` | `AVAILABLE`, `NO_COVERED_SALES`, `NOT_ACTIVATED`, `INTEGRITY_ERROR` |
-| `scope` | constant `"fully_costed_sales_only"` (the client must render this, never infer it) |
-| `includedSaleCount` / `excludedSaleCount` | whole sale groups with at least one in-period physical contribution |
-| `coveredRevenueCents` | physical net revenue of covered groups, in cents (string) |
-| `coveredCogsCents` | rounded half-even once over the summed exact sub-minor of covered groups (same rounding as `rounded_cogs`) |
+| `availability` | `AVAILABLE`, `NO_COVERED_SALES`, `NO_SESSIONS_IN_PERIOD`, `NOT_ACTIVATED`, `INTEGRITY_ERROR` |
+| `scope` | constant `"fully_costed_sales_only"`; the client renders it, never infers it |
+| `includedSaleCount` / `excludedSaleCount` | in-period groups (§3.2) that are covered / not covered |
+| `coveredRevenueCents` | physical net revenue of covered groups (string cents) |
+| `coveredCogsCents` | rounded half-even **once** over the summed exact sub-minor of covered groups (same rule as `rounded_cogs`) |
 | `coveredGrossProfitCents` | `coveredRevenueCents - coveredCogsCents` |
-| `coveredMarginPercent` | same rule as overall margin: null when covered revenue is zero or negative |
-| `excludedPhysicalRevenueCents` | physical net revenue of excluded groups, in cents |
-| `coverageRevenueBasisPoints` | covered revenue / (covered + excluded revenue), integer basis points, null when the denominator is zero |
-| `excludedReasons[]` | `{reason, saleCount}` using the existing reason codes (`UNKNOWN_COST`, `PARTIAL_COST`, `MOVEMENT_COST_ENTRY_MISSING`, `PRE_ACTIVATION_EVENT`, `REQUIRED_MOVEMENT_MISSING`, `REFUND_ORIGINAL_COST_UNKNOWN`, `REFUND_RESTORATION_COST_UNKNOWN`); a group counts once under its first reason in that fixed order, so counts sum to `excludedSaleCount` |
+| `coveredMarginPercent` | same rule as overall margin; null unless covered revenue is positive |
+| `excludedPhysicalRevenueCents` | physical net revenue of excluded groups (string cents) |
+| `coverageBasisPoints` | `round_half_even(coveredRevenue * 10000 / (coveredRevenue + excludedRevenue))` **only when** `coveredRevenue >= 0`, `excludedRevenue >= 0` and their sum is positive; otherwise **null**. It is labelled *net-revenue coverage*; the UI shows the two rand amounts, not a percentage, whenever it is null |
+| `excludedReasons[]` | `{reason, saleCount}`; each excluded group counts once under the first applicable reason in this fixed priority: `REQUIRED_MOVEMENT_MISSING`, `MOVEMENT_COST_ENTRY_MISSING`, `PRE_ACTIVATION_EVENT`, `UNKNOWN_COST`, `PARTIAL_COST`, `REFUND_ORIGINAL_COST_UNKNOWN`, `REFUND_RESTORATION_COST_UNKNOWN`; counts sum to `excludedSaleCount` |
 | `disclosure` | fixed text: gross profit on fully costed physical sales only; excludes digital services; not total shop profit |
 
-Excluded COGS is **never** shown or estimated. There is no extrapolation and no "estimated total profit".
+Excluded COGS is **never** shown or estimated. No extrapolation, no "estimated total profit".
 
-## 5. Reconciliation invariants (new checks, added to the reconciliation block)
+## 5. Reconciliation invariants (R-P8 to R-P10, in the v2 reconciliation block)
 
-- **R-P8 (partition):** `coveredRevenueCents + excludedPhysicalRevenueCents = revenue.physicalNetSalesCents`. Every physical rand of revenue is in exactly one of the two groups.
-- **R-P9 (equality at full coverage):** when the overall `cost.availability = 'AVAILABLE'`, `coveredRevenueCents = physicalNetSalesCents`, `excludedSaleCount = 0`, and the exact covered sub-minor equals `cost.exactSubminor`, so covered gross profit equals overall gross profit exactly.
-- **R-P10 (subset):** `includedSaleCount + excludedSaleCount` equals the number of distinct sale groups with an in-period physical contribution.
-- Test 476's assertion that the reader does not reference `cost_adjustment` stays true.
+- **R-P8 (partition):** `coveredRevenueCents + excludedPhysicalRevenueCents = revenue.physicalNetSalesCents`. Both sides are net of corrections and refunds, so the identity holds even when the sum is zero or negative.
+- **R-P9 (equality at full coverage):** when `cost.availability = 'AVAILABLE'`, `excludedSaleCount = 0` and the covered exact sub-minor equals `cost.exactSubminor`, so covered gross profit equals overall gross profit exactly. Conversely, when `cost.availability = 'PARTIAL_COST_COVERAGE'`, `excludedSaleCount >= 1` (a covered figure can never claim full coverage).
+- **R-P10 (count partition):** `includedSaleCount + excludedSaleCount` equals the number of distinct in-period groups (§3.2), and the reason counts sum to `excludedSaleCount`.
+- Test 476's assertion that the profitability reader does not reference `cost_adjustment` stays true.
 
 ## 6. Authorization, shop isolation, performance
 
-- Same entry point and same gate as today (`owner_report_profitability_v1`): Owner-only, shop-scoped by `p_shop_id`, the same session/period resolution (`owner_report_period_v1`), the same 10 s statement timeout. No new grant, no new SECURITY DEFINER signature beyond an internal `private` helper (suite 130 manifest to be checked).
+- Same gate and period resolution as today (`owner_report_profitability_v1`), exposed as `owner_report_profitability_v2`: Owner-only, shop-scoped by `p_shop_id`, the same session/period resolution (`owner_report_period_v1`), the same 10 s statement timeout. One new public signature (`owner_report_profitability_v2`) with the same grants and hardening as v1, and an internal `private` helper; the suite 130 SECURITY DEFINER manifest, the C1-C7 boundary, the web route pin and the TypeScript golden are updated together.
 - Every join is keyed by `shop_id`. The group key is `(shop_id, original sale id)`.
 - If the covered query cannot finish inside the timeout the whole report fails as it does today; it never returns a partial covered figure.
 
@@ -89,8 +125,14 @@ Excluded COGS is **never** shown or estimated. There is no extrapolation and no 
 8. Property check: for random fixtures, covered + excluded revenue always equals physical net revenue.
 9. Existing suites 476, 481, 496 unchanged except where they assert the response key set (additive key).
 
-## 9. Questions for the reviewer
+## 9. Decisions taken from the first review (for confirmation)
 
-1. Is the **whole-lifetime** group rule (a refund of an old sale needs the old sale's cost known) correct, or should an in-period refund of an out-of-period group be excluded from the period's covered figure instead? This proposal chooses inclusion with the lifetime rule because it matches `REFUND_ORIGINAL_COST_UNKNOWN`.
-2. Is an additive `coveredSales` key acceptable under `definitionVersion = 1`, or must the reader version bump (the TypeScript golden `owner-financial-performance-golden.ts` and the web schema pin the key set)?
-3. Is "first reason in a fixed order" an acceptable exclusion-reason attribution, or should a group count under every reason it has (counts then do not sum to the excluded count)?
+1. Whole-lifetime group rule: **kept** (a refund of an older sale qualifies only if the original cost and all linked physical cost events are known; pre-activation groups stay excluded and their in-period revenue is disclosed as excluded).
+2. Additive key under v1: **rejected**; a versioned `owner_report_profitability_v2` and client schema are used.
+3. First-reason attribution: **kept**, with the fixed priority above, counts summing to the excluded total.
+4. Coverage percentage: **null** unless both revenues are non-negative with a positive sum; labelled net-revenue coverage.
+
+## 10. Remaining questions
+
+1. Is a single `(shop_id, sale_id)` relation through `sale_amendment_lines.sale_id` sufficient for every chain the correction and refund writers allow (correction of a correction, refund of a replacement line)? The fixtures in §8 test it; the reviewer should name any chain not covered.
+2. Should the covered measure be hidden (rather than `INTEGRITY_ERROR`) when `quality != PASS`? This revision keeps it visible as an error state so the Owner is told something is wrong.

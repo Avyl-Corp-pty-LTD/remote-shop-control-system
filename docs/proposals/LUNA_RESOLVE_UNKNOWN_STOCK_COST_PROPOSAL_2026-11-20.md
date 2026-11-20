@@ -1,6 +1,8 @@
 # Resolve unknown stock cost: bounded, immutable operation (decision D4)
 
-Status: **design proposal for independent approval. Not implemented.** Per D4 nothing is built until the exact contract below is approved. Per D5 the operation is prospective only and re-costs nothing historical.
+Status: **revision 2, for independent re-review. Not implemented.** Per D4 nothing is built until the exact contract below is approved. Per D5 the operation is prospective only and re-costs nothing historical.
+
+Revision 2 answers the first independent review (CHANGES REQUIRED): a monotonic position version replaces reliance on the value triple, the exact lock order and re-checks are specified, the ledger entry shape is defined against every CHECK constraint, provenance is bound by a deferred cross-check, the quantity bound is the ledger's 12 digits, the effect on whole sale groups is stated, and the writer-registry row is dropped.
 
 Source of truth read: `private.inventory_cost_entries` constraints and triggers; `private.cost_position`, `cost_plan_issue`, `cost_post_movement`; `private.inventory_cost_registered_writers`; the activation migrations; `docs/investigations/post-activation-costing/REPORT.md` §3, §6 (Option C), §8; suites 470 to 476.
 
@@ -18,56 +20,81 @@ Payload (strict keys, no extras):
 {
   resolutionId:            uuid,
   productId:               uuid,
-  expectedPosition: {                       // stale-check: what the Owner saw
+  expectedPosition: {                       // what the Owner saw
+    entryCount:            string,          // number of cost entries of this product: strictly increases with every append
     costedThousandths:     string,          // current costed units
     uncostedThousandths:   string,          // current unknown units
     valueSubminor:         string           // current known value, sub-minor
   },
-  resolveQuantityThousandths: string,       // k, 1 .. uncosted
-  totalCostCents:            string,        // v: total paid for these k units; "0" only with basis known_zero
+  resolveQuantityThousandths: string,       // k, 1 .. uncosted, at most 999999999999
+  totalCostCents:            string,        // v: total paid for these k units, 1..99999999999; "0" only with basis known_zero
   basis:                     "known" | "known_zero",
-  evidence:                  string         // trimmed, 1..500 chars, no control characters
+  evidence:                  string         // trimmed (spaces), 1..500 characters, no control characters
 }
 ```
 
-There is no "unknown" basis (an unknown resolution is a no-op) and no per-unit price: the Owner states the total paid for the k units, same as D3.
+`entryCount` is the monotonic position version: `private.inventory_cost_entries` is append-only and immutable, so the count of a product's entries can only grow. A sale and a receipt that return the three pool values to the same triple still advance `entryCount`, so the Owner's approval is never accepted against a state that changed in between (no ABA). The three values stay in the payload so the screen the Owner approved is exactly what is verified. There is no "unknown" basis (that would be a no-op) and no per-unit price: the Owner states the total paid for the k units, as in D3.
 
-**Server rules, in order, all inside one transaction:**
-1. Owner of the shop; shop is costing-**activated** (otherwise `costing_not_active`); not under an active shop hold / closing isolation (reuse the existing gate the cost writers use).
-2. Lock the product row and the product's cost position in the same order every other cost writer uses (see §5).
-3. Recompute the current `cost_position(shop, product)` under the lock. If it differs from `expectedPosition` in any of the three fields, refuse `position_changed` (the Owner re-reads and decides again). This is the optimistic-concurrency guard; it also makes the result exactly what the Owner approved.
-4. Require `0 < k <= current uncosted_milli`. Anything larger is `exceeds_unknown_stock`. `k` and `v` are bounded by the existing ranges (`quantityThousandths` 14 digits; `totalCostCents` at most 11 digits).
-5. Insert exactly one immutable fact row (see §3) and exactly one immutable cost entry (see §4). Nothing else changes.
+**Server rules, in this exact order, inside one transaction** (the same order as every existing cost writer; `cost_capture_movement` takes only the shared gate, and the writers take the session and product locks before it):
+
+1. Operation claim, then Owner membership check (not_authorized otherwise).
+2. Lock the **current shop session** `FOR KEY SHARE`.
+3. Lock the **product row `FOR UPDATE`** (single product, so no ascending-order hazard; if a later version allows several products they are locked in ascending id order).
+4. Take the **shared cost-gate advisory lock** `pg_advisory_xact_lock_shared(private.cost_gate_key(shop_id))`. Activation holds this exclusively, so a resolution can never interleave with activation.
+5. **Re-check after the locks**, never before: shop is costing-activated (`costing_not_active`); the current session is OPEN or ACTIVE and not closing, and no closing isolation applies; no shop hold is placed (`shop_on_hold`). This removes any time-of-check/time-of-use gap.
+6. Read `cost_position` and the product's cost-entry count **fresh in this statement**. If `entryCount` or any of the three position values differs from `expectedPosition`, refuse `position_changed`.
+7. Require `0 < k <= uncosted_milli` and `k <= 999999999999` (`exceeds_unknown_stock`); `v` within range; basis rules; evidence rules.
+8. Insert exactly one immutable fact row (§3) and exactly one immutable cost entry (§4). Nothing else changes.
+
+A sale that commits first changes `entryCount`, so the approval goes stale; a sale that waits at step 3 runs after the resolution and draws the new composition. The lock-audit suite 471 is extended to assert this order for the new writer.
 
 ## 3. Fact table
 
 `public.inventory_cost_resolutions` (immutable, guarded by `guard_inventory_fact`, no-truncate, RLS Owner-read, no write grants), one row per accepted operation:
 
-`shop_id, resolution_id, product_id, operation_id, shop_session_id, actor_user_id, basis, resolved_quantity_milli, total_cost_cents, evidence, position_before (costed, uncosted, value), cost_entry_id, recorded_at`.
+`shop_id, resolution_id, product_id, operation_id, shop_session_id, actor_user_id, basis, resolved_quantity_milli, total_cost_cents, evidence, position_before (entry_count, costed, uncosted, value), cost_entry_id, recorded_at`.
 
-Keys: `(shop_id, resolution_id)`, FK to `operations(shop_id, operation_id)`. A deferred `assert_inventory_source` branch proves the row, the cost entry, the payload and the actor agree (same pattern as the opening cost fact, including lineage: payload resolution id, product, actor, entry linkage).
+Keys: `(shop_id, resolution_id)`, FK to `operations(shop_id, operation_id)`. A dedicated `cost_resolution` branch in `validate_inventory_cost_entry_provenance` (its fallback today only checks `source_id = operation_id`, which would not prove the entry matches the fact) and a **deferred cross-check** in `assert_inventory_source` verify that the cost entry, the fact row and the accepted operation payload agree on shop, product, actor, operation, session, resolved quantity, basis, amount and `cost_entry_id`, and that `position_before` equals the position implied by the entries before this one (same lineage pattern as the opening cost fact).
 
 ## 4. Ledger effect and conservation
 
-New entry purpose `cost_resolution` on `private.inventory_cost_entries`: **quantity 0**, `costed +k`, `uncosted -k`, `value +v` (known). Quantity on hand does not change; units only move between the two pools of the same product.
+New entry purpose `cost_resolution`. **Exact representation** of one entry (all denominators 1, `value_minor_denominator` 1000000 as for the existing sub-minor scale):
 
-Ledger objects that must change (this is why the change is not small):
-- `inventory_cost_entries_entry_purpose_check`, `..._purpose_shape_ck`, `..._quantity_direction_ck`, `..._cost_state_shape_ck`, `..._value_direction_ck` rewritten to admit the one new shape (costed and uncosted non-zero with opposite signs, quantity zero, value non-negative);
-- `quantity_conservation_ck` already holds (`quantity = costed + uncosted`: `0 = k + (-k)`);
-- `validate_inventory_cost_entry_provenance` gains a `cost_resolution` branch (today it validates only `inventory_movement` and `sale_snapshot`);
-- `private.cost_position`, `owner_inventory_valuation_v1` (1d) and `owner_financial_position_v1` (4c) must sum the new purpose (they already sum `cost_adjustment`; the new purpose is added beside it);
-- a new registered cost writer row in `private.inventory_cost_registered_writers` for `public.inventory_cost_resolve(jsonb)`; the registry is immutable, so this is a migration that adds the row through its documented path;
-- conservation manifest and fixture, operation-type registry (append-only, version 1), execution policy and its pinned fingerprint, no-external-effect classifier, C1-C7 fingerprint repin if a pinned function is patched, TypeScript `OPERATION_TYPE_REGISTRY` and payload schema.
+| Column | Value |
+|---|---|
+| `entry_purpose` | `cost_resolution` |
+| `quantity_numerator` | `0` (units on hand do not change) |
+| `costed_quantity_numerator` | `+k` |
+| `uncosted_quantity_numerator` | `-k` |
+| `cost_state` | `PARTIAL` (the entry moves units between pools; it is neither wholly known nor wholly unknown) |
+| `value_minor_numerator` | `+v * 1000000` (value added to the known pool) |
+| `movement_id`, `movement_ledger_seq`, `sale_line_id` | null |
+| `source_kind`, `source_id` | `cost_resolution`, the resolution id |
+| `operation_id`, `shop_session_id`, `actor_user_id` | the accepted operation's |
+
+Against the existing CHECK constraints, which today reject this shape (`quantity_direction_ck` requires both pool deltas to be zero when quantity is zero, and `value_direction_ck` rejects a positive value when quantity is zero), these are rewritten to admit **only** this shape in addition to what they admit now:
+- `inventory_cost_entries_entry_purpose_check` (inline domain) and `..._purpose_shape_ck`: add `cost_resolution` with the column pattern above (no movement, no sale line, source kind fixed, `activation_id` present);
+- `..._quantity_direction_ck`: for `cost_resolution` only, `quantity = 0`, `costed > 0`, `uncosted < 0`, `costed = -uncosted`;
+- `..._cost_state_shape_ck`: `cost_resolution` must be `PARTIAL` with a non-null value;
+- `..._value_direction_ck`: for `cost_resolution` only, a non-negative value with zero quantity;
+- `..._quantity_conservation_ck` already holds (`0 = k + (-k)`); `exact_integer_ck` and `value_pair_ck` hold.
+
+Other objects that change (this is why the change is not small):
+- `validate_inventory_cost_entry_provenance` gains the `cost_resolution` branch (§3);
+- `private.cost_position`, `owner_inventory_valuation_v1` (1d) and `owner_financial_position_v1` (4c) sum the new purpose beside `cost_adjustment`;
+- operation-type registry (append-only, version 1), execution policy and its pinned fingerprint, no-external-effect classifier, conservation manifest and fixture, TypeScript `OPERATION_TYPE_REGISTRY` and payload schema, and the sync-contracts golden vectors;
+- the C1-C7 boundary fingerprint is repinned for **every** pinned function the migration patches (derived from the migration and the capability checks, not assumed: at least `operation_execution_policy`, `assert_inventory_source`, and any other member of the pinned list that is edited);
+- **No row is added to `private.inventory_cost_registered_writers`.** That registry is read only by `cost_activation_preflight` to audit functions that insert `inventory_movements` before activation; the resolution writer inserts no movement and runs only after activation, so a row would claim an invariant that does not apply. Source and provenance validation (§3) is the control instead.
 
 **Cost-ledger conservation invariants** (asserted in the deferred check and in tests):
 - per product, `costed + uncosted = quantity on hand` before and after;
-- `sum(value)` of the known pool rises by exactly `v` and nothing else changes;
-- the product's total on-hand quantity from the movement ledger is unchanged;
-- no existing entry, movement, sale snapshot or sale cost row is read-modify-written.
+- the known pool's value rises by exactly `v`, nothing else changes;
+- the product's on-hand quantity from the movement ledger is unchanged;
+- no existing entry, movement, sale snapshot or sale cost row is touched.
 
 ## 5. Concurrency and locking
 
-The resolution consumes and produces the same per-product pool that `cost_plan_issue` (sales, write-offs) and `cost_post_movement` read and extend under the product lock. It must take the **same lock, in the same order** as those writers (product row `FOR UPDATE`, then the cost-position read) so it serializes with concurrent sales, receipts, write-offs and counts; the lock-audit suite 471 enumerates writers and must be extended to include it. Two concurrent resolutions for the same product serialize; the second sees a different position and gets `position_changed` unless it was prepared against the new state. A sale committing between the Owner's read and the write changes the pool and is caught by the stale check, never silently merged.
+Specified exactly in the numbered server rules of §2 (operation claim, session `FOR KEY SHARE`, product `FOR UPDATE`, shared cost gate, re-checks after the locks, fresh position read). It serializes with concurrent sales, receipts, write-offs, counts and activation. Two concurrent resolutions for the same product serialize; the second sees a changed `entryCount` and gets `position_changed`. There is no shop-wide quiescence requirement: the product lock, the shared gate and the monotonic version make the interleaving safe. Concurrency tests (committed-race fixtures, cleaned afterwards) cover: resolution versus sale (both orders), versus receipt, versus write-off, versus another resolution, and versus activation (impossible after activation; asserted).
 
 ## 6. Units already sold, known and unknown pools
 
@@ -75,11 +102,12 @@ The pools are anonymous: a sale draws pro-rata from the product's single pool (`
 - **Units already sold are never touched.** Their snapshots stay UNKNOWN or PARTIAL forever (D5). A period that contains them keeps `PARTIAL_COST_COVERAGE`, and the covered-sales measure (D6) keeps excluding those sales and discloses the gap.
 - Only units **currently on hand and currently unknown** can be resolved (`k <= uncosted`). The Owner cannot resolve more than exists, and cannot resolve negative or sold units.
 - Because the pool is pro-rata, resolving `k` unknown units raises the known fraction of the pool; **future** sales draw cost from the new composition. This is a prospective effect only. The Owner is told so in the UI: "This does not change past sales or past profit."
+- **Whole sale groups (D6):** a sale group already containing an UNKNOWN or PARTIAL event stays excluded from the covered-sales measure forever, even if a later refund or correction attaches to it after a resolution. Only **new** sale groups whose events are all fully costed gain inclusion. Overall period gross profit stays unavailable while any required event in the period remains uncovered.
 - Modelling caveat for reviewers: pool membership has no unit identity, so "which" unknown units are resolved is an accounting convention (the remaining unknown pool), not a physical claim. The evidence text is the audit trail for why the cost applies to the stock on hand.
 
 ## 7. Provenance and evidence
 
-Evidence is mandatory text (the same rule as opening cost: 1 to 500 characters, trimmed, no control characters). The fact row records who (`actor_user_id`), when, in which session, the exact position the Owner approved, and the resulting cost entry. A future extension may attach a document reference; it is out of scope here and not needed for the first version. The Owner UI shows a read-only history per product: quantity, total paid, evidence, who and when.
+Evidence is mandatory text (the same rule as opening cost: 1 to 500 characters, trimmed, no control characters). The fact row records who (`actor_user_id`), when, in which session, the exact position the Owner approved, and the resulting cost entry. Evidence is the Owner's **assertion**, stored immutably with actor, time, session, quantity and amount; the UI labels it as such and never presents it as verified documentary evidence. A future extension may attach a document reference; it is out of scope for the first version. The Owner UI shows a read-only history per product: quantity, total paid, evidence, who and when.
 
 ## 8. Idempotency
 
@@ -111,9 +139,14 @@ New pgTAP suite: happy path per basis; exact conservation per §4; stale positio
 - **Re-costing history or editing snapshots:** rejected by D5; would break immutability and every previously reported figure.
 - **Re-using `cost_adjustment`:** impossible by design (zero quantity, cannot reclassify) and would blur a value-only purpose with a pool-moving one; a separate purpose keeps readers and constraints explicit.
 
-## 14. Questions for the reviewer
+## 14. Decisions taken from the first review (for confirmation)
 
-1. Is the stale-check on the full position (costed, uncosted, value) the right granularity, or should it be a monotonically increasing per-product position version?
-2. Should `k` be allowed to resolve units while a sale/correction/refund for the product is still in flight in another session, or must the shop be quiescent (no non-terminal inventory operations for the product)? The proposal relies on the product lock plus the stale check.
-3. Is mandatory free-text evidence enough provenance for the first version, or must a document/attachment reference be required before an amount is accepted?
-4. Does the C1-C7 boundary require pinning any additional function that this change patches (`cost_position`, the provenance trigger)?
+1. Stale-check: the three-value position **plus** a monotonic `entryCount`.
+2. No shop-wide quiescence; serialization is at the product lock and the shared gate, with re-checks after the locks.
+3. Free-text evidence is the Owner's assertion and is sufficient for version 1; documents are a later extension.
+4. C1-C7 pins are derived from the actual migration and capability checks.
+
+## 15. Remaining questions
+
+1. Is `cost_state = PARTIAL` the right classification for a pool-moving entry, or should the shape constraint introduce a dedicated state? `PARTIAL` is proposed because every reader already treats it as "not wholly known" and none maps it to a sale-cost semantic for a zero-quantity entry; the reviewer should confirm no reader joins `PARTIAL` to movements for this purpose (readers key on `entry_purpose='inventory_movement'` for profitability).
+2. Does any existing reader sum `costed_quantity_numerator` across all purposes in a way that would double count a pool-moving entry (they must count `quantity = costed + uncosted` per entry, and this entry nets to zero)?
