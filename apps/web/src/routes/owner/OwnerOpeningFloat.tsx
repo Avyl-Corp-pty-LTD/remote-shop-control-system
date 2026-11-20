@@ -4,7 +4,13 @@ import { getSupabaseClient } from '../../data/remote/client';
 
 type OwnerOpeningFloatProps = {
   readonly shopId: string;
-  readonly sessionId: string;
+  /** The current open session, or null when the shop has none yet (one is opened on submit). */
+  readonly sessionId: string | null;
+  /** Opens a not-yet-trading session when there is none. Never starts trading. */
+  readonly ensureSession?: () => Promise<
+    | { readonly ok: true; readonly sessionId: string }
+    | { readonly ok: false; readonly message: string }
+  >;
   readonly online: boolean;
   readonly onRecorded: () => void;
 };
@@ -25,6 +31,7 @@ function floatAttemptId(shopId: string, sessionId: string, amountCents: string):
 export function OwnerOpeningFloat({
   shopId,
   sessionId,
+  ensureSession,
   online,
   onRecorded,
 }: OwnerOpeningFloatProps) {
@@ -73,10 +80,22 @@ export function OwnerOpeningFloat({
     }
     setBusy(true);
     try {
+      let targetSession = sessionId;
+      if (!targetSession) {
+        // No session yet: prepare one without starting trading, then record the float against it.
+        const prepared = ensureSession ? await ensureSession() : null;
+        if (!prepared || !prepared.ok) {
+          setMessage(
+            prepared ? prepared.message : 'Open the shop session before recording the float.',
+          );
+          return;
+        }
+        targetSession = prepared.sessionId;
+      }
       const { error } = await client.client.rpc('record_opening_cash_float', {
         p_shop_id: shopId,
-        p_float_id: floatAttemptId(shopId, sessionId, amountCents),
-        p_shop_session_id: sessionId,
+        p_float_id: floatAttemptId(shopId, targetSession, amountCents),
+        p_shop_session_id: targetSession,
         p_amount_cents: amountCents,
       });
       if (error) {

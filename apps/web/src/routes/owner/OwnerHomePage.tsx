@@ -11,6 +11,7 @@ import { ownerClosingContextSchema, ownerDashboardReads } from '../../data/remot
 import { useOwnerOnlineGuard } from '../../features/owner/assert-owner-online';
 import { invalidateOwnerModules } from '../../data/remote/owner-dashboard';
 import { SessionStartActions } from '../../features/sessions/SessionStartActions';
+import { ensureSetupSession } from '../../features/sessions/ensure-setup-session';
 import { OwnerOpeningFloat } from './OwnerOpeningFloat';
 
 type ClosePrerequisites = {
@@ -594,14 +595,18 @@ export default function OwnerHomePage({
               : 'Session status unavailable.'}
           </p>
         )}
-        {account?.role === 'owner' && account.shopId && canonicalSession?.state === 'OPEN' && (
-          <OwnerOpeningFloat
-            shopId={account.shopId}
-            sessionId={canonicalSession.sessionId}
-            online={session.isOnline && !session.loading}
-            onRecorded={() => void refreshOwnerModules(['home', 'cash'])}
-          />
-        )}
+        {account?.role === 'owner' &&
+          account.shopId &&
+          (canonicalSession?.state === 'OPEN' ||
+            (!canonicalSession && canonicalSessionStatus === 'NO_CURRENT_BUSINESS_SESSION')) && (
+            <OwnerOpeningFloat
+              shopId={account.shopId}
+              sessionId={canonicalSession?.sessionId ?? null}
+              ensureSession={() => ensureSetupSession(session)}
+              online={session.isOnline && !session.loading}
+              onRecorded={() => void refreshOwnerModules(['home', 'cash'])}
+            />
+          )}
         {account?.role === 'owner' && (
           <SessionStartActions
             state={sessionStartState}

@@ -14,6 +14,7 @@ import { getSupabaseClient } from '../../data/remote/client';
 import { invalidateOwnerModules } from '../../data/remote/owner-dashboard';
 import { useOwnerOnlineGuard } from '../../features/owner/assert-owner-online';
 import { useShopSession } from '../../features/sessions/useShopSession';
+import { ensureSetupSession } from '../../features/sessions/ensure-setup-session';
 import { listOpenInventoryAttemptRecovery } from '../../data/local/inventory-attempts';
 import {
   loadEmergencyCostAttention,
@@ -297,19 +298,17 @@ export default function OwnerStockPage({
       setNotice('Connect to set opening stock. Nothing was recorded.');
       return;
     }
-    if (
-      !shopSession.session ||
-      !['open', 'active'].includes(shopSession.session.state) ||
-      shopSession.stale
-    ) {
-      setNotice('Open a current shop session before setting opening stock.');
-      return;
-    }
     const attemptId = crypto.randomUUID();
     openingSubmitLock.current = true;
     setOpeningBusy(true);
     setNotice(null);
     try {
+      // Opening stock needs a session record but not trading: open one quietly if there is none.
+      const setupSession = await ensureSetupSession(shopSession);
+      if (!setupSession.ok) {
+        setNotice(setupSession.message);
+        return;
+      }
       const unresolvedOpening = (
         await listOpenInventoryAttemptRecovery(localDatabase, account.shopId)
       ).some((entry) => entry.operationType === 'inventory.opening_balance');
@@ -330,7 +329,7 @@ export default function OwnerStockPage({
             actorId: account.userId,
             deviceId: account.deviceId,
             membershipId: account.membershipId,
-            shopSessionId: shopSession.session.id,
+            shopSessionId: setupSession.sessionId,
           }),
           sessionAvailable: async () => {
             const { data } = await state.client.auth.getSession();

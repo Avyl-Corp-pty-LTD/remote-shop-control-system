@@ -27,12 +27,20 @@ const account = vi.hoisted(() => ({
   authGeneration: 3,
 }));
 const access = vi.hoisted(() => ({ canSync: true }));
-const sessionState = vi.hoisted(() => ({ value: 'active' }));
+const sessionState = vi.hoisted(() => ({
+  value: 'active' as string | null,
+  runAsync: vi.fn(),
+}));
 vi.mock('../../auth/useAccess', () => ({ useAccess: () => ({ account, capabilities: access }) }));
 vi.mock('../../features/sessions/useShopSession', () => ({
   useShopSession: () => ({
-    session: { id: '30000000-0000-4000-8000-000000000001', state: sessionState.value },
+    session: sessionState.value
+      ? { id: '30000000-0000-4000-8000-000000000001', state: sessionState.value }
+      : null,
     stale: false,
+    loading: false,
+    isOnline: true,
+    runAsync: sessionState.runAsync,
   }),
 }));
 // Production getSupabaseClient() returns one memoised client; the mock must too, or hooks that
@@ -174,6 +182,10 @@ function renderPage(
 describe('Owner stock page', () => {
   beforeEach(() => {
     sessionState.value = 'active';
+    sessionState.runAsync.mockReset().mockResolvedValue({
+      id: '30000000-0000-4000-8000-0000000000aa',
+      state: 'open',
+    });
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
     mocks.loadStock.mockReset().mockResolvedValue([product]);
     mocks.loadExcess.mockReset().mockResolvedValue(page([report]));
@@ -237,6 +249,62 @@ describe('Owner stock page', () => {
     expect(screen.getByText('Expected stock (system record, not counted)')).toBeTruthy();
     expect(document.body.textContent ?? '').not.toMatch(/actual stock/i);
     expect(screen.getAllByText('Opening stock needed').length).toBeGreaterThan(0);
+  });
+
+  async function submitOneOpening() {
+    mocks.loadStock.mockResolvedValue([
+      {
+        ...product,
+        productId: 'g2',
+        name: 'Bread',
+        unitCode: 'each',
+        unitMaxDecimals: 0,
+        isInitialized: false,
+      },
+    ]);
+    renderPage();
+    fireEvent.click(await screen.findByText('Enter opening quantities'));
+    fireEvent.click(screen.getByLabelText(/Bread/));
+    fireEvent.change(screen.getByLabelText('Opening quantity'), { target: { value: '8' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Record opening stock' }));
+  }
+
+  it('sets opening stock with no session by opening a not-yet-trading one, never starting trading', async () => {
+    sessionState.value = null;
+    await submitOneOpening();
+    await waitFor(() => expect(mocks.submitOpening).toHaveBeenCalledOnce());
+    expect(sessionState.runAsync).toHaveBeenCalledTimes(1);
+    expect(sessionState.runAsync).toHaveBeenCalledWith('open');
+    expect(mocks.submitOpening.mock.calls[0]![0].shopSessionId).toBe(
+      '30000000-0000-4000-8000-0000000000aa',
+    );
+    expect(await screen.findByText(/Opening stock recorded/)).toBeInTheDocument();
+  });
+
+  it('uses the existing open session and opens no second one', async () => {
+    sessionState.value = 'open';
+    await submitOneOpening();
+    await waitFor(() => expect(mocks.submitOpening).toHaveBeenCalledOnce());
+    expect(sessionState.runAsync).not.toHaveBeenCalled();
+    expect(mocks.submitOpening.mock.calls[0]![0].shopSessionId).toBe(
+      '30000000-0000-4000-8000-000000000001',
+    );
+  });
+
+  it('records nothing when the shop is closing', async () => {
+    sessionState.value = 'closing';
+    await submitOneOpening();
+    expect(await screen.findByText(/shop is closing/)).toBeInTheDocument();
+    expect(mocks.submitOpening).not.toHaveBeenCalled();
+    expect(sessionState.runAsync).not.toHaveBeenCalled();
+  });
+
+  it('records nothing when the session cannot be opened', async () => {
+    sessionState.value = null;
+    sessionState.runAsync.mockRejectedValue(new Error('session_already_open'));
+    await submitOneOpening();
+    expect(await screen.findByText(/could not be prepared for setup/)).toBeInTheDocument();
+    expect(mocks.submitOpening).not.toHaveBeenCalled();
   });
 
   it('puts the opening-stock action before the product report and allows a newly created product to be submitted', async () => {
