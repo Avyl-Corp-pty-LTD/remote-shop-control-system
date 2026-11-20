@@ -177,15 +177,27 @@ describe('Receive stock (Owner)', () => {
     expect(c!.receiptId).not.toBe(b!.receiptId);
   });
 
-  it('offers no resend when the receipt may already have been recorded', async () => {
-    const { submit: send } = setup({ submit: async () => ({ kind: 'unresolved' }) });
+  it('never offers a fresh receipt while one is unresolved: it re-checks the identical request', async () => {
+    let n = 0;
+    const { submit: send, onReceived } = setup({
+      submit: async () => (++n <= 2 ? { kind: 'unresolved' } : { kind: 'recorded' }),
+    });
     pick('Soap');
-    qty('5');
+    qty('10');
     cost('unknown');
     submit();
     expect(await screen.findByText(/may have been recorded\. Do not enter it again/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /new receipt/iu })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Receive stock' })).toBeNull();
-    expect(send).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Check this receipt' }));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+    fireEvent.click(await screen.findByRole('button', { name: 'Check this receipt' }));
+    expect(await screen.findByText(/Stock received: 10 Soap/)).toBeTruthy();
+    const sent = send.mock.calls.map(([input]) => input);
+    expect(new Set(sent.map((input) => input.attemptId)).size).toBe(1);
+    expect(new Set(sent.map((input) => input.receiptId)).size).toBe(1);
+    expect(sent[2]!.lines[0]!.lineId).toBe(sent[0]!.lines[0]!.lineId);
+    expect(onReceived).toHaveBeenCalledTimes(1);
   });
 
   it('does not submit while offline', () => {

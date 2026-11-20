@@ -110,6 +110,8 @@ export function ReceiveStockPanel({
   const [unresolved, setUnresolved] = useState(false);
   const identity = useRef<Identity>(newIdentity());
   const attempted = useRef<{ contentKey: string; refused: boolean } | null>(null);
+  // The exact request of the last attempt, so an unresolved attempt is re-checked with the SAME identity.
+  const lastRequest = useRef<StockReceiveSubmission | null>(null);
 
   const eligible = (products ?? [])
     .filter((row) => row.isInitialized && row.isActive)
@@ -124,6 +126,7 @@ export function ReceiveStockPanel({
   function reset() {
     identity.current = newIdentity();
     attempted.current = null;
+    lastRequest.current = null;
     setLines([newLine()]);
     setErrors({});
     setFormError(null);
@@ -206,11 +209,17 @@ export function ReceiveStockPanel({
     }
     const request = build();
     if (!request) return;
+    lastRequest.current = request;
+    await send(request, contentKey);
+  }
+
+  async function send(request: StockReceiveSubmission, contentKey: string) {
     setBusy(true);
     try {
       const outcome = await submit(request);
       attempted.current = { contentKey, refused: outcome.kind === 'refused' };
       if (outcome.kind === 'recorded') {
+        setUnresolved(false);
         setDone(
           `Stock received: ${request.lines
             .map(
@@ -223,6 +232,7 @@ export function ReceiveStockPanel({
       } else if (outcome.kind === 'unresolved') {
         setUnresolved(true);
       } else if (outcome.kind === 'refused') {
+        setUnresolved(false);
         setFormError(
           `${REFUSALS[outcome.code] ?? `LUNA did not accept it (${outcome.code}).`} Nothing was recorded.`,
         );
@@ -232,6 +242,18 @@ export function ReceiveStockPanel({
     } finally {
       setBusy(false);
     }
+  }
+
+  /** Re-checks an unresolved receipt by replaying the identical request: the server returns the original result. */
+  async function recheck() {
+    const request = lastRequest.current;
+    if (!request || busy) return;
+    if (!online) {
+      setFormError('Connect to the internet to check this receipt.');
+      return;
+    }
+    setFormError(null);
+    await send(request, attempted.current?.contentKey ?? '');
   }
 
   return (
@@ -266,12 +288,18 @@ export function ReceiveStockPanel({
       ) : unresolved ? (
         <div className="luna-addproduct-partial" role="alert">
           <p>
-            This receipt may have been recorded. Do not enter it again: check the Stock list, then
-            refresh.
+            This receipt may have been recorded. Do not enter it again. Check it now: LUNA will ask
+            the server about this exact receipt.
           </p>
-          <button className="inventory-touch" onClick={reset} type="button">
-            Start a new receipt
+          <button
+            className="inventory-touch inventory-primary"
+            disabled={busy}
+            onClick={() => void recheck()}
+            type="button"
+          >
+            {busy ? 'Checking…' : 'Check this receipt'}
           </button>
+          {formError ? <p>{formError}</p> : null}
         </div>
       ) : productsState === 'loaded' && eligible.length > 0 ? (
         <form className="luna-receive-form" noValidate onSubmit={(event) => void onSubmit(event)}>
