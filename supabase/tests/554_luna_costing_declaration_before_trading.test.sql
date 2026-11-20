@@ -22,10 +22,8 @@ select ok(position('costing_already_active' in pg_get_functiondef('public.invent
   and position('declaration_saved_stale' in pg_get_functiondef('public.inventory_costing_declaration_save_v1(jsonb)'::regprocedure))>0
   and position('op.actor_role<>''owner''' in pg_get_functiondef('public.inventory_costing_declaration_save_v1(jsonb)'::regprocedure))>0,
   'the active-costing refusal, revision conflict, stale flag and Owner-only rule are all still present');
-select ok(position('state=''active''' in pg_get_functiondef('public.inventory_costing_activate(jsonb)'::regprocedure))>0
-  or position('state<>''active''' in pg_get_functiondef('public.inventory_costing_activate(jsonb)'::regprocedure))>0
-  or position('session_not_active' in pg_get_functiondef('public.inventory_costing_activate(jsonb)'::regprocedure))>0,
-  'activation keeps its own active-session rule (not changed by this migration)');
+select ok(position('session_not_active' in pg_get_functiondef('public.inventory_costing_activate(jsonb)'::regprocedure))>0,
+  'activation still reports session_not_active for a session it does not accept (its session rule is suite 555)');
 
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data) values
  ('55400000-0000-4000-8000-000000000001','authenticated','authenticated','cost-before-trading@example.test','',now(),'{}','{}'),
@@ -117,11 +115,12 @@ select is(pg_temp.declare_cost('55400000-0000-4000-8000-000000000002',1,'5547000
     pg_temp.latest_revision('55450000-0000-4000-8000-000000000001'))->>'code','invalid_payload',
   'a Worker still cannot declare a cost (Owner-only)');
 
--- Activation still needs an active (trading) session.
+-- Saving costs never activates costing: activation still needs its own device check (20261120110000
+-- lets that happen before trading; see suite 555).
 select pg_temp.act('55400000-0000-4000-8000-000000000001');
 select is(public.inventory_costing_activate(pg_temp.env('55400000-0000-4000-8000-000000000001',6,'55470000-0000-4000-8000-000000000007',
   'inventory.costing.activate',jsonb_build_object('calculationContractVersion','luna.wac.bounded.v1','declarations','[]'::jsonb)))->>'code',
-  'session_not_active','activation is still refused while the session is open but not trading');
+  'offline_checkpoint_attestation_missing_or_stale','activation without a device check is refused; saving costs never activates costing');
 
 -- Trading: still accepted while active.
 select lives_ok($$select public.activate_shop_session('55440000-0000-4000-8000-000000000001')$$,'Owner starts trading');
