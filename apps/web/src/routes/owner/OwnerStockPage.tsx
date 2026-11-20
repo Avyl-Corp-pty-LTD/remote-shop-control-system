@@ -445,12 +445,15 @@ export default function OwnerStockPage({
         void invalidateStockReads().catch(() => undefined);
         setOpeningQuantities({});
         setOpeningErrors({});
+        // Quiet refresh: keep the page in place and apply the result only to the page that sent it.
         try {
-          await reloadProducts();
+          const latest = await loadStockProducts(state.client, account.shopId);
+          if (stillCurrent()) setStockRows(latest);
         } catch {
-          setNotice(
-            'Opening stock was recorded, but the stock position could not refresh. Use Retry stock loading.',
-          );
+          if (stillCurrent())
+            setNotice(
+              'Opening stock was recorded, but the stock position could not refresh. Use Retry stock loading.',
+            );
         }
       } else if (outcome.kind === 'unresolved') {
         setOpeningOutcomeUnknown(true);
