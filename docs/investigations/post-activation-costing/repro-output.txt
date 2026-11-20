@@ -1,0 +1,123 @@
+0 SETUP activation: costing_activated
+=== A: new product after activation, zero opening, purchase with line cost R250 for 50, receive ===
+A1 zero opening: opening_recorded
+A2 purchase_record: purchase_recorded
+A3 purchase_receive: receipt_recorded
+A  position costed=50.0000000000000000 unknown=0.00000000000000000000 knownValueMinor=25000.00
+A  entries: 
+  inventory_movement:KNOWN qty=50.0000000000000000 known=50.0000000000000000 unknown=0.00000000000000000000 valueMinor=25000.00
+A4 Worker sells 10 @R25 from the costed pool: accepted
+A  entries after sale: 
+  inventory_movement:KNOWN qty=50.0000000000000000 known=50.0000000000000000 unknown=0.00000000000000000000 valueMinor=25000.00
+  inventory_movement:KNOWN qty=-10.0000000000000000 known=-10.0000000000000000 unknown=0.00000000000000000000 valueMinor=-5000.00
+  sale_snapshot:KNOWN qty=10.0000000000000000 known=10.0000000000000000 unknown=0.00000000000000000000 valueMinor=5000.00
+=== B/C: new product after activation, opening stock 50 (the Sunlight bar condition) ===
+B1 opening 50: opening_recorded
+B  position costed=0.00000000000000000000 unknown=50.0000000000000000 knownValueMinor=0.00
+B  entries: 
+  inventory_movement:UNKNOWN qty=50.0000000000000000 known=0.00000000000000000000 unknown=50.0000000000000000 valueMinor=-
+B  status after: ACTIVE missingDeclarations=2
+C1 declaration save for the product: costing_already_active
+C2 a second opening for the same product: opening_already_initialized
+C3 purchase_record naming the product with line cost (no quantity received yet): purchase_recorded (an order only: no stock moves, and the existing 50 stay unknown)
+C  position still: position costed=0.00000000000000000000 unknown=50.0000000000000000 knownValueMinor=0.00
+C4 emergency cost attention rows (read-only list): 0
+=== D: sell 20 of the 50 unknown units, then try to establish their cost ===
+D1 sale of 20: accepted
+D  entries: 
+  inventory_movement:UNKNOWN qty=50.0000000000000000 known=0.00000000000000000000 unknown=50.0000000000000000 valueMinor=-
+  inventory_movement:UNKNOWN qty=-20.0000000000000000 known=0.00000000000000000000 unknown=-20.0000000000000000 valueMinor=-
+  sale_snapshot:UNKNOWN qty=20.0000000000000000 known=0.00000000000000000000 unknown=20.0000000000000000 valueMinor=-
+D2 a declaration now (30 left, product has a sale): costing_already_active
+=== E: receive 20 @ R100 total while 30 unknown units remain, then sell 10 ===
+E1 purchase_record: purchase_recorded
+E2 purchase_receive: receipt_recorded
+E  position costed=20.0000000000000000 unknown=30.0000000000000000 knownValueMinor=10000.00
+E3 sale of 10 from the mixed pool: accepted
+E  entries: 
+  inventory_movement:UNKNOWN qty=50.0000000000000000 known=0.00000000000000000000 unknown=50.0000000000000000 valueMinor=-
+  inventory_movement:UNKNOWN qty=-20.0000000000000000 known=0.00000000000000000000 unknown=-20.0000000000000000 valueMinor=-
+  sale_snapshot:UNKNOWN qty=20.0000000000000000 known=0.00000000000000000000 unknown=20.0000000000000000 valueMinor=-
+  inventory_movement:KNOWN qty=20.0000000000000000 known=20.0000000000000000 unknown=0.00000000000000000000 valueMinor=10000.00
+  inventory_movement:PARTIAL qty=-10.0000000000000000 known=-4.0000000000000000 unknown=-6.0000000000000000 valueMinor=-2000.00
+  sale_snapshot:PARTIAL qty=10.0000000000000000 known=4.0000000000000000 unknown=6.0000000000000000 valueMinor=2000.00
+E  position costed=16.0000000000000000 unknown=24.0000000000000000 knownValueMinor=8000.00
+=== Reports ===
+valuation top-level keys: asOf,report,rounding,integrity,costCoverage,costProducts,retailProducts,costingActivated,retailExclusions,retailValueCents,definitionVersion,costValuationState,knownCostValueCents,retailValuationState,calculationContractVersion
+valuation costCoverage: {"partialProducts": 1, "unknownProducts": 1, "completeProducts": 2, "stockedProductsWithPartialOrUnknownCost": 2} | costValuationState=PARTIAL | knownCostValueCents=33000
+valuation Sunlight rows: Sunlight A stock=40 coverage=COMPLETE costedQty=40 unknownQty=0 knownCostCents=20000
+  Sunlight B stock=40 coverage=PARTIAL costedQty=16 unknownQty=24 knownCostCents=8000
+profitability: {
+    "asOf": "2026-11-20T15:45:27.591725+00:00",
+    "cost": {
+        "availability": "PARTIAL_COST_COVERAGE",
+        "exactSubminor": null,
+        "missingReasons": [
+            {
+                "reason": "UNKNOWN_COST",
+                "eventCount": 1
+            },
+            {
+                "reason": "PARTIAL_COST",
+                "eventCount": 1
+            }
+        ],
+        "coveredEventCount": 1,
+        "missingEventCount": 2,
+        "physicalCogsCents": null,
+        "requiredEventCount": 3,
+        "exactMinusRoundedSubminor": null,
+        "noCogsReversalPostedCount": 0
+    },
+    "period": {
+        "from": "2026-11-20",
+        "kind": "DAY",
+        "status": "IN_PROGRESS",
+        "sessions": [
+            {
+                "state": "ACTIVE",
+                "closedAt": null,
+                "openedAt": "2026-11-20T15:45:27.029957+00:00",
+                "sessionId": "55913000-0000-4000-8000-000000000001",
+                "businessDate": "2026-11-20"
+            }
+        ],
+        "toExclusive": "2026-11-21",
+        "sessionCount": 1
+    },
+    "report": "profitability",
+    "status": "AVAILABLE",
+    "quality": "PASS",
+    "revenue": {
+        "digitalNetSalesCents": "0",
+        "physicalNetSalesCents": "100000",
+        "netCompletedSalesCents": "100000"
+    },
+    "grossProfit": {
+        "disclosure": "Excludes digital services",
+        "availability": "PARTIAL_COST_COVERAGE",
+        "physicalGrossMarginPercent": null,
+        "physicalProductGrossProfitCents": null
+    },
+    "limitations": [
+        "Physical gross profit is withheld because required cost facts are missing or unknown.",
+        "Period is in progress and figures may change."
+    ],
+    "reconciliation": {
+        "R-P1": "PASS",
+        "R-P2": "PASS",
+        "R-P3": "PASS",
+        "R-P4": "PASS",
+        "R-P5": "PASS",
+        "R-P6": "PASS",
+        "R-P7": "PASS"
+    },
+    "inventoryLosses": {
+        "status": "AVAILABLE",
+        "writeOffCents": "0",
+        "unknownLossCount": 0,
+        "conversionLossCents": "0",
+        "negativeAdjustmentCents": "0"
+    },
+    "definitionVersion": 1
+}
