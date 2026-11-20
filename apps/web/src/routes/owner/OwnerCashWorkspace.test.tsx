@@ -297,7 +297,7 @@ describe('Shop Cash overview', () => {
     expect(
       screen.getByText('Expected cash is unknown: no opening basis is recorded for this session.'),
     ).toBeInTheDocument();
-    expect(screen.getByText('Record the opening float')).toBeInTheDocument();
+    expect(screen.getByText('Opening cash is not set')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Cash operations' })).toHaveTextContent(
       /Expected to bank \(estimate\)Unavailable/u,
     );
@@ -439,6 +439,54 @@ describe('Shop Cash movements', () => {
     expect(mocks.custody).toHaveBeenCalledWith({ sessionId: SESSION });
   });
 
+  it('puts Opening cash and the record guide first, and gives each existing action an anchor target', () => {
+    mocks.reads.session = { data: sessionWindows('OPEN') };
+    const { container } = (() => {
+      renderCash('/owner/cash/movements');
+      return { container: document.body };
+    })();
+    expect(screen.getByRole('region', { name: 'Opening cash' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'What do you want to record?' })).toBeInTheDocument();
+    // Opening cash comes before every cash-out action: setting it later may no longer be possible.
+    const order = [
+      'cash-opening',
+      'cash-guide',
+      'cash-till-expense',
+      'cash-off-till-expense',
+      'cash-custody',
+    ].map((id) => container.querySelector(`#${id}`));
+    for (const element of order) expect(element).not.toBeNull();
+    for (let index = 1; index < order.length; index += 1) {
+      expect(
+        order[index - 1]!.compareDocumentPosition(order[index]!) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    }
+    expect(container.querySelector('#cash-till-expense')).toContainElement(
+      screen.getByTestId('session-expense'),
+    );
+    expect(container.querySelector('#cash-off-till-expense')).toContainElement(
+      screen.getByTestId('off-session-expense'),
+    );
+    expect(container.querySelector('#cash-custody')).toContainElement(
+      screen.getByTestId('custody'),
+    );
+  });
+
+  it('still offers opening cash when there is no session, so a new shop can be set up before trading', () => {
+    mocks.reads.session = {
+      data: {
+        ...sessionWindows('OPEN'),
+        status: 'NO_CURRENT_BUSINESS_SESSION',
+        currentSession: null,
+      },
+    };
+    mocks.reads.cash = {
+      data: { asOf, status: 'NO_CURRENT_BUSINESS_SESSION', quality: 'UNKNOWN' },
+    };
+    renderCash('/owner/cash/movements');
+    expect(screen.getByRole('region', { name: 'Opening cash' })).toBeInTheDocument();
+  });
+
   it('keeps off-session expenses and custody available when no session exists', () => {
     mocks.reads.session = {
       data: {
@@ -481,6 +529,36 @@ describe('Shop Cash movements', () => {
     const deposits = screen.getByRole('region', { name: 'Recorded bank deposits' });
     expect(deposits).toHaveTextContent('Sat, 14 Nov 2026');
     expect(deposits).toHaveTextContent('R5.00 short');
+  });
+});
+
+describe('Shop Cash overview stays read-only', () => {
+  it('has no input or cash-changing action, and links an unset opening cash to Movements', () => {
+    mocks.reads.session = { data: sessionWindows('OPEN') };
+    mocks.reads.cash = {
+      data: cash({
+        quality: 'UNKNOWN',
+        basisState: 'EXPECTED_UNKNOWN',
+        basisSource: 'no_basis',
+        expectedCents: null,
+        expectedDepositCents: null,
+      }),
+    };
+    renderCash('/owner/cash/overview');
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: /set opening cash|add cash|record/iu })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Opening cash' })).toBeNull();
+    const link = screen.getByRole('link', { name: 'Set opening cash' });
+    expect(link).toHaveAttribute('href', '/owner/cash/movements#cash-opening');
+    expect(
+      screen.getByText(/You set it on the Movements tab, before trading starts/u),
+    ).toBeVisible();
+  });
+
+  it('shows no setup prompt when opening cash is established', () => {
+    mocks.reads.session = { data: sessionWindows('OPEN') };
+    renderCash('/owner/cash/overview');
+    expect(screen.queryByText('Opening cash is not set')).toBeNull();
   });
 });
 

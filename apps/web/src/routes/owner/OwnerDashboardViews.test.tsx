@@ -424,7 +424,10 @@ describe('LUNA dashboard views', () => {
     expect(screen.getByText(/Off-session · accounting date 2026-11-02/u)).toBeInTheDocument();
     expect(screen.getAllByText(/recorded/u).length).toBeGreaterThan(0);
     expect(screen.queryByLabelText(/accounting date/u)).not.toBeInTheDocument();
-    const envelope = mocks.rpc.mock.calls[0]?.[1]?.p_envelope;
+    // Look the write up by name: the page also makes unrelated status reads on mount.
+    const envelope = mocks.rpc.mock.calls.find(
+      ([name]) => name === 'owner_record_off_session_expense_v1',
+    )?.[1]?.p_envelope;
     expect(mocks.rpc).toHaveBeenCalledWith('owner_record_off_session_expense_v1', {
       p_envelope: expect.objectContaining({ shopSessionId: null, dependencyIds: [] }),
     });
@@ -672,9 +675,15 @@ describe('LUNA dashboard views', () => {
 
   it('reuses the same operation envelope after a transient error and displays exact replay', async () => {
     const user = userEvent.setup();
-    mocks.rpc
-      .mockResolvedValueOnce({ data: null, error: { code: '57014', message: 'temporary failure' } })
-      .mockResolvedValueOnce({ data: acceptedOffSessionExpense(true), error: null });
+    // Answer by RPC name: the page makes unrelated status reads on mount, so call order is not reliable.
+    let writeAttempts = 0;
+    mocks.rpc.mockImplementation(async (name: string) => {
+      if (name !== 'owner_record_off_session_expense_v1') return { data: null, error: null };
+      writeAttempts += 1;
+      return writeAttempts === 1
+        ? { data: null, error: { code: '57014', message: 'temporary failure' } }
+        : { data: acceptedOffSessionExpense(true), error: null };
+    });
     renderAt('/owner/cash/movements');
 
     await user.type(screen.getByLabelText('Amount'), '5.00');
@@ -696,10 +705,11 @@ describe('LUNA dashboard views', () => {
     expect(acceptedStatus).toHaveTextContent(/Utilities/u);
     expect(acceptedStatus).toHaveTextContent(/R5\.00/u);
     expect(acceptedStatus).toHaveTextContent(/Water/u);
-    expect(mocks.rpc).toHaveBeenCalledTimes(2);
-    expect(mocks.rpc.mock.calls[1]?.[1]?.p_envelope).toEqual(
-      mocks.rpc.mock.calls[0]?.[1]?.p_envelope,
+    const writes = mocks.rpc.mock.calls.filter(
+      ([name]) => name === 'owner_record_off_session_expense_v1',
     );
+    expect(writes).toHaveLength(2);
+    expect(writes[1]?.[1]?.p_envelope).toEqual(writes[0]?.[1]?.p_envelope);
   });
 
   it('shows a changed-payload operation conflict without refreshing reports', async () => {
