@@ -1912,16 +1912,14 @@ export function OwnerOperatingExpenseForm({
 
 export function OwnerStockRoutePage() {
   const [searchParams] = useSearchParams();
-  const stockViews = [
-    'overview',
-    'products',
-    'receive',
-    'procurement',
-    'reconciliation',
-    'costing',
-  ] as const;
+  // Procurement is retired from the navigation. Its page stays reachable (by link from Receive stock) so earlier
+  // purchase orders can be finished and reviewed.
+  const stockViews = ['overview', 'products', 'receive', 'reconciliation', 'costing'] as const;
   const requested = searchParams.get('view');
-  const view = stockViews.find((item) => item === requested) ?? 'overview';
+  const view =
+    requested === 'procurement'
+      ? ('procurement' as const)
+      : (stockViews.find((item) => item === requested) ?? 'overview');
   return (
     <div className="owner-page owner-stock-route luna-fp luna-stock">
       <OwnerPageTitle>Shop Stock</OwnerPageTitle>
@@ -1943,7 +1941,8 @@ export function OwnerStockRoutePage() {
         {view === 'products' && 'Manage stock visibility, thresholds and opening quantities.'}
         {view === 'receive' &&
           'Add stock that has arrived and say what it cost. No supplier or order needed.'}
-        {view === 'procurement' && 'Track suppliers, purchase orders and recorded receipts.'}
+        {view === 'procurement' &&
+          'Earlier purchase orders: finish receiving them and review their history.'}
         {view === 'reconciliation' && 'Review submitted differences and inventory exceptions.'}
         {view === 'costing' && 'Review stock valuation and guided acquisition-cost setup.'}
       </p>

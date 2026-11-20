@@ -24,6 +24,11 @@ import {
 } from '../../data/local/inventory-attempts';
 
 type Props = {
+  /**
+   * Procurement is retired for new work: this view only finishes and shows purchase orders created before the
+   * cutover (deliveries, history, exceptions). No order composer, no suppliers, no standalone emergency purchase.
+   */
+  readonly legacyOnly?: boolean;
   readonly shopId: string;
   readonly actorId: string;
   readonly deviceId: string;
@@ -94,7 +99,10 @@ type PurchaseDraft = {
 export function OwnerProcurementPanel(props: Props) {
   const [searchParams] = useSearchParams();
   const requestedSection = searchParams.get('procurement');
-  const section = PROCUREMENT_SECTIONS.find((item) => item === requestedSection) ?? 'overview';
+  const visibleSections: readonly (typeof PROCUREMENT_SECTIONS)[number][] = props.legacyOnly
+    ? ['overview', 'orders', 'deliveries']
+    : PROCUREMENT_SECTIONS;
+  const section = visibleSections.find((item) => item === requestedSection) ?? 'overview';
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [history, setHistory] = useState<PurchaseHistory[]>([]);
   const [supplierState, setSupplierState] = useState<'loading' | 'loaded' | 'failed'>('loading');
@@ -631,10 +639,16 @@ export function OwnerProcurementPanel(props: Props) {
 
   return (
     <section aria-labelledby="owner-procurement-title" className="owner-procurement">
-      <h2 id="owner-procurement-title">Procurement</h2>
-      <p>Orders, received stock, and payments are recorded as separate events.</p>
+      <h2 id="owner-procurement-title">
+        {props.legacyOnly ? 'Earlier purchase orders' : 'Procurement'}
+      </h2>
+      <p>
+        {props.legacyOnly
+          ? 'These orders were created before LUNA simplified stock. You can finish receiving them and review them here. To add new stock, use Receive stock.'
+          : 'Orders, received stock, and payments are recorded as separate events.'}
+      </p>
       <nav className="procurement-sections" aria-label="Procurement sections">
-        {PROCUREMENT_SECTIONS.map((item) => (
+        {visibleSections.map((item) => (
           <Link
             key={item}
             to={`/owner/stock?view=procurement&procurement=${item}`}
@@ -741,15 +755,21 @@ export function OwnerProcurementPanel(props: Props) {
           <header className="procurement-workspace-header">
             <div>
               <h3 id="procurement-orders-title">Purchase Orders</h3>
-              <p>Recording an order does not add stock or record payment.</p>
+              <p>
+                {props.legacyOnly
+                  ? 'New purchase orders can no longer be created. Use Receive stock to add stock.'
+                  : 'Recording an order does not add stock or record payment.'}
+              </p>
             </div>
-            <button
-              type="button"
-              className="inventory-touch inventory-primary"
-              onClick={() => setComposerOpen((open) => !open)}
-            >
-              {composerOpen ? 'Close order composer' : 'Create purchase order'}
-            </button>
+            {props.legacyOnly ? null : (
+              <button
+                type="button"
+                className="inventory-touch inventory-primary"
+                onClick={() => setComposerOpen((open) => !open)}
+              >
+                {composerOpen ? 'Close order composer' : 'Create purchase order'}
+              </button>
+            )}
           </header>
           {composerOpen ? (
             <section className="procurement-composer" aria-label="Create purchase order">

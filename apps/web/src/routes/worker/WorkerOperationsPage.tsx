@@ -8,7 +8,6 @@ import {
   PackagePlus,
   PackageSearch,
   ReceiptText,
-  Truck,
 } from 'lucide-react';
 import { formatCents } from '@avyl/domain';
 import { Link, useLocation } from 'react-router-dom';
@@ -198,25 +197,7 @@ function WorkerOperationsContent({ shopId }: { readonly shopId: string }) {
             icon={PackagePlus}
             id="worker-ops-receive-stock"
             title="Receive stock"
-            to="/worker/receive-stock"
-            unavailableReason={procurement.reason}
-          />
-          <WorkerActionTile
-            available={procurement.enabled}
-            description="Confirm an expected delivery line by line."
-            icon={Truck}
-            id="worker-ops-receive"
-            title="Receive delivery"
             to="/worker/receive"
-            unavailableReason={procurement.reason}
-          />
-          <WorkerActionTile
-            available={procurement.enabled}
-            description="Stock bought locally with no expected delivery."
-            icon={PackagePlus}
-            id="worker-ops-emergency"
-            title="Record emergency purchase"
-            to="/worker/emergency"
             unavailableReason={procurement.reason}
           />
           <WorkerActionTile

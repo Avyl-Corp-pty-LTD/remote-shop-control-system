@@ -1,4 +1,7 @@
 begin;
+-- Fixture: these suites model purchase orders created BEFORE the procurement cutover (rolled back with the transaction).
+update private.procurement_policy set new_orders_allowed=true;
+
 select no_plan();
 
 -- Phase 2 / Sprint 1 / Batch 1B. Full-schema, rollback-only. Identity rows are inserted directly

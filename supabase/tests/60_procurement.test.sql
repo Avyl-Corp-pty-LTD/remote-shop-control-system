@@ -1,4 +1,7 @@
 begin;
+-- Fixture: these suites model purchase orders created BEFORE the procurement cutover (rolled back with the transaction).
+update private.procurement_policy set new_orders_allowed=true;
+
 select no_plan();
 
 select has_table('public','suppliers','supplier master data exists');

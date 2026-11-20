@@ -119,14 +119,13 @@ describe('Worker Operations workspace', () => {
       'href',
       '/worker/stock',
     );
-    expect(within(stock).getByRole('link', { name: 'Receive delivery' })).toHaveAttribute(
+    expect(within(stock).getByRole('link', { name: 'Receive stock' })).toHaveAttribute(
       'href',
       '/worker/receive',
     );
-    expect(within(stock).getByRole('link', { name: 'Record emergency purchase' })).toHaveAttribute(
-      'href',
-      '/worker/emergency',
-    );
+    // The standalone emergency-purchase entry is retired: one Receive stock action replaces both.
+    expect(within(stock).queryByRole('link', { name: 'Record emergency purchase' })).toBeNull();
+    expect(within(stock).queryByRole('link', { name: 'Receive delivery' })).toBeNull();
     // Counting is a closing-only action and stays unavailable while trading.
     expect(within(stock).getByRole('button', { name: 'Count stock' })).toBeDisabled();
     const cash = group('Cash operations');
@@ -166,7 +165,7 @@ describe('Worker Operations workspace', () => {
     expect(
       within(group('Cash operations')).getByRole('link', { name: 'Count cash' }),
     ).toHaveAttribute('href', '/worker/cash-count');
-    expect(screen.getByRole('button', { name: 'Receive delivery' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Receive stock' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Start closing' })).not.toBeInTheDocument();
     expect(mocks.run).not.toHaveBeenCalled();
     expect(screen.getByText('Stock count')).toBeVisible();
@@ -192,7 +191,7 @@ describe('Worker Operations workspace', () => {
     mocks.session = null;
     mocks.stale = true;
     renderPage();
-    expect(screen.getByRole('button', { name: 'Receive delivery' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Receive stock' })).toBeDisabled();
     expect(
       screen.getAllByText('Shop session status is unavailable. Check the shop status first.')
         .length,

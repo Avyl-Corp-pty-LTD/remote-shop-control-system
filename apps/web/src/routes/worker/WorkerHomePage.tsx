@@ -236,10 +236,10 @@ function WorkerHomeContent({
           />
           <WorkerActionTile
             available={procurement.enabled}
-            description="Confirm an expected delivery line by line."
+            description="Record stock that has arrived. The Owner adds the cost."
             icon={Truck}
             id="worker-home-receive"
-            title="Receive delivery"
+            title="Receive stock"
             to="/worker/receive"
             unavailableReason={procurement.reason}
           />

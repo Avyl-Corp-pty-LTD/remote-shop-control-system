@@ -39,6 +39,7 @@ import {
 import { listOpenInventoryAttemptRecovery } from '../../data/local/inventory-attempts';
 import {
   loadEmergencyCostAttention,
+  loadReceivingLines,
   loadStockProducts,
   setLowStockThreshold,
   createRecordContext,
@@ -133,6 +134,14 @@ export default function OwnerStockPage({
   const [openingErrors, setOpeningErrors] = useState<Record<string, string>>({});
   const [openingFormMessage, setOpeningFormMessage] = useState<string | null>(null);
   const [openingBusy, setOpeningBusy] = useState(false);
+  // Purchase orders created before the cutover that still expect stock: shown so they are never lost.
+  const [legacyOrders, setLegacyOrders] = useState<{
+    state: 'loading' | 'loaded' | 'failed';
+    count: number;
+  }>({
+    state: 'loading',
+    count: 0,
+  });
   // Cost answers for products opened with stock. The same question is asked before and after costing activation.
   const [openingCosts, setOpeningCosts] = useState<Record<string, OpeningCostDraft>>({});
   const [openingCostErrors, setOpeningCostErrors] = useState<Record<string, string>>({});
@@ -265,6 +274,27 @@ export default function OwnerStockPage({
       current = false;
     };
   }, [account, section]);
+
+  useEffect(() => {
+    if (section !== 'receive' || account?.role !== 'owner') return;
+    const state = getSupabaseClient();
+    if (state.kind !== 'ready') return;
+    let live = true;
+    loadReceivingLines(state.client, account.shopId)
+      .then((lines) => {
+        if (!live) return;
+        const waiting = new Set(
+          lines
+            .filter((line) => BigInt(line.remainingThousandths) > 0n)
+            .map((line) => line.purchaseId),
+        );
+        setLegacyOrders({ state: 'loaded', count: waiting.size });
+      })
+      .catch(() => live && setLegacyOrders({ state: 'failed', count: 0 }));
+    return () => {
+      live = false;
+    };
+  }, [section, account?.role, account?.shopId]);
 
   async function reloadEmergencyCostAttention() {
     const state = getSupabaseClient();
@@ -811,6 +841,14 @@ export default function OwnerStockPage({
           submit={receiveStockForOwner}
         />
       ) : null}
+      {section === 'receive' && account?.role === 'owner' ? (
+        <p className="luna-fp-muted luna-receive-legacy" role="status">
+          {legacyOrders.state === 'loaded' && legacyOrders.count > 0
+            ? `${legacyOrders.count} earlier purchase ${legacyOrders.count === 1 ? 'order still expects' : 'orders still expect'} stock. `
+            : ''}
+          <Link to="/owner/stock?view=procurement">Earlier purchase orders and history</Link>
+        </p>
+      ) : null}
 
       {section === 'procurement' &&
       account?.role === 'owner' &&
@@ -818,6 +856,7 @@ export default function OwnerStockPage({
       rows !== undefined &&
       ownerCostClient.kind === 'ready' ? (
         <OwnerProcurementPanel
+          legacyOnly
           shopId={account.shopId}
           actorId={account.userId}
           deviceId={account.deviceId}

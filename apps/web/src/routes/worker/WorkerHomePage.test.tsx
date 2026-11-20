@@ -249,7 +249,7 @@ describe('Worker action-first Home', () => {
   it('makes receiving discoverable only with a current online session', async () => {
     mocks.session = { id: sessionId, state: 'active', businessDate: '2026-10-10' };
     renderWorkerHome();
-    expect(await screen.findByRole('link', { name: 'Receive delivery' })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: 'Receive stock' })).toHaveAttribute(
       'href',
       '/worker/receive',
     );
@@ -257,7 +257,7 @@ describe('Worker action-first Home', () => {
     cleanup();
     mocks.session = null;
     renderWorkerHome();
-    expect(screen.getByRole('button', { name: 'Receive delivery' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Receive stock' })).toBeDisabled();
     expect(
       screen.getByText('Open and start the shop session before using these actions.'),
     ).toBeInTheDocument();
@@ -276,7 +276,7 @@ describe('Worker action-first Home', () => {
     expect(screen.getByRole('button', { name: 'New sale' })).toBeDisabled();
     if (state === 'closing') {
       expect(screen.getByText('Sales are paused while the shop is closing.')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Receive delivery' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Receive stock' })).toBeDisabled();
       expect(
         screen.getByText(
           'Receiving and local purchases are unavailable while the shop is closing.',

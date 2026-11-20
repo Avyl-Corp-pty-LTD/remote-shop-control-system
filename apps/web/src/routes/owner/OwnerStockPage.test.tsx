@@ -222,8 +222,17 @@ describe('Owner stock page', () => {
   it('renders Procurement without mounting the Products workspace', async () => {
     renderPage('procurement');
 
-    expect(await screen.findByRole('heading', { name: 'Procurement' })).toBeInTheDocument();
-    expect(screen.getByRole('navigation', { name: 'Procurement sections' })).toBeInTheDocument();
+    // Procurement is retired: only the earlier-orders view remains, with no order composer or suppliers.
+    expect(
+      await screen.findByRole('heading', { name: 'Earlier purchase orders' }),
+    ).toBeInTheDocument();
+    const sections = screen.getByRole('navigation', { name: 'Procurement sections' });
+    expect(
+      within(sections)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['Overview', 'Orders', 'Deliveries']);
+    expect(screen.queryByRole('button', { name: 'Create purchase order' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Products & Inventory' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Product inventory' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Set opening stock' })).toBeNull();

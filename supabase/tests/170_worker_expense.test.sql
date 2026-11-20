@@ -1,4 +1,7 @@
 begin;
+-- Fixture: these suites model purchase orders created BEFORE the procurement cutover (rolled back with the transaction).
+update private.procurement_policy set new_orders_allowed=true;
+
 select no_plan();
 
 -- Sprint 11.3 permanent manifest: Worker Expense authority, kernel policy modes,

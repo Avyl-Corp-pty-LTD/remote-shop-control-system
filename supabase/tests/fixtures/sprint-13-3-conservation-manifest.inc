@@ -29,6 +29,7 @@ insert into sprint133_fixture_relations values
   ('private','luna_first_owner_bootstrap','F','["singleton"]'::jsonb),
   ('private','luna_shop_access_events','F','["id"]'::jsonb),
   ('private','luna_worker_invitations','F','["id"]'::jsonb),
+  ('private','procurement_policy','F','["singleton"]'::jsonb),
   ('private','refund_consumer_registry','C','["consumer_signature"]'::jsonb),
   ('private','sale_amendment_cost_snapshots','F','["shop_id","amendment_line_id"]'::jsonb),
   ('private','sale_cost_snapshot_sources','F','["shop_id","sale_line_id"]'::jsonb),

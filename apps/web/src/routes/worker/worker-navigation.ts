@@ -44,7 +44,7 @@ export const workerDestinations: readonly WorkerDestination[] = [
       '/worker/cash-count',
       '/worker/cash-deposits',
       '/worker/receive',
-      '/worker/emergency',
+      '/worker/receive-orders',
       '/worker/expense',
     ],
   },

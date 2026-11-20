@@ -6,6 +6,7 @@ import { getSupabaseClient } from '../../data/remote/client';
 import { useShopSession } from '../../features/sessions/useShopSession';
 import {
   createRecordContext,
+  loadReceivingLines,
   loadStockProducts,
   NOT_SENT_MESSAGE,
   submitStockReceive,
@@ -32,6 +33,7 @@ export default function WorkerReceiveStockPage() {
   const shopId = account?.shopId;
   const [products, setProducts] = useState<StockProductRow[] | null>(null);
   const [productsState, setProductsState] = useState<'loading' | 'loaded' | 'failed'>('loading');
+  const [waitingOrders, setWaitingOrders] = useState(0);
 
   const refresh = useCallback(() => {
     const state = getSupabaseClient();
@@ -54,6 +56,27 @@ export default function WorkerReceiveStockPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     refresh();
   }, [refresh]);
+  // Earlier purchase orders that still expect stock can be finished from the legacy screen.
+  useEffect(() => {
+    const state = getSupabaseClient();
+    if (!shopId || state.kind !== 'ready') return;
+    let live = true;
+    loadReceivingLines(state.client, shopId)
+      .then((lines) => {
+        if (live)
+          setWaitingOrders(
+            new Set(
+              lines
+                .filter((line) => BigInt(line.remainingThousandths) > 0n)
+                .map((line) => line.purchaseId),
+            ).size,
+          );
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [shopId]);
 
   async function submit(input: StockReceiveSubmission): Promise<StockReceiveOutcome> {
     const state = getSupabaseClient();
@@ -99,6 +122,12 @@ export default function WorkerReceiveStockPage() {
           role="worker"
           submit={submit}
         />
+        {waitingOrders > 0 ? (
+          <p role="status">
+            {waitingOrders} earlier {waitingOrders === 1 ? 'order is' : 'orders are'} still
+            expecting stock. <Link to="/worker/receive-orders">Finish earlier orders</Link>
+          </p>
+        ) : null}
         <p>
           <Link to="/worker/operations">Back to actions</Link>
         </p>

@@ -948,7 +948,8 @@ describe('LUNA dashboard views', () => {
     );
     const nav = screen.getByRole('navigation', { name: 'Stock sections' });
     const products = within(nav).getByRole('link', { name: 'Products' });
-    expect(within(nav).getAllByRole('link')).toHaveLength(6);
+    expect(within(nav).getAllByRole('link')).toHaveLength(5);
+    expect(within(nav).queryByRole('link', { name: 'Procurement' })).toBeNull();
     expect(within(nav).getByRole('link', { name: 'Receive stock' })).toBeInTheDocument();
     expect(within(nav).getByRole('link', { name: 'Overview' })).toHaveAttribute(
       'aria-current',
@@ -960,11 +961,11 @@ describe('LUNA dashboard views', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Shop Stock' })).toBeInTheDocument();
     expect(screen.getByTestId('selected-stock-section')).toHaveTextContent('products');
 
-    const procurement = within(nav).getByRole('link', { name: 'Procurement' });
-    await user.click(procurement);
-    expect(procurement).toHaveAttribute('aria-current', 'page');
+    const receive = within(nav).getByRole('link', { name: 'Receive stock' });
+    await user.click(receive);
+    expect(receive).toHaveAttribute('aria-current', 'page');
     expect(screen.getAllByTestId('selected-stock-section')).toHaveLength(1);
-    expect(screen.getByTestId('selected-stock-section')).toHaveTextContent('procurement');
+    expect(screen.getByTestId('selected-stock-section')).toHaveTextContent('receive');
     expect(screen.queryByRole('heading', { name: 'Products & Inventory' })).toBeNull();
   });
 });

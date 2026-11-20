@@ -24,7 +24,7 @@ describe('Worker navigation model', () => {
     ['/worker/cash-count', 'operations'],
     ['/worker/cash-deposits', 'operations'],
     ['/worker/receive', 'operations'],
-    ['/worker/emergency', 'operations'],
+    ['/worker/receive-orders', 'operations'],
     ['/worker/expense', 'operations'],
     ['/worker/register-customer', 'customers'],
     ['/worker/repayment', 'customers'],

@@ -230,13 +230,30 @@ set local role authenticated;
 select pg_temp.act(pg_temp.u(1,1,1));
 select is(public.inventory_stock_receive(pg_temp.env(1,72,1,'inventory.stock_receive',1,jsonb_build_object('receiptId',pg_temp.u(1,9,30),'lines',jsonb_build_array(pg_temp.rl(1,72,6,'1000',pg_temp.unk())))))->>'code','entity_id_conflict','a different operation reusing an existing receipt id is a conflict');
 
--- legacy orders still work next to the new flow
-select pg_temp.act(pg_temp.u(1,1,1));
-select lives_ok($$select public.create_supplier('55919000-0000-4000-8000-0000000000a1','55910000-0000-4000-8000-000000000001','Legacy supplier')$$,'a legacy supplier can still exist');
-select is(public.purchase_record(pg_temp.env(1,80,1,'purchase.record',1,jsonb_build_object('purchaseId',pg_temp.u(1,9,80),'supplierId','55919000-0000-4000-8000-0000000000a1','purchaseDate','2026-11-20','lines',jsonb_build_array(jsonb_build_object('lineId',pg_temp.u(1,9,81),'productId',pg_temp.u(1,4,7),'quantityThousandths','6000','lineCostCents','3000')))))->>'code','purchase_recorded','a legacy purchase order is still accepted');
-select is(public.purchase_receive(pg_temp.env(1,82,1,'purchase.receive',1,jsonb_build_object('receiptId',pg_temp.u(1,9,82),'purchaseId',pg_temp.u(1,9,80),'lines',jsonb_build_array(jsonb_build_object('receiptLineId',pg_temp.u(1,9,83),'purchaseLineId',pg_temp.u(1,9,81),'quantityThousandths','6000')))))->>'code','receipt_recorded','and still completes through the legacy receive (its cost allocation is unchanged)');
-select is(pg_temp.pos(1,pg_temp.u(1,4,7)),'6 known / 4 unknown / valueMinor 3000.00','legacy receipt cost joins the same pool as the stock receipt (4 unknown from the stock receipt)');
+-- ---------- procurement retirement: orders created before the cutover are completed, nothing new is authored ----------
 reset role;
+update private.procurement_policy set new_orders_allowed=true;
+set local role authenticated;
+select pg_temp.act(pg_temp.u(1,1,1));
+select lives_ok($$select public.create_supplier('55919000-0000-4000-8000-0000000000a1','55910000-0000-4000-8000-000000000001','Legacy supplier')$$,'(fixture, before the cutover) a supplier exists');
+select is(public.purchase_record(pg_temp.env(1,80,1,'purchase.record',1,jsonb_build_object('purchaseId',pg_temp.u(1,9,80),'supplierId','55919000-0000-4000-8000-0000000000a1','purchaseDate','2026-11-20','lines',jsonb_build_array(jsonb_build_object('lineId',pg_temp.u(1,9,81),'productId',pg_temp.u(1,4,7),'quantityThousandths','6000','lineCostCents','3000')))))->>'code','purchase_recorded','(fixture, before the cutover) a purchase order was recorded');
+reset role;
+update private.procurement_policy set new_orders_allowed=false;
+set local role authenticated;
+select pg_temp.act(pg_temp.u(1,1,1));
+select is(public.purchase_record(pg_temp.env(1,84,1,'purchase.record',1,jsonb_build_object('purchaseId',pg_temp.u(1,9,84),'supplierId','55919000-0000-4000-8000-0000000000a1','purchaseDate','2026-11-20','lines',jsonb_build_array(jsonb_build_object('lineId',pg_temp.u(1,9,85),'productId',pg_temp.u(1,4,7),'quantityThousandths','1000','lineCostCents','500')))))->>'code','procurement_retired','after the cutover a NEW purchase order is refused with a stable, named code');
+select is(public.purchase_record(pg_temp.env(1,80,1,'purchase.record',1,jsonb_build_object('purchaseId',pg_temp.u(1,9,80),'supplierId','55919000-0000-4000-8000-0000000000a1','purchaseDate','2026-11-20','lines',jsonb_build_array(jsonb_build_object('lineId',pg_temp.u(1,9,81),'productId',pg_temp.u(1,4,7),'quantityThousandths','6000','lineCostCents','3000')))))->>'replayed','true','replay of the accepted pre-cutover order still returns its original result');
+select throws_ok($$select public.create_supplier('55919000-0000-4000-8000-0000000000a2','55910000-0000-4000-8000-000000000001','Another supplier')$$,'55000','procurement_retired','a NEW supplier cannot be created');
+select is((select name from public.create_supplier('55919000-0000-4000-8000-0000000000a1','55910000-0000-4000-8000-000000000001','Legacy supplier')),'Legacy supplier','an exact repeat of an existing supplier still returns it');
+select throws_ok($$select public.rename_supplier('55919000-0000-4000-8000-0000000000a1','Renamed')$$,'55000','procurement_retired','supplier administration is retired (rename)');
+select throws_ok($$select public.set_supplier_active('55919000-0000-4000-8000-0000000000a1',false)$$,'55000','procurement_retired','supplier administration is retired (deactivate)');
+select is(public.purchase_receive(pg_temp.env(1,82,1,'purchase.receive',1,jsonb_build_object('receiptId',pg_temp.u(1,9,82),'purchaseId',pg_temp.u(1,9,80),'lines',jsonb_build_array(jsonb_build_object('receiptLineId',pg_temp.u(1,9,83),'purchaseLineId',pg_temp.u(1,9,81),'quantityThousandths','6000')))))->>'code','receipt_recorded','an order created before the cutover can still be received to completion (open-order compatibility)');
+select is(pg_temp.pos(1,pg_temp.u(1,4,7)),'6 known / 4 unknown / valueMinor 3000.00','its cost allocation is unchanged and joins the same pool as the stock receipt (4 unknown from the stock receipt)');
+select is(public.owner_stock_summary(pg_temp.u(1,0,1))->>'receivingExceptionCount','0','historical readers still work after retirement');
+reset role;
+select is((select count(*)::integer from public.purchases where shop_id=pg_temp.u(1,0,1) and origin='owner_procurement'),1,'historical purchase records are intact');
+select is((select new_orders_allowed from private.procurement_policy),false,'the retirement policy is in force');
+select ok(not has_table_privilege('authenticated','private.procurement_policy','SELECT') and not has_table_privilege('authenticated','private.procurement_policy','UPDATE'),'no application role can read or change the policy');
 
 -- ====================== shop 2: open for setup, not trading ======================
 set local role authenticated;

@@ -44,7 +44,6 @@ const WorkerStockCountPage = lazy(() => import('../routes/worker/WorkerStockCoun
 const WorkerCashCountPage = lazy(() => import('../routes/worker/WorkerCashCountPage'));
 const WorkerCashDepositPage = lazy(() => import('../routes/worker/WorkerCashDepositPage'));
 const WorkerReceivePage = lazy(() => import('../routes/worker/WorkerReceivePage'));
-const WorkerEmergencyPage = lazy(() => import('../routes/worker/WorkerEmergencyPage'));
 const WorkerReceiveStockPage = lazy(() => import('../routes/worker/WorkerReceiveStockPage'));
 const WorkerSavedItemPage = lazy(() => import('../routes/worker/WorkerSavedItemPage'));
 const WorkerCustomersPage = lazy(() => import('../routes/worker/WorkerCustomersPage'));
@@ -487,16 +486,19 @@ function AppRoutes() {
             />
             <Route
               path="/worker/receive"
-              element={<WorkerOnlineInventoryRoute page={WorkerReceivePage} />}
-            />
-            <Route
-              path="/worker/emergency"
-              element={<WorkerOnlineInventoryRoute page={WorkerEmergencyPage} />}
-            />
-            <Route
-              path="/worker/receive-stock"
               element={<WorkerOnlineInventoryRoute page={WorkerReceiveStockPage} />}
             />
+            {/* Earlier purchase orders can still be completed; no new orders exist. */}
+            <Route
+              path="/worker/receive-orders"
+              element={<WorkerOnlineInventoryRoute page={WorkerReceivePage} />}
+            />
+            {/* Retired entries now lead to the one Receive stock screen. */}
+            <Route
+              path="/worker/receive-stock"
+              element={<Navigate to="/worker/receive" replace />}
+            />
+            <Route path="/worker/emergency" element={<Navigate to="/worker/receive" replace />} />
             <Route
               path="/worker/saved"
               element={<WorkerOnlineInventoryRoute page={WorkerSavedWorkPage} />}

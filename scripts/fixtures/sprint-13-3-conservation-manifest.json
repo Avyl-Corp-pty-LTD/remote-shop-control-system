@@ -252,6 +252,14 @@
       ]
     },
     {
+      "name": "procurement_policy",
+      "class": "F",
+      "schema": "private",
+      "primaryKey": [
+        "singleton"
+      ]
+    },
+    {
       "name": "refund_consumer_registry",
       "class": "C",
       "schema": "private",
