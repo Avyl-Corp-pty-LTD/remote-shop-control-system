@@ -503,7 +503,7 @@ describe('Costing workspace — NOT_RELEASED presentation', () => {
 });
 
 describe('Costing workspace — emergency purchases without a recorded cost', () => {
-  it('lists them under products needing attention with a link to Procurement', () => {
+  it('lists them under products needing attention with a path to resolve current unknown stock', () => {
     renderWorkspace(valuation(), status(), {
       emergency: { state: 'loaded', items: [emergencyItem()] },
     });
@@ -517,8 +517,8 @@ describe('Costing workspace — emergency purchases without a recorded cost', ()
     expect(attention).toHaveTextContent('Corner Wholesale');
     expect(attention).toHaveTextContent('No acquisition cost was recorded');
     expect(
-      within(attention).getByRole('link', { name: /View emergency purchases/ }),
-    ).toHaveAttribute('href', '/owner/stock?view=procurement&procurement=emergency');
+      within(attention).getByRole('link', { name: 'Resolve unknown stock cost' }),
+    ).toHaveAttribute('href', '/owner/stock?view=costing#resolve-unknown-cost-title');
   });
 
   it('adds no attention section when there are none', () => {
@@ -577,11 +577,11 @@ describe('Costing workspace — status banner for all six states', () => {
     expect(screen.queryByRole('button', { name: /activate|authori/i })).toBeNull();
   });
 
-  it('points an Active shop to Procurement and never offers activation again', () => {
+  it('points an Active shop to Receive stock and never offers activation again', () => {
     renderWorkspace(valuation(), status({ state: 'ACTIVE' }));
-    expect(screen.getByRole('link', { name: 'Go to Procurement' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Go to Receive stock' })).toHaveAttribute(
       'href',
-      '/owner/stock?view=procurement',
+      '/owner/stock?view=receive',
     );
     expect(screen.queryByRole('button', { name: /activate/i })).toBeNull();
   });

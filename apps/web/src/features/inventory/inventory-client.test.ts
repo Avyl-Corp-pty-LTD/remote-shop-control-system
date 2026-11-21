@@ -6,9 +6,13 @@ import { seedTestEnqueueAuthority } from '../../test/support/enqueue';
 import type { InventoryRpcPort } from '../../data/remote/inventory-transport';
 import {
   loadStockProducts,
+  listPendingStockReceiveAttempts,
+  replayPendingUnknownCostResolution,
+  replayPendingStockReceive,
   submitOpeningStock,
   submitReceive,
   submitStockReceive,
+  submitUnknownCostResolution,
   type InventoryRecordContext,
 } from './inventory-client';
 
@@ -196,6 +200,79 @@ describe('receiving submit through the durable attempt (Sprint 11.4)', () => {
     ).toBe(1);
   });
 
+  it('restores and replays the exact persisted stock receipt envelope after an uncertain send', async () => {
+    const sent: Record<string, unknown>[] = [];
+    let call = 0;
+    const rpc: InventoryRpcPort = {
+      invoke: async (_name, envelope) => {
+        sent.push(envelope);
+        call += 1;
+        if (call === 1) throw new TypeError('connection dropped after send');
+        return { data: { state: 'accepted', code: 'stock_received' }, error: null, status: 200 };
+      },
+    };
+    const input = {
+      attemptId: 'c1000000-0000-4000-8000-000000000041',
+      receiptId: 'd1000000-0000-4000-8000-000000000041',
+      role: 'owner' as const,
+      lines: [
+        {
+          productId: 'e1000000-0000-4000-8000-000000000041',
+          productName: 'Soap',
+          unitMaxDecimals: 0,
+          quantityText: '5',
+          lineId: 'a1000000-0000-4000-8000-000000000041',
+          cost: { basis: 'known', totalCostCents: '12000', evidence: 'Invoice 41' } as const,
+        },
+      ],
+    };
+    expect((await submitStockReceive(ctx(rpc), input)).kind).toBe('unresolved');
+    const ownAttempt = await db.inventoryOperationAttempts.get([shopId, actorId, input.attemptId]);
+    expect(ownAttempt).toBeTruthy();
+    for (const [otherShopId, otherActorId, otherAttemptId] of [
+      [shopId, '60000000-0000-4000-8000-0000000000c2', 'c1000000-0000-4000-8000-000000000042'],
+      ['50000000-0000-4000-8000-0000000000c2', actorId, 'c1000000-0000-4000-8000-000000000043'],
+    ]) {
+      const otherOperationId = crypto.randomUUID();
+      const otherAttempt = {
+        ...ownAttempt!,
+        shopId: otherShopId!,
+        actorId: otherActorId!,
+        attemptId: otherAttemptId!,
+        operationId: otherOperationId,
+        envelope: {
+          ...ownAttempt!.envelope,
+          shopId: otherShopId,
+          actorId: otherActorId,
+          operationId: otherOperationId,
+        },
+      };
+      await db.inventoryOperationAttempts.add(otherAttempt);
+      await db.inventoryAttemptRecoveryIndex.add({
+        shopId: otherShopId!,
+        attemptId: otherAttemptId!,
+        operationId: otherOperationId,
+        operationType: 'inventory.stock_receive',
+        originActorId: otherActorId!,
+        deviceId,
+        state: 'SUBMITTED',
+        ownerState: 'open',
+        createdAt: otherAttempt.createdAt,
+        submittedAt: otherAttempt.submittedAt,
+        safeStatusCode: null,
+      });
+    }
+    expect(await listPendingStockReceiveAttempts({ db, shopId, actorId })).toEqual([
+      input.attemptId,
+    ]);
+    expect(await replayPendingStockReceive(ctx(rpc), input.attemptId)).toMatchObject({
+      kind: 'recorded',
+      code: 'stock_received',
+    });
+    expect(call).toBe(2);
+    expect(sent[1]).toEqual(sent[0]);
+  });
+
   describe('cost-aware opening stock', () => {
     const soap = {
       productId: 'e1000000-0000-4000-8000-000000000021',
@@ -370,5 +447,84 @@ describe('receiving submit through the durable attempt (Sprint 11.4)', () => {
         }),
       ).toThrow(/Owner adds the cost/);
     });
+  });
+
+  it('sends one frozen prospective cost-resolution payload with the Owner-approved position', async () => {
+    const sent: Record<string, unknown>[] = [];
+    const rpc: InventoryRpcPort = {
+      invoke: async (_name, envelope) => {
+        sent.push(envelope as Record<string, unknown>);
+        return { data: { state: 'accepted', code: 'cost_resolved' }, error: null, status: 200 };
+      },
+    };
+    const result = await submitUnknownCostResolution(ctx(rpc), {
+      attemptId: 'c1000000-0000-4000-8000-000000000041',
+      resolutionId: 'd1000000-0000-4000-8000-000000000041',
+      productId: 'e1000000-0000-4000-8000-000000000041',
+      expectedPosition: {
+        entryCount: '4',
+        costedThousandths: '1000',
+        uncostedThousandths: '2000',
+        valueSubminor: '500000000',
+      },
+      resolveQuantityThousandths: '2000',
+      totalCostCents: '30000',
+      basis: 'known',
+      evidence: ' Invoice 42 ',
+    });
+    expect(result.kind).toBe('recorded');
+    expect(sent[0]).toMatchObject({
+      operationType: 'inventory.cost_resolution',
+      payloadVersion: 1,
+    });
+    expect(sent[0]?.payload).toEqual({
+      resolutionId: 'd1000000-0000-4000-8000-000000000041',
+      productId: 'e1000000-0000-4000-8000-000000000041',
+      expectedPosition: {
+        entryCount: '4',
+        costedThousandths: '1000',
+        uncostedThousandths: '2000',
+        valueSubminor: '500000000',
+      },
+      resolveQuantityThousandths: '2000',
+      totalCostCents: '30000',
+      basis: 'known',
+      evidence: 'Invoice 42',
+    });
+  });
+
+  it('replays the exact saved cost-resolution envelope after an uncertain send', async () => {
+    const sent: Record<string, unknown>[] = [];
+    let call = 0;
+    const rpc: InventoryRpcPort = {
+      invoke: async (_name, envelope) => {
+        sent.push(envelope as Record<string, unknown>);
+        call += 1;
+        if (call === 1) throw new TypeError('connection dropped after send');
+        return { data: { state: 'accepted', code: 'cost_resolved' }, error: null, status: 200 };
+      },
+    };
+    const input = {
+      attemptId: 'c1000000-0000-4000-8000-000000000051',
+      resolutionId: 'd1000000-0000-4000-8000-000000000051',
+      productId: 'e1000000-0000-4000-8000-000000000051',
+      expectedPosition: {
+        entryCount: '4',
+        costedThousandths: '1000',
+        uncostedThousandths: '2000',
+        valueSubminor: '500000000',
+      },
+      resolveQuantityThousandths: '2000',
+      totalCostCents: '30000',
+      basis: 'known' as const,
+      evidence: 'Invoice 51',
+    };
+    expect((await submitUnknownCostResolution(ctx(rpc), input)).kind).toBe('unresolved');
+    expect(await replayPendingUnknownCostResolution(ctx(rpc), input.attemptId)).toMatchObject({
+      kind: 'recorded',
+      code: 'cost_resolved',
+    });
+    expect(call).toBe(2);
+    expect(sent[1]).toEqual(sent[0]);
   });
 });

@@ -7,12 +7,14 @@ import {
   recordInventoryAttemptTerminal,
 } from '../../data/local/inventory-attempts';
 import { getSupabaseClient } from '../../data/remote/client';
+import type { InventorySubmitResult } from '../../features/inventory/inventory-client';
 
 const OPERATION_LABEL: Record<InventoryAttemptRecoveryRecord['operationType'], string> = {
   'purchase.record': 'Purchase order',
   'purchase.receive': 'Receive expected delivery',
   'purchase.record_emergency': 'Emergency purchase',
   'inventory.stock_receive': 'Stock received',
+  'inventory.cost_resolution': 'Stock cost resolved',
   'stock.count_submit': 'Stock count',
   'cash.count': 'Cash count',
   'stock.reconciliation_decide': 'Stock reconciliation',
@@ -33,12 +35,17 @@ const OPERATION_LABEL: Record<InventoryAttemptRecoveryRecord['operationType'], s
  * attempt was never sent and may be closed. A SUBMITTED attempt may already have been recorded, so it is
  * never closed here: its canonical status is checked, and it is never resent.
  */
-export function InventoryRecoveryPanel() {
+export function InventoryRecoveryPanel({
+  replayCostResolution,
+}: {
+  readonly replayCostResolution?: (attemptId: string) => Promise<InventorySubmitResult>;
+}) {
   const { account } = useAccess();
   const [entries, setEntries] = useState<InventoryAttemptRecoveryRecord[] | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [statuses, setStatuses] = useState<Record<string, string>>({});
   const [confirming, setConfirming] = useState<string | null>(null);
+  const [replaying, setReplaying] = useState<string | null>(null);
 
   const refresh = () => {
     if (!account) return Promise.resolve();
@@ -121,6 +128,41 @@ export function InventoryRecoveryPanel() {
     });
   }
 
+  async function replayCost(entry: InventoryAttemptRecoveryRecord) {
+    if (!replayCostResolution || !account || entry.originActorId !== account.userId) return;
+    setReplaying(entry.attemptId);
+    try {
+      const result = await replayCostResolution(entry.attemptId);
+      if (result.kind === 'recorded') {
+        setStatuses({ ...statuses, [entry.attemptId]: 'Cost resolution recorded.' });
+        window.dispatchEvent(new Event('avyl:inventory-attempt-resolved'));
+        await refresh();
+      } else if (result.kind === 'unresolved') {
+        setStatuses({
+          ...statuses,
+          [entry.attemptId]: 'Still checking. You can safely retry this same saved request.',
+        });
+      } else if (result.kind === 'rejected' || result.kind === 'needs_attention') {
+        setStatuses({ ...statuses, [entry.attemptId]: `Resolved with result: ${result.code}.` });
+        window.dispatchEvent(new Event('avyl:inventory-attempt-resolved'));
+        await refresh();
+      } else if (result.kind === 'not_recorded') {
+        setStatuses({ ...statuses, [entry.attemptId]: `Not recorded: ${result.code}.` });
+        window.dispatchEvent(new Event('avyl:inventory-attempt-resolved'));
+        await refresh();
+      } else {
+        setStatuses({ ...statuses, [entry.attemptId]: result.message });
+      }
+    } catch {
+      setStatuses({
+        ...statuses,
+        [entry.attemptId]: 'Replay could not be completed. Retry the same saved request later.',
+      });
+    } finally {
+      setReplaying(null);
+    }
+  }
+
   return (
     <section aria-labelledby="recovery-title" className="inventory-recovery">
       <h2 id="recovery-title">Unfinished inventory entries on this device</h2>
@@ -167,6 +209,30 @@ export function InventoryRecoveryPanel() {
               >
                 Close: never sent
               </button>
+            ) : entry.operationType === 'inventory.cost_resolution' &&
+              replayCostResolution &&
+              account?.role === 'owner' &&
+              entry.originActorId === account.userId ? (
+              <>
+                <button
+                  type="button"
+                  className="inventory-touch"
+                  disabled={replaying !== null}
+                  onClick={() => void replayCost(entry)}
+                >
+                  {replaying === entry.attemptId
+                    ? 'Retrying saved request…'
+                    : 'Retry saved request'}
+                </button>
+                <button
+                  type="button"
+                  className="inventory-touch"
+                  disabled={replaying !== null}
+                  onClick={() => void checkStatus(entry)}
+                >
+                  Check status
+                </button>
+              </>
             ) : (
               <button type="button" className="inventory-touch" onClick={() => checkStatus(entry)}>
                 Check status

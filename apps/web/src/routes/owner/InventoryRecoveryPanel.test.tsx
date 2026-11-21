@@ -105,4 +105,31 @@ describe('Owner inventory recovery panel', () => {
     expect(mocks.close).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: /resend|retry/i })).toBeNull();
   });
+
+  it('offers exact replay for the current Owner’s unresolved cost resolution', async () => {
+    const costAttempt = {
+      ...recovery,
+      operationType: 'inventory.cost_resolution' as const,
+      originActorId: '20000000-0000-4000-8000-000000000001',
+    };
+    mocks.list.mockResolvedValue([costAttempt]);
+    const replay = vi.fn().mockResolvedValue({ kind: 'recorded', code: 'cost_resolved' });
+    render(<InventoryRecoveryPanel replayCostResolution={replay} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry saved request' }));
+    expect(await screen.findByText('Cost resolution recorded.')).toBeTruthy();
+    expect(replay).toHaveBeenCalledWith(costAttempt.attemptId);
+  });
+
+  it('does not offer cost-resolution replay for another actor’s attempt', async () => {
+    mocks.list.mockResolvedValue([
+      { ...recovery, operationType: 'inventory.cost_resolution' as const },
+    ]);
+    render(
+      <InventoryRecoveryPanel
+        replayCostResolution={vi.fn().mockResolvedValue({ kind: 'recorded' })}
+      />,
+    );
+    expect(await screen.findByRole('button', { name: 'Check status' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /retry saved request/i })).toBeNull();
+  });
 });

@@ -765,6 +765,54 @@ export const inventoryStockReceivePayloadV1Schema = z
       });
   });
 
+/** Owner's prospective cost resolution for stock currently on hand with unknown cost. */
+export const inventoryCostResolutionPayloadV1Schema = z
+  .object({
+    resolutionId: inventoryId,
+    productId: inventoryId,
+    expectedPosition: z
+      .object({
+        entryCount: z.string().regex(/^(0|[1-9][0-9]*)$/u),
+        costedThousandths: z.string().regex(/^(0|[1-9][0-9]*)$/u),
+        uncostedThousandths: z.string().regex(/^(0|[1-9][0-9]*)$/u),
+        valueSubminor: z.string().regex(/^(0|[1-9][0-9]*)$/u),
+      })
+      .strict(),
+    resolveQuantityThousandths: z.string().regex(/^[1-9][0-9]{0,11}$/u),
+    totalCostCents: z.string().regex(/^(0|[1-9][0-9]{0,10})$/u),
+    basis: z.enum(['known', 'known_zero']),
+    evidence: z
+      .string()
+      .trim()
+      .min(1)
+      .max(500)
+      .refine((value) => !/\p{Cc}/u.test(value)),
+  })
+  .strict()
+  .superRefine((payload, ctx) => {
+    if (payload.basis === 'known' && payload.totalCostCents === '0')
+      ctx.addIssue({
+        code: 'custom',
+        path: ['totalCostCents'],
+        message: 'Known cost must be positive.',
+      });
+    if (payload.basis === 'known_zero' && payload.totalCostCents !== '0')
+      ctx.addIssue({
+        code: 'custom',
+        path: ['totalCostCents'],
+        message: 'Free stock must be zero.',
+      });
+    if (
+      BigInt(payload.resolveQuantityThousandths) >
+      BigInt(payload.expectedPosition.uncostedThousandths)
+    )
+      ctx.addIssue({
+        code: 'custom',
+        path: ['resolveQuantityThousandths'],
+        message: 'Cannot exceed unknown stock.',
+      });
+  });
+
 /** Controlled emergency reasons (Sprint 11.4). Free text is not part of the contract. */
 export const EMERGENCY_REASON_CODES = [
   'urgent_restock',
@@ -959,6 +1007,7 @@ export const OPERATION_TYPE_REGISTRY = createOperationTypeRegistry({
   'inventory.write_off': { minPayloadVersion: 1, maxPayloadVersion: 1 },
   'inventory.opening_balance': { minPayloadVersion: 1, maxPayloadVersion: 2 },
   'inventory.stock_receive': { minPayloadVersion: 1, maxPayloadVersion: 1 },
+  'inventory.cost_resolution': { minPayloadVersion: 1, maxPayloadVersion: 1 },
   'stock.count_submit': { minPayloadVersion: 1, maxPayloadVersion: 1 },
   'stock.reconciliation_decide': { minPayloadVersion: 1, maxPayloadVersion: 1 },
   'credit.repayment.record': { minPayloadVersion: 1, maxPayloadVersion: 1 },

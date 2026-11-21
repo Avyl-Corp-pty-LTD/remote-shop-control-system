@@ -118,7 +118,7 @@ create function pg_temp.snaps(k integer, p integer) returns text language sql se
   select coalesce(string_agg(e.cost_state||':'||coalesce(round(e.value_minor_numerator/e.value_minor_denominator)::bigint::text,'-'),',' order by e.recorded_at),'') from private.inventory_cost_entries e
   where e.shop_id=pg_temp.u(k,0,1) and e.entry_purpose='sale_snapshot' and e.product_id=pg_temp.u(k,4,p) $$;
 create function pg_temp.history_md5(k integer) returns text language sql security definer as $$
-  select md5(coalesce(string_agg(e.entry_id::text||e.entry_purpose||e.cost_state||e.quantity_numerator::text||e.costed_quantity_numerator::text||e.uncosted_quantity_numerator::text||coalesce(e.value_minor_numerator::text,'-'),'|' order by e.entry_id),''))
+  select md5(coalesce(string_agg(to_jsonb(e)::text,'|' order by e.entry_id),''))
   from private.inventory_cost_entries e where e.shop_id=pg_temp.u(k,0,1) and e.entry_purpose<>'cost_resolution' $$;
 create function pg_temp.stock(k integer, p integer) returns numeric language sql security definer as $$
   select coalesce(sum(m.quantity_delta),0) from public.inventory_movements m where m.shop_id=pg_temp.u(k,0,1) and m.product_id=pg_temp.u(k,4,p) $$;
@@ -127,7 +127,29 @@ create function pg_temp.nres(k integer) returns bigint language sql security def
 create function pg_temp.profit_json(k integer) returns jsonb language sql security definer as $$
   select (private.profitability_period_facts(pg_temp.u(k,0,1),'DAY',(select business_date from public.shop_sessions where id=pg_temp.u(k,3,1)))) - 'asOf' $$;
 create function pg_temp.fp2(k integer) returns jsonb language sql volatile as $$
-  select public.owner_financial_performance_v2(pg_temp.u(k,0,1),(select business_date from public.shop_sessions where id=pg_temp.u(k,3,1)),(select business_date+1 from public.shop_sessions where id=pg_temp.u(k,3,1))) $$;
+  select public.owner_financial_performance_v2(pg_temp.u(k,0,1),(select business_date from public.shop_sessions where id=pg_temp.u(k,3,1)),(select business_date+1 from public.shop_sessions where id=pg_temp.u(k,3,1)))-'asOf'-'cutoff' $$;
+create function pg_temp.fp1(k integer) returns jsonb language sql volatile as $$
+  select public.owner_financial_position_v1(pg_temp.u(k,0,1),(select business_date from public.shop_sessions where id=pg_temp.u(k,3,1)))-'snapshotAt' $$;
+create function pg_temp.table_hash(k integer, source regclass) returns text language plpgsql security definer as $$
+declare result text;
+begin
+  if source='public.sales'::regclass then
+    select md5(coalesce(string_agg(to_jsonb(x)::text,'|' order by x.id),'')) into result from public.sales x where x.shop_id=pg_temp.u(k,0,1);
+  elsif source='public.sale_lines'::regclass then
+    select md5(coalesce(string_agg(to_jsonb(x)::text,'|' order by x.id),'')) into result from public.sale_lines x where x.shop_id=pg_temp.u(k,0,1);
+  elsif source='public.sale_payments'::regclass then
+    select md5(coalesce(string_agg(to_jsonb(x)::text,'|' order by x.id),'')) into result from public.sale_payments x where x.shop_id=pg_temp.u(k,0,1);
+  elsif source='public.credit_repayments'::regclass then
+    select md5(coalesce(string_agg(to_jsonb(x)::text,'|' order by x.id),'')) into result from public.credit_repayments x where x.shop_id=pg_temp.u(k,0,1);
+  elsif source='public.expenses'::regclass then
+    select md5(coalesce(string_agg(to_jsonb(x)::text,'|' order by x.id),'')) into result from public.expenses x where x.shop_id=pg_temp.u(k,0,1);
+  elsif source='public.inventory_movements'::regclass then
+    select md5(coalesce(string_agg(to_jsonb(x)::text,'|' order by x.id),'')) into result from public.inventory_movements x where x.shop_id=pg_temp.u(k,0,1);
+  else
+    raise exception 'unapproved financial history table';
+  end if;
+  return result;
+end $$;
 revoke execute on all functions in schema pg_temp from public;
 grant execute on all functions in schema pg_temp to authenticated;
 
@@ -135,7 +157,11 @@ grant execute on all functions in schema pg_temp to authenticated;
 select is((select min_payload_version||'..'||max_payload_version from public.operation_types where code='inventory.cost_resolution'),'1..1','the operation type is registered at version 1');
 select is(private.operation_execution_policy('inventory.cost_resolution',1)->>'missingSession','terminal_needs_attention','strict execution policy');
 select ok(rcss_resolution.no_external_effect_v1('inventory.cost_resolution',1),'no external effect');
+select is(private.owner_operation_effect_risk('55910000-0000-4000-8000-000000000001','55910000-0000-4000-8000-000000000002','inventory.cost_resolution'),
+  'NO_EXTERNAL_EFFECT','cost-resolution attempts cannot make the sales report infer an unknown cash, payment or goods effect');
 select lives_ok($$select private.assert_sprint13c_capabilities()$$,'pinned fingerprints hold');
+select lives_ok($$select private.assert_sprint13_2a_capabilities()$$,'the updated Financial Position reader matches its Sprint 13.2A integrity pin');
+select lives_ok($$select private.assert_closing_regime_capabilities()$$,'the cumulative closing capability graph remains valid');
 select ok(not private.offline_operation_eligible('inventory.cost_resolution',1,'{}'::jsonb),'offline: not eligible (online-only)');
 select ok(has_function_privilege('authenticated','public.inventory_cost_resolve(jsonb)','execute') and not has_function_privilege('anon','public.inventory_cost_resolve(jsonb)','execute'),'authenticated executes, anon does not');
 select ok((select relrowsecurity from pg_class where oid='public.inventory_cost_resolutions'::regclass) and not has_table_privilege('authenticated','public.inventory_cost_resolutions','INSERT') and not has_table_privilege('authenticated','public.inventory_cost_resolutions','UPDATE'),'the fact has RLS and no write grants');
@@ -163,8 +189,20 @@ select pg_temp.act(pg_temp.u(1,1,1));
 select is(pg_temp.pos(1,pg_temp.u(1,4,3)),'0 known / 30 unknown / valueMinor 0.00','Sunlight: 30 unknown units remain on hand');
 select is(pg_temp.snaps(1,3),'UNKNOWN:-','the 20 sold units froze an UNKNOWN sale snapshot');
 reset role;
-create temporary table before_resolve(history text, stock numeric, profit jsonb, value numeric) on commit drop;
-insert into before_resolve select pg_temp.history_md5(1), pg_temp.stock(1,3), pg_temp.profit_json(1), (select sum(x.known_value_subminor) from private.cost_report_positions(pg_temp.u(1,0,1)) x);
+create temporary table before_resolve(history text, stock numeric, profit jsonb, value numeric,
+  performance jsonb, financial_position jsonb, movements text, sales text, sale_lines text, sale_payments text,
+  repayments text, expenses text) on commit drop;
+insert into before_resolve(history,stock,profit,value,movements,sales,sale_lines,sale_payments,repayments,expenses)
+ select pg_temp.history_md5(1),pg_temp.stock(1,3),pg_temp.profit_json(1),
+  (select sum(x.known_value_subminor) from private.cost_report_positions(pg_temp.u(1,0,1)) x),
+  pg_temp.table_hash(1,'public.inventory_movements'),pg_temp.table_hash(1,'public.sales'),
+  pg_temp.table_hash(1,'public.sale_lines'),pg_temp.table_hash(1,'public.sale_payments'),
+  pg_temp.table_hash(1,'public.credit_repayments'),pg_temp.table_hash(1,'public.expenses');
+grant all on before_resolve to authenticated;
+set local role authenticated;
+select pg_temp.act(pg_temp.u(1,1,1));
+update before_resolve set performance=pg_temp.fp2(1),financial_position=pg_temp.fp1(1);
+reset role;
 set local role authenticated;
 select pg_temp.act(pg_temp.u(1,1,1));
 
@@ -182,6 +220,8 @@ insert into rj select 'missing position key', public.inventory_cost_resolve(pg_t
 insert into rj select 'extra key', public.inventory_cost_resolve(pg_temp.env(1,49,1,'inventory.cost_resolution',1,jsonb_build_object('resolutionId',pg_temp.u(1,9,49),'productId',pg_temp.u(1,4,3),'expectedPosition',pg_temp.expect(1,3),'resolveQuantityThousandths','1000','totalCostCents','100','basis','known','evidence','x','note','y')))->>'code';
 select is((select string_agg(label||'='||code,'; ' order by label) from rj where code<>'invalid_payload'),null,'every malformed resolution is refused as invalid_payload ('||(select count(*) from rj)||' cases)');
 select is(pg_temp.nres(1)::integer,0,'nothing was written by any refusal');
+select is(pg_temp.res(1,63,3,pg_temp.expect(1,3),'1','1','known','Sub-unit must not be accepted')->>'code','quantity_invalid_for_unit','an each-unit resolution cannot represent 0.001 units');
+select is(pg_temp.nres(1)::integer,0,'unit-precision refusal writes no resolution');
 
 -- the Sunlight resolution
 create temporary table ex50(ex jsonb) on commit drop;
@@ -196,9 +236,19 @@ select is((select history_md5 from (select pg_temp.history_md5(1) history_md5) x
 select is(pg_temp.snaps(1,3),'UNKNOWN:-','the sold units keep their UNKNOWN snapshot: no historical sale is re-costed');
 select is(pg_temp.profit_json(1),(select profit from before_resolve),'the profitability facts of the period are identical before and after: no past figure changed');
 select is(((select sum(x.known_value_subminor) from private.cost_report_positions(pg_temp.u(1,0,1)) x) - (select value from before_resolve))::numeric,15000000000::numeric,'inventory value rose by exactly the resolved R150.00 (in sub-minor units)');
+select is(pg_temp.fp2(1),(select performance from before_resolve),'the Owner financial performance reader preserves sales revenue, gross profit, repayments, expenses and historical COGS after the resolution');
+select is(pg_temp.fp1(1)-'inventory',(select financial_position-'inventory' from before_resolve),'the Owner financial position reader preserves cash, receivables, obligations and completeness');
+select is(((pg_temp.fp1(1)->'inventory'->>'knownCostSubtotalCents')::numeric-(select (financial_position->'inventory'->>'knownCostSubtotalCents')::numeric from before_resolve)),15000::numeric,'the Owner financial position reader adds exactly R150.00 to its disclosed known-cost subtotal');
+select is(pg_temp.table_hash(1,'public.inventory_movements'),(select movements from before_resolve),'the resolution appends no stock movement and leaves every historical movement unchanged');
+select is(pg_temp.table_hash(1,'public.sales'),(select sales from before_resolve),'sales and recorded revenue facts are unchanged');
+select is(pg_temp.table_hash(1,'public.sale_lines'),(select sale_lines from before_resolve),'historical sale-line quantity and COGS source facts are unchanged');
+select is(pg_temp.table_hash(1,'public.sale_payments'),(select sale_payments from before_resolve),'sale tender facts are unchanged');
+select is(pg_temp.table_hash(1,'public.credit_repayments'),(select repayments from before_resolve),'customer repayment facts are unchanged');
+select is(pg_temp.table_hash(1,'public.expenses'),(select expenses from before_resolve),'expense facts are unchanged');
 select is((select count(*)::integer from public.inventory_movements where operation_id=pg_temp.u(1,9,50)),0,'it wrote no inventory movement, purchase or receipt');
 select is((select row(r.basis,r.resolved_quantity_milli,r.total_cost_cents,r.evidence,r.entry_count_before)::text from public.inventory_cost_resolutions r where r.shop_id=pg_temp.u(1,0,1)),
   row('known',30000::numeric,15000::bigint,'Supplier invoice found: R150.00 for the 30 remaining units',(select (pg_temp.expect(1,3)->>'entryCount')::bigint-1))::text,'the fact records basis, quantity, amount, evidence and the approved position');
+select is((select actor_user_id from public.inventory_cost_resolutions where shop_id=pg_temp.u(1,0,1) and resolution_id=pg_temp.u(1,9,50)),pg_temp.u(1,1,1),'the immutable resolution fact records the authorized Owner actor');
 
 -- future sales draw the resolved cost; history stays unknown
 set local role authenticated;
@@ -251,7 +301,10 @@ select is(public.inventory_cost_resolve(pg_temp.env(1,62,1,'inventory.cost_resol
 -- the Owner reader
 select is((select jsonb_agg(x->>'name' order by x->>'name') from jsonb_array_elements(public.owner_unknown_cost_stock_v1(pg_temp.u(1,0,1))->'products') x where x->>'name' in ('Sunlight bar','Mixed pool','Known only','Zero resolve','ABA probe')),'["ABA probe"]'::jsonb,'the Owner screen lists only products that still hold unknown units');
 select is((select (x->>'entryCount')::bigint from jsonb_array_elements(public.owner_unknown_cost_stock_v1(pg_temp.u(1,0,1))->'products') x where x->>'name'='ABA probe'),(pg_temp.expect(1,7)->>'entryCount')::bigint,'and gives the exact entry count to approve');
+select is(jsonb_typeof((select x->'entryCount' from jsonb_array_elements(public.owner_unknown_cost_stock_v1(pg_temp.u(1,0,1))->'products') x where x->>'name'='ABA probe')),'string','the reader serializes entryCount as a string for the strict client contract');
 select is(jsonb_array_length(public.owner_unknown_cost_stock_v1(pg_temp.u(1,0,1))->'recentResolutions'),4,'recent resolutions are listed with their evidence');
+select is((public.owner_unknown_cost_stock_v1(pg_temp.u(1,0,1))->'recentResolutions'->0->>'recordedByUserId'),pg_temp.u(1,1,1)::text,'resolution history identifies the authorized Owner account');
+select is(public.owner_unknown_cost_stock_v1(pg_temp.u(1,0,1))->>'productsTruncated','false','the bounded stock reader discloses when no eligible products were omitted');
 select pg_temp.act(pg_temp.u(1,1,2));
 select throws_ok($$select public.owner_unknown_cost_stock_v1('55910000-0000-4000-8000-000000000001')$$,null,null,'a Worker cannot read the unknown-cost screen');
 select pg_temp.act(pg_temp.u(1,1,1));
@@ -262,6 +315,7 @@ select throws_ok($$update public.inventory_cost_resolutions set total_cost_cents
 select throws_ok($$delete from public.inventory_cost_resolutions$$,null,null,'a resolution fact cannot be deleted');
 select throws_ok($$truncate public.inventory_cost_resolutions$$,null,null,'a resolution fact cannot be truncated');
 select throws_ok($$update private.inventory_cost_entries set cost_state='KNOWN' where entry_purpose='cost_resolution'$$,null,null,'the ledger entry cannot be updated');
+savepoint cost_resolution_integrity_probe;
 select lives_ok($$select private.assert_cost_resolution(pg_temp.u(1,0,1),pg_temp.u(1,9,50))$$,'the deferred check accepts the genuine rows');
 set local session_replication_role=replica;
 update private.inventory_cost_entries set value_minor_numerator=value_minor_numerator+1000000 where shop_id=pg_temp.u(1,0,1) and entry_purpose='cost_resolution' and source_id=pg_temp.u(1,9,50);
@@ -272,6 +326,8 @@ update private.inventory_cost_entries set value_minor_numerator=value_minor_nume
 delete from private.inventory_cost_entries where shop_id=pg_temp.u(1,0,1) and entry_purpose='cost_resolution' and source_id=pg_temp.u(1,9,50);
 set local session_replication_role=origin;
 select throws_ok($$select private.assert_cost_resolution(pg_temp.u(1,0,1),pg_temp.u(1,9,50))$$,'23514','cost resolution entry invariant failed','a missing ledger entry is caught');
+rollback to savepoint cost_resolution_integrity_probe;
+release savepoint cost_resolution_integrity_probe;
 
 -- ====================== shop 2: not activated ======================
 set local role authenticated;
@@ -301,8 +357,57 @@ set local role authenticated;
 select pg_temp.act(pg_temp.u(3,1,1));
 select is(pg_temp.res(3,30,3,(select ex from ex3),'1000','100','known','x')->>'code','session_not_active','3: a closing session refuses a resolution');
 reset role;
+
+-- Same-shop session isolation: after the original session closes, its ID cannot authorize a write
+-- against the newly-current session, even though both session IDs belong to this shop.
+reset role;
+set local session_replication_role=replica;
+update public.shop_sessions set state='closed',closed_at=clock_timestamp(),closed_by=pg_temp.u(3,1,1)
+ where id=pg_temp.u(3,3,1);
+set local session_replication_role=origin;
+set local role authenticated;
+select pg_temp.act(pg_temp.u(3,1,1));
+select is((public.open_shop_session(pg_temp.u(3,3,2),pg_temp.u(3,0,1))).state::text,'open','a new current session can open after the prior synthetic session closes');
+select is(pg_temp.res(3,31,3,(select ex from ex3),'1000','100','known','old session probe')->>'code','session_not_current','an older same-shop session cannot authorize a stock-cost resolution');
+select is(pg_temp.nres(3)::integer,0,'old-session refusal writes no resolution fact');
+reset role;
 set local role anon;
 select throws_ok($$select public.inventory_cost_resolve('{}'::jsonb)$$,'42501',null,'an anonymous caller is refused');
+reset role;
+
+-- Reader bound: synthetic rollback-only reader fixtures make 201 products eligible.
+set local role authenticated;
+select pg_temp.act(pg_temp.u(1,1,1));
+do $$ begin
+ for i in 0..200 loop perform pg_temp.newprod(1,100+i,'Bounded stock '||lpad(i::text,3,'0')); end loop;
+end $$;
+reset role;
+create temporary table bounded_reader_movement_fixtures(product_id uuid primary key,movement_id uuid not null) on commit drop;
+insert into bounded_reader_movement_fixtures
+ select p.id,gen_random_uuid() from public.products p
+ where p.shop_id=pg_temp.u(1,0,1) and p.name like 'Bounded stock %';
+set local session_replication_role=replica;
+insert into public.inventory_movements(id,shop_id,product_id,product_kind,unit_code,quantity_delta,movement_type,
+  opening_line_id,operation_id,shop_session_id,actor_user_id,ledger_seq,ledger_seq_basis)
+ select f.movement_id,p.shop_id,p.id,'physical',p.unit_code,1,'opening_balance',gen_random_uuid(),o.operation_id,
+  o.shop_session_id,o.actor_user_id,900000000+row_number() over(order by p.id),'recorded'
+ from bounded_reader_movement_fixtures f join public.products p on p.id=f.product_id and p.shop_id=pg_temp.u(1,0,1)
+ cross join lateral (select operation_id,shop_session_id,actor_user_id from public.operations
+   where shop_id=pg_temp.u(1,0,1) and operation_type='inventory.costing.activate' limit 1) o;
+insert into private.inventory_cost_entries(shop_id,entry_purpose,activation_id,calculation_contract_version,product_id,
+  product_kind,unit_code,cost_state,quantity_numerator,quantity_denominator,costed_quantity_numerator,costed_quantity_denominator,
+  uncosted_quantity_numerator,uncosted_quantity_denominator,value_minor_numerator,value_minor_denominator,movement_id,
+  movement_ledger_seq,source_kind,source_id,operation_id,shop_session_id,actor_user_id)
+ select p.shop_id,'inventory_movement',a.activation_id,a.calculation_contract_version,p.id,'physical',p.unit_code,'UNKNOWN',
+  1000,1000,0,1000,1000,1000,null,null,m.id,m.ledger_seq,'inventory_movement',m.id,m.operation_id,m.shop_session_id,m.actor_user_id
+ from bounded_reader_movement_fixtures f join public.inventory_movements m on m.id=f.movement_id
+ join public.products p on p.id=f.product_id and p.shop_id=pg_temp.u(1,0,1)
+ join private.inventory_costing_activations a on a.shop_id=p.shop_id;
+set local session_replication_role=origin;
+set local role authenticated;
+select pg_temp.act(pg_temp.u(1,1,1));
+select is(jsonb_array_length(public.owner_unknown_cost_stock_v1(pg_temp.u(1,0,1))->'products'),200,'the Owner reader returns no more than 200 eligible products');
+select is(public.owner_unknown_cost_stock_v1(pg_temp.u(1,0,1))->>'productsTruncated','true','the Owner reader discloses that additional eligible products were omitted');
 reset role;
 
 select * from finish();

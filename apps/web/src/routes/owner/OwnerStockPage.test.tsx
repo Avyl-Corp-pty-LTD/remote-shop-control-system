@@ -222,7 +222,7 @@ describe('Owner stock page', () => {
   it('renders Procurement without mounting the Products workspace', async () => {
     renderPage('procurement');
 
-    // Procurement is retired: only the earlier-orders view remains, with no order composer or suppliers.
+    // New orders and supplier administration are retired, while the legacy payment path remains reachable.
     expect(
       await screen.findByRole('heading', { name: 'Earlier purchase orders' }),
     ).toBeInTheDocument();
@@ -231,7 +231,12 @@ describe('Owner stock page', () => {
       within(sections)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Overview', 'Orders', 'Deliveries']);
+    ).toEqual(['Overview', 'Orders', 'Deliveries', 'Emergency']);
+    expect(
+      screen.getByText(
+        /Emergency purchase entry remains temporarily because it records real payment activity/u,
+      ),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Create purchase order' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Products & Inventory' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Product inventory' })).toBeNull();

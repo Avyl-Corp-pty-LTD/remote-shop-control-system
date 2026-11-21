@@ -100,7 +100,7 @@ export function OwnerProcurementPanel(props: Props) {
   const [searchParams] = useSearchParams();
   const requestedSection = searchParams.get('procurement');
   const visibleSections: readonly (typeof PROCUREMENT_SECTIONS)[number][] = props.legacyOnly
-    ? ['overview', 'orders', 'deliveries']
+    ? ['overview', 'orders', 'deliveries', 'emergency']
     : PROCUREMENT_SECTIONS;
   const section = visibleSections.find((item) => item === requestedSection) ?? 'overview';
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
@@ -644,7 +644,7 @@ export function OwnerProcurementPanel(props: Props) {
       </h2>
       <p>
         {props.legacyOnly
-          ? 'These orders were created before LUNA simplified stock. You can finish receiving them and review them here. To add new stock, use Receive stock.'
+          ? 'Earlier orders remain here for delivery and history. Emergency purchase entry remains temporarily because it records real payment activity. Receive stock records quantity and cost only.'
           : 'Orders, received stock, and payments are recorded as separate events.'}
       </p>
       <nav className="procurement-sections" aria-label="Procurement sections">
@@ -742,8 +742,8 @@ export function OwnerProcurementPanel(props: Props) {
                 Review delivery reports
               </Link>
               {' · '}
-              <Link to="/owner/stock?view=procurement&procurement=emergency">
-                View emergency purchases
+              <Link to="/owner/stock?view=costing#resolve-unknown-cost-title">
+                Resolve unknown stock cost
               </Link>
             </p>
           </section>

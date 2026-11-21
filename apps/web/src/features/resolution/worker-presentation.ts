@@ -213,6 +213,7 @@ const TYPE_LABELS: Readonly<Record<string, string>> = {
   'purchase.receive': 'Stock delivery',
   'purchase.record_emergency': 'Emergency purchase',
   'inventory.stock_receive': 'Stock received',
+  'inventory.cost_resolution': 'Stock cost resolved',
   'stock.count_submit': 'Stock count',
   'cash.count': 'Cash count',
   'inventory.write_off': 'Stock write-off',

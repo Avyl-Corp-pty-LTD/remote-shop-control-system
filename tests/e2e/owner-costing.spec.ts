@@ -222,7 +222,7 @@ for (const vp of VIEWPORTS) {
       header: await sizeOf(page, anchors.header),
     };
     for (let round = 0; round < 3; round += 1) {
-      for (const section of ['Overview', 'Products', 'Procurement', 'Costing', 'Stock counts']) {
+      for (const section of ['Overview', 'Products', 'Receive stock', 'Costing', 'Stock counts']) {
         const name = section === 'Stock counts' ? 'Reconciliation' : section;
         await stockNav.getByRole('link', { name }).click();
         await expect(stockNav.getByRole('link', { name })).toHaveAttribute('aria-current', 'page');
@@ -230,8 +230,8 @@ for (const vp of VIEWPORTS) {
         await expect(page.getByRole('heading', { name: 'Stock costing' })).toHaveCount(
           name === 'Costing' ? 1 : 0,
         );
-        await expect(page.getByRole('heading', { name: 'Procurement', exact: true })).toHaveCount(
-          name === 'Procurement' ? 1 : 0,
+        await expect(stockNav.getByRole('link', { name: 'Procurement', exact: true })).toHaveCount(
+          0,
         );
         expect(await rect(page, anchors.stockNav)).toEqual(before.stockNav);
         expect(await sizeOf(page, anchors.header)).toEqual(before.header);
@@ -240,22 +240,7 @@ for (const vp of VIEWPORTS) {
         await noHorizontalScroll(page);
       }
     }
-    // Procurement sub-tabs.
-    await stockNav.getByRole('link', { name: 'Procurement' }).click();
-    const sub = page.getByRole('navigation', { name: 'Procurement sections' });
-    await expect(sub).toBeVisible();
-    const links = await sub.getByRole('link').allInnerTexts();
-    expect(links.length).toBeGreaterThan(1);
-    for (const text of links) {
-      await sub.getByRole('link', { name: text, exact: true }).click();
-      await expect(sub.getByRole('link', { name: text, exact: true })).toHaveAttribute(
-        'aria-current',
-        'page',
-      );
-      expect(await rect(page, anchors.stockNav)).toEqual(before.stockNav);
-      expect(await sizeOf(page, anchors.header)).toEqual(before.header);
-      await noHorizontalScroll(page);
-    }
+    await expect(page.getByRole('navigation', { name: 'Procurement sections' })).toHaveCount(0);
   });
 }
 
@@ -306,7 +291,9 @@ test('A reader failure hides every amount and offers a working retry', async ({ 
   const cards = page.getByRole('list', { name: 'Costing summary' });
   await expect(cards.getByText('Unavailable')).toHaveCount(3);
   await expect(cards).not.toContainText(/R\d/);
-  await expect(page.getByRole('alert')).toHaveCount(1);
+  await expect(
+    page.getByText('Stock valuation could not be loaded, so no amounts are shown.'),
+  ).toBeVisible();
   server.valuation = activeValuation;
   await page.getByRole('button', { name: 'Retry valuation' }).click();
   await expect(page.getByRole('list', { name: 'Costing summary' })).toContainText('R11.90');

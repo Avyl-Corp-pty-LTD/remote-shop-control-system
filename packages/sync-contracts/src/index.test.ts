@@ -33,6 +33,7 @@ import {
   inventoryOpeningPayloadV1Schema,
   inventoryOpeningPayloadV2Schema,
   inventoryStockReceivePayloadV1Schema,
+  inventoryCostResolutionPayloadV1Schema,
   OFFLINE_ELIGIBLE_OPERATIONS,
 } from './index';
 import { semanticHashGoldenVectors } from './golden-vectors';
@@ -754,6 +755,50 @@ describe('Sprint 7 inventory payload contracts', () => {
     expect(
       inventoryStockReceivePayloadV1Schema.safeParse({ receiptId: a, lines: [], supplierId: a })
         .success,
+    ).toBe(false);
+  });
+
+  it('cost resolution v1 is strict, bounded by unknown stock, and online-only', () => {
+    expect(OPERATION_TYPE_REGISTRY['inventory.cost_resolution']).toEqual({
+      minPayloadVersion: 1,
+      maxPayloadVersion: 1,
+    });
+    expect(
+      OFFLINE_ELIGIBLE_OPERATIONS.some((o) => o.operationType === 'inventory.cost_resolution'),
+    ).toBe(false);
+    const payload = {
+      resolutionId: a,
+      productId: c,
+      expectedPosition: {
+        entryCount: '4',
+        costedThousandths: '1000',
+        uncostedThousandths: '2000',
+        valueSubminor: '500000000',
+      },
+      resolveQuantityThousandths: '2000',
+      totalCostCents: '30000',
+      basis: 'known',
+      evidence: 'Invoice 42',
+    };
+    expect(inventoryCostResolutionPayloadV1Schema.safeParse(payload).success).toBe(true);
+    expect(
+      inventoryCostResolutionPayloadV1Schema.safeParse({
+        ...payload,
+        resolveQuantityThousandths: '2001',
+      }).success,
+    ).toBe(false);
+    expect(
+      inventoryCostResolutionPayloadV1Schema.safeParse({ ...payload, totalCostCents: '0' }).success,
+    ).toBe(false);
+    expect(
+      inventoryCostResolutionPayloadV1Schema.safeParse({
+        ...payload,
+        basis: 'known_zero',
+        totalCostCents: '30000',
+      }).success,
+    ).toBe(false);
+    expect(
+      inventoryCostResolutionPayloadV1Schema.safeParse({ ...payload, reason: 'extra' }).success,
     ).toBe(false);
   });
 

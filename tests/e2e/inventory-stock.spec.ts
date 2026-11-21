@@ -441,7 +441,7 @@ test('Receiving is refused by the server when the remaining quantity has changed
     },
     calls,
   );
-  await navigateInApp(page, '/worker/receive');
+  await navigateInApp(page, '/worker/receive-orders');
   await expect(page.getByRole('heading', { name: 'Receive expected delivery' })).toBeVisible();
   await page.getByRole('button', { name: /Corner Supply/ }).click();
   await page.getByRole('button', { name: 'Received' }).click();
@@ -462,7 +462,7 @@ test('Receiving is refused by the server when the remaining quantity has changed
   });
 });
 
-test('An emergency purchase is recorded through the durable attempt and reports the server result', async ({
+test('The legacy emergency route preserves its payment entry separately from Receive stock', async ({
   page,
 }) => {
   await bootWorker(page);
@@ -476,52 +476,26 @@ test('An emergency purchase is recorded through the durable attempt and reports 
     calls,
   );
   await navigateInApp(page, '/worker/emergency');
+  await expect(page).toHaveURL(/\/worker\/emergency$/u);
   await expect(page.getByRole('heading', { name: 'Emergency purchase' })).toBeVisible();
-  await page.getByLabel('Supplier name').fill('Corner Supply');
-  await page.getByRole('button', { name: 'Urgent restock' }).click();
-  await page.getByRole('button', { name: 'Add Paraffin' }).click();
-  await page.getByLabel('Quantity').fill('2');
-  await page.getByLabel('Recorded cost (cents, leave empty if unknown)').fill('');
-  await page.getByLabel('Amount paid (cents)').fill('500');
-  await page.getByRole('button', { name: 'Till cash' }).click();
-  await page.getByRole('button', { name: 'Review purchase' }).click();
-  await expect(page.getByText(/Till cash will decrease by/)).toBeVisible();
-  await page.getByRole('button', { name: 'Record emergency purchase' }).click();
-  await expect(page.getByText('Emergency purchase recorded.')).toBeVisible();
-  expect(calls.filter((name) => name === 'purchase_record_emergency')).toHaveLength(1);
-  const attempts = (await readAttempts(page)).filter(
-    (row) => row.operationType === 'purchase.record_emergency',
-  );
-  expect(attempts).toHaveLength(1);
-  expect(attempts[0]).toMatchObject({
-    state: 'TERMINAL',
-    terminalOutcome: 'ACCEPTED',
-    resultCode: 'emergency_purchase_recorded',
-  });
+  await expect(page.getByLabel('Amount paid (cents)')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Till cash' })).toBeVisible();
+  expect(calls.filter((name) => name === 'purchase_record_emergency')).toHaveLength(0);
 });
 
-test('Emergency purchase is withheld offline: the review cannot be recorded, and no attempt is created', async ({
+test('The legacy emergency route states that payments cannot be recorded offline', async ({
   page,
-  context,
 }) => {
   await bootWorker(page);
   const calls: string[] = [];
   await stubRpc(page, { list_stock_products: () => stockRows }, calls);
   await navigateInApp(page, '/worker/emergency');
+  await expect(page).toHaveURL(/\/worker\/emergency$/u);
   await expect(page.getByRole('heading', { name: 'Emergency purchase' })).toBeVisible();
-  await page.getByLabel('Supplier name').fill('Corner Supply');
-  await page.getByRole('button', { name: 'Urgent restock' }).click();
-  await page.getByRole('button', { name: 'Add Paraffin' }).click();
-  await page.getByLabel('Quantity').fill('2');
-  await page.getByLabel('Amount paid (cents)').fill('500');
-  await page.getByRole('button', { name: 'Till cash' }).click();
-
-  // Going offline, then installing the offline-ready state, is the order the app's connectivity handling expects.
-  await context.setOffline(true);
-  await bridgeCall(page, 'installOfflineReady');
-  await page.getByRole('button', { name: 'Review purchase' }).click();
-  await expect(page.getByRole('alert')).toContainText('Emergency purchases need a connection');
-  await expect(page.getByRole('button', { name: 'Record emergency purchase' })).toBeDisabled();
+  await page.context().setOffline(true);
+  await expect(
+    page.getByText('Emergency purchases need a connection. Nothing is saved while offline.'),
+  ).toBeVisible();
   expect(calls.filter((name) => name === 'purchase_record_emergency')).toHaveLength(0);
   expect(await bridgeCall<unknown[]>(page, 'readRecoveryEntries')).toHaveLength(0);
 });

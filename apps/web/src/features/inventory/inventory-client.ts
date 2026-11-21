@@ -4,7 +4,13 @@ import type { Database } from '../../data/remote/database.types';
 import { createSupabaseInventoryRpcPort } from '../../data/remote/inventory-rpc-port';
 import type { ShopLocalDatabase } from '../../data/local/database';
 import type { InventoryOperationAttemptRecord } from '../../data/local/database';
-import { getInventoryAttempt, runInventoryAttempt } from '../../data/local/inventory-attempts';
+import {
+  getInventoryAttempt,
+  listOpenInventoryAttemptRecovery,
+  recordInventoryAttemptTerminal,
+  recordInventoryAttemptUnresolved,
+  runInventoryAttempt,
+} from '../../data/local/inventory-attempts';
 import {
   createInventoryOperationTransport,
   type InventoryRpcPort,
@@ -14,6 +20,8 @@ import { parseQuantityThousandths } from './inventory-domain';
 
 const uuid = z.string().uuid();
 const thousandths = z.string().regex(/^-?\d+$/u);
+const resolvedQuantityThousandths = z.string().regex(/^[1-9][0-9]{0,11}$/u);
+const resolutionCostCents = z.string().regex(/^(0|[1-9][0-9]{0,10})$/u);
 
 export const stockProductRowSchema = z
   .object({
@@ -133,7 +141,8 @@ async function submit(
       | 'inventory.stock_receive'
       | 'inventory.costing.checkpoint_attest'
       | 'inventory.costing.declaration_save'
-      | 'inventory.costing.activate';
+      | 'inventory.costing.activate'
+      | 'inventory.cost_resolution';
     readonly payloadVersion: 1 | 2;
     readonly payload: Record<string, unknown>;
   },
@@ -426,6 +435,182 @@ export function submitStockReceive(
     operationType: 'inventory.stock_receive',
     payloadVersion: 1,
     payload: { receiptId: input.receiptId, lines },
+  });
+}
+
+/** Lists only this actor's unresolved stock receipts; recovery metadata contains no financial payload. */
+export async function listPendingStockReceiveAttempts(
+  ctx: Pick<InventoryRecordContext, 'db' | 'shopId' | 'actorId'>,
+): Promise<string[]> {
+  const rows = await listOpenInventoryAttemptRecovery(ctx.db, ctx.shopId);
+  const pending: string[] = [];
+  for (const row of rows) {
+    if (row.originActorId !== ctx.actorId || row.operationType !== 'inventory.stock_receive')
+      continue;
+    const attempt = await getInventoryAttempt(ctx.db, {
+      shopId: ctx.shopId,
+      actorId: ctx.actorId,
+      attemptId: row.attemptId,
+    });
+    if (attempt?.state === 'SUBMITTED' && attempt.operationType === 'inventory.stock_receive')
+      pending.push(attempt.attemptId);
+  }
+  return pending;
+}
+
+/** Replays the exact durable envelope for one actor-scoped SUBMITTED receipt. Never uses the current form. */
+export async function replayPendingStockReceive(
+  ctx: Pick<InventoryRecordContext, 'db' | 'actorId' | 'shopId' | 'port'>,
+  attemptId: string,
+): Promise<InventorySubmitResult> {
+  const key = { shopId: ctx.shopId, actorId: ctx.actorId, attemptId };
+  const attempt = await getInventoryAttempt(ctx.db, key);
+  if (!attempt || attempt.operationType !== 'inventory.stock_receive')
+    return { kind: 'not_sent', message: 'The saved receipt could not be found for this account.' };
+  if (attempt.state === 'TERMINAL') return resultFrom(attempt);
+  if (attempt.state !== 'SUBMITTED')
+    return { kind: 'not_sent', message: 'This saved receipt was never sent.' };
+  try {
+    const outcome = await createInventoryOperationTransport(ctx.port)(attempt.envelope);
+    if (outcome.kind === 'canonical')
+      await recordInventoryAttemptTerminal(ctx.db, key, outcome.outcome, outcome.code);
+    else if (outcome.kind === 'no_commit')
+      await recordInventoryAttemptTerminal(ctx.db, key, 'NOT_RECORDED', outcome.code);
+    else await recordInventoryAttemptUnresolved(ctx.db, key, outcome.code);
+  } catch {
+    // A concurrent tab may already have closed the attempt, or local storage may be unavailable.
+    // Re-read the canonical local state before reporting uncertainty.
+  }
+  const current = await getInventoryAttempt(ctx.db, key);
+  return current ? resultFrom(current) : { kind: 'unresolved', operationId: attempt.operationId };
+}
+
+/** Replays the exact durable envelope for one Owner cost-resolution attempt. */
+export async function replayPendingUnknownCostResolution(
+  ctx: Pick<InventoryRecordContext, 'db' | 'actorId' | 'shopId' | 'port'>,
+  attemptId: string,
+): Promise<InventorySubmitResult> {
+  const key = { shopId: ctx.shopId, actorId: ctx.actorId, attemptId };
+  const attempt = await getInventoryAttempt(ctx.db, key);
+  if (!attempt || attempt.operationType !== 'inventory.cost_resolution')
+    return {
+      kind: 'not_sent',
+      message: 'The saved cost resolution could not be found for this account.',
+    };
+  if (attempt.state === 'TERMINAL') return resultFrom(attempt);
+  if (attempt.state !== 'SUBMITTED')
+    return { kind: 'not_sent', message: 'This saved cost resolution was never sent.' };
+  try {
+    const outcome = await createInventoryOperationTransport(ctx.port)(attempt.envelope);
+    if (outcome.kind === 'canonical')
+      await recordInventoryAttemptTerminal(ctx.db, key, outcome.outcome, outcome.code);
+    else if (outcome.kind === 'no_commit')
+      await recordInventoryAttemptTerminal(ctx.db, key, 'NOT_RECORDED', outcome.code);
+    else await recordInventoryAttemptUnresolved(ctx.db, key, outcome.code);
+  } catch {
+    // Keep the frozen attempt available for another exact replay after a transport failure.
+  }
+  const current = await getInventoryAttempt(ctx.db, key);
+  return current ? resultFrom(current) : { kind: 'unresolved', operationId: attempt.operationId };
+}
+
+export type UnknownCostPosition = {
+  readonly entryCount: string;
+  readonly costedThousandths: string;
+  readonly uncostedThousandths: string;
+  readonly valueSubminor: string;
+};
+
+const unknownCostStockSchema = z
+  .object({
+    definitionVersion: z.literal(1),
+    costingActive: z.boolean(),
+    productsTruncated: z.boolean(),
+    products: z
+      .array(
+        z
+          .object({
+            productId: uuid,
+            name: z.string().min(1).max(120),
+            unitCode: z.string().min(1).max(24),
+            unitMaxDecimals: z.number().int().min(0).max(3),
+            onHandThousandths: z.string().regex(/^(0|[1-9][0-9]{0,11})$/u),
+            costedThousandths: z.string().regex(/^(0|[1-9][0-9]{0,11})$/u),
+            uncostedThousandths: z.string().regex(/^(0|[1-9][0-9]{0,11})$/u),
+            valueSubminor: z.string().regex(/^(0|[1-9][0-9]{0,16})$/u),
+            entryCount: z.string().regex(/^(0|[1-9][0-9]{0,18})$/u),
+          })
+          .strict(),
+      )
+      .max(200),
+    recentResolutions: z
+      .array(
+        z
+          .object({
+            resolutionId: uuid,
+            productId: uuid,
+            productName: z.string().min(1).max(120),
+            unitCode: z.string().min(1).max(24),
+            resolvedThousandths: resolvedQuantityThousandths,
+            totalCostCents: resolutionCostCents,
+            basis: z.enum(['known', 'known_zero']),
+            evidence: z.string().max(500),
+            recordedAt: z.string().min(1).max(50),
+            recordedByRole: z.literal('owner'),
+            recordedByUserId: uuid,
+          })
+          .strict(),
+      )
+      .max(20),
+  })
+  .strict();
+export type UnknownCostStockRead = z.infer<typeof unknownCostStockSchema>;
+
+export async function loadUnknownCostStock(
+  client: SupabaseClient<Database>,
+  shopId: string,
+): Promise<UnknownCostStockRead> {
+  const { data, error } = await client.rpc('owner_unknown_cost_stock_v1', { p_shop_id: shopId });
+  if (error) throw error;
+  return unknownCostStockSchema.parse(data);
+}
+
+export function submitUnknownCostResolution(
+  ctx: InventoryRecordContext,
+  input: {
+    readonly attemptId: string;
+    readonly resolutionId: string;
+    readonly productId: string;
+    readonly expectedPosition: UnknownCostPosition;
+    readonly resolveQuantityThousandths: string;
+    readonly totalCostCents: string;
+    readonly basis: 'known' | 'known_zero';
+    readonly evidence: string;
+  },
+): Promise<InventorySubmitResult> {
+  const evidence = input.evidence.trim();
+  if (!/^[1-9][0-9]{0,11}$/u.test(input.resolveQuantityThousandths))
+    throw new TypeError('Enter a quantity above zero.');
+  if (input.basis === 'known_zero') {
+    if (input.totalCostCents !== '0') throw new TypeError('Free stock must have a total of R0.00.');
+  } else if (!/^[1-9][0-9]{0,10}$/u.test(input.totalCostCents)) {
+    throw new TypeError('Enter the total paid, or choose “It was free (R0.00)”.');
+  }
+  if (!evidence || evidence.length > 500 || /\p{Cc}/u.test(evidence))
+    throw new TypeError('Add a reason or source for this cost (up to 500 characters).');
+  return submit(ctx, {
+    attemptId: input.attemptId,
+    operationType: 'inventory.cost_resolution',
+    payloadVersion: 1,
+    payload: {
+      resolutionId: input.resolutionId,
+      productId: input.productId,
+      expectedPosition: input.expectedPosition,
+      resolveQuantityThousandths: input.resolveQuantityThousandths,
+      totalCostCents: input.totalCostCents,
+      basis: input.basis,
+      evidence,
+    },
   });
 }
 

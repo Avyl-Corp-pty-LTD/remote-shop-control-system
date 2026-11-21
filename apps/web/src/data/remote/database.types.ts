@@ -5910,6 +5910,8 @@ export type Database = {
       inventory_convert: { Args: { p_envelope: Json }; Returns: Json }
       inventory_opening_balance: { Args: { p_envelope: Json }; Returns: Json }
       inventory_stock_receive: { Args: { p_envelope: Json }; Returns: Json }
+      inventory_cost_resolve: { Args: { p_envelope: Json }; Returns: Json }
+      owner_unknown_cost_stock_v1: { Args: { p_shop_id: string }; Returns: Json }
       inventory_write_off: { Args: { p_envelope: Json }; Returns: Json }
       list_count_scope: {
         Args: { p_session_id: string; p_shop_id: string }

@@ -27,7 +27,7 @@ describe('costing phase and banner', () => {
     const active = status({ state: 'ACTIVE', missingDeclarations: 2 });
     expect(costingBlockers(active)).toEqual([]);
     expect(costingBannerCopy(active).body).toMatch(/opening stock/u);
-    expect(costingBannerCopy(active).body).toMatch(/Procurement/u);
+    expect(costingBannerCopy(active).body).toMatch(/Receive stock/u);
     // Before activation a missing declaration still blocks.
     expect(costingBlockers(status({ state: 'BLOCKED', missingDeclarations: 2 })).length).toBe(1);
   });

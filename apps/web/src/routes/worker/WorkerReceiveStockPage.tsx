@@ -3,13 +3,16 @@ import { Link } from 'react-router-dom';
 import { useAccess } from '../../auth/useAccess';
 import { localDatabase } from '../../data/local/database';
 import { getSupabaseClient } from '../../data/remote/client';
+import { createSupabaseInventoryRpcPort } from '../../data/remote/inventory-rpc-port';
 import { useShopSession } from '../../features/sessions/useShopSession';
 import {
   createRecordContext,
   loadReceivingLines,
   loadStockProducts,
+  listPendingStockReceiveAttempts,
   NOT_SENT_MESSAGE,
   submitStockReceive,
+  replayPendingStockReceive,
   type StockProductRow,
 } from '../../features/inventory/inventory-client';
 import { useOnline } from '../../features/inventory/use-online';
@@ -105,6 +108,37 @@ export default function WorkerReceiveStockPage() {
     return { kind: 'refused', code: outcome.code };
   }
 
+  const restorePendingStockReceipts = useCallback(() => {
+    if (!account || account.role !== 'worker') return Promise.resolve([] as string[]);
+    return listPendingStockReceiveAttempts({
+      db: localDatabase,
+      shopId: account.shopId,
+      actorId: account.userId,
+    });
+  }, [account]);
+
+  const recoverStockReceipt = useCallback(
+    async (attemptId: string): Promise<StockReceiveOutcome> => {
+      const state = getSupabaseClient();
+      if (!account || account.role !== 'worker' || state.kind !== 'ready')
+        return { kind: 'not_sent', message: NOT_SENT_MESSAGE };
+      const result = await replayPendingStockReceive(
+        {
+          db: localDatabase,
+          shopId: account.shopId,
+          actorId: account.userId,
+          port: createSupabaseInventoryRpcPort(state.client),
+        },
+        attemptId,
+      );
+      if (result.kind === 'recorded') return { kind: 'recorded' };
+      if (result.kind === 'unresolved') return { kind: 'unresolved' };
+      if (result.kind === 'not_sent') return { kind: 'not_sent', message: result.message };
+      return { kind: 'refused', code: result.code };
+    },
+    [account],
+  );
+
   return (
     <WorkerShell>
       <section className="inventory-page" aria-labelledby="receive-stock-title">
@@ -120,6 +154,8 @@ export default function WorkerReceiveStockPage() {
           products={products}
           productsState={productsState}
           role="worker"
+          restorePending={restorePendingStockReceipts}
+          recover={recoverStockReceipt}
           submit={submit}
         />
         {waitingOrders > 0 ? (

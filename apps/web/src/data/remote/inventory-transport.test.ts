@@ -102,6 +102,16 @@ describe('inventory RPC outcome classification (Sprint 11.4)', () => {
     expect(outcome).toMatchObject({ kind: 'canonical', outcome: 'ACCEPTED' });
   });
 
+  it('routes unknown-cost resolution to the dedicated canonical writer', async () => {
+    const invoke = vi.fn(async () => ({
+      data: { state: 'accepted', code: 'cost_resolved' },
+      error: null,
+    }));
+    const envelope = { operationType: 'inventory.cost_resolution', operationId: 'x' };
+    await createInventoryOperationTransport({ invoke })(envelope);
+    expect(invoke).toHaveBeenCalledWith('inventory_cost_resolve', envelope);
+  });
+
   it('routes procurement and costing operations through their existing RPC contracts', async () => {
     const invoke = vi.fn(async () => ({
       data: { state: 'accepted', code: 'recorded' },

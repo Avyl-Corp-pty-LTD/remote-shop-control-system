@@ -201,6 +201,15 @@ function WorkerOperationsContent({ shopId }: { readonly shopId: string }) {
             unavailableReason={procurement.reason}
           />
           <WorkerActionTile
+            available={procurement.enabled}
+            description="Legacy emergency purchase with its existing payment record. Receive stock does not record payment."
+            icon={PackagePlus}
+            id="worker-ops-emergency-purchase"
+            title="Emergency purchase (legacy)"
+            to="/worker/emergency"
+            unavailableReason={procurement.reason}
+          />
+          <WorkerActionTile
             available={closing.enabled}
             description="Count what you can see. Expected stock stays hidden."
             icon={PackageSearch}

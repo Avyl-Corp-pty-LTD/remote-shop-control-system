@@ -45,6 +45,7 @@ const WorkerCashCountPage = lazy(() => import('../routes/worker/WorkerCashCountP
 const WorkerCashDepositPage = lazy(() => import('../routes/worker/WorkerCashDepositPage'));
 const WorkerReceivePage = lazy(() => import('../routes/worker/WorkerReceivePage'));
 const WorkerReceiveStockPage = lazy(() => import('../routes/worker/WorkerReceiveStockPage'));
+const WorkerEmergencyPage = lazy(() => import('../routes/worker/WorkerEmergencyPage'));
 const WorkerSavedItemPage = lazy(() => import('../routes/worker/WorkerSavedItemPage'));
 const WorkerCustomersPage = lazy(() => import('../routes/worker/WorkerCustomersPage'));
 const WorkerOperationsPage = lazy(() => import('../routes/worker/WorkerOperationsPage'));
@@ -498,7 +499,11 @@ function AppRoutes() {
               path="/worker/receive-stock"
               element={<Navigate to="/worker/receive" replace />}
             />
-            <Route path="/worker/emergency" element={<Navigate to="/worker/receive" replace />} />
+            {/* Kept temporarily because this legacy writer records real cash/non-cash payments. */}
+            <Route
+              path="/worker/emergency"
+              element={<WorkerOnlineInventoryRoute page={WorkerEmergencyPage} />}
+            />
             <Route
               path="/worker/saved"
               element={<WorkerOnlineInventoryRoute page={WorkerSavedWorkPage} />}

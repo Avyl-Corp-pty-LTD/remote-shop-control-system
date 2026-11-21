@@ -1,10 +1,11 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { InventoryRecoveryPanel } from './InventoryRecoveryPanel';
 import { OwnerStockReconciliation } from './OwnerStockReconciliation';
 import { ActivateCostingCard } from './ActivateCostingCard';
 import { OwnerCostingWorkspace, type CostingValuationRead } from './OwnerCostingWorkspace';
+import { ResolveUnknownCostPanel } from './ResolveUnknownCostPanel';
 import { useCostingSetupState } from './ownerCostingSetupState';
 import {
   EMPTY_OPENING_COST_DRAFT,
@@ -29,6 +30,7 @@ import {
 import { useAccess } from '../../auth/useAccess';
 import { localDatabase } from '../../data/local/database';
 import { getSupabaseClient } from '../../data/remote/client';
+import { createSupabaseInventoryRpcPort } from '../../data/remote/inventory-rpc-port';
 import { invalidateOwnerModules } from '../../data/remote/owner-dashboard';
 import { useOwnerOnlineGuard } from '../../features/owner/assert-owner-online';
 import { useShopSession } from '../../features/sessions/useShopSession';
@@ -39,12 +41,18 @@ import {
 import { listOpenInventoryAttemptRecovery } from '../../data/local/inventory-attempts';
 import {
   loadEmergencyCostAttention,
+  loadUnknownCostStock,
   loadReceivingLines,
   loadStockProducts,
+  listPendingStockReceiveAttempts,
   setLowStockThreshold,
   createRecordContext,
   submitOpeningStock,
   submitStockReceive,
+  replayPendingStockReceive,
+  replayPendingUnknownCostResolution,
+  submitUnknownCostResolution,
+  type InventorySubmitResult,
   type StockProductRow,
 } from '../../features/inventory/inventory-client';
 import {
@@ -118,7 +126,12 @@ export default function OwnerStockPage({
   const queryClient = useQueryClient();
   const invalidateStockReads = useCallback(async () => {
     if (!account) return;
-    await invalidateOwnerModules(queryClient, account.shopId, account.authGeneration, ['stock']);
+    await Promise.all([
+      invalidateOwnerModules(queryClient, account.shopId, account.authGeneration, ['stock']),
+      queryClient.invalidateQueries({
+        queryKey: ['owner-unknown-cost-stock', account.shopId],
+      }),
+    ]);
   }, [account, queryClient]);
   const [stockRows, setStockRows] = useState<StockProductRow[] | null>(null);
   const [stockReaderState, setStockReaderState] = useState<ReaderLoadState>('loading');
@@ -171,6 +184,16 @@ export default function OwnerStockPage({
     stockStateShopId === account?.shopId && stockReaderState === 'loaded' ? stockRows : null;
   const costsLoadState = costsStateShopId === account?.shopId ? costsReaderState : 'loading';
   const currentCosts = costsStateShopId === account?.shopId ? costs : null;
+  const unknownCostQuery = useQuery({
+    queryKey: ['owner-unknown-cost-stock', account?.shopId],
+    queryFn: async () => {
+      const state = getSupabaseClient();
+      if (!account || state.kind !== 'ready') throw new Error('Unknown-cost stock is unavailable.');
+      return loadUnknownCostStock(state.client, account.shopId);
+    },
+    enabled: section === 'costing' && account?.role === 'owner' && Boolean(account.shopId),
+    refetchOnWindowFocus: false,
+  });
 
   async function reloadProducts() {
     const state = getSupabaseClient();
@@ -706,6 +729,55 @@ export default function OwnerStockPage({
     return { kind: 'refused', code: outcome.code };
   }
 
+  const restorePendingStockReceipts = useCallback(() => {
+    if (!account || account.role !== 'owner') return Promise.resolve([] as string[]);
+    return listPendingStockReceiveAttempts({
+      db: localDatabase,
+      shopId: account.shopId,
+      actorId: account.userId,
+    });
+  }, [account]);
+
+  const recoverStockReceipt = useCallback(
+    async (attemptId: string): Promise<StockReceiveOutcome> => {
+      const state = getSupabaseClient();
+      if (!account || account.role !== 'owner' || state.kind !== 'ready')
+        return { kind: 'not_sent', message: 'Connect to the internet and sign in again.' };
+      const result = await replayPendingStockReceive(
+        {
+          db: localDatabase,
+          shopId: account.shopId,
+          actorId: account.userId,
+          port: createSupabaseInventoryRpcPort(state.client),
+        },
+        attemptId,
+      );
+      if (result.kind === 'recorded') return { kind: 'recorded' };
+      if (result.kind === 'unresolved') return { kind: 'unresolved' };
+      if (result.kind === 'not_sent') return { kind: 'not_sent', message: result.message };
+      return { kind: 'refused', code: result.code };
+    },
+    [account],
+  );
+
+  const recoverCostResolution = useCallback(
+    async (attemptId: string): Promise<InventorySubmitResult> => {
+      const state = getSupabaseClient();
+      if (!account || account.role !== 'owner' || state.kind !== 'ready')
+        return { kind: 'not_sent', message: 'Connect to the internet and sign in again.' };
+      return replayPendingUnknownCostResolution(
+        {
+          db: localDatabase,
+          shopId: account.shopId,
+          actorId: account.userId,
+          port: createSupabaseInventoryRpcPort(state.client),
+        },
+        attemptId,
+      );
+    },
+    [account],
+  );
+
   const costingSetup = useCostingSetupState(
     section === 'costing' && account?.role === 'owner' && ownerCostClient.kind === 'ready'
       ? ownerCostClient.client
@@ -838,6 +910,8 @@ export default function OwnerStockPage({
                 : 'loading'
           }
           role="owner"
+          restorePending={restorePendingStockReceipts}
+          recover={recoverStockReceipt}
           submit={receiveStockForOwner}
         />
       ) : null}
@@ -1421,70 +1495,122 @@ export default function OwnerStockPage({
 
       {section === 'reconciliation' && (
         <>
-          <InventoryRecoveryPanel />
+          <InventoryRecoveryPanel replayCostResolution={recoverCostResolution} />
           {account?.role === 'owner' ? <OwnerStockReconciliation /> : null}
         </>
       )}
 
       {section === 'costing' && account?.role === 'owner' && (
-        <OwnerCostingWorkspace
-          valuation={costingValuation}
-          setup={costingSetup}
-          retrySetup={() =>
-            costingSetup
-              .reload()
-              .then(() => setCostUnresolved(false))
-              .catch(() => undefined)
-          }
-          rows={rows}
-          costWriter={
-            rows !== null && rows !== undefined && ownerCostClient.kind === 'ready'
-              ? {
+        <>
+          <OwnerCostingWorkspace
+            valuation={costingValuation}
+            setup={costingSetup}
+            retrySetup={() =>
+              costingSetup
+                .reload()
+                .then(() => setCostUnresolved(false))
+                .catch(() => undefined)
+            }
+            rows={rows}
+            costWriter={
+              rows !== null && rows !== undefined && ownerCostClient.kind === 'ready'
+                ? {
+                    shopId: account.shopId,
+                    actorId: account.userId,
+                    deviceId: account.deviceId,
+                    membershipId: account.membershipId,
+                    shopSessionId: shopSession.session?.id ?? null,
+                    ensureSession: () => ensureSetupSession(shopSession),
+                    canSync: capabilities.canSync,
+                    client: ownerCostClient.client,
+                    db: localDatabase,
+                    rows,
+                    setup: costingSetup,
+                    onValuationChange: invalidateStockReads,
+                    unresolved: costUnresolved,
+                    onUnresolvedChange: setCostUnresolved,
+                  }
+                : null
+            }
+            emergency={{
+              state: costsLoadState,
+              items: currentCosts,
+              diagnostic: costsLoadState === 'failed' ? costsDiagnostic : null,
+              retry: reloadEmergencyCostAttention,
+            }}
+          >
+            {rows !== null && rows !== undefined && ownerCostClient.kind === 'ready' ? (
+              <ActivateCostingCard
+                shopId={account.shopId}
+                actorId={account.userId}
+                deviceId={account.deviceId}
+                membershipId={account.membershipId}
+                shopSessionId={shopSession.session?.id ?? null}
+                session={setupSessionAvailability(shopSession)}
+                ensureSession={() => ensureSetupSession(shopSession)}
+                canSync={capabilities.canSync}
+                client={ownerCostClient.client}
+                db={localDatabase}
+                rows={rows}
+                setup={costingSetup}
+                onValuationChange={invalidateStockReads}
+                onRefreshStock={refreshStockQuietly}
+                unresolved={costUnresolved}
+                onUnresolvedChange={setCostUnresolved}
+              />
+            ) : null}
+          </OwnerCostingWorkspace>
+          <ResolveUnknownCostPanel
+            data={unknownCostQuery.data ?? null}
+            state={
+              unknownCostQuery.isPending
+                ? 'loading'
+                : unknownCostQuery.isError
+                  ? 'failed'
+                  : 'loaded'
+            }
+            online={capabilities.canSync}
+            db={localDatabase}
+            shopId={account.shopId}
+            actorId={account.userId}
+            onRetry={() => void unknownCostQuery.refetch()}
+            onResolved={() => {
+              void queryClient.invalidateQueries({
+                queryKey: ['owner-unknown-cost-stock', account.shopId],
+              });
+              void invalidateStockReads();
+              void refreshStockQuietly();
+            }}
+            submit={async (input) => {
+              if (!account || ownerCostClient.kind !== 'ready' || !shopSession.session?.id) {
+                return {
+                  kind: 'not_sent',
+                  message: 'Open the shop before resolving a stock cost.',
+                };
+              }
+              try {
+                await assertOnline();
+              } catch {
+                return {
+                  kind: 'not_sent',
+                  message: 'Connect before resolving a stock cost. Nothing was sent.',
+                };
+              }
+              return submitUnknownCostResolution(
+                createRecordContext({
+                  client: ownerCostClient.client,
+                  db: localDatabase,
                   shopId: account.shopId,
                   actorId: account.userId,
                   deviceId: account.deviceId,
                   membershipId: account.membershipId,
-                  shopSessionId: shopSession.session?.id ?? null,
-                  ensureSession: () => ensureSetupSession(shopSession),
-                  canSync: capabilities.canSync,
-                  client: ownerCostClient.client,
-                  db: localDatabase,
-                  rows,
-                  setup: costingSetup,
-                  onValuationChange: invalidateStockReads,
-                  unresolved: costUnresolved,
-                  onUnresolvedChange: setCostUnresolved,
-                }
-              : null
-          }
-          emergency={{
-            state: costsLoadState,
-            items: currentCosts,
-            diagnostic: costsLoadState === 'failed' ? costsDiagnostic : null,
-            retry: reloadEmergencyCostAttention,
-          }}
-        >
-          {rows !== null && rows !== undefined && ownerCostClient.kind === 'ready' ? (
-            <ActivateCostingCard
-              shopId={account.shopId}
-              actorId={account.userId}
-              deviceId={account.deviceId}
-              membershipId={account.membershipId}
-              shopSessionId={shopSession.session?.id ?? null}
-              session={setupSessionAvailability(shopSession)}
-              ensureSession={() => ensureSetupSession(shopSession)}
-              canSync={capabilities.canSync}
-              client={ownerCostClient.client}
-              db={localDatabase}
-              rows={rows}
-              setup={costingSetup}
-              onValuationChange={invalidateStockReads}
-              onRefreshStock={refreshStockQuietly}
-              unresolved={costUnresolved}
-              onUnresolvedChange={setCostUnresolved}
-            />
-          ) : null}
-        </OwnerCostingWorkspace>
+                  shopSessionId: shopSession.session.id,
+                }),
+                input,
+              );
+            }}
+          />
+        </>
       )}
     </main>
   );

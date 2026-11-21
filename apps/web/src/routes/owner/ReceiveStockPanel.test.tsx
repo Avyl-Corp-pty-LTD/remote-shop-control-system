@@ -31,11 +31,13 @@ const products = [
   row({ productId: 'p4', name: 'Retired', isActive: false }),
 ];
 
-function setup(
+async function setup(
   options: {
     role?: 'owner' | 'worker';
     online?: boolean;
     submit?: (input: StockReceiveSubmission) => Promise<StockReceiveOutcome>;
+    restorePending?: () => Promise<readonly string[]>;
+    recover?: (attemptId: string) => Promise<StockReceiveOutcome>;
   } = {},
 ) {
   const submit = vi.fn(options.submit ?? (async () => ({ kind: 'recorded' as const })));
@@ -48,9 +50,12 @@ function setup(
       products={products}
       productsState="loaded"
       role={options.role ?? 'owner'}
+      restorePending={options.restorePending ?? (async () => [])}
+      recover={options.recover ?? (async () => ({ kind: 'recorded' as const }))}
       submit={submit}
     />,
   );
+  await waitFor(() => expect(screen.queryByText('Checking for an unfinished receipt…')).toBeNull());
   return { submit, onReceived };
 }
 const pick = (name: string, index = 0) => {
@@ -65,8 +70,8 @@ const cost = (value: string, index = 0) =>
 const submit = () => fireEvent.click(screen.getByRole('button', { name: 'Receive stock' }));
 
 describe('Receive stock (Owner)', () => {
-  it('lists only active products that have a stock record', () => {
-    setup();
+  it('lists only active products that have a stock record', async () => {
+    await setup();
     const options = within(screen.getAllByLabelText(/^Product/u)[0]!)
       .getAllByRole('option')
       .map((o) => o.textContent);
@@ -74,7 +79,7 @@ describe('Receive stock (Owner)', () => {
   });
 
   it('records a known total with its source, with no supplier, order or payment', async () => {
-    const { submit: send, onReceived } = setup();
+    const { submit: send, onReceived } = await setup();
     pick('Soap');
     qty('30');
     cost('known');
@@ -100,7 +105,7 @@ describe('Receive stock (Owner)', () => {
   });
 
   it('supports free stock, an explicit unknown, and several products with different costs', async () => {
-    const { submit: send } = setup();
+    const { submit: send } = await setup();
     pick('Soap');
     qty('8');
     cost('free');
@@ -122,7 +127,7 @@ describe('Receive stock (Owner)', () => {
   });
 
   it('never defaults the cost and never reads a blank amount as zero', async () => {
-    const { submit: send } = setup();
+    const { submit: send } = await setup();
     pick('Soap');
     qty('5');
     submit();
@@ -137,7 +142,7 @@ describe('Receive stock (Owner)', () => {
   });
 
   it('validates quantity precision and duplicate products', async () => {
-    const { submit: send } = setup();
+    const { submit: send } = await setup();
     pick('Soap');
     qty('1.5');
     cost('unknown');
@@ -153,7 +158,7 @@ describe('Receive stock (Owner)', () => {
 
   it('reuses the identical request when it never reached the server, and a fresh one after a refusal', async () => {
     let n = 0;
-    const { submit: send } = setup({
+    const { submit: send } = await setup({
       submit: async () =>
         ++n === 1
           ? { kind: 'not_sent', message: 'Connect to the internet, then try again.' }
@@ -179,8 +184,12 @@ describe('Receive stock (Owner)', () => {
 
   it('never offers a fresh receipt while one is unresolved: it re-checks the identical request', async () => {
     let n = 0;
-    const { submit: send, onReceived } = setup({
-      submit: async () => (++n <= 2 ? { kind: 'unresolved' } : { kind: 'recorded' }),
+    const recover = vi
+      .fn<(attemptId: string) => Promise<StockReceiveOutcome>>()
+      .mockImplementation(async () => (++n === 1 ? { kind: 'unresolved' } : { kind: 'recorded' }));
+    const { submit: send, onReceived } = await setup({
+      submit: async () => ({ kind: 'unresolved' }),
+      recover,
     });
     pick('Soap');
     qty('10');
@@ -190,18 +199,55 @@ describe('Receive stock (Owner)', () => {
     expect(screen.queryByRole('button', { name: /new receipt/iu })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Receive stock' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Check this receipt' }));
-    await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(recover).toHaveBeenCalledTimes(1));
     fireEvent.click(await screen.findByRole('button', { name: 'Check this receipt' }));
-    expect(await screen.findByText(/Stock received: 10 Soap/)).toBeTruthy();
-    const sent = send.mock.calls.map(([input]) => input);
-    expect(new Set(sent.map((input) => input.attemptId)).size).toBe(1);
-    expect(new Set(sent.map((input) => input.receiptId)).size).toBe(1);
-    expect(sent[2]!.lines[0]!.lineId).toBe(sent[0]!.lines[0]!.lineId);
+    expect(
+      await screen.findByText('The server confirmed that the previous receipt was recorded.'),
+    ).toBeTruthy();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(recover.mock.calls.map(([id]) => id)).toEqual([
+      send.mock.calls[0]![0].attemptId,
+      send.mock.calls[0]![0].attemptId,
+    ]);
     expect(onReceived).toHaveBeenCalledTimes(1);
   });
 
-  it('does not submit while offline', () => {
-    const { submit: send } = setup({ online: false });
+  it('restores a submitted receipt after reload and locks the fresh form until exact recovery completes', async () => {
+    const recover = vi
+      .fn<(attemptId: string) => Promise<StockReceiveOutcome>>()
+      .mockResolvedValueOnce({ kind: 'recorded' })
+      .mockResolvedValueOnce({ kind: 'recorded' });
+    await setup({
+      restorePending: async () => ['saved-attempt-id', 'another-saved-attempt-id'],
+      recover,
+    });
+    expect(await screen.findByRole('button', { name: 'Check this receipt' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Receive stock' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Check this receipt' }));
+    await waitFor(() => expect(recover).toHaveBeenCalledWith('saved-attempt-id'));
+    expect(screen.queryByRole('button', { name: 'Receive stock' })).toBeNull();
+    expect(
+      screen.queryByText('The server confirmed that the previous receipt was recorded.'),
+    ).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: 'Check this receipt' }));
+    expect(
+      await screen.findByText('The server confirmed that the previous receipt was recorded.'),
+    ).toBeTruthy();
+    expect(recover.mock.calls.map(([id]) => id)).toEqual([
+      'saved-attempt-id',
+      'another-saved-attempt-id',
+    ]);
+    expect(screen.queryByRole('button', { name: 'Receive stock' })).toBeNull();
+  });
+
+  it('fails closed when the saved receipt index cannot be read', async () => {
+    await setup({ restorePending: async () => Promise.reject(new Error('storage unavailable')) });
+    expect(await screen.findByText(/form is locked to avoid recording it twice/u)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Receive stock' })).toBeNull();
+  });
+
+  it('does not submit while offline', async () => {
+    const { submit: send } = await setup({ online: false });
     expect(screen.getByRole('button', { name: 'Receive stock' })).toBeDisabled();
     expect(send).not.toHaveBeenCalled();
   });
@@ -209,7 +255,7 @@ describe('Receive stock (Owner)', () => {
 
 describe('Receive stock (Worker)', () => {
   it('records quantities only, shows no cost question, and sends every line as unknown', async () => {
-    const { submit: send } = setup({ role: 'worker' });
+    const { submit: send } = await setup({ role: 'worker' });
     expect(screen.queryByLabelText('Cost of this stock')).toBeNull();
     expect(screen.getByText(/The Owner will add what it cost/)).toBeTruthy();
     pick('Soap');
@@ -223,7 +269,7 @@ describe('Receive stock (Worker)', () => {
   });
 
   it('explains the server refusal of a Worker cost', async () => {
-    setup({
+    await setup({
       role: 'worker',
       submit: async () => ({ kind: 'refused', code: 'worker_cost_not_permitted' }),
     });

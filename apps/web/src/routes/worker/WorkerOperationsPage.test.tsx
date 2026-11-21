@@ -123,8 +123,9 @@ describe('Worker Operations workspace', () => {
       'href',
       '/worker/receive',
     );
-    // The standalone emergency-purchase entry is retired: one Receive stock action replaces both.
-    expect(within(stock).queryByRole('link', { name: 'Record emergency purchase' })).toBeNull();
+    expect(
+      within(stock).getByRole('link', { name: 'Emergency purchase (legacy)' }),
+    ).toHaveAttribute('href', '/worker/emergency');
     expect(within(stock).queryByRole('link', { name: 'Receive delivery' })).toBeNull();
     // Counting is a closing-only action and stays unavailable while trading.
     expect(within(stock).getByRole('button', { name: 'Count stock' })).toBeDisabled();

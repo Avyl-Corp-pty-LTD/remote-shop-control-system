@@ -494,8 +494,8 @@ function EmergencyAttention({ emergency }: { emergency: EmergencyCostRead }) {
         ))}
       </ul>
       <p className="costing-secondary">
-        <Link to="/owner/stock?view=procurement&procurement=emergency" preventScrollReset>
-          View emergency purchases in Procurement
+        <Link to="/owner/stock?view=costing#resolve-unknown-cost-title">
+          Resolve unknown stock cost
         </Link>
       </p>
     </>
@@ -732,8 +732,8 @@ function StatusBanner({ setup, retry }: { setup: CostingSetupState; retry: () =>
       <p>{copy.body}</p>
       {setup.status.state === 'ACTIVE' ? (
         <p>
-          <Link to="/owner/stock?view=procurement" preventScrollReset>
-            Go to Procurement
+          <Link to="/owner/stock?view=receive" preventScrollReset>
+            Go to Receive stock
           </Link>
         </p>
       ) : null}

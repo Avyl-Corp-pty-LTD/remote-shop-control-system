@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { formatCents } from '@avyl/domain';
 import { parseQuantityThousandths } from '../../features/inventory/inventory-domain';
 import type { OpeningLineCost, StockProductRow } from '../../features/inventory/inventory-client';
@@ -44,6 +44,8 @@ export interface ReceiveStockPanelProps {
   readonly productsState: 'loading' | 'loaded' | 'failed';
   readonly onRetryProducts: () => void;
   readonly submit: (input: StockReceiveSubmission) => Promise<StockReceiveOutcome>;
+  readonly restorePending: () => Promise<readonly string[]>;
+  readonly recover: (attemptId: string) => Promise<StockReceiveOutcome>;
   readonly onReceived?: () => void;
 }
 
@@ -97,6 +99,8 @@ export function ReceiveStockPanel({
   productsState,
   onRetryProducts,
   submit,
+  restorePending,
+  recover,
   onReceived,
 }: ReceiveStockPanelProps) {
   const ids = useId();
@@ -108,10 +112,31 @@ export function ReceiveStockPanel({
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const [unresolved, setUnresolved] = useState(false);
+  const [recoveryReady, setRecoveryReady] = useState(false);
+  const [pendingIds, setPendingIds] = useState<readonly string[]>([]);
+  const [recoveryError, setRecoveryError] = useState(false);
   const identity = useRef<Identity>(newIdentity());
   const attempted = useRef<{ contentKey: string; refused: boolean } | null>(null);
-  // The exact request of the last attempt, so an unresolved attempt is re-checked with the SAME identity.
-  const lastRequest = useRef<StockReceiveSubmission | null>(null);
+  useEffect(() => {
+    let live = true;
+    void restorePending().then(
+      (ids) => {
+        if (!live) return;
+        setPendingIds(ids);
+        setUnresolved(ids.length > 0);
+        setRecoveryReady(true);
+        setRecoveryError(false);
+      },
+      () => {
+        if (!live) return;
+        setRecoveryError(true);
+        setRecoveryReady(true);
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [restorePending]);
 
   const eligible = (products ?? [])
     .filter((row) => row.isInitialized && row.isActive)
@@ -126,7 +151,6 @@ export function ReceiveStockPanel({
   function reset() {
     identity.current = newIdentity();
     attempted.current = null;
-    lastRequest.current = null;
     setLines([newLine()]);
     setErrors({});
     setFormError(null);
@@ -209,7 +233,6 @@ export function ReceiveStockPanel({
     }
     const request = build();
     if (!request) return;
-    lastRequest.current = request;
     await send(request, contentKey);
   }
 
@@ -231,6 +254,9 @@ export function ReceiveStockPanel({
         onReceived?.();
       } else if (outcome.kind === 'unresolved') {
         setUnresolved(true);
+        setPendingIds((current) =>
+          current.includes(request.attemptId) ? current : [...current, request.attemptId],
+        );
       } else if (outcome.kind === 'refused') {
         setUnresolved(false);
         setFormError(
@@ -246,14 +272,42 @@ export function ReceiveStockPanel({
 
   /** Re-checks an unresolved receipt by replaying the identical request: the server returns the original result. */
   async function recheck() {
-    const request = lastRequest.current;
-    if (!request || busy) return;
+    const attemptId = pendingIds[0];
+    if (!attemptId || busy) return;
     if (!online) {
       setFormError('Connect to the internet to check this receipt.');
       return;
     }
     setFormError(null);
-    await send(request, attempted.current?.contentKey ?? '');
+    setBusy(true);
+    try {
+      const outcome = await recover(attemptId);
+      if (outcome.kind === 'unresolved') return;
+      const remaining = pendingIds.filter((id) => id !== attemptId);
+      setPendingIds(remaining);
+      if (outcome.kind === 'recorded') {
+        if (remaining.length === 0) {
+          setDone('The server confirmed that the previous receipt was recorded.');
+          setUnresolved(false);
+        } else {
+          setUnresolved(true);
+          setFormError(
+            'One saved receipt was confirmed. Another saved receipt still needs checking.',
+          );
+        }
+        onReceived?.();
+      } else if (outcome.kind === 'refused') {
+        setUnresolved(remaining.length > 0);
+        setFormError(
+          `${REFUSALS[outcome.code] ?? `LUNA did not accept it (${outcome.code}).`} Nothing was recorded.`,
+        );
+      } else if (outcome.kind === 'not_sent') {
+        setUnresolved(remaining.length > 0);
+        setFormError(`${outcome.message} Nothing was recorded.`);
+      }
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -273,6 +327,34 @@ export function ReceiveStockPanel({
           </button>
         </p>
       ) : null}
+      {!recoveryReady ? <p role="status">Checking for an unfinished receipt…</p> : null}
+      {recoveryError ? (
+        <p role="alert">
+          LUNA could not check for an unfinished receipt. The form is locked to avoid recording it
+          twice.{' '}
+          <button
+            className="inventory-touch"
+            onClick={() => {
+              setRecoveryReady(false);
+              void restorePending().then(
+                (ids) => {
+                  setPendingIds(ids);
+                  setUnresolved(ids.length > 0);
+                  setRecoveryError(false);
+                  setRecoveryReady(true);
+                },
+                () => {
+                  setRecoveryError(true);
+                  setRecoveryReady(true);
+                },
+              );
+            }}
+            type="button"
+          >
+            Check again
+          </button>
+        </p>
+      ) : null}
       {productsState === 'loaded' && eligible.length === 0 ? (
         <p role="status">
           There are no products with a stock record yet. Add a product first (Stock → Products).
@@ -284,6 +366,22 @@ export function ReceiveStockPanel({
           <button className="inventory-touch" onClick={reset} type="button">
             Receive more stock
           </button>
+        </div>
+      ) : recoveryReady && pendingIds.length > 0 ? (
+        <div className="luna-addproduct-partial" role="alert">
+          <p>
+            This receipt may have been recorded. Do not enter it again. Check the saved receipt with
+            LUNA.
+          </p>
+          <button
+            className="inventory-touch inventory-primary"
+            disabled={busy || !online}
+            onClick={() => void recheck()}
+            type="button"
+          >
+            {busy ? 'Checking…' : 'Check this receipt'}
+          </button>
+          {formError ? <p>{formError}</p> : null}
         </div>
       ) : unresolved ? (
         <div className="luna-addproduct-partial" role="alert">
@@ -301,7 +399,7 @@ export function ReceiveStockPanel({
           </button>
           {formError ? <p>{formError}</p> : null}
         </div>
-      ) : productsState === 'loaded' && eligible.length > 0 ? (
+      ) : recoveryReady && !recoveryError && productsState === 'loaded' && eligible.length > 0 ? (
         <form className="luna-receive-form" noValidate onSubmit={(event) => void onSubmit(event)}>
           <div className="luna-receive-lines">
             {lines.map((line, index) => {
