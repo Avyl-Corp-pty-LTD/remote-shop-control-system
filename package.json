@@ -11,7 +11,7 @@
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",
     "format:check": "prettier --check .",
-    "test": "vitest run && node --test scripts/local-supabase-env.test.mjs scripts/internal-disposable-target.test.mjs scripts/working-supabase-target.test.mjs scripts/database-types-guard.test.mjs scripts/sprint-11-6-data-matrix-guard.test.mjs scripts/integration-suites-guard.test.mjs scripts/sprint4-test-target-identity.test.mjs scripts/off-session-expense-runner-contract.test.mjs scripts/refund-contract-drift.test.mjs scripts/attention-taxonomy-drift.test.mjs scripts/activity-taxonomy-drift.test.mjs scripts/cash-api-poison-fixture.test.mjs scripts/summarize-pgtap-suite.test.mjs scripts/luna-dev-loopback.test.mjs scripts/sprint3f-ck19-precondition.test.mjs scripts/sprint4-financial-performance-source.test.mjs scripts/sprint4b-approval-signature.test.mjs scripts/sprint4b-c4-role-graph-observer.test.mjs scripts/sprint4b-capability-assertion-regression.test.mjs scripts/sprint4b-existing-target-adjudication.test.mjs scripts/sprint4b-local-disposable-test.test.mjs scripts/sprint4b-local-rehearsal-approval.test.mjs scripts/sprint4b-verification.test.mjs scripts/start-s4e-loopback.test.mjs",
+    "test": "vitest run && node --test scripts/local-supabase-env.test.mjs scripts/internal-disposable-target.test.mjs scripts/internal-disposable-provisioning-contract.test.mjs scripts/internal-disposable-docker-proxy.test.mjs scripts/internal-disposable-docker-cli.test.mjs scripts/provision-internal-disposable.test.mjs scripts/internal-disposable-process.test.mjs scripts/working-supabase-target.test.mjs scripts/database-types-guard.test.mjs scripts/sprint-11-6-data-matrix-guard.test.mjs scripts/integration-suites-guard.test.mjs scripts/sprint4-test-target-identity.test.mjs scripts/off-session-expense-runner-contract.test.mjs scripts/refund-contract-drift.test.mjs scripts/attention-taxonomy-drift.test.mjs scripts/activity-taxonomy-drift.test.mjs scripts/cash-api-poison-fixture.test.mjs scripts/summarize-pgtap-suite.test.mjs scripts/luna-stock-simplification-migration.test.mjs scripts/luna-dev-loopback.test.mjs scripts/sprint3f-ck19-precondition.test.mjs scripts/sprint4-financial-performance-source.test.mjs scripts/sprint4b-approval-signature.test.mjs scripts/sprint4b-c4-role-graph-observer.test.mjs scripts/sprint4b-capability-assertion-regression.test.mjs scripts/sprint4b-existing-target-adjudication.test.mjs scripts/sprint4b-local-disposable-test.test.mjs scripts/sprint4b-local-rehearsal-approval.test.mjs scripts/sprint4b-verification.test.mjs scripts/start-s4e-loopback.test.mjs scripts/edge-function-origin.test.mjs",
     "test:conservation": "node scripts/with-disposable-supabase.mjs node scripts/sprint-13-3-conservation-manifest.test.mjs",
     "test:sprint-13-3-concurrency": "node scripts/operation-resolution-concurrency.run.mjs",
     "test:sprint-13-3-count-race": "node scripts/operation-resolution-count-race.run.mjs",
@@ -102,7 +102,7 @@
     "globals": "16.5.0",
     "jsdom": "27.2.0",
     "prettier": "3.7.4",
-    "supabase": "2.113.0",
+    "supabase": "2.114.0",
     "typescript": "5.9.3",
     "typescript-eslint": "8.70.1",
     "vitest": "4.0.15"

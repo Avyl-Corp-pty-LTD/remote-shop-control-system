@@ -1,252 +1,1163 @@
-import { randomBytes } from 'node:crypto';
-import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
-import { resolve } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import {
+  closeSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  unlinkSync,
+  writeFileSync,
+  writeSync,
+} from 'node:fs';
+import { mkdtempSync } from 'node:fs';
+import net from 'node:net';
+import { tmpdir } from 'node:os';
+import { join, resolve, sep } from 'node:path';
+import { loadInternalProfile, verifyInternalTarget } from './internal-disposable-target.mjs';
+import { createDisposableDockerProxy } from './internal-disposable-docker-proxy.mjs';
+import { runBoundedProcess as runAsync } from './internal-disposable-process.mjs';
+import {
+  assertExactMigrationLedger,
+  assertProjectVolume,
+  assertPublishedEndpoint,
+  assertRequiredExtensions,
+  assertStableProvisionedIdentity,
+  containersCreatedForProject,
+  inspectStableDockerContainers,
+  internalDisposableExcludedServices,
+  prepareInternalDisposableConfig,
+  platformRoleTimeoutSql,
+  redactProvisioningOutput,
+  selectUnusedNetworkSubnet,
+  sanitizeProvisioningFailure,
+  setSectionBoolean,
+  setSectionPort,
+  volumesCreatedForProject,
+} from './internal-disposable-provisioning-contract.mjs';
 
-const [projectId, requestedWorkdir, repoRoot = process.cwd()] = process.argv.slice(2);
-const templateName = 'supabase_db_rcss-s14-internal-final-b3-drill-2026102';
-const templateProject = 'rcss-s14-internal-final-b3-drill-2026102';
-const templateWorkdir = '/private/tmp/rcss-s14-internal/final-b3-drill-20261028';
-const templateSystemIdentifier = '7701645791062482982';
-const templateLatestMigration = '20261103420002';
-if (!projectId || !requestedWorkdir)
+const [projectId, requestedWorkdir, apiPortArg, dbPortArg, repoRoot = process.cwd()] =
+  process.argv.slice(2);
+const allowedRoot = '/private/tmp/rcss-s14-internal';
+const pgImage = 'public.ecr.aws/supabase/postgres:17.11.0.003';
+const cliPgImage = 'public.ecr.aws/supabase/postgres:17.6.1.158';
+const disabledOptionalSections = ['realtime', 'studio', 'local_smtp', 'edge_runtime', 'analytics'];
+
+if (!projectId || !requestedWorkdir || !apiPortArg || !dbPortArg)
   throw new Error(
-    'Usage: node scripts/provision-internal-disposable.mjs <unique-project-id> <new-workdir> [repo-root]',
+    'Usage: node scripts/provision-internal-disposable.mjs <unique-project-id> <new-workdir> <api-port> <db-port> [repo-root]',
   );
-if (!/^rcss-s14-internal-[a-z0-9-]{8,}$/u.test(projectId))
+if (!/^rcss-s14-internal-[a-z0-9-]{8,}$/u.test(projectId) || projectId.length > 40)
   throw new Error(
-    'Refusing provisioning: project ID must be unique and use the RCSS internal disposable prefix.',
+    'Refusing provisioning: project ID must use the RCSS internal prefix and be at most 40 characters.',
   );
 const workdir = resolve(requestedWorkdir);
-const allowedRoot = '/private/tmp/rcss-s14-internal';
-if (!workdir.startsWith(`${allowedRoot}/`))
+if (!workdir.startsWith(`${allowedRoot}${sep}`) || existsSync(workdir))
   throw new Error(`Refusing provisioning: workdir must be a new child of ${allowedRoot}.`);
-
-function docker(args) {
-  return execFileSync('docker', args, {
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
-  }).trim();
-}
-
-function inspect(name) {
-  return JSON.parse(docker(['inspect', name]))[0];
-}
-
-function randomSecret(bytes) {
-  return randomBytes(bytes).toString('base64url');
-}
-
-const template = inspect(templateName);
-const labels = template.Config?.Labels ?? {};
-const sourceProfile = JSON.parse(
-  readFileSync(resolve(templateWorkdir, 'internal-target.json'), 'utf8'),
-);
-const templateProfileContainer = sourceProfile.containers.find(
-  (entry) => entry.name === templateName,
-);
-if (
-  labels['com.supabase.cli.project'] !== templateProject ||
-  resolve(labels['com.supabase.cli.workdir'] ?? '') !== resolve(templateWorkdir) ||
-  template.Config?.Image !== 'public.ecr.aws/supabase/postgres:17.11.0.003' ||
-  sourceProfile.projectId !== templateProject ||
-  resolve(sourceProfile.workdir) !== resolve(templateWorkdir) ||
-  sourceProfile.systemIdentifier !== templateSystemIdentifier ||
-  sourceProfile.serverVersionNum !== 170011 ||
-  sourceProfile.migrationCount !== 156 ||
-  sourceProfile.latestMigration !== templateLatestMigration ||
-  sourceProfile.dbContainer !== templateName ||
-  templateProfileContainer?.id !== template.Id ||
-  templateProfileContainer?.imageId !== template.Image ||
-  JSON.stringify(templateProfileContainer?.publishedPorts ?? []) !==
-    JSON.stringify([{ containerPort: '5432/tcp', hostIp: '', hostPort: '55732' }])
-)
-  throw new Error(
-    'Refusing provisioning: PostgreSQL template does not match the verified RCSS PG17.11 disposable identity.',
-  );
-if (template.State?.Status !== 'running')
-  throw new Error('Refusing provisioning: verified PG17.11 Postgres template is not running.');
-if (workdir === resolve(labels['com.supabase.cli.workdir']))
-  throw new Error('Refusing provisioning: new workdir resolves to the template project.');
-
-mkdirSync(allowedRoot, { recursive: true, mode: 0o700 });
-mkdirSync(workdir, { recursive: false, mode: 0o700 });
-cpSync(resolve(repoRoot, 'supabase'), resolve(workdir, 'supabase'), { recursive: true });
-const configPath = resolve(workdir, 'supabase/config.toml');
-const config = readFileSync(configPath, 'utf8');
-if (!/^project_id\s*=\s*"[^"]+"/mu.test(config))
-  throw new Error('Repository Supabase config has no project_id to rebind.');
-writeFileSync(
-  configPath,
-  config.replace(/^project_id\s*=\s*"[^"]+"/mu, `project_id = "${projectId}"`),
-  { mode: 0o600 },
-);
-
-const networkName = `${projectId}-net`;
-const volumeName = `${projectId}-data`;
-const dbContainer = `${projectId}-db`;
-const existingContainers = docker(['ps', '-a', '--format', '{{.Names}}']).split(/\r?\n/u);
-const existingNetworks = docker(['network', 'ls', '--format', '{{.Name}}']).split(/\r?\n/u);
-const existingVolumes = docker(['volume', 'ls', '--format', '{{.Name}}']).split(/\r?\n/u);
-if (
-  existingContainers.includes(dbContainer) ||
-  existingNetworks.includes(networkName) ||
-  existingVolumes.includes(volumeName)
-)
-  throw new Error('Refusing provisioning: target container, network, or volume already exists.');
-const networkId = docker([
-  'network',
-  'create',
-  '--driver',
-  'bridge',
-  '--internal',
-  '--label',
-  `rcss.internal.project=${projectId}`,
-  '--label',
-  `rcss.internal.workdir=${workdir}`,
-  networkName,
-]);
-if (networkId === sourceProfile.networkId)
-  throw new Error('Refusing provisioning: new target reused the verified source network.');
-docker(['volume', 'create', '--label', `rcss.internal.project=${projectId}`, volumeName]);
-
-const password = randomSecret(36);
-const templatePgdata = (template.Config.Env ?? [])
-  .find((item) => item.startsWith('PGDATA='))
-  ?.slice(7);
-const env = (template.Config.Env ?? []).filter((item) => {
-  const key = item.split('=', 1)[0];
-  return ![
-    'POSTGRES_PASSWORD',
-    'PGPASSWORD',
-    'JWT_SECRET',
-    'JWT_EXP',
-    'POSTGRES_DB',
-    'PGDATA',
-  ].includes(key);
-});
-env.push(
-  `POSTGRES_PASSWORD=${password}`,
-  `PGPASSWORD=${password}`,
-  `JWT_SECRET=${randomSecret(48)}`,
-  'JWT_EXP=3600',
-  'POSTGRES_DB=postgres',
-  `PGDATA=${templatePgdata || '/var/lib/postgresql/data'}`,
-);
-const imageId = template.Image;
-const createArgs = [
-  'create',
-  '--name',
-  dbContainer,
-  '--network',
-  networkName,
-  '--network-alias',
-  'db',
-  '--label',
-  `rcss.internal.project=${projectId}`,
-  '--label',
-  `rcss.internal.workdir=${workdir}`,
-  '--label',
-  `com.supabase.cli.project=${projectId}`,
-  '--label',
-  `com.supabase.cli.workdir=${workdir}`,
-  '--mount',
-  `type=volume,source=${volumeName},target=/var/lib/postgresql/data`,
-];
-for (const entry of env) createArgs.push('--env', entry);
-for (const argument of template.Config.Entrypoint ?? []) createArgs.push('--entrypoint', argument);
-createArgs.push(imageId, ...(template.Config.Cmd ?? []));
-const containerId = docker(createArgs);
-docker(['start', containerId]);
-
-const waitUntilReady = () => {
-  const deadline = Date.now() + 120_000;
-  while (Date.now() < deadline) {
-    try {
-      const status = inspect(containerId);
-      if (status.State?.Status === 'running' && status.State?.Health?.Status === 'healthy')
-        return status;
-      if (status.State?.Status === 'exited')
-        throw new Error('new Postgres container exited during startup');
-    } catch (cause) {
-      if (cause.message.includes('exited')) throw cause;
-    }
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1_000);
+function assertNoSymlinkWorkdirAncestors(candidate) {
+  let rootRealpath;
+  try {
+    rootRealpath = realpathSync(allowedRoot);
+  } catch {
+    throw new Error('Refusing provisioning: approved new-stack root must already exist.');
   }
-  throw new Error('new internal Postgres container did not become healthy within 120 seconds');
-};
-const liveContainer = waitUntilReady();
-const query =
-  "select (select system_identifier::text from pg_control_system()) || '|' || current_setting('server_version_num')";
-const identity = docker([
-  'exec',
-  containerId,
-  'psql',
-  '-X',
-  '-U',
-  'postgres',
-  '-d',
-  'postgres',
-  '-At',
-  '-v',
-  'ON_ERROR_STOP=1',
-  '-c',
-  query,
-]);
-const match = identity.match(/^(\d{10,20})\|(\d+)$/u);
-if (!match || Number(match[2]) < 170000 || Number(match[2]) >= 180000)
-  throw new Error(
-    'New target identity did not report PostgreSQL 17 and a valid system identifier. Target resources were preserved for investigation.',
-  );
-if (match[1] === templateSystemIdentifier)
-  throw new Error(
-    'New internal target unexpectedly shares the template PostgreSQL system identifier. Target resources were preserved for investigation.',
-  );
-if (Object.keys(liveContainer.HostConfig?.PortBindings ?? {}).length !== 0)
-  throw new Error(
-    'New internal target unexpectedly has published ports. Target resources were preserved for investigation.',
-  );
-
-const profile = {
-  projectId,
-  workdir,
-  networkName,
-  networkId,
-  database: 'postgres',
-  systemIdentifier: match[1],
-  serverVersionNum: Number(match[2]),
-  migrationCount: 0,
-  latestMigration: 'none',
-  dbContainer,
-  dbHostname: 'db',
-  containers: [
-    {
-      name: dbContainer,
-      id: containerId,
-      image: liveContainer.Config.Image,
-      imageId: liveContainer.Image,
-    },
-  ],
+  if (rootRealpath !== allowedRoot)
+    throw new Error('Refusing provisioning: approved new-stack root cannot be a symlink.');
+  const segments = candidate.slice(`${allowedRoot}${sep}`.length).split(sep);
+  let cursor = allowedRoot;
+  for (const segment of segments.slice(0, -1)) {
+    cursor = join(cursor, segment);
+    let stat;
+    try {
+      stat = lstatSync(cursor);
+    } catch (cause) {
+      if (cause.code === 'ENOENT') break;
+      throw cause;
+    }
+    if (stat.isSymbolicLink() || !stat.isDirectory())
+      throw new Error('Refusing provisioning: workdir ancestors must be real directories.');
+    const physicalPath = realpathSync(cursor);
+    if (physicalPath !== cursor || !physicalPath.startsWith(`${rootRealpath}${sep}`))
+      throw new Error(
+        'Refusing provisioning: workdir ancestor resolves outside the approved root.',
+      );
+  }
+}
+assertNoSymlinkWorkdirAncestors(workdir);
+const apiPort = parsePort(apiPortArg, 'API');
+const dbPort = parsePort(dbPortArg, 'database');
+if (apiPort === dbPort)
+  throw new Error('Refusing provisioning: API and database ports must differ.');
+const networkName = `${projectId}-net`;
+const dbContainerName = `supabase_db_${projectId}`;
+const apiContainerName = `supabase_kong_${projectId}`;
+const authContainerName = `supabase_auth_${projectId}`;
+const authMigrationContainerName = `supabase_auth_migrate_${projectId}`;
+const storageMigrationContainerName = `supabase_storage_migrate_${projectId}`;
+const restContainerName = `supabase_rest_${projectId}`;
+const authMigrationImage = 'public.ecr.aws/supabase/gotrue:v2.195.0';
+const storageMigrationImage = 'public.ecr.aws/supabase/storage-api:v1.69.0';
+const networkOptions = {
+  'com.docker.network.bridge.host_binding_ipv4': '127.0.0.1',
+  'com.docker.network.enable_ipv4': 'true',
+  'com.docker.network.enable_ipv6': 'false',
 };
 const profilePath = resolve(workdir, 'internal-target.json');
-writeFileSync(profilePath, `${JSON.stringify(profile, null, 2)}\n`, { mode: 0o600 });
-const pgpassPath = resolve(workdir, '.pgpass');
-writeFileSync(pgpassPath, `db:5432:*:postgres:${password}\n`, { mode: 0o600 });
-console.log(
-  JSON.stringify(
+const lockPath = resolve(allowedRoot, `.${projectId}.provision.lock`);
+let createdNetworkId;
+let workdirCreated = false;
+let provisioningStarted = false;
+let projectLockFd;
+let preexistingContainerIds = new Set();
+let preexistingVolumeNames = new Set();
+let preexistingNetworkNames = new Set();
+let dockerProxy;
+let dockerConfig;
+let dockerEnv;
+let cliContext;
+let directDockerEnv;
+
+function parsePort(value, label) {
+  const port = Number(value);
+  if (!Number.isInteger(port) || port < 1024 || port > 65535)
+    throw new Error(
+      `Refusing provisioning: ${label} port must be an unused unprivileged TCP port.`,
+    );
+  return port;
+}
+
+function run(command, args, options = {}) {
+  const result = spawnSync(command, args, {
+    ...options,
+    encoding: 'utf8',
+    maxBuffer: 20 * 1024 * 1024,
+    timeout: 30_000,
+  });
+  if (result.error) throw result.error;
+  if (result.status !== 0) {
+    const safeDetail =
+      (command === 'docker' && args[0] === 'network' && args[1] === 'create') ||
+      (command === 'pnpm' && args.includes('start'))
+        ? ` ${sanitizeProvisioningFailure(`${result.stdout}\n${result.stderr}`)}`
+        : '';
+    throw new Error(
+      `${command} ${args.join(' ')} failed (${result.status ?? 'signal'}).${safeDetail}`,
+    );
+  }
+  return result.stdout.trim();
+}
+
+function docker(args) {
+  if (!cliContext || !directDockerEnv)
+    throw new Error('Refusing Docker access before verifying a local Docker context.');
+  return run('docker', ['--context', cliContext, ...args], { env: directDockerEnv });
+}
+
+async function directDocker(args, timeoutMs = 5_000) {
+  return runAsync('docker', ['--context', cliContext, ...args], {
+    env: directDockerEnv,
+    timeoutMs,
+  });
+}
+
+async function capturePostgresActivity() {
+  const query = `select coalesce(json_agg(row_to_json(activity)), '[]'::json)::text
+    from (select pid,leader_pid,application_name,client_addr::text,state,wait_event_type,wait_event,
+      backend_xid::text,extract(epoch from clock_timestamp()-xact_start)::bigint as transaction_age_seconds,
+      extract(epoch from clock_timestamp()-query_start)::bigint as query_age_seconds,
+      pg_blocking_pids(pid) as blocking_pids,left(query,1200) as query
+      from pg_stat_activity where datname=current_database() and pid<>pg_backend_pid()
+      order by query_start nulls last limit 30) activity`;
+  const [activity, lifecycle] = await Promise.all([
+    directDocker(
+      [
+        'exec',
+        dbContainerName,
+        'psql',
+        '-X',
+        '-U',
+        'supabase_admin',
+        '-d',
+        'postgres',
+        '-v',
+        'ON_ERROR_STOP=1',
+        '-Atc',
+        query,
+      ],
+      4_000,
+    ).catch((error) => `activity-unavailable: ${error.message}`),
+    directDocker(
+      [
+        'inspect',
+        '--format',
+        '{{.Id}}|{{.State.Status}}|{{.State.ExitCode}}|{{.State.OOMKilled}}|{{.State.Error}}|{{.RestartCount}}',
+        dbContainerName,
+        apiContainerName,
+      ],
+      4_000,
+    ).catch((error) => `lifecycle-unavailable: ${error.message}`),
+  ]);
+  return {
+    at: new Date().toISOString(),
+    activity: redactProvisioningOutput(activity),
+    lifecycle: redactProvisioningOutput(lifecycle),
+  };
+}
+
+async function capturePostgresLogs(since) {
+  return directDocker(['logs', '--since', since, '--tail', '250', dbContainerName], 5_000)
+    .then((output) => redactProvisioningOutput(output))
+    .catch((error) => `postgres-logs-unavailable: ${error.message}`);
+}
+
+function sleep(milliseconds) {
+  return new Promise((resolvePromise) => setTimeout(resolvePromise, milliseconds));
+}
+
+function verifiedDockerRunner(command, args, options = {}) {
+  if (command !== 'docker' || !cliContext || !directDockerEnv)
+    throw new Error('Refusing target guard access before verifying a local Docker context.');
+  const result = spawnSync(command, ['--context', cliContext, ...args], {
+    ...options,
+    timeout: 10_000,
+    env: directDockerEnv,
+  });
+  if (result.error) throw result.error;
+  if (result.status !== 0)
+    throw new Error(`Verified local Docker command failed (${result.status ?? 'signal'}).`);
+  return result.stdout;
+}
+
+function verifyLocalDockerContext() {
+  directDockerEnv = { ...process.env };
+  delete directDockerEnv.DOCKER_HOST;
+  delete directDockerEnv.DOCKER_CONTEXT;
+  delete directDockerEnv.DOCKER_TLS_VERIFY;
+  delete directDockerEnv.DOCKER_CERT_PATH;
+  cliContext = run('docker', ['context', 'show'], { env: directDockerEnv });
+  const endpoint = run(
+    'docker',
+    ['context', 'inspect', cliContext, '--format', '{{.Endpoints.docker.Host}}'],
+    { env: directDockerEnv },
+  );
+  if (!endpoint.startsWith('unix://'))
+    throw new Error('Refusing provisioning: Docker context must use a local Unix socket.');
+}
+
+function releaseProjectLock() {
+  if (projectLockFd === undefined) return;
+  closeSync(projectLockFd);
+  projectLockFd = undefined;
+  unlinkSync(lockPath);
+}
+
+async function assertPortFree(port) {
+  await new Promise((resolvePromise, rejectPromise) => {
+    const server = net.createServer();
+    server.once('error', () =>
+      rejectPromise(new Error(`Refusing provisioning: port ${port} is in use.`)),
+    );
+    server.listen({ host: '127.0.0.1', port, exclusive: true }, () =>
+      server.close((error) => (error ? rejectPromise(error) : resolvePromise())),
+    );
+  });
+}
+
+function sourceMigrationVersions(root) {
+  const files = readdirSync(resolve(root, 'supabase/migrations'))
+    .filter((name) => name.endsWith('.sql'))
+    .sort();
+  const versions = files.map((name) => name.slice(0, 14));
+  if (
+    files.length < 200 ||
+    versions.some((version) => !/^\d{14}$/u.test(version)) ||
+    new Set(versions).size !== versions.length
+  )
+    throw new Error('Refusing provisioning: source migration chain is incomplete or ambiguous.');
+  return versions;
+}
+
+function rollbackNewResources() {
+  if (provisioningStarted) {
+    const listNewContainerIds = () =>
+      docker([
+        'ps',
+        '-aq',
+        '--filter',
+        `label=com.supabase.cli.project=${projectId}`,
+        '--filter',
+        `label=com.supabase.cli.workdir=${workdir}`,
+      ])
+        .split(/\r?\n/u)
+        .filter((id) => id && !preexistingContainerIds.has(id));
+    const containers = inspectStableDockerContainers(
+      listNewContainerIds,
+      (id) => JSON.parse(docker(['inspect', id]))[0],
+    );
+    const createdContainers = containersCreatedForProject(
+      containers,
+      projectId,
+      workdir,
+      preexistingContainerIds,
+    );
+    for (const container of createdContainers) docker(['rm', '-f', container.Id]);
+    const volumeNames = docker([
+      'volume',
+      'ls',
+      '-q',
+      '--filter',
+      `label=com.docker.compose.project=${projectId}`,
+    ])
+      .split(/\r?\n/u)
+      .filter((name) => name && !preexistingVolumeNames.has(name));
+    const inspectedVolumes = volumeNames.flatMap((name) =>
+      JSON.parse(docker(['volume', 'inspect', name])),
+    );
+    const ownedVolumes = volumesCreatedForProject(
+      inspectedVolumes,
+      projectId,
+      workdir,
+      preexistingVolumeNames,
+    );
+    for (const volume of ownedVolumes) {
+      docker(['volume', 'rm', volume.Name]);
+    }
+    let networkIdToRemove = createdNetworkId;
+    if (!networkIdToRemove && !preexistingNetworkNames.has(networkName)) {
+      try {
+        networkIdToRemove = JSON.parse(docker(['network', 'inspect', networkName]))[0].Id;
+      } catch {
+        networkIdToRemove = null;
+      }
+    }
+    if (networkIdToRemove) {
+      const network = JSON.parse(docker(['network', 'inspect', networkIdToRemove]))[0];
+      if (
+        network.Id !== networkIdToRemove ||
+        network.Labels?.['rcss.internal.project'] !== projectId ||
+        resolve(network.Labels?.['rcss.internal.workdir'] ?? '') !== workdir
+      )
+        throw new Error('Refusing cleanup: created network ownership identity changed.');
+      docker(['network', 'rm', networkIdToRemove]);
+    }
+  }
+  if (workdirCreated && workdir.startsWith(`${allowedRoot}/`))
+    rmSync(workdir, { recursive: true, force: true });
+}
+
+try {
+  verifyLocalDockerContext();
+  await Promise.all([assertPortFree(apiPort), assertPortFree(dbPort)]);
+
+  mkdirSync(allowedRoot, { recursive: true, mode: 0o700 });
+  try {
+    projectLockFd = openSync(lockPath, 'wx', 0o600);
+  } catch (cause) {
+    if (cause.code === 'EEXIST')
+      throw new Error(
+        'Refusing provisioning: another invocation owns this project identity lock.',
+        {
+          cause,
+        },
+      );
+    throw cause;
+  }
+  writeSync(projectLockFd, `${JSON.stringify({ projectId, workdir, pid: process.pid })}\n`);
+
+  const existingContainers = docker(['ps', '-a', '--format', '{{.Names}}']).split(/\r?\n/u);
+  const existingNetworks = docker(['network', 'ls', '--format', '{{.Name}}']).split(/\r?\n/u);
+  const existingVolumes = docker(['volume', 'ls', '--format', '{{.Name}}']).split(/\r?\n/u);
+  if (
+    existingContainers.some((name) => name.includes(projectId)) ||
+    existingNetworks.includes(networkName) ||
+    existingVolumes.some((name) => name.includes(projectId))
+  )
+    throw new Error('Refusing provisioning: project-owned Docker resources already exist.');
+  preexistingContainerIds = new Set(docker(['ps', '-aq']).split(/\r?\n/u).filter(Boolean));
+  preexistingNetworkNames = new Set(existingNetworks.filter(Boolean));
+  preexistingVolumeNames = new Set(existingVolumes.filter(Boolean));
+  const existingNetworkIds = docker(['network', 'ls', '-q']).split(/\r?\n/u).filter(Boolean);
+  const networkSubnet = selectUnusedNetworkSubnet(
+    JSON.parse(docker(['network', 'inspect', ...existingNetworkIds])),
+  );
+  provisioningStarted = true;
+
+  const configSourcePath = resolve(repoRoot, 'supabase/config.toml');
+  const configText = readFileSync(configSourcePath, 'utf8');
+  if (!/^major_version\s*=\s*17\s*$/mu.test(configText))
+    throw new Error(
+      'Refusing provisioning: repository config does not pin PostgreSQL major version 17.',
+    );
+
+  mkdirSync(workdir, { recursive: false, mode: 0o700 });
+  workdirCreated = true;
+  mkdirSync(resolve(workdir, 'supabase'), { recursive: true, mode: 0o700 });
+  mkdirSync(resolve(workdir, 'supabase/migrations'), { recursive: true, mode: 0o700 });
+  mkdirSync(resolve(workdir, 'supabase/templates'), { recursive: true, mode: 0o700 });
+  for (const entry of ['config.toml']) {
+    const source = resolve(repoRoot, 'supabase', entry);
+    const destination = resolve(workdir, 'supabase', entry);
+    if (existsSync(source)) {
+      writeFileSync(destination, readFileSync(source), { mode: 0o600 });
+    }
+  }
+  run('cp', [
+    '-R',
+    `${resolve(repoRoot, 'supabase/templates')}/.`,
+    resolve(workdir, 'supabase/templates'),
+  ]);
+
+  let config = readFileSync(resolve(workdir, 'supabase/config.toml'), 'utf8');
+  const projectLine = config.match(/^project_id\s*=\s*"[^"]+"\s*$/mu);
+  if (!projectLine) throw new Error('Repository Supabase config has no project_id to rebind.');
+  config = config.replace(projectLine[0], `project_id = "${projectId}"`);
+  config = setSectionPort(config, 'api', apiPort);
+  config = setSectionPort(config, 'db', dbPort);
+  // Supabase start normally applies local migrations and seeds. Keep both disabled until the
+  // complete database/API identity has passed the unchanged target guard. Storage remains enabled
+  // for its one-shot schema helper, while its persistent service is excluded by CLI image alias.
+  config = prepareInternalDisposableConfig(config, disabledOptionalSections);
+  writeFileSync(resolve(workdir, 'supabase/config.toml'), config, { mode: 0o600 });
+  const platformBaseline = readFileSync(
+    resolve(repoRoot, 'supabase/local/sprint-13-3-platform-baseline.sql'),
+    'utf8',
+  );
+  writeFileSync(resolve(workdir, 'supabase/roles.sql'), platformRoleTimeoutSql(platformBaseline), {
+    mode: 0o600,
+  });
+  const sourceVersions = sourceMigrationVersions(repoRoot);
+
+  createdNetworkId = docker([
+    'network',
+    'create',
+    '--driver',
+    'bridge',
+    '--subnet',
+    networkSubnet,
+    ...Object.entries(networkOptions).flatMap(([key, value]) => ['--opt', `${key}=${value}`]),
+    '--label',
+    `rcss.internal.project=${projectId}`,
+    '--label',
+    `rcss.internal.workdir=${workdir}`,
+    networkName,
+  ]);
+  const networkId = createdNetworkId;
+
+  // Supabase CLI owns service creation, project labels, its compose-labeled database volume,
+  // credentials and API wiring. The local Docker proxy applies the approved loopback bindings
+  // and pins the repository's required PostgreSQL image before any container is created.
+  const dockerSocket = docker(['context', 'inspect', '--format', '{{.Endpoints.docker.Host}}']);
+  if (!dockerSocket.startsWith('unix://'))
+    throw new Error('Refusing provisioning: Docker must use its local Unix socket.');
+  dockerConfig = mkdtempSync(join(tmpdir(), 'rcss-internal-disposable-docker-'));
+  const resourcePolicy = new Map([
+    [dbContainerName, { memoryBytes: 1024 * 1024 * 1024, nanoCpus: 1_000_000_000, pidsLimit: 512 }],
+    [apiContainerName, { memoryBytes: 512 * 1024 * 1024, nanoCpus: 500_000_000, pidsLimit: 128 }],
+    [authContainerName, { memoryBytes: 384 * 1024 * 1024, nanoCpus: 250_000_000, pidsLimit: 128 }],
+    [restContainerName, { memoryBytes: 384 * 1024 * 1024, nanoCpus: 250_000_000, pidsLimit: 128 }],
+  ]);
+  const internalCliContext = `rcss-internal-disposable-${process.pid}`;
+  dockerEnv = {
+    ...process.env,
+    DOCKER_CONFIG: dockerConfig,
+    DOCKER_CONTEXT: internalCliContext,
+  };
+  delete dockerEnv.DOCKER_HOST;
+  delete dockerEnv.DOCKER_TLS_VERIFY;
+  delete dockerEnv.DOCKER_CERT_PATH;
+  // This optional pg-delta cache uses host networking and a worktree mount.
+  // The disposable config disables it; also remove a possible CLI env override.
+  delete dockerEnv.EXPERIMENTAL_PG_DELTA;
+  const dockerProxySocket = join(dockerConfig, 'docker.sock');
+  dockerProxy = await createDisposableDockerProxy(
+    dockerProxySocket,
+    dockerSocket.replace(/^unix:\/\//u, ''),
     {
+      projectId,
+      workdir,
+      networkId,
+      networkName,
+      cliDatabaseImage: cliPgImage,
+      databaseImage: pgImage,
+      databaseContainer: dbContainerName,
+      images: new Map([
+        [dbContainerName, cliPgImage],
+        [apiContainerName, 'public.ecr.aws/supabase/kong:2.8.1'],
+        [authContainerName, authMigrationImage],
+        [authMigrationContainerName, authMigrationImage],
+        [storageMigrationContainerName, storageMigrationImage],
+        [restContainerName, 'public.ecr.aws/supabase/postgrest:v16.1'],
+      ]),
+      helpers: new Map([
+        [authMigrationContainerName, { image: authMigrationImage, command: ['gotrue', 'migrate'] }],
+        [
+          storageMigrationContainerName,
+          { image: storageMigrationImage, command: ['node', 'dist/scripts/migrate-call.js'] },
+        ],
+      ]),
+      serviceNames: new Map([
+        ['db', dbContainerName],
+        ['kong', apiContainerName],
+        ['auth', authContainerName],
+        ['rest', restContainerName],
+      ]),
+      services: new Map([
+        [dbContainerName, { containerPort: '5432/tcp', hostPort: String(dbPort) }],
+        [apiContainerName, { containerPort: '8000/tcp', hostPort: String(apiPort) }],
+      ]),
+      servicePolicies: new Map([
+        [
+          dbContainerName,
+          {
+            ...resourcePolicy.get(dbContainerName),
+            binds: [`${dbContainerName}:/var/lib/postgresql/data`],
+          },
+        ],
+        [
+          apiContainerName,
+          {
+            ...resourcePolicy.get(apiContainerName),
+            binds: [
+              `${resolve(workdir, 'supabase/templates/confirm-account.html')}:/home/kong/templates/email/invite.html:rw`,
+              `${resolve(workdir, 'supabase/templates/sign-in-link.html')}:/home/kong/templates/email/magic_link.html:rw`,
+            ],
+          },
+        ],
+        [authContainerName, resourcePolicy.get(authContainerName)],
+        [
+          authMigrationContainerName,
+          { memoryBytes: 384 * 1024 * 1024, nanoCpus: 250_000_000, pidsLimit: 128 },
+        ],
+        [
+          storageMigrationContainerName,
+          { memoryBytes: 384 * 1024 * 1024, nanoCpus: 250_000_000, pidsLimit: 128 },
+        ],
+        [restContainerName, resourcePolicy.get(restContainerName)],
+      ]),
+      allowedImages: new Set([
+        ...[
+          'public.ecr.aws/supabase/kong:2.8.1',
+          authMigrationImage,
+          storageMigrationImage,
+          'public.ecr.aws/supabase/postgrest:v16.1',
+        ],
+        pgImage,
+      ]),
+    },
+  );
+  run(
+    'docker',
+    ['context', 'create', internalCliContext, '--docker', `host=${dockerProxy.endpoint}`],
+    {
+      env: dockerEnv,
+    },
+  );
+  try {
+    await runAsync(
+      'pnpm',
+      [
+        'exec',
+        'supabase',
+        '--workdir',
+        workdir,
+        'start',
+        '--network-id',
+        networkName,
+        '--exclude',
+        internalDisposableExcludedServices.join(','),
+        '--yes',
+        '--debug',
+      ],
+      { cwd: repoRoot, env: dockerEnv },
+    );
+  } catch (cause) {
+    const helperStates = [authMigrationContainerName, storageMigrationContainerName].map((name) => {
+      try {
+        return docker([
+          'inspect',
+          '--format',
+          '{{.State.Status}}|{{.State.Error}}|{{.State.ExitCode}}',
+          name,
+        ]);
+      } catch {
+        return `${name}=unavailable`;
+      }
+    });
+    const daemonErrors = [
+      ...dockerProxy.errors,
+      `Docker migration helper states=${helperStates.join(';')}`,
+    ].join('\n');
+    throw new Error(
+      `${cause.message}${daemonErrors ? `\nDocker daemon details:\n${daemonErrors}` : ''}`,
+      { cause },
+    );
+  }
+  if (
+    dockerProxy.bindings.length !== 2 ||
+    !dockerProxy.bindings.some(
+      (binding) =>
+        binding.name === dbContainerName &&
+        binding.containerPort === '5432/tcp' &&
+        binding.hostIp === '127.0.0.1' &&
+        binding.hostPort === String(dbPort),
+    ) ||
+    !dockerProxy.bindings.some(
+      (binding) =>
+        binding.name === apiContainerName &&
+        binding.containerPort === '8000/tcp' &&
+        binding.hostIp === '127.0.0.1' &&
+        binding.hostPort === String(apiPort),
+    )
+  )
+    throw new Error(
+      'Refusing provisioning: Docker proxy did not verify both exact loopback bindings.',
+    );
+
+  const statusOutput = await runAsync(
+    'pnpm',
+    ['exec', 'supabase', '--workdir', workdir, 'status', '-o', 'env'],
+    {
+      cwd: repoRoot,
+      env: dockerEnv,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    },
+  );
+  const status = Object.fromEntries(
+    statusOutput.split(/\r?\n/u).flatMap((line) => {
+      const match = line.match(/^([A-Z0-9_]+)=(.*)$/u);
+      return match ? [[match[1], match[2].replace(/^['"]|['"]$/gu, '')]] : [];
+    }),
+  );
+  const apiUrl = new URL(status.API_URL ?? '');
+  const dbUrl = new URL(status.DB_URL ?? '');
+  if (
+    apiUrl.origin !== `http://127.0.0.1:${apiPort}` ||
+    dbUrl.protocol !== 'postgresql:' ||
+    dbUrl.hostname !== '127.0.0.1' ||
+    dbUrl.port !== String(dbPort) ||
+    dbUrl.pathname !== '/postgres'
+  )
+    throw new Error(
+      'Refusing provisioning: Supabase API/database endpoints differ from the unique port plan.',
+    );
+
+  const network = JSON.parse(docker(['network', 'inspect', networkName]))[0];
+  const actualNetworkSubnets = (network.IPAM?.Config ?? [])
+    .map((entry) => entry.Subnet)
+    .filter(Boolean);
+  if (
+    network.Id !== networkId ||
+    network.Internal !== false ||
+    JSON.stringify(actualNetworkSubnets) !== JSON.stringify([networkSubnet])
+  )
+    throw new Error(
+      'Refusing provisioning: created network identity/isolation/subnet does not match its plan.',
+    );
+  const projectContainerNames = docker([
+    'ps',
+    '-aq',
+    '--filter',
+    `label=com.supabase.cli.project=${projectId}`,
+  ])
+    .split(/\r?\n/u)
+    .filter(Boolean);
+  if (!projectContainerNames.length)
+    throw new Error('Refusing provisioning: Supabase CLI created no labeled project containers.');
+  const containers = JSON.parse(docker(['inspect', ...projectContainerNames]));
+  const database = containers.find((container) => container.Name === `/${dbContainerName}`);
+  const api = containers.find((container) => container.Name === `/${apiContainerName}`);
+  const expectedContainerNames = new Set([
+    dbContainerName,
+    apiContainerName,
+    authContainerName,
+    restContainerName,
+  ]);
+  const unexpectedContainers = containers.filter(
+    (container) => !expectedContainerNames.has(container.Name.slice(1)),
+  );
+  if (unexpectedContainers.length)
+    throw new Error(
+      `Refusing provisioning: unexpected project containers remain after startup: ${unexpectedContainers.map((container) => container.Name.slice(1)).join(', ')}.`,
+    );
+  if (containers.length !== expectedContainerNames.size)
+    throw new Error('Refusing provisioning: an expected Supabase database/API service is missing.');
+  if (!database || !api)
+    throw new Error('Refusing provisioning: database or API container is missing.');
+  if (database.Config?.Image !== pgImage)
+    throw new Error(`Refusing provisioning: expected ${pgImage}, got ${database.Config?.Image}.`);
+  function publishedPorts(container) {
+    return Object.entries(container.HostConfig?.PortBindings ?? {}).flatMap(
+      ([containerPort, bindings]) =>
+        (bindings ?? []).map((binding) => ({
+          containerPort,
+          hostIp: binding.HostIp ?? '',
+          hostPort: binding.HostPort,
+        })),
+    );
+  }
+  const expectedBindings = new Map([
+    [dbContainerName, { containerPort: '5432/tcp', hostPort: String(dbPort) }],
+    [apiContainerName, { containerPort: '8000/tcp', hostPort: String(apiPort) }],
+  ]);
+  for (const container of [database, api]) {
+    const expected = expectedBindings.get(container.Name.slice(1));
+    assertPublishedEndpoint(container, expected);
+  }
+
+  const dbMount = (database.Mounts ?? []).filter(
+    (mount) => mount.Destination === '/var/lib/postgresql/data' && mount.Type === 'volume',
+  );
+  if (dbMount.length !== 1)
+    throw new Error('Refusing provisioning: database volume is missing or ambiguous.');
+  const databaseVolume = JSON.parse(docker(['volume', 'inspect', dbMount[0].Name]))[0];
+  assertProjectVolume(databaseVolume, projectId, workdir);
+
+  const psql = (query) =>
+    docker([
+      'exec',
+      dbContainerName,
+      'psql',
+      '-U',
+      'supabase_admin',
+      '-d',
+      'postgres',
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-Atc',
+      query,
+    ]);
+  const identity = psql(
+    `select system_identifier::text || '|' || current_setting('server_version_num') from pg_control_system()`,
+  ).split('|');
+  if (identity.length !== 2 || !/^\d{10,20}$/u.test(identity[0]) || Number(identity[1]) !== 170011)
+    throw new Error(
+      'Refusing provisioning: database does not report the approved PostgreSQL 17.11 version.',
+    );
+  const migrationLedgerExists =
+    psql("select to_regclass('supabase_migrations.schema_migrations') is not null") === 't';
+  if (migrationLedgerExists)
+    throw new Error(
+      'Refusing provisioning: migrations were applied before target identity approval.',
+    );
+
+  const profile = {
+    projectId,
+    workdir,
+    networkName,
+    networkId,
+    networkSubnet,
+    networkOptions,
+    networkInternal: false,
+    platformLabelMode: 'supabase',
+    requireLoopbackBindings: true,
+    requireHostLoopbackBindings: true,
+    resourceLimits: {
+      memoryBytes: [...resourcePolicy.values()].reduce((sum, value) => sum + value.memoryBytes, 0),
+      nanoCpus: [...resourcePolicy.values()].reduce((sum, value) => sum + value.nanoCpus, 0),
+    },
+    database: 'postgres',
+    systemIdentifier: identity[0],
+    serverVersionNum: Number(identity[1]),
+    migrationCount: 0,
+    latestMigration: 'none',
+    dbContainer: dbContainerName,
+    dbHostname: 'db',
+    databaseVolume: databaseVolume.Name,
+    apiContainer: apiContainerName,
+    containers: containers.map((container) => ({
+      name: container.Name.slice(1),
+      id: container.Id,
+      image: container.Config.Image,
+      imageId: container.Image,
+      memoryBytes: container.HostConfig.Memory,
+      nanoCpus: container.HostConfig.NanoCpus,
+      memorySwapBytes: container.HostConfig.MemorySwap,
+      pidsLimit: container.HostConfig.PidsLimit,
+      publishedPorts: publishedPorts(container),
+    })),
+    sourceMigrationCount: sourceVersions.length,
+    sourceLatestMigration: sourceVersions.at(-1),
+  };
+  writeFileSync(profilePath, `${JSON.stringify(profile, null, 2)}\n`, { mode: 0o600 });
+  const loadedProfile = loadInternalProfile(profilePath, workdir);
+  const identityEvidence = verifyInternalTarget(loadedProfile, {
+    run: verifiedDockerRunner,
+    expectedWorkdir: workdir,
+  });
+  if (
+    identityEvidence.projectId !== projectId ||
+    identityEvidence.networkId !== networkId ||
+    identityEvidence.databaseIdentity !== `postgres|${identity[0]}|${identity[1]}|0|none`
+  )
+    throw new Error(
+      'Refusing provisioning: unchanged internal target guard returned mismatched identity.',
+    );
+
+  // Initial guard approval is now complete. Install the exact source chain and synthetic local seed,
+  // then use the documented local reset path to apply them to this verified new project only.
+  run('cp', [
+    '-R',
+    `${resolve(repoRoot, 'supabase/migrations')}/.`,
+    resolve(workdir, 'supabase/migrations'),
+  ]);
+  const seedSource = resolve(repoRoot, 'supabase/seed.sql');
+  if (existsSync(seedSource))
+    writeFileSync(resolve(workdir, 'supabase/seed.sql'), readFileSync(seedSource), { mode: 0o600 });
+  config = setSectionBoolean(config, 'db.migrations', 'enabled', true);
+  config = setSectionBoolean(config, 'db.seed', 'enabled', true);
+  writeFileSync(resolve(workdir, 'supabase/config.toml'), config, { mode: 0o600 });
+  const supabaseCliVersion = await runAsync('pnpm', ['exec', 'supabase', '--version'], {
+    cwd: repoRoot,
+    env: dockerEnv,
+    timeoutMs: 10_000,
+  });
+  const readinessStartedAt = new Date().toISOString();
+  const databaseReadiness = await directDocker(
+    [
+      'exec',
+      dbContainerName,
+      'psql',
+      '-X',
+      '-U',
+      'supabase_admin',
+      '-d',
+      'postgres',
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-Atc',
+      "select 'ready|'||current_setting('server_version_num')||'|'||current_database()",
+    ],
+    5_000,
+  );
+  const apiReadinessResponse = await fetch(`${apiUrl.origin}/auth/v1/health`, {
+    signal: AbortSignal.timeout(5_000),
+  });
+  const preResetReadiness = {
+    capturedAt: readinessStartedAt,
+    database: databaseReadiness,
+    apiHealthStatus: apiReadinessResponse.status,
+    apiHealthOk: apiReadinessResponse.ok,
+    databaseContainer: dbContainerName,
+    apiContainer: apiContainerName,
+    apiOrigin: apiUrl.origin,
+    databaseEndpoint: `${dbUrl.protocol}//${dbUrl.hostname}:${dbUrl.port}${dbUrl.pathname}`,
+    supabaseCliVersion,
+  };
+  if (!databaseReadiness.startsWith('ready|') || !apiReadinessResponse.ok)
+    throw new Error(
+      `Refusing migration reset: database/API readiness check failed: ${JSON.stringify(preResetReadiness)}`,
+    );
+  const resetInvocation = [
+    'pnpm',
+    'exec',
+    'supabase',
+    '--workdir',
+    workdir,
+    'db',
+    'reset',
+    '--local',
+    '--yes',
+    '--network-id',
+    networkName,
+  ];
+  const resetStartedAt = new Date().toISOString();
+  const activitySamples = [];
+  let resetFinished = false;
+  let migrationOutputPending = '';
+  let lastPrintedMigration;
+  const trackMigrationOutput = (chunk) => {
+    migrationOutputPending += chunk;
+    const lines = migrationOutputPending.split(/\r?\n/u);
+    migrationOutputPending = lines.pop() ?? '';
+    for (const line of lines) {
+      const match = line.match(/Applying migration\s+([0-9]{14}(?:_[A-Za-z0-9-]+)?\.sql)/u);
+      if (match) lastPrintedMigration = match[1];
+    }
+  };
+  const resetObserver = (async () => {
+    while (!resetFinished && activitySamples.length < 28) {
+      activitySamples.push(await capturePostgresActivity());
+      if (!resetFinished && activitySamples.length < 28) await sleep(5_000);
+    }
+  })();
+  const resetError = await runAsync('pnpm', resetInvocation.slice(1), {
+    cwd: repoRoot,
+    env: dockerEnv,
+    onStdout: trackMigrationOutput,
+    onStderr: trackMigrationOutput,
+  })
+    .then(
+      () => null,
+      (error) => error,
+    )
+    .finally(() => {
+      resetFinished = true;
+    });
+  await resetObserver;
+  if (resetError) {
+    const migrationIndex = lastPrintedMigration
+      ? sourceVersions.findIndex((version) => version === lastPrintedMigration.slice(0, 14))
+      : -1;
+    const precedingMigration =
+      migrationIndex > 0 ? `${sourceVersions[migrationIndex - 1]}.sql` : null;
+    const postResetContainerState = (() => {
+      try {
+        return docker([
+          'inspect',
+          '--format',
+          '{{.Id}}|{{.State.Status}}|{{.State.ExitCode}}|{{.State.OOMKilled}}|{{.State.Error}}|{{.RestartCount}}',
+          dbContainerName,
+          apiContainerName,
+        ]);
+      } catch (error) {
+        return `unavailable: ${sanitizeProvisioningFailure(error.message)}`;
+      }
+    })();
+    const databaseState = (() => {
+      try {
+        return sanitizeProvisioningFailure(
+          docker([
+            'inspect',
+            '--format',
+            '{{.State.Status}}|{{.State.ExitCode}}|{{.State.OOMKilled}}|{{.State.Error}}',
+            dbContainerName,
+          ]),
+        );
+      } catch {
+        return 'unavailable';
+      }
+    })();
+    const databaseLogs = (() => {
+      try {
+        return sanitizeProvisioningFailure(docker(['logs', '--tail', '100', dbContainerName]));
+      } catch {
+        return 'unavailable';
+      }
+    })();
+    const postgresLogs = await capturePostgresLogs(resetStartedAt);
+    const proxyDiagnostics = redactProvisioningOutput(dockerProxy.errors.slice(-80).join('\n'));
+    throw new Error(
+      `${resetError.message}\nSubprocess details: ${JSON.stringify(resetError.subprocess)}\nReset observation: ${JSON.stringify(
+        {
+          invocation: resetInvocation,
+          supabaseCliVersion,
+          timeoutMs: 120_000,
+          readiness: preResetReadiness,
+          resetStartedAt,
+          migrationImmediatelyBeforeFailure: precedingMigration,
+          migrationAtFailure: lastPrintedMigration,
+          postResetContainerState,
+          databaseState,
+        },
+      )}\nPostgreSQL activity samples:\n${JSON.stringify(activitySamples)}\nPostgreSQL logs:\n${postgresLogs}\nContainer logs:\n${databaseLogs || 'none'}${proxyDiagnostics ? `\nDocker proxy events:\n${proxyDiagnostics}` : ''}`,
+      { cause: resetError },
+    );
+  }
+
+  const currentContainerIds = docker([
+    'ps',
+    '-aq',
+    '--filter',
+    `label=com.supabase.cli.project=${projectId}`,
+  ])
+    .split(/\r?\n/u)
+    .filter(Boolean);
+  const currentContainers = JSON.parse(docker(['inspect', ...currentContainerIds]));
+  const currentDatabase = currentContainers.find(
+    (container) => container.Name === `/${dbContainerName}`,
+  );
+  const currentApi = currentContainers.find(
+    (container) => container.Name === `/${apiContainerName}`,
+  );
+  if (!currentDatabase || !currentApi)
+    throw new Error(
+      'Refusing provisioning: database/API container identity changed after migration reset.',
+    );
+  const currentPsql = (query) =>
+    docker([
+      'exec',
+      dbContainerName,
+      'psql',
+      '-U',
+      'supabase_admin',
+      '-d',
+      'postgres',
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-Atc',
+      query,
+    ]);
+  const finalIdentity = currentPsql(
+    `select system_identifier::text || '|' || current_setting('server_version_num') from pg_control_system()`,
+  ).split('|');
+  if (
+    finalIdentity.length !== 2 ||
+    !/^\d{10,20}$/u.test(finalIdentity[0]) ||
+    Number(finalIdentity[1]) !== 170011
+  )
+    throw new Error('Refusing provisioning: database identity changed during migration reset.');
+  assertStableProvisionedIdentity(
+    {
+      systemIdentifier: identity[0],
+      containers: containers.map((container) => ({
+        name: container.Name.slice(1),
+        id: container.Id,
+        image: container.Config.Image,
+        imageId: container.Image,
+        memoryBytes: container.HostConfig.Memory,
+        nanoCpus: container.HostConfig.NanoCpus,
+        memorySwapBytes: container.HostConfig.MemorySwap,
+        pidsLimit: container.HostConfig.PidsLimit,
+      })),
+    },
+    {
+      systemIdentifier: finalIdentity[0],
+      containers: currentContainers.map((container) => ({
+        name: container.Name.slice(1),
+        id: container.Id,
+        image: container.Config.Image,
+        imageId: container.Image,
+        memoryBytes: container.HostConfig.Memory,
+        nanoCpus: container.HostConfig.NanoCpus,
+        memorySwapBytes: container.HostConfig.MemorySwap,
+        pidsLimit: container.HostConfig.PidsLimit,
+      })),
+    },
+    { recreatedContainerName: dbContainerName },
+  );
+  assertPublishedEndpoint(currentDatabase, {
+    containerPort: '5432/tcp',
+    hostPort: dbPort,
+  });
+  assertPublishedEndpoint(currentApi, {
+    containerPort: '8000/tcp',
+    hostPort: apiPort,
+  });
+  const appliedVersions = currentPsql(
+    'select version from supabase_migrations.schema_migrations order by version',
+  ).split(/\r?\n/u);
+  assertExactMigrationLedger(sourceVersions, appliedVersions);
+  const requiredExtensions = ['pgcrypto', 'pgtap'];
+  const installedExtensions = currentPsql(
+    `select extname from pg_extension where extname in (${requiredExtensions.map((name) => `'${name}'`).join(',')}) order by extname`,
+  ).split(/\r?\n/u);
+  assertRequiredExtensions(installedExtensions, requiredExtensions);
+  if (Number(finalIdentity[1]) !== 170011)
+    throw new Error('Refusing provisioning: database version changed during migration reset.');
+  const currentDbMount = (currentDatabase.Mounts ?? []).find(
+    (mount) => mount.Destination === '/var/lib/postgresql/data' && mount.Type === 'volume',
+  );
+  if (currentDbMount?.Name !== profile.databaseVolume)
+    throw new Error('Refusing provisioning: migration reset changed the verified database volume.');
+  const currentDatabaseVolume = JSON.parse(docker(['volume', 'inspect', currentDbMount.Name]))[0];
+  assertProjectVolume(currentDatabaseVolume, projectId, workdir);
+  profile.systemIdentifier = finalIdentity[0];
+  profile.serverVersionNum = Number(finalIdentity[1]);
+  profile.migrationCount = appliedVersions.length;
+  profile.latestMigration = appliedVersions.at(-1);
+  profile.sourceMigrationVersions = sourceVersions;
+  profile.containers = currentContainers.map((container) => ({
+    name: container.Name.slice(1),
+    id: container.Id,
+    image: container.Config.Image,
+    imageId: container.Image,
+    memoryBytes: container.HostConfig.Memory,
+    nanoCpus: container.HostConfig.NanoCpus,
+    memorySwapBytes: container.HostConfig.MemorySwap,
+    pidsLimit: container.HostConfig.PidsLimit,
+    publishedPorts: publishedPorts(container),
+  }));
+  const finalStatusOutput = await runAsync(
+    'pnpm',
+    ['exec', 'supabase', '--workdir', workdir, 'status', '-o', 'env'],
+    { cwd: repoRoot, env: dockerEnv, stdio: ['ignore', 'pipe', 'pipe'] },
+  );
+  const finalStatus = Object.fromEntries(
+    finalStatusOutput.split(/\r?\n/u).flatMap((line) => {
+      const match = line.match(/^([A-Z0-9_]+)=(.*)$/u);
+      return match ? [[match[1], match[2].replace(/^['"]|['"]$/gu, '')]] : [];
+    }),
+  );
+  const finalApiUrl = new URL(finalStatus.API_URL ?? '');
+  const finalDbUrl = new URL(finalStatus.DB_URL ?? '');
+  if (
+    finalApiUrl.origin !== apiUrl.origin ||
+    finalDbUrl.protocol !== 'postgresql:' ||
+    finalDbUrl.hostname !== '127.0.0.1' ||
+    finalDbUrl.port !== String(dbPort) ||
+    finalDbUrl.pathname !== '/postgres' ||
+    finalDbUrl.username !== 'postgres' ||
+    !finalStatus.ANON_KEY
+  )
+    throw new Error(
+      'Refusing provisioning: final Supabase API status differs from the verified endpoint.',
+    );
+  for (const path of ['/auth/v1/health', '/rest/v1/']) {
+    const response = await fetch(`${apiUrl.origin}${path}`, {
+      headers: path.startsWith('/rest/') ? { apikey: finalStatus.ANON_KEY } : undefined,
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!response.ok)
+      throw new Error(
+        `Refusing provisioning: verified API health endpoint ${path} returned HTTP ${response.status}.`,
+      );
+  }
+  writeFileSync(profilePath, `${JSON.stringify(profile, null, 2)}\n`, { mode: 0o600 });
+  const finalEvidence = verifyInternalTarget(loadInternalProfile(profilePath, workdir), {
+    run: verifiedDockerRunner,
+    expectedWorkdir: workdir,
+  });
+  if (
+    finalEvidence.projectId !== projectId ||
+    finalEvidence.networkId !== networkId ||
+    finalEvidence.databaseIdentity !==
+      `postgres|${finalIdentity[0]}|${finalIdentity[1]}|${sourceVersions.length}|${sourceVersions.at(-1)}`
+  )
+    throw new Error(
+      'Refusing provisioning: final target guard returned mismatched migration identity.',
+    );
+
+  // Secrets remain available only in `supabase status` and the private project workdir; never echo them.
+  console.log(
+    JSON.stringify({
       projectId,
       workdir,
       networkName,
       networkId,
-      containerId,
-      imageId: liveContainer.Image,
-      databaseIdentity: identity,
-      publishedPorts: liveContainer.HostConfig?.PortBindings ?? {},
+      databaseVolume: databaseVolume.Name,
+      apiUrl: apiUrl.origin,
+      databasePort: dbPort,
+      databaseImage: currentDatabase.Config.Image,
+      serverVersionNum: Number(finalIdentity[1]),
+      systemIdentifier: finalIdentity[0],
+      initialGuardPassedBeforeMigration: true,
+      migrationCount: sourceVersions.length,
+      sourceMigrationCount: sourceVersions.length,
+      sourceLatestMigration: sourceVersions.at(-1),
       profilePath,
-      pgpassPath,
-    },
-    null,
-    2,
-  ),
-);
+      identityVerified: true,
+    }),
+  );
+  dockerProxy.server.close();
+  dockerProxy = undefined;
+  rmSync(dockerConfig, { recursive: true, force: true });
+  dockerConfig = undefined;
+  releaseProjectLock();
+} catch (cause) {
+  dockerProxy?.server.close();
+  if (dockerConfig) rmSync(dockerConfig, { recursive: true, force: true });
+  try {
+    rollbackNewResources();
+  } catch (cleanupCause) {
+    process.stderr.write(`Scoped cleanup warning: ${cleanupCause.message}\n`);
+  }
+  try {
+    releaseProjectLock();
+  } catch (lockCause) {
+    process.stderr.write(`Project lock cleanup warning: ${lockCause.message}\n`);
+  }
+  throw cause;
+}
