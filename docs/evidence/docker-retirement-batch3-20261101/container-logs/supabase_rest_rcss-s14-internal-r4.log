@@ -1,0 +1,148 @@
+2026-10-28T06:27:54.464339594Z 28/Oct/2026:06:27:54 +0000: Starting PostgREST 14.18...
+2026-10-28T06:27:54.493147885Z 28/Oct/2026:06:27:54 +0000: API server listening on 0.0.0.0:3000
+2026-10-28T06:27:54.499654844Z 28/Oct/2026:06:27:54 +0000: Admin server listening on 0.0.0.0:3001
+2026-10-28T06:27:54.554542552Z 28/Oct/2026:06:27:54 +0000: Listener connected to PostgreSQL 17.11 on aarch64-unknown-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit on "supabase_db_rcss-s14-internal-r4:5432" and listening for database notifications on the "pgrst" channel
+2026-10-28T06:27:54.555287052Z 28/Oct/2026:06:27:54 +0000: Successfully connected to PostgreSQL 17.11 on aarch64-unknown-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit
+2026-10-28T06:27:54.555296135Z 28/Oct/2026:06:27:54 +0000: Connection Pool initialized with a maximum size of 10 connections
+2026-10-28T06:27:54.583100594Z 28/Oct/2026:06:27:54 +0000: Config reloaded
+2026-10-28T06:27:55.176565052Z 28/Oct/2026:06:27:55 +0000: Schema cache queried in 591.8 milliseconds
+2026-10-28T06:27:55.178103927Z 28/Oct/2026:06:27:55 +0000: Schema cache loaded 0 Relations, 0 Relationships, 1 RPCs, 0 Domain Representations, 4 Media Type Handlers, 598 Timezones
+2026-10-28T06:27:55.178118469Z 28/Oct/2026:06:27:55 +0000: Schema cache loaded in 2.0 milliseconds
+2026-10-28T06:27:58.195177804Z 28/Oct/2026:06:27:58 +0000: Received a schema cache reload message on the "pgrst" channel
+2026-10-28T06:27:58.196635346Z 28/Oct/2026:06:27:58 +0000: Received a schema cache reload message on the "pgrst" channel
+2026-10-28T06:27:58.196647471Z 28/Oct/2026:06:27:58 +0000: Received a schema cache reload message on the "pgrst" channel
+2026-10-28T06:27:58.196648804Z 28/Oct/2026:06:27:58 +0000: Received a schema cache reload message on the "pgrst" channel
+2026-10-28T06:27:58.196649971Z 28/Oct/2026:06:27:58 +0000: Received a schema cache reload message on the "pgrst" channel
+2026-10-28T06:27:58.248679512Z 28/Oct/2026:06:27:58 +0000: Successfully connected to PostgreSQL 17.11 on aarch64-unknown-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit
+2026-10-28T06:27:58.249176554Z 28/Oct/2026:06:27:58 +0000: Connection Pool initialized with a maximum size of 10 connections
+2026-10-28T06:27:58.283399262Z 28/Oct/2026:06:27:58 +0000: Config reloaded
+2026-10-28T06:27:58.398634054Z 28/Oct/2026:06:27:58 +0000: Schema cache queried in 113.4 milliseconds
+2026-10-28T06:27:58.401975304Z 28/Oct/2026:06:27:58 +0000: Schema cache loaded 0 Relations, 0 Relationships, 1 RPCs, 0 Domain Representations, 4 Media Type Handlers, 598 Timezones
+2026-10-28T06:27:58.402035387Z 28/Oct/2026:06:27:58 +0000: Schema cache loaded in 2.9 milliseconds
+2026-10-28T06:27:58.544984429Z 28/Oct/2026:06:27:58 +0000: Successfully connected to PostgreSQL 17.11 on aarch64-unknown-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit
+2026-10-28T06:27:58.545026637Z 28/Oct/2026:06:27:58 +0000: Connection Pool initialized with a maximum size of 10 connections
+2026-10-28T06:27:58.568188887Z 28/Oct/2026:06:27:58 +0000: Config reloaded
+2026-10-28T06:27:58.649911637Z 28/Oct/2026:06:27:58 +0000: Schema cache queried in 81.6 milliseconds
+2026-10-28T06:27:58.651408262Z 28/Oct/2026:06:27:58 +0000: Schema cache loaded 0 Relations, 0 Relationships, 1 RPCs, 0 Domain Representations, 4 Media Type Handlers, 598 Timezones
+2026-10-28T06:27:58.651435304Z 28/Oct/2026:06:27:58 +0000: Schema cache loaded in 1.3 milliseconds
+2026-10-28T06:30:18.551271841Z 28/Oct/2026:06:30:18 +0000: Received a schema cache reload message on the "pgrst" channel
+2026-10-28T06:30:18.554079299Z 28/Oct/2026:06:30:18 +0000: Received a schema cache reload message on the "pgrst" channel
+2026-10-28T06:30:18.554259841Z 28/Oct/2026:06:30:18 +0000: Received a schema cache reload message on the "pgrst" channel
+2026-10-28T06:30:18.569596633Z 28/Oct/2026:06:30:18 +0000: Received a schema cache reload message on the "pgrst" channel
+2026-10-28T06:30:18.569620383Z 28/Oct/2026:06:30:18 +0000: Received a schema cache reload message on the "pgrst" channel
+2026-10-28T06:30:18.611070174Z 28/Oct/2026:06:30:18 +0000: Successfully connected to PostgreSQL 17.11 on aarch64-unknown-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit
+2026-10-28T06:30:18.611438299Z 28/Oct/2026:06:30:18 +0000: Connection Pool initialized with a maximum size of 10 connections
+2026-10-28T06:30:18.640799508Z 28/Oct/2026:06:30:18 +0000: Config reloaded
+2026-10-28T06:30:18.798431633Z 28/Oct/2026:06:30:18 +0000: Schema cache queried in 155.1 milliseconds
+2026-10-28T06:30:18.800467633Z 28/Oct/2026:06:30:18 +0000: Schema cache loaded 0 Relations, 0 Relationships, 1 RPCs, 0 Domain Representations, 4 Media Type Handlers, 598 Timezones
+2026-10-28T06:30:18.800483633Z 28/Oct/2026:06:30:18 +0000: Schema cache loaded in 2.1 milliseconds
+2026-10-28T06:30:18.916302758Z 28/Oct/2026:06:30:18 +0000: Successfully connected to PostgreSQL 17.11 on aarch64-unknown-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit
+2026-10-28T06:30:18.916356466Z 28/Oct/2026:06:30:18 +0000: Connection Pool initialized with a maximum size of 10 connections
+2026-10-28T06:30:18.927758633Z 28/Oct/2026:06:30:18 +0000: Config reloaded
+2026-10-28T06:30:19.159869341Z 28/Oct/2026:06:30:19 +0000: Schema cache queried in 198.6 milliseconds
+2026-10-28T06:30:19.182644091Z 28/Oct/2026:06:30:19 +0000: Schema cache loaded 0 Relations, 0 Relationships, 1 RPCs, 0 Domain Representations, 4 Media Type Handlers, 598 Timezones
+2026-10-28T06:30:19.183934216Z 28/Oct/2026:06:30:19 +0000: Schema cache loaded in 21.4 milliseconds
+2026-10-28T06:30:43.575984670Z 28/Oct/2026:06:30:43 +0000: Received a schema cache reload message on the "pgrst" channel
+2026-10-28T06:30:43.580113670Z 28/Oct/2026:06:30:43 +0000: Received a schema cache reload message on the "pgrst" channel
+2026-10-28T06:30:43.580129379Z 28/Oct/2026:06:30:43 +0000: Received a schema cache reload message on the "pgrst" channel
+2026-10-28T06:30:43.580134754Z 28/Oct/2026:06:30:43 +0000: Received a schema cache reload message on the "pgrst" channel
+2026-10-28T06:30:43.580137670Z 28/Oct/2026:06:30:43 +0000: Received a schema cache reload message on the "pgrst" channel
+2026-10-28T06:30:43.622635212Z 28/Oct/2026:06:30:43 +0000: Successfully connected to PostgreSQL 17.11 on aarch64-unknown-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit
+2026-10-28T06:30:43.623308004Z 28/Oct/2026:06:30:43 +0000: Connection Pool initialized with a maximum size of 10 connections
+2026-10-28T06:30:43.638653712Z 28/Oct/2026:06:30:43 +0000: Config reloaded
+2026-10-28T06:30:43.941926046Z 28/Oct/2026:06:30:43 +0000: Schema cache queried in 301.5 milliseconds
+2026-10-28T06:30:43.943056337Z 28/Oct/2026:06:30:43 +0000: Schema cache loaded 0 Relations, 0 Relationships, 1 RPCs, 0 Domain Representations, 4 Media Type Handlers, 598 Timezones
+2026-10-28T06:30:43.943103796Z 28/Oct/2026:06:30:43 +0000: Schema cache loaded in 1.7 milliseconds
+2026-10-28T06:30:44.065881629Z 28/Oct/2026:06:30:44 +0000: Successfully connected to PostgreSQL 17.11 on aarch64-unknown-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit
+2026-10-28T06:30:44.065916962Z 28/Oct/2026:06:30:44 +0000: Connection Pool initialized with a maximum size of 10 connections
+2026-10-28T06:30:44.084450296Z 28/Oct/2026:06:30:44 +0000: Config reloaded
+2026-10-28T06:30:44.287677379Z 28/Oct/2026:06:30:44 +0000: Schema cache queried in 178.6 milliseconds
+2026-10-28T06:30:44.287805796Z 28/Oct/2026:06:30:44 +0000: Schema cache loaded 0 Relations, 0 Relationships, 1 RPCs, 0 Domain Representations, 4 Media Type Handlers, 598 Timezones
+2026-10-28T06:30:44.287822171Z 28/Oct/2026:06:30:44 +0000: Schema cache loaded in 10.6 milliseconds
+2026-10-28T06:38:50.007736500Z 28/Oct/2026:06:38:50 +0000: Received a schema cache reload message on the "pgrst" channel
+2026-10-28T06:38:50.015728167Z 28/Oct/2026:06:38:50 +0000: Received a schema cache reload message on the "pgrst" channel
+2026-10-28T06:38:50.016081125Z 28/Oct/2026:06:38:50 +0000: Received a schema cache reload message on the "pgrst" channel
+2026-10-28T06:38:50.023649250Z 28/Oct/2026:06:38:50 +0000: Received a schema cache reload message on the "pgrst" channel
+2026-10-28T06:38:50.030228917Z 28/Oct/2026:06:38:50 +0000: Received a schema cache reload message on the "pgrst" channel
+2026-10-28T06:38:50.185402625Z 28/Oct/2026:06:38:50 +0000: Successfully connected to PostgreSQL 17.11 on aarch64-unknown-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit
+2026-10-28T06:38:50.187006750Z 28/Oct/2026:06:38:50 +0000: Connection Pool initialized with a maximum size of 10 connections
+2026-10-28T06:38:50.253210375Z 28/Oct/2026:06:38:50 +0000: Config reloaded
+2026-10-28T06:38:50.788619875Z 28/Oct/2026:06:38:50 +0000: Schema cache queried in 493.7 milliseconds
+2026-10-28T06:38:50.799751459Z 28/Oct/2026:06:38:50 +0000: Schema cache loaded 0 Relations, 0 Relationships, 1 RPCs, 0 Domain Representations, 4 Media Type Handlers, 598 Timezones
+2026-10-28T06:38:50.799773250Z 28/Oct/2026:06:38:50 +0000: Schema cache loaded in 16.5 milliseconds
+2026-10-28T06:38:51.077502209Z 28/Oct/2026:06:38:51 +0000: Successfully connected to PostgreSQL 17.11 on aarch64-unknown-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit
+2026-10-28T06:38:51.078754042Z 28/Oct/2026:06:38:51 +0000: Connection Pool initialized with a maximum size of 10 connections
+2026-10-28T06:38:51.148528584Z 28/Oct/2026:06:38:51 +0000: Config reloaded
+2026-10-28T06:38:51.962609001Z 28/Oct/2026:06:38:51 +0000: Schema cache queried in 782.9 milliseconds
+2026-10-28T06:38:51.977686793Z 28/Oct/2026:06:38:51 +0000: Schema cache loaded 0 Relations, 0 Relationships, 1 RPCs, 0 Domain Representations, 4 Media Type Handlers, 598 Timezones
+2026-10-28T06:38:51.978441918Z 28/Oct/2026:06:38:51 +0000: Schema cache loaded in 13.6 milliseconds
+2026-10-28T06:40:02.254395630Z 28/Oct/2026:06:40:02 +0000: Received a schema cache reload message on the "pgrst" channel
+2026-10-28T06:40:02.278674130Z 28/Oct/2026:06:40:02 +0000: Received a schema cache reload message on the "pgrst" channel
+2026-10-28T06:40:02.278699963Z 28/Oct/2026:06:40:02 +0000: Received a schema cache reload message on the "pgrst" channel
+2026-10-28T06:40:02.279559797Z 28/Oct/2026:06:40:02 +0000: Received a schema cache reload message on the "pgrst" channel
+2026-10-28T06:40:02.279573380Z 28/Oct/2026:06:40:02 +0000: Received a schema cache reload message on the "pgrst" channel
+2026-10-28T06:40:02.311680547Z 28/Oct/2026:06:40:02 +0000: Successfully connected to PostgreSQL 17.11 on aarch64-unknown-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit
+2026-10-28T06:40:02.312297005Z 28/Oct/2026:06:40:02 +0000: Connection Pool initialized with a maximum size of 10 connections
+2026-10-28T06:40:02.339197547Z 28/Oct/2026:06:40:02 +0000: Config reloaded
+2026-10-28T06:40:02.527503047Z 28/Oct/2026:06:40:02 +0000: Schema cache queried in 184.7 milliseconds
+2026-10-28T06:40:02.530983630Z 28/Oct/2026:06:40:02 +0000: Schema cache loaded 0 Relations, 0 Relationships, 1 RPCs, 0 Domain Representations, 4 Media Type Handlers, 598 Timezones
+2026-10-28T06:40:02.531063838Z 28/Oct/2026:06:40:02 +0000: Schema cache loaded in 4.6 milliseconds
+2026-10-28T06:40:02.656708755Z 28/Oct/2026:06:40:02 +0000: Successfully connected to PostgreSQL 17.11 on aarch64-unknown-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit
+2026-10-28T06:40:02.660508547Z 28/Oct/2026:06:40:02 +0000: Connection Pool initialized with a maximum size of 10 connections
+2026-10-28T06:40:02.680822922Z 28/Oct/2026:06:40:02 +0000: Config reloaded
+2026-10-28T06:40:02.781487172Z 28/Oct/2026:06:40:02 +0000: Schema cache queried in 100.1 milliseconds
+2026-10-28T06:40:02.782093463Z 28/Oct/2026:06:40:02 +0000: Schema cache loaded 0 Relations, 0 Relationships, 1 RPCs, 0 Domain Representations, 4 Media Type Handlers, 598 Timezones
+2026-10-28T06:40:02.782129005Z 28/Oct/2026:06:40:02 +0000: Schema cache loaded in 0.6 milliseconds
+2026-10-28T06:40:26.652433418Z 28/Oct/2026:06:40:26 +0000: Received termination unix signal SIGTERM
+2026-10-28T08:43:53.940733013Z 28/Oct/2026:08:43:53 +0000: Starting PostgREST 14.18...
+2026-10-28T08:43:53.947369555Z 28/Oct/2026:08:43:53 +0000: API server listening on 0.0.0.0:3000
+2026-10-28T08:43:53.949072055Z 28/Oct/2026:08:43:53 +0000: Admin server listening on 0.0.0.0:3001
+2026-10-28T08:43:53.959534221Z 28/Oct/2026:08:43:53 +0000: Failed listening for database notifications on the "pgrst" channel. could not translate host name "supabase_db_rcss-s14-internal-r4" to address: Name or service not known
+2026-10-28T08:43:53.959999471Z 28/Oct/2026:08:43:53 +0000: Failed to query the PostgreSQL version. {"code":"PGRST000","details":"could not translate host name \"supabase_db_rcss-s14-internal-r4\" to address: Name or service not known\n","hint":null,"message":"Database connection error."}
+2026-10-28T08:43:53.961652055Z 28/Oct/2026:08:43:53 +0000: Failed listening for database notifications on the "pgrst" channel. ExitFailure 1
+2026-10-28T08:43:53.962422263Z 28/Oct/2026:08:43:53 +0000: Retrying listening for database notifications in 1 seconds...
+2026-10-28T08:43:53.967450930Z 28/Oct/2026:08:43:53 +0000: Failed to query database settings for the config parameters.{"code":"PGRST000","details":"could not translate host name \"supabase_db_rcss-s14-internal-r4\" to address: Name or service not known\n","hint":null,"message":"Database connection error."}
+2026-10-28T08:43:53.976326096Z 28/Oct/2026:08:43:53 +0000: Failed to query the role settings. {"code":"PGRST000","details":"could not translate host name \"supabase_db_rcss-s14-internal-r4\" to address: Name or service not known\n","hint":null,"message":"Database connection error."}
+2026-10-28T08:43:53.979011763Z 28/Oct/2026:08:43:53 +0000: Config reloaded
+2026-10-28T08:43:53.993358263Z 28/Oct/2026:08:43:53 +0000: Failed to load the schema cache using db-schemas=public,graphql_public and db-extra-search-path=public,extensions. {"code":"PGRST000","details":"could not translate host name \"supabase_db_rcss-s14-internal-r4\" to address: Name or service not known\n","hint":null,"message":"Database connection error."}
+2026-10-28T08:43:54.967017097Z 28/Oct/2026:08:43:54 +0000: Failed listening for database notifications on the "pgrst" channel. connection to server at "supabase_db_rcss-s14-internal-r4" (172.27.0.7), port 5432 failed: Connection refused Is the server running on that host and accepting TCP/IP connections?
+2026-10-28T08:43:54.967121722Z 28/Oct/2026:08:43:54 +0000: Failed listening for database notifications on the "pgrst" channel. ExitFailure 1
+2026-10-28T08:43:54.967125514Z 28/Oct/2026:08:43:54 +0000: Retrying listening for database notifications in 2 seconds...
+2026-10-28T08:43:54.996496139Z 28/Oct/2026:08:43:54 +0000: Attempting to reconnect to the database in 1 seconds...
+2026-10-28T08:43:54.997855472Z 28/Oct/2026:08:43:54 +0000: Failed to query the PostgreSQL version. {"code":"PGRST000","details":"connection to server at \"supabase_db_rcss-s14-internal-r4\" (172.27.0.7), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?\n","hint":null,"message":"Database connection error."}
+2026-10-28T08:43:55.000453264Z 28/Oct/2026:08:43:55 +0000: Failed to query database settings for the config parameters.{"code":"PGRST000","details":"connection to server at \"supabase_db_rcss-s14-internal-r4\" (172.27.0.7), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?\n","hint":null,"message":"Database connection error."}
+2026-10-28T08:43:55.017627764Z 28/Oct/2026:08:43:55 +0000: Failed to query the role settings. {"code":"PGRST000","details":"connection to server at \"supabase_db_rcss-s14-internal-r4\" (172.27.0.7), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?\n","hint":null,"message":"Database connection error."}
+2026-10-28T08:43:55.028403972Z 28/Oct/2026:08:43:55 +0000: Config reloaded
+2026-10-28T08:43:55.037464597Z 28/Oct/2026:08:43:55 +0000: Failed to load the schema cache using db-schemas=public,graphql_public and db-extra-search-path=public,extensions. {"code":"PGRST000","details":"connection to server at \"supabase_db_rcss-s14-internal-r4\" (172.27.0.7), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?\n","hint":null,"message":"Database connection error."}
+2026-10-28T08:43:57.043943917Z 28/Oct/2026:08:43:57 +0000: Attempting to reconnect to the database in 2 seconds...
+2026-10-28T08:43:57.044902459Z 28/Oct/2026:08:43:57 +0000: Listener connected to PostgreSQL 17.11 on aarch64-unknown-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit on "supabase_db_rcss-s14-internal-r4:5432" and listening for database notifications on the "pgrst" channel
+2026-10-28T08:43:57.055772792Z 28/Oct/2026:08:43:57 +0000: Successfully connected to PostgreSQL 17.11 on aarch64-unknown-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit
+2026-10-28T08:43:57.055793917Z 28/Oct/2026:08:43:57 +0000: Connection Pool initialized with a maximum size of 10 connections
+2026-10-28T08:43:57.089198459Z 28/Oct/2026:08:43:57 +0000: Config reloaded
+2026-10-28T08:43:57.312527792Z 28/Oct/2026:08:43:57 +0000: Schema cache queried in 220.8 milliseconds
+2026-10-28T08:43:57.313474334Z 28/Oct/2026:08:43:57 +0000: Schema cache loaded 0 Relations, 0 Relationships, 1 RPCs, 0 Domain Representations, 4 Media Type Handlers, 598 Timezones
+2026-10-28T08:43:57.313486542Z 28/Oct/2026:08:43:57 +0000: Schema cache loaded in 0.9 milliseconds
+2026-10-28T08:43:57.423070834Z 28/Oct/2026:08:43:57 +0000: Successfully connected to PostgreSQL 17.11 on aarch64-unknown-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit
+2026-10-28T08:43:57.423088084Z 28/Oct/2026:08:43:57 +0000: Connection Pool initialized with a maximum size of 10 connections
+2026-10-28T08:43:57.430637500Z 28/Oct/2026:08:43:57 +0000: Config reloaded
+2026-10-28T08:43:57.493648417Z 28/Oct/2026:08:43:57 +0000: Schema cache queried in 62.7 milliseconds
+2026-10-28T08:43:57.500577542Z 28/Oct/2026:08:43:57 +0000: Schema cache loaded 0 Relations, 0 Relationships, 1 RPCs, 0 Domain Representations, 4 Media Type Handlers, 598 Timezones
+2026-10-28T08:43:57.500613834Z 28/Oct/2026:08:43:57 +0000: Schema cache loaded in 7.0 milliseconds
+2026-10-28T08:44:02.974299836Z 28/Oct/2026:08:44:02 +0000: Received a schema cache reload message on the "pgrst" channel
+2026-10-28T08:44:02.975805670Z 28/Oct/2026:08:44:02 +0000: Received a schema cache reload message on the "pgrst" channel
+2026-10-28T08:44:02.975890461Z 28/Oct/2026:08:44:02 +0000: Received a schema cache reload message on the "pgrst" channel
+2026-10-28T08:44:02.976126336Z 28/Oct/2026:08:44:02 +0000: Received a schema cache reload message on the "pgrst" channel
+2026-10-28T08:44:02.981490670Z 28/Oct/2026:08:44:02 +0000: Received a schema cache reload message on the "pgrst" channel
+2026-10-28T08:44:03.066916003Z 28/Oct/2026:08:44:03 +0000: Successfully connected to PostgreSQL 17.11 on aarch64-unknown-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit
+2026-10-28T08:44:03.066994836Z 28/Oct/2026:08:44:03 +0000: Connection Pool initialized with a maximum size of 10 connections
+2026-10-28T08:44:03.129015711Z 28/Oct/2026:08:44:03 +0000: Config reloaded
+2026-10-28T08:44:03.305724795Z 28/Oct/2026:08:44:03 +0000: Schema cache queried in 175.6 milliseconds
+2026-10-28T08:44:03.308450462Z 28/Oct/2026:08:44:03 +0000: Schema cache loaded 0 Relations, 0 Relationships, 1 RPCs, 0 Domain Representations, 4 Media Type Handlers, 598 Timezones
+2026-10-28T08:44:03.308540628Z 28/Oct/2026:08:44:03 +0000: Schema cache loaded in 2.9 milliseconds
+2026-10-28T08:44:03.420293212Z 28/Oct/2026:08:44:03 +0000: Successfully connected to PostgreSQL 17.11 on aarch64-unknown-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit
+2026-10-28T08:44:03.420333753Z 28/Oct/2026:08:44:03 +0000: Connection Pool initialized with a maximum size of 10 connections
+2026-10-28T08:44:03.427422837Z 28/Oct/2026:08:44:03 +0000: Config reloaded
+2026-10-28T08:44:03.507480545Z 28/Oct/2026:08:44:03 +0000: Schema cache queried in 79.8 milliseconds
+2026-10-28T08:44:03.507917837Z 28/Oct/2026:08:44:03 +0000: Schema cache loaded 0 Relations, 0 Relationships, 1 RPCs, 0 Domain Representations, 4 Media Type Handlers, 598 Timezones
+2026-10-28T08:44:03.507936837Z 28/Oct/2026:08:44:03 +0000: Schema cache loaded in 0.4 milliseconds
+2026-10-28T08:44:05.808432629Z 28/Oct/2026:08:44:05 +0000: Received termination unix signal SIGTERM

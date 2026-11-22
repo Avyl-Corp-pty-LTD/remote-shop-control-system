@@ -1,0 +1,11 @@
+2026-10-28T06:51:05.168458755Z 28/Oct/2026:06:51:05 +0000: Starting PostgREST 14.16...
+2026-10-28T06:51:05.232075338Z 28/Oct/2026:06:51:05 +0000: API server listening on 0.0.0.0:3000
+2026-10-28T06:51:05.233351588Z 28/Oct/2026:06:51:05 +0000: Admin server listening on 0.0.0.0:3001
+2026-10-28T06:51:05.386674630Z 28/Oct/2026:06:51:05 +0000: Successfully connected to PostgreSQL 17.6 on aarch64-unknown-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit
+2026-10-28T06:51:05.387189713Z 28/Oct/2026:06:51:05 +0000: Connection Pool initialized with a maximum size of 10 connections
+2026-10-28T06:51:05.389593838Z 28/Oct/2026:06:51:05 +0000: Listener connected to PostgreSQL 17.6 on aarch64-unknown-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit on "supabase_db_rcss-s14-internal-b3-20261028-r6-9f82a1:5432" and listening for database notifications on the "pgrst" channel
+2026-10-28T06:51:05.468618213Z 28/Oct/2026:06:51:05 +0000: Config reloaded
+2026-10-28T06:51:05.707452005Z 28/Oct/2026:06:51:05 +0000: Schema cache queried in 229.6 milliseconds
+2026-10-28T06:51:05.713569713Z 28/Oct/2026:06:51:05 +0000: Schema cache loaded 0 Relations, 0 Relationships, 1 RPCs, 0 Domain Representations, 4 Media Type Handlers, 1196 Timezones
+2026-10-28T06:51:05.713590463Z 28/Oct/2026:06:51:05 +0000: Schema cache loaded in 5.9 milliseconds
+2026-10-28T06:53:01.798581086Z 28/Oct/2026:06:53:01 +0000: Received termination unix signal SIGTERM

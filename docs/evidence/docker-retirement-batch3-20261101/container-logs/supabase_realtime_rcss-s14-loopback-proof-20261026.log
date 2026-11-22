@@ -1,0 +1,724 @@
+2026-10-26T15:34:57.113650584Z + ulimit -n
+2026-10-26T15:34:57.113717792Z + '[' -n '' ']'
+2026-10-26T15:34:57.113722084Z + export ERL_CRASH_DUMP=/tmp/erl_crash.dump
+2026-10-26T15:34:57.113724251Z + ERL_CRASH_DUMP=/tmp/erl_crash.dump
+2026-10-26T15:34:57.113726126Z + '[' false = true ']'
+2026-10-26T15:34:57.113727876Z + [[ -n '' ]]
+2026-10-26T15:34:57.113729626Z + echo 'Running migrations'
+2026-10-26T15:34:57.113731376Z + sudo -E -u nobody /app/bin/migrate
+2026-10-26T15:34:57.113943042Z 1048576
+2026-10-26T15:34:57.113952501Z Running migrations
+2026-10-26T15:34:59.603636585Z 15:34:59.565 [info] Migrations already up
+2026-10-26T15:34:59.712716960Z Seeding selfhosted Realtime
+2026-10-26T15:34:59.712718502Z + '[' true = true ']'
+2026-10-26T15:34:59.712765460Z + echo 'Seeding selfhosted Realtime'
+2026-10-26T15:34:59.712774377Z + sudo -E -u nobody /app/bin/realtime eval 'Realtime.Release.seeds(Realtime.Repo)'
+2026-10-26T15:35:01.320836503Z 15:35:01.291 [warning] Failed to load OTP-trusted CAs: :error::function_clause, falling back to hardcoded authorities
+2026-10-26T15:35:01.391639211Z 15:35:01.391 [info] Loading 121 CA(s) from :hardcoded store
+2026-10-26T15:35:01.590364169Z 15:35:01.585 [info] [driver: :tcp, port: 5369, socket: [~c"#Port<0.5>"], msg: ~c"server_setup_successfully"]
+2026-10-26T15:35:01.594592919Z 15:35:01.594 [info] [domain: [:gen_rpc, :dispatcher], "$kind": :gen_rpc_dispatcher_start]
+2026-10-26T15:35:01.911220670Z 15:35:01.901 [notice]     :alarm_handler: {:set, {:system_memory_high_watermark, []}}
+2026-10-26T15:35:02.045251086Z 15:35:02.043 [notice] SYN[nonode@nohost] Adding node to scope <Elixir.RegionNodes>
+2026-10-26T15:35:02.047751586Z 15:35:02.047 [notice] SYN[nonode@nohost] Creating tables for scope <Elixir.RegionNodes>
+2026-10-26T15:35:02.054091878Z 15:35:02.053 [notice] SYN[nonode@nohost|registry<Elixir.RegionNodes>] Discovering the cluster
+2026-10-26T15:35:02.056374503Z 15:35:02.055 [notice] SYN[nonode@nohost|pg<Elixir.RegionNodes>] Discovering the cluster
+2026-10-26T15:35:02.057135503Z 15:35:02.056 [notice] SYN[nonode@nohost] Adding node to scope <Elixir.Realtime.Tenants.Connect>
+2026-10-26T15:35:02.057153211Z 15:35:02.056 [notice] SYN[nonode@nohost] Creating tables for scope <Elixir.Realtime.Tenants.Connect>
+2026-10-26T15:35:02.057175086Z 15:35:02.056 [notice] SYN[nonode@nohost|registry<Elixir.Realtime.Tenants.Connect>] Discovering the cluster
+2026-10-26T15:35:02.057177711Z 15:35:02.056 [notice] SYN[nonode@nohost|pg<Elixir.Realtime.Tenants.Connect>] Discovering the cluster
+2026-10-26T15:35:02.997920503Z 15:35:02.950 [warning] MFA {Realtime.PromEx.Plugins.Tenant, :execute_tenant_metrics, []} encountered an error but has not been detached: %ArgumentError{message: "errors were found at the given arguments:\n\n  * 1st argument: the table identifier does not refer to an existing ETS table\n"}
+2026-10-26T15:35:03.006994003Z 15:35:02.977 [warning] MFA {Realtime.PromEx.Plugins.TenantGlobal, :execute_global_connection_metrics, []} encountered an error but has not been detached: %ArgumentError{message: "errors were found at the given arguments:\n\n  * 1st argument: the table identifier does not refer to an existing ETS table\n"}
+2026-10-26T15:35:03.083147253Z 15:35:03.082 [info] Forum[nonode@nohost|users] Starting
+2026-10-26T15:35:03.111122462Z 15:35:03.108 [info] [libcluster:postgres] Connected to Postgres database
+2026-10-26T15:35:03.213584045Z 15:35:03.212 [info] Muster[nonode@nohost|realtime_channels_local] Starting
+2026-10-26T15:35:03.562705462Z 15:35:03.560 [info] Starting Reconnector
+2026-10-26T15:35:03.931660796Z 15:35:03.910 [info] Running RealtimeWeb.Endpoint with cowboy 2.18.0 at :::4000 (http)
+2026-10-26T15:35:03.978652754Z 15:35:03.969 [info] Access RealtimeWeb.Endpoint at http://realtime.supabase.co:443
+2026-10-26T15:35:04.685098463Z 15:35:04.678 [notice] SYN[nonode@nohost] Adding node to scope <realtime_postgres_cdc_0>
+2026-10-26T15:35:04.686451754Z 15:35:04.683 [notice] SYN[nonode@nohost] Creating tables for scope <realtime_postgres_cdc_0>
+2026-10-26T15:35:04.686462296Z 15:35:04.683 [notice] SYN[nonode@nohost|registry<realtime_postgres_cdc_0>] Discovering the cluster
+2026-10-26T15:35:04.686601379Z 15:35:04.683 [notice] SYN[nonode@nohost|pg<realtime_postgres_cdc_0>] Discovering the cluster
+2026-10-26T15:35:04.687068088Z 15:35:04.683 [notice] SYN[nonode@nohost] Adding node to scope <realtime_postgres_cdc_1>
+2026-10-26T15:35:04.687196963Z 15:35:04.684 [notice] SYN[nonode@nohost] Creating tables for scope <realtime_postgres_cdc_1>
+2026-10-26T15:35:04.688042046Z 15:35:04.684 [notice] SYN[nonode@nohost|registry<realtime_postgres_cdc_1>] Discovering the cluster
+2026-10-26T15:35:04.688049921Z 15:35:04.684 [notice] SYN[nonode@nohost|pg<realtime_postgres_cdc_1>] Discovering the cluster
+2026-10-26T15:35:04.688051504Z 15:35:04.684 [notice] SYN[nonode@nohost] Adding node to scope <realtime_postgres_cdc_2>
+2026-10-26T15:35:04.688288296Z 15:35:04.684 [notice] SYN[nonode@nohost] Creating tables for scope <realtime_postgres_cdc_2>
+2026-10-26T15:35:04.691233504Z 15:35:04.684 [notice] SYN[nonode@nohost|registry<realtime_postgres_cdc_2>] Discovering the cluster
+2026-10-26T15:35:04.691253171Z 15:35:04.685 [notice] SYN[nonode@nohost|pg<realtime_postgres_cdc_2>] Discovering the cluster
+2026-10-26T15:35:04.691798713Z 15:35:04.685 [notice] SYN[nonode@nohost] Adding node to scope <realtime_postgres_cdc_3>
+2026-10-26T15:35:04.692289129Z 15:35:04.685 [notice] SYN[nonode@nohost] Creating tables for scope <realtime_postgres_cdc_3>
+2026-10-26T15:35:04.692353504Z 15:35:04.685 [notice] SYN[nonode@nohost|registry<realtime_postgres_cdc_3>] Discovering the cluster
+2026-10-26T15:35:04.692490963Z 15:35:04.685 [notice] SYN[nonode@nohost|pg<realtime_postgres_cdc_3>] Discovering the cluster
+2026-10-26T15:35:04.692530629Z 15:35:04.685 [notice] SYN[nonode@nohost] Adding node to scope <realtime_postgres_cdc_4>
+2026-10-26T15:35:04.693807421Z 15:35:04.685 [notice] SYN[nonode@nohost] Creating tables for scope <realtime_postgres_cdc_4>
+2026-10-26T15:35:04.694155296Z 15:35:04.685 [notice] SYN[nonode@nohost|registry<realtime_postgres_cdc_4>] Discovering the cluster
+2026-10-26T15:35:04.694254879Z 15:35:04.685 [notice] SYN[nonode@nohost|pg<realtime_postgres_cdc_4>] Discovering the cluster
+2026-10-26T15:35:04.694590671Z 15:35:04.686 [info] Janitor started
+2026-10-26T15:35:04.694597088Z 15:35:04.686 [info] Starting MetricsCleaner
+2026-10-26T15:35:04.920582963Z 15:35:04.919 [warning] Zero region nodes for us-east-1 using :nonode@nohost
+2026-10-26T15:35:04.930630963Z 15:35:04.929 project=realtime-dev external_id=realtime-dev error_code=DatabaseIpVersionIsIpv4 [warning] DatabaseIpVersionIsIpv4: Tenant database host supabase_db_rcss-s14-loopback-proof-20261026 resolved to an IPv4 address
+2026-10-26T15:35:04.937397129Z 15:35:04.936 project=realtime-dev external_id=realtime-dev [info] Applying migrations to supabase_db_rcss-s14-loopback-proof-20261026
+2026-10-26T15:35:05.008348796Z 15:35:05.007 project=realtime-dev external_id=realtime-dev [info] Migrations already up
+2026-10-26T15:35:05.008377963Z 15:35:05.007 project=realtime-dev external_id=realtime-dev [info] Finished applying 0 migrations for tenant realtime-dev in 71ms
+2026-10-26T15:35:05.106053254Z 15:35:05.105 error_code=DatabaseIpVersionIsIpv4 [warning] DatabaseIpVersionIsIpv4: Tenant database host supabase_db_rcss-s14-loopback-proof-20261026 resolved to an IPv4 address
+2026-10-26T15:35:05.127987588Z 15:35:05.127 [info] Creating partitions for realtime.messages
+2026-10-26T15:35:05.151598088Z 15:35:05.151 [info] Tenant set-up successfully
+2026-10-26T15:35:05.153038379Z [os_mon] memory supervisor port (memsup): Erlang has closed
+2026-10-26T15:35:05.155726838Z [os_mon] cpu supervisor port (cpu_sup): Erlang has closed
+2026-10-26T15:35:05.212605004Z + echo 'Starting Realtime'
+2026-10-26T15:35:05.212624796Z + ulimit -n
+2026-10-26T15:35:05.212626171Z + exec /app/bin/server
+2026-10-26T15:35:05.212729338Z Starting Realtime
+2026-10-26T15:35:05.212732046Z 1048576
+2026-10-26T15:35:09.687790048Z =WARNING REPORT==== 26-Oct-2026::15:35:09.680724 ===
+2026-10-26T15:35:09.688190965Z Failed to load OTP-trusted CAs: error:function_clause, falling back to hardcoded authorities
+2026-10-26T15:35:09.793566882Z 15:35:09.791 [info] [driver: :tcp, port: 5369, socket: [~c"#Port<0.7>"], msg: ~c"server_setup_successfully"]
+2026-10-26T15:35:09.793628632Z 15:35:09.792 [info] [domain: [:gen_rpc, :dispatcher], "$kind": :gen_rpc_dispatcher_start]
+2026-10-26T15:35:09.940542007Z 15:35:09.939 [notice]     :alarm_handler: {:set, {:system_memory_high_watermark, []}}
+2026-10-26T15:35:09.959397798Z 15:35:09.959 [notice] SYN[realtime@127.0.0.1] Adding node to scope <Elixir.RegionNodes>
+2026-10-26T15:35:09.959864090Z 15:35:09.959 [notice] SYN[realtime@127.0.0.1] Creating tables for scope <Elixir.RegionNodes>
+2026-10-26T15:35:09.961143298Z 15:35:09.959 [notice] SYN[realtime@127.0.0.1|registry<Elixir.RegionNodes>] Discovering the cluster
+2026-10-26T15:35:09.961944882Z 15:35:09.959 [notice] SYN[realtime@127.0.0.1|pg<Elixir.RegionNodes>] Discovering the cluster
+2026-10-26T15:35:09.963212548Z 15:35:09.959 [notice] SYN[realtime@127.0.0.1] Adding node to scope <Elixir.Realtime.Tenants.Connect>
+2026-10-26T15:35:09.964038423Z 15:35:09.959 [notice] SYN[realtime@127.0.0.1] Creating tables for scope <Elixir.Realtime.Tenants.Connect>
+2026-10-26T15:35:09.964545715Z 15:35:09.960 [notice] SYN[realtime@127.0.0.1|registry<Elixir.Realtime.Tenants.Connect>] Discovering the cluster
+2026-10-26T15:35:09.964929965Z 15:35:09.960 [notice] SYN[realtime@127.0.0.1|pg<Elixir.Realtime.Tenants.Connect>] Discovering the cluster
+2026-10-26T15:35:10.171292049Z 15:35:10.162 [warning] MFA {Realtime.PromEx.Plugins.TenantGlobal, :execute_global_connection_metrics, []} encountered an error but has not been detached: %ArgumentError{message: "errors were found at the given arguments:\n\n  * 1st argument: the table identifier does not refer to an existing ETS table\n"}
+2026-10-26T15:35:10.202105424Z 15:35:10.201 [warning] MFA {Realtime.PromEx.Plugins.Tenant, :execute_tenant_metrics, []} encountered an error but has not been detached: %ArgumentError{message: "errors were found at the given arguments:\n\n  * 1st argument: the table identifier does not refer to an existing ETS table\n"}
+2026-10-26T15:35:10.203045632Z 15:35:10.202 [info] Forum[realtime@127.0.0.1|users] Starting
+2026-10-26T15:35:10.206459215Z 15:35:10.205 [info] Muster[realtime@127.0.0.1|realtime_channels_local] Starting
+2026-10-26T15:35:10.229801924Z 15:35:10.228 [info] Starting Reconnector
+2026-10-26T15:35:10.257295132Z 15:35:10.256 [info] Running RealtimeWeb.Endpoint with cowboy 2.18.0 at :::4000 (http)
+2026-10-26T15:35:10.258015465Z 15:35:10.257 [info] Access RealtimeWeb.Endpoint at http://realtime.supabase.co:443
+2026-10-26T15:35:10.266828424Z 15:35:10.264 [notice] SYN[realtime@127.0.0.1] Adding node to scope <realtime_postgres_cdc_0>
+2026-10-26T15:35:10.267141590Z 15:35:10.265 [notice] SYN[realtime@127.0.0.1] Creating tables for scope <realtime_postgres_cdc_0>
+2026-10-26T15:35:10.269505757Z 15:35:10.265 [notice] SYN[realtime@127.0.0.1|registry<realtime_postgres_cdc_0>] Discovering the cluster
+2026-10-26T15:35:10.271407299Z 15:35:10.265 [notice] SYN[realtime@127.0.0.1|pg<realtime_postgres_cdc_0>] Discovering the cluster
+2026-10-26T15:35:10.272050465Z 15:35:10.265 [notice] SYN[realtime@127.0.0.1] Adding node to scope <realtime_postgres_cdc_1>
+2026-10-26T15:35:10.272493174Z 15:35:10.266 [notice] SYN[realtime@127.0.0.1] Creating tables for scope <realtime_postgres_cdc_1>
+2026-10-26T15:35:10.272689090Z 15:35:10.267 [notice] SYN[realtime@127.0.0.1|registry<realtime_postgres_cdc_1>] Discovering the cluster
+2026-10-26T15:35:10.273077549Z 15:35:10.267 [notice] SYN[realtime@127.0.0.1|pg<realtime_postgres_cdc_1>] Discovering the cluster
+2026-10-26T15:35:10.273301715Z 15:35:10.267 [notice] SYN[realtime@127.0.0.1] Adding node to scope <realtime_postgres_cdc_2>
+2026-10-26T15:35:10.274379215Z 15:35:10.268 [notice] SYN[realtime@127.0.0.1] Creating tables for scope <realtime_postgres_cdc_2>
+2026-10-26T15:35:10.276317882Z 15:35:10.268 [notice] SYN[realtime@127.0.0.1|registry<realtime_postgres_cdc_2>] Discovering the cluster
+2026-10-26T15:35:10.276653382Z 15:35:10.268 [notice] SYN[realtime@127.0.0.1|pg<realtime_postgres_cdc_2>] Discovering the cluster
+2026-10-26T15:35:10.277104674Z 15:35:10.268 [notice] SYN[realtime@127.0.0.1] Adding node to scope <realtime_postgres_cdc_3>
+2026-10-26T15:35:10.277443507Z 15:35:10.268 [notice] SYN[realtime@127.0.0.1] Creating tables for scope <realtime_postgres_cdc_3>
+2026-10-26T15:35:10.277643132Z 15:35:10.268 [notice] SYN[realtime@127.0.0.1|registry<realtime_postgres_cdc_3>] Discovering the cluster
+2026-10-26T15:35:10.279396799Z 15:35:10.269 [notice] SYN[realtime@127.0.0.1] Adding node to scope <realtime_postgres_cdc_4>
+2026-10-26T15:35:10.279409840Z 15:35:10.269 [notice] SYN[realtime@127.0.0.1] Creating tables for scope <realtime_postgres_cdc_4>
+2026-10-26T15:35:10.279410965Z 15:35:10.269 [notice] SYN[realtime@127.0.0.1|registry<realtime_postgres_cdc_4>] Discovering the cluster
+2026-10-26T15:35:10.279411965Z 15:35:10.269 [notice] SYN[realtime@127.0.0.1|pg<realtime_postgres_cdc_3>] Discovering the cluster
+2026-10-26T15:35:10.281457340Z 15:35:10.269 [notice] SYN[realtime@127.0.0.1|pg<realtime_postgres_cdc_4>] Discovering the cluster
+2026-10-26T15:35:10.281500090Z 15:35:10.271 [info] Janitor started
+2026-10-26T15:35:10.281509340Z 15:35:10.272 [info] Starting MetricsCleaner
+2026-10-26T15:35:10.306543049Z 15:35:10.306 [info] [libcluster:postgres] Connected to Postgres database
+2026-10-26T15:35:29.280627875Z 15:35:29.262 request_id=GOIeT7JfDBmC9GcAAAAn [info] HEAD /api/ping
+2026-10-26T15:35:29.474250417Z 15:35:29.458 [info] Starting Elixir.Realtime.RateCounter for: {:plug, :requests, "realtime-dev"}
+2026-10-26T15:35:29.482166584Z 15:35:29.467 [info] Starting Elixir.Realtime.RateCounter for: {:channel, :events, "realtime-dev"}
+2026-10-26T15:35:29.501244084Z 15:35:29.481 request_id=GOIeT7JfDBmC9GcAAAAn project=realtime-dev external_id=realtime-dev [info] Sent 200 in 213ms
+2026-10-26T15:35:40.205825464Z 15:35:40.150 request_id=GOIeUjtHGvv1gUMAABrm [info] HEAD /api/ping
+2026-10-26T15:35:40.211773755Z 15:35:40.182 request_id=GOIeUjtHGvv1gUMAABrm project=realtime-dev external_id=realtime-dev [info] Sent 200 in 32ms
+2026-10-26T15:35:40.212592839Z 15:35:40.203 [info] Muster[realtime@127.0.0.1|realtime_channels_local] status :converging -> :ready (members [:"realtime@127.0.0.1"])
+2026-10-26T15:35:57.417028264Z 15:35:57.293 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3519.0>, :long_schedule, [timeout: 564, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T15:35:57.431310389Z  process info: {{:"$initial_call", {:telemetry_poller, :init, 1}}, {:"$ancestors", [Realtime.TenantPromEx, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: :"Elixir.Realtime.TenantPromEx.Poller.5000", message_queue_len: 0, total_heap_size: 2208]
+2026-10-26T15:35:59.442170959Z 15:35:59.381 request_id=GOIeVrO3cWU0IqoAAAAh [info] HEAD /api/ping
+2026-10-26T15:35:59.490394750Z 15:35:59.463 request_id=GOIeVrO3cWU0IqoAAAAh project=realtime-dev external_id=realtime-dev [info] Sent 200 in 82ms
+2026-10-26T15:36:10.895626547Z 15:36:10.803 request_id=GOIeWVxyvv6p4SsAAABh [info] HEAD /api/ping
+2026-10-26T15:36:11.474588548Z 15:36:11.460 request_id=GOIeWVxyvv6p4SsAAABh project=realtime-dev external_id=realtime-dev [info] Sent 200 in 658ms
+2026-10-26T15:36:22.709768678Z 15:36:21.408 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3908.0>, :long_schedule, [timeout: 1038, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T15:36:26.173685180Z  process info: {{:"$initial_call", {Phoenix.Tracker.Shard, :init, 1}}, {:"$ancestors", [RealtimeWeb.Presence, RealtimeWeb.Presence.Supervisor, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: RealtimeWeb.Presence_shard8, message_queue_len: 0, total_heap_size: 2208]
+2026-10-26T15:36:27.795629097Z 15:36:27.566 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3294.0>, :long_schedule, [timeout: 707, in: {:gen_statem, :loop, 3}, out: :undefined]}|
+2026-10-26T15:36:27.795727055Z  process info: {{:"$initial_call", {:otel_batch_processor, :init, 1}}, {:"$ancestors", [:otel_span_processor_sup_global, #PID<0.3291.0>, :otel_tracer_provider_sup, :opentelemetry_sup, #PID<0.3282.0>]}} [registered_name: :otel_batch_processor_global, message_queue_len: 1, total_heap_size: 2595]
+2026-10-26T15:36:27.795740097Z 15:36:27.670 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3509.0>, :long_schedule, [timeout: 1121, in: {:erlang, :au_mem_acc, 3}, out: :undefined]}|
+2026-10-26T15:36:27.795747180Z  process info: {{:"$initial_call", {:telemetry_poller, :init, 1}}, {:"$ancestors", [Realtime.PromEx, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: :"Elixir.Realtime.PromEx.Poller.5000", message_queue_len: 0, total_heap_size: 17730]
+2026-10-26T15:36:27.795751305Z 15:36:27.674 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3524.0>, :long_schedule, [timeout: 828, in: {:prim_inet, :recv0, 3}, out: :undefined]}|
+2026-10-26T15:36:27.795762097Z  process info: {{:"$initial_call", {LibclusterPostgres.Strategy, :init, 1}}, {:"$ancestors", [Realtime.ClusterSupervisor, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: [], message_queue_len: 0, total_heap_size: 4184]
+2026-10-26T15:36:27.795772639Z 15:36:27.677 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3524.0>, :long_schedule, [timeout: 504, in: :undefined, out: {:prim_inet, :recv0, 3}]}|
+2026-10-26T15:36:27.795782472Z  process info: {{:"$initial_call", {LibclusterPostgres.Strategy, :init, 1}}, {:"$ancestors", [Realtime.ClusterSupervisor, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: [], message_queue_len: 0, total_heap_size: 4184]
+2026-10-26T15:36:27.795787389Z 15:36:27.678 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3294.0>, :long_schedule, [timeout: 920, in: :undefined, out: :undefined]}|
+2026-10-26T15:36:27.795799305Z  process info: {{:"$initial_call", {:otel_batch_processor, :init, 1}}, {:"$ancestors", [:otel_span_processor_sup_global, #PID<0.3291.0>, :otel_tracer_provider_sup, :opentelemetry_sup, #PID<0.3282.0>]}} [registered_name: :otel_batch_processor_global, message_queue_len: 0, total_heap_size: 2595]
+2026-10-26T15:36:27.795875889Z 15:36:27.679 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3467.0>, :long_schedule, [timeout: 877, in: {:gen_server, :loop, 5}, out: {:erlang, :receive_emd, 3}]}|
+2026-10-26T15:36:27.795885722Z  process info: {{:"$initial_call", {:telemetry_poller, :init, 1}}, {:"$ancestors", [:telemetry_poller_sup, #PID<0.3465.0>]}} [registered_name: :telemetry_poller_default, message_queue_len: 0, total_heap_size: 29440]
+2026-10-26T15:36:28.680124333Z 15:36:28.662 request_id=GOIeXYU3WsNt2UcAAAEB [info] HEAD /api/ping
+2026-10-26T15:36:28.680200875Z 15:36:28.678 request_id=GOIeXYU3WsNt2UcAAAEB project=realtime-dev external_id=realtime-dev [info] Sent 200 in 15ms
+2026-10-26T15:36:41.934713881Z 15:36:39.855 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3519.0>, :long_schedule, [timeout: 927, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T15:36:43.531911132Z  process info: {{:"$initial_call", {:telemetry_poller, :init, 1}}, {:"$ancestors", [Realtime.TenantPromEx, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: :"Elixir.Realtime.TenantPromEx.Poller.5000", message_queue_len: 0, total_heap_size: 3196]
+2026-10-26T15:36:43.531933382Z 15:36:40.288 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3467.0>, :long_schedule, [timeout: 704, in: {:gen_server, :loop, 5}, out: {:erlang, :au_mem_acc, 3}]}|
+2026-10-26T15:36:43.531938674Z  process info: {{:"$initial_call", {:telemetry_poller, :init, 1}}, {:"$ancestors", [:telemetry_poller_sup, #PID<0.3465.0>]}} [registered_name: :telemetry_poller_default, message_queue_len: 0, total_heap_size: 28689]
+2026-10-26T15:36:43.551499424Z 15:36:43.407 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3301.0>, :long_schedule, [timeout: 629, in: {:logger_std_h, :file_ctrl_loop, 1}, out: {:io, :execute_request, 3}]}|
+2026-10-26T15:36:43.551549382Z  process info: {nil, nil} [registered_name: [], message_queue_len: 0, total_heap_size: 1220]
+2026-10-26T15:36:43.565073215Z 15:36:43.529 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3524.0>, :long_schedule, [timeout: 1581, in: {:prim_inet, :recv0, 3}, out: :undefined]}|
+2026-10-26T15:36:43.565084757Z  process info: {{:"$initial_call", {LibclusterPostgres.Strategy, :init, 1}}, {:"$ancestors", [Realtime.ClusterSupervisor, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: [], message_queue_len: 0, total_heap_size: 4184]
+2026-10-26T15:36:43.574911340Z 15:36:43.536 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3509.0>, :long_schedule, [timeout: 3030, in: {:erts_internal, :gather_io_bytes, 4}, out: {:gen, :do_call, 4}]}|
+2026-10-26T15:36:43.574937424Z  process info: {{:"$initial_call", {:telemetry_poller, :init, 1}}, {:"$ancestors", [Realtime.PromEx, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: :"Elixir.Realtime.PromEx.Poller.5000", message_queue_len: 0, total_heap_size: 15143]
+2026-10-26T15:36:43.574940049Z 15:36:43.536 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3990.0>, :long_schedule, [timeout: 3062, in: :undefined, out: {String.Chars, :to_string, 1}]}|
+2026-10-26T15:36:43.574942674Z  process info: nil nil
+2026-10-26T15:36:45.222101133Z 15:36:45.219 request_id=GOIeYWATHtFUlIsAAAAj [info] HEAD /api/ping
+2026-10-26T15:36:45.410086091Z 15:36:45.393 request_id=GOIeYWATHtFUlIsAAAAj project=realtime-dev external_id=realtime-dev [info] Sent 200 in 173ms
+2026-10-26T15:36:55.773447138Z 15:36:55.751 request_id=GOIeY9P-UwQr7aMAAABj [info] HEAD /api/ping
+2026-10-26T15:36:55.776569846Z 15:36:55.773 request_id=GOIeY9P-UwQr7aMAAABj project=realtime-dev external_id=realtime-dev [info] Sent 200 in 21ms
+2026-10-26T15:37:03.991149419Z 15:37:03.946 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3902.0>, :long_schedule, [timeout: 862, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T15:37:04.003114294Z  process info: {{:"$initial_call", {Phoenix.Tracker.Shard, :init, 1}}, {:"$ancestors", [RealtimeWeb.Presence, RealtimeWeb.Presence.Supervisor, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: RealtimeWeb.Presence_shard2, message_queue_len: 0, total_heap_size: 3196]
+2026-10-26T15:37:04.003134961Z 15:37:03.984 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3905.0>, :long_schedule, [timeout: 933, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T15:37:04.003209211Z  process info: {{:"$initial_call", {Phoenix.Tracker.Shard, :init, 1}}, {:"$ancestors", [RealtimeWeb.Presence, RealtimeWeb.Presence.Supervisor, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: RealtimeWeb.Presence_shard5, message_queue_len: 0, total_heap_size: 1220]
+2026-10-26T15:37:04.003223627Z 15:37:03.987 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3490.0>, :long_gc, [timeout: 557, old_heap_block_size: 610, heap_block_size: 233, mbuf_size: 0, stack_size: 21, old_heap_size: 146, heap_size: 36]}|
+2026-10-26T15:37:04.003234752Z  process info: {{:"$initial_call", {DBConnection.ConnectionPool, :init, 1}}, {:"$ancestors", [Realtime.Repo, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: [], message_queue_len: 0, total_heap_size: 1220]
+2026-10-26T15:37:04.003241294Z 15:37:03.987 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3903.0>, :long_schedule, [timeout: 1420, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T15:37:04.003247877Z  process info: {{:"$initial_call", {Phoenix.Tracker.Shard, :init, 1}}, {:"$ancestors", [RealtimeWeb.Presence, RealtimeWeb.Presence.Supervisor, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: RealtimeWeb.Presence_shard3, message_queue_len: 0, total_heap_size: 3196]
+2026-10-26T15:37:04.003260586Z 15:37:03.988 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3574.0>, :long_schedule, [timeout: 757, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T15:37:04.003303336Z  process info: {{:"$initial_call", {Cachex.Services.Janitor, :init, 1}}, {:"$ancestors", [Realtime.RateCounter, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: Realtime.RateCounter_janitor, message_queue_len: 0, total_heap_size: 609]
+2026-10-26T15:37:04.003307586Z 15:37:03.988 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3490.0>, :long_schedule, [timeout: 2307, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T15:37:04.003312002Z  process info: {{:"$initial_call", {DBConnection.ConnectionPool, :init, 1}}, {:"$ancestors", [Realtime.Repo, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: [], message_queue_len: 0, total_heap_size: 1220]
+2026-10-26T15:37:04.003389086Z 15:37:03.989 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3908.0>, :long_schedule, [timeout: 1158, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T15:37:04.003395294Z  process info: {{:"$initial_call", {Phoenix.Tracker.Shard, :init, 1}}, {:"$ancestors", [RealtimeWeb.Presence, RealtimeWeb.Presence.Supervisor, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: RealtimeWeb.Presence_shard8, message_queue_len: 0, total_heap_size: 3196]
+2026-10-26T15:37:04.003398002Z 15:37:03.989 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3906.0>, :long_schedule, [timeout: 1158, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T15:37:04.003400794Z  process info: {{:"$initial_call", {Phoenix.Tracker.Shard, :init, 1}}, {:"$ancestors", [RealtimeWeb.Presence, RealtimeWeb.Presence.Supervisor, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: RealtimeWeb.Presence_shard6, message_queue_len: 0, total_heap_size: 3196]
+2026-10-26T15:37:06.371874962Z 15:37:06.362 request_id=GOIeZkw8atIoXXsAAAGB [info] HEAD /api/ping
+2026-10-26T15:37:06.373848962Z 15:37:06.371 request_id=GOIeZkw8atIoXXsAAAGB project=realtime-dev external_id=realtime-dev [info] Sent 200 in 9ms
+2026-10-26T15:37:09.976888047Z 15:37:09.972 [error] Elixir.Realtime.SignalHandler: :sigterm received
+2026-10-26T15:37:09.977748339Z 15:37:09.974 [notice] SIGTERM received - shutting down
+2026-10-26T15:37:09.977759672Z 
+2026-10-26T15:37:10.254013797Z 15:37:10.250 [notice]     :alarm_handler: {:clear, :system_memory_high_watermark}
+2026-10-26T16:09:28.270979347Z 1048576
+2026-10-26T16:09:28.271028555Z + ulimit -n
+2026-10-26T16:09:28.271091305Z + '[' -n '' ']'
+2026-10-26T16:09:28.271097889Z + export ERL_CRASH_DUMP=/tmp/erl_crash.dump
+2026-10-26T16:09:28.271100722Z + ERL_CRASH_DUMP=/tmp/erl_crash.dump
+2026-10-26T16:09:28.271487389Z + '[' false = true ']'
+2026-10-26T16:09:28.271580764Z + [[ -n '' ]]
+2026-10-26T16:09:28.271733764Z + echo 'Running migrations'
+2026-10-26T16:09:28.272000514Z Running migrations
+2026-10-26T16:09:28.272042514Z + sudo -E -u nobody /app/bin/migrate
+2026-10-26T16:09:32.149353626Z 16:09:32.141 [info] Migrations already up
+2026-10-26T16:09:32.240002251Z + '[' true = true ']'
+2026-10-26T16:09:32.240072460Z + echo 'Seeding selfhosted Realtime'
+2026-10-26T16:09:32.240324626Z Seeding selfhosted Realtime
+2026-10-26T16:09:32.241298335Z + sudo -E -u nobody /app/bin/realtime eval 'Realtime.Release.seeds(Realtime.Repo)'
+2026-10-26T16:09:33.429820669Z 16:09:33.412 [warning] Failed to load OTP-trusted CAs: :error::function_clause, falling back to hardcoded authorities
+2026-10-26T16:09:33.485729085Z 16:09:33.483 [info] Loading 121 CA(s) from :hardcoded store
+2026-10-26T16:09:33.800301627Z 16:09:33.793 [info] [driver: :tcp, port: 5369, socket: [~c"#Port<0.5>"], msg: ~c"server_setup_successfully"]
+2026-10-26T16:09:33.806825377Z 16:09:33.806 [info] [domain: [:gen_rpc, :dispatcher], "$kind": :gen_rpc_dispatcher_start]
+2026-10-26T16:09:34.163497294Z 16:09:34.157 [notice]     :alarm_handler: {:set, {:system_memory_high_watermark, []}}
+2026-10-26T16:09:34.262715127Z 16:09:34.259 [notice] SYN[nonode@nohost] Adding node to scope <Elixir.RegionNodes>
+2026-10-26T16:09:34.265573252Z 16:09:34.265 [notice] SYN[nonode@nohost] Creating tables for scope <Elixir.RegionNodes>
+2026-10-26T16:09:34.271452377Z 16:09:34.270 [notice] SYN[nonode@nohost|registry<Elixir.RegionNodes>] Discovering the cluster
+2026-10-26T16:09:34.274269419Z 16:09:34.273 [notice] SYN[nonode@nohost|pg<Elixir.RegionNodes>] Discovering the cluster
+2026-10-26T16:09:34.275023502Z 16:09:34.273 [notice] SYN[nonode@nohost] Adding node to scope <Elixir.Realtime.Tenants.Connect>
+2026-10-26T16:09:34.275033211Z 16:09:34.274 [notice] SYN[nonode@nohost] Creating tables for scope <Elixir.Realtime.Tenants.Connect>
+2026-10-26T16:09:34.275380711Z 16:09:34.274 [notice] SYN[nonode@nohost|registry<Elixir.Realtime.Tenants.Connect>] Discovering the cluster
+2026-10-26T16:09:34.275402627Z 16:09:34.274 [notice] SYN[nonode@nohost|pg<Elixir.Realtime.Tenants.Connect>] Discovering the cluster
+2026-10-26T16:09:34.806518169Z 16:09:34.805 [warning] MFA {Realtime.PromEx.Plugins.Tenant, :execute_tenant_metrics, []} encountered an error but has not been detached: %ArgumentError{message: "errors were found at the given arguments:\n\n  * 1st argument: the table identifier does not refer to an existing ETS table\n"}
+2026-10-26T16:09:34.806597211Z 16:09:34.805 [warning] MFA {Realtime.PromEx.Plugins.TenantGlobal, :execute_global_connection_metrics, []} encountered an error but has not been detached: %ArgumentError{message: "errors were found at the given arguments:\n\n  * 1st argument: the table identifier does not refer to an existing ETS table\n"}
+2026-10-26T16:09:34.828503086Z 16:09:34.828 [info] Forum[nonode@nohost|users] Starting
+2026-10-26T16:09:34.838170961Z 16:09:34.836 [info] [libcluster:postgres] Connected to Postgres database
+2026-10-26T16:09:34.863108044Z 16:09:34.862 [info] Muster[nonode@nohost|realtime_channels_local] Starting
+2026-10-26T16:09:34.956946794Z 16:09:34.956 [info] Starting Reconnector
+2026-10-26T16:09:35.082849211Z 16:09:35.082 [info] Running RealtimeWeb.Endpoint with cowboy 2.18.0 at :::4000 (http)
+2026-10-26T16:09:35.100740586Z 16:09:35.100 [info] Access RealtimeWeb.Endpoint at http://realtime.supabase.co:443
+2026-10-26T16:09:35.448254670Z 16:09:35.447 [notice] SYN[nonode@nohost] Adding node to scope <realtime_postgres_cdc_0>
+2026-10-26T16:09:35.448703753Z 16:09:35.448 [notice] SYN[nonode@nohost] Creating tables for scope <realtime_postgres_cdc_0>
+2026-10-26T16:09:35.449434378Z 16:09:35.448 [notice] SYN[nonode@nohost|registry<realtime_postgres_cdc_0>] Discovering the cluster
+2026-10-26T16:09:35.449454086Z 16:09:35.448 [notice] SYN[nonode@nohost|pg<realtime_postgres_cdc_0>] Discovering the cluster
+2026-10-26T16:09:35.449474795Z 16:09:35.448 [notice] SYN[nonode@nohost] Adding node to scope <realtime_postgres_cdc_1>
+2026-10-26T16:09:35.449510253Z 16:09:35.448 [notice] SYN[nonode@nohost] Creating tables for scope <realtime_postgres_cdc_1>
+2026-10-26T16:09:35.449906211Z 16:09:35.449 [notice] SYN[nonode@nohost|pg<realtime_postgres_cdc_1>] Discovering the cluster
+2026-10-26T16:09:35.449918711Z 16:09:35.449 [notice] SYN[nonode@nohost|registry<realtime_postgres_cdc_1>] Discovering the cluster
+2026-10-26T16:09:35.450229045Z 16:09:35.449 [notice] SYN[nonode@nohost] Adding node to scope <realtime_postgres_cdc_2>
+2026-10-26T16:09:35.450641003Z 16:09:35.449 [notice] SYN[nonode@nohost] Creating tables for scope <realtime_postgres_cdc_2>
+2026-10-26T16:09:35.451286586Z 16:09:35.450 [notice] SYN[nonode@nohost|registry<realtime_postgres_cdc_2>] Discovering the cluster
+2026-10-26T16:09:35.451733461Z 16:09:35.450 [notice] SYN[nonode@nohost|pg<realtime_postgres_cdc_2>] Discovering the cluster
+2026-10-26T16:09:35.452034586Z 16:09:35.450 [notice] SYN[nonode@nohost] Adding node to scope <realtime_postgres_cdc_3>
+2026-10-26T16:09:35.452050378Z 16:09:35.450 [notice] SYN[nonode@nohost] Creating tables for scope <realtime_postgres_cdc_3>
+2026-10-26T16:09:35.452293253Z 16:09:35.451 [notice] SYN[nonode@nohost|registry<realtime_postgres_cdc_3>] Discovering the cluster
+2026-10-26T16:09:35.452571878Z 16:09:35.451 [notice] SYN[nonode@nohost|pg<realtime_postgres_cdc_3>] Discovering the cluster
+2026-10-26T16:09:35.452643878Z 16:09:35.451 [notice] SYN[nonode@nohost] Adding node to scope <realtime_postgres_cdc_4>
+2026-10-26T16:09:35.453079253Z 16:09:35.451 [notice] SYN[nonode@nohost] Creating tables for scope <realtime_postgres_cdc_4>
+2026-10-26T16:09:35.453495420Z 16:09:35.452 [notice] SYN[nonode@nohost|registry<realtime_postgres_cdc_4>] Discovering the cluster
+2026-10-26T16:09:35.455251295Z 16:09:35.452 [notice] SYN[nonode@nohost|pg<realtime_postgres_cdc_4>] Discovering the cluster
+2026-10-26T16:09:35.456541170Z 16:09:35.453 [info] Janitor started
+2026-10-26T16:09:35.456753003Z 16:09:35.454 [info] Starting MetricsCleaner
+2026-10-26T16:09:35.918193295Z 16:09:35.917 [warning] Zero region nodes for us-east-1 using :nonode@nohost
+2026-10-26T16:09:35.931958170Z 16:09:35.931 project=realtime-dev external_id=realtime-dev error_code=DatabaseIpVersionIsIpv4 [warning] DatabaseIpVersionIsIpv4: Tenant database host supabase_db_rcss-s14-loopback-proof-20261026 resolved to an IPv4 address
+2026-10-26T16:09:35.936349961Z 16:09:35.935 project=realtime-dev external_id=realtime-dev [info] Applying migrations to supabase_db_rcss-s14-loopback-proof-20261026
+2026-10-26T16:09:35.980036336Z 16:09:35.979 project=realtime-dev external_id=realtime-dev [info] Migrations already up
+2026-10-26T16:09:35.980301253Z 16:09:35.979 project=realtime-dev external_id=realtime-dev [info] Finished applying 0 migrations for tenant realtime-dev in 43ms
+2026-10-26T16:09:36.042105086Z 16:09:36.041 error_code=DatabaseIpVersionIsIpv4 [warning] DatabaseIpVersionIsIpv4: Tenant database host supabase_db_rcss-s14-loopback-proof-20261026 resolved to an IPv4 address
+2026-10-26T16:09:36.056516420Z 16:09:36.055 [info] Creating partitions for realtime.messages
+2026-10-26T16:09:36.090550212Z 16:09:36.090 [info] Tenant set-up successfully
+2026-10-26T16:09:36.092753753Z [os_mon] memory supervisor port (memsup): Erlang has closed
+2026-10-26T16:09:36.092813545Z [os_mon] cpu supervisor port (cpu_sup): Erlang has closed
+2026-10-26T16:09:36.219031337Z + echo 'Starting Realtime'
+2026-10-26T16:09:36.219059462Z + ulimit -n
+2026-10-26T16:09:36.219068212Z + exec /app/bin/server
+2026-10-26T16:09:36.219046003Z Starting Realtime
+2026-10-26T16:09:36.219073045Z 1048576
+2026-10-26T16:09:41.670196589Z =WARNING REPORT==== 26-Oct-2026::16:09:41.665772 ===
+2026-10-26T16:09:41.672020173Z Failed to load OTP-trusted CAs: error:function_clause, falling back to hardcoded authorities
+2026-10-26T16:09:41.875790256Z 16:09:41.874 [info] [driver: :tcp, port: 5369, socket: [~c"#Port<0.7>"], msg: ~c"server_setup_successfully"]
+2026-10-26T16:09:41.875883798Z 16:09:41.875 [info] [domain: [:gen_rpc, :dispatcher], "$kind": :gen_rpc_dispatcher_start]
+2026-10-26T16:09:41.992267381Z 16:09:41.991 [notice]     :alarm_handler: {:set, {:system_memory_high_watermark, []}}
+2026-10-26T16:09:42.007195048Z 16:09:42.003 [notice] SYN[realtime@127.0.0.1] Adding node to scope <Elixir.RegionNodes>
+2026-10-26T16:09:42.007471881Z 16:09:42.004 [notice] SYN[realtime@127.0.0.1] Creating tables for scope <Elixir.RegionNodes>
+2026-10-26T16:09:42.008671839Z 16:09:42.006 [notice] SYN[realtime@127.0.0.1|registry<Elixir.RegionNodes>] Discovering the cluster
+2026-10-26T16:09:42.009076131Z 16:09:42.007 [notice] SYN[realtime@127.0.0.1|pg<Elixir.RegionNodes>] Discovering the cluster
+2026-10-26T16:09:42.010816423Z 16:09:42.009 [notice] SYN[realtime@127.0.0.1] Adding node to scope <Elixir.Realtime.Tenants.Connect>
+2026-10-26T16:09:42.011227214Z 16:09:42.009 [notice] SYN[realtime@127.0.0.1] Creating tables for scope <Elixir.Realtime.Tenants.Connect>
+2026-10-26T16:09:42.012066589Z 16:09:42.010 [notice] SYN[realtime@127.0.0.1|pg<Elixir.Realtime.Tenants.Connect>] Discovering the cluster
+2026-10-26T16:09:42.013660839Z 16:09:42.010 [notice] SYN[realtime@127.0.0.1|registry<Elixir.Realtime.Tenants.Connect>] Discovering the cluster
+2026-10-26T16:09:42.110840964Z 16:09:42.110 [warning] MFA {Realtime.PromEx.Plugins.TenantGlobal, :execute_global_connection_metrics, []} encountered an error but has not been detached: %ArgumentError{message: "errors were found at the given arguments:\n\n  * 1st argument: the table identifier does not refer to an existing ETS table\n"}
+2026-10-26T16:09:42.172546839Z 16:09:42.169 [warning] MFA {Realtime.PromEx.Plugins.Tenant, :execute_tenant_metrics, []} encountered an error but has not been detached: %ArgumentError{message: "errors were found at the given arguments:\n\n  * 1st argument: the table identifier does not refer to an existing ETS table\n"}
+2026-10-26T16:09:42.177977839Z 16:09:42.174 [info] Forum[realtime@127.0.0.1|users] Starting
+2026-10-26T16:09:42.178007048Z 16:09:42.176 [info] Muster[realtime@127.0.0.1|realtime_channels_local] Starting
+2026-10-26T16:09:42.205766881Z 16:09:42.200 [info] Starting Reconnector
+2026-10-26T16:09:42.224860631Z 16:09:42.224 [info] Running RealtimeWeb.Endpoint with cowboy 2.18.0 at :::4000 (http)
+2026-10-26T16:09:42.226711881Z 16:09:42.226 [info] Access RealtimeWeb.Endpoint at http://realtime.supabase.co:443
+2026-10-26T16:09:42.228638589Z 16:09:42.228 [notice] SYN[realtime@127.0.0.1] Adding node to scope <realtime_postgres_cdc_0>
+2026-10-26T16:09:42.229059298Z 16:09:42.228 [notice] SYN[realtime@127.0.0.1] Creating tables for scope <realtime_postgres_cdc_0>
+2026-10-26T16:09:42.229179839Z 16:09:42.228 [notice] SYN[realtime@127.0.0.1|registry<realtime_postgres_cdc_0>] Discovering the cluster
+2026-10-26T16:09:42.229514256Z 16:09:42.229 [notice] SYN[realtime@127.0.0.1|pg<realtime_postgres_cdc_0>] Discovering the cluster
+2026-10-26T16:09:42.230135964Z 16:09:42.229 [notice] SYN[realtime@127.0.0.1] Adding node to scope <realtime_postgres_cdc_1>
+2026-10-26T16:09:42.230793839Z 16:09:42.229 [notice] SYN[realtime@127.0.0.1] Creating tables for scope <realtime_postgres_cdc_1>
+2026-10-26T16:09:42.231205881Z 16:09:42.229 [notice] SYN[realtime@127.0.0.1|pg<realtime_postgres_cdc_1>] Discovering the cluster
+2026-10-26T16:09:42.231348589Z 16:09:42.229 [notice] SYN[realtime@127.0.0.1] Adding node to scope <realtime_postgres_cdc_2>
+2026-10-26T16:09:42.232654714Z 16:09:42.229 [notice] SYN[realtime@127.0.0.1] Creating tables for scope <realtime_postgres_cdc_2>
+2026-10-26T16:09:42.232690923Z 16:09:42.230 [notice] SYN[realtime@127.0.0.1|registry<realtime_postgres_cdc_2>] Discovering the cluster
+2026-10-26T16:09:42.233040423Z 16:09:42.230 [notice] SYN[realtime@127.0.0.1|pg<realtime_postgres_cdc_2>] Discovering the cluster
+2026-10-26T16:09:42.234197339Z 16:09:42.230 [notice] SYN[realtime@127.0.0.1] Adding node to scope <realtime_postgres_cdc_3>
+2026-10-26T16:09:42.234222881Z 16:09:42.230 [notice] SYN[realtime@127.0.0.1] Creating tables for scope <realtime_postgres_cdc_3>
+2026-10-26T16:09:42.234256673Z 16:09:42.229 [notice] SYN[realtime@127.0.0.1|registry<realtime_postgres_cdc_1>] Discovering the cluster
+2026-10-26T16:09:42.234798131Z 16:09:42.230 [notice] SYN[realtime@127.0.0.1|registry<realtime_postgres_cdc_3>] Discovering the cluster
+2026-10-26T16:09:42.235509298Z 16:09:42.230 [notice] SYN[realtime@127.0.0.1|pg<realtime_postgres_cdc_3>] Discovering the cluster
+2026-10-26T16:09:42.236060506Z 16:09:42.230 [notice] SYN[realtime@127.0.0.1] Adding node to scope <realtime_postgres_cdc_4>
+2026-10-26T16:09:42.236075839Z 16:09:42.231 [notice] SYN[realtime@127.0.0.1] Creating tables for scope <realtime_postgres_cdc_4>
+2026-10-26T16:09:42.236078214Z 16:09:42.232 [notice] SYN[realtime@127.0.0.1|pg<realtime_postgres_cdc_4>] Discovering the cluster
+2026-10-26T16:09:42.236535423Z 16:09:42.231 [notice] SYN[realtime@127.0.0.1|registry<realtime_postgres_cdc_4>] Discovering the cluster
+2026-10-26T16:09:42.236544339Z 16:09:42.233 [info] Janitor started
+2026-10-26T16:09:42.236547339Z 16:09:42.233 [info] Starting MetricsCleaner
+2026-10-26T16:09:42.261070506Z 16:09:42.260 [info] [libcluster:postgres] Connected to Postgres database
+2026-10-26T16:09:49.348910884Z 16:09:49.337 request_id=GOIgL1a0rkbMSg4AAAAl [info] HEAD /api/ping
+2026-10-26T16:09:49.433451551Z 16:09:49.432 [info] Starting Elixir.Realtime.RateCounter for: {:plug, :requests, "realtime-dev"}
+2026-10-26T16:09:49.434552926Z 16:09:49.434 [info] Starting Elixir.Realtime.RateCounter for: {:channel, :events, "realtime-dev"}
+2026-10-26T16:09:49.436919510Z 16:09:49.436 request_id=GOIgL1a0rkbMSg4AAAAl project=realtime-dev external_id=realtime-dev [info] Sent 200 in 99ms
+2026-10-26T16:10:11.501455714Z 16:10:11.407 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3595.0>, :long_schedule, [timeout: 654, in: {:gen_server, :loop, 5}, out: {:gen, :do_call, 4}]}|
+2026-10-26T16:10:11.515562672Z  process info: {{:"$initial_call", {Cachex.Services.Janitor, :init, 1}}, {:"$ancestors", [Realtime.Tenants.Cache, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: Realtime.Tenants.Cache_janitor, message_queue_len: 0, total_heap_size: 609]
+2026-10-26T16:10:12.171998423Z 16:10:12.164 [info] Muster[realtime@127.0.0.1|realtime_channels_local] status :converging -> :ready (members [:"realtime@127.0.0.1"])
+2026-10-26T16:10:13.251630007Z 16:10:13.217 request_id=GOIgNOZzA5vDf_0AAADl [info] HEAD /api/ping
+2026-10-26T16:10:13.252230257Z 16:10:13.238 request_id=GOIgNOZzA5vDf_0AAADl project=realtime-dev external_id=realtime-dev [info] Sent 200 in 27ms
+2026-10-26T16:10:25.567878054Z 16:10:25.429 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3904.0>, :long_schedule, [timeout: 678, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T16:10:25.573843096Z  process info: {{:"$initial_call", {Phoenix.Tracker.Shard, :init, 1}}, {:"$ancestors", [RealtimeWeb.Presence, RealtimeWeb.Presence.Supervisor, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: RealtimeWeb.Presence_shard4, message_queue_len: 0, total_heap_size: 3196]
+2026-10-26T16:10:25.574548221Z 16:10:25.572 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3509.0>, :long_schedule, [timeout: 793, in: {:gen_server, :loop, 5}, out: {:erlang, :au_mem_acc, 3}]}|
+2026-10-26T16:10:25.574610096Z  process info: {{:"$initial_call", {:telemetry_poller, :init, 1}}, {:"$ancestors", [Realtime.PromEx, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: :"Elixir.Realtime.PromEx.Poller.5000", message_queue_len: 0, total_heap_size: 13544]
+2026-10-26T16:10:27.101949180Z 16:10:27.088 request_id=GOIgOCGyvJecuB0AAABm [info] HEAD /api/ping
+2026-10-26T16:10:27.438477847Z 16:10:27.435 request_id=GOIgOCGyvJecuB0AAABm project=realtime-dev external_id=realtime-dev [info] Sent 200 in 346ms
+2026-10-26T16:10:49.729391551Z 16:10:49.694 request_id=GOIgPWRaYZJRIEgAAAYB [info] HEAD /api/ping
+2026-10-26T16:10:49.743198635Z 16:10:49.738 request_id=GOIgPWRaYZJRIEgAAAYB project=realtime-dev external_id=realtime-dev [info] Sent 200 in 44ms
+2026-10-26T16:11:03.731774627Z 16:11:02.443 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3443.0>, :long_schedule, [timeout: 505, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T16:11:04.038603960Z  process info: {{:"$initial_call", {:cowboy_clock, :init, 1}}, {:"$ancestors", [:cowboy_sup, #PID<0.3441.0>]}} [registered_name: :cowboy_clock, message_queue_len: 0, total_heap_size: 986]
+2026-10-26T16:11:04.038619002Z 16:11:03.501 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3493.0>, :long_schedule, [timeout: 680, in: {:gen_statem, :loop_event, 5}, out: :undefined]}|
+2026-10-26T16:11:04.038620960Z  process info: {{:"$initial_call", {DBConnection.Connection, :init, 1}}, {:"$ancestors", [#PID<0.3491.0>, DBConnection.ConnectionPool.Supervisor, DBConnection.App, #PID<0.3339.0>]}} [registered_name: [], message_queue_len: 0, total_heap_size: 324]
+2026-10-26T16:11:04.038622669Z 16:11:03.948 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3495.0>, :long_schedule, [timeout: 1036, in: :undefined, out: :undefined]}|
+2026-10-26T16:11:04.038627085Z  process info: {{:"$initial_call", {DBConnection.Connection, :init, 1}}, {:"$ancestors", [#PID<0.3491.0>, DBConnection.ConnectionPool.Supervisor, DBConnection.App, #PID<0.3339.0>]}} [registered_name: [], message_queue_len: 0, total_heap_size: 1597]
+2026-10-26T16:11:04.038629002Z 16:11:04.004 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3574.0>, :long_schedule, [timeout: 1782, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T16:11:04.038630335Z  process info: {{:"$initial_call", {Cachex.Services.Janitor, :init, 1}}, {:"$ancestors", [Realtime.RateCounter, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: Realtime.RateCounter_janitor, message_queue_len: 0, total_heap_size: 609]
+2026-10-26T16:11:04.038631794Z 16:11:04.011 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3492.0>, :long_schedule, [timeout: 582, in: :undefined, out: :undefined]}|
+2026-10-26T16:11:04.038633127Z  process info: {{:"$initial_call", {DBConnection.Connection, :init, 1}}, {:"$ancestors", [#PID<0.3491.0>, DBConnection.ConnectionPool.Supervisor, DBConnection.App, #PID<0.3339.0>]}} [registered_name: [], message_queue_len: 0, total_heap_size: 324]
+2026-10-26T16:11:04.038634544Z 16:11:04.019 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3495.0>, :long_schedule, [timeout: 534, in: :undefined, out: {:gen_statem, :loop_hibernate, 3}]}|
+2026-10-26T16:11:04.038636544Z  process info: {{:"$initial_call", {DBConnection.Connection, :init, 1}}, {:"$ancestors", [#PID<0.3491.0>, DBConnection.ConnectionPool.Supervisor, DBConnection.App, #PID<0.3339.0>]}} [registered_name: [], message_queue_len: 0, total_heap_size: 324]
+2026-10-26T16:11:05.418812294Z 16:11:05.369 request_id=GOIgQUwWmBVt2UcAAAEl [info] HEAD /api/ping
+2026-10-26T16:11:05.481105711Z 16:11:05.480 request_id=GOIgQUwWmBVt2UcAAAEl project=realtime-dev external_id=realtime-dev [info] Sent 200 in 110ms
+2026-10-26T16:11:18.796150051Z 16:11:18.750 request_id=GOIgRGfsmywVJAsAAAZh [info] HEAD /api/ping
+2026-10-26T16:11:18.818815926Z 16:11:18.817 request_id=GOIgRGfsmywVJAsAAAZh project=realtime-dev external_id=realtime-dev [info] Sent 200 in 96ms
+2026-10-26T16:11:30.890188417Z 16:11:30.867 request_id=GOIgRvr4HZosKrsAAAah [info] HEAD /api/ping
+2026-10-26T16:11:30.901722958Z 16:11:30.892 request_id=GOIgRvr4HZosKrsAAAah project=realtime-dev external_id=realtime-dev [info] Sent 200 in 25ms
+2026-10-26T16:11:44.205036048Z 16:11:44.114 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3509.0>, :long_schedule, [timeout: 627, in: :undefined, out: {:erlang, :port_info, 2}]}|
+2026-10-26T16:11:44.217961131Z  process info: {{:"$initial_call", {:telemetry_poller, :init, 1}}, {:"$ancestors", [Realtime.PromEx, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: :"Elixir.Realtime.PromEx.Poller.5000", message_queue_len: 0, total_heap_size: 24528]
+2026-10-26T16:11:45.152458923Z 16:11:45.139 request_id=GOIgSkznnVUa1P8AAAbh [info] HEAD /api/ping
+2026-10-26T16:11:45.231938507Z 16:11:45.224 request_id=GOIgSkznnVUa1P8AAAbh project=realtime-dev external_id=realtime-dev [info] Sent 200 in 87ms
+2026-10-26T16:11:58.179141721Z 16:11:57.950 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3581.0>, :long_schedule, [timeout: 881, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T16:11:58.409899263Z  process info: {{:"$initial_call", {Cachex.Services.Janitor, :init, 1}}, {:"$ancestors", [Realtime.Nodes.Cache, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: Realtime.Nodes.Cache_janitor, message_queue_len: 0, total_heap_size: 609]
+2026-10-26T16:11:58.643153972Z 16:11:58.010 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3490.0>, :long_schedule, [timeout: 1514, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T16:11:58.650343805Z  process info: {{:"$initial_call", {DBConnection.ConnectionPool, :init, 1}}, {:"$ancestors", [Realtime.Repo, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: [], message_queue_len: 0, total_heap_size: 2237]
+2026-10-26T16:11:59.019317180Z 16:11:58.118 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3595.0>, :long_schedule, [timeout: 947, in: {:gen_server, :loop, 5}, out: {:gen, :do_call, 4}]}|
+2026-10-26T16:11:59.020929222Z  process info: {{:"$initial_call", {Cachex.Services.Janitor, :init, 1}}, {:"$ancestors", [Realtime.Tenants.Cache, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: Realtime.Tenants.Cache_janitor, message_queue_len: 0, total_heap_size: 609]
+2026-10-26T16:11:59.020942013Z 16:11:58.144 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3574.0>, :long_schedule, [timeout: 1189, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T16:11:59.020944055Z  process info: {{:"$initial_call", {Cachex.Services.Janitor, :init, 1}}, {:"$ancestors", [Realtime.RateCounter, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: Realtime.RateCounter_janitor, message_queue_len: 0, total_heap_size: 609]
+2026-10-26T16:11:59.020946013Z 16:11:58.151 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3509.0>, :long_schedule, [timeout: 1786, in: {:gen_server, :loop, 5}, out: {:erlang, :au_mem_acc, 3}]}|
+2026-10-26T16:11:59.023475930Z  process info: {{:"$initial_call", {:telemetry_poller, :init, 1}}, {:"$ancestors", [Realtime.PromEx, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: :"Elixir.Realtime.PromEx.Poller.5000", message_queue_len: 0, total_heap_size: 24503]
+2026-10-26T16:12:02.105051500Z 16:12:01.939 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3602.0>, :long_schedule, [timeout: 766, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T16:12:02.126072792Z  process info: {{:"$initial_call", {Cachex.Services.Janitor, :init, 1}}, {:"$ancestors", [Realtime.FeatureFlags.Cache, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: Realtime.FeatureFlags.Cache_janitor, message_queue_len: 0, total_heap_size: 752]
+2026-10-26T16:12:02.285683084Z 16:12:02.248 [error] GenServer #PID<0.3525.0> terminating
+2026-10-26T16:12:02.286026500Z ** (stop) %DBConnection.ConnectionError{message: "tcp async recv: closed", severity: :error, reason: :closed}
+2026-10-26T16:12:02.286032792Z Last message: {:EXIT, #PID<0.3524.0>, %DBConnection.ConnectionError{message: "tcp async recv: closed", severity: :error, reason: :closed}}
+2026-10-26T16:12:02.348775792Z 16:12:02.348 [error] #PID<0.4013.0> (Postgrex.Notifications) failed to connect to Postgres: ** (DBConnection.ConnectionError) tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused
+2026-10-26T16:12:02.359144167Z 16:12:02.355 [error] GenServer #PID<0.4010.0> terminating
+2026-10-26T16:12:02.359199167Z ** (stop) %DBConnection.ConnectionError{message: "tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused", severity: :error, reason: :error}
+2026-10-26T16:12:02.359207625Z Last message: {:EXIT, #PID<0.4009.0>, %DBConnection.ConnectionError{message: "tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused", severity: :error, reason: :error}}
+2026-10-26T16:12:02.363664667Z 16:12:02.362 [error] #PID<0.4018.0> (Postgrex.Notifications) failed to connect to Postgres: ** (DBConnection.ConnectionError) tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused
+2026-10-26T16:12:02.363993084Z 16:12:02.362 [error] GenServer #PID<0.4015.0> terminating
+2026-10-26T16:12:02.364004000Z ** (stop) %DBConnection.ConnectionError{message: "tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused", severity: :error, reason: :error}
+2026-10-26T16:12:02.364007584Z Last message: {:EXIT, #PID<0.4014.0>, %DBConnection.ConnectionError{message: "tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused", severity: :error, reason: :error}}
+2026-10-26T16:12:02.365409209Z 16:12:02.364 [error] #PID<0.4023.0> (Postgrex.Notifications) failed to connect to Postgres: ** (DBConnection.ConnectionError) tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused
+2026-10-26T16:12:02.368493500Z 16:12:02.364 [error] GenServer #PID<0.4020.0> terminating
+2026-10-26T16:12:02.368610834Z ** (stop) %DBConnection.ConnectionError{message: "tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused", severity: :error, reason: :error}
+2026-10-26T16:12:02.368632500Z Last message: {:EXIT, #PID<0.4019.0>, %DBConnection.ConnectionError{message: "tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused", severity: :error, reason: :error}}
+2026-10-26T16:12:02.375287542Z 16:12:02.370 [error] #PID<0.4029.0> (Postgrex.Notifications) failed to connect to Postgres: ** (DBConnection.ConnectionError) tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused
+2026-10-26T16:12:02.375768792Z 16:12:02.374 [error] GenServer #PID<0.4026.0> terminating
+2026-10-26T16:12:02.375775167Z ** (stop) %DBConnection.ConnectionError{message: "tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused", severity: :error, reason: :error}
+2026-10-26T16:12:02.375776626Z Last message: {:EXIT, #PID<0.4025.0>, %DBConnection.ConnectionError{message: "tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused", severity: :error, reason: :error}}
+2026-10-26T16:12:02.395918834Z 16:12:02.382 [error] #PID<0.4034.0> (Postgrex.Notifications) failed to connect to Postgres: ** (DBConnection.ConnectionError) tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused
+2026-10-26T16:12:02.406910001Z 16:12:02.389 [error] GenServer #PID<0.4031.0> terminating
+2026-10-26T16:12:02.406940334Z ** (stop) %DBConnection.ConnectionError{message: "tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused", severity: :error, reason: :error}
+2026-10-26T16:12:02.406945292Z Last message: {:EXIT, #PID<0.4030.0>, %DBConnection.ConnectionError{message: "tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused", severity: :error, reason: :error}}
+2026-10-26T16:12:02.407660792Z 16:12:02.401 [error] #PID<0.4039.0> (Postgrex.Notifications) failed to connect to Postgres: ** (DBConnection.ConnectionError) tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused
+2026-10-26T16:12:02.407933792Z 16:12:02.405 [error] GenServer #PID<0.4036.0> terminating
+2026-10-26T16:12:02.407941667Z ** (stop) %DBConnection.ConnectionError{message: "tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused", severity: :error, reason: :error}
+2026-10-26T16:12:02.407943251Z Last message: {:EXIT, #PID<0.4035.0>, %DBConnection.ConnectionError{message: "tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused", severity: :error, reason: :error}}
+2026-10-26T16:12:02.407944751Z 16:12:02.407 [error] #PID<0.4044.0> (Postgrex.Notifications) failed to connect to Postgres: ** (DBConnection.ConnectionError) tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused
+2026-10-26T16:12:02.415982209Z 16:12:02.415 [error] GenServer #PID<0.4041.0> terminating
+2026-10-26T16:12:02.416015751Z ** (stop) %DBConnection.ConnectionError{message: "tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused", severity: :error, reason: :error}
+2026-10-26T16:12:02.416019001Z Last message: {:EXIT, #PID<0.4040.0>, %DBConnection.ConnectionError{message: "tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused", severity: :error, reason: :error}}
+2026-10-26T16:12:02.428194001Z 16:12:02.422 [error] #PID<0.4050.0> (Postgrex.Notifications) failed to connect to Postgres: ** (DBConnection.ConnectionError) tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused
+2026-10-26T16:12:02.429465501Z 16:12:02.426 [error] GenServer #PID<0.4047.0> terminating
+2026-10-26T16:12:02.429497834Z ** (stop) %DBConnection.ConnectionError{message: "tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused", severity: :error, reason: :error}
+2026-10-26T16:12:02.429505584Z Last message: {:EXIT, #PID<0.4046.0>, %DBConnection.ConnectionError{message: "tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused", severity: :error, reason: :error}}
+2026-10-26T16:12:02.438193251Z 16:12:02.437 [error] #PID<0.4055.0> (Postgrex.Notifications) failed to connect to Postgres: ** (DBConnection.ConnectionError) tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused
+2026-10-26T16:12:02.440485834Z 16:12:02.439 [error] GenServer #PID<0.4052.0> terminating
+2026-10-26T16:12:02.440532417Z ** (stop) %DBConnection.ConnectionError{message: "tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused", severity: :error, reason: :error}
+2026-10-26T16:12:02.440539126Z Last message: {:EXIT, #PID<0.4051.0>, %DBConnection.ConnectionError{message: "tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused", severity: :error, reason: :error}}
+2026-10-26T16:12:02.453538209Z 16:12:02.446 [error] #PID<0.4060.0> (Postgrex.Notifications) failed to connect to Postgres: ** (DBConnection.ConnectionError) tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused
+2026-10-26T16:12:02.454415501Z 16:12:02.448 [error] GenServer #PID<0.4057.0> terminating
+2026-10-26T16:12:02.454437751Z ** (stop) %DBConnection.ConnectionError{message: "tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused", severity: :error, reason: :error}
+2026-10-26T16:12:02.454440751Z Last message: {:EXIT, #PID<0.4056.0>, %DBConnection.ConnectionError{message: "tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused", severity: :error, reason: :error}}
+2026-10-26T16:12:02.461146667Z 16:12:02.456 [error] #PID<0.4065.0> (Postgrex.Notifications) failed to connect to Postgres: ** (DBConnection.ConnectionError) tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused
+2026-10-26T16:12:02.461155042Z 16:12:02.457 [error] GenServer #PID<0.4062.0> terminating
+2026-10-26T16:12:02.461156501Z ** (stop) %DBConnection.ConnectionError{message: "tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused", severity: :error, reason: :error}
+2026-10-26T16:12:02.461157834Z Last message: {:EXIT, #PID<0.4061.0>, %DBConnection.ConnectionError{message: "tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused", severity: :error, reason: :error}}
+2026-10-26T16:12:02.480219626Z 16:12:02.463 [error] #PID<0.4071.0> (Postgrex.Notifications) failed to connect to Postgres: ** (DBConnection.ConnectionError) tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused
+2026-10-26T16:12:02.497391042Z 16:12:02.468 [error] GenServer #PID<0.4068.0> terminating
+2026-10-26T16:12:02.497436209Z ** (stop) %DBConnection.ConnectionError{message: "tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused", severity: :error, reason: :error}
+2026-10-26T16:12:02.497441542Z Last message: {:EXIT, #PID<0.4067.0>, %DBConnection.ConnectionError{message: "tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused", severity: :error, reason: :error}}
+2026-10-26T16:12:02.497444876Z 16:12:02.494 [error] #PID<0.4076.0> (Postgrex.Notifications) failed to connect to Postgres: ** (DBConnection.ConnectionError) tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused
+2026-10-26T16:12:02.505292251Z 16:12:02.502 [error] GenServer #PID<0.4073.0> terminating
+2026-10-26T16:12:02.505340251Z ** (stop) %DBConnection.ConnectionError{message: "tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused", severity: :error, reason: :error}
+2026-10-26T16:12:02.505342251Z Last message: {:EXIT, #PID<0.4072.0>, %DBConnection.ConnectionError{message: "tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused", severity: :error, reason: :error}}
+2026-10-26T16:12:02.510040959Z 16:12:02.509 [error] #PID<0.4081.0> (Postgrex.Notifications) failed to connect to Postgres: ** (DBConnection.ConnectionError) tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused
+2026-10-26T16:12:02.519247209Z 16:12:02.510 [error] GenServer #PID<0.4078.0> terminating
+2026-10-26T16:12:02.519382959Z ** (stop) %DBConnection.ConnectionError{message: "tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused", severity: :error, reason: :error}
+2026-10-26T16:12:02.519397876Z Last message: {:EXIT, #PID<0.4077.0>, %DBConnection.ConnectionError{message: "tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused", severity: :error, reason: :error}}
+2026-10-26T16:12:02.523959417Z 16:12:02.518 [error] #PID<0.4086.0> (Postgrex.Notifications) failed to connect to Postgres: ** (DBConnection.ConnectionError) tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused
+2026-10-26T16:12:02.524276334Z 16:12:02.519 [error] GenServer #PID<0.4083.0> terminating
+2026-10-26T16:12:02.524282126Z ** (stop) %DBConnection.ConnectionError{message: "tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused", severity: :error, reason: :error}
+2026-10-26T16:12:02.524442709Z Last message: {:EXIT, #PID<0.4082.0>, %DBConnection.ConnectionError{message: "tcp connect (supabase_db_rcss-s14-loopback-proof-20261026:5432): connection refused - :econnrefused", severity: :error, reason: :error}}
+2026-10-26T16:12:02.674961542Z 16:12:02.673 [notice] Application realtime exited: shutdown
+2026-10-26T16:12:02.713304292Z 16:12:02.712 [notice]     :alarm_handler: {:clear, :system_memory_high_watermark}
+2026-10-26T16:12:04.555164210Z Kernel pid terminated (application_controller) ("{application_terminated,realtime,shutdown}")
+2026-10-26T16:12:04.569694210Z 
+2026-10-26T16:12:04.991073210Z Crash dump is being written to: /tmp/erl_crash.dump...done
+2026-10-26T16:12:05.378834460Z + ulimit -n
+2026-10-26T16:12:05.378896919Z + '[' -n '' ']'
+2026-10-26T16:12:05.378902044Z + export ERL_CRASH_DUMP=/tmp/erl_crash.dump
+2026-10-26T16:12:05.378905127Z + ERL_CRASH_DUMP=/tmp/erl_crash.dump
+2026-10-26T16:12:05.378907960Z + '[' false = true ']'
+2026-10-26T16:12:05.378910544Z + [[ -n '' ]]
+2026-10-26T16:12:05.378913002Z + echo 'Running migrations'
+2026-10-26T16:12:05.378915502Z + sudo -E -u nobody /app/bin/migrate
+2026-10-26T16:12:05.379110502Z 1048576
+2026-10-26T16:12:05.379127835Z Running migrations
+2026-10-26T16:12:06.242121586Z 16:12:06.239 [info] Migrations already up
+2026-10-26T16:12:06.268659961Z Seeding selfhosted Realtime
+2026-10-26T16:12:06.268660044Z + '[' true = true ']'
+2026-10-26T16:12:06.268701419Z + echo 'Seeding selfhosted Realtime'
+2026-10-26T16:12:06.268704377Z + sudo -E -u nobody /app/bin/realtime eval 'Realtime.Release.seeds(Realtime.Repo)'
+2026-10-26T16:12:06.705462378Z 16:12:06.697 [warning] Failed to load OTP-trusted CAs: :error::function_clause, falling back to hardcoded authorities
+2026-10-26T16:12:06.735037336Z 16:12:06.734 [info] Loading 121 CA(s) from :hardcoded store
+2026-10-26T16:12:06.825730211Z 16:12:06.823 [info] [driver: :tcp, port: 5369, socket: [~c"#Port<0.5>"], msg: ~c"server_setup_successfully"]
+2026-10-26T16:12:06.828271878Z 16:12:06.828 [info] [domain: [:gen_rpc, :dispatcher], "$kind": :gen_rpc_dispatcher_start]
+2026-10-26T16:12:06.928888753Z 16:12:06.926 [notice]     :alarm_handler: {:set, {:system_memory_high_watermark, []}}
+2026-10-26T16:12:06.980451836Z 16:12:06.978 [notice] SYN[nonode@nohost] Adding node to scope <Elixir.RegionNodes>
+2026-10-26T16:12:06.981641169Z 16:12:06.981 [notice] SYN[nonode@nohost] Creating tables for scope <Elixir.RegionNodes>
+2026-10-26T16:12:06.987362461Z 16:12:06.987 [notice] SYN[nonode@nohost|registry<Elixir.RegionNodes>] Discovering the cluster
+2026-10-26T16:12:06.989067753Z 16:12:06.988 [notice] SYN[nonode@nohost|pg<Elixir.RegionNodes>] Discovering the cluster
+2026-10-26T16:12:06.989319544Z 16:12:06.988 [notice] SYN[nonode@nohost] Adding node to scope <Elixir.Realtime.Tenants.Connect>
+2026-10-26T16:12:06.989328336Z 16:12:06.988 [notice] SYN[nonode@nohost] Creating tables for scope <Elixir.Realtime.Tenants.Connect>
+2026-10-26T16:12:06.989330044Z 16:12:06.989 [notice] SYN[nonode@nohost|registry<Elixir.Realtime.Tenants.Connect>] Discovering the cluster
+2026-10-26T16:12:06.989570044Z 16:12:06.989 [notice] SYN[nonode@nohost|pg<Elixir.Realtime.Tenants.Connect>] Discovering the cluster
+2026-10-26T16:12:07.307371795Z 16:12:07.306 [warning] MFA {Realtime.PromEx.Plugins.Tenant, :execute_tenant_metrics, []} encountered an error but has not been detached: %ArgumentError{message: "errors were found at the given arguments:\n\n  * 1st argument: the table identifier does not refer to an existing ETS table\n"}
+2026-10-26T16:12:07.307559670Z 16:12:07.307 [warning] MFA {Realtime.PromEx.Plugins.TenantGlobal, :execute_global_connection_metrics, []} encountered an error but has not been detached: %ArgumentError{message: "errors were found at the given arguments:\n\n  * 1st argument: the table identifier does not refer to an existing ETS table\n"}
+2026-10-26T16:12:07.320476045Z 16:12:07.320 [info] Forum[nonode@nohost|users] Starting
+2026-10-26T16:12:07.328272211Z 16:12:07.327 [info] [libcluster:postgres] Connected to Postgres database
+2026-10-26T16:12:07.340720378Z 16:12:07.340 [info] Muster[nonode@nohost|realtime_channels_local] Starting
+2026-10-26T16:12:07.363659753Z 16:12:07.363 [info] Starting Reconnector
+2026-10-26T16:12:07.392584836Z 16:12:07.392 [info] Running RealtimeWeb.Endpoint with cowboy 2.18.0 at :::4000 (http)
+2026-10-26T16:12:07.395799795Z 16:12:07.395 [info] Access RealtimeWeb.Endpoint at http://realtime.supabase.co:443
+2026-10-26T16:12:07.532090878Z 16:12:07.531 [notice] SYN[nonode@nohost] Adding node to scope <realtime_postgres_cdc_0>
+2026-10-26T16:12:07.532969545Z 16:12:07.531 [notice] SYN[nonode@nohost] Creating tables for scope <realtime_postgres_cdc_0>
+2026-10-26T16:12:07.533629503Z 16:12:07.532 [notice] SYN[nonode@nohost|registry<realtime_postgres_cdc_0>] Discovering the cluster
+2026-10-26T16:12:07.534228545Z 16:12:07.532 [notice] SYN[nonode@nohost|pg<realtime_postgres_cdc_0>] Discovering the cluster
+2026-10-26T16:12:07.534269336Z 16:12:07.533 [notice] SYN[nonode@nohost] Adding node to scope <realtime_postgres_cdc_1>
+2026-10-26T16:12:07.535123003Z 16:12:07.533 [notice] SYN[nonode@nohost] Creating tables for scope <realtime_postgres_cdc_1>
+2026-10-26T16:12:07.537100878Z 16:12:07.535 [notice] SYN[nonode@nohost|registry<realtime_postgres_cdc_1>] Discovering the cluster
+2026-10-26T16:12:07.539474211Z 16:12:07.535 [notice] SYN[nonode@nohost] Adding node to scope <realtime_postgres_cdc_2>
+2026-10-26T16:12:07.539489795Z 16:12:07.535 [notice] SYN[nonode@nohost|pg<realtime_postgres_cdc_1>] Discovering the cluster
+2026-10-26T16:12:07.539565961Z 16:12:07.536 [notice] SYN[nonode@nohost] Creating tables for scope <realtime_postgres_cdc_2>
+2026-10-26T16:12:07.539690670Z 16:12:07.536 [notice] SYN[nonode@nohost|pg<realtime_postgres_cdc_2>] Discovering the cluster
+2026-10-26T16:12:07.539824836Z 16:12:07.537 [notice] SYN[nonode@nohost] Adding node to scope <realtime_postgres_cdc_3>
+2026-10-26T16:12:07.539875836Z 16:12:07.537 [notice] SYN[nonode@nohost] Creating tables for scope <realtime_postgres_cdc_3>
+2026-10-26T16:12:07.540080336Z 16:12:07.537 [notice] SYN[nonode@nohost|registry<realtime_postgres_cdc_3>] Discovering the cluster
+2026-10-26T16:12:07.540478253Z 16:12:07.536 [notice] SYN[nonode@nohost|registry<realtime_postgres_cdc_2>] Discovering the cluster
+2026-10-26T16:12:07.540500961Z 16:12:07.538 [notice] SYN[nonode@nohost|pg<realtime_postgres_cdc_3>] Discovering the cluster
+2026-10-26T16:12:07.540629628Z 16:12:07.538 [notice] SYN[nonode@nohost] Adding node to scope <realtime_postgres_cdc_4>
+2026-10-26T16:12:07.541037628Z 16:12:07.538 [notice] SYN[nonode@nohost] Creating tables for scope <realtime_postgres_cdc_4>
+2026-10-26T16:12:07.541126586Z 16:12:07.538 [notice] SYN[nonode@nohost|registry<realtime_postgres_cdc_4>] Discovering the cluster
+2026-10-26T16:12:07.541890461Z 16:12:07.538 [notice] SYN[nonode@nohost|pg<realtime_postgres_cdc_4>] Discovering the cluster
+2026-10-26T16:12:07.541917920Z 16:12:07.539 [info] Janitor started
+2026-10-26T16:12:07.541920586Z 16:12:07.539 [info] Starting MetricsCleaner
+2026-10-26T16:12:07.709458503Z 16:12:07.708 [warning] Zero region nodes for us-east-1 using :nonode@nohost
+2026-10-26T16:12:07.722090545Z 16:12:07.721 project=realtime-dev external_id=realtime-dev error_code=DatabaseIpVersionIsIpv4 [warning] DatabaseIpVersionIsIpv4: Tenant database host supabase_db_rcss-s14-loopback-proof-20261026 resolved to an IPv4 address
+2026-10-26T16:12:07.728554586Z 16:12:07.727 project=realtime-dev external_id=realtime-dev [info] Applying migrations to supabase_db_rcss-s14-loopback-proof-20261026
+2026-10-26T16:12:07.767664211Z 16:12:07.767 project=realtime-dev external_id=realtime-dev [info] Migrations already up
+2026-10-26T16:12:07.767708836Z 16:12:07.767 project=realtime-dev external_id=realtime-dev [info] Finished applying 0 migrations for tenant realtime-dev in 39ms
+2026-10-26T16:12:07.847627753Z 16:12:07.847 error_code=DatabaseIpVersionIsIpv4 [warning] DatabaseIpVersionIsIpv4: Tenant database host supabase_db_rcss-s14-loopback-proof-20261026 resolved to an IPv4 address
+2026-10-26T16:12:07.871991336Z 16:12:07.871 [info] Creating partitions for realtime.messages
+2026-10-26T16:12:07.938048628Z 16:12:07.933 [info] Tenant set-up successfully
+2026-10-26T16:12:07.946107795Z [os_mon] memory supervisor port (memsup): Erlang has closed
+2026-10-26T16:12:07.949180336Z [os_mon] cpu supervisor port (cpu_sup): Erlang has closed
+2026-10-26T16:12:08.004081420Z + echo 'Starting Realtime'
+2026-10-26T16:12:08.004127128Z + ulimit -n
+2026-10-26T16:12:08.004138962Z + exec /app/bin/server
+2026-10-26T16:12:08.004075920Z Starting Realtime
+2026-10-26T16:12:08.004152670Z 1048576
+2026-10-26T16:12:10.482305421Z =WARNING REPORT==== 26-Oct-2026::16:12:10.481138 ===
+2026-10-26T16:12:10.482446879Z Failed to load OTP-trusted CAs: error:function_clause, falling back to hardcoded authorities
+2026-10-26T16:12:10.533520338Z 16:12:10.533 [info] [driver: :tcp, port: 5369, socket: [~c"#Port<0.7>"], msg: ~c"server_setup_successfully"]
+2026-10-26T16:12:10.533570463Z 16:12:10.533 [info] [domain: [:gen_rpc, :dispatcher], "$kind": :gen_rpc_dispatcher_start]
+2026-10-26T16:12:10.582573838Z 16:12:10.581 [notice]     :alarm_handler: {:set, {:system_memory_high_watermark, []}}
+2026-10-26T16:12:10.599536129Z 16:12:10.599 [notice] SYN[realtime@127.0.0.1] Adding node to scope <Elixir.RegionNodes>
+2026-10-26T16:12:10.599842171Z 16:12:10.599 [notice] SYN[realtime@127.0.0.1] Creating tables for scope <Elixir.RegionNodes>
+2026-10-26T16:12:10.600388754Z 16:12:10.599 [notice] SYN[realtime@127.0.0.1|registry<Elixir.RegionNodes>] Discovering the cluster
+2026-10-26T16:12:10.600706046Z 16:12:10.599 [notice] SYN[realtime@127.0.0.1|pg<Elixir.RegionNodes>] Discovering the cluster
+2026-10-26T16:12:10.601466171Z 16:12:10.600 [notice] SYN[realtime@127.0.0.1] Adding node to scope <Elixir.Realtime.Tenants.Connect>
+2026-10-26T16:12:10.602465046Z 16:12:10.600 [notice] SYN[realtime@127.0.0.1] Creating tables for scope <Elixir.Realtime.Tenants.Connect>
+2026-10-26T16:12:10.603978463Z 16:12:10.600 [notice] SYN[realtime@127.0.0.1|registry<Elixir.Realtime.Tenants.Connect>] Discovering the cluster
+2026-10-26T16:12:10.604497088Z 16:12:10.601 [notice] SYN[realtime@127.0.0.1|pg<Elixir.Realtime.Tenants.Connect>] Discovering the cluster
+2026-10-26T16:12:10.669104588Z 16:12:10.668 [warning] MFA {Realtime.PromEx.Plugins.TenantGlobal, :execute_global_connection_metrics, []} encountered an error but has not been detached: %ArgumentError{message: "errors were found at the given arguments:\n\n  * 1st argument: the table identifier does not refer to an existing ETS table\n"}
+2026-10-26T16:12:10.701651421Z 16:12:10.701 [warning] MFA {Realtime.PromEx.Plugins.Tenant, :execute_tenant_metrics, []} encountered an error but has not been detached: %ArgumentError{message: "errors were found at the given arguments:\n\n  * 1st argument: the table identifier does not refer to an existing ETS table\n"}
+2026-10-26T16:12:10.704556713Z 16:12:10.703 [info] Forum[realtime@127.0.0.1|users] Starting
+2026-10-26T16:12:10.705438546Z 16:12:10.704 [info] Muster[realtime@127.0.0.1|realtime_channels_local] Starting
+2026-10-26T16:12:10.710696546Z 16:12:10.710 [info] [libcluster:postgres] Connected to Postgres database
+2026-10-26T16:12:10.712004879Z 16:12:10.711 [info] Starting Reconnector
+2026-10-26T16:12:10.724545213Z 16:12:10.724 [info] Running RealtimeWeb.Endpoint with cowboy 2.18.0 at :::4000 (http)
+2026-10-26T16:12:10.724687088Z 16:12:10.724 [info] Access RealtimeWeb.Endpoint at http://realtime.supabase.co:443
+2026-10-26T16:12:10.725993921Z 16:12:10.725 [notice] SYN[realtime@127.0.0.1] Adding node to scope <realtime_postgres_cdc_0>
+2026-10-26T16:12:10.726313921Z 16:12:10.725 [notice] SYN[realtime@127.0.0.1] Creating tables for scope <realtime_postgres_cdc_0>
+2026-10-26T16:12:10.728189421Z 16:12:10.726 [notice] SYN[realtime@127.0.0.1|registry<realtime_postgres_cdc_0>] Discovering the cluster
+2026-10-26T16:12:10.728208671Z 16:12:10.726 [notice] SYN[realtime@127.0.0.1|pg<realtime_postgres_cdc_0>] Discovering the cluster
+2026-10-26T16:12:10.728210046Z 16:12:10.726 [notice] SYN[realtime@127.0.0.1] Adding node to scope <realtime_postgres_cdc_1>
+2026-10-26T16:12:10.728405504Z 16:12:10.726 [notice] SYN[realtime@127.0.0.1] Creating tables for scope <realtime_postgres_cdc_1>
+2026-10-26T16:12:10.728506838Z 16:12:10.726 [notice] SYN[realtime@127.0.0.1|registry<realtime_postgres_cdc_1>] Discovering the cluster
+2026-10-26T16:12:10.728612713Z 16:12:10.726 [notice] SYN[realtime@127.0.0.1|pg<realtime_postgres_cdc_1>] Discovering the cluster
+2026-10-26T16:12:10.728676129Z 16:12:10.726 [notice] SYN[realtime@127.0.0.1] Adding node to scope <realtime_postgres_cdc_2>
+2026-10-26T16:12:10.728679421Z 16:12:10.726 [notice] SYN[realtime@127.0.0.1] Creating tables for scope <realtime_postgres_cdc_2>
+2026-10-26T16:12:10.728903004Z 16:12:10.726 [notice] SYN[realtime@127.0.0.1|registry<realtime_postgres_cdc_2>] Discovering the cluster
+2026-10-26T16:12:10.728908671Z 16:12:10.726 [notice] SYN[realtime@127.0.0.1|pg<realtime_postgres_cdc_2>] Discovering the cluster
+2026-10-26T16:12:10.729032796Z 16:12:10.726 [notice] SYN[realtime@127.0.0.1] Adding node to scope <realtime_postgres_cdc_3>
+2026-10-26T16:12:10.729104129Z 16:12:10.727 [notice] SYN[realtime@127.0.0.1] Creating tables for scope <realtime_postgres_cdc_3>
+2026-10-26T16:12:10.729760463Z 16:12:10.727 [notice] SYN[realtime@127.0.0.1|registry<realtime_postgres_cdc_3>] Discovering the cluster
+2026-10-26T16:12:10.729767796Z 16:12:10.727 [notice] SYN[realtime@127.0.0.1|pg<realtime_postgres_cdc_3>] Discovering the cluster
+2026-10-26T16:12:10.729768963Z 16:12:10.727 [notice] SYN[realtime@127.0.0.1] Adding node to scope <realtime_postgres_cdc_4>
+2026-10-26T16:12:10.729770129Z 16:12:10.727 [notice] SYN[realtime@127.0.0.1] Creating tables for scope <realtime_postgres_cdc_4>
+2026-10-26T16:12:10.729771213Z 16:12:10.727 [notice] SYN[realtime@127.0.0.1|registry<realtime_postgres_cdc_4>] Discovering the cluster
+2026-10-26T16:12:10.729773088Z 16:12:10.727 [notice] SYN[realtime@127.0.0.1|pg<realtime_postgres_cdc_4>] Discovering the cluster
+2026-10-26T16:12:10.729776713Z 16:12:10.727 [info] Janitor started
+2026-10-26T16:12:10.729777879Z 16:12:10.727 [info] Starting MetricsCleaner
+2026-10-26T16:12:15.701671799Z 16:12:15.696 request_id=GOIgUWpEh57MSg4AAAkh [info] HEAD /api/ping
+2026-10-26T16:12:15.983921674Z 16:12:15.974 [info] Starting Elixir.Realtime.RateCounter for: {:plug, :requests, "realtime-dev"}
+2026-10-26T16:12:15.985364715Z 16:12:15.983 [info] Starting Elixir.Realtime.RateCounter for: {:channel, :events, "realtime-dev"}
+2026-10-26T16:12:16.000131174Z 16:12:15.990 request_id=GOIgUWpEh57MSg4AAAkh project=realtime-dev external_id=realtime-dev [info] Sent 200 in 295ms
+2026-10-26T16:12:26.335671970Z 16:12:26.331 request_id=GOIgU-Ons5T1gUMAAAVi [info] HEAD /api/ping
+2026-10-26T16:12:26.362353387Z 16:12:26.358 request_id=GOIgU-Ons5T1gUMAAAVi project=realtime-dev external_id=realtime-dev [info] Sent 200 in 27ms
+2026-10-26T16:12:36.713732961Z 16:12:36.697 request_id=GOIgVkxXUGnDf_0AAAoB [info] HEAD /api/ping
+2026-10-26T16:12:36.720920503Z 16:12:36.714 request_id=GOIgVkxXUGnDf_0AAAoB project=realtime-dev external_id=realtime-dev [info] Sent 200 in 17ms
+2026-10-26T16:12:40.753511713Z 16:12:40.738 [info] Muster[realtime@127.0.0.1|realtime_channels_local] status :converging -> :ready (members [:"realtime@127.0.0.1"])
+2026-10-26T16:12:49.968783217Z 16:12:49.859 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3599.0>, :long_schedule, [timeout: 652, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T16:12:49.977259509Z  process info: {{:"$initial_call", {Cachex.Services.Locksmith.Queue, :init, 1}}, {:"$ancestors", [Realtime.Tenants.Cache, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: Realtime.Tenants.Cache_locksmith, message_queue_len: 0, total_heap_size: 609]
+2026-10-26T16:12:49.977291967Z 16:12:49.947 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3494.0>, :long_schedule, [timeout: 626, in: {:gen_statem, :loop_event, 5}, out: :undefined]}|
+2026-10-26T16:12:49.977297426Z  process info: {{:"$initial_call", {DBConnection.Connection, :init, 1}}, {:"$ancestors", [#PID<0.3491.0>, DBConnection.ConnectionPool.Supervisor, DBConnection.App, #PID<0.3339.0>]}} [registered_name: [], message_queue_len: 0, total_heap_size: 324]
+2026-10-26T16:12:49.977301717Z 16:12:49.948 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3496.0>, :long_schedule, [timeout: 559, in: {:gen_statem, :loop_event, 5}, out: :undefined]}|
+2026-10-26T16:12:49.977305009Z  process info: {{:"$initial_call", {DBConnection.Connection, :init, 1}}, {:"$ancestors", [#PID<0.3491.0>, DBConnection.ConnectionPool.Supervisor, DBConnection.App, #PID<0.3339.0>]}} [registered_name: [], message_queue_len: 0, total_heap_size: 324]
+2026-10-26T16:12:49.977314926Z 16:12:49.949 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3496.0>, :long_schedule, [timeout: 542, in: :undefined, out: :undefined]}|
+2026-10-26T16:12:49.977319426Z  process info: {{:"$initial_call", {DBConnection.Connection, :init, 1}}, {:"$ancestors", [#PID<0.3491.0>, DBConnection.ConnectionPool.Supervisor, DBConnection.App, #PID<0.3339.0>]}} [registered_name: [], message_queue_len: 0, total_heap_size: 324]
+2026-10-26T16:12:50.823508468Z 16:12:50.808 request_id=GOIgWZWShwI0IqoAAAWi [info] HEAD /api/ping
+2026-10-26T16:12:50.964434176Z 16:12:50.963 request_id=GOIgWZWShwI0IqoAAAWi project=realtime-dev external_id=realtime-dev [info] Sent 200 in 154ms
+2026-10-26T16:13:01.084074583Z 16:13:01.078 request_id=GOIgW_m5wzJRIEgAAAXi [info] HEAD /api/ping
+2026-10-26T16:13:01.084204708Z 16:13:01.082 request_id=GOIgW_m5wzJRIEgAAAXi project=realtime-dev external_id=realtime-dev [info] Sent 200 in 4ms
+2026-10-26T16:13:11.498166963Z 16:13:11.480 request_id=GOIgXmdZNmdt2UcAAAqh [info] HEAD /api/ping
+2026-10-26T16:13:11.503402630Z 16:13:11.498 request_id=GOIgXmdZNmdt2UcAAAqh project=realtime-dev external_id=realtime-dev [info] Sent 200 in 18ms
+2026-10-26T16:13:25.807760637Z 16:13:25.455 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3601.0>, :long_schedule, [timeout: 557, in: {:gen_server, :loop, 5}, out: {:gen, :do_call, 4}]}|
+2026-10-26T16:13:25.816492720Z  process info: {{:"$initial_call", {Cachex.Services.Janitor, :init, 1}}, {:"$ancestors", [Realtime.Tenants.Cache, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: Realtime.Tenants.Cache_janitor, message_queue_len: 0, total_heap_size: 752]
+2026-10-26T16:13:25.816723470Z 16:13:25.789 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3510.0>, :long_schedule, [timeout: 555, in: {:gen_server, :loop, 5}, out: {:erlang, :au_mem_acc, 3}]}|
+2026-10-26T16:13:25.816730053Z  process info: {{:"$initial_call", {:telemetry_poller, :init, 1}}, {:"$ancestors", [Realtime.PromEx, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: :"Elixir.Realtime.PromEx.Poller.5000", message_queue_len: 1, total_heap_size: 28765]
+2026-10-26T16:13:26.630041304Z 16:13:26.548 request_id=GOIgYelku_DyMR4AAAYi [info] HEAD /api/ping
+2026-10-26T16:13:26.952528262Z 16:13:26.945 request_id=GOIgYelku_DyMR4AAAYi project=realtime-dev external_id=realtime-dev [info] Sent 200 in 398ms
+2026-10-26T16:13:37.113379919Z 16:13:37.103 request_id=GOIgZF7lLlIVJAsAAAsB [info] HEAD /api/ping
+2026-10-26T16:13:37.116407086Z 16:13:37.114 request_id=GOIgZF7lLlIVJAsAAAsB project=realtime-dev external_id=realtime-dev [info] Sent 200 in 11ms
+2026-10-26T16:13:57.144401971Z 16:13:54.793 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3510.0>, :long_schedule, [timeout: 1837, in: :undefined, out: {Stream, :"-filter/2-fun-0-", 4}]}|
+2026-10-26T16:13:57.902330929Z  process info: {{:"$initial_call", {:telemetry_poller, :init, 1}}, {:"$ancestors", [Realtime.PromEx, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: :"Elixir.Realtime.PromEx.Poller.5000", message_queue_len: 0, total_heap_size: 24503]
+2026-10-26T16:13:59.085946888Z 16:13:58.360 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.4001.0>, :long_schedule, [timeout: 683, in: {Task.Supervised, :reply, 4}, out: {:gen_rpc_client, :local_call, 4}]}|
+2026-10-26T16:13:59.456788180Z  process info: {{:"$initial_call", {Realtime.Latency, :"-ping/3-fun-1-", 0}}, {:"$ancestors", [#PID<0.3619.0>, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: [], message_queue_len: 0, total_heap_size: 1220]
+2026-10-26T16:13:59.456802638Z 16:13:58.531 [warning] Network warning: latency to  (realtime@127.0.0.1) from  (realtime@127.0.0.1) is 1692.293 ms
+2026-10-26T16:13:59.456808138Z 16:13:58.772 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3599.0>, :long_schedule, [timeout: 536, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T16:13:59.456809888Z  process info: {{:"$initial_call", {Cachex.Services.Locksmith.Queue, :init, 1}}, {:"$ancestors", [Realtime.Tenants.Cache, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: Realtime.Tenants.Cache_locksmith, message_queue_len: 0, total_heap_size: 609]
+2026-10-26T16:13:59.456812638Z 16:13:58.937 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3908.0>, :long_schedule, [timeout: 651, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T16:13:59.456814430Z  process info: {{:"$initial_call", {Phoenix.Tracker.Shard, :init, 1}}, {:"$ancestors", [RealtimeWeb.Presence, RealtimeWeb.Presence.Supervisor, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: RealtimeWeb.Presence_shard3, message_queue_len: 0, total_heap_size: 1220]
+2026-10-26T16:13:59.456819847Z 16:13:59.412 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3490.0>, :long_schedule, [timeout: 555, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T16:13:59.459698680Z  process info: {{:"$initial_call", {DBConnection.ConnectionPool, :init, 1}}, {:"$ancestors", [Realtime.Repo, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: [], message_queue_len: 0, total_heap_size: 1616]
+2026-10-26T16:14:00.998862375Z 16:14:00.994 request_id=GOIgae7SGml9OpUAAAAk [info] HEAD /api/ping
+2026-10-26T16:14:01.315622000Z 16:14:01.314 request_id=GOIgae7SGml9OpUAAAAk project=realtime-dev external_id=realtime-dev [info] Sent 200 in 320ms
+2026-10-26T16:14:14.342734340Z 16:14:14.317 request_id=GOIgbQcl4Ct_6zYAAAaC [info] HEAD /api/ping
+2026-10-26T16:14:14.374560756Z 16:14:14.373 request_id=GOIgbQcl4Ct_6zYAAAaC project=realtime-dev external_id=realtime-dev [info] Sent 200 in 80ms
+2026-10-26T16:14:25.313772011Z 16:14:25.289 request_id=GOIgb5aCmOwkdLsAAAbC [info] HEAD /api/ping
+2026-10-26T16:14:25.333517470Z 16:14:25.323 request_id=GOIgb5aCmOwkdLsAAAbC project=realtime-dev external_id=realtime-dev [info] Sent 200 in 33ms
+2026-10-26T16:14:32.746112958Z 16:14:32.680 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3294.0>, :long_schedule, [timeout: 641, in: {:gen_statem, :loop, 3}, out: :undefined]}|
+2026-10-26T16:14:32.763180375Z  process info: {{:"$initial_call", {:otel_batch_processor, :init, 1}}, {:"$ancestors", [:otel_span_processor_sup_global, #PID<0.3291.0>, :otel_tracer_provider_sup, :opentelemetry_sup, #PID<0.3282.0>]}} [registered_name: :otel_batch_processor_global, message_queue_len: 0, total_heap_size: 2635]
+2026-10-26T16:14:32.763193125Z 16:14:32.756 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3910.0>, :long_schedule, [timeout: 641, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T16:14:32.763200416Z  process info: {{:"$initial_call", {Phoenix.Tracker.Shard, :init, 1}}, {:"$ancestors", [RealtimeWeb.Presence, RealtimeWeb.Presence.Supervisor, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: RealtimeWeb.Presence_shard5, message_queue_len: 0, total_heap_size: 2208]
+2026-10-26T16:14:32.763215041Z 16:14:32.754 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3510.0>, :long_schedule, [timeout: 1263, in: {:gen_server, :loop, 5}, out: {:erlang, :au_mem_acc, 3}]}|
+2026-10-26T16:14:32.763400250Z  process info: {{:"$initial_call", {:telemetry_poller, :init, 1}}, {:"$ancestors", [Realtime.PromEx, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: :"Elixir.Realtime.PromEx.Poller.5000", message_queue_len: 1, total_heap_size: 28729]
+2026-10-26T16:14:32.763420208Z 16:14:32.755 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3467.0>, :long_schedule, [timeout: 1027, in: {:gen_server, :loop, 5}, out: {:erlang, :receive_emd, 3}]}|
+2026-10-26T16:14:32.763427125Z  process info: {{:"$initial_call", {:telemetry_poller, :init, 1}}, {:"$ancestors", [:telemetry_poller_sup, #PID<0.3465.0>]}} [registered_name: :telemetry_poller_default, message_queue_len: 0, total_heap_size: 28689]
+2026-10-26T16:14:32.763437041Z 16:14:32.755 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3490.0>, :long_schedule, [timeout: 549, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T16:14:32.763440916Z  process info: {{:"$initial_call", {DBConnection.ConnectionPool, :init, 1}}, {:"$ancestors", [Realtime.Repo, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: [], message_queue_len: 0, total_heap_size: 3212]
+2026-10-26T16:14:32.763468666Z 16:14:32.755 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3531.0>, :long_schedule, [timeout: 528, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T16:14:32.763474750Z  process info: {{:"$initial_call", {DBConnection.ConnectionPool, :init, 1}}, {:"$ancestors", [#PID<0.3530.0>, Realtime.ClusterSupervisor, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: [], message_queue_len: 0, total_heap_size: 3204]
+2026-10-26T16:14:35.964011501Z 16:14:35.958 request_id=GOIgchNmndKuN_AAAABk [info] HEAD /api/ping
+2026-10-26T16:14:36.039969209Z 16:14:36.039 request_id=GOIgchNmndKuN_AAAABk project=realtime-dev external_id=realtime-dev [info] Sent 200 in 82ms
+2026-10-26T16:14:56.149771427Z 16:14:56.145 request_id=GOIgdsbC8gjuIh4AAAth [info] HEAD /api/ping
+2026-10-26T16:14:56.175211469Z 16:14:56.164 request_id=GOIgdsbC8gjuIh4AAAth project=realtime-dev external_id=realtime-dev [info] Sent 200 in 18ms
+2026-10-26T16:15:09.640184211Z 16:15:08.148 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3912.0>, :long_schedule, [timeout: 767, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T16:15:09.655077419Z  process info: {{:"$initial_call", {Phoenix.Tracker.Shard, :init, 1}}, {:"$ancestors", [RealtimeWeb.Presence, RealtimeWeb.Presence.Supervisor, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: RealtimeWeb.Presence_shard7, message_queue_len: 0, total_heap_size: 3196]
+2026-10-26T16:15:09.826462378Z 16:15:09.155 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3914.0>, :long_schedule, [timeout: 772, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T16:15:09.839034211Z  process info: {{:"$initial_call", {Phoenix.Tracker.Shard, :init, 1}}, {:"$ancestors", [RealtimeWeb.Presence, RealtimeWeb.Presence.Supervisor, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: RealtimeWeb.Presence_shard9, message_queue_len: 0, total_heap_size: 3196]
+2026-10-26T16:15:10.278914753Z 16:15:09.501 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3490.0>, :long_schedule, [timeout: 504, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T16:15:10.863895545Z  process info: {{:"$initial_call", {DBConnection.ConnectionPool, :init, 1}}, {:"$ancestors", [Realtime.Repo, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: [], message_queue_len: 0, total_heap_size: 1239]
+2026-10-26T16:15:11.829476087Z 16:15:11.817 request_id=GOIgemvkJtCk9eIAAAeC [info] HEAD /api/ping
+2026-10-26T16:15:11.883548087Z 16:15:11.882 request_id=GOIgemvkJtCk9eIAAAeC project=realtime-dev external_id=realtime-dev [info] Sent 200 in 65ms
+2026-10-26T16:15:25.120890510Z 16:15:24.265 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3559.0>, :long_schedule, [timeout: 540, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T16:15:25.352265969Z  process info: {{:"$initial_call", {Forum.Census.Scope, :init, 1}}, {:"$ancestors", [:users_forum_supervisor, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: [], message_queue_len: 0, total_heap_size: 3196]
+2026-10-26T16:15:40.284924976Z 16:15:36.234 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3601.0>, :long_schedule, [timeout: 610, in: {:gen_server, :loop, 5}, out: {:gen, :do_call, 4}]}|
+2026-10-26T16:15:46.595461895Z  process info: {{:"$initial_call", {Cachex.Services.Janitor, :init, 1}}, {:"$ancestors", [Realtime.Tenants.Cache, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: Realtime.Tenants.Cache_janitor, message_queue_len: 0, total_heap_size: 752]
+2026-10-26T16:15:45.901786500Z 16:15:37.407 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3510.0>, :long_schedule, [timeout: 1321, in: {:erlang, :au_mem_acc, 3}, out: :undefined]}|
+2026-10-26T16:15:45.901803291Z  process info: {{:"$initial_call", {:telemetry_poller, :init, 1}}, {:"$ancestors", [Realtime.PromEx, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: :"Elixir.Realtime.PromEx.Poller.5000", message_queue_len: 0, total_heap_size: 18559]
+2026-10-26T16:15:45.901860291Z 16:15:37.812 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3559.0>, :long_schedule, [timeout: 711, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T16:15:45.901867375Z  process info: {{:"$initial_call", {Forum.Census.Scope, :init, 1}}, {:"$ancestors", [:users_forum_supervisor, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: [], message_queue_len: 0, total_heap_size: 3196]
+2026-10-26T16:15:45.901870000Z 16:15:38.484 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3490.0>, :long_schedule, [timeout: 651, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T16:15:45.901874791Z  process info: {{:"$initial_call", {DBConnection.ConnectionPool, :init, 1}}, {:"$ancestors", [Realtime.Repo, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: [], message_queue_len: 0, total_heap_size: 3277]
+2026-10-26T16:15:46.050567333Z [os_mon] cpu supervisor port (cpu_sup): Erlang has closed
+2026-10-26T16:15:46.088091791Z 16:15:45.952 [warning] MFA {Realtime.PromEx.Plugins.OsMon, :execute_metrics, []} encountered an error but has not been detached: %ArithmeticError{message: "bad argument in arithmetic expression"}
+2026-10-26T16:15:46.114016500Z 16:15:41.076 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3492.0>, :long_schedule, [timeout: 596, in: :undefined, out: {:gen_statem, :loop_hibernate, 3}]}|
+2026-10-26T16:15:46.114046750Z  process info: {{:"$initial_call", {DBConnection.Connection, :init, 1}}, {:"$ancestors", [#PID<0.3491.0>, DBConnection.ConnectionPool.Supervisor, DBConnection.App, #PID<0.3339.0>]}} [registered_name: [], message_queue_len: 0, total_heap_size: 324]
+2026-10-26T16:15:46.193775583Z 16:15:46.129 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3530.0>, :long_schedule, [timeout: 625, in: {:prim_inet, :recv0, 3}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T16:15:46.193833458Z  process info: {{:"$initial_call", {LibclusterPostgres.Strategy, :init, 1}}, {:"$ancestors", [Realtime.ClusterSupervisor, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: [], message_queue_len: 1, total_heap_size: 3196]
+2026-10-26T16:15:46.317530000Z 16:15:46.138 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3531.0>, :long_schedule, [timeout: 583, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T16:15:46.317587833Z  process info: {{:"$initial_call", {DBConnection.ConnectionPool, :init, 1}}, {:"$ancestors", [#PID<0.3530.0>, Realtime.ClusterSupervisor, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: [], message_queue_len: 0, total_heap_size: 2006]
+2026-10-26T16:15:46.321438166Z 16:15:46.138 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3430.0>, :long_schedule, [timeout: 5331, in: :undefined, out: {:cpu_sup, :measurement_server_loop, 1}]}|
+2026-10-26T16:15:46.321507041Z  process info: nil nil
+2026-10-26T16:15:46.328664666Z 16:15:46.151 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3907.0>, :long_schedule, [timeout: 966, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T16:15:46.328820500Z  process info: {{:"$initial_call", {Phoenix.Tracker.Shard, :init, 1}}, {:"$ancestors", [RealtimeWeb.Presence, RealtimeWeb.Presence.Supervisor, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: RealtimeWeb.Presence_shard2, message_queue_len: 0, total_heap_size: 2208]
+2026-10-26T16:15:46.330312416Z 16:15:46.167 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3490.0>, :long_gc, [timeout: 1788, old_heap_block_size: 610, heap_block_size: 610, mbuf_size: 0, stack_size: 26, old_heap_size: 219, heap_size: 131]}|
+2026-10-26T16:15:46.330711125Z  process info: {{:"$initial_call", {DBConnection.ConnectionPool, :init, 1}}, {:"$ancestors", [Realtime.Repo, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: [], message_queue_len: 0, total_heap_size: 1246]
+2026-10-26T16:15:46.334097458Z 16:15:46.173 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3490.0>, :long_schedule, [timeout: 5618, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T16:15:46.334143125Z  process info: {{:"$initial_call", {DBConnection.ConnectionPool, :init, 1}}, {:"$ancestors", [Realtime.Repo, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: [], message_queue_len: 0, total_heap_size: 1246]
+2026-10-26T16:15:46.335335041Z 16:15:46.244 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3467.0>, :long_schedule, [timeout: 5472, in: {:gen_server, :loop, 5}, out: {:erlang, :au_mem_acc, 3}]}|
+2026-10-26T16:15:46.335350250Z  process info: {{:"$initial_call", {:telemetry_poller, :init, 1}}, {:"$ancestors", [:telemetry_poller_sup, #PID<0.3465.0>]}} [registered_name: :telemetry_poller_default, message_queue_len: 0, total_heap_size: 28689]
+2026-10-26T16:15:46.682972292Z 16:15:46.677 request_id=GOIggr2MocdnY7QAAAgC [info] HEAD /api/ping
+2026-10-26T16:15:46.762665958Z 16:15:46.757 request_id=GOIggr2MocdnY7QAAAgC project=realtime-dev external_id=realtime-dev [info] Sent 200 in 80ms
+2026-10-26T16:16:02.039467716Z 16:16:00.255 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3490.0>, :long_schedule, [timeout: 582, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T16:16:02.388553841Z  process info: {{:"$initial_call", {DBConnection.ConnectionPool, :init, 1}}, {:"$ancestors", [Realtime.Repo, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: [], message_queue_len: 1, total_heap_size: 3277]
+2026-10-26T16:16:03.305586633Z 16:16:03.284 request_id=GOIghpsh-EgA60IAAAvB [info] HEAD /api/ping
+2026-10-26T16:16:03.323038133Z 16:16:03.320 request_id=GOIghpsh-EgA60IAAAvB project=realtime-dev external_id=realtime-dev [info] Sent 200 in 42ms
+2026-10-26T16:16:13.998410471Z 16:16:13.983 request_id=GOIgiOU0_jWt920AAA4F [info] HEAD /api/ping
+2026-10-26T16:16:14.007087263Z 16:16:14.000 request_id=GOIgiOU0_jWt920AAA4F project=realtime-dev external_id=realtime-dev [info] Sent 200 in 19ms
+2026-10-26T16:16:32.449684006Z 16:16:32.405 request_id=GOIgjRElBm7XpxYAAABj [info] HEAD /api/ping
+2026-10-26T16:16:32.593223173Z 16:16:32.580 request_id=GOIgjRElBm7XpxYAAABj project=realtime-dev external_id=realtime-dev [info] Sent 200 in 174ms
+2026-10-26T16:16:49.063962000Z 16:16:48.684 request_id=GOIgkNuMHSvoCxoAAA5F [info] HEAD /api/ping
+2026-10-26T16:16:49.094217833Z 16:16:49.088 request_id=GOIgkNuMHSvoCxoAAA5F project=realtime-dev external_id=realtime-dev [info] Sent 200 in 43ms
+2026-10-26T16:16:59.385285296Z 16:16:59.371 request_id=GOIgk0MKqnWl5EQAAAjC [info] HEAD /api/ping
+2026-10-26T16:16:59.394670713Z 16:16:59.385 request_id=GOIgk0MKqnWl5EQAAAjC project=realtime-dev external_id=realtime-dev [info] Sent 200 in 14ms
+2026-10-26T16:17:09.884716259Z 16:17:09.859 request_id=GOIgleevk-opkicAAADk [info] HEAD /api/ping
+2026-10-26T16:17:09.953128343Z 16:17:09.952 request_id=GOIgleevk-opkicAAADk project=realtime-dev external_id=realtime-dev [info] Sent 200 in 95ms
+2026-10-26T16:17:28.143036504Z 16:17:28.075 request_id=GOIgmiXEBTZxNeUAAAwh [info] HEAD /api/ping
+2026-10-26T16:17:28.220668296Z 16:17:28.215 [info] Starting Elixir.Realtime.RateCounter for: {:channel, :events, "realtime-dev"}
+2026-10-26T16:17:28.220702046Z 16:17:28.219 request_id=GOIgmiXEBTZxNeUAAAwh project=realtime-dev external_id=realtime-dev [info] Sent 200 in 143ms
+2026-10-26T16:17:38.567361259Z 16:17:38.564 request_id=GOIgnJbs0ZFVYBoAAAki [info] HEAD /api/ping
+2026-10-26T16:17:38.569887800Z 16:17:38.568 request_id=GOIgnJbs0ZFVYBoAAAki project=realtime-dev external_id=realtime-dev [info] Sent 200 in 4ms
+2026-10-26T16:17:51.304332598Z 16:17:49.383 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.4076.0>, :long_schedule, [timeout: 684, in: {:gen_rpc_client, :local_call, 4}, out: {Registry, :safe_lookup_second, 2}]}|
+2026-10-26T16:17:52.681033099Z  process info: nil nil
+2026-10-26T16:17:57.286068959Z 16:17:53.443 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3910.0>, :long_schedule, [timeout: 525, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T16:17:59.531854251Z  process info: {{:"$initial_call", {Phoenix.Tracker.Shard, :init, 1}}, {:"$ancestors", [RealtimeWeb.Presence, RealtimeWeb.Presence.Supervisor, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: RealtimeWeb.Presence_shard5, message_queue_len: 1, total_heap_size: 3196]
+2026-10-26T16:17:59.949776168Z 16:17:56.911 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3493.0>, :long_schedule, [timeout: 678, in: :undefined, out: {:gen_statem, :loop_hibernate, 3}]}|
+2026-10-26T16:18:00.565840044Z  process info: {{:"$initial_call", {DBConnection.Connection, :init, 1}}, {:"$ancestors", [#PID<0.3491.0>, DBConnection.ConnectionPool.Supervisor, DBConnection.App, #PID<0.3339.0>]}} [registered_name: [], message_queue_len: 0, total_heap_size: 324]
+2026-10-26T16:18:01.426519919Z 16:17:57.352 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3525.0>, :long_schedule, [timeout: 1519, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T16:18:02.117829919Z  process info: {{:"$initial_call", {:telemetry_poller, :init, 1}}, {:"$ancestors", [Realtime.TenantPromEx, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: :"Elixir.Realtime.TenantPromEx.Poller.5000", message_queue_len: 0, total_heap_size: 3196]
+2026-10-26T16:18:03.809889170Z 16:17:57.511 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3490.0>, :long_schedule, [timeout: 676, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T16:18:03.815591254Z  process info: {{:"$initial_call", {DBConnection.ConnectionPool, :init, 1}}, {:"$ancestors", [Realtime.Repo, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: [], message_queue_len: 0, total_heap_size: 3313]
+2026-10-26T16:18:04.410992920Z 16:18:02.113 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3510.0>, :long_schedule, [timeout: 764, in: :undefined, out: {:erlang, :port_info, 2}]}|
+2026-10-26T16:18:05.169357588Z  process info: {{:"$initial_call", {:telemetry_poller, :init, 1}}, {:"$ancestors", [Realtime.PromEx, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: :"Elixir.Realtime.PromEx.Poller.5000", message_queue_len: 0, total_heap_size: 35512]
+2026-10-26T16:18:16.789640926Z 16:18:11.344 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.4082.0>, :long_schedule, [timeout: 682, in: :undefined, out: {:erlang, :"=<", 2}]}|
+2026-10-26T16:18:18.031994302Z  process info: nil nil
+2026-10-26T16:18:25.454050597Z 16:18:13.723 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3490.0>, :long_schedule, [timeout: 682, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T16:18:26.644446014Z  process info: {{:"$initial_call", {DBConnection.ConnectionPool, :init, 1}}, {:"$ancestors", [Realtime.Repo, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: [], message_queue_len: 2, total_heap_size: 3264]
+2026-10-26T16:18:26.684899806Z 16:18:19.368 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.4081.0>, :long_schedule, [timeout: 1109, in: :undefined, out: {String.Chars.Atom, :to_string, 1}]}|
+2026-10-26T16:18:26.684961348Z  process info: {{:"$initial_call", {PromEx.ETSCronFlusher, :"-handle_info/2-fun-0-", 0}}, {:"$ancestors", [#PID<0.3500.0>, Realtime.PromEx, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: [], message_queue_len: 0, total_heap_size: 10958]
+2026-10-26T16:18:27.892136041Z 16:18:24.606 [error] GenServer Realtime.PromEx.ETSCronFlusher terminating
+2026-10-26T16:18:27.892184833Z ** (stop) exited in: Task.await(%Task{mfa: {:erlang, :apply, 2}, owner: #PID<0.3500.0>, pid: #PID<0.4081.0>, ref: #Reference<0.0.448003.1051902280.3572039682.232603>}, 10000)
+2026-10-26T16:18:27.892190333Z     ** (EXIT) time out
+2026-10-26T16:18:27.892193375Z     (elixir 1.19.5) lib/task.ex:892: Task.await_receive/3
+2026-10-26T16:18:27.892196083Z     (prom_ex 1.11.0) lib/prom_ex/ets_cron_flusher.ex:61: PromEx.ETSCronFlusher.handle_info/2
+2026-10-26T16:18:27.892199166Z     (stdlib 7.3.0.1) gen_server.erl:2434: :gen_server.try_handle_info/3
+2026-10-26T16:18:27.892254166Z     (stdlib 7.3.0.1) gen_server.erl:2420: :gen_server.handle_msg/3
+2026-10-26T16:18:27.892261708Z     (stdlib 7.3.0.1) proc_lib.erl:333: :proc_lib.init_p_do_apply/3
+2026-10-26T16:18:27.892267125Z Last message: :flush_ets
+2026-10-26T16:18:27.953750666Z 16:18:26.595 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3525.0>, :long_schedule, [timeout: 642, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T16:18:27.953835333Z  process info: {{:"$initial_call", {:telemetry_poller, :init, 1}}, {:"$ancestors", [Realtime.TenantPromEx, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: :"Elixir.Realtime.TenantPromEx.Poller.5000", message_queue_len: 0, total_heap_size: 3196]
+2026-10-26T16:18:27.953856916Z 16:18:27.849 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.4081.0>, :long_schedule, [timeout: 1381, in: {String.Chars.Atom, :to_string, 1}, out: {String.Chars, :impl_for!, 1}]}|
+2026-10-26T16:18:27.953859166Z  process info: nil nil
+2026-10-26T16:18:27.953860208Z 16:18:27.882 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.4081.0>, :long_schedule, [timeout: 1032, in: {String.Chars, :impl_for!, 1}, out: {Enum, :"-sort/2-fun-0-", 3}]}|
+2026-10-26T16:18:27.953861458Z  process info: nil nil
+2026-10-26T16:18:27.953862375Z 16:18:27.889 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3530.0>, :long_schedule, [timeout: 556, in: {DBConnection.Holder, :checkout_call, 5}, out: :undefined]}|
+2026-10-26T16:18:27.953867083Z  process info: {{:"$initial_call", {LibclusterPostgres.Strategy, :init, 1}}, {:"$ancestors", [Realtime.ClusterSupervisor, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: [], message_queue_len: 0, total_heap_size: 4184]
+2026-10-26T16:18:27.973962708Z 16:18:27.889 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.4081.0>, :long_schedule, [timeout: 2208, in: {Enum, :"-sort/2-fun-0-", 3}, out: :undefined]}|
+2026-10-26T16:18:27.973990583Z  process info: nil nil
+2026-10-26T16:18:27.973996541Z 16:18:27.890 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3530.0>, :long_schedule, [timeout: 673, in: {:prim_inet, :recv0, 3}, out: :undefined]}|
+2026-10-26T16:18:27.973999333Z  process info: {{:"$initial_call", {LibclusterPostgres.Strategy, :init, 1}}, {:"$ancestors", [Realtime.ClusterSupervisor, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: [], message_queue_len: 0, total_heap_size: 4184]
+2026-10-26T16:18:27.974002708Z 16:18:27.890 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.4081.0>, :long_schedule, [timeout: 2069, in: :undefined, out: :undefined]}|
+2026-10-26T16:18:27.974005666Z  process info: nil nil
+2026-10-26T16:18:27.982850458Z 16:18:27.892 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3559.0>, :long_schedule, [timeout: 811, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T16:18:27.982893375Z  process info: {{:"$initial_call", {Forum.Census.Scope, :init, 1}}, {:"$ancestors", [:users_forum_supervisor, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: [], message_queue_len: 0, total_heap_size: 3196]
+2026-10-26T16:18:27.982985125Z 16:18:27.895 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3467.0>, :long_schedule, [timeout: 600, in: {:erlang, :receive_emd, 3}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T16:18:27.982994500Z  process info: {{:"$initial_call", {:telemetry_poller, :init, 1}}, {:"$ancestors", [:telemetry_poller_sup, #PID<0.3465.0>]}} [registered_name: :telemetry_poller_default, message_queue_len: 0, total_heap_size: 20317]
+2026-10-26T16:18:27.983002125Z 16:18:27.895 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.4083.0>, :long_schedule, [timeout: 1487, in: {:gen_rpc_client, :local_call, 4}, out: {Registry, :safe_lookup_second, 2}]}|
+2026-10-26T16:18:27.983004708Z  process info: nil nil
+2026-10-26T16:18:27.983008833Z 16:18:27.915 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3494.0>, :long_schedule, [timeout: 534, in: :undefined, out: :undefined]}|
+2026-10-26T16:18:27.983013125Z  process info: {{:"$initial_call", {DBConnection.Connection, :init, 1}}, {:"$ancestors", [#PID<0.3491.0>, DBConnection.ConnectionPool.Supervisor, DBConnection.App, #PID<0.3339.0>]}} [registered_name: [], message_queue_len: 0, total_heap_size: 324]
+2026-10-26T16:18:27.983015916Z 16:18:27.915 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.4081.0>, :long_schedule, [timeout: 1373, in: :undefined, out: {:erlang, :"=<", 2}]}|
+2026-10-26T16:18:27.983018250Z  process info: nil nil
+2026-10-26T16:18:27.998665333Z 16:18:27.916 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3601.0>, :long_schedule, [timeout: 573, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T16:18:27.998724958Z  process info: {{:"$initial_call", {Cachex.Services.Janitor, :init, 1}}, {:"$ancestors", [Realtime.Tenants.Cache, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: Realtime.Tenants.Cache_janitor, message_queue_len: 0, total_heap_size: 752]
+2026-10-26T16:18:27.998732750Z 16:18:27.916 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3490.0>, :long_schedule, [timeout: 507, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T16:18:27.998739541Z  process info: {{:"$initial_call", {DBConnection.ConnectionPool, :init, 1}}, {:"$ancestors", [Realtime.Repo, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: [], message_queue_len: 0, total_heap_size: 1603]
+2026-10-26T16:18:27.998743541Z 16:18:27.917 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3608.0>, :long_schedule, [timeout: 706, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T16:18:27.998746125Z  process info: {{:"$initial_call", {Cachex.Services.Janitor, :init, 1}}, {:"$ancestors", [Realtime.FeatureFlags.Cache, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: Realtime.FeatureFlags.Cache_janitor, message_queue_len: 0, total_heap_size: 752]
+2026-10-26T16:18:27.998750375Z 16:18:27.970 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3525.0>, :long_schedule, [timeout: 862, in: {:gen_server, :loop, 5}, out: {:gen_server, :loop, 5}]}|
+2026-10-26T16:18:27.998758375Z  process info: {{:"$initial_call", {:telemetry_poller, :init, 1}}, {:"$ancestors", [Realtime.TenantPromEx, Realtime.Supervisor, #PID<0.3477.0>]}} [registered_name: :"Elixir.Realtime.TenantPromEx.Poller.5000", message_queue_len: 0, total_heap_size: 3196]
+2026-10-26T16:18:27.998792458Z 16:18:27.993 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3492.0>, :long_schedule, [timeout: 775, in: :undefined, out: :undefined]}|
+2026-10-26T16:18:27.998804750Z  process info: {{:"$initial_call", {DBConnection.Connection, :init, 1}}, {:"$ancestors", [#PID<0.3491.0>, DBConnection.ConnectionPool.Supervisor, DBConnection.App, #PID<0.3339.0>]}} [registered_name: [], message_queue_len: 0, total_heap_size: 324]
+2026-10-26T16:18:27.998815041Z 16:18:27.995 [warning] Elixir.Realtime.ErlSysMon message: {:monitor, #PID<0.3500.0>, :long_schedule, [timeout: 2033, in: :undefined, out: {:application_controller, :get_application_module, 2}]}|
+2026-10-26T16:18:27.998822666Z  process info: nil nil
+2026-10-26T16:18:28.942360792Z 16:18:28.917 request_id=GOIgqA2I7O-KEbMAAAmC [info] HEAD /api/ping
+2026-10-26T16:18:29.028577833Z 16:18:29.018 [error] Elixir.Realtime.SignalHandler: :sigterm received
+2026-10-26T16:18:29.031563792Z 16:18:29.020 [notice] SIGTERM received - shutting down
+2026-10-26T16:18:29.031603458Z 
+2026-10-26T16:18:29.132683958Z 16:18:29.131 request_id=GOIgqA2I7O-KEbMAAAmC project=realtime-dev external_id=realtime-dev [info] Sent 200 in 214ms
+2026-10-26T16:18:30.563361376Z 16:18:30.548 [notice]     :alarm_handler: {:clear, :system_memory_high_watermark}

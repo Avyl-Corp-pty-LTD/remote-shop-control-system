@@ -1,0 +1,11 @@
+2026-10-28T06:24:50.311973425Z 2026/10/28 06:24:50 [notice] 8#0: using the "epoll" event method
+2026-10-28T06:24:50.312251050Z 2026/10/28 06:24:50 [notice] 8#0: openresty/1.19.9.1
+2026-10-28T06:24:50.312257217Z 2026/10/28 06:24:50 [notice] 8#0: built by gcc 6.4.0 (Alpine 6.4.0) 
+2026-10-28T06:24:50.312258467Z 2026/10/28 06:24:50 [notice] 8#0: OS: Linux 6.12.76-linuxkit
+2026-10-28T06:24:50.312259467Z 2026/10/28 06:24:50 [notice] 8#0: getrlimit(RLIMIT_NOFILE): 1048576:1048576
+2026-10-28T06:24:50.312260300Z 2026/10/28 06:24:50 [notice] 8#0: start worker processes
+2026-10-28T06:24:50.312572758Z 2026/10/28 06:24:50 [notice] 8#0: start worker process 1110
+2026-10-28T06:24:50.385455092Z 2026/10/28 06:24:50 [notice] 1110#0: *1 [lua] init.lua:260: purge(): [DB cache] purging (local) cache, context: init_worker_by_lua*
+2026-10-28T06:24:50.385554508Z 2026/10/28 06:24:50 [notice] 1110#0: *1 [lua] init.lua:260: purge(): [DB cache] purging (local) cache, context: init_worker_by_lua*
+2026-10-28T06:24:50.399719217Z 2026/10/28 06:24:50 [notice] 1110#0: *1 [kong] init.lua:426 declarative config loaded from /home/kong/kong.yml, context: init_worker_by_lua*
+2026-10-28T06:24:51.157722426Z 192.168.65.1 - - [28/Oct/2026:06:24:51 +0000] "HEAD /rest-admin/v1/ready HTTP/1.1" 200 0 "-" "Bun/1.3.13"

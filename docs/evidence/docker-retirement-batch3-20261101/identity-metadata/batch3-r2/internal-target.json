@@ -1,0 +1,21 @@
+{
+  "projectId": "rcss-s14-internal-luna-batch3-dbver-20261028-r2",
+  "workdir": "/private/tmp/rcss-s14-internal/luna-batch3-dbver-20261028-r2",
+  "networkName": "rcss-s14-internal-luna-batch3-dbver-20261028-r2-net",
+  "networkId": "d9d9b56f3bf753c308fc02f3718e162d803cfd65f06f1d781be69bd2a8a27223",
+  "database": "postgres",
+  "systemIdentifier": "7701599191954042914",
+  "serverVersionNum": 170011,
+  "migrationCount": 0,
+  "latestMigration": "none",
+  "dbContainer": "rcss-s14-internal-luna-batch3-dbver-20261028-r2-db",
+  "dbHostname": "db",
+  "containers": [
+    {
+      "name": "rcss-s14-internal-luna-batch3-dbver-20261028-r2-db",
+      "id": "3d43b98608ac13e97fc433f625d8405e462f56f989c6431d3c6e74b29cb51571",
+      "image": "sha256:b15d862126dd2dac02da524696ccfde2dcce2ceaee0a58973b2727befe492706",
+      "imageId": "sha256:b15d862126dd2dac02da524696ccfde2dcce2ceaee0a58973b2727befe492706"
+    }
+  ]
+}

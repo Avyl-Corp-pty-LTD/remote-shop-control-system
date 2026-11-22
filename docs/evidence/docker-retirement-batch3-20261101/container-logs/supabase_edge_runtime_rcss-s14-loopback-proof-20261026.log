@@ -1,0 +1,6 @@
+2026-10-26T15:34:59.875370794Z Serving functions on http://127.0.0.1:54641/functions/v1/<function-name>
+2026-10-26T15:34:59.875459919Z  - http://127.0.0.1:54641/functions/v1/finalize-evidence
+2026-10-26T15:34:59.875463752Z Using supabase-edge-runtime-1.74.3 (compatible with Deno v2.1.4)
+2026-10-26T16:09:27.776169972Z Serving functions on http://127.0.0.1:54641/functions/v1/<function-name>
+2026-10-26T16:09:27.776280389Z  - http://127.0.0.1:54641/functions/v1/finalize-evidence
+2026-10-26T16:09:27.776286305Z Using supabase-edge-runtime-1.74.3 (compatible with Deno v2.1.4)

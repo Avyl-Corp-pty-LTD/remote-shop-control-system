@@ -1,0 +1,36 @@
+2026-10-26T15:34:57.410054334Z 2026/10/26 15:34:57 [notice] 8#0: using the "epoll" event method
+2026-10-26T15:34:57.410222667Z 2026/10/26 15:34:57 [notice] 8#0: openresty/1.19.9.1
+2026-10-26T15:34:57.410237667Z 2026/10/26 15:34:57 [notice] 8#0: built by gcc 6.4.0 (Alpine 6.4.0) 
+2026-10-26T15:34:57.410240084Z 2026/10/26 15:34:57 [notice] 8#0: OS: Linux 6.12.76-linuxkit
+2026-10-26T15:34:57.410242209Z 2026/10/26 15:34:57 [notice] 8#0: getrlimit(RLIMIT_NOFILE): 1048576:1048576
+2026-10-26T15:34:57.410244792Z 2026/10/26 15:34:57 [notice] 8#0: start worker processes
+2026-10-26T15:34:57.410247334Z 2026/10/26 15:34:57 [notice] 8#0: start worker process 1110
+2026-10-26T15:34:57.640088334Z 2026/10/26 15:34:57 [notice] 1110#0: *1 [lua] init.lua:260: purge(): [DB cache] purging (local) cache, context: init_worker_by_lua*
+2026-10-26T15:34:57.643238959Z 2026/10/26 15:34:57 [notice] 1110#0: *1 [lua] init.lua:260: purge(): [DB cache] purging (local) cache, context: init_worker_by_lua*
+2026-10-26T15:34:57.670515084Z 2026/10/26 15:34:57 [notice] 1110#0: *1 [kong] init.lua:426 declarative config loaded from /home/kong/kong.yml, context: init_worker_by_lua*
+2026-10-26T15:35:00.663503836Z 192.168.65.1 - - [26/Oct/2026:15:35:00 +0000] "HEAD /rest-admin/v1/ready HTTP/1.1" 200 0 "-" "Bun/1.3.13"
+2026-10-26T15:35:00.748351836Z 192.168.65.1 - - [26/Oct/2026:15:35:00 +0000] "HEAD /functions/v1/_internal/health HTTP/1.1" 200 0 "-" "Bun/1.3.13"
+2026-10-26T16:09:32.287652251Z 2026/10/26 16:09:32 [notice] 7#0: using the "epoll" event method
+2026-10-26T16:09:32.288172460Z 2026/10/26 16:09:32 [notice] 7#0: openresty/1.19.9.1
+2026-10-26T16:09:32.288192043Z 2026/10/26 16:09:32 [notice] 7#0: built by gcc 6.4.0 (Alpine 6.4.0) 
+2026-10-26T16:09:32.288201001Z 2026/10/26 16:09:32 [notice] 7#0: OS: Linux 6.12.76-linuxkit
+2026-10-26T16:09:32.288210835Z 2026/10/26 16:09:32 [notice] 7#0: getrlimit(RLIMIT_NOFILE): 1048576:1048576
+2026-10-26T16:09:32.288354043Z 2026/10/26 16:09:32 [notice] 7#0: start worker processes
+2026-10-26T16:09:32.288554335Z 2026/10/26 16:09:32 [notice] 7#0: start worker process 1109
+2026-10-26T16:09:32.394812335Z 2026/10/26 16:09:32 [notice] 1109#0: *1 [lua] init.lua:260: purge(): [DB cache] purging (local) cache, context: init_worker_by_lua*
+2026-10-26T16:09:32.395356001Z 2026/10/26 16:09:32 [notice] 1109#0: *1 [lua] init.lua:260: purge(): [DB cache] purging (local) cache, context: init_worker_by_lua*
+2026-10-26T16:09:32.413861335Z 2026/10/26 16:09:32 [notice] 1109#0: *1 [kong] init.lua:426 declarative config loaded from /home/kong/kong.yml, context: init_worker_by_lua*
+2026-10-26T16:09:42.889069423Z 192.168.65.1 - - [26/Oct/2026:16:09:42 +0000] "GET /rest/v1/ HTTP/1.1" 200 2161 "-" "curl/8.7.1"
+2026-10-26T16:10:31.400038001Z 192.168.65.1 - - [26/Oct/2026:16:10:31 +0000] "GET /rest/v1/ HTTP/1.1" 200 2161 "-" "curl/8.7.1"
+2026-10-26T16:12:37.296219544Z 2026/10/26 16:12:37 [notice] 8#0: using the "epoll" event method
+2026-10-26T16:12:37.298581669Z 2026/10/26 16:12:37 [notice] 8#0: openresty/1.19.9.1
+2026-10-26T16:12:37.298591419Z 2026/10/26 16:12:37 [notice] 8#0: built by gcc 6.4.0 (Alpine 6.4.0) 
+2026-10-26T16:12:37.298603836Z 2026/10/26 16:12:37 [notice] 8#0: OS: Linux 6.12.76-linuxkit
+2026-10-26T16:12:37.298607336Z 2026/10/26 16:12:37 [notice] 8#0: getrlimit(RLIMIT_NOFILE): 1048576:1048576
+2026-10-26T16:12:37.298608378Z 2026/10/26 16:12:37 [notice] 8#0: start worker processes
+2026-10-26T16:12:37.315972170Z 2026/10/26 16:12:37 [notice] 8#0: start worker process 1110
+2026-10-26T16:12:37.496781545Z 2026/10/26 16:12:37 [notice] 1110#0: *1 [lua] init.lua:260: purge(): [DB cache] purging (local) cache, context: init_worker_by_lua*
+2026-10-26T16:12:37.497486961Z 2026/10/26 16:12:37 [notice] 1110#0: *1 [lua] init.lua:260: purge(): [DB cache] purging (local) cache, context: init_worker_by_lua*
+2026-10-26T16:12:37.528506211Z 2026/10/26 16:12:37 [notice] 1110#0: *1 [kong] init.lua:426 declarative config loaded from /home/kong/kong.yml, context: init_worker_by_lua*
+2026-10-26T16:13:11.599033463Z 192.168.65.1 - - [26/Oct/2026:16:13:11 +0000] "GET /rest/v1/ HTTP/1.1" 200 2161 "-" "curl/8.7.1"
+2026-10-26T16:13:11.653659880Z 192.168.65.1 - - [26/Oct/2026:16:13:11 +0000] "GET /rest/v1/ HTTP/1.1" 200 2161 "-" "curl/8.7.1"

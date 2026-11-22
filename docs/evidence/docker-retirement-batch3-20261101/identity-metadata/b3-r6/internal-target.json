@@ -1,0 +1,68 @@
+{
+  "projectId": "rcss-s14-internal-b3-20261028-r6-9f82a1",
+  "workdir": "/private/tmp/rcss-s14-internal/luna-b3-dbver-20261028-r6-9f82a1",
+  "networkName": "rcss-s14-internal-b3-20261028-r6-9f82a1-net",
+  "networkId": "ad1f8e357f40e95a4a54b82e0d9cf7b851ce510d28f6d6be761cb4398b84f98c",
+  "networkInternal": false,
+  "platformLabelMode": "supabase",
+  "apiContainer": "supabase_kong_rcss-s14-internal-b3-20261028-r6-9f82a1",
+  "database": "postgres",
+  "systemIdentifier": "7701607509138006054",
+  "serverVersionNum": 170006,
+  "migrationCount": 0,
+  "latestMigration": "none",
+  "dbContainer": "supabase_db_rcss-s14-internal-b3-20261028-r6-9f82a1",
+  "dbHostname": "db",
+  "containers": [
+    {
+      "name": "supabase_db_rcss-s14-internal-b3-20261028-r6-9f82a1",
+      "id": "2f1c9d140b66dce36b988ba0b97d44637a265338ee292e5d15313296ff87a922",
+      "image": "public.ecr.aws/supabase/postgres:17.6.1.158",
+      "imageId": "sha256:99b1729aeb0bac314445024fc149fbd39306170b61dd50800ccf180327ab3459",
+      "publishedPorts": [
+        {
+          "containerPort": "5432/tcp",
+          "hostIp": "",
+          "hostPort": "55752"
+        }
+      ]
+    },
+    {
+      "name": "supabase_kong_rcss-s14-internal-b3-20261028-r6-9f82a1",
+      "id": "d6648c2798b453c0da03015258a3d6e46dc35b582586aebcc2f4ebb8be77d931",
+      "image": "public.ecr.aws/supabase/kong:2.8.1",
+      "imageId": "sha256:1b53405d8680a09d6f44494b7990bf7da2ea43f84a258c59717d4539abf09f6d",
+      "publishedPorts": [
+        {
+          "containerPort": "8000/tcp",
+          "hostIp": "",
+          "hostPort": "55751"
+        }
+      ]
+    },
+    {
+      "name": "supabase_auth_rcss-s14-internal-b3-20261028-r6-9f82a1",
+      "id": "40fce7bc90cee2d69fe14787a0298e8a0ade3bedc61e022aac0650fa11a908b4",
+      "image": "public.ecr.aws/supabase/gotrue:v2.195.0",
+      "imageId": "sha256:362659ca70eaa75ba05bbaf963caa84c1c5afe5e8fbf0777e17b830dd5f0f60a"
+    },
+    {
+      "name": "supabase_rest_rcss-s14-internal-b3-20261028-r6-9f82a1",
+      "id": "6be91113c96d96422c28895a1423b97c5f32fb04661e7c38707fc852a8b0ec96",
+      "image": "public.ecr.aws/supabase/postgrest:v14.16",
+      "imageId": "sha256:bea1c76a856fa39d1e542d25911cf95d02fe2bf971992d033044ff209f1504b8"
+    },
+    {
+      "name": "supabase_storage_rcss-s14-internal-b3-20261028-r6-9f82a1",
+      "id": "a8daabc2fe865a402e7315daaaac614d34b55df02f96406706d2e98a09401592",
+      "image": "public.ecr.aws/supabase/storage-api:v1.68.10",
+      "imageId": "sha256:2036b42317d417a6f8a805f168b3fe137a14bd3745028189fa311f7f222f867d"
+    },
+    {
+      "name": "supabase_pg_meta_rcss-s14-internal-b3-20261028-r6-9f82a1",
+      "id": "9b4c8d4cb1221814e506dbe2db1136689af7e56f5853b2baddf1615073567dc3",
+      "image": "public.ecr.aws/supabase/postgres-meta:v0.96.8",
+      "imageId": "sha256:6ef6296e5129615ddb877c85e0af659cf6ee10668afce2b09f606a8b5c8b12e2"
+    }
+  ]
+}

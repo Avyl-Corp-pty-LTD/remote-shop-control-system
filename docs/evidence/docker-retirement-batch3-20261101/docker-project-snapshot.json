@@ -1,0 +1,2075 @@
+[
+  {
+    "id": "3d43b98608ac13e97fc433f625d8405e462f56f989c6431d3c6e74b29cb51571",
+    "name": "rcss-s14-internal-luna-batch3-dbver-20261028-r2-db",
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 0,
+      "Error": "",
+      "StartedAt": "2026-10-28T07:50:23.140268055Z",
+      "FinishedAt": "2026-10-28T07:50:39.116347006Z",
+      "Health": {
+        "Status": "unhealthy",
+        "FailingStreak": 0,
+        "Log": [
+          {
+            "Start": "2026-10-28T07:50:29.368262585Z",
+            "End": "2026-10-28T07:50:29.414633585Z",
+            "ExitCode": 0,
+            "Output": "localhost:5432 - accepting connections\n"
+          },
+          {
+            "Start": "2026-10-28T07:50:31.418334753Z",
+            "End": "2026-10-28T07:50:31.490035669Z",
+            "ExitCode": 0,
+            "Output": "localhost:5432 - accepting connections\n"
+          },
+          {
+            "Start": "2026-10-28T07:50:33.49354642Z",
+            "End": "2026-10-28T07:50:33.575833004Z",
+            "ExitCode": 0,
+            "Output": "localhost:5432 - accepting connections\n"
+          },
+          {
+            "Start": "2026-10-28T07:50:35.582372838Z",
+            "End": "2026-10-28T07:50:35.651503755Z",
+            "ExitCode": 0,
+            "Output": "localhost:5432 - accepting connections\n"
+          },
+          {
+            "Start": "2026-10-28T07:50:37.652317547Z",
+            "End": "2026-10-28T07:50:37.720912172Z",
+            "ExitCode": 0,
+            "Output": "localhost:5432 - accepting connections\n"
+          }
+        ]
+      }
+    },
+    "labels": {
+      "com.supabase.cli.project": "rcss-s14-internal-luna-batch3-dbver-20261028-r2",
+      "com.supabase.cli.workdir": "/private/tmp/rcss-s14-internal/luna-batch3-dbver-20261028-r2",
+      "rcss.internal.project": "rcss-s14-internal-luna-batch3-dbver-20261028-r2",
+      "rcss.internal.workdir": "/private/tmp/rcss-s14-internal/luna-batch3-dbver-20261028-r2"
+    },
+    "mounts": [
+      {
+        "type": "volume",
+        "name": "rcss-s14-internal-luna-batch3-dbver-20261028-r2-data",
+        "destination": "/var/lib/postgresql/data"
+      }
+    ]
+  },
+  {
+    "id": "c87b647cd7770273db6b39ae611ace0d0d29756b3917ae451fecc3794c700747",
+    "name": "rcss-s14-internal-luna-batch3-dbver-20261028-r2-migrator",
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 137,
+      "Error": "",
+      "StartedAt": "2026-10-28T06:19:54.893039219Z",
+      "FinishedAt": "2026-10-28T06:40:29.666365586Z"
+    },
+    "labels": {
+      "com.supabase.cli.project": "rcss-s14-internal-luna-batch3-dbver-20261028-r2",
+      "com.supabase.cli.workdir": "/private/tmp/rcss-s14-internal/luna-batch3-dbver-20261028-r2",
+      "rcss.internal.project": "rcss-s14-internal-luna-batch3-dbver-20261028-r2",
+      "rcss.internal.workdir": "/private/tmp/rcss-s14-internal/luna-batch3-dbver-20261028-r2"
+    },
+    "mounts": []
+  },
+  {
+    "id": "66e4b95c246949b3d0ab54360578adf3bd1315ff030f59d8fe29279700d28b55",
+    "name": "rcss-s14-internal-rehearsal-20261026-codex-a7c941d2-db",
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 2,
+      "Error": "",
+      "StartedAt": "2026-10-26T17:41:45.897716591Z",
+      "FinishedAt": "2026-10-26T17:41:47.870532175Z",
+      "Health": {
+        "Status": "unhealthy",
+        "FailingStreak": 0,
+        "Log": []
+      }
+    },
+    "labels": {
+      "com.supabase.cli.project": "rcss-s14-internal-rehearsal-20261026-codex-a7c941d2",
+      "com.supabase.cli.workdir": "/private/tmp/rcss-s14-internal/rcss-s14-internal-rehearsal-20261026-codex-a7c941d2",
+      "rcss.internal.project": "rcss-s14-internal-rehearsal-20261026-codex-a7c941d2",
+      "rcss.internal.workdir": "/private/tmp/rcss-s14-internal/rcss-s14-internal-rehearsal-20261026-codex-a7c941d2"
+    },
+    "mounts": [
+      {
+        "type": "volume",
+        "name": "rcss-s14-internal-rehearsal-20261026-codex-a7c941d2-data",
+        "destination": "/var/lib/postgresql/data"
+      }
+    ]
+  },
+  {
+    "id": "19f745f12db67d0b1bbaedc0a2ed8aa4cbb95cdf70b8e09fc3ac5e219606f5a7",
+    "name": "rcss-s14-internal-rehearsal-20261026-codex-b2e8390f-db",
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 255,
+      "Error": "",
+      "StartedAt": "2026-10-26T17:42:32.311254959Z",
+      "FinishedAt": "2026-10-28T05:39:03.541996542Z",
+      "Health": {
+        "Status": "starting",
+        "FailingStreak": 0,
+        "Log": []
+      }
+    },
+    "labels": {
+      "com.supabase.cli.project": "rcss-s14-internal-rehearsal-20261026-codex-b2e8390f",
+      "com.supabase.cli.workdir": "/private/tmp/rcss-s14-internal/rcss-s14-internal-rehearsal-20261026-codex-b2e8390f",
+      "rcss.internal.project": "rcss-s14-internal-rehearsal-20261026-codex-b2e8390f",
+      "rcss.internal.workdir": "/private/tmp/rcss-s14-internal/rcss-s14-internal-rehearsal-20261026-codex-b2e8390f"
+    },
+    "mounts": [
+      {
+        "type": "volume",
+        "name": "rcss-s14-internal-rehearsal-20261026-codex-b2e8390f-data",
+        "destination": "/var/lib/postgresql/data"
+      }
+    ]
+  },
+  {
+    "id": "5e12ec57ff382e327dc7370a929fcf8a2a71dc2a38ebba5596c735faa2a8be0f",
+    "name": "rcss-s14-internal-rehearsal-20261026-codex-b2e8390f-migrator",
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 0,
+      "Error": "",
+      "StartedAt": "2026-10-26T17:55:26.700865012Z",
+      "FinishedAt": "2026-10-26T18:55:26.796961221Z"
+    },
+    "labels": {
+      "com.supabase.cli.project": "rcss-s14-internal-rehearsal-20261026-codex-b2e8390f",
+      "com.supabase.cli.workdir": "/private/tmp/rcss-s14-internal/rcss-s14-internal-rehearsal-20261026-codex-b2e8390f",
+      "rcss.internal.project": "rcss-s14-internal-rehearsal-20261026-codex-b2e8390f",
+      "rcss.internal.workdir": "/private/tmp/rcss-s14-internal/rcss-s14-internal-rehearsal-20261026-codex-b2e8390f"
+    },
+    "mounts": []
+  },
+  {
+    "id": "61a17fcd5e3d4f18fac451e74f73cdc151c4283d472518b4732e6f52c5f8e552",
+    "name": "rcss-s14-internal-restore-b3-final-20261028-db",
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 137,
+      "Error": "",
+      "StartedAt": "2026-10-28T09:37:30.330717085Z",
+      "FinishedAt": "2026-10-31T16:44:16.068948046Z",
+      "Health": {
+        "Status": "unhealthy",
+        "FailingStreak": 207,
+        "Log": [
+          {
+            "Start": "2026-10-31T16:46:55.401657467Z",
+            "End": "2026-10-31T16:47:09.311820125Z",
+            "ExitCode": -1,
+            "Output": "cannot exec in a stopped state"
+          },
+          {
+            "Start": "2026-10-31T16:47:11.439199918Z",
+            "End": "2026-10-31T16:47:19.425582047Z",
+            "ExitCode": -1,
+            "Output": "cannot exec in a stopped state"
+          },
+          {
+            "Start": "2026-10-31T16:47:21.482875464Z",
+            "End": "2026-10-31T16:47:26.7037913Z",
+            "ExitCode": -1,
+            "Output": "cannot exec in a stopped state"
+          },
+          {
+            "Start": "2026-10-31T16:47:28.718974343Z",
+            "End": "2026-10-31T16:47:37.408917013Z",
+            "ExitCode": -1,
+            "Output": "cannot exec in a stopped state"
+          },
+          {
+            "Start": "2026-10-31T16:47:39.710857292Z",
+            "End": "2026-10-31T16:47:47.981798921Z",
+            "ExitCode": -1,
+            "Output": "cannot exec in a stopped state"
+          }
+        ]
+      }
+    },
+    "labels": {
+      "com.supabase.cli.project": "rcss-s14-internal-restore-b3-final-20261028",
+      "com.supabase.cli.workdir": "/private/tmp/rcss-s14-internal/restore-b3-final-20261028",
+      "rcss.internal.project": "rcss-s14-internal-restore-b3-final-20261028",
+      "rcss.internal.workdir": "/private/tmp/rcss-s14-internal/restore-b3-final-20261028"
+    },
+    "mounts": [
+      {
+        "type": "volume",
+        "name": "rcss-s14-internal-restore-b3-final-20261028-data",
+        "destination": "/var/lib/postgresql/data"
+      }
+    ]
+  },
+  {
+    "id": "ae5a7adf97345fe286785d482b0671a4a1895410fb6898617373a6e497e6ddf2",
+    "name": "supabase_analytics_rcss-s14-loopback-proof-20261026",
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 137,
+      "Error": "",
+      "StartedAt": "2026-10-26T16:17:08.956664634Z",
+      "FinishedAt": "2026-10-26T16:18:32.284850377Z",
+      "Health": {
+        "Status": "unhealthy",
+        "FailingStreak": 0,
+        "Log": [
+          {
+            "Start": "2026-10-26T16:16:59.851616505Z",
+            "End": "2026-10-26T16:17:02.773773964Z",
+            "ExitCode": -1,
+            "Output": "Health check exceeded timeout (2s)"
+          },
+          {
+            "Start": "2026-10-26T16:17:14.421124387Z",
+            "End": "2026-10-26T16:17:14.666342095Z",
+            "ExitCode": 7,
+            "Output": "curl: (7) Failed to connect to 127.0.0.1 port 4000 after 0 ms: Could not connect to server\n"
+          },
+          {
+            "Start": "2026-10-26T16:17:19.703698375Z",
+            "End": "2026-10-26T16:17:29.081298588Z",
+            "ExitCode": -1,
+            "Output": "Health check exceeded timeout (2s)"
+          },
+          {
+            "Start": "2026-10-26T16:17:39.082710009Z",
+            "End": "2026-10-26T16:17:39.690322176Z",
+            "ExitCode": 0,
+            "Output": ""
+          },
+          {
+            "Start": "2026-10-26T16:17:51.363721807Z",
+            "End": "2026-10-26T16:18:30.355507334Z",
+            "ExitCode": 0,
+            "Output": ""
+          }
+        ]
+      }
+    },
+    "labels": {
+      "com.docker.compose.project": "rcss-s14-loopback-proof-20261026",
+      "com.supabase.cli.project": "rcss-s14-loopback-proof-20261026",
+      "com.supabase.cli.workdir": "/private/tmp/rcss-s14-loopback-proof-20261026"
+    },
+    "mounts": []
+  },
+  {
+    "id": "40fce7bc90cee2d69fe14787a0298e8a0ade3bedc61e022aac0650fa11a908b4",
+    "name": "supabase_auth_rcss-s14-internal-b3-20261028-r6-9f82a1",
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 0,
+      "Error": "",
+      "StartedAt": "2026-10-28T06:51:04.422027879Z",
+      "FinishedAt": "2026-10-28T06:53:01.836239503Z",
+      "Health": {
+        "Status": "unhealthy",
+        "FailingStreak": 0,
+        "Log": [
+          {
+            "Start": "2026-10-28T06:52:14.924497468Z",
+            "End": "2026-10-28T06:52:14.981433343Z",
+            "ExitCode": 0,
+            "Output": "Connecting to 127.0.0.1:9999 (127.0.0.1:9999)\nremote file exists\n"
+          },
+          {
+            "Start": "2026-10-28T06:52:24.9803005Z",
+            "End": "2026-10-28T06:52:25.057494792Z",
+            "ExitCode": 0,
+            "Output": "Connecting to 127.0.0.1:9999 (127.0.0.1:9999)\nremote file exists\n"
+          },
+          {
+            "Start": "2026-10-28T06:52:35.058686463Z",
+            "End": "2026-10-28T06:52:35.133728921Z",
+            "ExitCode": 0,
+            "Output": "Connecting to 127.0.0.1:9999 (127.0.0.1:9999)\nremote file exists\n"
+          },
+          {
+            "Start": "2026-10-28T06:52:45.137826051Z",
+            "End": "2026-10-28T06:52:45.220449968Z",
+            "ExitCode": 0,
+            "Output": "Connecting to 127.0.0.1:9999 (127.0.0.1:9999)\nremote file exists\n"
+          },
+          {
+            "Start": "2026-10-28T06:52:55.232168208Z",
+            "End": "2026-10-28T06:52:55.297946792Z",
+            "ExitCode": 0,
+            "Output": "Connecting to 127.0.0.1:9999 (127.0.0.1:9999)\nremote file exists\n"
+          }
+        ]
+      }
+    },
+    "labels": {
+      "com.docker.compose.project": "rcss-s14-internal-b3-20261028-r6-9f82a1",
+      "com.supabase.cli.project": "rcss-s14-internal-b3-20261028-r6-9f82a1",
+      "com.supabase.cli.workdir": "/private/tmp/rcss-s14-internal/luna-b3-dbver-20261028-r6-9f82a1"
+    },
+    "mounts": []
+  },
+  {
+    "id": "86f33e2aa09797abc7ab2b131ba174ea953feed22c4050bffcf2de2ad98256f7",
+    "name": "supabase_auth_rcss-s14-internal-luna-batch3-dbver-2026",
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 0,
+      "Error": "",
+      "StartedAt": "2026-10-28T06:24:49.039469591Z",
+      "FinishedAt": "2026-10-28T06:40:26.773207126Z",
+      "Health": {
+        "Status": "unhealthy",
+        "FailingStreak": 0,
+        "Log": [
+          {
+            "Start": "2026-10-28T06:38:40.470898051Z",
+            "End": "2026-10-28T06:38:44.109721345Z",
+            "ExitCode": 0,
+            "Output": "Connecting to 127.0.0.1:9999 (127.0.0.1:9999)\nremote file exists\n"
+          },
+          {
+            "Start": "2026-10-28T06:38:54.196057169Z",
+            "End": "2026-10-28T06:39:30.180743254Z",
+            "ExitCode": -1,
+            "Output": "timed out starting health check for container 86f33e2aa09797abc7ab2b131ba174ea953feed22c4050bffcf2de2ad98256f7"
+          },
+          {
+            "Start": "2026-10-28T06:39:40.181523217Z",
+            "End": "2026-10-28T06:39:47.451669387Z",
+            "ExitCode": 0,
+            "Output": "Connecting to 127.0.0.1:9999 (127.0.0.1:9999)\nremote file exists\n"
+          },
+          {
+            "Start": "2026-10-28T06:39:57.589427878Z",
+            "End": "2026-10-28T06:39:57.878837044Z",
+            "ExitCode": 0,
+            "Output": "Connecting to 127.0.0.1:9999 (127.0.0.1:9999)\nremote file exists\n"
+          },
+          {
+            "Start": "2026-10-28T06:40:07.891578091Z",
+            "End": "2026-10-28T06:40:25.159797167Z",
+            "ExitCode": 0,
+            "Output": "Connecting to 127.0.0.1:9999 (127.0.0.1:9999)\nremote file exists\n"
+          }
+        ]
+      }
+    },
+    "labels": {
+      "com.docker.compose.project": "rcss-s14-internal-luna-batch3-dbver-2026",
+      "com.supabase.cli.project": "rcss-s14-internal-luna-batch3-dbver-2026",
+      "com.supabase.cli.workdir": "/private/tmp/rcss-s14-internal/luna-batch3-dbver-20261028-r3"
+    },
+    "mounts": []
+  },
+  {
+    "id": "f295a560e965ed1d4e55fc8211fdd23261044534d70e1184a7d8c56b0eba6d77",
+    "name": "supabase_auth_rcss-s14-internal-r4",
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 0,
+      "Error": "",
+      "StartedAt": "2026-10-28T08:43:55.880746041Z",
+      "FinishedAt": "2026-10-28T08:44:05.848753213Z",
+      "Health": {
+        "Status": "unhealthy",
+        "FailingStreak": 0,
+        "Log": [
+          {
+            "Start": "2026-10-28T06:38:51.604589542Z",
+            "End": "2026-10-28T06:38:52.151546501Z",
+            "ExitCode": 0,
+            "Output": "Connecting to 127.0.0.1:9999 (127.0.0.1:9999)\nremote file exists\n"
+          },
+          {
+            "Start": "2026-10-28T06:39:02.379285339Z",
+            "End": "2026-10-28T06:39:30.776194171Z",
+            "ExitCode": 0,
+            "Output": "Connecting to 127.0.0.1:9999 (127.0.0.1:9999)\nremote file exists\n"
+          },
+          {
+            "Start": "2026-10-28T06:39:41.164837551Z",
+            "End": "2026-10-28T06:39:47.449923804Z",
+            "ExitCode": 0,
+            "Output": "Connecting to 127.0.0.1:9999 (127.0.0.1:9999)\nremote file exists\n"
+          },
+          {
+            "Start": "2026-10-28T06:39:57.586387294Z",
+            "End": "2026-10-28T06:39:57.885226253Z",
+            "ExitCode": 0,
+            "Output": "Connecting to 127.0.0.1:9999 (127.0.0.1:9999)\nremote file exists\n"
+          },
+          {
+            "Start": "2026-10-28T06:40:07.890255174Z",
+            "End": "2026-10-28T06:40:25.159337917Z",
+            "ExitCode": 0,
+            "Output": "Connecting to 127.0.0.1:9999 (127.0.0.1:9999)\nremote file exists\n"
+          }
+        ]
+      }
+    },
+    "labels": {
+      "com.docker.compose.project": "rcss-s14-internal-r4",
+      "com.supabase.cli.project": "rcss-s14-internal-r4",
+      "com.supabase.cli.workdir": "/private/tmp/rcss-s14-internal/luna-batch3-verification-20261028-r4"
+    },
+    "mounts": []
+  },
+  {
+    "id": "d7b357d3c016fc9678373098712609c7937d3502fb1d75555524a9c8967cfb94",
+    "name": "supabase_auth_rcss-s14-loopback-proof-20261026",
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 0,
+      "Error": "",
+      "StartedAt": "2026-10-26T16:09:28.747453625Z",
+      "FinishedAt": "2026-10-26T16:18:29.274135417Z",
+      "Health": {
+        "Status": "unhealthy",
+        "FailingStreak": 1,
+        "Log": [
+          {
+            "Start": "2026-10-26T16:16:58.838552837Z",
+            "End": "2026-10-26T16:16:58.981985713Z",
+            "ExitCode": 0,
+            "Output": "Connecting to 127.0.0.1:9999 (127.0.0.1:9999)\nremote file exists\n"
+          },
+          {
+            "Start": "2026-10-26T16:17:08.985579884Z",
+            "End": "2026-10-26T16:17:09.365808134Z",
+            "ExitCode": 0,
+            "Output": "Connecting to 127.0.0.1:9999 (127.0.0.1:9999)\nremote file exists\n"
+          },
+          {
+            "Start": "2026-10-26T16:17:19.36575275Z",
+            "End": "2026-10-26T16:17:27.418798962Z",
+            "ExitCode": 0,
+            "Output": "Connecting to 127.0.0.1:9999 (127.0.0.1:9999)\nremote file exists\n"
+          },
+          {
+            "Start": "2026-10-26T16:17:37.421911675Z",
+            "End": "2026-10-26T16:17:37.60212555Z",
+            "ExitCode": 0,
+            "Output": "Connecting to 127.0.0.1:9999 (127.0.0.1:9999)\nremote file exists\n"
+          },
+          {
+            "Start": "2026-10-26T16:17:47.667904221Z",
+            "End": "2026-10-26T16:18:26.582153514Z",
+            "ExitCode": -1,
+            "Output": "timed out starting health check for container d7b357d3c016fc9678373098712609c7937d3502fb1d75555524a9c8967cfb94"
+          }
+        ]
+      }
+    },
+    "labels": {
+      "com.docker.compose.project": "rcss-s14-loopback-proof-20261026",
+      "com.supabase.cli.project": "rcss-s14-loopback-proof-20261026",
+      "com.supabase.cli.workdir": "/private/tmp/rcss-s14-loopback-proof-20261026"
+    },
+    "mounts": []
+  },
+  {
+    "id": "2f1c9d140b66dce36b988ba0b97d44637a265338ee292e5d15313296ff87a922",
+    "name": "supabase_db_rcss-s14-internal-b3-20261028-r6-9f82a1",
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 137,
+      "Error": "",
+      "StartedAt": "2026-10-28T06:50:32.455681378Z",
+      "FinishedAt": "2026-10-28T06:53:04.835500755Z",
+      "Health": {
+        "Status": "unhealthy",
+        "FailingStreak": 0,
+        "Log": [
+          {
+            "Start": "2026-10-28T06:52:23.575599805Z",
+            "End": "2026-10-28T06:52:23.653590305Z",
+            "ExitCode": 0,
+            "Output": "127.0.0.1:5432 - accepting connections\n"
+          },
+          {
+            "Start": "2026-10-28T06:52:33.653224337Z",
+            "End": "2026-10-28T06:52:33.731739712Z",
+            "ExitCode": 0,
+            "Output": "127.0.0.1:5432 - accepting connections\n"
+          },
+          {
+            "Start": "2026-10-28T06:52:43.732768759Z",
+            "End": "2026-10-28T06:52:43.807500634Z",
+            "ExitCode": 0,
+            "Output": "127.0.0.1:5432 - accepting connections\n"
+          },
+          {
+            "Start": "2026-10-28T06:52:53.808358264Z",
+            "End": "2026-10-28T06:52:53.899181222Z",
+            "ExitCode": 0,
+            "Output": "127.0.0.1:5432 - accepting connections\n"
+          },
+          {
+            "Start": "2026-10-28T06:53:03.904061504Z",
+            "End": "2026-10-28T06:53:03.956233004Z",
+            "ExitCode": 0,
+            "Output": "127.0.0.1:5432 - accepting connections\n"
+          }
+        ]
+      }
+    },
+    "labels": {
+      "com.docker.compose.project": "rcss-s14-internal-b3-20261028-r6-9f82a1",
+      "com.supabase.cli.project": "rcss-s14-internal-b3-20261028-r6-9f82a1",
+      "com.supabase.cli.workdir": "/private/tmp/rcss-s14-internal/luna-b3-dbver-20261028-r6-9f82a1"
+    },
+    "mounts": [
+      {
+        "type": "volume",
+        "name": "supabase_db_rcss-s14-internal-b3-20261028-r6-9f82a1",
+        "destination": "/var/lib/postgresql/data"
+      }
+    ]
+  },
+  {
+    "id": "c091b3d91d8fb0b67896a9fb5106a3cd10339d6830093e4ac4160041a1695621",
+    "name": "supabase_db_rcss-s14-internal-luna-batch3-dbver-2026",
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 137,
+      "Error": "",
+      "StartedAt": "2026-10-28T06:24:09.572077962Z",
+      "FinishedAt": "2026-10-28T06:40:29.718638627Z",
+      "Health": {
+        "Status": "unhealthy",
+        "FailingStreak": 0,
+        "Log": [
+          {
+            "Start": "2026-10-28T06:38:29.967406296Z",
+            "End": "2026-10-28T06:38:43.66777047Z",
+            "ExitCode": -1,
+            "Output": "Health check exceeded timeout (2s)"
+          },
+          {
+            "Start": "2026-10-28T06:38:53.72181021Z",
+            "End": "2026-10-28T06:39:30.174776962Z",
+            "ExitCode": -1,
+            "Output": "timed out starting health check for container c091b3d91d8fb0b67896a9fb5106a3cd10339d6830093e4ac4160041a1695621"
+          },
+          {
+            "Start": "2026-10-28T06:39:40.180736675Z",
+            "End": "2026-10-28T06:39:48.276866138Z",
+            "ExitCode": 0,
+            "Output": "127.0.0.1:5432 - accepting connections\n"
+          },
+          {
+            "Start": "2026-10-28T06:39:58.40905717Z",
+            "End": "2026-10-28T06:39:58.835162128Z",
+            "ExitCode": 0,
+            "Output": "127.0.0.1:5432 - accepting connections\n"
+          },
+          {
+            "Start": "2026-10-28T06:40:08.863516466Z",
+            "End": "2026-10-28T06:40:25.50582175Z",
+            "ExitCode": 0,
+            "Output": "127.0.0.1:5432 - accepting connections\n"
+          }
+        ]
+      }
+    },
+    "labels": {
+      "com.docker.compose.project": "rcss-s14-internal-luna-batch3-dbver-2026",
+      "com.supabase.cli.project": "rcss-s14-internal-luna-batch3-dbver-2026",
+      "com.supabase.cli.workdir": "/private/tmp/rcss-s14-internal/luna-batch3-dbver-20261028-r3"
+    },
+    "mounts": [
+      {
+        "type": "volume",
+        "name": "supabase_db_rcss-s14-internal-luna-batch3-dbver-2026",
+        "destination": "/var/lib/postgresql/data"
+      }
+    ]
+  },
+  {
+    "id": "84d7c4b567165fb235f68fda4a5f4f936ace1adf583fcf8db961ad45d8a2bd6b",
+    "name": "supabase_db_rcss-s14-internal-r4",
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 137,
+      "Error": "",
+      "StartedAt": "2026-10-28T08:43:54.45280093Z",
+      "FinishedAt": "2026-10-28T08:44:08.858831964Z",
+      "Health": {
+        "Status": "unhealthy",
+        "FailingStreak": 0,
+        "Log": [
+          {
+            "Start": "2026-10-28T06:38:53.851017918Z",
+            "End": "2026-10-28T06:39:30.166609337Z",
+            "ExitCode": -1,
+            "Output": "timed out starting health check for container 84d7c4b567165fb235f68fda4a5f4f936ace1adf583fcf8db961ad45d8a2bd6b"
+          },
+          {
+            "Start": "2026-10-28T06:39:40.213539884Z",
+            "End": "2026-10-28T06:39:48.300601513Z",
+            "ExitCode": 0,
+            "Output": "127.0.0.1:5432 - accepting connections\n"
+          },
+          {
+            "Start": "2026-10-28T06:39:58.42757842Z",
+            "End": "2026-10-28T06:39:58.843180378Z",
+            "ExitCode": 0,
+            "Output": "127.0.0.1:5432 - accepting connections\n"
+          },
+          {
+            "Start": "2026-10-28T06:40:08.860803175Z",
+            "End": "2026-10-28T06:40:25.500681834Z",
+            "ExitCode": 0,
+            "Output": "127.0.0.1:5432 - accepting connections\n"
+          },
+          {
+            "Start": "2026-10-28T08:44:04.768134004Z",
+            "End": "2026-10-28T08:44:04.944030754Z",
+            "ExitCode": 0,
+            "Output": "127.0.0.1:5432 - accepting connections\n"
+          }
+        ]
+      }
+    },
+    "labels": {
+      "com.docker.compose.project": "rcss-s14-internal-r4",
+      "com.supabase.cli.project": "rcss-s14-internal-r4",
+      "com.supabase.cli.workdir": "/private/tmp/rcss-s14-internal/luna-batch3-verification-20261028-r4"
+    },
+    "mounts": [
+      {
+        "type": "volume",
+        "name": "supabase_db_rcss-s14-internal-r4",
+        "destination": "/var/lib/postgresql/data"
+      }
+    ]
+  },
+  {
+    "id": "5330f6c0b11c957e116e703458e85b34daf5eeef36e05afa91b5c050505d73d2",
+    "name": "supabase_db_rcss-s14-loopback-proof-20261026",
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 137,
+      "Error": "",
+      "StartedAt": "2026-10-26T16:12:03.601076209Z",
+      "FinishedAt": "2026-10-26T16:18:32.12707946Z",
+      "Health": {
+        "Status": "unhealthy",
+        "FailingStreak": 0,
+        "Log": [
+          {
+            "Start": "2026-10-26T16:16:59.366985796Z",
+            "End": "2026-10-26T16:16:59.578446755Z",
+            "ExitCode": 0,
+            "Output": "127.0.0.1:5432 - accepting connections\n"
+          },
+          {
+            "Start": "2026-10-26T16:17:09.580136718Z",
+            "End": "2026-10-26T16:17:10.007642051Z",
+            "ExitCode": 0,
+            "Output": "127.0.0.1:5432 - accepting connections\n"
+          },
+          {
+            "Start": "2026-10-26T16:17:20.074650792Z",
+            "End": "2026-10-26T16:17:28.427700046Z",
+            "ExitCode": 0,
+            "Output": "127.0.0.1:5432 - accepting connections\n"
+          },
+          {
+            "Start": "2026-10-26T16:17:38.431088467Z",
+            "End": "2026-10-26T16:17:38.690400301Z",
+            "ExitCode": 0,
+            "Output": "127.0.0.1:5432 - accepting connections\n"
+          },
+          {
+            "Start": "2026-10-26T16:17:49.074611222Z",
+            "End": "2026-10-26T16:18:29.261205959Z",
+            "ExitCode": 0,
+            "Output": "127.0.0.1:5432 - accepting connections\n"
+          }
+        ]
+      }
+    },
+    "labels": {
+      "com.docker.compose.project": "rcss-s14-loopback-proof-20261026",
+      "com.supabase.cli.project": "rcss-s14-loopback-proof-20261026",
+      "com.supabase.cli.workdir": "/private/tmp/rcss-s14-loopback-proof-20261026"
+    },
+    "mounts": [
+      {
+        "type": "volume",
+        "name": "supabase_db_rcss-s14-loopback-proof-20261026",
+        "destination": "/var/lib/postgresql/data"
+      }
+    ]
+  },
+  {
+    "id": "2a0581e68b1949c477e2cda3318c22dc7b9c422ba068b515d3808a4772771028",
+    "name": "supabase_edge_runtime_rcss-s14-loopback-proof-20261026",
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 137,
+      "Error": "",
+      "StartedAt": "2026-10-26T16:09:26.509770971Z",
+      "FinishedAt": "2026-10-26T16:18:32.152089418Z"
+    },
+    "labels": {
+      "com.docker.compose.project": "rcss-s14-loopback-proof-20261026",
+      "com.supabase.cli.project": "rcss-s14-loopback-proof-20261026",
+      "com.supabase.cli.workdir": "/private/tmp/rcss-s14-loopback-proof-20261026"
+    },
+    "mounts": [
+      {
+        "type": "bind",
+        "name": null,
+        "destination": "/private/tmp/rcss-s14-loopback-proof-20261026/supabase/functions"
+      },
+      {
+        "type": "volume",
+        "name": "supabase_edge_runtime_rcss-s14-loopback-proof-20261026",
+        "destination": "/root/.cache/deno"
+      },
+      {
+        "type": "bind",
+        "name": null,
+        "destination": "/root/index.ts"
+      }
+    ]
+  },
+  {
+    "id": "d779464d7ada15bf58304a1ebf4433b0790b6fdf34969c914f726f1d84cf7ed6",
+    "name": "supabase_inbucket_rcss-s14-loopback-proof-20261026",
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 0,
+      "Error": "",
+      "StartedAt": "2026-10-26T16:12:37.320285961Z",
+      "FinishedAt": "2026-10-26T16:18:29.424180375Z",
+      "Health": {
+        "Status": "unhealthy",
+        "FailingStreak": 1,
+        "Log": [
+          {
+            "Start": "2026-10-26T16:16:58.586542212Z",
+            "End": "2026-10-26T16:16:58.794927587Z",
+            "ExitCode": 0,
+            "Output": ""
+          },
+          {
+            "Start": "2026-10-26T16:17:08.797964467Z",
+            "End": "2026-10-26T16:17:09.318329509Z",
+            "ExitCode": 0,
+            "Output": ""
+          },
+          {
+            "Start": "2026-10-26T16:17:19.31891825Z",
+            "End": "2026-10-26T16:17:28.10676292Z",
+            "ExitCode": 0,
+            "Output": ""
+          },
+          {
+            "Start": "2026-10-26T16:17:38.116178675Z",
+            "End": "2026-10-26T16:17:38.17739005Z",
+            "ExitCode": 0,
+            "Output": ""
+          },
+          {
+            "Start": "2026-10-26T16:17:48.45045493Z",
+            "End": "2026-10-26T16:18:29.407412667Z",
+            "ExitCode": 1,
+            "Output": "unexpected status: 503 Service Unavailable\n"
+          }
+        ]
+      }
+    },
+    "labels": {
+      "com.docker.compose.project": "rcss-s14-loopback-proof-20261026",
+      "com.supabase.cli.project": "rcss-s14-loopback-proof-20261026",
+      "com.supabase.cli.workdir": "/private/tmp/rcss-s14-loopback-proof-20261026",
+      "org.opencontainers.image.description": "An email and SMTP testing tool with API for developers",
+      "org.opencontainers.image.documentation": "https://mailpit.axllent.org/docs/",
+      "org.opencontainers.image.licenses": "MIT",
+      "org.opencontainers.image.source": "https://github.com/axllent/mailpit",
+      "org.opencontainers.image.title": "Mailpit",
+      "org.opencontainers.image.url": "https://mailpit.axllent.org"
+    },
+    "mounts": []
+  },
+  {
+    "id": "d6648c2798b453c0da03015258a3d6e46dc35b582586aebcc2f4ebb8be77d931",
+    "name": "supabase_kong_rcss-s14-internal-b3-20261028-r6-9f82a1",
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 137,
+      "Error": "",
+      "StartedAt": "2026-10-28T06:51:04.064059546Z",
+      "FinishedAt": "2026-10-28T06:53:04.832062546Z",
+      "Health": {
+        "Status": "unhealthy",
+        "FailingStreak": 0,
+        "Log": [
+          {
+            "Start": "2026-10-28T06:52:14.866739468Z",
+            "End": "2026-10-28T06:52:14.975162218Z",
+            "ExitCode": 0,
+            "Output": "nginx.......running\n\nKong is healthy at /usr/local/kong\n"
+          },
+          {
+            "Start": "2026-10-28T06:52:24.9746085Z",
+            "End": "2026-10-28T06:52:25.113321292Z",
+            "ExitCode": 0,
+            "Output": "nginx.......running\n\nKong is healthy at /usr/local/kong\n"
+          },
+          {
+            "Start": "2026-10-28T06:52:35.118514421Z",
+            "End": "2026-10-28T06:52:35.234167338Z",
+            "ExitCode": 0,
+            "Output": "nginx.......running\n\nKong is healthy at /usr/local/kong\n"
+          },
+          {
+            "Start": "2026-10-28T06:52:45.236897635Z",
+            "End": "2026-10-28T06:52:45.330391926Z",
+            "ExitCode": 0,
+            "Output": "nginx.......running\n\nKong is healthy at /usr/local/kong\n"
+          },
+          {
+            "Start": "2026-10-28T06:52:55.334600208Z",
+            "End": "2026-10-28T06:52:55.438731708Z",
+            "ExitCode": 0,
+            "Output": "nginx.......running\n\nKong is healthy at /usr/local/kong\n"
+          }
+        ]
+      }
+    },
+    "labels": {
+      "com.docker.compose.project": "rcss-s14-internal-b3-20261028-r6-9f82a1",
+      "com.supabase.cli.project": "rcss-s14-internal-b3-20261028-r6-9f82a1",
+      "com.supabase.cli.workdir": "/private/tmp/rcss-s14-internal/luna-b3-dbver-20261028-r6-9f82a1",
+      "maintainer": "Kong <support@konghq.com>"
+    },
+    "mounts": []
+  },
+  {
+    "id": "782f42c38e51c6ab3361e622d46ac54229d0564157faae6d1566d60325058e96",
+    "name": "supabase_kong_rcss-s14-internal-luna-batch3-dbver-2026",
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 137,
+      "Error": "",
+      "StartedAt": "2026-10-28T06:24:48.633279674Z",
+      "FinishedAt": "2026-10-28T06:40:29.705408502Z",
+      "Health": {
+        "Status": "unhealthy",
+        "FailingStreak": 0,
+        "Log": [
+          {
+            "Start": "2026-10-28T06:38:30.758860713Z",
+            "End": "2026-10-28T06:38:44.81337497Z",
+            "ExitCode": 0,
+            "Output": "nginx.......running\n\nKong is healthy at /usr/local/kong\n"
+          },
+          {
+            "Start": "2026-10-28T06:38:54.863739877Z",
+            "End": "2026-10-28T06:39:30.009925629Z",
+            "ExitCode": -1,
+            "Output": "timed out starting health check for container 782f42c38e51c6ab3361e622d46ac54229d0564157faae6d1566d60325058e96"
+          },
+          {
+            "Start": "2026-10-28T06:39:40.130688092Z",
+            "End": "2026-10-28T06:39:49.27120993Z",
+            "ExitCode": 0,
+            "Output": "nginx.......running\n\nKong is healthy at /usr/local/kong\n"
+          },
+          {
+            "Start": "2026-10-28T06:39:59.40382167Z",
+            "End": "2026-10-28T06:40:00.579218712Z",
+            "ExitCode": 0,
+            "Output": "nginx.......running\n\nKong is healthy at /usr/local/kong\n"
+          },
+          {
+            "Start": "2026-10-28T06:40:11.468677134Z",
+            "End": "2026-10-28T06:40:26.166321834Z",
+            "ExitCode": 0,
+            "Output": "nginx.......running\n\nKong is healthy at /usr/local/kong\n"
+          }
+        ]
+      }
+    },
+    "labels": {
+      "com.docker.compose.project": "rcss-s14-internal-luna-batch3-dbver-2026",
+      "com.supabase.cli.project": "rcss-s14-internal-luna-batch3-dbver-2026",
+      "com.supabase.cli.workdir": "/private/tmp/rcss-s14-internal/luna-batch3-dbver-20261028-r3",
+      "maintainer": "Kong <support@konghq.com>"
+    },
+    "mounts": []
+  },
+  {
+    "id": "eb44629eff191b3e7ceb7e74841bb87cdf3fd685e545a3a1c81f6a26a8720f10",
+    "name": "supabase_kong_rcss-s14-internal-r4",
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 137,
+      "Error": "",
+      "StartedAt": "2026-10-28T08:43:54.19638768Z",
+      "FinishedAt": "2026-10-28T08:44:08.860840756Z",
+      "Health": {
+        "Status": "unhealthy",
+        "FailingStreak": 0,
+        "Log": [
+          {
+            "Start": "2026-10-28T06:38:55.016508544Z",
+            "End": "2026-10-28T06:39:30.173482046Z",
+            "ExitCode": -1,
+            "Output": "timed out starting health check for container eb44629eff191b3e7ceb7e74841bb87cdf3fd685e545a3a1c81f6a26a8720f10"
+          },
+          {
+            "Start": "2026-10-28T06:39:40.191882675Z",
+            "End": "2026-10-28T06:39:49.274050763Z",
+            "ExitCode": 0,
+            "Output": "nginx.......running\n\nKong is healthy at /usr/local/kong\n"
+          },
+          {
+            "Start": "2026-10-28T06:39:59.399024295Z",
+            "End": "2026-10-28T06:40:00.583913421Z",
+            "ExitCode": 0,
+            "Output": "nginx.......running\n\nKong is healthy at /usr/local/kong\n"
+          },
+          {
+            "Start": "2026-10-28T06:40:11.559784551Z",
+            "End": "2026-10-28T06:40:26.160432709Z",
+            "ExitCode": 0,
+            "Output": "nginx.......running\n\nKong is healthy at /usr/local/kong\n"
+          },
+          {
+            "Start": "2026-10-28T08:44:04.394119629Z",
+            "End": "2026-10-28T08:44:04.541055087Z",
+            "ExitCode": 0,
+            "Output": "nginx.......running\n\nKong is healthy at /usr/local/kong\n"
+          }
+        ]
+      }
+    },
+    "labels": {
+      "com.docker.compose.project": "rcss-s14-internal-r4",
+      "com.supabase.cli.project": "rcss-s14-internal-r4",
+      "com.supabase.cli.workdir": "/private/tmp/rcss-s14-internal/luna-batch3-verification-20261028-r4",
+      "maintainer": "Kong <support@konghq.com>"
+    },
+    "mounts": []
+  },
+  {
+    "id": "cab6db037b56bc30f615cd0066a4ddb215ed88a91f112252b355e70ffbf1d2a1",
+    "name": "supabase_kong_rcss-s14-loopback-proof-20261026",
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 137,
+      "Error": "",
+      "StartedAt": "2026-10-26T16:12:34.666625418Z",
+      "FinishedAt": "2026-10-26T16:18:32.008569543Z",
+      "Health": {
+        "Status": "unhealthy",
+        "FailingStreak": 0,
+        "Log": [
+          {
+            "Start": "2026-10-26T16:16:59.578568046Z",
+            "End": "2026-10-26T16:16:59.99205738Z",
+            "ExitCode": 0,
+            "Output": "nginx.......running\n\nKong is healthy at /usr/local/kong\n"
+          },
+          {
+            "Start": "2026-10-26T16:17:10.023882176Z",
+            "End": "2026-10-26T16:17:10.331165093Z",
+            "ExitCode": 0,
+            "Output": "nginx.......running\n\nKong is healthy at /usr/local/kong\n"
+          },
+          {
+            "Start": "2026-10-26T16:17:20.418367417Z",
+            "End": "2026-10-26T16:17:28.908814796Z",
+            "ExitCode": 0,
+            "Output": "nginx.......running\n\nKong is healthy at /usr/local/kong\n"
+          },
+          {
+            "Start": "2026-10-26T16:17:38.912488509Z",
+            "End": "2026-10-26T16:17:39.502796843Z",
+            "ExitCode": 0,
+            "Output": "nginx.......running\n\nKong is healthy at /usr/local/kong\n"
+          },
+          {
+            "Start": "2026-10-26T16:17:50.551497181Z",
+            "End": "2026-10-26T16:18:29.600985584Z",
+            "ExitCode": 0,
+            "Output": "nginx.......running\n\nKong is healthy at /usr/local/kong\n"
+          }
+        ]
+      }
+    },
+    "labels": {
+      "com.docker.compose.project": "rcss-s14-loopback-proof-20261026",
+      "com.supabase.cli.project": "rcss-s14-loopback-proof-20261026",
+      "com.supabase.cli.workdir": "/private/tmp/rcss-s14-loopback-proof-20261026",
+      "maintainer": "Kong <support@konghq.com>"
+    },
+    "mounts": []
+  },
+  {
+    "id": "9b4c8d4cb1221814e506dbe2db1136689af7e56f5853b2baddf1615073567dc3",
+    "name": "supabase_pg_meta_rcss-s14-internal-b3-20261028-r6-9f82a1",
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 137,
+      "Error": "",
+      "StartedAt": "2026-10-28T06:51:05.908407755Z",
+      "FinishedAt": "2026-10-28T06:53:04.841030213Z",
+      "Health": {
+        "Status": "unhealthy",
+        "FailingStreak": 0,
+        "Log": [
+          {
+            "Start": "2026-10-28T06:52:16.888644385Z",
+            "End": "2026-10-28T06:52:17.030443594Z",
+            "ExitCode": 0,
+            "Output": ""
+          },
+          {
+            "Start": "2026-10-28T06:52:27.030563376Z",
+            "End": "2026-10-28T06:52:27.164687543Z",
+            "ExitCode": 0,
+            "Output": ""
+          },
+          {
+            "Start": "2026-10-28T06:52:37.166437256Z",
+            "End": "2026-10-28T06:52:37.309505756Z",
+            "ExitCode": 0,
+            "Output": ""
+          },
+          {
+            "Start": "2026-10-28T06:52:47.312124886Z",
+            "End": "2026-10-28T06:52:47.456698719Z",
+            "ExitCode": 0,
+            "Output": ""
+          },
+          {
+            "Start": "2026-10-28T06:52:57.461579751Z",
+            "End": "2026-10-28T06:52:57.609363334Z",
+            "ExitCode": 0,
+            "Output": ""
+          }
+        ]
+      }
+    },
+    "labels": {
+      "com.docker.compose.project": "rcss-s14-internal-b3-20261028-r6-9f82a1",
+      "com.supabase.cli.project": "rcss-s14-internal-b3-20261028-r6-9f82a1",
+      "com.supabase.cli.workdir": "/private/tmp/rcss-s14-internal/luna-b3-dbver-20261028-r6-9f82a1"
+    },
+    "mounts": []
+  },
+  {
+    "id": "8d8614ecdabc10074d00dd04b7080f5154511b1fe3540a908c75053146ac9efb",
+    "name": "supabase_pg_meta_rcss-s14-internal-luna-batch3-dbver-2026",
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 137,
+      "Error": "",
+      "StartedAt": "2026-10-28T06:24:50.922612259Z",
+      "FinishedAt": "2026-10-28T06:40:29.696814044Z",
+      "Health": {
+        "Status": "unhealthy",
+        "FailingStreak": 1,
+        "Log": [
+          {
+            "Start": "2026-10-28T06:38:32.114463172Z",
+            "End": "2026-10-28T06:38:45.388415929Z",
+            "ExitCode": 0,
+            "Output": ""
+          },
+          {
+            "Start": "2026-10-28T06:38:55.481173461Z",
+            "End": "2026-10-28T06:39:30.174818296Z",
+            "ExitCode": -1,
+            "Output": "timed out starting health check for container 8d8614ecdabc10074d00dd04b7080f5154511b1fe3540a908c75053146ac9efb"
+          },
+          {
+            "Start": "2026-10-28T06:39:40.190066717Z",
+            "End": "2026-10-28T06:39:48.97150768Z",
+            "ExitCode": -1,
+            "Output": "Health check exceeded timeout (2s)"
+          },
+          {
+            "Start": "2026-10-28T06:39:59.09668967Z",
+            "End": "2026-10-28T06:40:00.739955171Z",
+            "ExitCode": 0,
+            "Output": ""
+          },
+          {
+            "Start": "2026-10-28T06:40:11.348854884Z",
+            "End": "2026-10-28T06:40:26.920730709Z",
+            "ExitCode": -1,
+            "Output": "Health check exceeded timeout (2s)"
+          }
+        ]
+      }
+    },
+    "labels": {
+      "com.docker.compose.project": "rcss-s14-internal-luna-batch3-dbver-2026",
+      "com.supabase.cli.project": "rcss-s14-internal-luna-batch3-dbver-2026",
+      "com.supabase.cli.workdir": "/private/tmp/rcss-s14-internal/luna-batch3-dbver-20261028-r3"
+    },
+    "mounts": []
+  },
+  {
+    "id": "57adc29e37b821eceb961d3afe3e56a5bdf43afa30501c8dcf1a44060e390e6e",
+    "name": "supabase_pg_meta_rcss-s14-internal-r4",
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 137,
+      "Error": "",
+      "StartedAt": "2026-10-28T08:43:53.440625179Z",
+      "FinishedAt": "2026-10-28T08:44:08.873136964Z",
+      "Health": {
+        "Status": "unhealthy",
+        "FailingStreak": 0,
+        "Log": [
+          {
+            "Start": "2026-10-28T06:38:55.620236086Z",
+            "End": "2026-10-28T06:39:29.992053712Z",
+            "ExitCode": -1,
+            "Output": "timed out starting health check for container 57adc29e37b821eceb961d3afe3e56a5bdf43afa30501c8dcf1a44060e390e6e"
+          },
+          {
+            "Start": "2026-10-28T06:39:40.138064884Z",
+            "End": "2026-10-28T06:39:48.727967304Z",
+            "ExitCode": -1,
+            "Output": "Health check exceeded timeout (2s)"
+          },
+          {
+            "Start": "2026-10-28T06:39:58.856331962Z",
+            "End": "2026-10-28T06:40:00.739822379Z",
+            "ExitCode": 0,
+            "Output": ""
+          },
+          {
+            "Start": "2026-10-28T06:40:11.205351467Z",
+            "End": "2026-10-28T06:40:26.959164959Z",
+            "ExitCode": -1,
+            "Output": "Health check exceeded timeout (2s): [eval]:1\nfetch('http://127.0.0.1:8080/health').then((r) => {if (!r.ok) throw new Error(r.status)})\n                                                                    ^\n\nError: 503\n    at [eval]:1:69\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n\nNode.js v22.23.2\n"
+          },
+          {
+            "Start": "2026-10-28T08:44:03.547419462Z",
+            "End": "2026-10-28T08:44:03.759808545Z",
+            "ExitCode": 0,
+            "Output": ""
+          }
+        ]
+      }
+    },
+    "labels": {
+      "com.docker.compose.project": "rcss-s14-internal-r4",
+      "com.supabase.cli.project": "rcss-s14-internal-r4",
+      "com.supabase.cli.workdir": "/private/tmp/rcss-s14-internal/luna-batch3-verification-20261028-r4"
+    },
+    "mounts": []
+  },
+  {
+    "id": "a80f3fa9e86e1fd2d5189167f4852930c39225cc298c70b596c11a8c63e72aed",
+    "name": "supabase_pg_meta_rcss-s14-loopback-proof-20261026",
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 137,
+      "Error": "",
+      "StartedAt": "2026-10-26T16:09:26.292036429Z",
+      "FinishedAt": "2026-10-26T16:18:32.162639127Z",
+      "Health": {
+        "Status": "unhealthy",
+        "FailingStreak": 1,
+        "Log": [
+          {
+            "Start": "2026-10-26T16:16:59.578148213Z",
+            "End": "2026-10-26T16:17:02.228530506Z",
+            "ExitCode": -1,
+            "Output": "Health check exceeded timeout (2s)"
+          },
+          {
+            "Start": "2026-10-26T16:17:12.490419469Z",
+            "End": "2026-10-26T16:17:12.830705511Z",
+            "ExitCode": 0,
+            "Output": ""
+          },
+          {
+            "Start": "2026-10-26T16:17:22.979038835Z",
+            "End": "2026-10-26T16:17:29.467834754Z",
+            "ExitCode": -1,
+            "Output": "Health check exceeded timeout (2s)"
+          },
+          {
+            "Start": "2026-10-26T16:17:39.490403468Z",
+            "End": "2026-10-26T16:17:40.257661426Z",
+            "ExitCode": 0,
+            "Output": ""
+          },
+          {
+            "Start": "2026-10-26T16:17:50.857710723Z",
+            "End": "2026-10-26T16:18:30.180117334Z",
+            "ExitCode": 1,
+            "Output": "node:internal/deps/undici/undici:15157\n      Error.captureStackTrace(err);\n            ^\n\nTypeError: fetch failed\n    at node:internal/deps/undici/undici:15157:13\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5) {\n  [cause]: Error: connect ECONNREFUSED 127.0.0.1:8080\n      at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16) {\n    errno: -111,\n    code: 'ECONNREFUSED',\n    syscall: 'connect',\n    address: '127.0.0.1',\n    port: 8080\n  }\n}\n\nNode.js v22.23.2\n"
+          }
+        ]
+      }
+    },
+    "labels": {
+      "com.docker.compose.project": "rcss-s14-loopback-proof-20261026",
+      "com.supabase.cli.project": "rcss-s14-loopback-proof-20261026",
+      "com.supabase.cli.workdir": "/private/tmp/rcss-s14-loopback-proof-20261026"
+    },
+    "mounts": []
+  },
+  {
+    "id": "9a641d13aa553fcd102403ddade6e60302f4ff41a6b44a8d9797ff638450b6ae",
+    "name": "supabase_realtime_rcss-s14-internal-luna-batch3-dbver-2026",
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 1,
+      "Error": "failed to set up container networking: failed to create endpoint supabase_realtime_rcss-s14-internal-luna-batch3-dbver-2026 on network rcss-s14-internal-luna-batch3-dbver-20261028-r3-net: failed to add the host (vethc0c71f8) <=> sandbox (vetha18c4f0) pair interfaces: resource temporarily unavailable",
+      "StartedAt": "2026-10-29T21:06:36.919147714Z",
+      "FinishedAt": "2026-10-29T21:06:53.406648096Z",
+      "Health": {
+        "Status": "unhealthy",
+        "FailingStreak": 1,
+        "Log": [
+          {
+            "Start": "2026-10-29T21:03:58.729106168Z",
+            "End": "2026-10-29T21:04:04.252312421Z",
+            "ExitCode": 7,
+            "Output": "curl: (7) Failed to connect to 127.0.0.1 port 4000 after 1 ms: Could not connect to server\n"
+          },
+          {
+            "Start": "2026-10-29T21:05:18.319904011Z",
+            "End": "2026-10-29T21:05:19.97409247Z",
+            "ExitCode": 7,
+            "Output": "curl: (7) Failed to connect to 127.0.0.1 port 4000 after 5 ms: Could not connect to server\n"
+          },
+          {
+            "Start": "2026-10-29T21:05:48.846438469Z",
+            "End": "2026-10-29T21:05:49.84774297Z",
+            "ExitCode": 7,
+            "Output": "curl: (7) Failed to connect to 127.0.0.1 port 4000 after 0 ms: Could not connect to server\n"
+          },
+          {
+            "Start": "2026-10-29T21:06:09.043931965Z",
+            "End": "2026-10-29T21:06:11.557182924Z",
+            "ExitCode": 7,
+            "Output": "curl: (7) Failed to connect to 127.0.0.1 port 4000 after 0 ms: Could not connect to server\n"
+          },
+          {
+            "Start": "2026-10-29T21:06:48.295764761Z",
+            "End": "2026-10-29T21:06:49.488737428Z",
+            "ExitCode": 7,
+            "Output": "curl: (7) Failed to connect to 127.0.0.1 port 4000 after 0 ms: Could not connect to server\n"
+          }
+        ]
+      }
+    },
+    "labels": {
+      "com.docker.compose.project": "rcss-s14-internal-luna-batch3-dbver-2026",
+      "com.supabase.cli.project": "rcss-s14-internal-luna-batch3-dbver-2026",
+      "com.supabase.cli.workdir": "/private/tmp/rcss-s14-internal/luna-batch3-dbver-20261028-r3"
+    },
+    "mounts": []
+  },
+  {
+    "id": "20e67bb13201e9a7dbcce3b291b4a6a9b07eaff2822f6ab625790b4c6d7d469d",
+    "name": "supabase_realtime_rcss-s14-internal-r4",
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 0,
+      "Error": "",
+      "StartedAt": "2026-10-28T08:44:00.224860252Z",
+      "FinishedAt": "2026-10-28T08:44:06.993117547Z",
+      "Health": {
+        "Status": "unhealthy",
+        "FailingStreak": 0,
+        "Log": [
+          {
+            "Start": "2026-10-28T06:38:26.22823692Z",
+            "End": "2026-10-28T06:38:26.85290142Z",
+            "ExitCode": 7,
+            "Output": "curl: (7) Failed to connect to 127.0.0.1 port 4000 after 0 ms: Could not connect to server\n"
+          },
+          {
+            "Start": "2026-10-28T06:38:38.430661009Z",
+            "End": "2026-10-28T06:38:44.260056428Z",
+            "ExitCode": 7,
+            "Output": "curl: (7) Failed to connect to 127.0.0.1 port 4000 after 5 ms: Could not connect to server\n"
+          },
+          {
+            "Start": "2026-10-28T06:38:54.304443669Z",
+            "End": "2026-10-28T06:39:30.174334587Z",
+            "ExitCode": -1,
+            "Output": "timed out starting health check for container 20e67bb13201e9a7dbcce3b291b4a6a9b07eaff2822f6ab625790b4c6d7d469d"
+          },
+          {
+            "Start": "2026-10-28T06:39:59.61773192Z",
+            "End": "2026-10-28T06:40:00.617272296Z",
+            "ExitCode": 7,
+            "Output": "curl: (7) Failed to connect to 127.0.0.1 port 4000 after 6 ms: Could not connect to server\n"
+          },
+          {
+            "Start": "2026-10-28T06:40:11.060315092Z",
+            "End": "2026-10-28T06:40:25.423233834Z",
+            "ExitCode": 7,
+            "Output": "curl: (7) Failed to connect to 127.0.0.1 port 4000 after 0 ms: Could not connect to server\n"
+          }
+        ]
+      }
+    },
+    "labels": {
+      "com.docker.compose.project": "rcss-s14-internal-r4",
+      "com.supabase.cli.project": "rcss-s14-internal-r4",
+      "com.supabase.cli.workdir": "/private/tmp/rcss-s14-internal/luna-batch3-verification-20261028-r4"
+    },
+    "mounts": []
+  },
+  {
+    "id": "9e4e15869f5af53db42d6edadc49e73b3b029a9b48b31a60f8098336e4b52cb1",
+    "name": "supabase_realtime_rcss-s14-loopback-proof-20261026",
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 0,
+      "Error": "",
+      "StartedAt": "2026-10-26T16:12:05.216971752Z",
+      "FinishedAt": "2026-10-26T16:18:31.881315251Z",
+      "Health": {
+        "Status": "unhealthy",
+        "FailingStreak": 0,
+        "Log": [
+          {
+            "Start": "2026-10-26T16:16:59.220620546Z",
+            "End": "2026-10-26T16:16:59.396242296Z",
+            "ExitCode": 0,
+            "Output": ""
+          },
+          {
+            "Start": "2026-10-26T16:17:09.399929009Z",
+            "End": "2026-10-26T16:17:09.965873801Z",
+            "ExitCode": 0,
+            "Output": ""
+          },
+          {
+            "Start": "2026-10-26T16:17:20.158264583Z",
+            "End": "2026-10-26T16:17:28.314150754Z",
+            "ExitCode": 0,
+            "Output": ""
+          },
+          {
+            "Start": "2026-10-26T16:17:38.315344009Z",
+            "End": "2026-10-26T16:17:38.597570134Z",
+            "ExitCode": 0,
+            "Output": ""
+          },
+          {
+            "Start": "2026-10-26T16:17:49.291235389Z",
+            "End": "2026-10-26T16:18:29.240651459Z",
+            "ExitCode": 0,
+            "Output": ""
+          }
+        ]
+      }
+    },
+    "labels": {
+      "com.docker.compose.project": "rcss-s14-loopback-proof-20261026",
+      "com.supabase.cli.project": "rcss-s14-loopback-proof-20261026",
+      "com.supabase.cli.workdir": "/private/tmp/rcss-s14-loopback-proof-20261026"
+    },
+    "mounts": []
+  },
+  {
+    "id": "6be91113c96d96422c28895a1423b97c5f32fb04661e7c38707fc852a8b0ec96",
+    "name": "supabase_rest_rcss-s14-internal-b3-20261028-r6-9f82a1",
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 255,
+      "Error": "",
+      "StartedAt": "2026-10-28T06:51:04.81649438Z",
+      "FinishedAt": "2026-10-28T06:53:01.940178378Z"
+    },
+    "labels": {
+      "com.docker.compose.project": "rcss-s14-internal-b3-20261028-r6-9f82a1",
+      "com.supabase.cli.project": "rcss-s14-internal-b3-20261028-r6-9f82a1",
+      "com.supabase.cli.workdir": "/private/tmp/rcss-s14-internal/luna-b3-dbver-20261028-r6-9f82a1",
+      "org.opencontainers.image.created": "2026-07-13T16:25:17.771941+00:00",
+      "org.opencontainers.image.description": "The Ubuntu container image maintained by Canonical\n\nUbuntu is a Debian-based Linux operating system that runs from the desktop to the cloud, to all your internet connected things.\nIt is the world's most popular operating system across public clouds and OpenStack clouds.\nIt is the number one platform for containers; from Docker to Kubernetes to LXD, Ubuntu can run your containers at scale.\nFast, secure and simple, Ubuntu powers millions of PCs worldwide.\n",
+      "org.opencontainers.image.title": "ubuntu",
+      "org.opencontainers.image.version": "26.04"
+    },
+    "mounts": []
+  },
+  {
+    "id": "86f15b87a9b8b4b4fb03fd206a83a6e0a7ede0201b651cee1fb0c3918db3f06c",
+    "name": "supabase_rest_rcss-s14-internal-luna-batch3-dbver-2026",
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 255,
+      "Error": "",
+      "StartedAt": "2026-10-28T06:24:49.72371205Z",
+      "FinishedAt": "2026-10-28T06:40:27.338675418Z"
+    },
+    "labels": {
+      "com.docker.compose.project": "rcss-s14-internal-luna-batch3-dbver-2026",
+      "com.supabase.cli.project": "rcss-s14-internal-luna-batch3-dbver-2026",
+      "com.supabase.cli.workdir": "/private/tmp/rcss-s14-internal/luna-batch3-dbver-20261028-r3",
+      "org.opencontainers.image.created": "2026-08-17T09:04:34.463771+00:00",
+      "org.opencontainers.image.description": "The Ubuntu container image maintained by Canonical\n\nUbuntu is a Debian-based Linux operating system that runs from the desktop to the cloud, to all your internet connected things.\nIt is the world's most popular operating system across public clouds and OpenStack clouds.\nIt is the number one platform for containers; from Docker to Kubernetes to LXD, Ubuntu can run your containers at scale.\nFast, secure and simple, Ubuntu powers millions of PCs worldwide.\n",
+      "org.opencontainers.image.title": "ubuntu",
+      "org.opencontainers.image.version": "26.04"
+    },
+    "mounts": []
+  },
+  {
+    "id": "36d6cdc974bb7da614900b89b37036ff1b7614dfe7cc6be38b2fbddef6e896f9",
+    "name": "supabase_rest_rcss-s14-internal-r4",
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 255,
+      "Error": "",
+      "StartedAt": "2026-10-28T08:43:53.72722368Z",
+      "FinishedAt": "2026-10-28T08:44:05.955261588Z"
+    },
+    "labels": {
+      "com.docker.compose.project": "rcss-s14-internal-r4",
+      "com.supabase.cli.project": "rcss-s14-internal-r4",
+      "com.supabase.cli.workdir": "/private/tmp/rcss-s14-internal/luna-batch3-verification-20261028-r4",
+      "org.opencontainers.image.created": "2026-08-17T09:04:34.463771+00:00",
+      "org.opencontainers.image.description": "The Ubuntu container image maintained by Canonical\n\nUbuntu is a Debian-based Linux operating system that runs from the desktop to the cloud, to all your internet connected things.\nIt is the world's most popular operating system across public clouds and OpenStack clouds.\nIt is the number one platform for containers; from Docker to Kubernetes to LXD, Ubuntu can run your containers at scale.\nFast, secure and simple, Ubuntu powers millions of PCs worldwide.\n",
+      "org.opencontainers.image.title": "ubuntu",
+      "org.opencontainers.image.version": "26.04"
+    },
+    "mounts": []
+  },
+  {
+    "id": "409b3b5cbb8688005e72e8dd969c8a6f453da0a11683ee0f7db852bd2d121d1c",
+    "name": "supabase_rest_rcss-s14-loopback-proof-20261026",
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 255,
+      "Error": "",
+      "StartedAt": "2026-10-26T16:09:27.001987471Z",
+      "FinishedAt": "2026-10-26T16:18:30.065543417Z"
+    },
+    "labels": {
+      "com.docker.compose.project": "rcss-s14-loopback-proof-20261026",
+      "com.supabase.cli.project": "rcss-s14-loopback-proof-20261026",
+      "com.supabase.cli.workdir": "/private/tmp/rcss-s14-loopback-proof-20261026",
+      "org.opencontainers.image.created": "2026-07-13T16:25:17.771941+00:00",
+      "org.opencontainers.image.description": "The Ubuntu container image maintained by Canonical\n\nUbuntu is a Debian-based Linux operating system that runs from the desktop to the cloud, to all your internet connected things.\nIt is the world's most popular operating system across public clouds and OpenStack clouds.\nIt is the number one platform for containers; from Docker to Kubernetes to LXD, Ubuntu can run your containers at scale.\nFast, secure and simple, Ubuntu powers millions of PCs worldwide.\n",
+      "org.opencontainers.image.title": "ubuntu",
+      "org.opencontainers.image.version": "26.04"
+    },
+    "mounts": []
+  },
+  {
+    "id": "a8daabc2fe865a402e7315daaaac614d34b55df02f96406706d2e98a09401592",
+    "name": "supabase_storage_rcss-s14-internal-b3-20261028-r6-9f82a1",
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 0,
+      "Error": "",
+      "StartedAt": "2026-10-28T06:51:05.276341422Z",
+      "FinishedAt": "2026-10-28T06:53:01.91996292Z",
+      "Health": {
+        "Status": "unhealthy",
+        "FailingStreak": 0,
+        "Log": [
+          {
+            "Start": "2026-10-28T06:52:16.123203093Z",
+            "End": "2026-10-28T06:52:16.19898676Z",
+            "ExitCode": 0,
+            "Output": "Connecting to 127.0.0.1:5000 (127.0.0.1:5000)\nremote file exists\n"
+          },
+          {
+            "Start": "2026-10-28T06:52:26.199535334Z",
+            "End": "2026-10-28T06:52:26.283476876Z",
+            "ExitCode": 0,
+            "Output": "Connecting to 127.0.0.1:5000 (127.0.0.1:5000)\nremote file exists\n"
+          },
+          {
+            "Start": "2026-10-28T06:52:36.285828755Z",
+            "End": "2026-10-28T06:52:36.37236138Z",
+            "ExitCode": 0,
+            "Output": "Connecting to 127.0.0.1:5000 (127.0.0.1:5000)\nremote file exists\n"
+          },
+          {
+            "Start": "2026-10-28T06:52:46.373864302Z",
+            "End": "2026-10-28T06:52:46.458585427Z",
+            "ExitCode": 0,
+            "Output": "Connecting to 127.0.0.1:5000 (127.0.0.1:5000)\nremote file exists\n"
+          },
+          {
+            "Start": "2026-10-28T06:52:56.464998334Z",
+            "End": "2026-10-28T06:52:56.568812709Z",
+            "ExitCode": 0,
+            "Output": "Connecting to 127.0.0.1:5000 (127.0.0.1:5000)\nremote file exists\n"
+          }
+        ]
+      }
+    },
+    "labels": {
+      "com.docker.compose.project": "rcss-s14-internal-b3-20261028-r6-9f82a1",
+      "com.supabase.cli.project": "rcss-s14-internal-b3-20261028-r6-9f82a1",
+      "com.supabase.cli.workdir": "/private/tmp/rcss-s14-internal/luna-b3-dbver-20261028-r6-9f82a1"
+    },
+    "mounts": [
+      {
+        "type": "volume",
+        "name": "supabase_storage_rcss-s14-internal-b3-20261028-r6-9f82a1",
+        "destination": "/mnt"
+      }
+    ]
+  },
+  {
+    "id": "fa021364100f4429930982f856b8f27030499fa085d90bbe77e8aa8595a4c977",
+    "name": "supabase_storage_rcss-s14-internal-luna-batch3-dbver-2026",
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 0,
+      "Error": "",
+      "StartedAt": "2026-10-28T06:24:50.204940008Z",
+      "FinishedAt": "2026-10-28T06:40:27.608352918Z",
+      "Health": {
+        "Status": "unhealthy",
+        "FailingStreak": 0,
+        "Log": [
+          {
+            "Start": "2026-10-28T06:38:40.151261343Z",
+            "End": "2026-10-28T06:38:44.100179261Z",
+            "ExitCode": 0,
+            "Output": "Connecting to 127.0.0.1:5000 (127.0.0.1:5000)\nremote file exists\n"
+          },
+          {
+            "Start": "2026-10-28T06:38:54.132162669Z",
+            "End": "2026-10-28T06:39:30.147262212Z",
+            "ExitCode": -1,
+            "Output": "timed out starting health check for container fa021364100f4429930982f856b8f27030499fa085d90bbe77e8aa8595a4c977"
+          },
+          {
+            "Start": "2026-10-28T06:39:40.1549178Z",
+            "End": "2026-10-28T06:39:47.33868697Z",
+            "ExitCode": 0,
+            "Output": "Connecting to 127.0.0.1:5000 (127.0.0.1:5000)\nremote file exists\n"
+          },
+          {
+            "Start": "2026-10-28T06:39:57.502978169Z",
+            "End": "2026-10-28T06:39:57.986996419Z",
+            "ExitCode": 0,
+            "Output": "Connecting to 127.0.0.1:5000 (127.0.0.1:5000)\nremote file exists\n"
+          },
+          {
+            "Start": "2026-10-28T06:40:08.000304049Z",
+            "End": "2026-10-28T06:40:24.864099Z",
+            "ExitCode": 0,
+            "Output": "Connecting to 127.0.0.1:5000 (127.0.0.1:5000)\nremote file exists\n"
+          }
+        ]
+      }
+    },
+    "labels": {
+      "com.docker.compose.project": "rcss-s14-internal-luna-batch3-dbver-2026",
+      "com.supabase.cli.project": "rcss-s14-internal-luna-batch3-dbver-2026",
+      "com.supabase.cli.workdir": "/private/tmp/rcss-s14-internal/luna-batch3-dbver-20261028-r3"
+    },
+    "mounts": [
+      {
+        "type": "volume",
+        "name": "supabase_storage_rcss-s14-internal-luna-batch3-dbver-2026",
+        "destination": "/mnt"
+      }
+    ]
+  },
+  {
+    "id": "d318593a4e734a46ad619619dd8c3e43ed0c616c2914fa7f559948e35043657b",
+    "name": "supabase_storage_rcss-s14-internal-r4",
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 0,
+      "Error": "",
+      "StartedAt": "2026-10-28T08:43:53.579824971Z",
+      "FinishedAt": "2026-10-28T08:44:05.971603546Z",
+      "Health": {
+        "Status": "unhealthy",
+        "FailingStreak": 0,
+        "Log": [
+          {
+            "Start": "2026-10-28T06:38:54.160502835Z",
+            "End": "2026-10-28T06:39:30.015213421Z",
+            "ExitCode": -1,
+            "Output": "timed out starting health check for container d318593a4e734a46ad619619dd8c3e43ed0c616c2914fa7f559948e35043657b"
+          },
+          {
+            "Start": "2026-10-28T06:39:40.120224675Z",
+            "End": "2026-10-28T06:39:47.360252137Z",
+            "ExitCode": 0,
+            "Output": "Connecting to 127.0.0.1:5000 (127.0.0.1:5000)\nremote file exists\n"
+          },
+          {
+            "Start": "2026-10-28T06:39:57.500885836Z",
+            "End": "2026-10-28T06:39:57.938081669Z",
+            "ExitCode": 0,
+            "Output": "Connecting to 127.0.0.1:5000 (127.0.0.1:5000)\nremote file exists\n"
+          },
+          {
+            "Start": "2026-10-28T06:40:07.964658674Z",
+            "End": "2026-10-28T06:40:24.864440375Z",
+            "ExitCode": 0,
+            "Output": "Connecting to 127.0.0.1:5000 (127.0.0.1:5000)\nremote file exists\n"
+          },
+          {
+            "Start": "2026-10-28T08:44:03.693363628Z",
+            "End": "2026-10-28T08:44:03.81019917Z",
+            "ExitCode": 0,
+            "Output": "Connecting to 127.0.0.1:5000 (127.0.0.1:5000)\nremote file exists\n"
+          }
+        ]
+      }
+    },
+    "labels": {
+      "com.docker.compose.project": "rcss-s14-internal-r4",
+      "com.supabase.cli.project": "rcss-s14-internal-r4",
+      "com.supabase.cli.workdir": "/private/tmp/rcss-s14-internal/luna-batch3-verification-20261028-r4"
+    },
+    "mounts": [
+      {
+        "type": "volume",
+        "name": "supabase_storage_rcss-s14-internal-r4",
+        "destination": "/mnt"
+      }
+    ]
+  },
+  {
+    "id": "efe8fc3714c90b42a56553476f94910a4ff518a7a9fcec923283fe7c90eb9aef",
+    "name": "supabase_storage_rcss-s14-loopback-proof-20261026",
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 0,
+      "Error": "",
+      "StartedAt": "2026-10-26T16:09:26.716729805Z",
+      "FinishedAt": "2026-10-26T16:18:30.143382709Z",
+      "Health": {
+        "Status": "unhealthy",
+        "FailingStreak": 1,
+        "Log": [
+          {
+            "Start": "2026-10-26T16:16:58.697717879Z",
+            "End": "2026-10-26T16:16:58.905664713Z",
+            "ExitCode": 0,
+            "Output": "Connecting to 127.0.0.1:5000 (127.0.0.1:5000)\nremote file exists\n"
+          },
+          {
+            "Start": "2026-10-26T16:17:08.918344134Z",
+            "End": "2026-10-26T16:17:09.194110342Z",
+            "ExitCode": 0,
+            "Output": "Connecting to 127.0.0.1:5000 (127.0.0.1:5000)\nremote file exists\n"
+          },
+          {
+            "Start": "2026-10-26T16:17:19.203979958Z",
+            "End": "2026-10-26T16:17:27.412658878Z",
+            "ExitCode": 0,
+            "Output": "Connecting to 127.0.0.1:5000 (127.0.0.1:5000)\nremote file exists\n"
+          },
+          {
+            "Start": "2026-10-26T16:17:37.413655592Z",
+            "End": "2026-10-26T16:17:37.600220467Z",
+            "ExitCode": 0,
+            "Output": "Connecting to 127.0.0.1:5000 (127.0.0.1:5000)\nremote file exists\n"
+          },
+          {
+            "Start": "2026-10-26T16:17:47.64588018Z",
+            "End": "2026-10-26T16:18:26.642504389Z",
+            "ExitCode": -1,
+            "Output": "timed out starting health check for container efe8fc3714c90b42a56553476f94910a4ff518a7a9fcec923283fe7c90eb9aef"
+          }
+        ]
+      }
+    },
+    "labels": {
+      "com.docker.compose.project": "rcss-s14-loopback-proof-20261026",
+      "com.supabase.cli.project": "rcss-s14-loopback-proof-20261026",
+      "com.supabase.cli.workdir": "/private/tmp/rcss-s14-loopback-proof-20261026"
+    },
+    "mounts": [
+      {
+        "type": "volume",
+        "name": "supabase_storage_rcss-s14-loopback-proof-20261026",
+        "destination": "/mnt"
+      }
+    ]
+  },
+  {
+    "id": "e37d52e7115fcdf4032994b49d2075edfea70c988c0dd4a2718982d0bf602901",
+    "name": "supabase_studio_rcss-s14-loopback-proof-20261026",
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 143,
+      "Error": "",
+      "StartedAt": "2026-10-26T16:12:36.083661461Z",
+      "FinishedAt": "2026-10-26T16:18:29.585580375Z",
+      "Health": {
+        "Status": "unhealthy",
+        "FailingStreak": 1,
+        "Log": [
+          {
+            "Start": "2026-10-26T16:17:00.026542921Z",
+            "End": "2026-10-26T16:17:02.796870714Z",
+            "ExitCode": -1,
+            "Output": "Health check exceeded timeout (2s)"
+          },
+          {
+            "Start": "2026-10-26T16:17:13.115801261Z",
+            "End": "2026-10-26T16:17:13.617570511Z",
+            "ExitCode": 0,
+            "Output": ""
+          },
+          {
+            "Start": "2026-10-26T16:17:23.893489418Z",
+            "End": "2026-10-26T16:17:28.984873754Z",
+            "ExitCode": -1,
+            "Output": "Health check exceeded timeout (2s)"
+          },
+          {
+            "Start": "2026-10-26T16:17:38.987327759Z",
+            "End": "2026-10-26T16:17:40.154194676Z",
+            "ExitCode": 0,
+            "Output": ""
+          },
+          {
+            "Start": "2026-10-26T16:17:50.225624681Z",
+            "End": "2026-10-26T16:18:29.567358375Z",
+            "ExitCode": 137,
+            "Output": ""
+          }
+        ]
+      }
+    },
+    "labels": {
+      "com.docker.compose.project": "rcss-s14-loopback-proof-20261026",
+      "com.supabase.cli.project": "rcss-s14-loopback-proof-20261026",
+      "com.supabase.cli.workdir": "/private/tmp/rcss-s14-loopback-proof-20261026"
+    },
+    "mounts": [
+      {
+        "type": "bind",
+        "name": null,
+        "destination": "/private/tmp/rcss-s14-loopback-proof-20261026/supabase/functions"
+      },
+      {
+        "type": "bind",
+        "name": null,
+        "destination": "/private/tmp/rcss-s14-loopback-proof-20261026/supabase/snippets"
+      },
+      {
+        "type": "volume",
+        "name": "supabase_edge_runtime_rcss-s14-loopback-proof-20261026",
+        "destination": "/root/.cache/deno"
+      }
+    ]
+  },
+  {
+    "id": "fb740349313f0500bdd322171040e81e0c3435d5606f6272db2e4b0de75dd11d",
+    "name": "supabase_vector_rcss-s14-loopback-proof-20261026",
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 137,
+      "Error": "",
+      "StartedAt": "2026-10-26T16:09:29.902359459Z",
+      "FinishedAt": "2026-10-26T16:18:32.112027543Z",
+      "Health": {
+        "Status": "unhealthy",
+        "FailingStreak": 0,
+        "Log": [
+          {
+            "Start": "2026-10-26T16:17:08.663296051Z",
+            "End": "2026-10-26T16:17:08.914005134Z",
+            "ExitCode": 0,
+            "Output": "Connecting to 127.0.0.1:9001 (127.0.0.1:9001)\nremote file exists\n"
+          },
+          {
+            "Start": "2026-10-26T16:17:18.923329139Z",
+            "End": "2026-10-26T16:17:19.336340541Z",
+            "ExitCode": 0,
+            "Output": "Connecting to 127.0.0.1:9001 (127.0.0.1:9001)\nremote file exists\n"
+          },
+          {
+            "Start": "2026-10-26T16:17:29.353227838Z",
+            "End": "2026-10-26T16:17:29.730057463Z",
+            "ExitCode": 0,
+            "Output": "Connecting to 127.0.0.1:9001 (127.0.0.1:9001)\nremote file exists\n"
+          },
+          {
+            "Start": "2026-10-26T16:17:39.734957426Z",
+            "End": "2026-10-26T16:17:39.928785301Z",
+            "ExitCode": 0,
+            "Output": "Connecting to 127.0.0.1:9001 (127.0.0.1:9001)\nremote file exists\n"
+          },
+          {
+            "Start": "2026-10-26T16:17:51.00327614Z",
+            "End": "2026-10-26T16:18:28.688107667Z",
+            "ExitCode": 0,
+            "Output": "Connecting to 127.0.0.1:9001 (127.0.0.1:9001)\nremote file exists\n"
+          }
+        ]
+      }
+    },
+    "labels": {
+      "com.docker.compose.project": "rcss-s14-loopback-proof-20261026",
+      "com.supabase.cli.project": "rcss-s14-loopback-proof-20261026",
+      "com.supabase.cli.workdir": "/private/tmp/rcss-s14-loopback-proof-20261026",
+      "org.opencontainers.image.documentation": "https://vector.dev/docs",
+      "org.opencontainers.image.source": "https://github.com/vectordotdev/vector",
+      "org.opencontainers.image.url": "https://vector.dev"
+    },
+    "mounts": [
+      {
+        "type": "bind",
+        "name": null,
+        "destination": "/var/run/docker.sock"
+      }
+    ]
+  }
+]

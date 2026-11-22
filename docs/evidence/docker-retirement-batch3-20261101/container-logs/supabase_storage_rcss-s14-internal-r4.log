@@ -1,0 +1,21 @@
+2026-10-28T06:27:57.667443345Z {"level":30,"time":1793168877664,"pid":1,"hostname":"d318593a4e73","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+2026-10-28T06:27:57.808623970Z {"level":30,"time":1793168877807,"pid":1,"hostname":"d318593a4e73","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+2026-10-28T06:27:58.831170596Z {"level":30,"time":1793168878827,"pid":1,"hostname":"d318593a4e73","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+2026-10-28T06:27:58.831235846Z {"level":30,"time":1793168878828,"pid":1,"hostname":"d318593a4e73","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.27.0.7:5000"}
+2026-10-28T06:27:58.831240971Z {"level":30,"time":1793168878828,"pid":1,"hostname":"d318593a4e73","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+2026-10-28T06:40:27.209282209Z {"level":30,"time":1793169626742,"pid":1,"hostname":"d318593a4e73","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+2026-10-28T06:40:27.211224751Z {"level":30,"time":1793169626952,"pid":1,"hostname":"d318593a4e73","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+2026-10-28T06:40:27.211250876Z {"level":30,"time":1793169627033,"pid":1,"hostname":"d318593a4e73","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+2026-10-28T06:40:27.211256959Z {"level":30,"time":1793169627047,"pid":1,"hostname":"d318593a4e73","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+2026-10-28T06:40:27.295923543Z {"level":30,"time":1793169627213,"pid":1,"hostname":"d318593a4e73","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+2026-10-28T06:40:27.295994043Z {"level":30,"time":1793169627223,"pid":1,"hostname":"d318593a4e73","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
+2026-10-28T08:43:55.885464250Z {"level":30,"time":1793177035879,"pid":1,"hostname":"d318593a4e73","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+2026-10-28T08:43:57.157919209Z {"level":30,"time":1793177037154,"pid":1,"hostname":"d318593a4e73","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+2026-10-28T08:43:57.158001500Z {"level":30,"time":1793177037154,"pid":1,"hostname":"d318593a4e73","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.27.0.3:5000"}
+2026-10-28T08:43:57.158010250Z {"level":30,"time":1793177037155,"pid":1,"hostname":"d318593a4e73","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+2026-10-28T08:44:05.865968004Z {"level":30,"time":1793177045813,"pid":1,"hostname":"d318593a4e73","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+2026-10-28T08:44:05.866672213Z {"level":30,"time":1793177045837,"pid":1,"hostname":"d318593a4e73","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+2026-10-28T08:44:05.866682713Z {"level":30,"time":1793177045847,"pid":1,"hostname":"d318593a4e73","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+2026-10-28T08:44:05.866686213Z {"level":30,"time":1793177045852,"pid":1,"hostname":"d318593a4e73","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+2026-10-28T08:44:05.868710963Z {"level":30,"time":1793177045863,"pid":1,"hostname":"d318593a4e73","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+2026-10-28T08:44:05.868770796Z {"level":30,"time":1793177045865,"pid":1,"hostname":"d318593a4e73","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}
