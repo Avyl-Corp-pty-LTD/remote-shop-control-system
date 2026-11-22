@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
@@ -184,7 +185,13 @@ describe('Worker Past Sales', () => {
       (node) => node.textContent,
     );
     expect(headings.slice(2, 5)).toEqual(['Items', 'Copy', 'Payment']);
-    const css = readFileSync('src/styles/luna-worker.css', 'utf8');
+    const css = readFileSync(
+      [
+        resolve(process.cwd(), 'apps/web/src/styles/luna-worker.css'),
+        resolve(process.cwd(), 'src/styles/luna-worker.css'),
+      ].find((file) => existsSync(file))!,
+      'utf8',
+    );
     expect(css).toMatch(/worker-luna-sale-cell-copy \{\s*grid-column: 4;/u);
     expect(css).toMatch(/worker-luna-sale-cell-pay \{\s*grid-column: 5;/u);
   });
