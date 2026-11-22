@@ -2,12 +2,10 @@ import { spawnSync } from 'node:child_process';
 import {
   closeSync,
   existsSync,
-  lstatSync,
   mkdirSync,
   openSync,
   readFileSync,
   readdirSync,
-  realpathSync,
   rmSync,
   unlinkSync,
   writeFileSync,
@@ -19,6 +17,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import { loadInternalProfile, verifyInternalTarget } from './internal-disposable-target.mjs';
 import { createDisposableDockerProxy } from './internal-disposable-docker-proxy.mjs';
+import { assertNoSymlinkWorkdirAncestors } from './internal-disposable-workdir.mjs';
 import { runBoundedProcess as runAsync } from './internal-disposable-process.mjs';
 import {
   assertExactMigrationLedger,
@@ -55,42 +54,13 @@ if (!/^rcss-s14-internal-[a-z0-9-]{8,}$/u.test(projectId) || projectId.length > 
     'Refusing provisioning: project ID must use the RCSS internal prefix and be at most 40 characters.',
   );
 const workdir = resolve(requestedWorkdir);
-if (!workdir.startsWith(`${allowedRoot}${sep}`) || existsSync(workdir))
-  throw new Error(`Refusing provisioning: workdir must be a new child of ${allowedRoot}.`);
-function assertNoSymlinkWorkdirAncestors(candidate) {
-  let rootRealpath;
-  try {
-    rootRealpath = realpathSync(allowedRoot);
-  } catch {
-    throw new Error('Refusing provisioning: approved new-stack root must already exist.');
-  }
-  if (rootRealpath !== allowedRoot)
-    throw new Error('Refusing provisioning: approved new-stack root cannot be a symlink.');
-  const segments = candidate.slice(`${allowedRoot}${sep}`.length).split(sep);
-  let cursor = allowedRoot;
-  for (const segment of segments.slice(0, -1)) {
-    cursor = join(cursor, segment);
-    let stat;
-    try {
-      stat = lstatSync(cursor);
-    } catch (cause) {
-      if (cause.code === 'ENOENT') break;
-      throw cause;
-    }
-    if (stat.isSymbolicLink() || !stat.isDirectory())
-      throw new Error('Refusing provisioning: workdir ancestors must be real directories.');
-    const physicalPath = realpathSync(cursor);
-    if (physicalPath !== cursor || !physicalPath.startsWith(`${rootRealpath}${sep}`))
-      throw new Error(
-        'Refusing provisioning: workdir ancestor resolves outside the approved root.',
-      );
-  }
-}
-assertNoSymlinkWorkdirAncestors(workdir);
 const apiPort = parsePort(apiPortArg, 'API');
 const dbPort = parsePort(dbPortArg, 'database');
 if (apiPort === dbPort)
   throw new Error('Refusing provisioning: API and database ports must differ.');
+if (!workdir.startsWith(`${allowedRoot}${sep}`) || existsSync(workdir))
+  throw new Error(`Refusing provisioning: workdir must be a new child of ${allowedRoot}.`);
+assertNoSymlinkWorkdirAncestors(workdir, allowedRoot);
 const networkName = `${projectId}-net`;
 const dbContainerName = `supabase_db_${projectId}`;
 const apiContainerName = `supabase_kong_${projectId}`;

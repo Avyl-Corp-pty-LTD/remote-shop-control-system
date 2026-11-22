@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { assertNoSymlinkWorkdirAncestors } from './internal-disposable-workdir.mjs';
 
 const script = fileURLToPath(new URL('./provision-internal-disposable.mjs', import.meta.url));
 const provisionerSource = readFileSync(script, 'utf8');
@@ -124,18 +125,16 @@ test('provisioner refuses a workdir outside the approved new-stack root before D
 });
 
 test('provisioner refuses a workdir beneath a symlinked ancestor', () => {
-  const directory = mkdtempSync('/private/tmp/rcss-s14-internal/provision-link-test-');
+  const directory = realpathSync(
+    mkdtempSync(join(tmpdir(), 'rcss-s14-internal-provision-link-test-')),
+  );
   const link = join(directory, 'redirect');
   try {
     symlinkSync(tmpdir(), link, 'dir');
-    const result = invoke([
-      'rcss-s14-internal-stocksimpl-20261121',
-      `${link}/escaped-child`,
-      '57843',
-      '57844',
-    ]);
-    assert.notEqual(result.status, 0);
-    assert.match(result.stderr, /workdir ancestors must be real directories/u);
+    assert.throws(
+      () => assertNoSymlinkWorkdirAncestors(join(link, 'escaped-child'), directory),
+      /workdir ancestors must be real directories/u,
+    );
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
