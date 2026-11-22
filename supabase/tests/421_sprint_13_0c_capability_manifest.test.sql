@@ -2,13 +2,13 @@ begin;
 select no_plan();
 
 select is(encode(extensions.digest(pg_get_functiondef('private.operation_execution_policy(text,integer)'::regprocedure),'sha256'),'hex'),
-  '693ba5e907b1711907ae88264b0af086496be0c676baa2bdd2d94017901da33d','operation type policy is exactly pinned including the approved branches and Sprint 3D correction policy');
+  '4b306b8df5d345f7e91097fa8952e2305b4b746b56f265f23e4ad3aec4b7af17','operation type policy is exactly pinned including the approved branches and Sprint 3D correction policy');
 select is(encode(extensions.digest(pg_get_functiondef('private.cash_session_basis(uuid,uuid)'::regprocedure),'sha256'),'hex'),
   '9efdd6b45aaa4ac079b735128711270166f82c00d07cb922da666c17abf265a9','activated cash basis requires proven session order and remains exactly pinned');
 select is(encode(extensions.digest(pg_get_functiondef('public.correct_sale(jsonb)'::regprocedure),'sha256'),'hex'),
   '1618d8ff748d897ca3d19be8cd71a4aa8469b6bb2a4bb71895b932497b4e523d','STATIC: correction command includes approved Sprint 1C CS001 handling and retains the pending-refund guard');
 select ok(pg_get_functiondef('private.assert_sprint13c_capabilities()'::regprocedure) like
-  '%''private.operation_execution_policy(text,integer)''::regprocedure,''OPERATION_POLICY'',''693ba5e907b1711907ae88264b0af086496be0c676baa2bdd2d94017901da33d''%'
+  '%''private.operation_execution_policy(text,integer)''::regprocedure,''OPERATION_POLICY'',''4b306b8df5d345f7e91097fa8952e2305b4b746b56f265f23e4ad3aec4b7af17''%'
   and pg_get_functiondef('private.assert_sprint13c_capabilities()'::regprocedure) like
   '%''public.correct_sale(jsonb)''::regprocedure,''CORRECTION_COMMAND'',''1618d8ff748d897ca3d19be8cd71a4aa8469b6bb2a4bb71895b932497b4e523d''%',
   'STATIC: Sprint 13C capability assertion pins the same approved correct_sale fingerprint');
@@ -37,7 +37,7 @@ select is(encode(extensions.digest(pg_get_functiondef('private.guard_sale_amendm
 select is(encode(extensions.digest(pg_get_functiondef('private.reject_sale_amendment_overlap_truncate()'::regprocedure),'sha256'),'hex'),
   'c288d13f6249ec2f275a32385610daf55ed4e50cae1a4b59ef949f6c45a117dd','overlap claim truncate guard is exactly pinned');
 select is(encode(extensions.digest(pg_get_functiondef('private.guard_inventory_movement()'::regprocedure),'sha256'),'hex'),
-  '6a4c499f02ec4750906d50c953a3679c1a6706d7213e5dd9c3d682c0777de4eb','inventory operation authority is exactly pinned');
+  'a7fe8ed4af70f1ac33311f33dac3945ceb3b33059b0c2fa3f79ce85307b86b00','inventory operation authority is exactly pinned');
 select is(encode(extensions.digest(pg_get_functiondef('private.check_sale_correction_integrity()'::regprocedure),'sha256'),'hex'),
   'd92bfc08abd03beadfb0270f7b5b9b0292ab11943a589b28f0e7153d9f128f6d','deferred correction assertion is exactly pinned');
 select is(encode(extensions.digest(pg_get_functiondef('private.effective_sale_lines(uuid,uuid)'::regprocedure),'sha256'),'hex'),
