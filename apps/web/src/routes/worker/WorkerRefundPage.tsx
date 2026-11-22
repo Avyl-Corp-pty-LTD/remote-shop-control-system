@@ -24,6 +24,7 @@ import {
   refundReaderMessage,
   type WorkerRefundPolicyReader,
   type WorkerRefundRequest,
+  type WorkerReturnWindow,
 } from '../../features/refunds/refund-management-readers';
 import { WorkerShell } from './WorkerShell';
 import { WorkerPageHeader } from './WorkerWorkspace';
@@ -76,6 +77,19 @@ function requestTone(
     default:
       return 'neutral';
   }
+}
+
+function dayLabel(day: string): string {
+  const date = new Date(`${day}T12:00:00`);
+  return Number.isNaN(date.getTime())
+    ? day
+    : date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function escalationLabel(code: string): string {
+  return code === 'outside_voluntary_return_window'
+    ? 'Outside the shop’s return window'
+    : code.replaceAll('_', ' ');
 }
 
 function resultMessage(result: WorkerRefundActionResult | null): string | null {
@@ -236,8 +250,11 @@ export default function WorkerRefundPage() {
   } | null>(null);
   const [policyGuidance, setPolicyGuidance] = useState<string | null>(null);
   const [policyData, setPolicyData] = useState<WorkerRefundPolicyReader | null>(null);
+  const [windowInfo, setWindowInfo] = useState<WorkerReturnWindow | null>(null);
+  const [windowUnavailable, setWindowUnavailable] = useState(false);
   const [authorizationBusy, setAuthorizationBusy] = useState(false);
   const refreshSequence = useRef(0);
+  const windowSequence = useRef(0);
 
   const currentPlan = useMemo((): WorkerRefundPlan | null => {
     if (!salePreview || !saleId || !Number.isSafeInteger(Number(salePreview.revision))) return null;
@@ -291,6 +308,28 @@ export default function WorkerRefundPage() {
     reasonCode,
   ]);
 
+  /** The server decides whether the sale is inside the voluntary window; this only displays it. */
+  async function readReturnWindow(id: string) {
+    if (!account || account.role !== 'worker') return;
+    const sequence = ++windowSequence.current;
+    const clientState = getSupabaseClient();
+    if (clientState.kind !== 'ready') return;
+    try {
+      const info = await refundManagementReaders.workerReturnWindow(
+        clientState.client,
+        account.shopId,
+        id,
+      );
+      if (sequence !== windowSequence.current) return;
+      setWindowInfo(info);
+      setWindowUnavailable(false);
+    } catch {
+      if (sequence !== windowSequence.current) return;
+      setWindowInfo(null);
+      setWindowUnavailable(true);
+    }
+  }
+
   async function loadRefundSale(id = saleInput.trim()) {
     if (!account || account.role !== 'worker') return;
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(id)) {
@@ -305,7 +344,10 @@ export default function WorkerRefundPage() {
     setLoading(true);
     setLookupError(null);
     setMessage(null);
+    windowSequence.current += 1;
     setSalePreview(null);
+    setWindowInfo(null);
+    setWindowUnavailable(false);
     setPlanPreview(null);
     setCandidate(null);
     try {
@@ -317,6 +359,7 @@ export default function WorkerRefundPage() {
       const parsed = ownerSaleRefundPreviewV1Schema.parse(data);
       setSaleId(id);
       setSalePreview(parsed);
+      void readReturnWindow(id);
       setSaleInput(id);
       setRefundQuantities({});
       setRefundDispositions(
@@ -381,7 +424,10 @@ export default function WorkerRefundPage() {
       }
       setSaleId(request.saleId);
       setSaleInput(request.saleId);
+      windowSequence.current += 1;
       setSalePreview(parsed);
+      setWindowInfo(null);
+      setWindowUnavailable(false);
       setRefundQuantities(
         Object.fromEntries(
           request.payload.lines.map((line) => [
@@ -429,6 +475,7 @@ export default function WorkerRefundPage() {
     setLoading(true);
     setError(null);
     setMessage(null);
+    void readReturnWindow(saleId);
     try {
       let plan = currentPlan;
       let result = await ownerDashboardReads.workerSaleRefundPreviewV1(
@@ -870,6 +917,42 @@ export default function WorkerRefundPage() {
                   {salePreview.eligible ? 'Can be reviewed' : 'Not eligible'}
                 </span>
               </div>
+              {windowInfo?.available ? (
+                windowInfo.protectedReasons.includes(reasonCode) ? (
+                  <p className="worker-luna-notice" role="status">
+                    <span>
+                      The shop’s {windowInfo.windowDays}-day return window applies to ordinary
+                      returns, not to this reason. LUNA still checks the policy, your limits and the
+                      sale before anything is authorized.
+                    </span>
+                  </p>
+                ) : windowInfo.withinWindow ? (
+                  <p className="worker-luna-notice" role="status">
+                    <span>
+                      Inside the shop’s {windowInfo.windowDays}-day return window. Last day for an
+                      ordinary return: {dayLabel(windowInfo.lastVoluntaryDay)}.
+                    </span>
+                  </p>
+                ) : (
+                  <p className="worker-luna-notice worker-luna-notice-warn" role="status">
+                    <span>
+                      This sale is outside the shop’s {windowInfo.windowDays}-day return window (the
+                      last day for an ordinary return was {dayLabel(windowInfo.lastVoluntaryDay)}).
+                      An ordinary change-of-mind return now needs the Owner’s approval, and the
+                      Owner may decline it. For faulty goods or another legal consumer remedy,
+                      choose the matching reason below. Nothing is paid until the server authorizes
+                      it.
+                    </span>
+                  </p>
+                )
+              ) : windowUnavailable ? (
+                <p className="worker-luna-notice worker-luna-notice-warn" role="status">
+                  <span>
+                    The return window could not be checked right now. LUNA will still check it when
+                    you submit, so do not promise the customer a refund yet.
+                  </span>
+                </p>
+              ) : null}
               {noPolicy && (
                 <p className="worker-luna-notice worker-luna-notice-warn" role="status">
                   <span>
@@ -1256,7 +1339,7 @@ export default function WorkerRefundPage() {
                     </div>
                     <div>
                       <dt>Owner review reason</dt>
-                      <dd>{request.escalationCode.replaceAll('_', ' ')}</dd>
+                      <dd>{escalationLabel(request.escalationCode)}</dd>
                     </div>
                     <div>
                       <dt>Review by</dt>

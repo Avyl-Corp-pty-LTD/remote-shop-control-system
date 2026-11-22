@@ -870,6 +870,81 @@ describe('Owner refund authorization review', () => {
       ).toBeInTheDocument();
     });
 
+    describe('Return window setting', () => {
+      const saveSpy = (policy: Record<string, unknown>) =>
+        mocks.rpc.mockImplementation((name: string) =>
+          Promise.resolve(
+            name === 'owner_set_refund_policy_v2'
+              ? { data: { ok: true, version: 4 }, error: null }
+              : name === 'owner_refund_approval_queue_v1'
+                ? { data: [], error: null }
+                : { data: policy, error: null },
+          ),
+        );
+
+      it('offers exactly 3, 7 and 10 days inside Additional controls', async () => {
+        saveSpy(policyAvailable(true));
+        renderAt('/owner/refunds?view=policy');
+        const controls = await screen.findByRole('group', { name: 'Additional controls' });
+        const select = within(controls).getByLabelText('Return window');
+        expect(
+          within(select as HTMLElement)
+            .getAllByRole('option')
+            .map((option) => (option as HTMLOptionElement).value),
+        ).toEqual(['3', '7', '10']);
+        expect(select).toHaveValue('7');
+        // The repeat-refund, returned-item and card settings stay in the same group.
+        expect(
+          within(controls).getByLabelText('Repeat-refund review threshold'),
+        ).toBeInTheDocument();
+        expect(within(controls).getByLabelText(/Require a returned item/)).toBeInTheDocument();
+        expect(within(controls).getByLabelText(/Permit cash reimbursement/)).toBeInTheDocument();
+        // The old free-form number input is gone from General refund limits.
+        expect(screen.queryByLabelText(/Voluntary return review window/)).not.toBeInTheDocument();
+      });
+
+      it.each(['3', '7', '10'])('saves %s days through the policy writer', async (days) => {
+        saveSpy(policyAvailable(true));
+        renderAt('/owner/refunds?view=policy');
+        const select = await screen.findByLabelText('Return window');
+        fireEvent.change(select, { target: { value: days } });
+        fireEvent.click(screen.getByRole('button', { name: 'Save new policy version' }));
+        await waitFor(() =>
+          expect(mocks.rpc).toHaveBeenCalledWith(
+            'owner_set_refund_policy_v2',
+            expect.objectContaining({ p_return_window_days: Number(days) }),
+          ),
+        );
+      });
+
+      it('does not invent a window for a legacy value: nothing is chosen and saving is blocked', async () => {
+        saveSpy({ ...policyAvailable(true), returnWindowDays: 30 });
+        renderAt('/owner/refunds?view=policy');
+        const select = await screen.findByLabelText('Return window');
+        expect(select).toHaveValue('');
+        expect(screen.getByText(/current window is 30 days/)).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Save new policy version' }));
+        expect(
+          await screen.findByText(/Choose a return window of 3, 7 or 10 days/),
+        ).toBeInTheDocument();
+        expect(mocks.rpc).not.toHaveBeenCalledWith('owner_set_refund_policy_v2', expect.anything());
+        fireEvent.change(select, { target: { value: '10' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Save new policy version' }));
+        await waitFor(() =>
+          expect(mocks.rpc).toHaveBeenCalledWith(
+            'owner_set_refund_policy_v2',
+            expect.objectContaining({ p_return_window_days: 10 }),
+          ),
+        );
+      });
+
+      it('explains that legal consumer remedies are not blocked by the window', async () => {
+        saveSpy(policyAvailable(true));
+        renderAt('/owner/refunds?view=policy');
+        expect(await screen.findByText(/not blocked by it/)).toBeInTheDocument();
+      });
+    });
+
     it('shows the bounded per-sale authorization history', async () => {
       const history = Array.from({ length: 100 }, (_, index) => ({
         authorizationId: `6${String(index).padStart(7, '0')}-0000-4000-8000-000000000001`,
