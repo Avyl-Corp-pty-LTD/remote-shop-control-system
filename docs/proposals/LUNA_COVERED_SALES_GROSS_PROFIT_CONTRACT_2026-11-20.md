@@ -22,19 +22,20 @@ Source of truth read for this contract: `private.profitability_period_facts(uuid
 
 The unit of inclusion is the **sale group**, keyed by `(shop_id, sale_id)`. Every row that can carry revenue or cost is assigned to exactly one group through exactly one path:
 
-| Row | Group (sale) | Product kind used |
-|---|---|---|
-| `public.sale_lines` | `sale_lines.sale_id` | its own `product_kind` |
-| `public.sale_amendment_lines` (correction or refund) | `sale_amendment_lines.sale_id` (equal to its amendment's `sale_amendments.sale_id`; both columns exist and the amendment line carries its own `product_kind`) | the **line's own** `product_kind` (a correction may change composition, so it is never inherited from the original line) |
-| `private.sale_refund_completions` | via its `amendment_id` to `sale_amendments.sale_id` | n/a (event timing only) |
-| `public.inventory_movements` of type `sale` | `sale_lines.sale_id` through `sale_line_id` | `inventory_movements.product_kind` |
-| `public.inventory_movements` of type `correction_replace`, `correction_restore`, `refund_restore` | `sale_amendment_lines.sale_id` through `sale_amendment_line_id` | `inventory_movements.product_kind` |
+| Row                                                                                               | Group (sale)                                                                                                                                                  | Product kind used                                                                                                        |
+| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `public.sale_lines`                                                                               | `sale_lines.sale_id`                                                                                                                                          | its own `product_kind`                                                                                                   |
+| `public.sale_amendment_lines` (correction or refund)                                              | `sale_amendment_lines.sale_id` (equal to its amendment's `sale_amendments.sale_id`; both columns exist and the amendment line carries its own `product_kind`) | the **line's own** `product_kind` (a correction may change composition, so it is never inherited from the original line) |
+| `private.sale_refund_completions`                                                                 | via its `amendment_id` to `sale_amendments.sale_id`                                                                                                           | n/a (event timing only)                                                                                                  |
+| `public.inventory_movements` of type `sale`                                                       | `sale_lines.sale_id` through `sale_line_id`                                                                                                                   | `inventory_movements.product_kind`                                                                                       |
+| `public.inventory_movements` of type `correction_replace`, `correction_restore`, `refund_restore` | `sale_amendment_lines.sale_id` through `sale_amendment_line_id`                                                                                               | `inventory_movements.product_kind`                                                                                       |
 
 `original_sale_line_id` and `original_amendment_line_id` are mutually exclusive source links used only to find the **original acquisition cost** of a restored line (§3.3 rule 3); they never decide group membership, so a correction of a replacement line, or a refund of a replacement line, stays in the same group as the original sale.
 
 ### 3.2 In-period membership (one predicate, used for revenue, counts and the partition)
 
 A group is **in the period** iff it has at least one of:
+
 - a physical `sale_lines` row whose `sales.shop_session_id` is in the period's sessions;
 - a physical `sale_amendment_lines` row of a `correction` whose `event_session_id` is in the period;
 - a physical `reversed` `sale_amendment_lines` row of a refund whose `sale_refund_completions.event_session_id` is in the period;
@@ -49,6 +50,7 @@ Physical cost events of a group are the movements above across the group's **who
 A **fully costed event** is the existing coverage predicate reused verbatim: a row in `private.inventory_cost_entries` with `entry_purpose='inventory_movement'`, `cost_state='KNOWN'`, `value_minor_numerator is not null`, and `movement.recorded_at >= activated_at`.
 
 A group is **covered** iff all hold:
+
 1. every physical cost event of the group is fully costed (no UNKNOWN, no PARTIAL, no missing entry, none before activation);
 2. no required movement is missing for any physical sale line, correction line (replacement or reversed with a posted effect) or refund line of the group (the existing `missing_sales`, `missing_corrections`, `missing_refunds` tests evaluated per group);
 3. for every refund line of the group, the original acquisition cost movement (found through `original_sale_line_id` or `original_amendment_line_id`) is KNOWN (existing `unknown_refund_originals` logic per group);
@@ -60,6 +62,7 @@ Any group with an unknown, partial, pre-activation, missing or unverifiable phys
 ### 3.4 In-period amounts of a covered group
 
 Exactly what the existing reader attributes to the period, restricted to the group and to physical lines:
+
 - revenue: physical `sale_lines.line_total_cents` of sales in the period's sessions; plus physical correction lines of events in the period (`reversed` negative, `replacement` positive); minus physical `reversed` refund lines of refund events in the period;
 - COGS (exact, sub-minor): `-sum(value_minor_numerator*1000000/value_minor_denominator)` over the group's physical cost events whose **movement session** is in the period, with the same movement-type sign handling as `sale_cost_subminor + correction_replace_subminor + correction_restore_subminor + refund_restore_subminor`.
 
@@ -77,19 +80,19 @@ Revenue and COGS come from the **same group set**, in one statement over one sna
 
 `coveredSales` fields:
 
-| Field | Meaning |
-|---|---|
-| `availability` | `AVAILABLE`, `NO_COVERED_SALES`, `NO_SESSIONS_IN_PERIOD`, `NOT_ACTIVATED`, `INTEGRITY_ERROR` |
-| `scope` | constant `"fully_costed_sales_only"`; the client renders it, never infers it |
-| `includedSaleCount` / `excludedSaleCount` | in-period groups (§3.2) that are covered / not covered |
-| `coveredRevenueCents` | physical net revenue of covered groups (string cents) |
-| `coveredCogsCents` | rounded half-even **once** over the summed exact sub-minor of covered groups (same rule as `rounded_cogs`) |
-| `coveredGrossProfitCents` | `coveredRevenueCents - coveredCogsCents` |
-| `coveredMarginPercent` | same rule as overall margin; null unless covered revenue is positive |
-| `excludedPhysicalRevenueCents` | physical net revenue of excluded groups (string cents) |
-| `coverageBasisPoints` | `round_half_even(coveredRevenue * 10000 / (coveredRevenue + excludedRevenue))` **only when** `coveredRevenue >= 0`, `excludedRevenue >= 0` and their sum is positive; otherwise **null**. It is labelled *net-revenue coverage*; the UI shows the two rand amounts, not a percentage, whenever it is null |
-| `excludedReasons[]` | `{reason, saleCount}`; each excluded group counts once under the first applicable reason in this fixed priority: `REQUIRED_MOVEMENT_MISSING`, `MOVEMENT_COST_ENTRY_MISSING`, `PRE_ACTIVATION_EVENT`, `UNKNOWN_COST`, `PARTIAL_COST`, `REFUND_ORIGINAL_COST_UNKNOWN`, `REFUND_RESTORATION_COST_UNKNOWN`; counts sum to `excludedSaleCount` |
-| `disclosure` | fixed text: gross profit on fully costed physical sales only; excludes digital services; not total shop profit |
+| Field                                     | Meaning                                                                                                                                                                                                                                                                                                                                   |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `availability`                            | `AVAILABLE`, `NO_COVERED_SALES`, `NO_SESSIONS_IN_PERIOD`, `NOT_ACTIVATED`, `INTEGRITY_ERROR`                                                                                                                                                                                                                                              |
+| `scope`                                   | constant `"fully_costed_sales_only"`; the client renders it, never infers it                                                                                                                                                                                                                                                              |
+| `includedSaleCount` / `excludedSaleCount` | in-period groups (§3.2) that are covered / not covered                                                                                                                                                                                                                                                                                    |
+| `coveredRevenueCents`                     | physical net revenue of covered groups (string cents)                                                                                                                                                                                                                                                                                     |
+| `coveredCogsCents`                        | rounded half-even **once** over the summed exact sub-minor of covered groups (same rule as `rounded_cogs`)                                                                                                                                                                                                                                |
+| `coveredGrossProfitCents`                 | `coveredRevenueCents - coveredCogsCents`                                                                                                                                                                                                                                                                                                  |
+| `coveredMarginPercent`                    | same rule as overall margin; null unless covered revenue is positive                                                                                                                                                                                                                                                                      |
+| `excludedPhysicalRevenueCents`            | physical net revenue of excluded groups (string cents)                                                                                                                                                                                                                                                                                    |
+| `coverageBasisPoints`                     | `round_half_even(coveredRevenue * 10000 / (coveredRevenue + excludedRevenue))` **only when** `coveredRevenue >= 0`, `excludedRevenue >= 0` and their sum is positive; otherwise **null**. It is labelled _net-revenue coverage_; the UI shows the two rand amounts, not a percentage, whenever it is null                                 |
+| `excludedReasons[]`                       | `{reason, saleCount}`; each excluded group counts once under the first applicable reason in this fixed priority: `REQUIRED_MOVEMENT_MISSING`, `MOVEMENT_COST_ENTRY_MISSING`, `PRE_ACTIVATION_EVENT`, `UNKNOWN_COST`, `PARTIAL_COST`, `REFUND_ORIGINAL_COST_UNKNOWN`, `REFUND_RESTORATION_COST_UNKNOWN`; counts sum to `excludedSaleCount` |
+| `disclosure`                              | fixed text: gross profit on fully costed physical sales only; excludes digital services; not total shop profit                                                                                                                                                                                                                            |
 
 Excluded COGS is **never** shown or estimated. No extrapolation, no "estimated total profit".
 

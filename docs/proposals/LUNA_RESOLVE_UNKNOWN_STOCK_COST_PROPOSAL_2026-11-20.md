@@ -60,19 +60,20 @@ Keys: `(shop_id, resolution_id)`, FK to `operations(shop_id, operation_id)`. A d
 
 New entry purpose `cost_resolution`. **Exact representation** of one entry (all denominators 1, `value_minor_denominator` 1000000 as for the existing sub-minor scale):
 
-| Column | Value |
-|---|---|
-| `entry_purpose` | `cost_resolution` |
-| `quantity_numerator` | `0` (units on hand do not change) |
-| `costed_quantity_numerator` | `+k` |
-| `uncosted_quantity_numerator` | `-k` |
-| `cost_state` | `PARTIAL` (the entry moves units between pools; it is neither wholly known nor wholly unknown) |
-| `value_minor_numerator` | `+v * 1000000` (value added to the known pool) |
-| `movement_id`, `movement_ledger_seq`, `sale_line_id` | null |
-| `source_kind`, `source_id` | `cost_resolution`, the resolution id |
-| `operation_id`, `shop_session_id`, `actor_user_id` | the accepted operation's |
+| Column                                               | Value                                                                                          |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `entry_purpose`                                      | `cost_resolution`                                                                              |
+| `quantity_numerator`                                 | `0` (units on hand do not change)                                                              |
+| `costed_quantity_numerator`                          | `+k`                                                                                           |
+| `uncosted_quantity_numerator`                        | `-k`                                                                                           |
+| `cost_state`                                         | `PARTIAL` (the entry moves units between pools; it is neither wholly known nor wholly unknown) |
+| `value_minor_numerator`                              | `+v * 1000000` (value added to the known pool)                                                 |
+| `movement_id`, `movement_ledger_seq`, `sale_line_id` | null                                                                                           |
+| `source_kind`, `source_id`                           | `cost_resolution`, the resolution id                                                           |
+| `operation_id`, `shop_session_id`, `actor_user_id`   | the accepted operation's                                                                       |
 
 Against the existing CHECK constraints, which today reject this shape (`quantity_direction_ck` requires both pool deltas to be zero when quantity is zero, and `value_direction_ck` rejects a positive value when quantity is zero), these are rewritten to admit **only** this shape in addition to what they admit now:
+
 - `inventory_cost_entries_entry_purpose_check` (inline domain) and `..._purpose_shape_ck`: add `cost_resolution` with the column pattern above (no movement, no sale line, source kind fixed, `activation_id` present);
 - `..._quantity_direction_ck`: for `cost_resolution` only, `quantity = 0`, `costed > 0`, `uncosted < 0`, `costed = -uncosted`;
 - `..._cost_state_shape_ck`: `cost_resolution` must be `PARTIAL` with a non-null value;
@@ -80,6 +81,7 @@ Against the existing CHECK constraints, which today reject this shape (`quantity
 - `..._quantity_conservation_ck` already holds (`0 = k + (-k)`); `exact_integer_ck` and `value_pair_ck` hold.
 
 Other objects that change (this is why the change is not small):
+
 - `validate_inventory_cost_entry_provenance` gains the `cost_resolution` branch (§3);
 - **Reader inclusion rule (exact).** `private.cost_position`, `private.cost_report_positions` (used by `owner_inventory_valuation_v1`, 1d) and the position sums behind `owner_financial_position_v1` (4c) currently sum quantity and value over `entry_purpose in ('inventory_movement','cost_adjustment')`. Each is changed to `in ('inventory_movement','cost_adjustment','cost_resolution')`, so a `cost_resolution` entry is included **exactly once** in the costed-quantity, uncosted-quantity and value sums, and in no other sum. Because the entry has zero net quantity, `quantity = costed + uncosted` still holds per product and nothing is double counted. **Purpose filters elsewhere are retained:** profitability keeps reading only `entry_purpose = 'inventory_movement'`, and sale-cost planning keeps its own filters. A conservation test shows one resolution changes the costed pool by `+k`, the uncosted pool by `-k`, total on-hand stock by `0` and the known value by `+v`, in every position reader;
 - operation-type registry (append-only, version 1), execution policy and its pinned fingerprint, no-external-effect classifier, conservation manifest and fixture, TypeScript `OPERATION_TYPE_REGISTRY` and payload schema, and the sync-contracts golden vectors;
@@ -87,6 +89,7 @@ Other objects that change (this is why the change is not small):
 - **No row is added to `private.inventory_cost_registered_writers`.** That registry is read only by `cost_activation_preflight` to audit functions that insert `inventory_movements` before activation; the resolution writer inserts no movement and runs only after activation, so a row would claim an invariant that does not apply. Source and provenance validation (§3) is the control instead.
 
 **Cost-ledger conservation invariants** (asserted in the deferred check and in tests):
+
 - per product, `costed + uncosted = quantity on hand` before and after;
 - the known pool's value rises by exactly `v`, nothing else changes;
 - the product's on-hand quantity from the movement ledger is unchanged;
@@ -99,6 +102,7 @@ Specified exactly in the numbered server rules of §2 (operation claim, session 
 ## 6. Units already sold, known and unknown pools
 
 The pools are anonymous: a sale draws pro-rata from the product's single pool (`cost_plan_issue`), recording its known and unknown parts in an immutable `sale_snapshot`. Therefore:
+
 - **Units already sold are never touched.** Their snapshots stay UNKNOWN or PARTIAL forever (D5). A period that contains them keeps `PARTIAL_COST_COVERAGE`, and the covered-sales measure (D6) keeps excluding those sales and discloses the gap.
 - Only units **currently on hand and currently unknown** can be resolved (`k <= uncosted`). The Owner cannot resolve more than exists, and cannot resolve negative or sold units.
 - Because the pool is pro-rata, resolving `k` unknown units raises the known fraction of the pool; **future** sales draw cost from the new composition. This is a prospective effect only. The Owner is told so in the UI: "This does not change past sales or past profit."
