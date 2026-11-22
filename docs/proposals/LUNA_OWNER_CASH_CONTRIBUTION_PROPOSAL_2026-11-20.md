@@ -1,80 +1,79 @@
-# Proposal: Owner cash contribution ("Add cash to the till")
+# Owner cash contribution: reviewed migration proposal
 
-Status: **PROPOSAL, awaiting CEO approval. Nothing in this document has been implemented, and no migration exists for it.**
-Date: 2026-11-20. Branch of the UI work this accompanies: `feature/luna-owner-cash-movements`.
+Status: **Product decisions approved; independently reviewed and approved for feature-branch implementation.**
+Branch: `feature/luna-owner-cash-movements`. No migration has been applied to any shared, hosted, development, or production database.
 
-## 1. Why this is a proposal and not a change
+Independent Codex review verdict: **Approved for implementation** after incorporating required details on exact readiness semantics, operation integrity, trusted writes, online-only policy, lock order, and report invariants. Review did not authorize merge or deployment.
 
-The Owner must be able to put their own money into the till during trading without it being counted as sales revenue.
-The cash ledger has **no movement type that can represent that**, so it cannot be done with an existing writer and a UI change alone. Adding one is a financial-contract change (ledger constraints, a new immutable source table, a new writer, and every reader that classifies movements), so it needs approval first.
+## Approved decisions
 
-## 2. What exists today (source-grounded)
+- **D1:** Add the authoritative `owner_cash_in` movement. It changes expected till cash, not sales, revenue, profit, repayments, or expenses.
+- **D2:** Require an authoritative known cash basis using `private.cash_session_basis(shop_id, session_id)`. A known R0.00 basis qualifies. The function's existing verified count and legacy-anchor paths remain valid; NULL/unknown is rejected, never coerced to zero.
+- **D3:** Owner withdrawals are out of scope. No expense, correction, refund, or deposit substitute is introduced.
+- **D4:** Contributions are allowed only in an `active` trading session. `open`, `closing`, `closed`, missing, and foreign-shop sessions are rejected.
+- The additive `cashControlStarted` setup-readiness signal is approved if it reports the exact shop-wide existence predicate that the opening-float writer enforces.
 
-`public.cash_movements` (a single immutable ledger, `delta_cents` = signed effect on the till) allows exactly these `movement_type` values (`cash_movements_movement_type_check`, last rewritten in migration `20261102070000`):
+## Source audit and scope
 
-| movement_type   | direction | source row (exactly one of the six source columns is set) |
-| --------------- | --------- | --------------------------------------------------------- |
-| cash_sale       | in        | `sale_payment_id`                                         |
-| cash_repayment  | in        | `repayment_id` (credit repayment)                         |
-| cash_correction | in or out | `sale_amendment_tender_id`                                |
-| cash_refund     | out       | `sale_refund_payout_id`                                   |
-| cash_expense    | out       | `expense_id`                                              |
-| bank_deposit    | out       | `bank_deposit_id`                                         |
+`public.cash_movements` is the immutable signed till ledger. Today it has six movement kinds and six mutually exclusive source columns; its composite source FKs bind shop, operation, session, actor, and amount. Writers are authenticated RPCs, not direct table grants. `private.begin_operation` / `private.finish_operation` provide request idempotency and replay.
 
-`cash_movements_check` requires `num_nonnulls(<six source ids>) = 1`, and `cash_movements_check1` ties each type to its direction and source. `amount_cents > 0` always.
+The current cash contract is `owner_cash_summary_v2` over `owner_cash_summary`; `owner_report_cash_v1` builds expected cash from `private.cash_session_basis + sum(delta_cents)` and emits movement types; v2-v5 layer expense corrections and custody reporting. `OwnerCashWorkspace` consumes the v2 summary's `movementTotals`. `owner_financial_position_v1` sums till movements as cash receipts/outflows and uses verified closing counts for physical cash; it does not calculate profit. Sales and profitability readers derive performance from sale and cost ledgers, not till inflows. The new movement is therefore shown as an independent cash movement and included in cash position only.
 
-Writers an Owner can use today, and what they are:
+The exact capability and drift surfaces identified for this change are:
 
-- `record_opening_cash_float` sets the shop's starting cash once (not a movement). It is Owner-only and requires the session to be OPEN, and it is refused after any cash movement exists (`cash_control_already_initialized`). Verified in `supabase/tests/558_luna_owner_opening_cash_float.test.sql`.
-- `expense_record` / `owner_record_operating_expense_v1` with `paymentSource='till_cash'` is a business expense that reduces the till.
-- `cash_deposit_command` (custody handover for banking) and `bank_deposit_record` reduce the till and are not expenses.
-- `record_credit_repayment` is a customer paying a debt, which is income, not an Owner contribution.
+- `private.assert_sprint13c_capabilities`, `private.assert_sprint13_3_capabilities`, `private.assert_sprint13_2a_capabilities`, their deployment/readiness callers, and the cash movement/source constraints.
+- Refund/credit source registry checks (`scripts/refund-contract-drift.test.mjs`, `scripts/refund-security-matrix.test.mjs`), the SECURITY DEFINER manifest/guards, and the Sprint 13.3 conservation manifest and fixture.
+- Migration coverage and pgTAP suites in `supabase/tests`, including cash basis, cash report, financial position, profitability, closing, refunds, and the new focused suite.
+- Generated `apps/web/src/data/remote/database.types.ts`, sync-contract cash summary schema/tests, and the owner cash workspace tests.
+- `packages/sync-contracts` has no offline eligibility for this command; the write remains online RPC-only. No queue operation type is added.
 
-There is **no** writer for Owner-funded cash in and **none** for an Owner withdrawal. Recording an Owner contribution as a sale, a repayment or a negative expense would overstate revenue or understate expenses.
+## Exact source and provenance schema
 
-## 3. Proposed contract (cash in only)
+Add append-only `public.cash_owner_contributions` with:
 
-Scope: one new movement type, `owner_cash_in`. An Owner **withdrawal** is a separate decision (section 7); the existing banking handover and expense actions already cover cash leaving for business purposes.
+- `id uuid`, `shop_id uuid`, `operation_id uuid`, `shop_session_id uuid`, `actor_user_id uuid`;
+- `amount_cents bigint > 0` and optional `note text` (trimmed, bounded 1–200 characters, disallowing control characters; no note is required to infer a classification);
+- `recorded_at timestamptz` and a composite primary key `(shop_id,id)`;
+- composite FKs to operation `(shop_id,operation_id,shop_session_id,actor_user_id)` and session `(shop_session_id,shop_id)`, all `ON DELETE RESTRICT`;
+- a unique `(shop_id,id,operation_id,shop_session_id,actor_user_id,amount_cents)` key so the ledger can use a provenance-binding composite FK;
+- unique `(shop_id,operation_id)` to make one source per command.
 
-1. **Source table** `public.cash_owner_contributions`: `id`, `shop_id`, `operation_id`, `shop_session_id`, `actor_user_id`, `amount_cents bigint check (amount_cents > 0)`, `note text` (optional, 1 to 200 chars, same control-character and 13-digit rules as expense descriptions), `recorded_at`. Append-only: update, delete and truncate rejected by the same trigger pattern as `cash_opening_floats`. Owner-read RLS, no direct write grants.
-2. **Writer** `public.cash_owner_contribution_record(p_envelope jsonb)`, `SECURITY DEFINER`, `search_path=''`, following `expense_record`: `private.begin_operation` / `finish_operation`, operation type `cash.owner_contribution`, payload v1 `{ contributionId, amountCents, note? }`, payload hash and replay by operation id, so a retry never creates a second row.
-   - Owner-only: the operation actor must be an active Owner of the shop.
-   - Session: the operation's session must be `active` (trading). Closing or closed is refused with `session_not_active`. (Before trading starts, the opening cash covers starting cash.)
-   - Basis: refused with `cash_basis_required` unless the session has an established cash basis. This stops a contribution from pre-empting the opening cash and permanently blocking it, which today happens with a till expense. (Decision point, section 7.)
-3. **Ledger**: add nullable `owner_contribution_id` (FK to the new table, unique per shop). Rewrite `cash_movements_check` to seven source columns (`num_nonnulls(...) = 1`), add to `cash_movements_check1` the clause `movement_type='owner_cash_in' and direction='in' and owner_contribution_id is not null and <all other sources> is null`, and add `'owner_cash_in'` to `cash_movements_movement_type_check`. The movement row is created in the same transaction as the source row, by the writer.
-4. **Readers (every consumer must be updated and tested)**:
-   - `owner_cash_summary_v2`: add `ownerCashInCents` to `movementTotals` and include it in `movementNetCents` / expected cash.
-   - Cash basis carry-forward (`private.cash_session_basis*`) already sums `delta_cents`, so contributions carry forward correctly; this needs a regression test, not new logic.
-   - `owner_report_cash_v*` and the Shop Cash UI: show "Owner cash added" as its own line. **It must never be added to sales, gross profit, expenses, or any revenue or profit figure**; add explicit tests that profitability and sales reports are unchanged by a contribution.
-   - Count and closing: expected cash includes the contribution (it is a real till movement).
-   - Registry and manifest guards that enumerate movement types or sources: the refund/credit consumer registry (word-boundary discovery), suite 130 SECURITY DEFINER manifest, the sprint 13.3 conservation manifest, `assert_sprint13c_capabilities`, and the sync-contracts / local-database operation-type lists.
-   - `owner_financial_position_v1` (reads `cash_movements` directly, migration `20261107110000`): decide and test whether Owner cash added is part of the shop's cash position (expected: yes, it is real cash) and that it is excluded from every performance figure.
-   - Bank deposit expectation and custody: `expectedDepositCents` is an estimate from expected cash and the shop's cash policy (petty-cash target), so a contribution raises expected cash and therefore the "expected to bank" estimate. Confirm that is intended, and that custody handover and bank deposit variance logic are unchanged and tested with a contribution present.
-5. **UI** (already designed): "Add cash to the till" in Shop Cash → Movements, Owner only, active session only, with the same review-then-confirm step and the exact copy "Owner cash added to the till. This is not sales revenue." Today the Movements tab shows this action as "Not available yet" with no button.
+Add nullable `cash_movements.owner_contribution_id`, composite FK to the source including the matching shop, operation, session, actor, and amount; unique partial index on `(shop_id, owner_contribution_id)`. Expand the exactly-one-source check and the movement-type/direction/source check with `owner_cash_in`, direction `in`, all six prior source IDs NULL. Preserve existing rows and all six prior cases. Ledger generated `delta_cents` remains the signed amount. Do not add an accounting category column: movement type plus the dedicated source relation is the accounting classification. The optional note is contextual source evidence, not an attachment or a new financial classification.
 
-## 4. Not changed by this proposal
+For `owner_cash_in`, `sale_refund_payout_method` must also be NULL (as must each prior source and companion method); retain the existing refund-source/method check unchanged. Add the source table to the cash fact immutability/trusted-write triggers and grants. The RPC sets the same operation claim/execute transaction context and cash-write context used by canonical writers; both contribution-source insertion and movement insertion must be rejected outside that trusted context. The `cash_movements` table remains non-writable by authenticated/anon/service_role directly.
 
-Opening cash semantics, expenses, banking custody, refunds, credit repayments, sales, costing, session transitions, the carry-forward and closing regimes, and every existing immutable row.
+Enable RLS, deny direct writes to all client roles, and grant only service-role read access consistent with immutable cash facts. Apply the existing immutable update/delete and no-truncate trigger pattern. Add an Owner-authorized, shop-scoped read path through the cash summary; no client table access.
 
-## 5. Risks
+## Writer and authorization contract
 
-- A ledger constraint rewrite on an immutable, financially critical table. Mitigation: patch-from-live-definition migration with fail-closed anchors (the pattern used for costing activation), a full cash/closing/refund/profitability regression run on a disposable database, and no change to existing rows.
-- Mis-classification downstream (revenue, profit). Mitigation: explicit invariance tests on sales, profitability and expense reports.
-- Registry/manifest drift. Mitigation: update and run the registry guards in the same change.
+Add online RPC `cash_owner_contribution_record(p_envelope jsonb)` with a strict v1 envelope containing operation ID, source/contribution ID, shop ID, session ID, amount in integer cents, and optional note. Register operation type `cash.owner_contribution`, payload version 1. Use `private.begin_operation` and `private.finish_operation`; a matching replay returns the original outcome, while reuse of an ID with a different payload is refused. Source and movement rows are written atomically.
 
-## 6. Verification plan (on a disposable database only)
+Require `auth.uid()` to be an active Owner membership of exactly the supplied shop. Resolve and lock the shop session under the same serialization discipline as session closure; require `state='active'`. Verify the contribution amount is positive and within the repo's accepted integer/range validation. Resolve `private.cash_session_basis(shop,session)` and reject if `basis_cents IS NULL`. Never accept a client-provided basis or derive zero from missing data. Bind actor, shop, active session, operation and amount through composite FKs; do not permit direct writes or service-role bypass through the public RPC.
 
-pgTAP: Owner records a contribution in an active session; replay returns the original; a Worker, a non-member, anon, a closing and a closed session are refused; a missing basis is refused; the ledger row is immutable; expected cash rises by exactly the amount; sales, profit and expense reports are unchanged; carry-forward into the next session includes it; the movement-type and source constraints reject malformed rows. Plus the existing cash, closing, refund, credit and profitability suites unchanged. Independent Codex review of the migration and the readers before any application to a shared database.
+The Owner membership check must require `role='owner'`, `revoked_at IS NULL`, and `user_id=auth.uid()` at execution time; recheck after operation begin if the existing begin-operation provenance contract can preserve a previously authorized role. Reject worker, anonymous, revoked, and other-shop identities. Serialize on the shop row first, then session row, matching `record_opening_cash_float`'s shop-then-session lock order; this serializes with opening setup and session close and avoids inversions. Lock and re-read the session before checking basis and insert. The operation remains online-only: its `operation_execution_policy` must require membership provenance, empty dependencies, terminal missing-session handling, and no offline gate; explicitly do not list it in offline-ingestion eligibility or dependency replay allowlists.
 
-## 7. Decisions needed from the CEO
+Extend `private.assert_cash_operation` and deferred constraint coverage so an accepted `cash.owner_contribution` operation owns exactly one contribution source and exactly one matching `owner_cash_in` movement, and no unrelated cash source. Non-accepted operations own neither. Validate amount, source, actor, shop, session and operation congruence. Add a deferred constraint trigger from the new source table using the existing commit-time check. Preserve/refine the source registry and capability checks without weakening current source invariants.
 
-1. Approve `owner_cash_in` as described (new table, writer, ledger type)?
-2. Require an established cash basis before a contribution is accepted (recommended), or allow it as expenses do today?
-3. Should Owner **withdrawals** (money taken for the Owner's own use) get a matching `owner_cash_out` type now, or stay out of scope? Until then LUNA tells the Owner not to record them as expenses.
-4. Should contributions also be allowed in an OPEN setup session? (Recommended: no, because opening cash is the setup path.)
+## Reader and accounting changes
 
-## 8. Related, smaller read-only addition (also needs approval)
+- `owner_cash_summary_v2` adds `ownerCashInCents` to `movementTotals`, as an unsigned positive amount, and includes it in signed `movementNetCents` and `expectedCents`. Keep the top-level contract version additive or bump it only if the contract governance requires it; update its strict runtime schema and fixture.
+- `OwnerCashWorkspace` displays “Owner cash added” under Cash in, with copy that it is Owner funding and not sales revenue. Existing movement net, expected cash, counts, and closing reconcile through the ledger delta. History stays session-scoped and shows no contribution from another shop.
+- `owner_report_cash_v1` movement type breakdown includes the new type; v2-v5 retain the new field through their existing composition. The cash report distinguishes this line from cash sales, repayments, expenses, refunds, and deposits. It is not in `financialActivity.totalOperatingExpenseCents`.
+- `owner_financial_position_v1` includes the contribution in cash receipts/position and keeps the observed physical count independent. It does not affect revenue or profit.
+- Cash basis carry-forward uses signed movement deltas already; verify that contribution carries into the next session under existing verified count/legacy-anchor rules without altering any previously completed session record.
+- Sales, profitability, expense, refund, bank deposit expected/variance, custody, repayment, stock/costing, and historical financial readers retain their existing definitions. A contribution may increase expected deposit estimate only through the existing cash-policy formula; this does not change deposit ledger or expense totals.
+- Add `cashControlStarted` to `luna_owner_setup_readiness_v1`: exact predicate `exists(select 1 from public.cash_movements where shop_id=p_shop_id)`, matching the writer's current shop-wide cash movement refusal. `openingFloatRecorded` remains a separate fact. The signal must not guess from session-only totals. Opening form is offered only when both the existing opening-float and cash-control predicates say it is eligible.
 
-The opening cash panel can only recognise cash activity that the **current session's** cash summary shows (a non-zero movement total; a basis carried from counts is not treated as activity, because the writer does not refuse for counts). The writer refuses opening cash once **any** cash movement exists for the shop (`cash_control_already_initialized`), and no reader reports that shop-wide. A shop that traded before an opening amount was set, with a new OPEN session, is therefore offered the form and refused afterwards (the refusal is explained and the form is then withdrawn).
+## Historical and unknown-basis behavior
 
-Proposed: add one boolean, `cashControlStarted` (`exists(select 1 from public.cash_movements where shop_id = p_shop_id)`), to `luna_owner_setup_readiness_v1`, next to `openingFloatRecorded`. It is a read-only addition to an Owner-only `SECURITY DEFINER` reader, changes no ledger, and would let the UI withdraw the form up front. Not implemented.
+No existing movement or completed session is rewritten. The new writer accepts only an active session and a known basis at write time; it cannot backdate into a completed session. Existing shops with unknown basis receive a clear refusal and cannot contribute until an existing supported opening-float, verified-count, or legacy-anchor path establishes a basis. Unknown never means R0.00. A verified historical count/legacy anchor remains eligible exactly when `private.cash_session_basis` says it is authoritative.
+
+## Focused verification on isolated disposable Supabase only
+
+Add `supabase/tests/559_luna_owner_cash_contribution.test.sql` and an API integration suite for: Owner success; exactly R300.00 raises expected cash and movement net by 30,000 cents; replay creates one source and movement; changed-payload replay refusal; Owner/worker/anon/foreign-shop isolation; revoked membership; missing, open, closing, closed, and foreign sessions; unknown basis refusal; known zero basis acceptance; immutable source/ledger; invalid provenance constraints; contribution carry-forward; no changes to sales revenue, gross profit, net profit, operating expense, repayments, refunds, or bank-deposit facts/variance; and `cashControlStarted` for movement/no-movement shops. Compare the relevant financial reader metrics before and after a contribution: expected till and cash position increase by 30,000 cents, while performance totals, expense totals, repayment and refund totals, deposit records/variance, and physical count remain identical. A cash-policy deposit estimate can rise through its existing formula.
+
+Add frontend schema and Owner cash workspace tests for a separate contribution line and unavailable/refused outcomes. Add browser coverage for the R300 flow and desktop/mobile movement presentation. Run relevant cash, closing, cash custody, refund, repayment, sales, profitability, financial-position, manifest, and database-types suites. The app's existing opening-cash work, including R0.00, request replay, and accepted-result recovery, remains covered and unchanged.
+
+## Risks and disposition
+
+The principal risks are ledger-constraint drift, operation/session-close races, a contribution leaking into performance totals, and a false setup-readiness signal. Mitigations are fail-closed predecessor anchors, exact capability repins, composite provenance FKs, concurrency coverage, explicit financial invariance assertions, and a readiness test against the writer's actual blocking predicate. Implementation checklist: update `private.assert_cash_operation` and its operation/source/movement deferred integrity checks; `private.guard_cash_fact_insert` and trusted writer contexts; `private.operation_execution_policy`; all affected `private.assert_sprint13c_capabilities`, `private.assert_sprint13_3_capabilities`, and `private.assert_sprint13_2a_capabilities` pins and the deployment readiness caller; refund-consumer registry classification and `scripts/refund-contract-drift.test.mjs`; `scripts/refund-security-matrix.test.mjs`; SECURITY DEFINER manifest and its guard; Sprint 13.3 conservation manifest/fixture and suite; cash/report/financial-position SQL assertions; database type guard and generated Supabase types; cash summary schema and frontend tests. No offline ingestion contract or offline operation-type list may be expanded. Review the completed migration against this proposal before any implementation; test and validate only against the repository's explicitly guarded disposable local database. No merge or deployment is authorized.
