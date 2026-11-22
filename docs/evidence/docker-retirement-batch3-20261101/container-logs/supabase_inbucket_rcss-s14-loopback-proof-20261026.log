@@ -1,0 +1,12 @@
+2026-10-26T15:34:56.759183250Z time="2026/10/26 15:34:56" level=info msg="[http] starting on [::]:8025"
+2026-10-26T15:34:56.759271584Z time="2026/10/26 15:34:56" level=info msg="[http] accessible via http://localhost:8025/"
+2026-10-26T15:34:56.759281459Z time="2026/10/26 15:34:56" level=info msg="[smtpd] starting on [::]:1025 (no encryption)"
+2026-10-26T15:37:10.006779630Z [db] got terminated signal, shutting down
+2026-10-26T16:09:28.722073416Z time="2026/10/26 16:09:28" level=info msg="[smtpd] starting on [::]:1025 (no encryption)"
+2026-10-26T16:09:28.723151083Z time="2026/10/26 16:09:28" level=info msg="[http] starting on [::]:8025"
+2026-10-26T16:09:28.723197875Z time="2026/10/26 16:09:28" level=info msg="[http] accessible via http://localhost:8025/"
+2026-10-26T16:12:36.425955669Z [db] got terminated signal, shutting down
+2026-10-26T16:12:38.065604837Z time="2026/10/26 16:12:38" level=info msg="[smtpd] starting on [::]:1025 (no encryption)"
+2026-10-26T16:12:38.068559045Z time="2026/10/26 16:12:38" level=info msg="[http] starting on [::]:8025"
+2026-10-26T16:12:38.068586128Z time="2026/10/26 16:12:38" level=info msg="[http] accessible via http://localhost:8025/"
+2026-10-26T16:18:28.967554042Z [db] got terminated signal, shutting down

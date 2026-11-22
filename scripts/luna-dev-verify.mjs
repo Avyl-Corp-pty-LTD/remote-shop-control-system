@@ -10,7 +10,7 @@ import {
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { localSupabaseEnvironment } from './local-supabase-env.mjs';
-import { verifyInternalTarget } from './internal-disposable-target.mjs';
+import { migrationVersionsSha256, verifyInternalTarget } from './internal-disposable-target.mjs';
 
 const projectId = 'rcss-s14-internal-luna-dev-persistent-20';
 const workdir = '/Users/siyazingcaqithi/Documents/luna-pre-sprint6-dev-backend';
@@ -216,6 +216,8 @@ const profile = {
   serverVersionNum: Number(identity[1]),
   migrationCount: ledger.length,
   latestMigration: ledger.at(-1),
+  migrationVersions: ledger,
+  migrationVersionsSha256: migrationVersionsSha256(sourceVersions),
   dbContainer: dbName,
   dbHostname: 'db',
   databaseVolume: dbMount[0].Name,

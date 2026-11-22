@@ -1,0 +1,32 @@
+2026-10-28T06:51:04.658265713Z {"level":"info","msg":"Go runtime metrics collection started","time":"2026-10-28T06:51:04Z"}
+2026-10-28T06:51:04.735700546Z {"component":"pop","level":"info","msg":"Migrations already up to date, nothing to apply","time":"2026-10-28T06:51:04Z"}
+2026-10-28T06:51:04.736533630Z {"args":[0.075238042],"component":"pop","level":"info","msg":"%.4f seconds","time":"2026-10-28T06:51:04Z"}
+2026-10-28T06:51:04.736538671Z {"count":0,"level":"info","msg":"GoTrue migrations applied successfully","time":"2026-10-28T06:51:04Z"}
+2026-10-28T06:51:04.744845171Z {"component":"api","level":"warning","msg":"DEPRECATION NOTICE: GOTRUE_JWT_ADMIN_GROUP_NAME not supported by Supabase's GoTrue, will be removed soon","time":"2026-10-28T06:51:04Z"}
+2026-10-28T06:51:04.744864046Z {"component":"api","level":"warning","msg":"DEPRECATION NOTICE: GOTRUE_JWT_DEFAULT_GROUP_NAME not supported by Supabase's GoTrue, will be removed soon","time":"2026-10-28T06:51:04Z"}
+2026-10-28T06:51:04.752048880Z {"level":"info","msg":"GoTrue API started on: 0.0.0.0:9999","time":"2026-10-28T06:51:04Z","version":"v2.195.0"}
+2026-10-28T06:51:04.756202546Z {"component":"apiworker","level":"info","msg":"apiworker: db worker started","time":"2026-10-28T06:51:04Z","worker_type":"apiworker_db_worker"}
+2026-10-28T06:51:04.756231296Z {"component":"apiworker","level":"info","msg":"apiworker: index worker started","time":"2026-10-28T06:51:04Z","worker_type":"apiworker_index_worker"}
+2026-10-28T06:51:04.756400755Z {"component":"apiworker","level":"info","msg":"apiworker: template cache worker started","time":"2026-10-28T06:51:04Z","worker_type":"apiworker_template_cache"}
+2026-10-28T06:51:04.756405880Z {"component":"apiworker","level":"info","msg":"apiworker: config notifier started","time":"2026-10-28T06:51:04Z","worker_type":"apiworker_config_notifier"}
+2026-10-28T06:51:04.757699880Z {"event":"templatemailer_reloader_template_update","level":"info","mail_type":"mfa_factor_unenrolled_notification","msg":"mailer: reloaded template type: mfa_factor_unenrolled_notification","time":"2026-10-28T06:51:04Z"}
+2026-10-28T06:51:04.757830130Z {"event":"templatemailer_reloader_template_update","level":"info","mail_type":"reauthentication","msg":"mailer: reloaded template type: reauthentication","time":"2026-10-28T06:51:04Z"}
+2026-10-28T06:51:04.758138463Z {"event":"templatemailer_reloader_template_update","level":"info","mail_type":"magic_link","msg":"mailer: reloaded template type: magic_link","time":"2026-10-28T06:51:04Z"}
+2026-10-28T06:51:04.758212713Z {"event":"templatemailer_reloader_template_update","level":"info","mail_type":"identity_linked_notification","msg":"mailer: reloaded template type: identity_linked_notification","time":"2026-10-28T06:51:04Z"}
+2026-10-28T06:51:04.758224588Z {"event":"templatemailer_reloader_template_update","level":"info","mail_type":"email_change","msg":"mailer: reloaded template type: email_change","time":"2026-10-28T06:51:04Z"}
+2026-10-28T06:51:04.758226463Z {"event":"templatemailer_reloader_template_update","level":"info","mail_type":"mfa_factor_enrolled_notification","msg":"mailer: reloaded template type: mfa_factor_enrolled_notification","time":"2026-10-28T06:51:04Z"}
+2026-10-28T06:51:04.758235505Z {"event":"templatemailer_reloader_template_update","level":"info","mail_type":"password_changed_notification","msg":"mailer: reloaded template type: password_changed_notification","time":"2026-10-28T06:51:04Z"}
+2026-10-28T06:51:04.758237005Z {"event":"templatemailer_reloader_template_update","level":"info","mail_type":"email_changed_notification","msg":"mailer: reloaded template type: email_changed_notification","time":"2026-10-28T06:51:04Z"}
+2026-10-28T06:51:04.758244796Z {"event":"templatemailer_reloader_template_update","level":"info","mail_type":"invite","msg":"mailer: reloaded template type: invite","time":"2026-10-28T06:51:04Z"}
+2026-10-28T06:51:04.759516838Z {"event":"templatemailer_reloader_template_update","level":"info","mail_type":"confirmation","msg":"mailer: reloaded template type: confirmation","time":"2026-10-28T06:51:04Z"}
+2026-10-28T06:51:04.759519380Z {"event":"templatemailer_reloader_template_update","level":"info","mail_type":"identity_unlinked_notification","msg":"mailer: reloaded template type: identity_unlinked_notification","time":"2026-10-28T06:51:04Z"}
+2026-10-28T06:51:04.759521296Z {"event":"templatemailer_reloader_template_update","level":"info","mail_type":"phone_changed_notification","msg":"mailer: reloaded template type: phone_changed_notification","time":"2026-10-28T06:51:04Z"}
+2026-10-28T06:51:04.759525255Z {"event":"templatemailer_reloader_template_update","level":"info","mail_type":"recovery","msg":"mailer: reloaded template type: recovery","time":"2026-10-28T06:51:04Z"}
+2026-10-28T06:51:04.782351463Z {"component":"apiworker","config_conn_max_idle_time":"0s","config_conn_max_lifetime":"0s","config_conn_percentage":0,"config_max_idle_pool_size":0,"config_max_pool_size":0,"level":"info","limit_conn_max_idle_time":"0s","limit_conn_max_lifetime":"0s","limit_max_idle_conns":0,"limit_max_open_conns":0,"limit_strategy":"fixed","msg":"applying connection limits to db using the \"fixed\" strategy","server_max_conns":100,"time":"2026-10-28T06:51:04Z","worker_type":"apiworker_db_worker"}
+2026-10-28T06:53:01.791341711Z {"component":"apiworker","level":"info","msg":"apiworker: template cache worker exited","time":"2026-10-28T06:53:01Z","worker_type":"apiworker_template_cache"}
+2026-10-28T06:53:01.791693503Z {"component":"apiworker","level":"info","msg":"apiworker: config notifier exited","time":"2026-10-28T06:53:01Z","worker_type":"apiworker_config_notifier"}
+2026-10-28T06:53:01.791708128Z {"component":"apiworker","level":"info","msg":"apiworker: index worker exited","time":"2026-10-28T06:53:01Z","worker_type":"apiworker_index_worker"}
+2026-10-28T06:53:01.793642878Z {"component":"api","level":"info","msg":"http server closed","time":"2026-10-28T06:53:01Z"}
+2026-10-28T06:53:01.793660420Z {"level":"info","msg":"received graceful shutdown signal","time":"2026-10-28T06:53:01Z"}
+2026-10-28T06:53:01.793779753Z {"component":"apiworker","level":"info","msg":"apiworker: db worker exited","time":"2026-10-28T06:53:01Z","worker_type":"apiworker_db_worker"}
+2026-10-28T06:53:01.795375878Z {"component":"apiworker","level":"info","msg":"background apiworker is exiting","time":"2026-10-28T06:53:01Z"}

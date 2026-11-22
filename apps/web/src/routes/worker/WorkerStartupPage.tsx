@@ -1,11 +1,18 @@
 import { useEffect, useState } from 'react';
-import { LoaderCircle } from 'lucide-react';
 import { formatCents } from '@avyl/domain';
-import { Link } from 'react-router-dom';
 import { useAccess } from '../../auth/useAccess';
 import { localDatabase } from '../../data/local/database';
 import { readOwnWorkerSavedItems, type WorkerSavedItem } from './worker-home-data';
 import { WorkerAccountAccess } from './WorkerAccountAccess';
+import {
+  AccessDeniedScreen,
+  ErrorScreen,
+  OfflineScreen,
+  RecoveryScreen,
+  StartupScreen,
+  SystemButton,
+  SystemLink,
+} from '../../app/system/SystemScreen';
 
 export function WorkerStartupPage() {
   const { access, startupState, retry } = useAccess();
@@ -30,23 +37,22 @@ export function WorkerStartupPage() {
   if (access.kind === 'loading') {
     const waitingForMembership = startupState === 'MEMBERSHIP_LOADING';
     return (
-      <section aria-live="polite" className="worker-startup-screen" role="status">
-        <LoaderCircle aria-hidden="true" className="worker-spin" size={24} />
-        <h1>{waitingForMembership ? 'Getting the shop ready…' : 'Starting AVYL…'}</h1>
-        <p>Checking this account and the saved shop information.</p>
-      </section>
+      <StartupScreen
+        message="Checking this account and the saved shop information."
+        title={waitingForMembership ? 'Getting the shop ready…' : 'Starting LUNA…'}
+      />
     );
   }
 
-  let title = 'AVYL could not start';
-  let message = 'Something went wrong starting AVYL. Try again.';
+  let title = 'LUNA could not start';
+  let message = 'Something went wrong starting LUNA. Try again.';
   let retryable = false;
   let accountAction = false;
   let signInAction = false;
 
   switch (access.kind) {
     case 'configuration_error':
-      title = 'AVYL is not ready';
+      title = 'LUNA is not ready';
       message = 'Contact the shop Owner or support for help.';
       break;
     case 'offline_blocked':
@@ -60,7 +66,7 @@ export function WorkerStartupPage() {
       break;
     case 'account_changed':
       title = 'Checking this account';
-      message = 'Wait while AVYL verifies access to this shop.';
+      message = 'Wait while LUNA verifies access to this shop.';
       retryable = true;
       break;
     case 'needs_verification':
@@ -83,22 +89,22 @@ export function WorkerStartupPage() {
       break;
     case 'local_state_incompatible':
       title = 'This tablet needs attention';
-      message = 'AVYL cannot safely use the saved shop information. Contact the Owner or support.';
+      message = 'LUNA cannot safely use the saved shop information. Contact the Owner or support.';
       break;
     case 'unsupported_browser':
-      title = 'AVYL needs Chrome on this tablet';
-      message = 'Open AVYL in a supported version of Chrome to continue.';
+      title = 'LUNA needs Chrome on this tablet';
+      message = 'Open LUNA in a supported version of Chrome to continue.';
       break;
     case 'storage_unavailable':
-      title = 'AVYL cannot safely save work';
+      title = 'LUNA cannot safely save work';
       message = 'Free space on this tablet or contact the Owner for help.';
       break;
     case 'app_update_required':
-      title = 'Update AVYL before continuing';
+      title = 'Update LUNA before continuing';
       message = 'Use the update button below when it is available.';
       break;
     case 'fatal_startup_error':
-      title = 'Something went wrong starting AVYL';
+      title = 'Something went wrong starting LUNA';
       message = 'Try again. Your saved work remains on this tablet.';
       retryable = true;
       accountAction = true;
@@ -119,26 +125,16 @@ export function WorkerStartupPage() {
       break;
   }
 
-  return (
-    <section className="worker-startup-screen">
-      <p className="worker-eyebrow">AVYL · SHOP ACCESS</p>
-      <h1>{title}</h1>
-      <p>{message}</p>
-      {access.kind === 'unauthenticated' && (
-        <Link className="worker-button worker-button-primary" to="/sign-in">
-          Go to sign in
-        </Link>
-      )}
-      {signInAction && (
-        <Link className="worker-button worker-button-primary" to="/sign-in">
-          Sign in again
-        </Link>
-      )}
-      {retryable && (
-        <button className="worker-button worker-button-primary" onClick={retry} type="button">
-          Try again
-        </button>
-      )}
+  const actions = (
+    <>
+      {access.kind === 'unauthenticated' && <SystemLink to="/sign-in">Go to sign in</SystemLink>}
+      {signInAction && <SystemLink to="/sign-in">Sign in again</SystemLink>}
+      {retryable && <SystemButton onClick={retry}>Try again</SystemButton>}
+      {accountAction && <WorkerAccountAccess label="Account options" />}
+    </>
+  );
+  const extra = (
+    <>
       {access.kind === 'needs_verification' && savedItems.length > 0 && (
         <section aria-labelledby="startup-saved-items-title" className="worker-saved-items">
           <h2 id="startup-saved-items-title">Your saved items</h2>
@@ -165,7 +161,43 @@ export function WorkerStartupPage() {
           Applying an update is available in the message at the bottom of this screen.
         </p>
       )}
-      {accountAction && <WorkerAccountAccess label="Account options" />}
-    </section>
+    </>
   );
+
+  switch (access.kind) {
+    case 'offline_blocked':
+    case 'needs_verification':
+    case 'offline_unverified':
+      return (
+        <OfflineScreen actions={actions} message={message} title={title}>
+          {extra}
+        </OfflineScreen>
+      );
+    case 'configuration_error':
+    case 'local_state_incompatible':
+    case 'unsupported_browser':
+    case 'storage_unavailable':
+    case 'fatal_startup_error':
+    case 'retryable_error':
+      return (
+        <ErrorScreen actions={actions} message={message} title={title}>
+          {extra}
+        </ErrorScreen>
+      );
+    case 'revoked':
+    case 'no_active_membership':
+    case 'ambiguous':
+    case 'auth_failure':
+      return (
+        <AccessDeniedScreen actions={actions} message={message} title={title}>
+          {extra}
+        </AccessDeniedScreen>
+      );
+    default:
+      return (
+        <RecoveryScreen actions={actions} message={message} title={title}>
+          {extra}
+        </RecoveryScreen>
+      );
+  }
 }

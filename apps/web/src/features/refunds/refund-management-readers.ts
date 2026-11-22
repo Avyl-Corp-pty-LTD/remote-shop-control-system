@@ -133,6 +133,23 @@ const workerRefundRequestsSchema = z.array(
 );
 
 export type OwnerRefundPolicyReader = z.infer<typeof ownerRefundPolicyReaderSchema>;
+export const workerReturnWindowSchema = z.discriminatedUnion('available', [
+  z.object({ available: z.literal(false), code: z.string() }).passthrough(),
+  z
+    .object({
+      available: z.literal(true),
+      code: z.literal('ok'),
+      windowDays: z.number().int().positive(),
+      saleDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u),
+      returnDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u),
+      lastVoluntaryDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u),
+      withinWindow: z.boolean(),
+      protectedReasons: z.array(z.string()),
+    })
+    .passthrough(),
+]);
+
+export type WorkerReturnWindow = z.infer<typeof workerReturnWindowSchema>;
 export type WorkerRefundPolicyReader = z.infer<typeof workerRefundPolicyReaderSchema>;
 export type OwnerRefundApprovalRequest = z.infer<typeof ownerRefundApprovalRequestSchema>;
 export type WorkerRefundRequest = z.infer<(typeof workerRefundRequestsSchema)['element']>;
@@ -235,6 +252,14 @@ export const refundManagementReaders = {
       'worker_refund_policy_v1',
       client.rpc('worker_refund_policy_v1', { p_shop_id: shopId }),
       workerRefundPolicyReaderSchema,
+    );
+  },
+  /** Server-computed return-window explanation for one sale; the client never derives eligibility. */
+  workerReturnWindow(client: Client, shopId: string, saleId: string) {
+    return readRpc(
+      'worker_refund_return_window_v1',
+      client.rpc('worker_refund_return_window_v1', { p_shop_id: shopId, p_sale_id: saleId }),
+      workerReturnWindowSchema,
     );
   },
   workerRequests(client: Client, shopId: string) {

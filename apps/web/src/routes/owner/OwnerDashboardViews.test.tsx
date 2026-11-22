@@ -424,7 +424,10 @@ describe('LUNA dashboard views', () => {
     expect(screen.getByText(/Off-session · accounting date 2026-11-02/u)).toBeInTheDocument();
     expect(screen.getAllByText(/recorded/u).length).toBeGreaterThan(0);
     expect(screen.queryByLabelText(/accounting date/u)).not.toBeInTheDocument();
-    const envelope = mocks.rpc.mock.calls[0]?.[1]?.p_envelope;
+    // Look the write up by name: the page also makes unrelated status reads on mount.
+    const envelope = mocks.rpc.mock.calls.find(
+      ([name]) => name === 'owner_record_off_session_expense_v1',
+    )?.[1]?.p_envelope;
     expect(mocks.rpc).toHaveBeenCalledWith('owner_record_off_session_expense_v1', {
       p_envelope: expect.objectContaining({ shopSessionId: null, dependencyIds: [] }),
     });
@@ -672,9 +675,15 @@ describe('LUNA dashboard views', () => {
 
   it('reuses the same operation envelope after a transient error and displays exact replay', async () => {
     const user = userEvent.setup();
-    mocks.rpc
-      .mockResolvedValueOnce({ data: null, error: { code: '57014', message: 'temporary failure' } })
-      .mockResolvedValueOnce({ data: acceptedOffSessionExpense(true), error: null });
+    // Answer by RPC name: the page makes unrelated status reads on mount, so call order is not reliable.
+    let writeAttempts = 0;
+    mocks.rpc.mockImplementation(async (name: string) => {
+      if (name !== 'owner_record_off_session_expense_v1') return { data: null, error: null };
+      writeAttempts += 1;
+      return writeAttempts === 1
+        ? { data: null, error: { code: '57014', message: 'temporary failure' } }
+        : { data: acceptedOffSessionExpense(true), error: null };
+    });
     renderAt('/owner/cash/movements');
 
     await user.type(screen.getByLabelText('Amount'), '5.00');
@@ -696,10 +705,11 @@ describe('LUNA dashboard views', () => {
     expect(acceptedStatus).toHaveTextContent(/Utilities/u);
     expect(acceptedStatus).toHaveTextContent(/R5\.00/u);
     expect(acceptedStatus).toHaveTextContent(/Water/u);
-    expect(mocks.rpc).toHaveBeenCalledTimes(2);
-    expect(mocks.rpc.mock.calls[1]?.[1]?.p_envelope).toEqual(
-      mocks.rpc.mock.calls[0]?.[1]?.p_envelope,
+    const writes = mocks.rpc.mock.calls.filter(
+      ([name]) => name === 'owner_record_off_session_expense_v1',
     );
+    expect(writes).toHaveLength(2);
+    expect(writes[1]?.[1]?.p_envelope).toEqual(writes[0]?.[1]?.p_envelope);
   });
 
   it('shows a changed-payload operation conflict without refreshing reports', async () => {
@@ -801,33 +811,26 @@ describe('LUNA dashboard views', () => {
         'luna-page-title',
       );
       expect(screen.queryByText('This view is being developed.')).not.toBeInTheDocument();
+      // The detailed Overview contract is covered in OwnerOverview.test.tsx; here: the route renders it.
+      expect(screen.getByRole('region', { name: 'Shop pulse' })).toBeInTheDocument();
+      const performance = screen.getByRole('region', { name: 'Performance' });
+      expect(within(performance).getByText('Withheld: costs missing')).toBeInTheDocument();
+      expect(within(performance).getByText('1 of 2')).toBeInTheDocument();
       expect(
-        screen.getByText(
-          (_, element) =>
-            element?.tagName === 'P' && element.textContent?.includes('Gross sales:') === true,
+        within(performance).getByText(
+          'Gross profit covers physical products, not digital services.',
         ),
       ).toBeInTheDocument();
-      expect(
-        screen.getByText(
-          (_, element) =>
-            element?.tagName === 'P' && element.textContent?.includes('Net sales:') === true,
-        ),
-      ).toBeInTheDocument();
-      expect(screen.getByLabelText('R15.00, South African rand')).toBeInTheDocument();
-      expect(screen.getByLabelText('R12.00, South African rand')).toBeInTheDocument();
-      expect(screen.getAllByText(/Cost coverage: PARTIAL_COST_COVERAGE/u)).toHaveLength(2);
-      expect(screen.getAllByText(/1\/2 required events covered/u)).toHaveLength(2);
-      expect(screen.getAllByText(/Physical gross margin: Unavailable/u)).toHaveLength(2);
-      expect(
-        screen.getByText('Physical product gross profit · Excludes digital services'),
-      ).toBeInTheDocument();
-      expect(screen.getByText(/Current period/u)).toBeInTheDocument();
-      expect(screen.getByText(/Comparison period/u)).toBeInTheDocument();
       view.unmount();
     }
-    expect(mocks.readModules).toContain('home');
-    expect(mocks.readModules).toContain('reports-profitability-v1');
-    expect(mocks.readModules).toContain('reports-sales-v1');
+    for (const module of [
+      'home',
+      'session',
+      'sales',
+      'reports-profitability-v1',
+      'reports-sales-v1',
+    ])
+      expect(mocks.readModules).toContain(module);
   });
   it('distinguishes an undefined margin from a margin withheld for cost coverage', () => {
     mocks.profitabilityReport = {
@@ -842,9 +845,11 @@ describe('LUNA dashboard views', () => {
       },
     };
     renderAt('/owner');
+    const performance = screen.getByRole('region', { name: 'Performance' });
     expect(
-      screen.getAllByText(/Physical gross margin: Undefined: physical net sales are zero/u),
-    ).toHaveLength(2);
+      within(performance).getByText('R0.00 · Undefined: physical net sales are zero'),
+    ).toBeInTheDocument();
+    expect(within(performance).queryByText(/Withheld/u)).toBeNull();
   });
   it('adds Profitability to Shop Reports using the existing date and period controls', () => {
     renderAt('/owner/reports?period=WEEK&date=2026-10-31');

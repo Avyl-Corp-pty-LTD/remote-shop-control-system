@@ -1,0 +1,11 @@
+2026-10-28T06:51:10.436260716Z {"level":30,"time":"2026-10-28T06:51:10.433Z","pid":1,"hostname":"a8daabc2fe86","region":"not-specified","appVersion":"1.68.10","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+2026-10-28T06:51:10.603050549Z {"level":30,"time":"2026-10-28T06:51:10.600Z","pid":1,"hostname":"a8daabc2fe86","region":"not-specified","appVersion":"1.68.10","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+2026-10-28T06:51:11.649953091Z {"level":30,"time":"2026-10-28T06:51:11.647Z","pid":1,"hostname":"a8daabc2fe86","region":"not-specified","appVersion":"1.68.10","msg":"Server listening at http://127.0.0.1:5000"}
+2026-10-28T06:51:11.650150716Z {"level":30,"time":"2026-10-28T06:51:11.647Z","pid":1,"hostname":"a8daabc2fe86","region":"not-specified","appVersion":"1.68.10","msg":"Server listening at http://172.31.0.6:5000"}
+2026-10-28T06:51:11.650155341Z {"level":30,"time":"2026-10-28T06:51:11.648Z","pid":1,"hostname":"a8daabc2fe86","region":"not-specified","appVersion":"1.68.10","type":"server","msg":"[Server] Started Successfully"}
+2026-10-28T06:53:01.849865503Z {"level":30,"time":"2026-10-28T06:53:01.800Z","pid":1,"hostname":"a8daabc2fe86","region":"not-specified","appVersion":"1.68.10","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+2026-10-28T06:53:01.850188628Z {"level":30,"time":"2026-10-28T06:53:01.813Z","pid":1,"hostname":"a8daabc2fe86","region":"not-specified","appVersion":"1.68.10","type":"server","msg":"[Server] Stopping"}
+2026-10-28T06:53:01.850207003Z {"level":30,"time":"2026-10-28T06:53:01.833Z","pid":1,"hostname":"a8daabc2fe86","region":"not-specified","appVersion":"1.68.10","type":"server","msg":"[Server] Exited"}
+2026-10-28T06:53:01.850219587Z {"level":30,"time":"2026-10-28T06:53:01.841Z","pid":1,"hostname":"a8daabc2fe86","region":"not-specified","appVersion":"1.68.10","type":"pubsub","msg":"[PubSub] Stopping"}
+2026-10-28T06:53:01.866695878Z {"level":30,"time":"2026-10-28T06:53:01.863Z","pid":1,"hostname":"a8daabc2fe86","region":"not-specified","appVersion":"1.68.10","type":"pubsub","msg":"[PubSub] Exited"}
+2026-10-28T06:53:01.866756670Z {"level":30,"time":"2026-10-28T06:53:01.865Z","pid":1,"hostname":"a8daabc2fe86","region":"not-specified","appVersion":"1.68.10","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}

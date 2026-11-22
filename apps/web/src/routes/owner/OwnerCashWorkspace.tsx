@@ -1,5 +1,6 @@
-import { Suspense, type ReactNode } from 'react';
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { Suspense, useEffect, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   ArrowLeftRight,
   CircleAlert,
@@ -11,8 +12,12 @@ import {
 import type { OwnerSessionWindows } from '@avyl/sync-contracts';
 import { useAccess } from '../../auth/useAccess';
 import { getSupabaseClient } from '../../data/remote/client';
-import { ownerDashboardReads } from '../../data/remote/owner-dashboard';
+import { invalidateOwnerModules, ownerDashboardReads } from '../../data/remote/owner-dashboard';
 import { CashDepositCustodyPanel } from '../../features/cash/CashDepositCustodyPanel';
+import { useShopSession } from '../../features/sessions/useShopSession';
+import { ensureSetupSession } from '../../features/sessions/ensure-setup-session';
+import { CashRecordGuide, OwnerOpeningCashPanel } from './OwnerCashMovementActions';
+import { cashAlreadyStarted, type OpeningCashSession } from './opening-cash';
 import { CashVarianceReview } from './CashVarianceReview';
 import { OwnerPageTitle } from './OwnerPageTitle';
 import { Money } from './OwnerMoney';
@@ -596,15 +601,15 @@ export function CashOverviewSection() {
               {noBasis && matched?.state === 'OPEN' && (
                 <Banner
                   status="INCOMPLETE"
-                  title="Record the opening float"
+                  title="Opening cash is not set"
                   action={
-                    <Link className="luna-ws-button" to="/owner">
-                      Go to Shop Overview
+                    <Link className="luna-ws-button" to="/owner/cash/movements#cash-opening">
+                      Set opening cash
                     </Link>
                   }
                 >
-                  This session has no opening cash basis yet. Record the opening float on Shop
-                  Overview before trading starts.
+                  LUNA can’t calculate expected cash until opening cash is set. You set it on the
+                  Movements tab, before trading starts.
                 </Banner>
               )}
               <div className="luna-ws-pair">
@@ -813,12 +818,60 @@ function LegacyDeposits({ cash }: { cash: OwnerCashSummary }) {
 
 export function CashMovementsSection() {
   const { account } = useAccess();
+  const queryClient = useQueryClient();
+  const location = useLocation();
   const cashRead = useCashSummary();
   const session = useSessionWindows();
+  const shopSession = useShopSession({ includeClosed: true });
   const current = session.data?.currentSession ?? null;
   const owner = account?.role === 'owner' ? account : null;
+
+  // A link such as /owner/cash/movements#cash-opening should land on that part of the page. The router
+  // changes the URL but does not scroll to a hash, so do it here.
+  useEffect(() => {
+    const id = location.hash.slice(1);
+    if (id) document.getElementById(id)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  }, [location.hash, owner?.shopId]);
+
+  const openingSession: OpeningCashSession = session.isError
+    ? { kind: 'failed' }
+    : session.data === undefined
+      ? { kind: 'loading' }
+      : current
+        ? { kind: 'state', state: current.state, sessionId: current.sessionId }
+        : { kind: 'none' };
+
+  // After the server accepts opening cash, re-read the figures. Resolves false if that re-read failed, so
+  // a recorded amount is never reported as a failure just because the refresh did not land.
+  async function refreshAfterOpeningCash(): Promise<boolean> {
+    if (account?.shopId && account.authGeneration != null) {
+      await invalidateOwnerModules(queryClient, account.shopId, account.authGeneration, [
+        'home',
+        'cash',
+        'session',
+      ]);
+    }
+    const [cash, windows] = await Promise.all([cashRead.refetch(), session.refetch()]);
+    return !cash.isError && !windows.isError;
+  }
+
   return (
     <section className="luna-cash-section" aria-label="Cash movements">
+      {owner?.shopId && (
+        <>
+          <OwnerOpeningCashPanel
+            key={owner.shopId}
+            basisSource={cashRead.data?.basisSource}
+            cashStarted={cashAlreadyStarted(cashRead.data)}
+            ensureSession={() => ensureSetupSession(shopSession)}
+            online={shopSession.isOnline && !shopSession.loading}
+            onRecorded={refreshAfterOpeningCash}
+            session={openingSession}
+            shopId={owner.shopId}
+          />
+          <CashRecordGuide />
+        </>
+      )}
       <CashSummaryFrame read={cashRead} name="cash movements" noSession={null}>
         {(cash) => (
           <>
@@ -840,18 +893,22 @@ export function CashMovementsSection() {
       {owner && (
         <div className="luna-cash-expenses">
           {current && (
-            <OwnerOperatingExpenseForm
-              account={owner}
-              sessionId={current.sessionId}
-              sessionState={current.state}
-              businessDate={current.businessDate}
-            />
+            <div id="cash-till-expense">
+              <OwnerOperatingExpenseForm
+                account={owner}
+                sessionId={current.sessionId}
+                sessionState={current.state}
+                businessDate={current.businessDate}
+              />
+            </div>
           )}
-          <OwnerOffSessionOperatingExpenseForm account={owner} />
+          <div id="cash-off-till-expense">
+            <OwnerOffSessionOperatingExpenseForm account={owner} />
+          </div>
         </div>
       )}
       {owner && (
-        <div className="owner-card luna-panel luna-fp-panel luna-cash-custody">
+        <div className="owner-card luna-panel luna-fp-panel luna-cash-custody" id="cash-custody">
           <CashDepositCustodyPanel sessionId={current?.sessionId ?? null} />
         </div>
       )}

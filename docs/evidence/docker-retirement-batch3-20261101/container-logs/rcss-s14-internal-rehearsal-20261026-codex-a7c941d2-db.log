@@ -1,0 +1,51 @@
+2026-10-26T17:41:46.273420299Z The files belonging to this database system will be owned by user "postgres".
+2026-10-26T17:41:46.273454883Z This user must also own the server process.
+2026-10-26T17:41:46.273458633Z 
+2026-10-26T17:41:46.280103216Z Using language tag "en-US" for ICU locale "en_US.UTF-8".
+2026-10-26T17:41:46.281900174Z The database cluster will be initialized with this locale configuration:
+2026-10-26T17:41:46.281910258Z   locale provider:   icu
+2026-10-26T17:41:46.281911466Z   default collation: en-US
+2026-10-26T17:41:46.281912466Z   LC_COLLATE:  en_US.UTF-8
+2026-10-26T17:41:46.281913633Z   LC_CTYPE:    en_US.UTF-8
+2026-10-26T17:41:46.281914549Z   LC_MESSAGES: en_US.UTF-8
+2026-10-26T17:41:46.281915299Z   LC_MONETARY: en_US.UTF-8
+2026-10-26T17:41:46.281916049Z   LC_NUMERIC:  en_US.UTF-8
+2026-10-26T17:41:46.281916758Z   LC_TIME:     en_US.UTF-8
+2026-10-26T17:41:46.281917508Z The default text search configuration will be set to "english".
+2026-10-26T17:41:46.281918466Z 
+2026-10-26T17:41:46.281919216Z Data page checksums are disabled.
+2026-10-26T17:41:46.281921091Z 
+2026-10-26T17:41:46.281986883Z fixing permissions on existing directory /var/lib/postgresql/data ... ok
+2026-10-26T17:41:46.284212174Z creating subdirectories ... ok
+2026-10-26T17:41:46.284395008Z selecting dynamic shared memory implementation ... posix
+2026-10-26T17:41:46.332594341Z selecting default "max_connections" ... 100
+2026-10-26T17:41:46.351698633Z selecting default "shared_buffers" ... 128MB
+2026-10-26T17:41:46.491415758Z selecting default time zone ... UTC
+2026-10-26T17:41:46.492675966Z creating configuration files ... ok
+2026-10-26T17:41:46.755923425Z running bootstrap script ... ok
+2026-10-26T17:41:47.404774258Z performing post-bootstrap initialization ... ok
+2026-10-26T17:41:47.508971258Z syncing data to disk ... ok
+2026-10-26T17:41:47.509010758Z 
+2026-10-26T17:41:47.509015258Z 
+2026-10-26T17:41:47.509019633Z Success. You can now start the database server using:
+2026-10-26T17:41:47.509023717Z 
+2026-10-26T17:41:47.509027925Z     /nix/var/nix/profiles/default/bin/pg_ctl -D /var/lib/postgresql/data -l logfile start
+2026-10-26T17:41:47.509037425Z 
+2026-10-26T17:41:47.509024133Z initdb: warning: enabling "trust" authentication for local connections
+2026-10-26T17:41:47.509047883Z initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+2026-10-26T17:41:47.550804008Z waiting for server to start.... 2026-10-26 17:41:47.550 UTC [45] LOG:  pgaudit extension initialized
+2026-10-26T17:41:47.592886675Z  2026-10-26 17:41:47.592 UTC [45] LOG:  pgsodium primary server secret key loaded
+2026-10-26T17:41:47.604214717Z  2026-10-26 17:41:47.604 UTC [45] LOG:  vault primary server secret key loaded
+2026-10-26T17:41:47.789387092Z  2026-10-26 17:41:47.789 UTC [45] LOG:  starting PostgreSQL 17.11 on aarch64-unknown-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit
+2026-10-26T17:41:47.790380425Z  2026-10-26 17:41:47.790 UTC [45] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-10-26T17:41:47.794491592Z  2026-10-26 17:41:47.794 UTC [55] LOG:  database system was shut down at 2026-10-26 17:41:47 UTC
+2026-10-26T17:41:47.800860050Z  2026-10-26 17:41:47.800 UTC [45] LOG:  database system is ready to accept connections
+2026-10-26T17:41:47.804624008Z  2026-10-26 17:41:47.804 UTC [59] LOG:  pg_cron scheduler started
+2026-10-26T17:41:47.841649133Z  done
+2026-10-26T17:41:47.841676550Z server started
+2026-10-26T17:41:47.850991717Z 
+2026-10-26T17:41:47.851004842Z /usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/init-scripts
+2026-10-26T17:41:47.851009633Z 
+2026-10-26T17:41:47.851014008Z /usr/local/bin/docker-entrypoint.sh: running /docker-entrypoint-initdb.d/migrate.sh
+2026-10-26T17:41:47.862990092Z [local] 2026-10-26 17:41:47.862 UTC [68] supabase_admin@postgres FATAL:  role "supabase_admin" does not exist
+2026-10-26T17:41:47.862991550Z psql: error: connection to server on socket "/var/run/postgresql/.s.PGSQL.5432" failed: FATAL:  role "supabase_admin" does not exist

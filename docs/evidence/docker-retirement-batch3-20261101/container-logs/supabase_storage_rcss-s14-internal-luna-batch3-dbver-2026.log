@@ -1,0 +1,11 @@
+2026-10-28T06:24:52.577321926Z {"level":30,"time":1793168692568,"pid":1,"hostname":"fa021364100f","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Running vector_store migrations"}
+2026-10-28T06:24:52.666450885Z {"level":30,"time":1793168692665,"pid":1,"hostname":"fa021364100f","region":"not-specified","appVersion":"1.80.2","type":"migrations","msg":"[Migrations] Created database storage_vectors"}
+2026-10-28T06:24:53.818034843Z {"level":30,"time":1793168693815,"pid":1,"hostname":"fa021364100f","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://127.0.0.1:5000"}
+2026-10-28T06:24:53.818296135Z {"level":30,"time":1793168693815,"pid":1,"hostname":"fa021364100f","region":"not-specified","appVersion":"1.80.2","msg":"Server listening at http://172.25.0.7:5000"}
+2026-10-28T06:24:53.818305343Z {"level":30,"time":1793168693816,"pid":1,"hostname":"fa021364100f","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Started Successfully"}
+2026-10-28T06:40:27.323266001Z {"level":30,"time":1793169626744,"pid":1,"hostname":"fa021364100f","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] Received SIGTERM, shutting down"}
+2026-10-28T06:40:27.323573418Z {"level":30,"time":1793169627014,"pid":1,"hostname":"fa021364100f","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Stopping"}
+2026-10-28T06:40:27.323582793Z {"level":30,"time":1793169627173,"pid":1,"hostname":"fa021364100f","region":"not-specified","appVersion":"1.80.2","type":"server","msg":"[Server] Exited"}
+2026-10-28T06:40:27.323587459Z {"level":30,"time":1793169627253,"pid":1,"hostname":"fa021364100f","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Stopping"}
+2026-10-28T06:40:27.413941251Z {"level":30,"time":1793169627352,"pid":1,"hostname":"fa021364100f","region":"not-specified","appVersion":"1.80.2","type":"pubsub","msg":"[PubSub] Exited"}
+2026-10-28T06:40:27.413968793Z {"level":30,"time":1793169627396,"pid":1,"hostname":"fa021364100f","region":"not-specified","appVersion":"1.80.2","type":"shutdown","msg":"[Server] SIGTERM Shutdown successfully"}

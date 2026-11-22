@@ -14,3 +14,9 @@ test-results-costing/
 .supabase/
 supabase/.temp/
 docs/reference/
+test-results-cash/
+test-results-system-screens/
+test-results-overview/
+# Raw local Supabase start logs print stack JWTs and secrets; keep them out of Git.
+docs/evidence/docker-retirement-batch3-20261101/identity-metadata/b3-r6/supabase-start.log
+docs/evidence/sprint-13-3-corrections-2026-10-21/disposable-analytics-disabled-restart-2026-10-22.log

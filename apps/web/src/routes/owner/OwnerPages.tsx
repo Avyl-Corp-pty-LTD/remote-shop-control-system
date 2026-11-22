@@ -1,6 +1,6 @@
 import { lazy, useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { CircleCheck, CircleSlash } from 'lucide-react';
 import { logReaderFailure, readerDiagnostic } from './ownerCostingCopy';
 import {
@@ -8,7 +8,6 @@ import {
   ownerDashboardReads,
   ownerModulePrefix,
   ownerQueryKey,
-  ownerResponseAge,
   recordOwnerReceipt,
 } from '../../data/remote/owner-dashboard';
 import {
@@ -20,7 +19,7 @@ import {
 import { useOwnerRead } from './use-owner-read';
 import { ownerDashboardViewFor } from './owner-navigation';
 import { OwnerPageTitle } from './OwnerPageTitle';
-import ExistingOwnerHome from './OwnerHomePage';
+import { OwnerOverviewDashboard } from './OwnerOverview';
 import ExistingStock from './OwnerStockPage';
 import { Money } from './OwnerMoney';
 import {
@@ -32,7 +31,6 @@ import {
 } from './owner-workspace-ui';
 import { CatalogueWorkspace } from '../../features/catalogue/CatalogueWorkspace';
 import type {
-  OwnerProfitabilityReportV1,
   OwnerActivityItem,
   OwnerActivityItemsPage as ActivityPageData,
   OwnerExpenseRegisterV3,
@@ -40,14 +38,10 @@ import type {
 } from '@avyl/sync-contracts';
 import { getSupabaseClient } from '../../data/remote/client';
 import { useAccess } from '../../auth/useAccess';
-import { actionCountCopy, attentionEntries } from './attention-presentation';
-import { AttentionPreviewRows } from './AttentionPresentation';
 import { formatRefundActivity, parseRefundActivity } from './RefundPresentation.helpers';
-import { RefundLifecycleTile } from './RefundPresentation';
 import { OwnerReportsWorkspace } from './OwnerReportsWorkspace';
-import { formatProfitabilityMargin } from './report-presentation';
 import { SESSION_STATE_COPY, cashBasisSourceLabel, cashDifference } from './cash-presentation';
-import { businessDateToday, formatBusinessDate, lastIncludedDate } from './report-period';
+import { formatBusinessDate, lastIncludedDate } from './report-period';
 import {
   readOwnerCustomers,
   registerOwnerCustomer,
@@ -88,12 +82,6 @@ const qualityCopy = {
   NEEDS_ATTENTION: 'Needs attention',
   UNKNOWN: 'Unknown',
 } as const;
-const freshnessCopy = {
-  CURRENT: 'Checked in recently',
-  RECENT: 'Check-in is aging',
-  STALE: 'Check-in is stale',
-  UNKNOWN: 'No check-in recorded',
-} as const;
 const stockCountCopy = {
   NO_CLOSING_IN_PROGRESS: 'No closing in progress',
   NOT_SUBMITTED: 'Not submitted',
@@ -102,28 +90,6 @@ const stockCountCopy = {
   BLOCKED: 'Blocked',
   RECONCILIATION_REQUIRED: 'Reconciliation required',
   RECONCILED: 'Reconciled',
-} as const;
-const cashCountCopy = {
-  NOT_SUBMITTED: 'Not submitted',
-  SUBMITTED: 'Submitted',
-  NOT_APPLICABLE: 'Not applicable',
-  DISCREPANCY: 'Discrepancy',
-  NO_CLOSING_IN_PROGRESS: 'No closing in progress',
-  BLOCKED: 'Blocked',
-  RECONCILIATION_REQUIRED: 'Reconciliation required',
-  RECONCILED: 'Reconciled',
-} as const;
-const sessionStateCopy = {
-  OPEN: 'Open',
-  ACTIVE: 'Trading',
-  CLOSING: 'Closing',
-  CLOSED: 'Closed',
-} as const;
-const freshnessStatusCopy = {
-  CURRENT: 'Checked in recently',
-  RECENT: 'Check-in is aging',
-  STALE: 'Check-in is stale',
-  UNKNOWN: 'No check-in recorded',
 } as const;
 function ReadState({ loading, failed }: { loading: boolean; failed: boolean }) {
   if (loading)
@@ -139,99 +105,6 @@ function ReadState({ loading, failed }: { loading: boolean; failed: boolean }) {
       </p>
     );
   return null;
-}
-function Section({
-  title,
-  to,
-  titleTo,
-  linkLabel = 'View details',
-  id,
-  className,
-  children,
-}: {
-  title: string;
-  to?: string;
-  /** Renders the title itself as the link (LUNA Cash and Stock cards). */
-  titleTo?: string;
-  linkLabel?: string;
-  id?: string;
-  className?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section
-      id={id}
-      className={className ? `owner-card ${className}` : 'owner-card'}
-      tabIndex={id ? -1 : undefined}
-    >
-      <div className="owner-card-heading">
-        <h2>{titleTo ? <Link to={titleTo}>{title}</Link> : title}</h2>
-        {to && <Link to={to}>{linkLabel}</Link>}
-      </div>
-      {children}
-    </section>
-  );
-}
-/** Relative gross sales per trading session; exact amounts are listed under Performance. */
-function SalesTrend({
-  sessions,
-}: {
-  sessions: readonly {
-    sessionId: string;
-    businessDate: string;
-    grossSalesCents: string;
-    inProgress: boolean;
-  }[];
-}) {
-  const bars = [...sessions]
-    .sort((a, b) => a.businessDate.localeCompare(b.businessDate))
-    .map((session) => {
-      try {
-        const cents = BigInt(session.grossSalesCents);
-        return { session, cents: cents < 0n ? 0n : cents };
-      } catch {
-        return { session, cents: null };
-      }
-    });
-  if (bars.length === 0) return null;
-  const max = bars.reduce(
-    (top, bar) => (bar.cents !== null && bar.cents > top ? bar.cents : top),
-    0n,
-  );
-  return (
-    <figure className="luna-trend">
-      <div className="luna-trend-bars" aria-hidden="true">
-        {bars.map(({ session, cents }) => (
-          <span
-            key={session.sessionId}
-            className={`luna-trend-bar${session.inProgress ? ' luna-trend-live' : ''}${cents === null ? ' luna-trend-unknown' : ''}`}
-            style={{
-              height:
-                cents === null || max === 0n
-                  ? undefined
-                  : `${Math.max(4, Number((cents * 100n) / max))}%`,
-            }}
-            title={`${session.businessDate}: ${cents === null ? 'amount unknown' : (formatOwnerMoney(cents.toString()) ?? 'amount unknown')}`}
-          />
-        ))}
-      </div>
-      <figcaption>
-        Gross sales by trading session, oldest to newest
-        {bars.some(({ session }) => session.inProgress) ? '; the outlined bar is in progress' : ''}.
-        Exact amounts are under Performance.
-      </figcaption>
-    </figure>
-  );
-}
-function cashVarianceCopy(varianceCents: string | null) {
-  if (varianceCents === null) return 'Expected amount unknown';
-  const variance = BigInt(varianceCents);
-  if (variance === 0n) return 'Matches expected R0.00';
-  const magnitude = variance < 0n ? -variance : variance;
-  return `${variance < 0n ? 'SHORT' : 'OVER'} ${formatOwnerMoney(magnitude.toString()) ?? 'amount unknown'}`;
-}
-function Quality({ value }: { value: keyof typeof qualityCopy }) {
-  return <span className="owner-chip">Data quality: {qualityCopy[value]}</span>;
 }
 function actorLabel(role: 'owner' | 'worker' | 'system' | 'unknown') {
   return { owner: 'Owner', worker: 'Worker', system: 'AVYL', unknown: 'Actor unknown' }[role];
@@ -250,417 +123,6 @@ export default function OwnerHomePage() {
     case 'operations':
       return <OwnerOperationsPage />;
   }
-}
-
-function OwnerOverviewDashboard() {
-  const { account } = useAccess();
-  const location = useLocation();
-  useEffect(() => {
-    // Search and System status links address Home sections by fragment.
-    const target = location.hash ? document.getElementById(location.hash.slice(1)) : null;
-    if (!target) return;
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    target.scrollIntoView?.({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
-    if (target.tabIndex === -1) target.focus({ preventScroll: true });
-  }, [location.hash, location.key]);
-  const home = useOwnerRead('home', null, (shop) => ownerDashboardReads.home(readClient(), shop));
-  const attention = useOwnerRead('attention', { limit: 5 }, (shop) =>
-    ownerDashboardReads.attention(readClient(), shop, 5),
-  );
-  const system = useOwnerRead('freshness', null, (shop) =>
-    ownerDashboardReads.freshness(readClient(), shop),
-  );
-  const sales = useOwnerRead('sales', '7_TRADING_SESSIONS', (shop) =>
-    ownerDashboardReads.sales(readClient(), shop, '7_TRADING_SESSIONS'),
-  );
-  const today = businessDateToday();
-  const comparisonDate = new Date(`${today}T00:00:00Z`);
-  comparisonDate.setUTCDate(comparisonDate.getUTCDate() - 1);
-  const priorDay = comparisonDate.toISOString().slice(0, 10);
-  const netSales = useOwnerRead('reports-sales-v1', { period: 'DAY', anchorDate: today }, (shop) =>
-    ownerDashboardReads.salesReportV1(readClient(), shop, 'DAY', today),
-  );
-  const currentProfitability = useOwnerRead(
-    'reports-profitability-v1',
-    { period: 'DAY', anchorDate: today },
-    (shop) => ownerDashboardReads.profitabilityReportV1(readClient(), shop, 'DAY', today),
-  );
-  const comparisonProfitability = useOwnerRead(
-    'reports-profitability-v1',
-    { period: 'DAY', anchorDate: priorDay },
-    (shop) => ownerDashboardReads.profitabilityReportV1(readClient(), shop, 'DAY', priorDay),
-  );
-  const activity = useOwnerRead('activity', { limit: 5 }, (shop) =>
-    ownerDashboardReads.activity(readClient(), shop, 5),
-  );
-  const sessions = useOwnerRead('session', null, (shop) =>
-    ownerDashboardReads.session(readClient(), shop),
-  );
-  const cash = useOwnerRead('cash', null, (shop) => ownerDashboardReads.cash(readClient(), shop));
-  const stock = useOwnerRead('stock', null, (shop) =>
-    ownerDashboardReads.stock(readClient(), shop),
-  );
-  const [responseAge, setResponseAge] = useState<'CURRENT' | 'RECENT' | 'STALE' | 'UNKNOWN'>(
-    'UNKNOWN',
-  );
-  useEffect(() => {
-    const key = ownerQueryKey(account?.shopId ?? '', account?.authGeneration ?? -1, 'home');
-    const update = () => setResponseAge(ownerResponseAge(key));
-    update();
-    const timer = window.setInterval(update, 10_000);
-    return () => window.clearInterval(timer);
-  }, [account?.shopId, account?.authGeneration, home.data?.asOf]);
-  const homeData = home.data;
-  const responseAgeCopy = {
-    CURRENT: 'Current',
-    RECENT: 'Recent',
-    STALE: 'Stale',
-    UNKNOWN: 'Unknown',
-  } as const;
-  const currentSession = sessions.data?.currentSession ?? null;
-  const homeCashCount =
-    homeData?.cash.countState === 'NOT_SUBMITTED' &&
-    (currentSession?.state === 'ACTIVE' || currentSession?.state === 'OPEN')
-      ? 'No count yet — no closing in progress'
-      : homeData?.cash.countState
-        ? cashCountCopy[homeData.cash.countState]
-        : 'Unknown';
-  const sessionState = sessions.isError
-    ? 'unavailable'
-    : currentSession
-      ? currentSession.state.toLowerCase()
-      : sessions.data?.status === 'NO_CURRENT_BUSINESS_SESSION'
-        ? 'none'
-        : 'unknown';
-  return (
-    <div className="owner-page luna-home">
-      <OwnerPageTitle>Shop Overview</OwnerPageTitle>
-      <div className="owner-module-grid luna-home-grid">
-        <div className="luna-home-column">
-          <section
-            id="owner-overview"
-            className="owner-card luna-panel luna-overview"
-            aria-labelledby="owner-overview-title"
-            tabIndex={-1}
-          >
-            <div className="luna-panel-head">
-              <h2 id="owner-overview-title">Shop pulse</h2>
-              <p className="luna-shop-name">{account?.shopName ?? 'Shop'}</p>
-            </div>
-            <div className="luna-overview-body">
-              <div className="luna-session" data-state={sessionState}>
-                <p className="luna-session-label">Session</p>
-                <p className="luna-session-state">
-                  <span className="luna-status-dot" aria-hidden="true" />
-                  {currentSession ? (
-                    <span>
-                      {sessionStateCopy[currentSession.state]} ·{' '}
-                      <span className="luna-nowrap">{currentSession.businessDate}</span>
-                    </span>
-                  ) : sessions.data?.status === 'NO_CURRENT_BUSINESS_SESSION' ? (
-                    'No current business session'
-                  ) : (
-                    'Session status unknown'
-                  )}
-                </p>
-                <ReadState loading={sessions.isLoading} failed={sessions.isError} />
-                {!sessions.isError && currentSession && (
-                  <>
-                    <p>Opened {formatOwnerTime(currentSession.openedAt)}</p>
-                    {currentSession.continuesPastMidnight && (
-                      <p>This session continues past midnight.</p>
-                    )}
-                    {currentSession.orderBasis === 'unknown' && <p>Session order is uncertain.</p>}
-                  </>
-                )}
-              </div>
-              <dl className="luna-facts">
-                <div>
-                  <dt>Worker/tablet freshness</dt>
-                  <dd>
-                    {system.isError
-                      ? 'Unavailable'
-                      : system.data?.devices
-                          .map((d) => freshnessStatusCopy[d.freshness])
-                          .join(', ') || 'Unknown'}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Dashboard response age</dt>
-                  <dd>{responseAgeCopy[responseAge]}</dd>
-                </div>
-                <div>
-                  <dt>Data quality</dt>
-                  <dd>{homeData ? qualityCopy[homeData.quality] : 'Unknown'}</dd>
-                </div>
-                <div>
-                  <dt>Needs action</dt>
-                  <dd>
-                    {attention.isError
-                      ? 'Unavailable'
-                      : attention.data
-                        ? `${attention.data.totals.actionable} attention ${attention.data.totals.actionable === 1 ? 'item' : 'items'}`
-                        : 'Loading…'}
-                  </dd>
-                </div>
-              </dl>
-            </div>
-          </section>
-          <div className="luna-home-pair">
-            <Section id="owner-cash" title="Cash" titleTo="/owner/cash" className="luna-panel">
-              <ReadState loading={home.isLoading} failed={home.isError} />
-              {homeData?.cash.status === 'AVAILABLE' ? (
-                <>
-                  <p>
-                    Expected amount: <Money cents={homeData.cash.expectedCents} />
-                  </p>
-                  <p>Count state: {homeCashCount}</p>
-                  {homeData.cash.possibleUnsynced && (
-                    <p>The tablet may have work it hasn't sent. We can't confirm this from here.</p>
-                  )}
-                  {cash.data?.status === 'AVAILABLE' &&
-                    currentSession &&
-                    cash.data.sessionId === currentSession.sessionId &&
-                    cash.data.latestCount?.varianceCents != null && (
-                      <p>
-                        Count difference: {cashVarianceCopy(cash.data.latestCount.varianceCents)}
-                      </p>
-                    )}
-                  {cash.data?.status === 'AVAILABLE' &&
-                    currentSession &&
-                    cash.data.sessionId === currentSession.sessionId &&
-                    cash.data.latestCount?.review && (
-                      <p>
-                        Review state:{' '}
-                        {cash.data.latestCount.review.status === 'NOT_APPLICABLE'
-                          ? 'Not applicable'
-                          : cash.data.latestCount.review.disposition === 'REOPENED'
-                            ? 'Review reopened'
-                            : cash.data.latestCount.review.disposition === 'REVIEWED'
-                              ? 'Reviewed'
-                              : 'Not yet reviewed'}
-                      </p>
-                    )}
-                  <Quality value={homeData.cash.quality} />
-                </>
-              ) : home.isLoading ? null : (
-                <p>
-                  {homeData?.cash.status === 'NO_CURRENT_BUSINESS_SESSION'
-                    ? 'No current business session'
-                    : 'Cash information unavailable'}
-                </p>
-              )}
-            </Section>
-            <Section id="owner-stock" title="Stock" titleTo="/owner/stock" className="luna-panel">
-              <ReadState loading={home.isLoading} failed={home.isError} />
-              {homeData?.stock.status === 'AVAILABLE' && homeData.stock.counts ? (
-                <>
-                  <p>Out of stock: {homeData.stock.counts.outOfStock}</p>
-                  <p>Low stock: {homeData.stock.counts.lowStock}</p>
-                  <p>Not initialised: {homeData.stock.counts.notInitialized}</p>
-                  <p>
-                    Integrity:{' '}
-                    {homeData.stock.countState && homeData.stock.countState in stockCountCopy
-                      ? stockCountCopy[homeData.stock.countState as keyof typeof stockCountCopy]
-                      : 'Unknown'}
-                  </p>
-                  {stock.data?.status === 'AVAILABLE' && stock.data.counts && (
-                    <>
-                      <p>In stock without threshold: {stock.data.counts.missingThreshold}</p>
-                      <p>Reconciliation required: {stock.data.reconciliationRequiredCount}</p>
-                      <p>Pending decisions: {stock.data.unresolvedDiscrepancyCount}</p>
-                    </>
-                  )}
-                  <Quality value={homeData.stock.quality} />
-                </>
-              ) : home.isLoading ? null : (
-                <p>Stock information unavailable</p>
-              )}
-            </Section>
-          </div>
-          <Section
-            id="owner-credit"
-            title="Credit"
-            to="/owner/credit-customers/overview"
-            className="luna-panel luna-credit"
-          >
-            <ReadState loading={home.isLoading} failed={home.isError} />
-            {homeData?.credit.status === 'AVAILABLE' ? (
-              <>
-                <p>
-                  Outstanding: <Money cents={homeData.credit.outstandingCents} />
-                </p>
-                <p>
-                  Overdue: <Money cents={homeData.credit.overdueCents} />
-                </p>
-                <p>Banned customers: {homeData.credit.bannedCustomers ?? 'Unknown'}</p>
-                <Quality value={homeData.credit.quality} />
-              </>
-            ) : home.isLoading ? null : (
-              <p>Credit information unavailable</p>
-            )}
-          </Section>
-        </div>
-        <div className="luna-home-column">
-          <Section
-            id="owner-sales"
-            title="Sales Data"
-            to="/owner/sales?window=TODAY"
-            linkLabel="View today's Sales"
-            className="luna-panel luna-sales"
-          >
-            <h3>Today</h3>
-            <ReadState loading={home.isLoading} failed={home.isError} />
-            {homeData?.sales.status === 'AVAILABLE' ? (
-              <div className="luna-stat-row">
-                <p className="luna-metric">
-                  Gross sales: <Money cents={homeData.sales.grossSalesCents} />
-                </p>
-                <p>
-                  Net sales:{' '}
-                  <Money cents={netSales.data?.metrics?.netCompletedSalesCents ?? null} />
-                </p>
-                <p>Transactions: {homeData.sales.transactionCount ?? 'Unknown'}</p>
-                <Quality value={homeData.sales.quality} />
-              </div>
-            ) : home.isLoading ? null : (
-              <p>
-                {homeData?.sales.status === 'NO_CURRENT_BUSINESS_SESSION'
-                  ? 'No current business session'
-                  : homeData?.sales.status === 'NO_TRADING_SESSIONS'
-                    ? 'No trading sessions in this window'
-                    : 'Sales information unavailable'}
-              </p>
-            )}
-            <div className="owner-sales-context">
-              <h3>Recent trading context — Last 7 trading sessions</h3>
-              <ReadState loading={sales.isLoading} failed={sales.isError} />
-              {sales.data?.status === 'AVAILABLE' && (
-                <>
-                  <SalesTrend sessions={sales.data.sessions} />
-                  <p>
-                    Average per sale (rounded):{' '}
-                    {sales.data.averageBasketDenominator === 0
-                      ? 'No sales'
-                      : (formatOwnerAverage(
-                          sales.data.averageBasketNumeratorCents,
-                          sales.data.averageBasketDenominator,
-                        ) ?? 'Unknown')}
-                  </p>
-                  <p>
-                    Payment mix — Cash <Money cents={sales.data.cashCents} /> · Card{' '}
-                    <Money cents={sales.data.cardCents} /> · Credit{' '}
-                    <Money cents={sales.data.creditCents} /> · Unallocated{' '}
-                    <Money cents={sales.data.unallocatedTenderCents} />
-                  </p>
-                  <Link to="/owner/sales?window=7">View last 7 trading sessions</Link>
-                </>
-              )}
-            </div>
-          </Section>
-          <Section
-            id="owner-attention-preview"
-            title="Attention"
-            to="/owner/attention"
-            linkLabel="Open Attention"
-            className="luna-panel luna-operations"
-          >
-            <ReadState loading={attention.isLoading} failed={attention.isError} />
-            {attention.data && (
-              <>
-                <p className="owner-attention-headline">
-                  {actionCountCopy(attention.data.totals.actionable)}
-                </p>
-                <AttentionPreviewRows entries={attentionEntries([attention.data]).slice(0, 5)} />
-                {attention.data.items.length === 0 && attention.data.totals.openParents === 0 && (
-                  <p>No open attention items.</p>
-                )}
-              </>
-            )}
-            {homeData && <RefundLifecycleTile value={homeData.refundLifecycle} />}
-          </Section>
-        </div>
-      </div>
-      <div className="luna-home-more">
-        <section
-          id="owner-decisions"
-          className="owner-card luna-panel luna-decisions"
-          aria-labelledby="owner-decisions-title"
-          tabIndex={-1}
-        >
-          <h2 id="owner-decisions-title">Decisions and closing support</h2>
-          {sessions.data ? (
-            <ExistingOwnerHome
-              showTitle={false}
-              canonicalSession={currentSession}
-              canonicalSessionStatus={sessions.data.status}
-              onSessionMutationSuccess={() =>
-                Promise.all([sessions.refresh(), home.refresh(), cash.refresh()])
-              }
-            />
-          ) : (
-            <ReadState loading={sessions.isLoading} failed={sessions.isError} />
-          )}
-        </section>
-        <Section
-          id="system"
-          title="System"
-          to="/owner#system"
-          linkLabel="System status"
-          className="luna-panel"
-        >
-          <ReadState loading={system.isLoading} failed={system.isError} />
-          {system.data && (
-            <>
-              <Quality value={system.data.quality} />
-              {system.data.devices.map((d) => (
-                <p key={d.deviceId}>
-                  {d.deviceLabel ?? 'Worker tablet'} · {d.enrolled ? 'Enrolled' : 'Not enrolled'} ·{' '}
-                  {freshnessCopy[d.freshness]} · {formatOwnerTime(d.observedAt)}
-                  {d.appVersion ? ` · app ${d.appVersion}` : ''}
-                  {d.reportedPendingCount ? ` · ${d.reportedPendingCount} reported waiting` : ''}
-                </p>
-              ))}
-              <p>Last canonical shop operation: {formatOwnerTime(system.data.lastOperationAt)}</p>
-            </>
-          )}
-        </Section>
-        <Section
-          id="owner-performance"
-          title="Performance"
-          to="/owner/reports?period=DAY"
-          className="luna-panel"
-        >
-          <p>Physical product gross profit · Excludes digital services</p>
-          <PerformancePeriod
-            label="Current period"
-            date={today}
-            data={currentProfitability.data}
-            loading={currentProfitability.isLoading}
-            failed={currentProfitability.isError}
-          />
-          <PerformancePeriod
-            label="Comparison period"
-            date={priorDay}
-            data={comparisonProfitability.data}
-            loading={comparisonProfitability.isLoading}
-            failed={comparisonProfitability.isError}
-          />
-          <Link to="/owner/reports?period=DAY">Open Profitability report</Link>
-          <Link to="/owner/reports?period=DAY#sales-report">Open underlying sales report</Link>
-        </Section>
-        <Section
-          id="owner-activity"
-          title="Recent activity"
-          to="/owner/activity"
-          className="luna-panel"
-        >
-          <ReadState loading={activity.isLoading} failed={activity.isError} />
-          {activity.data && <ActivityRows items={activity.data.items.slice(0, 5)} />}
-        </Section>
-      </div>
-    </div>
-  );
 }
 
 const activityEventCopy: Record<string, string> = {
@@ -1449,61 +911,6 @@ export function OwnerSaleDetailPage() {
         </>
       )}
     </div>
-  );
-}
-
-function PerformancePeriod({
-  label,
-  date,
-  data,
-  loading,
-  failed,
-}: {
-  readonly label: string;
-  readonly date: string;
-  readonly data: OwnerProfitabilityReportV1 | undefined;
-  readonly loading: boolean;
-  readonly failed: boolean;
-}) {
-  return (
-    <section aria-label={`${label} physical trading profitability`}>
-      <h3>
-        {label} · {date}
-      </h3>
-      <ReadState loading={loading} failed={failed} />
-      {data?.status === 'NO_SESSIONS_IN_PERIOD' && <p>No trading sessions in this period.</p>}
-      {data?.status === 'AVAILABLE' && (
-        <>
-          <p>
-            Physical net sales: <Money cents={data.revenue?.physicalNetSalesCents ?? null} />
-          </p>
-          <p>
-            Digital net sales: <Money cents={data.revenue?.digitalNetSalesCents ?? null} />
-          </p>
-          <p>
-            Physical COGS: <Money cents={data.cost?.physicalCogsCents ?? null} />
-          </p>
-          <p>
-            Physical product gross profit:{' '}
-            <Money cents={data.grossProfit?.physicalProductGrossProfitCents ?? null} /> · Excludes
-            digital services
-          </p>
-          <p>Physical gross margin: {formatProfitabilityMargin(data)}</p>
-          <p>
-            Cost coverage: {data.cost?.availability ?? 'Unknown'} ·{' '}
-            {data.cost?.coveredEventCount ?? 0}/{data.cost?.requiredEventCount ?? 0} required events
-            covered
-          </p>
-          {data.cost?.missingEventCount ? (
-            <p role="status">{data.cost.missingEventCount} events have missing or unknown costs.</p>
-          ) : null}
-          {data.quality === 'MISMATCH' && (
-            <p role="alert">Financial reconciliation found conflicting facts.</p>
-          )}
-          {data.period.status === 'IN_PROGRESS' && <p>Period in progress; figures may change.</p>}
-        </>
-      )}
-    </section>
   );
 }
 

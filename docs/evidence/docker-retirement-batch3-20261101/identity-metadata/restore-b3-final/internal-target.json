@@ -1,0 +1,21 @@
+{
+  "projectId": "rcss-s14-internal-restore-b3-final-20261028",
+  "workdir": "/private/tmp/rcss-s14-internal/restore-b3-final-20261028",
+  "networkName": "rcss-s14-internal-restore-b3-final-20261028-net",
+  "networkId": "9a872d517ef9ab7e77171913347e3a6bc21d15faffda93d2e8fd8c3dd84bff40",
+  "database": "postgres",
+  "systemIdentifier": "7701650532529569829",
+  "serverVersionNum": 170011,
+  "migrationCount": 0,
+  "latestMigration": "none",
+  "dbContainer": "rcss-s14-internal-restore-b3-final-20261028-db",
+  "dbHostname": "db",
+  "containers": [
+    {
+      "name": "rcss-s14-internal-restore-b3-final-20261028-db",
+      "id": "61a17fcd5e3d4f18fac451e74f73cdc151c4283d472518b4732e6f52c5f8e552",
+      "image": "sha256:7374d196da7e301512cc5329e18040e0f7bb856287b323777cdadecccbc6c7e4",
+      "imageId": "sha256:7374d196da7e301512cc5329e18040e0f7bb856287b323777cdadecccbc6c7e4"
+    }
+  ]
+}

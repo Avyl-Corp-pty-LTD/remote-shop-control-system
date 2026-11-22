@@ -652,7 +652,7 @@ assert.equal(
   (
     await mustRpc(owner.token, 'owner_set_refund_policy_v2', {
       p_shop_id: overlapShopId,
-      p_return_window_days: 30,
+      p_return_window_days: 10,
       p_worker_per_refund_cents: '100000',
       p_worker_daily_cents: '200000',
       p_shop_daily_cents: '500000',

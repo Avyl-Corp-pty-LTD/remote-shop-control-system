@@ -1114,7 +1114,7 @@
 .worker-app .worker-luna-sale-columns,
 .worker-app .worker-luna-sale-row-summary {
   display: grid;
-  grid-template-columns: 5.5rem 7rem minmax(0, 1fr) 8.5rem 8rem 6.5rem;
+  grid-template-columns: 5.5rem 7rem minmax(0, 1fr) 6.5rem 8rem 8rem 6.5rem;
   align-items: center;
   gap: 0.75rem;
 }
@@ -1126,7 +1126,7 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
-.worker-app .worker-luna-sale-columns > span:nth-child(5) {
+.worker-app .worker-luna-sale-columns > span:nth-child(6) {
   text-align: right;
 }
 .worker-app .worker-luna-sale-list {
@@ -1289,14 +1289,46 @@
 .worker-app .worker-luna-sale-cell-items {
   grid-column: 3;
 }
-.worker-app .worker-luna-sale-cell-pay {
+.worker-app .worker-luna-sale-cell-copy {
   grid-column: 4;
 }
-.worker-app .worker-luna-sale-cell-amount {
+.worker-app .worker-luna-sale-cell-pay {
   grid-column: 5;
 }
-.worker-app .worker-luna-sale-toggle {
+.worker-app .worker-luna-sale-cell-amount {
   grid-column: 6;
+}
+.worker-app .worker-luna-sale-toggle {
+  grid-column: 7;
+}
+.worker-app .worker-luna-sale-copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-height: 2.75rem;
+  padding: 0.25rem 0.65rem;
+  border: 1px solid var(--worker-luna-line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--worker-luna-purple-strong);
+  font-size: 0.85rem;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.worker-app .worker-luna-sale-copy:hover {
+  background: var(--worker-luna-purple-soft);
+}
+.worker-app .worker-luna-sale-copy[data-state='copied'] {
+  border-color: var(--worker-luna-ok);
+  background: var(--worker-luna-ok-soft);
+  color: var(--worker-luna-ok);
+}
+.worker-app .worker-luna-sale-copy[data-state='failed'] {
+  border-color: var(--worker-luna-alert);
+  background: var(--worker-luna-alert-soft);
+  color: var(--worker-luna-alert);
 }
 @media (max-width: 760px) {
   .worker-app .worker-luna-sale-columns {
@@ -1319,7 +1351,11 @@
   }
   .worker-app .worker-luna-sale-cell-items {
     grid-row: 2;
-    grid-column: 1 / -1;
+    grid-column: 1;
+  }
+  .worker-app .worker-luna-sale-cell-copy {
+    grid-row: 2;
+    grid-column: 2;
   }
   .worker-app .worker-luna-sale-meta {
     display: flex;
@@ -1341,4 +1377,246 @@
   .worker-app .worker-luna-sale-label {
     display: inline;
   }
+}
+
+/* Worker Refunds: calm transactional cards on the shared LUNA surface. */
+.worker-app .worker-luna-refunds h3 {
+  margin: 0;
+  font-family: var(--worker-luna-display);
+  font-size: 1.05rem;
+}
+.worker-app .worker-luna-refunds p {
+  margin: 0;
+}
+.worker-app .worker-refund-hint {
+  color: var(--worker-luna-muted);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+.worker-app .worker-luna-empty {
+  padding: 0.8rem 1rem;
+  border-radius: 0.8rem;
+  background: var(--worker-luna-ground);
+  color: var(--worker-luna-muted);
+}
+.worker-app .worker-refund-find {
+  display: grid;
+  gap: 0.4rem;
+}
+.worker-app .worker-refund-find > label,
+.worker-app .worker-refund-reason {
+  font-weight: 650;
+}
+.worker-app .worker-refund-find-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.worker-app .worker-refund-find-row input {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+.worker-app .worker-luna-refunds :is(input, select) {
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #b9b9c2;
+  border-radius: 0.7rem;
+  background: #fff;
+  color: var(--worker-luna-ink);
+  font: inherit;
+}
+.worker-app .worker-refund-reason {
+  display: grid;
+  gap: 0.4rem;
+  max-width: 28rem;
+}
+.worker-app .worker-refund-sale {
+  display: grid;
+  gap: 0.9rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--worker-luna-line);
+}
+.worker-app .worker-refund-sale-head,
+.worker-app .worker-refund-request-head,
+.worker-app .worker-refund-tasks-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+.worker-app .worker-refund-tasks-head {
+  align-items: center;
+}
+.worker-app .worker-refund-chip {
+  display: inline-block;
+  padding: 0.2rem 0.7rem;
+  border-radius: 999px;
+  background: var(--worker-luna-ground);
+  color: var(--worker-luna-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.worker-app .worker-refund-chip[data-tone='ok'] {
+  background: var(--worker-luna-ok-soft);
+  color: var(--worker-luna-ok);
+}
+.worker-app .worker-refund-chip[data-tone='warn'] {
+  background: var(--worker-luna-warn-soft);
+  color: var(--worker-luna-warn);
+}
+.worker-app .worker-refund-chip[data-tone='alert'] {
+  background: var(--worker-luna-alert-soft);
+  color: var(--worker-luna-alert);
+}
+.worker-app .worker-refund-chip[data-tone='purple'] {
+  background: var(--worker-luna-purple-soft);
+  color: var(--worker-luna-purple-strong);
+}
+.worker-app .worker-luna-refunds .worker-table-scroll {
+  border: 1px solid var(--worker-luna-line);
+  border-radius: 0.9rem;
+}
+.worker-app .worker-luna-refunds .worker-table-scroll caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.worker-app .worker-luna-refunds .worker-table-scroll thead th {
+  color: var(--worker-luna-muted);
+  font-size: 0.78rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.worker-app .worker-luna-refunds .worker-table-scroll tbody tr:last-child :is(th, td) {
+  border-bottom: 0;
+}
+.worker-app .worker-refund-original-tender {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.9rem 1rem;
+  border-radius: 0.9rem;
+  background: var(--worker-luna-ground);
+}
+.worker-app .worker-refund-original-tender > p {
+  color: var(--worker-luna-muted);
+  font-size: 0.9rem;
+}
+.worker-app .worker-refund-original-tender dl,
+.worker-app .worker-refund-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 0.6rem 1rem;
+  margin: 0;
+}
+.worker-app .worker-refund-original-tender dl > div,
+.worker-app .worker-refund-facts > div {
+  min-width: 0;
+}
+.worker-app .worker-luna-refunds dt {
+  color: var(--worker-luna-muted);
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+.worker-app .worker-luna-refunds dd {
+  min-width: 0;
+  margin: 0.1rem 0 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.worker-app .worker-refund-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85rem;
+}
+.worker-app .worker-luna-refunds .worker-refund-cash-inputs {
+  margin: 0;
+  border: 1px solid var(--worker-luna-line);
+  border-radius: 0.9rem;
+}
+.worker-app .worker-refund-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.worker-app .worker-refund-decision {
+  display: grid;
+  gap: 0.5rem;
+  padding: 1rem;
+  border: 1px solid var(--worker-luna-line);
+  border-radius: 0.9rem;
+  background: #fbf8fd;
+}
+.worker-app .worker-refund-requests {
+  display: grid;
+  gap: 0.8rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.worker-app .worker-refund-requests > li {
+  display: grid;
+  gap: 0.7rem;
+  justify-items: start;
+  padding: 1rem;
+  border: 1px solid var(--worker-luna-line);
+  border-left: 4px solid var(--worker-luna-line);
+  border-radius: 0.9rem;
+  background: #fff;
+}
+.worker-app .worker-refund-requests > li[data-state='pending'] {
+  border-left-color: var(--worker-luna-warn);
+}
+.worker-app .worker-refund-requests > li[data-state='approved'] {
+  border-left-color: var(--worker-luna-purple);
+}
+.worker-app .worker-refund-requests > li[data-state='declined'] {
+  border-left-color: var(--worker-luna-alert);
+}
+.worker-app .worker-refund-requests > li[data-state='used'],
+.worker-app .worker-refund-requests > li[data-state='authorized'] {
+  border-left-color: var(--worker-luna-ok);
+}
+.worker-app .worker-refund-requests > li > :is(div, dl, p, section, fieldset) {
+  justify-self: stretch;
+}
+.worker-app .worker-refund-next {
+  padding: 0.55rem 0.8rem;
+  border-radius: 0.7rem;
+  background: var(--worker-luna-warn-soft);
+  color: var(--worker-luna-warn);
+  font-weight: 600;
+}
+.worker-app .worker-refund-card button:not(.worker-button) {
+  min-height: 2.75rem;
+  padding: 0.55rem 1rem;
+  border: 0;
+  border-radius: 0.8rem;
+  background: var(--worker-luna-purple);
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+.worker-app .worker-refund-card button:not(.worker-button):disabled {
+  background: #806a8d;
+  cursor: not-allowed;
+}
+.worker-app .worker-refund-card fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0.8rem 0 0;
+  border: 0;
+}
+.worker-app .worker-refund-card .worker-refund-reference {
+  display: grid;
+  flex: 1 1 100%;
+  gap: 0.35rem;
+}
+.worker-app .worker-refund-message {
+  border-color: #cdb6da;
+  background: var(--worker-luna-purple-soft);
 }

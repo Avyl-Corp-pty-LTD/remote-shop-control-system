@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { Suspense, useEffect, useRef, useState, type RefObject } from 'react';
+import { PageLoading } from '../../app/system/SystemScreen';
 import { Link, NavLink, Outlet, useLocation, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Bell, ChevronsLeft, ChevronsRight, Menu, RefreshCw, X } from 'lucide-react';
@@ -328,7 +329,10 @@ export function OwnerShell() {
         </header>
         <div className="owner-content" id="owner-main" tabIndex={-1}>
           <OwnerTitleSlot.Provider value={home ? null : titleSlot}>
-            <Outlet />
+            {/* A page's code can still be loading: keep the Owner navigation on screen around it. */}
+            <Suspense fallback={<PageLoading label="Loading this page…" />}>
+              <Outlet />
+            </Suspense>
           </OwnerTitleSlot.Provider>
         </div>
       </div>

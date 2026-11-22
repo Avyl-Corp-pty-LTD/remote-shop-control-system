@@ -601,14 +601,14 @@ reset role;
 -- Policy-based Worker cash refund regression. The Worker uses the same
 -- canonical sale amendment, attempt, completion and cash movement writers.
 select pg_temp.refund_preview_act('49400000-0000-4000-8000-000000000001');
-select is(public.owner_set_refund_policy_v1('49410000-0000-4000-8000-000000000001',30,'10000','20000','50000',
+select is(public.owner_set_refund_policy_v1('49410000-0000-4000-8000-000000000001',10,'10000','20000','50000',
   array['customer_return'],array['returned_sellable','returned_damaged','returned_expired','not_returned'],false,false,
   array['outside_policy'],array['fraud'],2)->>'code','refund_policy_saved',
   'Owner creates the first shop-scoped refund policy version');
 select is(public.owner_set_refund_worker_authority_v1('49410000-0000-4000-8000-000000000001',
   '49400000-0000-4000-8000-000000000003','10000','20000',true)->>'code','worker_refund_authority_saved',
   'Owner delegates bounded cash refund authority to the active Worker');
-select is(public.owner_set_refund_policy_v2('49410000-0000-4000-8000-000000000001',30,'10000','20000','50000',
+select is(public.owner_set_refund_policy_v2('49410000-0000-4000-8000-000000000001',10,'10000','20000','50000',
   array['customer_return'],array['returned_sellable','returned_damaged','returned_expired','not_returned'],false,true,
   array['outside_policy'],array['fraud'],2,false)->>'code','invalid_policy',
   'card-funded cash refunds require an explicit Owner confirmation of applicable card rules');
@@ -697,7 +697,7 @@ select is((select count(*)::integer from public.sale_amendment_tenders t join pu
   'sale amendment preserves the original cash tender reversal as a separate fact');
 
 select pg_temp.refund_preview_act('49400000-0000-4000-8000-000000000001');
-select is(public.owner_set_refund_policy_v1('49410000-0000-4000-8000-000000000001',30,'10000','20000','50000',
+select is(public.owner_set_refund_policy_v1('49410000-0000-4000-8000-000000000001',10,'10000','20000','50000',
   array['customer_return'],array['returned_sellable','returned_damaged','returned_expired','not_returned','digital'],false,false,
   array['customer_return'],array['fraud'],2)->>'code','refund_policy_saved',
   'Owner changes policy prospectively and configures an approval reason');
@@ -740,7 +740,7 @@ select is((select count(*)::integer from private.sale_refund_authorizations a wh
   'pending Owner approval creates no authorization, payout leg, or completed refund');
 set local role authenticated;
 select pg_temp.refund_preview_act('49400000-0000-4000-8000-000000000003');
-select is(public.owner_set_refund_policy_v1('49410000-0000-4000-8000-000000000001',30,'10000','20000','50000',
+select is(public.owner_set_refund_policy_v1('49410000-0000-4000-8000-000000000001',10,'10000','20000','50000',
   array['customer_return'],array['digital'],false,false,array[]::text[],array[]::text[],2)->>'code','not_authorized',
   'Worker cannot edit Owner refund policy');
 reset role;
@@ -875,7 +875,7 @@ reset role;
 -- permitted customer reimbursement is physically paid from shop cash.
 reset role;
 select pg_temp.refund_preview_act('49400000-0000-4000-8000-000000000001');
-select is(public.owner_set_refund_policy_v2('49410000-0000-4000-8000-000000000001',30,'10000','20000','50000',
+select is(public.owner_set_refund_policy_v2('49410000-0000-4000-8000-000000000001',10,'10000','20000','50000',
   array['customer_return'],array['returned_sellable','returned_damaged','returned_expired','not_returned','digital'],true,true,
   array['outside_policy'],array['fraud'],2,true)->>'code','refund_policy_saved',
   'Owner enables card-sale cash reimbursement only after explicit card-rule confirmation');

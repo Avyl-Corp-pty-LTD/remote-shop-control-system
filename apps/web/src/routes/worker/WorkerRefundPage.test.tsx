@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   submitAuthorization: vi.fn(),
   readWorkerPreview: vi.fn(),
   readRequests: vi.fn(),
+  readWindow: vi.fn(),
   access: vi.fn(),
 }));
 
@@ -56,6 +57,7 @@ vi.mock('../../features/refunds/refund-management-readers', () => ({
       return result.data;
     },
     workerRequests: () => mocks.readRequests(),
+    workerReturnWindow: (...args: unknown[]) => mocks.readWindow(...args),
   },
   refundReaderMessage: () => 'Refund information could not be loaded.',
 }));
@@ -87,9 +89,9 @@ const task = {
   cardLegExecuted: true,
 };
 
-function renderPage() {
+function renderPage(entry = '/worker/refunds') {
   return render(
-    <MemoryRouter initialEntries={['/worker/refunds']}>
+    <MemoryRouter initialEntries={[entry]}>
       <Routes>
         <Route path="/worker/refunds" element={<WorkerRefundPage />} />
       </Routes>
@@ -111,6 +113,7 @@ describe('Worker refund execution', () => {
     });
     mocks.readWorkerPreview.mockResolvedValue(null);
     mocks.readRequests.mockResolvedValue([]);
+    mocks.readWindow.mockResolvedValue({ available: false, code: 'policy_not_configured' });
     mocks.prepare.mockResolvedValue({ command: 'sale.refund.attempt_report' });
     mocks.submit.mockResolvedValue({
       kind: 'accepted',
@@ -395,5 +398,227 @@ describe('Worker refund execution', () => {
         }),
       ),
     );
+  });
+
+  it('resolves a sale handed over from Past Sales through the server lookup, without submitting anything', async () => {
+    const saleId = '70000000-0000-4000-8000-000000000001';
+    mocks.readWorkerPreview.mockResolvedValue({
+      contractVersion: 1,
+      asOf: '2026-11-08T07:00:00.000Z',
+      saleId,
+      saleReference: saleId,
+      revision: '3',
+      eligible: true,
+      denialReasonCode: null,
+      maximumRefundCents: '1000',
+      potentialAfterReservationReleaseCents: '1000',
+      lines: [],
+      tenders: { cashCents: '1000', cardCents: '0', creditCents: '0' },
+      creditConstraints: {
+        obligationExists: false,
+        remainingAfterRefundReservationsCents: '0',
+        reservedReductionCents: '0',
+        cardReimbursementCapacityCents: '0',
+        policyCode: 'debt_first_remainder_reimbursement',
+      },
+      authorizationHistory: [],
+      existingAuthorization: null,
+      planPreview: null,
+    });
+    renderPage(`/worker/refunds?saleId=${saleId}`);
+    expect(await screen.findByRole('heading', { name: `Sale ${saleId}` })).toBeInTheDocument();
+    expect(screen.getByLabelText('Original sale reference')).toHaveValue(saleId);
+    expect(mocks.readWorkerPreview).toHaveBeenCalledWith(
+      expect.anything(),
+      onlineAccess.account.shopId,
+      saleId,
+    );
+    expect(mocks.authorize).not.toHaveBeenCalled();
+    expect(mocks.submitAuthorization).not.toHaveBeenCalled();
+    expect(mocks.prepare).not.toHaveBeenCalled();
+  });
+
+  it('refuses a malformed handed-over reference before any lookup', async () => {
+    renderPage('/worker/refunds?saleId=not-a-sale');
+    expect(await screen.findByText(/Enter the sale reference/)).toBeInTheDocument();
+    expect(mocks.readWorkerPreview).not.toHaveBeenCalled();
+  });
+
+  it('shows a not-found sale as an error and never keeps a previous sale on screen', async () => {
+    mocks.readWorkerPreview.mockRejectedValue(new Error('not found'));
+    renderPage('/worker/refunds?saleId=70000000-0000-4000-8000-000000000009');
+    expect(
+      await screen.findByText(/No sale could be found for that reference/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Server check/)).not.toBeInTheDocument();
+  });
+
+  it('explains a missing policy and never presents a pending request as payout permission', async () => {
+    mocks.readRequests.mockResolvedValue([
+      {
+        requestId: '61000000-0000-4000-8000-000000000002',
+        saleId: '70000000-0000-4000-8000-000000000002',
+        policyVersion: 1,
+        businessDate: '2026-11-08',
+        payload: {},
+        cashAmountCents: '1000',
+        escalationCode: 'owner_approval_required',
+        createdAt: '2026-11-08T07:00:00.000Z',
+        expiresAt: '2026-11-09T07:00:00.000Z',
+        state: 'pending',
+        decisionNote: null,
+      },
+    ]);
+    mocks.readTasks.mockResolvedValue({ tasks: [] });
+    renderPage();
+    expect(await screen.findByText(/has not configured a refund policy/)).toBeInTheDocument();
+    expect(await screen.findByText('Waiting for Owner review')).toBeInTheDocument();
+    expect(
+      screen.getByText(/Do not hand over cash while the Owner is reviewing/),
+    ).toBeInTheDocument();
+    expect(screen.getByText('No authorized refund steps need Worker action.')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Start cash refund attempt/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  describe('return window explanation', () => {
+    const saleId = '70000000-0000-4000-8000-000000000001';
+    const preview = {
+      contractVersion: 1,
+      asOf: '2026-11-08T07:00:00.000Z',
+      saleId,
+      saleReference: saleId,
+      revision: '3',
+      eligible: true,
+      denialReasonCode: null,
+      maximumRefundCents: '1000',
+      potentialAfterReservationReleaseCents: '1000',
+      lines: [],
+      tenders: { cashCents: '1000', cardCents: '0', creditCents: '0' },
+      creditConstraints: {
+        obligationExists: false,
+        remainingAfterRefundReservationsCents: '0',
+        reservedReductionCents: '0',
+        cardReimbursementCapacityCents: '0',
+        policyCode: 'debt_first_remainder_reimbursement',
+      },
+      authorizationHistory: [],
+      existingAuthorization: null,
+      planPreview: null,
+    };
+    const windowOf = (withinWindow: boolean) => ({
+      available: true,
+      code: 'ok',
+      windowDays: 7,
+      saleDay: '2026-11-01',
+      returnDay: withinWindow ? '2026-11-05' : '2026-11-20',
+      lastVoluntaryDay: '2026-11-08',
+      withinWindow,
+      protectedReasons: ['faulty_product', 'consumer_rights'],
+    });
+    beforeEach(() => mocks.readWorkerPreview.mockResolvedValue(preview));
+
+    it('asks the server for the window of the selected sale and never guesses from the sale age', async () => {
+      mocks.readWindow.mockResolvedValue(windowOf(true));
+      renderPage(`/worker/refunds?saleId=${saleId}`);
+      expect(await screen.findByText(/Inside the shop’s 7-day return window/)).toBeInTheDocument();
+      expect(mocks.readWindow).toHaveBeenCalledWith(
+        expect.anything(),
+        onlineAccess.account.shopId,
+        saleId,
+      );
+    });
+
+    it('explains an ordinary return outside the window without promising a refund', async () => {
+      mocks.readWindow.mockResolvedValue(windowOf(false));
+      renderPage(`/worker/refunds?saleId=${saleId}`);
+      const note = await screen.findByText(/outside the shop’s 7-day return window/);
+      expect(note).toHaveTextContent(/needs the Owner’s approval/);
+      expect(note).toHaveTextContent(/Nothing is paid until the server authorizes it/);
+      expect(mocks.authorize).not.toHaveBeenCalled();
+      expect(mocks.submitAuthorization).not.toHaveBeenCalled();
+    });
+
+    it('says a legal-remedy reason is not limited by the voluntary window', async () => {
+      const user = userEvent.setup();
+      mocks.readWindow.mockResolvedValue(windowOf(false));
+      mocks.rpc.mockResolvedValue({
+        data: {
+          available: true,
+          version: 1,
+          effectiveAt: '2026-11-01T00:00:00.000Z',
+          returnWindowDays: 7,
+          perRefundCents: '10000',
+          dailyCents: '20000',
+          delegated: true,
+          allowedReasons: ['customer_return', 'faulty_product'],
+          allowedConditions: ['not_returned'],
+          requireReturn: false,
+          allowCardFundedCash: false,
+          ownerApprovalReasons: [],
+          blockedReasons: [],
+          repeatRefundThreshold: 2,
+        },
+        error: null,
+      });
+      renderPage(`/worker/refunds?saleId=${saleId}`);
+      await screen.findByText(/outside the shop’s 7-day return window/);
+      await user.selectOptions(screen.getByLabelText('Refund reason'), 'faulty_product');
+      expect(await screen.findByText(/not to this reason/)).toBeInTheDocument();
+      expect(screen.queryByText(/outside the shop’s 7-day return window/)).not.toBeInTheDocument();
+    });
+
+    it('discards a slow window answer for a sale that is no longer selected', async () => {
+      const user = userEvent.setup();
+      const other = '70000000-0000-4000-8000-000000000002';
+      let releaseFirst: (value: unknown) => void = () => undefined;
+      mocks.readWindow
+        .mockImplementationOnce(() => new Promise((resolve) => (releaseFirst = resolve)))
+        .mockResolvedValueOnce({ ...windowOf(false), windowDays: 3 });
+      mocks.readWorkerPreview.mockImplementation(async (_c, _s, id: string) => ({
+        ...preview,
+        saleId: id,
+        saleReference: id,
+      }));
+      renderPage(`/worker/refunds?saleId=${saleId}`);
+      await screen.findByRole('heading', { name: `Sale ${saleId}` });
+      const input = screen.getByLabelText('Original sale reference');
+      await user.clear(input);
+      await user.type(input, other);
+      await user.click(screen.getByRole('button', { name: 'Find sale' }));
+      expect(await screen.findByText(/outside the shop’s 3-day return window/)).toBeInTheDocument();
+      releaseFirst(windowOf(true));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(screen.queryByText(/Inside the shop’s 7-day/)).not.toBeInTheDocument();
+      expect(screen.getByText(/outside the shop’s 3-day return window/)).toBeInTheDocument();
+    });
+
+    it('does not claim the sale is inside the window when the check fails', async () => {
+      mocks.readWindow.mockRejectedValue(new Error('network'));
+      renderPage(`/worker/refunds?saleId=${saleId}`);
+      expect(await screen.findByText(/could not be checked right now/)).toBeInTheDocument();
+      expect(screen.queryByText(/Inside the shop’s/)).not.toBeInTheDocument();
+    });
+
+    it('labels a return-window escalation on a request in plain words', async () => {
+      mocks.readRequests.mockResolvedValue([
+        {
+          requestId: '61000000-0000-4000-8000-000000000003',
+          saleId,
+          policyVersion: 1,
+          businessDate: '2026-11-08',
+          payload: {},
+          cashAmountCents: '1000',
+          escalationCode: 'outside_voluntary_return_window',
+          createdAt: '2026-11-08T07:00:00.000Z',
+          expiresAt: '2026-11-09T07:00:00.000Z',
+          state: 'pending',
+          decisionNote: null,
+        },
+      ]);
+      renderPage();
+      expect(await screen.findByText('Outside the shop’s return window')).toBeInTheDocument();
+    });
   });
 });

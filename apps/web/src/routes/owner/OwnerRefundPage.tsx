@@ -1192,8 +1192,14 @@ export default function OwnerRefundPage() {
   );
 }
 
+/** The only voluntary return windows the server accepts for a new policy version. */
+const RETURN_WINDOW_OPTIONS = ['3', '7', '10'] as const;
+
 type RefundPolicyForm = {
+  /** '3' | '7' | '10', or '' when the Owner has not chosen one for this version yet. */
   returnWindowDays: string;
+  /** A window saved before the 3/7/10 options existed; it stays in force until a new version is saved. */
+  legacyReturnWindowDays: number | null;
   workerPerRefund: string;
   workerDaily: string;
   shopDaily: string;
@@ -1416,6 +1422,7 @@ function OwnerRefundControlPanel({ shopId, view }: { shopId: string; view: Refun
   const [checkedAt, setCheckedAt] = useState<string | null>(null);
   const requestSequence = useRef(0);
   const confirmHeading = useRef<HTMLHeadingElement>(null);
+  const returnWindowRef = useRef<HTMLSelectElement>(null);
 
   const refresh = useCallback(async (): Promise<OwnerRefundPolicyReader | null> => {
     const requestId = ++requestSequence.current;
@@ -1479,7 +1486,16 @@ function OwnerRefundControlPanel({ shopId, view }: { shopId: string; view: Refun
       setPolicyData(data);
       if (data.available) {
         setPolicy({
-          returnWindowDays: String(data.returnWindowDays ?? 0),
+          returnWindowDays: (RETURN_WINDOW_OPTIONS as readonly string[]).includes(
+            String(data.returnWindowDays),
+          )
+            ? String(data.returnWindowDays)
+            : '',
+          legacyReturnWindowDays: (RETURN_WINDOW_OPTIONS as readonly string[]).includes(
+            String(data.returnWindowDays),
+          )
+            ? null
+            : (data.returnWindowDays ?? null),
           workerPerRefund: centsToInput(data.workerPerRefundCents),
           workerDaily: centsToInput(data.workerDailyCents),
           shopDaily: centsToInput(data.shopDailyCents),
@@ -1495,7 +1511,8 @@ function OwnerRefundControlPanel({ shopId, view }: { shopId: string; view: Refun
         });
       } else
         setPolicy({
-          returnWindowDays: '0',
+          returnWindowDays: '',
+          legacyReturnWindowDays: null,
           workerPerRefund: '0.00',
           workerDaily: '0.00',
           shopDaily: '0.00',
@@ -1554,6 +1571,11 @@ function OwnerRefundControlPanel({ shopId, view }: { shopId: string; view: Refun
   async function savePolicy(event: React.FormEvent) {
     event.preventDefault();
     if (!policy) return;
+    if (!(RETURN_WINDOW_OPTIONS as readonly string[]).includes(policy.returnWindowDays)) {
+      setPolicyError('Choose a return window of 3, 7 or 10 days before saving.');
+      returnWindowRef.current?.focus();
+      return;
+    }
     if (policy.allowCardFundedCash && !cardRulesConfirmed) {
       setPolicyError(
         'Confirm applicable card-acquirer and consumer rules before enabling cash reimbursement for card-funded sales.',
@@ -2041,22 +2063,9 @@ function OwnerRefundControlPanel({ shopId, view }: { shopId: string; view: Refun
                   <fieldset className="owner-card luna-panel luna-fp-panel luna-refunds-group">
                     <legend>General refund limits</legend>
                     <p className="luna-fp-panel-description">
-                      How long customers have for a voluntary return and how much Workers can refund
-                      without you.
+                      How much Workers can refund without you.
                     </p>
                     <div className="luna-refunds-field-grid">
-                      <label>
-                        Voluntary return review window (days)
-                        <input
-                          type="number"
-                          min="0"
-                          max="3650"
-                          value={policy.returnWindowDays}
-                          onChange={(event) =>
-                            setPolicy({ ...policy, returnWindowDays: event.target.value })
-                          }
-                        />
-                      </label>
                       <label>
                         Maximum Worker refund per transaction (R)
                         <input
@@ -2137,6 +2146,36 @@ function OwnerRefundControlPanel({ shopId, view }: { shopId: string; view: Refun
                   <fieldset className="owner-card luna-panel luna-fp-panel luna-refunds-group">
                     <legend>Additional controls</legend>
                     <div className="luna-refunds-field-grid luna-refunds-field-single">
+                      <label>
+                        Return window
+                        <select
+                          ref={returnWindowRef}
+                          value={policy.returnWindowDays}
+                          aria-describedby="refund-window-hint"
+                          aria-invalid={policy.returnWindowDays === '' ? true : undefined}
+                          onChange={(event) =>
+                            setPolicy({ ...policy, returnWindowDays: event.target.value })
+                          }
+                        >
+                          {policy.returnWindowDays === '' && (
+                            <option value="">Choose a window…</option>
+                          )}
+                          {RETURN_WINDOW_OPTIONS.map((days) => (
+                            <option key={days} value={days}>
+                              {days} days
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <p id="refund-window-hint" className="luna-fp-definition">
+                        {policy.legacyReturnWindowDays !== null
+                          ? `This shop’s current window is ${policy.legacyReturnWindowDays} days, set before these options existed. It stays in force until you choose one and save. `
+                          : ''}
+                        Counted in shop calendar days from the day of the sale. An ordinary
+                        change-of-mind return after the window comes to you for approval. Faulty
+                        goods and other legal consumer remedies are assessed separately and are not
+                        blocked by it.
+                      </p>
                       <label>
                         Repeat-refund review threshold
                         <input

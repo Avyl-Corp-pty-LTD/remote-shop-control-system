@@ -4095,12 +4095,19 @@ html[data-identity-revalidation='pending'] body::after {
   pointer-events: none;
   display: grid;
   place-items: center;
-  padding: 1rem;
-  color: #173b35;
-  background: rgb(255 255 255 / 94%);
+  padding: 7rem 1rem 1rem;
+  box-sizing: border-box;
+  color: #121212;
+  /* The page underneath stays fully covered (privacy boundary): an opaque LUNA background, mark and text. */
+  background:
+    url('/brand/luna/luna-symbol.png') center calc(50% - 2.2rem) / 3.4rem no-repeat,
+    #f0efed url('/brand/luna/luna-background.webp') center / cover no-repeat;
   content: 'Checking this account…';
   font:
-    600 1rem/1.4 system-ui,
+    700 1.15rem/1.4 Futura,
+    'Century Gothic',
+    'Avenir Next',
+    system-ui,
     sans-serif;
   text-align: center;
 }

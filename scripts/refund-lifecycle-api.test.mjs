@@ -385,7 +385,7 @@ const lifecycleTestReasons = [
 ];
 const configuredRefundPolicy = await mustRpc(owner.token, 'owner_set_refund_policy_v2', {
   p_shop_id: shopId,
-  p_return_window_days: 30,
+  p_return_window_days: 10,
   p_worker_per_refund_cents: '10000',
   p_worker_daily_cents: '20000',
   p_shop_daily_cents: '1000000000',

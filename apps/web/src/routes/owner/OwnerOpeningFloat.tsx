@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { parseRandsToCents } from '@avyl/domain';
 import { getSupabaseClient } from '../../data/remote/client';
+import { parseOpeningCash, recordOpeningCash } from './opening-cash';
 
 type OwnerOpeningFloatProps = {
   readonly shopId: string;
@@ -14,19 +14,6 @@ type OwnerOpeningFloatProps = {
   readonly online: boolean;
   readonly onRecorded: () => void;
 };
-
-function floatAttemptId(shopId: string, sessionId: string, amountCents: string): string {
-  const key = `luna-opening-float:${shopId}:${sessionId}:${amountCents}`;
-  try {
-    const saved = sessionStorage.getItem(key);
-    if (saved) return saved;
-    const id = crypto.randomUUID();
-    sessionStorage.setItem(key, id);
-    return id;
-  } catch {
-    return crypto.randomUUID();
-  }
-}
 
 export function OwnerOpeningFloat({
   shopId,
@@ -71,12 +58,9 @@ export function OwnerOpeningFloat({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setMessage(null);
-    let amountCents: string;
-    try {
-      amountCents = String(parseRandsToCents(amount.trim()));
-      if (BigInt(amountCents) <= 0n) throw new Error('amount_must_be_positive');
-    } catch {
-      setMessage('Enter a valid opening cash amount greater than R0.00.');
+    const parsed = parseOpeningCash(amount);
+    if (!parsed.ok) {
+      setMessage(parsed.message);
       return;
     }
     const client = getSupabaseClient();
@@ -98,28 +82,20 @@ export function OwnerOpeningFloat({
         }
         targetSession = prepared.sessionId;
       }
-      const { error } = await client.client.rpc('record_opening_cash_float', {
-        p_shop_id: shopId,
-        p_float_id: floatAttemptId(shopId, targetSession, amountCents),
-        p_shop_session_id: targetSession,
-        p_amount_cents: amountCents,
+      const outcome = await recordOpeningCash(client.client, {
+        shopId,
+        sessionId: targetSession,
+        cents: parsed.cents,
       });
-      if (error) {
-        const code = error.message;
-        setMessage(
-          code.includes('opening_float_already_initialized')
-            ? 'An opening float is already recorded for this shop. Refresh the shop status to confirm it.'
-            : code.includes('session_not_current')
-              ? 'This is no longer the current open session. Refresh the shop status and try again.'
-              : 'The opening float was not confirmed. Check the current shop state, then retry.',
-        );
+      if (outcome.kind !== 'recorded') {
+        setMessage(outcome.message);
         return;
       }
       setDone(true);
       setMessage('Opening cash float recorded.');
       onRecorded();
     } catch {
-      setMessage('The opening float was not confirmed. Check the current shop state, then retry.');
+      setMessage('LUNA could not confirm the opening float. Check the shop status, then retry.');
     } finally {
       setBusy(false);
     }
@@ -144,7 +120,10 @@ export function OwnerOpeningFloat({
   return (
     <section className="owner-pulse" aria-labelledby="opening-float-title">
       <h2 id="opening-float-title">Record the opening cash float</h2>
-      <p>Count the cash placed in the till at opening. This records the amount you counted.</p>
+      <p>
+        Count the cash placed in the till at opening. Enter 0.00 if the till is empty. This is the
+        starting amount, not a cash count.
+      </p>
       <form onSubmit={(event) => void submit(event)}>
         <label htmlFor="owner-opening-float-amount">Cash counted (R)</label>
         <input

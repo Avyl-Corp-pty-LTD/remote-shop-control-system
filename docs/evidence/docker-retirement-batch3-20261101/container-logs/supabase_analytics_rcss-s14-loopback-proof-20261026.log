@@ -1,0 +1,1219 @@
+2026-10-26T15:35:32.449644918Z 
+2026-10-26T15:35:32.450475710Z 15:35:32.444 [warning] STRIPE_WEBHOOK_SECRET is not set — all Stripe webhook requests will be rejected
+2026-10-26T15:35:33.032473377Z 
+2026-10-26T15:35:33.032571169Z 15:35:33.012 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7763.0>, :long_message_queue, true} |
+2026-10-26T15:35:33.032578502Z  process info: ["$initial_call": {:supervisor, ThousandIsland.Server, 1}, "$ancestors": [LogflareWeb.Endpoint, Logflare.Supervisor, #PID<0.7294.0>]]
+2026-10-26T15:35:33.045175627Z 
+2026-10-26T15:35:33.045213502Z 15:35:33.044 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7763.0>, :long_message_queue, false} |
+2026-10-26T15:35:33.045217002Z  process info: ["$initial_call": {:supervisor, ThousandIsland.Server, 1}, "$ancestors": [LogflareWeb.Endpoint, Logflare.Supervisor, #PID<0.7294.0>]]
+2026-10-26T15:35:49.246336218Z 
+2026-10-26T15:35:49.306497843Z 15:35:48.703 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7707.0>, :long_schedule, [timeout: 510, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T15:35:49.346888551Z  process info: ["$initial_call": {Logflare.Backends.IngestEventQueue.BufferCacheWorker, :init, 1}, "$ancestors": [#PID<0.7705.0>, Logflare.Supervisor, #PID<0.7294.0>]]
+2026-10-26T15:35:57.453903430Z [os_mon] memory supervisor port (memsup): Erlang has closed
+2026-10-26T15:35:57.454029805Z [os_mon] cpu supervisor port (cpu_sup): Erlang has closed
+2026-10-26T15:35:57.516867055Z Killed
+2026-10-26T15:36:10.087160839Z 
+2026-10-26T15:36:10.087725880Z 15:36:10.064 [warning] STRIPE_WEBHOOK_SECRET is not set — all Stripe webhook requests will be rejected
+2026-10-26T15:36:11.690432381Z 
+2026-10-26T15:36:11.690555673Z 15:36:11.686 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7762.0>, :long_message_queue, true} |
+2026-10-26T15:36:11.690567214Z  process info: ["$initial_call": {:supervisor, ThousandIsland.Server, 1}, "$ancestors": [LogflareWeb.Endpoint, Logflare.Supervisor, #PID<0.7294.0>]]
+2026-10-26T15:36:11.737727256Z 
+2026-10-26T15:36:11.737786006Z 15:36:11.716 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7762.0>, :long_message_queue, false} |
+2026-10-26T15:36:11.737798839Z  process info: ["$initial_call": {:supervisor, ThousandIsland.Server, 1}, "$ancestors": [LogflareWeb.Endpoint, Logflare.Supervisor, #PID<0.7294.0>]]
+2026-10-26T15:36:27.772691597Z [os_mon] cpu supervisor port (cpu_sup): Erlang has closed
+2026-10-26T15:36:27.811133847Z Killed
+2026-10-26T15:36:47.498603592Z 
+2026-10-26T15:36:47.500196342Z 15:36:47.496 [warning] STRIPE_WEBHOOK_SECRET is not set — all Stripe webhook requests will be rejected
+2026-10-26T15:36:47.684384217Z 
+2026-10-26T15:36:47.684456842Z 15:36:47.679 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7762.0>, :long_message_queue, true} |
+2026-10-26T15:36:47.684585301Z  process info: ["$initial_call": {:supervisor, ThousandIsland.Server, 1}, "$ancestors": [LogflareWeb.Endpoint, Logflare.Supervisor, #PID<0.7294.0>]]
+2026-10-26T15:36:47.736521842Z 
+2026-10-26T15:36:47.736621092Z 15:36:47.728 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7762.0>, :long_message_queue, false} |
+2026-10-26T15:36:47.736636009Z  process info: ["$initial_call": {:supervisor, ThousandIsland.Server, 1}, "$ancestors": [LogflareWeb.Endpoint, Logflare.Supervisor, #PID<0.7294.0>]]
+2026-10-26T15:37:04.072195669Z [os_mon] cpu supervisor port (cpu_sup): Erlang has closed
+2026-10-26T15:37:04.081638002Z [os_mon] memory supervisor port (memsup): Erlang has closed
+2026-10-26T15:37:04.086526461Z Killed
+2026-10-26T16:09:51.724955261Z 
+2026-10-26T16:09:51.726187469Z 16:09:51.723 [warning] STRIPE_WEBHOOK_SECRET is not set — all Stripe webhook requests will be rejected
+2026-10-26T16:09:51.869954052Z 
+2026-10-26T16:09:51.869995427Z 16:09:51.869 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7763.0>, :long_message_queue, true} |
+2026-10-26T16:09:51.869999677Z  process info: ["$initial_call": {:supervisor, ThousandIsland.Server, 1}, "$ancestors": [LogflareWeb.Endpoint, Logflare.Supervisor, #PID<0.7294.0>]]
+2026-10-26T16:09:51.897168261Z 
+2026-10-26T16:09:51.897210677Z 16:09:51.894 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7763.0>, :long_message_queue, false} |
+2026-10-26T16:09:51.897213886Z  process info: ["$initial_call": {:supervisor, ThousandIsland.Server, 1}, "$ancestors": [LogflareWeb.Endpoint, Logflare.Supervisor, #PID<0.7294.0>]]
+2026-10-26T16:10:07.965787171Z 
+2026-10-26T16:10:08.174823546Z 16:10:07.068 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11934.0>, :long_schedule, [timeout: 978, in: {:gen_server, :loop, 7}, out: :undefined]} |
+2026-10-26T16:10:08.279718338Z  process info: ["$initial_call": {:epgsql_sock, :init, 1}, "$ancestors": [#PID<0.11933.0>, #PID<0.7662.0>, Logflare.ContextCache.Supervisor, Logflare.Supervisor, #PID<0.7294.0>]]
+2026-10-26T16:10:12.111174673Z [os_mon] cpu supervisor port (cpu_sup): Erlang has closed
+2026-10-26T16:10:12.131019756Z [os_mon] memory supervisor port (memsup): Erlang has closed
+2026-10-26T16:10:12.141268423Z Killed
+2026-10-26T16:10:29.795547542Z 
+2026-10-26T16:10:29.799386833Z 16:10:29.793 [warning] STRIPE_WEBHOOK_SECRET is not set — all Stripe webhook requests will be rejected
+2026-10-26T16:10:29.984886167Z 
+2026-10-26T16:10:29.984951500Z 16:10:29.984 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7762.0>, :long_message_queue, true} |
+2026-10-26T16:10:29.984956834Z  process info: ["$initial_call": {:supervisor, ThousandIsland.Server, 1}, "$ancestors": [LogflareWeb.Endpoint, Logflare.Supervisor, #PID<0.7294.0>]]
+2026-10-26T16:10:30.019915625Z 
+2026-10-26T16:10:30.020066042Z 16:10:30.011 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7762.0>, :long_message_queue, false} |
+2026-10-26T16:10:30.020072459Z  process info: ["$initial_call": {:supervisor, ThousandIsland.Server, 1}, "$ancestors": [LogflareWeb.Endpoint, Logflare.Supervisor, #PID<0.7294.0>]]
+2026-10-26T16:10:43.259268798Z 
+2026-10-26T16:10:43.315456257Z 16:10:42.230 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7706.0>, :long_schedule, [timeout: 1208, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:10:43.343007007Z  process info: ["$initial_call": {Logflare.Backends.IngestEventQueue.BufferCacheWorker, :init, 1}, "$ancestors": [#PID<0.7704.0>, Logflare.Supervisor, #PID<0.7294.0>]]
+2026-10-26T16:10:48.960807301Z [os_mon] cpu supervisor port (cpu_sup): Erlang has closed
+2026-10-26T16:10:48.993629676Z Killed
+2026-10-26T16:10:48.994414468Z [os_mon] memory supervisor port (memsup): Erlang has closed
+2026-10-26T16:11:07.679424879Z 
+2026-10-26T16:11:07.680818087Z 16:11:07.678 [warning] STRIPE_WEBHOOK_SECRET is not set — all Stripe webhook requests will be rejected
+2026-10-26T16:11:07.858815254Z 
+2026-10-26T16:11:07.858888546Z 16:11:07.856 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7762.0>, :long_message_queue, true} |
+2026-10-26T16:11:07.858897629Z  process info: ["$initial_call": {:supervisor, ThousandIsland.Server, 1}, "$ancestors": [LogflareWeb.Endpoint, Logflare.Supervisor, #PID<0.7294.0>]]
+2026-10-26T16:11:07.897364462Z 
+2026-10-26T16:11:07.897440587Z 16:11:07.894 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7762.0>, :long_message_queue, false} |
+2026-10-26T16:11:07.897446421Z  process info: ["$initial_call": {:supervisor, ThousandIsland.Server, 1}, "$ancestors": [LogflareWeb.Endpoint, Logflare.Supervisor, #PID<0.7294.0>]]
+2026-10-26T16:11:17.774973134Z [os_mon] cpu supervisor port (cpu_sup): Erlang has closed
+2026-10-26T16:11:17.787595717Z [os_mon] memory supervisor port (memsup): Erlang has closed
+2026-10-26T16:11:17.983006509Z Killed
+2026-10-26T16:11:30.725161875Z 
+2026-10-26T16:11:30.727002917Z 16:11:30.723 [warning] STRIPE_WEBHOOK_SECRET is not set — all Stripe webhook requests will be rejected
+2026-10-26T16:11:31.096035167Z 
+2026-10-26T16:11:31.096069375Z 16:11:31.094 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7762.0>, :long_message_queue, true} |
+2026-10-26T16:11:31.096073125Z  process info: ["$initial_call": {:supervisor, ThousandIsland.Server, 1}, "$ancestors": [LogflareWeb.Endpoint, Logflare.Supervisor, #PID<0.7294.0>]]
+2026-10-26T16:11:31.136758083Z 
+2026-10-26T16:11:31.136800458Z 16:11:31.132 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7762.0>, :long_message_queue, false} |
+2026-10-26T16:11:31.136805875Z  process info: ["$initial_call": {:supervisor, ThousandIsland.Server, 1}, "$ancestors": [LogflareWeb.Endpoint, Logflare.Supervisor, #PID<0.7294.0>]]
+2026-10-26T16:11:31.169690542Z 
+2026-10-26T16:11:31.169819542Z 16:11:31.166 [error] ** (RuntimeError) could not find persistent term for endpoint LogflareWeb.Endpoint. Make sure your endpoint is started and note you cannot access endpoint functions at compile-time
+2026-10-26T16:11:31.169831542Z     (logflare 1.50.1) deps/phoenix/lib/phoenix/endpoint.ex:544: LogflareWeb.Endpoint.persistent!/0
+2026-10-26T16:11:31.169838917Z     (logflare 1.50.1) deps/phoenix/lib/phoenix/endpoint.ex:584: LogflareWeb.Endpoint.script_name/0
+2026-10-26T16:11:31.169841500Z     (logflare 1.50.1) lib/logflare_web/endpoint.ex:1: LogflareWeb.Endpoint.call/2
+2026-10-26T16:11:31.169843542Z     (bandit 1.11.0) lib/bandit/pipeline.ex:126: Bandit.Pipeline.call_plug!/2
+2026-10-26T16:11:31.169845375Z     (bandit 1.11.0) lib/bandit/pipeline.ex:42: Bandit.Pipeline.run/5
+2026-10-26T16:11:31.169863958Z     (bandit 1.11.0) lib/bandit/http1/handler.ex:13: Bandit.HTTP1.Handler.handle_data/3
+2026-10-26T16:11:31.169869167Z     (bandit 1.11.0) lib/bandit/delegating_handler.ex:18: Bandit.DelegatingHandler.handle_data/3
+2026-10-26T16:11:31.169871167Z     (bandit 1.11.0) lib/bandit/delegating_handler.ex:8: Bandit.DelegatingHandler.handle_continue/2
+2026-10-26T16:11:31.169873167Z 
+2026-10-26T16:11:31.171174250Z 
+2026-10-26T16:11:31.171190750Z 16:11:31.170 [error] ** (RuntimeError) could not find persistent term for endpoint LogflareWeb.Endpoint. Make sure your endpoint is started and note you cannot access endpoint functions at compile-time
+2026-10-26T16:11:31.171193042Z     (logflare 1.50.1) deps/phoenix/lib/phoenix/endpoint.ex:544: LogflareWeb.Endpoint.persistent!/0
+2026-10-26T16:11:31.171194208Z     (logflare 1.50.1) deps/phoenix/lib/phoenix/endpoint.ex:584: LogflareWeb.Endpoint.script_name/0
+2026-10-26T16:11:31.171195208Z     (logflare 1.50.1) lib/logflare_web/endpoint.ex:1: LogflareWeb.Endpoint.call/2
+2026-10-26T16:11:31.171196167Z     (bandit 1.11.0) lib/bandit/pipeline.ex:126: Bandit.Pipeline.call_plug!/2
+2026-10-26T16:11:31.171197083Z     (bandit 1.11.0) lib/bandit/pipeline.ex:42: Bandit.Pipeline.run/5
+2026-10-26T16:11:31.171198000Z     (bandit 1.11.0) lib/bandit/http1/handler.ex:13: Bandit.HTTP1.Handler.handle_data/3
+2026-10-26T16:11:31.171199000Z     (bandit 1.11.0) lib/bandit/delegating_handler.ex:18: Bandit.DelegatingHandler.handle_data/3
+2026-10-26T16:11:31.171215458Z     (bandit 1.11.0) lib/bandit/delegating_handler.ex:8: Bandit.DelegatingHandler.handle_continue/2
+2026-10-26T16:11:31.171216750Z 
+2026-10-26T16:11:42.105691214Z 
+2026-10-26T16:11:42.309642214Z 16:11:41.795 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7706.0>, :long_schedule, [timeout: 788, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:11:42.494191964Z  process info: ["$initial_call": {Logflare.Backends.IngestEventQueue.BufferCacheWorker, :init, 1}, "$ancestors": [#PID<0.7704.0>, Logflare.Supervisor, #PID<0.7294.0>]]
+2026-10-26T16:11:44.315867048Z [os_mon] cpu supervisor port (cpu_sup): Erlang has closed
+2026-10-26T16:11:44.316162215Z [os_mon] memory supervisor port (memsup): Erlang has closed
+2026-10-26T16:11:44.345400798Z Killed
+2026-10-26T16:11:52.580986760Z 
+2026-10-26T16:11:52.581833927Z 16:11:52.578 [warning] STRIPE_WEBHOOK_SECRET is not set — all Stripe webhook requests will be rejected
+2026-10-26T16:11:52.833470844Z 
+2026-10-26T16:11:52.837797719Z 16:11:52.786 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7762.0>, :long_message_queue, true} |
+2026-10-26T16:11:52.844160969Z  process info: ["$ancestors": [LogflareWeb.Endpoint, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {:supervisor, ThousandIsland.Server, 1}]
+2026-10-26T16:11:58.126775305Z 
+2026-10-26T16:11:58.131518971Z 16:11:52.854 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7762.0>, :long_message_queue, false} |
+2026-10-26T16:11:58.131543430Z  process info: ["$ancestors": [LogflareWeb.Endpoint, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {:supervisor, ThousandIsland.Server, 1}]
+2026-10-26T16:11:58.248326013Z 
+2026-10-26T16:11:58.251420763Z 16:11:58.004 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7366.0>, :long_schedule, [timeout: 5011, in: {:prim_inet, :recv0, 3}, out: {:gen, :do_call, 4}]} |
+2026-10-26T16:11:58.254070763Z  process info: ["$ancestors": [#PID<0.7362.0>, DBConnection.ConnectionPool.Supervisor, DBConnection.App, #PID<0.7060.0>], "$initial_call": {DBConnection.Connection, :init, 1}]
+2026-10-26T16:11:58.254075305Z 
+2026-10-26T16:11:58.254076555Z 16:11:58.065 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7364.0>, :long_schedule, [timeout: 5010, in: {:prim_inet, :recv0, 3}, out: {:gen, :do_call, 4}]} |
+2026-10-26T16:11:58.254077763Z  process info: ["$ancestors": [#PID<0.7362.0>, DBConnection.ConnectionPool.Supervisor, DBConnection.App, #PID<0.7060.0>], "$initial_call": {DBConnection.Connection, :init, 1}]
+2026-10-26T16:11:58.506175097Z 
+2026-10-26T16:11:58.805929472Z 16:11:58.165 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7365.0>, :long_schedule, [timeout: 4495, in: {:prim_inet, :recv0, 3}, out: {:gen, :do_call, 4}]} |
+2026-10-26T16:11:58.818741055Z  process info: ["$ancestors": [#PID<0.7362.0>, DBConnection.ConnectionPool.Supervisor, DBConnection.App, #PID<0.7060.0>], "$initial_call": {DBConnection.Connection, :init, 1}]
+2026-10-26T16:11:58.818829305Z 
+2026-10-26T16:11:58.818832180Z 16:11:58.122 [error] GenServer {Oban.Registry, {Oban, Oban.Peer}} terminating
+2026-10-26T16:11:58.818833555Z ** (stop) exited in: :gen_statem.call(#PID<0.7376.0>, {{:listen, #PID<0.7391.0>, [:leader]}, #PID<0.7391.0>}, 5000)
+2026-10-26T16:11:58.818835263Z     ** (EXIT) time out
+2026-10-26T16:11:58.818836680Z     (stdlib 6.2.2.2) gen.erl:277: :gen.do_call/4
+2026-10-26T16:11:58.818838222Z     (stdlib 6.2.2.2) gen_statem.erl:3250: :gen_statem.call/3
+2026-10-26T16:11:58.818839513Z     (postgrex 0.22.0) lib/postgrex/simple_connection.ex:217: Postgrex.SimpleConnection.call/3
+2026-10-26T16:11:58.820042180Z     (oban 2.20.3) lib/oban/peers/database.ex:91: Oban.Peers.Database.handle_continue/2
+2026-10-26T16:11:58.820054888Z     (stdlib 6.2.2.2) gen_server.erl:2335: :gen_server.try_handle_continue/3
+2026-10-26T16:11:58.820055972Z     (stdlib 6.2.2.2) gen_server.erl:2244: :gen_server.loop/7
+2026-10-26T16:11:58.820056805Z     (stdlib 6.2.2.2) proc_lib.erl:329: :proc_lib.init_p_do_apply/3
+2026-10-26T16:11:58.820057763Z Last message: {:continue, :start}
+2026-10-26T16:11:58.820058555Z 
+2026-10-26T16:11:58.820059347Z 16:11:58.214 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7369.0>, :long_schedule, [timeout: 5021, in: {:prim_inet, :recv0, 3}, out: {:gen, :do_call, 4}]} |
+2026-10-26T16:11:58.820060847Z  process info: ["$ancestors": [#PID<0.7362.0>, DBConnection.ConnectionPool.Supervisor, DBConnection.App, #PID<0.7060.0>], "$initial_call": {DBConnection.Connection, :init, 1}]
+2026-10-26T16:11:58.820062097Z 
+2026-10-26T16:11:58.820062888Z 16:11:58.219 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7363.0>, :long_schedule, [timeout: 5016, in: {:prim_inet, :recv0, 3}, out: {:gen, :do_call, 4}]} |
+2026-10-26T16:11:58.820064138Z  process info: ["$ancestors": [#PID<0.7362.0>, DBConnection.ConnectionPool.Supervisor, DBConnection.App, #PID<0.7060.0>], "$initial_call": {DBConnection.Connection, :init, 1}]
+2026-10-26T16:11:58.820065263Z 
+2026-10-26T16:11:58.820066013Z 16:11:58.250 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7370.0>, :long_schedule, [timeout: 5092, in: {:prim_inet, :recv0, 3}, out: :undefined]} |
+2026-10-26T16:11:58.820096347Z  process info: ["$ancestors": [#PID<0.7362.0>, DBConnection.ConnectionPool.Supervisor, DBConnection.App, #PID<0.7060.0>], "$initial_call": {DBConnection.Connection, :init, 1}]
+2026-10-26T16:11:58.820098138Z 
+2026-10-26T16:11:58.820098930Z 16:11:58.251 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7368.0>, :long_schedule, [timeout: 4244, in: {:prim_inet, :recv0, 3}, out: :undefined]} |
+2026-10-26T16:11:58.820100305Z  process info: ["$ancestors": [#PID<0.7362.0>, DBConnection.ConnectionPool.Supervisor, DBConnection.App, #PID<0.7060.0>], "$initial_call": {DBConnection.Connection, :init, 1}]
+2026-10-26T16:11:58.820101513Z 
+2026-10-26T16:11:58.820102347Z 16:11:58.121 [error] GenServer {Oban.Registry, {Oban, Oban.Sonar}} terminating
+2026-10-26T16:11:58.820103263Z ** (stop) exited in: :gen_statem.call(#PID<0.7376.0>, {{:listen, #PID<0.7392.0>, [:sonar]}, #PID<0.7392.0>}, 5000)
+2026-10-26T16:11:58.820104430Z     ** (EXIT) time out
+2026-10-26T16:11:58.820105222Z     (stdlib 6.2.2.2) gen.erl:277: :gen.do_call/4
+2026-10-26T16:11:58.820106222Z     (stdlib 6.2.2.2) gen_statem.erl:3250: :gen_statem.call/3
+2026-10-26T16:11:58.820107347Z     (postgrex 0.22.0) lib/postgrex/simple_connection.ex:217: Postgrex.SimpleConnection.call/3
+2026-10-26T16:11:58.820121472Z     (oban 2.20.3) lib/oban/sonar.ex:49: Oban.Sonar.handle_continue/2
+2026-10-26T16:11:58.820124388Z     (stdlib 6.2.2.2) gen_server.erl:2335: :gen_server.try_handle_continue/3
+2026-10-26T16:11:58.820125263Z     (stdlib 6.2.2.2) gen_server.erl:2244: :gen_server.loop/7
+2026-10-26T16:11:58.820126097Z     (stdlib 6.2.2.2) proc_lib.erl:329: :proc_lib.init_p_do_apply/3
+2026-10-26T16:11:58.820126930Z Last message: {:continue, :start}
+2026-10-26T16:11:58.820127680Z 
+2026-10-26T16:11:58.820128472Z 16:11:58.251 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7376.0>, :long_schedule, [timeout: 4555, in: {:prim_inet, :recv0, 3}, out: :undefined]} |
+2026-10-26T16:11:58.820129555Z  process info: ["$ancestors": [#PID<0.7375.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Postgrex.SimpleConnection, :init, 1}]
+2026-10-26T16:11:58.820428555Z 
+2026-10-26T16:11:58.820430555Z 16:11:58.265 [error] GenServer {Oban.Registry, {Oban, Oban.Stager}} terminating
+2026-10-26T16:11:58.820431513Z ** (stop) exited in: GenServer.call({:via, Registry, {Oban.Registry, {Oban, Oban.Sonar}}}, :get_status, 5000)
+2026-10-26T16:11:58.820433097Z     ** (EXIT) exited in: :gen_statem.call(#PID<0.7376.0>, {{:listen, #PID<0.7392.0>, [:sonar]}, #PID<0.7392.0>}, 5000)
+2026-10-26T16:11:58.820434138Z         ** (EXIT) time out
+2026-10-26T16:11:58.820434930Z     (elixir 1.19.5) lib/gen_server.ex:1142: GenServer.call/3
+2026-10-26T16:11:58.820435805Z     (oban 2.20.3) lib/oban/notifier.ex:252: Oban.Notifier.status/1
+2026-10-26T16:11:58.820436805Z     (oban 2.20.3) lib/oban/stager.ex:130: Oban.Stager.check_mode/1
+2026-10-26T16:11:58.820439180Z     (oban 2.20.3) lib/oban/stager.ex:55: Oban.Stager.handle_info/2
+2026-10-26T16:11:58.820440138Z     (stdlib 6.2.2.2) gen_server.erl:2345: :gen_server.try_handle_info/3
+2026-10-26T16:11:58.820441180Z     (stdlib 6.2.2.2) gen_server.erl:2433: :gen_server.handle_msg/6
+2026-10-26T16:11:58.820441972Z     (stdlib 6.2.2.2) proc_lib.erl:329: :proc_lib.init_p_do_apply/3
+2026-10-26T16:11:58.820443013Z Last message: :stage
+2026-10-26T16:11:58.820447138Z 
+2026-10-26T16:11:58.820448013Z 16:11:58.280 [error] GenServer {Oban.Registry, {Oban, {:producer, "alerts"}}} terminating
+2026-10-26T16:11:58.820449013Z ** (stop) exited in: :gen_statem.call(#PID<0.7376.0>, {{:listen, #PID<0.7385.0>, [:insert, :signal]}, #PID<0.7385.0>}, 5000)
+2026-10-26T16:11:58.820450097Z     ** (EXIT) time out
+2026-10-26T16:11:58.820450888Z     (stdlib 6.2.2.2) gen.erl:277: :gen.do_call/4
+2026-10-26T16:11:58.820451680Z     (stdlib 6.2.2.2) gen_statem.erl:3250: :gen_statem.call/3
+2026-10-26T16:11:58.820452597Z     (postgrex 0.22.0) lib/postgrex/simple_connection.ex:217: Postgrex.SimpleConnection.call/3
+2026-10-26T16:11:58.820453513Z     (oban 2.20.3) lib/oban/queue/producer.ex:63: Oban.Queue.Producer.handle_continue/2
+2026-10-26T16:11:58.820458305Z     (stdlib 6.2.2.2) gen_server.erl:2335: :gen_server.try_handle_continue/3
+2026-10-26T16:11:58.820459222Z     (stdlib 6.2.2.2) gen_server.erl:2244: :gen_server.loop/7
+2026-10-26T16:11:58.820460055Z     (stdlib 6.2.2.2) proc_lib.erl:329: :proc_lib.init_p_do_apply/3
+2026-10-26T16:11:58.820460972Z Last message: {:continue, {:start, [queue: "alerts", limit: 5]}}
+2026-10-26T16:11:58.820461805Z 
+2026-10-26T16:11:58.820462555Z 16:11:58.266 [error] GenServer {Oban.Registry, {Oban, {:producer, "default"}}} terminating
+2026-10-26T16:11:58.820463555Z ** (stop) exited in: :gen_statem.call(#PID<0.7376.0>, {{:listen, #PID<0.7389.0>, [:insert, :signal]}, #PID<0.7389.0>}, 5000)
+2026-10-26T16:11:58.820464638Z     ** (EXIT) time out
+2026-10-26T16:11:58.820465430Z     (stdlib 6.2.2.2) gen.erl:277: :gen.do_call/4
+2026-10-26T16:11:58.820466222Z     (stdlib 6.2.2.2) gen_statem.erl:3250: :gen_statem.call/3
+2026-10-26T16:11:58.820467555Z     (postgrex 0.22.0) lib/postgrex/simple_connection.ex:217: Postgrex.SimpleConnection.call/3
+2026-10-26T16:11:58.820468722Z     (oban 2.20.3) lib/oban/queue/producer.ex:63: Oban.Queue.Producer.handle_continue/2
+2026-10-26T16:11:58.820469597Z     (stdlib 6.2.2.2) gen_server.erl:2335: :gen_server.try_handle_continue/3
+2026-10-26T16:11:58.820470430Z     (stdlib 6.2.2.2) gen_server.erl:2244: :gen_server.loop/7
+2026-10-26T16:11:58.820471347Z     (stdlib 6.2.2.2) proc_lib.erl:329: :proc_lib.init_p_do_apply/3
+2026-10-26T16:11:58.820472180Z Last message: {:continue, {:start, [queue: "default", limit: 10]}}
+2026-10-26T16:11:58.820473055Z 
+2026-10-26T16:11:58.820473763Z 16:11:58.254 [error] GenServer {Oban.Registry, {Oban, Oban.Midwife}} terminating
+2026-10-26T16:11:58.820475972Z ** (stop) exited in: :gen_statem.call(#PID<0.7376.0>, {{:listen, #PID<0.7379.0>, [:signal]}, #PID<0.7379.0>}, 5000)
+2026-10-26T16:11:58.820477055Z     ** (EXIT) time out
+2026-10-26T16:11:58.820477805Z     (stdlib 6.2.2.2) gen.erl:277: :gen.do_call/4
+2026-10-26T16:11:58.820478597Z     (stdlib 6.2.2.2) gen_statem.erl:3250: :gen_statem.call/3
+2026-10-26T16:11:58.820479430Z     (postgrex 0.22.0) lib/postgrex/simple_connection.ex:217: Postgrex.SimpleConnection.call/3
+2026-10-26T16:11:58.820480430Z     (oban 2.20.3) lib/oban/midwife.ex:69: Oban.Midwife.handle_continue/2
+2026-10-26T16:11:58.820481305Z     (stdlib 6.2.2.2) gen_server.erl:2335: :gen_server.try_handle_continue/3
+2026-10-26T16:11:58.820482138Z     (stdlib 6.2.2.2) gen_server.erl:2244: :gen_server.loop/7
+2026-10-26T16:11:58.820482972Z     (stdlib 6.2.2.2) proc_lib.erl:329: :proc_lib.init_p_do_apply/3
+2026-10-26T16:11:58.820483888Z Last message: {:continue, :start}
+2026-10-26T16:11:59.239973180Z 
+2026-10-26T16:11:59.256376597Z 16:11:58.568 [error] Task #PID<0.11530.0> started from #PID<0.11524.0> terminating
+2026-10-26T16:11:59.383252347Z ** (MatchError) no match of right hand side value:
+2026-10-26T16:11:59.510651305Z 
+2026-10-26T16:11:59.608582222Z     {:error, {:already_started, #PID<0.7387.0>}}
+2026-10-26T16:11:59.689964430Z 
+2026-10-26T16:11:59.692878889Z     (oban 2.20.3) lib/oban/midwife.ex:61: anonymous fn/2 in Oban.Midwife.init/1
+2026-10-26T16:11:59.692888139Z     (elixir 1.19.5) lib/task/supervised.ex:105: Task.Supervised.invoke_mfa/2
+2026-10-26T16:11:59.692889389Z     (elixir 1.19.5) lib/task/supervised.ex:40: Task.Supervised.reply/4
+2026-10-26T16:11:59.692890389Z Function: &:erlang.apply/2
+2026-10-26T16:11:59.692891555Z     Args: [#Function<2.104455455/1 in Oban.Midwife.init/1>, [default: [limit: 10]]]
+2026-10-26T16:11:59.692892555Z 
+2026-10-26T16:11:59.692893305Z 16:11:58.569 [error] Task #PID<0.11531.0> started from #PID<0.11524.0> terminating
+2026-10-26T16:11:59.692894305Z ** (MatchError) no match of right hand side value:
+2026-10-26T16:11:59.692895139Z 
+2026-10-26T16:11:59.692895889Z     {:error, {:already_started, #PID<0.7383.0>}}
+2026-10-26T16:11:59.692896764Z 
+2026-10-26T16:11:59.692897514Z     (oban 2.20.3) lib/oban/midwife.ex:61: anonymous fn/2 in Oban.Midwife.init/1
+2026-10-26T16:11:59.692898389Z     (elixir 1.19.5) lib/task/supervised.ex:105: Task.Supervised.invoke_mfa/2
+2026-10-26T16:11:59.692899222Z     (elixir 1.19.5) lib/task/supervised.ex:40: Task.Supervised.reply/4
+2026-10-26T16:11:59.692900055Z Function: &:erlang.apply/2
+2026-10-26T16:11:59.692900847Z     Args: [#Function<2.104455455/1 in Oban.Midwife.init/1>, [alerts: [limit: 5]]]
+2026-10-26T16:11:59.692901805Z 
+2026-10-26T16:11:59.692902680Z 16:11:58.846 [error] Task #PID<0.11537.0> started from #PID<0.11535.0> terminating
+2026-10-26T16:11:59.692903805Z ** (MatchError) no match of right hand side value:
+2026-10-26T16:11:59.692904764Z 
+2026-10-26T16:11:59.692905722Z     {:error, {:already_started, #PID<0.7387.0>}}
+2026-10-26T16:11:59.692906639Z 
+2026-10-26T16:11:59.692907472Z     (oban 2.20.3) lib/oban/midwife.ex:61: anonymous fn/2 in Oban.Midwife.init/1
+2026-10-26T16:11:59.692908639Z     (elixir 1.19.5) lib/task/supervised.ex:105: Task.Supervised.invoke_mfa/2
+2026-10-26T16:11:59.692909639Z     (elixir 1.19.5) lib/task/supervised.ex:40: Task.Supervised.reply/4
+2026-10-26T16:11:59.692910764Z Function: &:erlang.apply/2
+2026-10-26T16:11:59.692911639Z     Args: [#Function<2.104455455/1 in Oban.Midwife.init/1>, [default: [limit: 10]]]
+2026-10-26T16:11:59.692912764Z 
+2026-10-26T16:11:59.692913680Z 16:11:58.845 [error] Task #PID<0.11538.0> started from #PID<0.11535.0> terminating
+2026-10-26T16:11:59.692914847Z ** (MatchError) no match of right hand side value:
+2026-10-26T16:11:59.692926472Z 
+2026-10-26T16:11:59.692927347Z     {:error, {:already_started, #PID<0.7383.0>}}
+2026-10-26T16:11:59.692928389Z 
+2026-10-26T16:11:59.692929264Z     (oban 2.20.3) lib/oban/midwife.ex:61: anonymous fn/2 in Oban.Midwife.init/1
+2026-10-26T16:11:59.692930264Z     (elixir 1.19.5) lib/task/supervised.ex:105: Task.Supervised.invoke_mfa/2
+2026-10-26T16:11:59.692931347Z     (elixir 1.19.5) lib/task/supervised.ex:40: Task.Supervised.reply/4
+2026-10-26T16:11:59.692932347Z Function: &:erlang.apply/2
+2026-10-26T16:11:59.695190514Z     Args: [#Function<2.104455455/1 in Oban.Midwife.init/1>, [alerts: [limit: 5]]]
+2026-10-26T16:11:59.695225305Z 
+2026-10-26T16:11:59.695227097Z 16:11:59.155 [error] Task #PID<0.11568.0> started from #PID<0.11565.0> terminating
+2026-10-26T16:11:59.695228722Z ** (MatchError) no match of right hand side value:
+2026-10-26T16:11:59.695229680Z 
+2026-10-26T16:11:59.695230930Z     {:error, {:already_started, #PID<0.7383.0>}}
+2026-10-26T16:11:59.695232014Z 
+2026-10-26T16:11:59.695232805Z     (oban 2.20.3) lib/oban/midwife.ex:61: anonymous fn/2 in Oban.Midwife.init/1
+2026-10-26T16:11:59.695233889Z     (elixir 1.19.5) lib/task/supervised.ex:105: Task.Supervised.invoke_mfa/2
+2026-10-26T16:11:59.695234764Z     (elixir 1.19.5) lib/task/supervised.ex:40: Task.Supervised.reply/4
+2026-10-26T16:11:59.695235847Z Function: &:erlang.apply/2
+2026-10-26T16:11:59.695236680Z     Args: [#Function<2.104455455/1 in Oban.Midwife.init/1>, [alerts: [limit: 5]]]
+2026-10-26T16:11:59.695237805Z 
+2026-10-26T16:11:59.695238555Z 16:11:59.154 [error] Task #PID<0.11567.0> started from #PID<0.11565.0> terminating
+2026-10-26T16:11:59.695239805Z ** (MatchError) no match of right hand side value:
+2026-10-26T16:11:59.695240889Z 
+2026-10-26T16:11:59.695241597Z     {:error, {:already_started, #PID<0.7387.0>}}
+2026-10-26T16:11:59.695243097Z 
+2026-10-26T16:11:59.695243889Z     (oban 2.20.3) lib/oban/midwife.ex:61: anonymous fn/2 in Oban.Midwife.init/1
+2026-10-26T16:11:59.695245055Z     (elixir 1.19.5) lib/task/supervised.ex:105: Task.Supervised.invoke_mfa/2
+2026-10-26T16:11:59.695246472Z     (elixir 1.19.5) lib/task/supervised.ex:40: Task.Supervised.reply/4
+2026-10-26T16:11:59.695247389Z Function: &:erlang.apply/2
+2026-10-26T16:11:59.697141930Z     Args: [#Function<2.104455455/1 in Oban.Midwife.init/1>, [default: [limit: 10]]]
+2026-10-26T16:11:59.915920514Z 
+2026-10-26T16:12:00.011523139Z 16:11:59.315 [error] Task #PID<0.11595.0> started from #PID<0.11593.0> terminating
+2026-10-26T16:12:00.094960764Z ** (MatchError) no match of right hand side value:
+2026-10-26T16:12:00.095574931Z 
+2026-10-26T16:12:00.095692764Z     {:error, {:already_started, #PID<0.7387.0>}}
+2026-10-26T16:12:00.095697639Z 
+2026-10-26T16:12:00.095698556Z     (oban 2.20.3) lib/oban/midwife.ex:61: anonymous fn/2 in Oban.Midwife.init/1
+2026-10-26T16:12:00.095699514Z     (elixir 1.19.5) lib/task/supervised.ex:105: Task.Supervised.invoke_mfa/2
+2026-10-26T16:12:00.095700389Z     (elixir 1.19.5) lib/task/supervised.ex:40: Task.Supervised.reply/4
+2026-10-26T16:12:00.095701347Z Function: &:erlang.apply/2
+2026-10-26T16:12:00.095702222Z     Args: [#Function<2.104455455/1 in Oban.Midwife.init/1>, [default: [limit: 10]]]
+2026-10-26T16:12:00.095703222Z 
+2026-10-26T16:12:00.095704056Z 16:11:59.315 [error] Task #PID<0.11596.0> started from #PID<0.11593.0> terminating
+2026-10-26T16:12:00.095705014Z ** (MatchError) no match of right hand side value:
+2026-10-26T16:12:00.095706014Z 
+2026-10-26T16:12:00.095706847Z     {:error, {:already_started, #PID<0.7383.0>}}
+2026-10-26T16:12:00.095707806Z 
+2026-10-26T16:12:00.095708681Z     (oban 2.20.3) lib/oban/midwife.ex:61: anonymous fn/2 in Oban.Midwife.init/1
+2026-10-26T16:12:00.095709556Z     (elixir 1.19.5) lib/task/supervised.ex:105: Task.Supervised.invoke_mfa/2
+2026-10-26T16:12:00.095710431Z     (elixir 1.19.5) lib/task/supervised.ex:40: Task.Supervised.reply/4
+2026-10-26T16:12:00.095711347Z Function: &:erlang.apply/2
+2026-10-26T16:12:00.095712139Z     Args: [#Function<2.104455455/1 in Oban.Midwife.init/1>, [alerts: [limit: 5]]]
+2026-10-26T16:12:00.153720139Z 
+2026-10-26T16:12:00.155183556Z 16:11:59.837 [error] Task #PID<0.11601.0> started from #PID<0.11598.0> terminating
+2026-10-26T16:12:00.155188764Z ** (MatchError) no match of right hand side value:
+2026-10-26T16:12:00.155255306Z 
+2026-10-26T16:12:00.155304472Z     {:error, {:already_started, #PID<0.7383.0>}}
+2026-10-26T16:12:00.155307431Z 
+2026-10-26T16:12:00.155308389Z     (oban 2.20.3) lib/oban/midwife.ex:61: anonymous fn/2 in Oban.Midwife.init/1
+2026-10-26T16:12:00.155309597Z     (elixir 1.19.5) lib/task/supervised.ex:105: Task.Supervised.invoke_mfa/2
+2026-10-26T16:12:00.155310556Z     (elixir 1.19.5) lib/task/supervised.ex:40: Task.Supervised.reply/4
+2026-10-26T16:12:00.155313972Z Function: &:erlang.apply/2
+2026-10-26T16:12:00.155315722Z     Args: [#Function<2.104455455/1 in Oban.Midwife.init/1>, [alerts: [limit: 5]]]
+2026-10-26T16:12:00.155316722Z 
+2026-10-26T16:12:00.155317597Z 16:11:59.837 [error] Task #PID<0.11600.0> started from #PID<0.11598.0> terminating
+2026-10-26T16:12:00.155319139Z ** (MatchError) no match of right hand side value:
+2026-10-26T16:12:00.155320056Z 
+2026-10-26T16:12:00.155322722Z     {:error, {:already_started, #PID<0.7387.0>}}
+2026-10-26T16:12:00.155372639Z 
+2026-10-26T16:12:00.155374889Z     (oban 2.20.3) lib/oban/midwife.ex:61: anonymous fn/2 in Oban.Midwife.init/1
+2026-10-26T16:12:00.155376097Z     (elixir 1.19.5) lib/task/supervised.ex:105: Task.Supervised.invoke_mfa/2
+2026-10-26T16:12:00.155377181Z     (elixir 1.19.5) lib/task/supervised.ex:40: Task.Supervised.reply/4
+2026-10-26T16:12:00.155378097Z Function: &:erlang.apply/2
+2026-10-26T16:12:00.155379181Z     Args: [#Function<2.104455455/1 in Oban.Midwife.init/1>, [default: [limit: 10]]]
+2026-10-26T16:12:02.346411334Z [os_mon] cpu supervisor port (cpu_sup): Erlang has closed
+2026-10-26T16:12:02.347177125Z Killed
+2026-10-26T16:12:02.361908000Z [os_mon] memory supervisor port (memsup): Erlang has closed
+2026-10-26T16:12:15.937604299Z 
+2026-10-26T16:12:15.949630007Z 16:12:15.917 [warning] STRIPE_WEBHOOK_SECRET is not set — all Stripe webhook requests will be rejected
+2026-10-26T16:12:16.378362132Z 
+2026-10-26T16:12:16.378428007Z 16:12:16.365 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7773.0>, :long_message_queue, true} |
+2026-10-26T16:12:16.378435091Z  process info: ["$ancestors": [LogflareWeb.Endpoint, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {:supervisor, ThousandIsland.Server, 1}]
+2026-10-26T16:12:16.449423424Z 
+2026-10-26T16:12:16.449470549Z 16:12:16.443 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7773.0>, :long_message_queue, false} |
+2026-10-26T16:12:16.449481716Z  process info: ["$ancestors": [LogflareWeb.Endpoint, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {:supervisor, ThousandIsland.Server, 1}]
+2026-10-26T16:12:25.399055095Z [os_mon] cpu supervisor port (cpu_sup): Erlang has closed
+2026-10-26T16:12:25.408844886Z [os_mon] memory supervisor port (memsup): Erlang has closed
+2026-10-26T16:12:25.412776261Z Killed
+2026-10-26T16:12:34.202993626Z 
+2026-10-26T16:12:34.203859876Z 16:12:34.199 [warning] STRIPE_WEBHOOK_SECRET is not set — all Stripe webhook requests will be rejected
+2026-10-26T16:12:34.383195585Z 
+2026-10-26T16:12:34.383877835Z 16:12:34.380 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7762.0>, :long_message_queue, true} |
+2026-10-26T16:12:34.383886335Z  process info: ["$ancestors": [LogflareWeb.Endpoint, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {:supervisor, ThousandIsland.Server, 1}]
+2026-10-26T16:12:34.405032210Z 
+2026-10-26T16:12:34.405080418Z 16:12:34.401 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7762.0>, :long_message_queue, false} |
+2026-10-26T16:12:34.405086251Z  process info: ["$ancestors": [LogflareWeb.Endpoint, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {:supervisor, ThousandIsland.Server, 1}]
+2026-10-26T16:12:50.014053467Z 
+2026-10-26T16:12:50.019074301Z 16:12:49.859 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7385.0>, :long_schedule, [timeout: 581, in: {:prim_inet, :recv0, 3}, out: :undefined]} |
+2026-10-26T16:12:50.019118717Z  process info: ["$ancestors": [#PID<0.7383.0>, #PID<0.7378.0>, #PID<0.7377.0>, #PID<0.7375.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Oban.Queue.Producer, :init, 1}]
+2026-10-26T16:12:50.019124467Z 
+2026-10-26T16:12:50.019128884Z 16:12:49.974 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11660.0>, :long_schedule, [timeout: 771, in: {:gen_server, :loop, 7}, out: :undefined]} |
+2026-10-26T16:12:50.019134092Z  process info: ["$ancestors": [#PID<0.11659.0>, #PID<0.11658.0>, #PID<0.11657.0>, #PID<0.11656.0>, #PID<0.11654.0>, #PID<0.11642.0>, #PID<0.7720.0>, Logflare.Backends.SourcesSup, #PID<0.7704.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {GenStage, :init, 1}]
+2026-10-26T16:12:50.019139009Z 
+2026-10-26T16:12:50.019142467Z 16:12:49.975 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11817.0>, :long_schedule, [timeout: 504, in: {:gen, :do_call, 4}, out: {DBConnection.Holder, :checkout_call, 5}]} |
+2026-10-26T16:12:50.019146592Z  process info: ["$ancestors": [#PID<0.11815.0>, #PID<0.11813.0>, #PID<0.11812.0>, #PID<0.11802.0>, #PID<0.11801.0>, #PID<0.11800.0>, #PID<0.11798.0>, #PID<0.11786.0>, #PID<0.7724.0>, Logflare.Backends.SourcesSup, #PID<0.7704.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {GenStage, :init, 1}]
+2026-10-26T16:12:50.019148592Z 
+2026-10-26T16:12:50.019149467Z 16:12:49.975 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7390.0>, :long_schedule, [timeout: 843, in: {:prim_inet, :recv0, 3}, out: :undefined]} |
+2026-10-26T16:12:50.019150926Z  process info: ["$ancestors": [#PID<0.7387.0>, #PID<0.7378.0>, #PID<0.7377.0>, #PID<0.7375.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Oban.Queue.Producer, :init, 1}]
+2026-10-26T16:12:50.019152217Z 
+2026-10-26T16:12:50.019153009Z 16:12:49.975 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11601.0>, :long_schedule, [timeout: 664, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:12:50.019157134Z  process info: ["$ancestors": [#PID<0.11597.0>, #PID<0.7719.0>, Logflare.Backends.SourcesSup, #PID<0.7704.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Sources.Source.RateCounterServer, :init, 1}]
+2026-10-26T16:12:50.019161217Z 
+2026-10-26T16:12:50.019173509Z 16:12:49.975 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11617.0>, :long_schedule, [timeout: 831, in: :undefined, out: :undefined]} |
+2026-10-26T16:12:50.019178634Z  process info: ["$ancestors": [#PID<0.11614.0>, DBConnection.ConnectionPool.Supervisor, DBConnection.App, #PID<0.7060.0>], "$initial_call": {DBConnection.Connection, :init, 1}]
+2026-10-26T16:12:50.019181134Z 
+2026-10-26T16:12:50.019182301Z 16:12:49.975 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7390.0>, :long_schedule, [timeout: 694, in: :undefined, out: {:prim_inet, :recv0, 3}]} |
+2026-10-26T16:12:50.019195092Z  process info: ["$ancestors": [#PID<0.7387.0>, #PID<0.7378.0>, #PID<0.7377.0>, #PID<0.7375.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Oban.Queue.Producer, :init, 1}]
+2026-10-26T16:12:50.019198092Z 
+2026-10-26T16:12:50.019199134Z 16:12:49.975 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11613.0>, :long_schedule, [timeout: 1247, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:12:50.019200259Z  process info: ["$ancestors": [#PID<0.11612.0>, Logflare.Backends.Adaptor.PostgresAdaptor.Supervisor.Repos, #PID<0.7709.0>, #PID<0.7704.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {DBConnection.ConnectionPool, :init, 1}]
+2026-10-26T16:12:50.019202092Z 
+2026-10-26T16:12:50.019203092Z 16:12:49.975 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11666.0>, :long_schedule, [timeout: 1862, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:12:50.019204217Z  process info: ["$ancestors": [#PID<0.11662.0>, #PID<0.11658.0>, #PID<0.11657.0>, #PID<0.11656.0>, #PID<0.11654.0>, #PID<0.11642.0>, #PID<0.7720.0>, Logflare.Backends.SourcesSup, #PID<0.7704.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {GenStage, :init, 1}]
+2026-10-26T16:12:50.019213217Z 
+2026-10-26T16:12:50.019216801Z 16:12:49.975 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11862.0>, :long_schedule, [timeout: 690, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:12:50.019218176Z  process info: ["$ancestors": [#PID<0.11858.0>, #PID<0.7718.0>, Logflare.Backends.SourcesSup, #PID<0.7704.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Sources.Source.RateCounterServer, :init, 1}]
+2026-10-26T16:12:50.019219884Z 
+2026-10-26T16:12:50.019221342Z 16:12:49.978 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7706.0>, :long_schedule, [timeout: 2882, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:12:50.019222426Z  process info: ["$ancestors": [#PID<0.7704.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.IngestEventQueue.BufferCacheWorker, :init, 1}]
+2026-10-26T16:12:50.044135801Z 
+2026-10-26T16:12:50.044165592Z 16:12:49.987 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7361.0>, :long_schedule, [timeout: 652, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:12:50.044171426Z  process info: ["$ancestors": [Logflare.Repo, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {DBConnection.ConnectionPool, :init, 1}]
+2026-10-26T16:13:08.295727545Z 
+2026-10-26T16:13:08.340448337Z 16:13:07.952 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11682.0>, :long_schedule, [timeout: 552, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:13:08.430718545Z  process info: ["$ancestors": [#PID<0.11678.0>, #PID<0.7721.0>, Logflare.Backends.SourcesSup, #PID<0.7704.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Sources.Source.RateCounterServer, :init, 1}]
+2026-10-26T16:13:08.454716212Z 
+2026-10-26T16:13:08.462914087Z 16:13:08.076 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11898.0>, :long_schedule, [timeout: 505, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:13:08.464663587Z  process info: ["$ancestors": [#PID<0.11894.0>, #PID<0.7719.0>, Logflare.Backends.SourcesSup, #PID<0.7704.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Sources.Source.RateCounterServer, :init, 1}]
+2026-10-26T16:13:08.574945295Z 
+2026-10-26T16:13:08.575115378Z 16:13:08.550 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7367.0>, :long_schedule, [timeout: 508, in: :undefined, out: :undefined]} |
+2026-10-26T16:13:08.575127337Z  process info: ["$ancestors": [#PID<0.7362.0>, DBConnection.ConnectionPool.Supervisor, DBConnection.App, #PID<0.7060.0>], "$initial_call": {DBConnection.Connection, :init, 1}]
+2026-10-26T16:13:08.861155670Z 
+2026-10-26T16:13:08.867340879Z 16:13:08.625 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11790.0>, :long_schedule, [timeout: 644, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:13:08.867841545Z  process info: ["$ancestors": [#PID<0.11786.0>, #PID<0.7724.0>, Logflare.Backends.SourcesSup, #PID<0.7704.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Sources.Source.RateCounterServer, :init, 1}]
+2026-10-26T16:13:08.867844004Z 
+2026-10-26T16:13:08.867845170Z 16:13:08.728 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7370.0>, :long_schedule, [timeout: 724, in: :undefined, out: :undefined]} |
+2026-10-26T16:13:08.867847045Z  process info: ["$ancestors": [#PID<0.7362.0>, DBConnection.ConnectionPool.Supervisor, DBConnection.App, #PID<0.7060.0>], "$initial_call": {DBConnection.Connection, :init, 1}]
+2026-10-26T16:13:08.867848587Z 
+2026-10-26T16:13:08.867849587Z 16:13:08.788 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7361.0>, :long_schedule, [timeout: 1362, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:13:08.867850879Z  process info: ["$ancestors": [Logflare.Repo, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {DBConnection.ConnectionPool, :init, 1}]
+2026-10-26T16:13:08.867852045Z 
+2026-10-26T16:13:08.867853379Z 16:13:08.789 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11601.0>, :long_schedule, [timeout: 744, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:13:08.867854962Z  process info: ["$ancestors": [#PID<0.11597.0>, #PID<0.7719.0>, Logflare.Backends.SourcesSup, #PID<0.7704.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Sources.Source.RateCounterServer, :init, 1}]
+2026-10-26T16:13:08.867856754Z 
+2026-10-26T16:13:08.868637712Z 16:13:08.794 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7280.0>, :long_schedule, [timeout: 888, in: {:gen_server, :loop, 7}, out: {:erlang, :au_mem_blocks_1, 2}]} |
+2026-10-26T16:13:08.868668712Z  process info: ["$ancestors": [:telemetry_poller_sup, #PID<0.7278.0>], "$initial_call": {:telemetry_poller, :init, 1}]
+2026-10-26T16:13:08.868672629Z 
+2026-10-26T16:13:08.868675212Z 16:13:08.795 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11646.0>, :long_schedule, [timeout: 522, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:13:08.868684004Z  process info: ["$ancestors": [#PID<0.11642.0>, #PID<0.7720.0>, Logflare.Backends.SourcesSup, #PID<0.7704.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Sources.Source.RateCounterServer, :init, 1}]
+2026-10-26T16:13:08.868687462Z 
+2026-10-26T16:13:08.868689254Z 16:13:08.795 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11610.0>, :long_schedule, [timeout: 540, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:13:08.868692254Z  process info: ["$ancestors": [#PID<0.11609.0>, #PID<0.11597.0>, #PID<0.7719.0>, Logflare.Backends.SourcesSup, #PID<0.7704.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.IngestEventQueue.QueueJanitor, :init, 1}]
+2026-10-26T16:13:08.868695920Z 
+2026-10-26T16:13:08.868698087Z 16:13:08.796 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11655.0>, :long_schedule, [timeout: 862, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:13:08.868700879Z  process info: ["$ancestors": [#PID<0.11654.0>, #PID<0.11642.0>, #PID<0.7720.0>, Logflare.Backends.SourcesSup, #PID<0.7704.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.IngestEventQueue.QueueJanitor, :init, 1}]
+2026-10-26T16:13:08.868704504Z 
+2026-10-26T16:13:08.868706587Z 16:13:08.809 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7716.0>, :long_schedule, [timeout: 1777, in: {:gen_server, :loop, 7}, out: {DBConnection.Holder, :checkout_call, 5}]} |
+2026-10-26T16:13:08.868708920Z  process info: ["$ancestors": [Logflare.Backends.ConsolidatedSup, #PID<0.7704.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.ConsolidatedSupWorker, :init, 1}]
+2026-10-26T16:13:08.868711420Z 
+2026-10-26T16:13:08.896937004Z 16:13:08.809 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11871.0>, :long_schedule, [timeout: 871, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:13:08.901230295Z  process info: ["$ancestors": [#PID<0.11870.0>, #PID<0.11858.0>, #PID<0.7718.0>, Logflare.Backends.SourcesSup, #PID<0.7704.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.IngestEventQueue.QueueJanitor, :init, 1}]
+2026-10-26T16:13:08.901249754Z 
+2026-10-26T16:13:08.901252545Z 16:13:08.810 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11691.0>, :long_schedule, [timeout: 665, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:13:08.902734795Z  process info: ["$ancestors": [#PID<0.11690.0>, #PID<0.11678.0>, #PID<0.7721.0>, Logflare.Backends.SourcesSup, #PID<0.7704.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.IngestEventQueue.QueueJanitor, :init, 1}]
+2026-10-26T16:13:08.902778045Z 
+2026-10-26T16:13:08.902781837Z 16:13:08.810 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7361.0>, :long_schedule, [timeout: 555, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:13:08.902785712Z  process info: ["$ancestors": [Logflare.Repo, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {DBConnection.ConnectionPool, :init, 1}]
+2026-10-26T16:13:08.902788920Z 
+2026-10-26T16:13:08.902791129Z 16:13:08.810 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7365.0>, :long_schedule, [timeout: 501, in: :undefined, out: :undefined]} |
+2026-10-26T16:13:08.902793795Z  process info: ["$ancestors": [#PID<0.7362.0>, DBConnection.ConnectionPool.Supervisor, DBConnection.App, #PID<0.7060.0>], "$initial_call": {DBConnection.Connection, :init, 1}]
+2026-10-26T16:13:08.902796504Z 
+2026-10-26T16:13:08.902798337Z 16:13:08.810 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7706.0>, :long_schedule, [timeout: 574, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:13:08.902800754Z  process info: ["$ancestors": [#PID<0.7704.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.IngestEventQueue.BufferCacheWorker, :init, 1}]
+2026-10-26T16:13:08.902805712Z 
+2026-10-26T16:13:08.902809504Z 16:13:08.810 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11579.0>, :long_schedule, [timeout: 844, in: {:gen, :do_call, 4}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:13:08.902812004Z  process info: ["$ancestors": [Logflare.SystemMetricsSup, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {:telemetry_poller, :init, 1}]
+2026-10-26T16:13:30.022065055Z 
+2026-10-26T16:13:30.027213722Z 16:13:30.020 [warning] STRIPE_WEBHOOK_SECRET is not set — all Stripe webhook requests will be rejected
+2026-10-26T16:13:30.301564514Z 
+2026-10-26T16:13:30.301667472Z 16:13:30.300 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7773.0>, :long_message_queue, true} |
+2026-10-26T16:13:30.301684055Z  process info: ["$ancestors": [LogflareWeb.Endpoint, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {:supervisor, ThousandIsland.Server, 1}]
+2026-10-26T16:13:30.355105541Z 
+2026-10-26T16:13:30.355136333Z 16:13:30.353 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7773.0>, :long_message_queue, false} |
+2026-10-26T16:13:30.355139708Z  process info: ["$ancestors": [LogflareWeb.Endpoint, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {:supervisor, ThousandIsland.Server, 1}]
+2026-10-26T16:13:48.756062550Z 
+2026-10-26T16:13:49.083509717Z 16:13:47.671 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7717.0>, :long_schedule, [timeout: 1680, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:13:49.257909384Z  process info: ["$ancestors": [#PID<0.7715.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.IngestEventQueue.BufferCacheWorker, :init, 1}]
+2026-10-26T16:13:58.255399304Z 
+2026-10-26T16:13:58.983443096Z 16:13:50.511 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7717.0>, :long_schedule, [timeout: 538, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:13:59.448391263Z  process info: ["$ancestors": [#PID<0.7715.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.IngestEventQueue.BufferCacheWorker, :init, 1}]
+2026-10-26T16:13:59.626270555Z [os_mon] memory supervisor port (memsup): Erlang has closed
+2026-10-26T16:13:59.638006347Z [os_mon] cpu supervisor port (cpu_sup): Erlang has closed
+2026-10-26T16:13:59.736589055Z Killed
+2026-10-26T16:14:15.951236382Z 
+2026-10-26T16:14:15.952988882Z 16:14:15.947 [warning] STRIPE_WEBHOOK_SECRET is not set — all Stripe webhook requests will be rejected
+2026-10-26T16:14:16.195255549Z 
+2026-10-26T16:14:16.195340632Z 16:14:16.194 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7762.0>, :long_message_queue, true} |
+2026-10-26T16:14:16.195347549Z  process info: ["$ancestors": [LogflareWeb.Endpoint, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {:supervisor, ThousandIsland.Server, 1}]
+2026-10-26T16:14:16.231285549Z 
+2026-10-26T16:14:16.231320715Z 16:14:16.223 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7762.0>, :long_message_queue, false} |
+2026-10-26T16:14:16.231426549Z  process info: ["$ancestors": [LogflareWeb.Endpoint, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {:supervisor, ThousandIsland.Server, 1}]
+2026-10-26T16:14:16.241431674Z 
+2026-10-26T16:14:16.241458215Z 16:14:16.240 [error] ** (RuntimeError) could not find persistent term for endpoint LogflareWeb.Endpoint. Make sure your endpoint is started and note you cannot access endpoint functions at compile-time
+2026-10-26T16:14:16.241460924Z     (logflare 1.50.1) deps/phoenix/lib/phoenix/endpoint.ex:544: LogflareWeb.Endpoint.persistent!/0
+2026-10-26T16:14:16.241462715Z     (logflare 1.50.1) deps/phoenix/lib/phoenix/endpoint.ex:584: LogflareWeb.Endpoint.script_name/0
+2026-10-26T16:14:16.241464090Z     (logflare 1.50.1) lib/logflare_web/endpoint.ex:1: LogflareWeb.Endpoint.call/2
+2026-10-26T16:14:16.241466174Z     (bandit 1.11.0) lib/bandit/pipeline.ex:126: Bandit.Pipeline.call_plug!/2
+2026-10-26T16:14:16.241467465Z     (bandit 1.11.0) lib/bandit/pipeline.ex:42: Bandit.Pipeline.run/5
+2026-10-26T16:14:16.241468799Z     (bandit 1.11.0) lib/bandit/http1/handler.ex:13: Bandit.HTTP1.Handler.handle_data/3
+2026-10-26T16:14:16.241473840Z     (bandit 1.11.0) lib/bandit/delegating_handler.ex:18: Bandit.DelegatingHandler.handle_data/3
+2026-10-26T16:14:16.241479049Z     (bandit 1.11.0) lib/bandit/delegating_handler.ex:8: Bandit.DelegatingHandler.handle_continue/2
+2026-10-26T16:14:16.241497007Z 
+2026-10-26T16:14:32.779023791Z 
+2026-10-26T16:14:32.780258166Z 16:14:32.720 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7280.0>, :long_schedule, [timeout: 886, in: {:gen_server, :loop, 7}, out: {:erlang, :au_mem_acc, 3}]} |
+2026-10-26T16:14:32.780280500Z  process info: ["$ancestors": [:telemetry_poller_sup, #PID<0.7278.0>], "$initial_call": {:telemetry_poller, :init, 1}]
+2026-10-26T16:14:32.787909750Z 
+2026-10-26T16:14:32.787988250Z 16:14:32.778 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7041.0>, :long_schedule, [timeout: 882, in: {Process, :sleep, 1}, out: {Process, :sleep, 1}]} |
+2026-10-26T16:14:32.787999833Z  process info: ["$initial_call": {Bandit.Clock, :init, 0}, "$ancestors": [#PID<0.7040.0>, #PID<0.7039.0>]]
+2026-10-26T16:14:32.797828208Z 
+2026-10-26T16:14:32.797978625Z 16:14:32.784 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11602.0>, :long_schedule, [timeout: 1563, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:14:32.798034916Z  process info: ["$ancestors": [#PID<0.11598.0>, #PID<0.7719.0>, Logflare.Backends.SourcesSup, #PID<0.7704.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Sources.Source.RateCounterServer, :init, 1}]
+2026-10-26T16:14:32.798694958Z 
+2026-10-26T16:14:32.798723250Z 16:14:32.797 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7392.0>, :long_schedule, [timeout: 1495, in: {:gen_server, :loop, 7}, out: {DBConnection.Holder, :checkout_call, 5}]} |
+2026-10-26T16:14:32.798732208Z  process info: ["$ancestors": [#PID<0.7376.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Oban.Peers.Database, :init, 1}]
+2026-10-26T16:14:32.800602375Z 
+2026-10-26T16:14:32.800664833Z 16:14:32.798 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7280.0>, :long_gc, [timeout: 1005, old_heap_block_size: 17731, heap_block_size: 10958, mbuf_size: 0, stack_size: 47, old_heap_size: 66, heap_size: 2410]} |
+2026-10-26T16:14:32.800669333Z  process info: ["$ancestors": [:telemetry_poller_sup, #PID<0.7278.0>], "$initial_call": {:telemetry_poller, :init, 1}]
+2026-10-26T16:14:32.804242708Z 
+2026-10-26T16:14:32.804268083Z 16:14:32.800 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7361.0>, :long_schedule, [timeout: 2529, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:14:32.804270416Z  process info: ["$ancestors": [Logflare.Repo, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {DBConnection.ConnectionPool, :init, 1}]
+2026-10-26T16:14:32.806488916Z 
+2026-10-26T16:14:32.806537041Z 16:14:32.804 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7370.0>, :long_schedule, [timeout: 1749, in: :undefined, out: :undefined]} |
+2026-10-26T16:14:32.806543541Z  process info: ["$ancestors": [#PID<0.7362.0>, DBConnection.ConnectionPool.Supervisor, DBConnection.App, #PID<0.7060.0>], "$initial_call": {DBConnection.Connection, :init, 1}]
+2026-10-26T16:14:32.807529875Z 
+2026-10-26T16:14:32.807565208Z 16:14:32.806 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11647.0>, :long_schedule, [timeout: 999, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:14:32.807568750Z  process info: ["$ancestors": [#PID<0.11643.0>, #PID<0.7720.0>, Logflare.Backends.SourcesSup, #PID<0.7704.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Sources.Source.RateCounterServer, :init, 1}]
+2026-10-26T16:14:49.671031383Z 
+2026-10-26T16:14:49.687085841Z 16:14:49.063 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7706.0>, :long_schedule, [timeout: 1079, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:14:49.854810299Z  process info: ["$ancestors": [#PID<0.7704.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.IngestEventQueue.BufferCacheWorker, :init, 1}]
+2026-10-26T16:14:53.230047593Z 
+2026-10-26T16:14:53.694366468Z 16:14:52.446 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7706.0>, :long_schedule, [timeout: 757, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:14:53.949352510Z  process info: ["$ancestors": [#PID<0.7704.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.IngestEventQueue.BufferCacheWorker, :init, 1}]
+2026-10-26T16:15:09.942984461Z 
+2026-10-26T16:15:10.271548253Z 16:15:09.548 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11648.0>, :long_schedule, [timeout: 599, in: :undefined, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:15:10.279264378Z  process info: ["$ancestors": [#PID<0.11643.0>, #PID<0.7720.0>, Logflare.Backends.SourcesSup, #PID<0.7704.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.RecentInsertsCacher, :init, 1}]
+2026-10-26T16:15:10.855761462Z 
+2026-10-26T16:15:10.856075962Z 16:15:09.719 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7707.0>, :long_schedule, [timeout: 880, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:15:10.856252962Z  process info: ["$ancestors": [#PID<0.7704.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.IngestEventQueue.MapperJanitor, :init, 1}]
+2026-10-26T16:15:10.856479295Z 
+2026-10-26T16:15:10.856484753Z 16:15:09.741 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11684.0>, :long_schedule, [timeout: 576, in: :undefined, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:15:10.856491628Z  process info: ["$ancestors": [#PID<0.11679.0>, #PID<0.7721.0>, Logflare.Backends.SourcesSup, #PID<0.7704.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.RecentInsertsCacher, :init, 1}]
+2026-10-26T16:15:10.862890587Z 
+2026-10-26T16:15:10.862930212Z 16:15:09.942 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7377.0>, :long_schedule, [timeout: 518, in: {Postgrex.Protocol, :msg_recv, 3}, out: {:gen_statem, :loop_receive, 3}]} |
+2026-10-26T16:15:10.862949045Z  process info: ["$ancestors": [#PID<0.7376.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Postgrex.SimpleConnection, :init, 1}]
+2026-10-26T16:15:10.902812795Z 
+2026-10-26T16:15:10.902875628Z 16:15:10.843 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11611.0>, :long_schedule, [timeout: 729, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:15:10.902884295Z  process info: ["$ancestors": [#PID<0.11610.0>, #PID<0.11598.0>, #PID<0.7719.0>, Logflare.Backends.SourcesSup, #PID<0.7704.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.IngestEventQueue.QueueJanitor, :init, 1}]
+2026-10-26T16:15:10.904216212Z 
+2026-10-26T16:15:10.904262712Z 16:15:10.900 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7361.0>, :long_schedule, [timeout: 1464, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:15:10.904269878Z  process info: ["$ancestors": [Logflare.Repo, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {DBConnection.ConnectionPool, :init, 1}]
+2026-10-26T16:15:10.906353920Z 
+2026-10-26T16:15:10.906374545Z 16:15:10.902 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11614.0>, :long_schedule, [timeout: 554, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:15:10.906381962Z  process info: ["$ancestors": [#PID<0.11613.0>, Logflare.Backends.Adaptor.PostgresAdaptor.Supervisor.Repos, #PID<0.7709.0>, #PID<0.7704.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {DBConnection.ConnectionPool, :init, 1}]
+2026-10-26T16:15:10.907015795Z 
+2026-10-26T16:15:10.907021753Z 16:15:10.904 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7364.0>, :long_schedule, [timeout: 504, in: :undefined, out: :undefined]} |
+2026-10-26T16:15:10.907023545Z  process info: ["$ancestors": [#PID<0.7362.0>, DBConnection.ConnectionPool.Supervisor, DBConnection.App, #PID<0.7060.0>], "$initial_call": {DBConnection.Connection, :init, 1}]
+2026-10-26T16:15:10.909440753Z 
+2026-10-26T16:15:10.909469087Z 16:15:10.905 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11872.0>, :long_schedule, [timeout: 628, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:15:10.909474712Z  process info: ["$ancestors": [#PID<0.11871.0>, #PID<0.11859.0>, #PID<0.7718.0>, Logflare.Backends.SourcesSup, #PID<0.7704.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.IngestEventQueue.QueueJanitor, :init, 1}]
+2026-10-26T16:15:10.912207170Z 
+2026-10-26T16:15:10.912232087Z 16:15:10.906 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11800.0>, :long_schedule, [timeout: 632, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:15:10.912237003Z  process info: ["$ancestors": [#PID<0.11799.0>, #PID<0.11787.0>, #PID<0.7724.0>, Logflare.Backends.SourcesSup, #PID<0.7704.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.IngestEventQueue.QueueJanitor, :init, 1}]
+2026-10-26T16:15:10.916953628Z 
+2026-10-26T16:15:10.917060462Z 16:15:10.907 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11656.0>, :long_schedule, [timeout: 535, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:15:10.917069337Z  process info: ["$ancestors": [#PID<0.11655.0>, #PID<0.11643.0>, #PID<0.7720.0>, Logflare.Backends.SourcesSup, #PID<0.7704.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.IngestEventQueue.QueueJanitor, :init, 1}]
+2026-10-26T16:15:10.917077670Z 
+2026-10-26T16:15:10.917080545Z 16:15:10.908 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11728.0>, :long_schedule, [timeout: 903, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:15:10.917405128Z  process info: ["$ancestors": [#PID<0.11727.0>, #PID<0.11715.0>, #PID<0.7722.0>, Logflare.Backends.SourcesSup, #PID<0.7704.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.IngestEventQueue.QueueJanitor, :init, 1}]
+2026-10-26T16:15:25.177594260Z 
+2026-10-26T16:15:25.739911760Z 16:15:24.617 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7706.0>, :long_schedule, [timeout: 1556, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:15:25.898629886Z  process info: ["$ancestors": [#PID<0.7704.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.IngestEventQueue.BufferCacheWorker, :init, 1}]
+2026-10-26T16:15:27.458332345Z 
+2026-10-26T16:15:27.469051928Z 16:15:26.970 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7393.0>, :long_schedule, [timeout: 523, in: {:gen_server, :loop, 7}, out: {DBConnection.Holder, :checkout_call, 5}]} |
+2026-10-26T16:15:27.631705345Z  process info: ["$ancestors": [#PID<0.7376.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Oban.Sonar, :init, 1}]
+2026-10-26T16:15:27.748463303Z 
+2026-10-26T16:15:27.751098803Z 16:15:27.520 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7706.0>, :long_schedule, [timeout: 758, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:15:27.751116136Z  process info: ["$ancestors": [#PID<0.7704.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.IngestEventQueue.BufferCacheWorker, :init, 1}]
+2026-10-26T16:15:46.139129125Z Killed
+2026-10-26T16:15:46.151931041Z [os_mon] memory supervisor port (memsup): Erlang has closed
+2026-10-26T16:15:46.151951541Z [os_mon] cpu supervisor port (cpu_sup): Erlang has closed
+2026-10-26T16:16:04.770163592Z 
+2026-10-26T16:16:04.772232967Z 16:16:04.768 [warning] STRIPE_WEBHOOK_SECRET is not set — all Stripe webhook requests will be rejected
+2026-10-26T16:16:05.032165425Z 
+2026-10-26T16:16:05.032235092Z 16:16:05.031 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7762.0>, :long_message_queue, true} |
+2026-10-26T16:16:05.032275384Z  process info: ["$ancestors": [LogflareWeb.Endpoint, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {:supervisor, ThousandIsland.Server, 1}]
+2026-10-26T16:16:05.093930509Z 
+2026-10-26T16:16:05.093984259Z 16:16:05.074 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7762.0>, :long_message_queue, false} |
+2026-10-26T16:16:05.093988509Z  process info: ["$ancestors": [LogflareWeb.Endpoint, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {:supervisor, ThousandIsland.Server, 1}]
+2026-10-26T16:16:05.112795634Z 
+2026-10-26T16:16:05.112829050Z 16:16:05.109 [error] ** (RuntimeError) could not find persistent term for endpoint LogflareWeb.Endpoint. Make sure your endpoint is started and note you cannot access endpoint functions at compile-time
+2026-10-26T16:16:05.112832717Z     (logflare 1.50.1) deps/phoenix/lib/phoenix/endpoint.ex:544: LogflareWeb.Endpoint.persistent!/0
+2026-10-26T16:16:05.112834259Z     (logflare 1.50.1) deps/phoenix/lib/phoenix/endpoint.ex:584: LogflareWeb.Endpoint.script_name/0
+2026-10-26T16:16:05.112835425Z     (logflare 1.50.1) lib/logflare_web/endpoint.ex:1: LogflareWeb.Endpoint.call/2
+2026-10-26T16:16:05.112836425Z     (bandit 1.11.0) lib/bandit/pipeline.ex:126: Bandit.Pipeline.call_plug!/2
+2026-10-26T16:16:05.112837467Z     (bandit 1.11.0) lib/bandit/pipeline.ex:42: Bandit.Pipeline.run/5
+2026-10-26T16:16:05.112838384Z     (bandit 1.11.0) lib/bandit/http1/handler.ex:13: Bandit.HTTP1.Handler.handle_data/3
+2026-10-26T16:16:05.112839509Z     (bandit 1.11.0) lib/bandit/delegating_handler.ex:18: Bandit.DelegatingHandler.handle_data/3
+2026-10-26T16:16:05.112840550Z     (bandit 1.11.0) lib/bandit/delegating_handler.ex:8: Bandit.DelegatingHandler.handle_continue/2
+2026-10-26T16:16:05.112841675Z 
+2026-10-26T16:16:17.250231264Z 
+2026-10-26T16:16:17.255274056Z 16:16:17.178 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11939.0>, :long_schedule, [timeout: 561, in: {Cachex.Services.Overseer, :with, 2}, out: {Registry, :key_ets!, 2}]} |
+2026-10-26T16:16:17.255963889Z  process info: ["$ancestors": [#PID<0.7938.0>, #PID<0.7937.0>, #PID<0.7764.0>, #PID<0.7762.0>, LogflareWeb.Endpoint, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Bandit.DelegatingHandler, :init, 1}]
+2026-10-26T16:16:30.177704463Z [os_mon] cpu supervisor port (cpu_sup): Erlang has closed
+2026-10-26T16:16:30.181728713Z Killed
+2026-10-26T16:16:40.580296802Z 
+2026-10-26T16:16:40.581850218Z 16:16:40.568 [warning] STRIPE_WEBHOOK_SECRET is not set — all Stripe webhook requests will be rejected
+2026-10-26T16:16:46.981068096Z 
+2026-10-26T16:16:46.981209430Z 16:16:45.656 [error] GenServer {Oban.Registry, {Oban, Oban.Peer}} terminating
+2026-10-26T16:16:46.981216055Z ** (stop) exited in: :gen_statem.call(#PID<0.7376.0>, {{:listen, #PID<0.7391.0>, [:leader]}, #PID<0.7391.0>}, 5000)
+2026-10-26T16:16:46.981218221Z     ** (EXIT) time out
+2026-10-26T16:16:46.986205596Z     (stdlib 6.2.2.2) gen.erl:277: :gen.do_call/4
+2026-10-26T16:16:46.986227721Z     (stdlib 6.2.2.2) gen_statem.erl:3250: :gen_statem.call/3
+2026-10-26T16:16:46.986230305Z     (postgrex 0.22.0) lib/postgrex/simple_connection.ex:217: Postgrex.SimpleConnection.call/3
+2026-10-26T16:16:46.986231721Z     (oban 2.20.3) lib/oban/peers/database.ex:91: Oban.Peers.Database.handle_continue/2
+2026-10-26T16:16:46.986232888Z     (stdlib 6.2.2.2) gen_server.erl:2335: :gen_server.try_handle_continue/3
+2026-10-26T16:16:46.986234430Z     (stdlib 6.2.2.2) gen_server.erl:2244: :gen_server.loop/7
+2026-10-26T16:16:46.986235513Z     (stdlib 6.2.2.2) proc_lib.erl:329: :proc_lib.init_p_do_apply/3
+2026-10-26T16:16:46.986612263Z Last message: {:continue, :start}
+2026-10-26T16:16:46.986629013Z 
+2026-10-26T16:16:46.986634596Z 16:16:45.655 [error] GenServer {Oban.Registry, {Oban, Oban.Sonar}} terminating
+2026-10-26T16:16:46.986636888Z ** (stop) exited in: :gen_statem.call(#PID<0.7376.0>, {{:listen, #PID<0.7392.0>, [:sonar]}, #PID<0.7392.0>}, 5000)
+2026-10-26T16:16:46.986639680Z     ** (EXIT) time out
+2026-10-26T16:16:46.986641930Z     (stdlib 6.2.2.2) gen.erl:277: :gen.do_call/4
+2026-10-26T16:16:46.986644013Z     (stdlib 6.2.2.2) gen_statem.erl:3250: :gen_statem.call/3
+2026-10-26T16:16:46.986663555Z     (postgrex 0.22.0) lib/postgrex/simple_connection.ex:217: Postgrex.SimpleConnection.call/3
+2026-10-26T16:16:46.986666305Z     (oban 2.20.3) lib/oban/sonar.ex:49: Oban.Sonar.handle_continue/2
+2026-10-26T16:16:46.986668180Z     (stdlib 6.2.2.2) gen_server.erl:2335: :gen_server.try_handle_continue/3
+2026-10-26T16:16:46.986670263Z     (stdlib 6.2.2.2) gen_server.erl:2244: :gen_server.loop/7
+2026-10-26T16:16:46.986672096Z     (stdlib 6.2.2.2) proc_lib.erl:329: :proc_lib.init_p_do_apply/3
+2026-10-26T16:16:46.986674138Z Last message: {:continue, :start}
+2026-10-26T16:16:47.013035013Z 
+2026-10-26T16:16:47.013088846Z 16:16:45.802 [error] GenServer {Oban.Registry, {Oban, {:producer, "default"}}} terminating
+2026-10-26T16:16:47.013096096Z ** (stop) exited in: :gen_statem.call(#PID<0.7376.0>, {{:listen, #PID<0.7385.0>, [:insert, :signal]}, #PID<0.7385.0>}, 5000)
+2026-10-26T16:16:47.013099388Z     ** (EXIT) time out
+2026-10-26T16:16:47.013101471Z     (stdlib 6.2.2.2) gen.erl:277: :gen.do_call/4
+2026-10-26T16:16:47.013103346Z     (stdlib 6.2.2.2) gen_statem.erl:3250: :gen_statem.call/3
+2026-10-26T16:16:47.013105263Z     (postgrex 0.22.0) lib/postgrex/simple_connection.ex:217: Postgrex.SimpleConnection.call/3
+2026-10-26T16:16:47.013107388Z     (oban 2.20.3) lib/oban/queue/producer.ex:63: Oban.Queue.Producer.handle_continue/2
+2026-10-26T16:16:47.013109305Z     (stdlib 6.2.2.2) gen_server.erl:2335: :gen_server.try_handle_continue/3
+2026-10-26T16:16:47.013111263Z     (stdlib 6.2.2.2) gen_server.erl:2244: :gen_server.loop/7
+2026-10-26T16:16:47.013131471Z     (stdlib 6.2.2.2) proc_lib.erl:329: :proc_lib.init_p_do_apply/3
+2026-10-26T16:16:47.013133680Z Last message: {:continue, {:start, [queue: "default", limit: 10]}}
+2026-10-26T16:16:47.022895346Z 
+2026-10-26T16:16:47.022922180Z 16:16:45.654 [error] GenServer {Oban.Registry, {Oban, Oban.Midwife}} terminating
+2026-10-26T16:16:47.022924388Z ** (stop) exited in: :gen_statem.call(#PID<0.7376.0>, {{:listen, #PID<0.7379.0>, [:signal]}, #PID<0.7379.0>}, 5000)
+2026-10-26T16:16:47.022926138Z     ** (EXIT) time out
+2026-10-26T16:16:47.022927138Z     (stdlib 6.2.2.2) gen.erl:277: :gen.do_call/4
+2026-10-26T16:16:47.022928138Z     (stdlib 6.2.2.2) gen_statem.erl:3250: :gen_statem.call/3
+2026-10-26T16:16:47.022929180Z     (postgrex 0.22.0) lib/postgrex/simple_connection.ex:217: Postgrex.SimpleConnection.call/3
+2026-10-26T16:16:47.022930221Z     (oban 2.20.3) lib/oban/midwife.ex:69: Oban.Midwife.handle_continue/2
+2026-10-26T16:16:47.022931263Z     (stdlib 6.2.2.2) gen_server.erl:2335: :gen_server.try_handle_continue/3
+2026-10-26T16:16:47.022932263Z     (stdlib 6.2.2.2) gen_server.erl:2244: :gen_server.loop/7
+2026-10-26T16:16:47.022933805Z     (stdlib 6.2.2.2) proc_lib.erl:329: :proc_lib.init_p_do_apply/3
+2026-10-26T16:16:47.022934805Z Last message: {:continue, :start}
+2026-10-26T16:16:47.138358430Z 
+2026-10-26T16:16:47.138385346Z 16:16:45.660 [error] GenServer {Oban.Registry, {Oban, {:producer, "alerts"}}} terminating
+2026-10-26T16:16:47.138389346Z ** (stop) exited in: :gen_statem.call(#PID<0.7376.0>, {{:listen, #PID<0.7389.0>, [:insert, :signal]}, #PID<0.7389.0>}, 5000)
+2026-10-26T16:16:47.138390805Z     ** (EXIT) time out
+2026-10-26T16:16:47.138394305Z     (stdlib 6.2.2.2) gen.erl:277: :gen.do_call/4
+2026-10-26T16:16:47.138399180Z     (stdlib 6.2.2.2) gen_statem.erl:3250: :gen_statem.call/3
+2026-10-26T16:16:47.138403513Z     (postgrex 0.22.0) lib/postgrex/simple_connection.ex:217: Postgrex.SimpleConnection.call/3
+2026-10-26T16:16:47.138405346Z     (oban 2.20.3) lib/oban/queue/producer.ex:63: Oban.Queue.Producer.handle_continue/2
+2026-10-26T16:16:47.138407805Z     (stdlib 6.2.2.2) gen_server.erl:2335: :gen_server.try_handle_continue/3
+2026-10-26T16:16:47.138411971Z     (stdlib 6.2.2.2) gen_server.erl:2244: :gen_server.loop/7
+2026-10-26T16:16:47.138413805Z     (stdlib 6.2.2.2) proc_lib.erl:329: :proc_lib.init_p_do_apply/3
+2026-10-26T16:16:47.138414721Z Last message: {:continue, {:start, [queue: "alerts", limit: 5]}}
+2026-10-26T16:16:47.192522138Z 
+2026-10-26T16:16:47.192572596Z 16:16:47.173 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7379.0>, :long_schedule, [timeout: 548, in: {:application_controller, :get_application_module, 2}, out: {Logger.Utils, :truncate_n_list, 3}]} |
+2026-10-26T16:16:47.192579721Z  process info: ["$ancestors": [#PID<0.7377.0>, #PID<0.7375.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Oban.Midwife, :init, 1}]
+2026-10-26T16:16:47.211192888Z 
+2026-10-26T16:16:47.211235596Z 16:16:47.205 [error] Task #PID<0.7707.0> started from #PID<0.7704.0> terminating
+2026-10-26T16:16:47.211239680Z ** (MatchError) no match of right hand side value:
+2026-10-26T16:16:47.211240888Z 
+2026-10-26T16:16:47.211241805Z     {:error, {:already_started, #PID<0.7387.0>}}
+2026-10-26T16:16:47.211242930Z 
+2026-10-26T16:16:47.211244013Z     (oban 2.20.3) lib/oban/midwife.ex:61: anonymous fn/2 in Oban.Midwife.init/1
+2026-10-26T16:16:47.211248221Z     (elixir 1.19.5) lib/task/supervised.ex:105: Task.Supervised.invoke_mfa/2
+2026-10-26T16:16:47.211249180Z     (elixir 1.19.5) lib/task/supervised.ex:40: Task.Supervised.reply/4
+2026-10-26T16:16:47.211250096Z Function: &:erlang.apply/2
+2026-10-26T16:16:47.211252055Z     Args: [#Function<2.104455455/1 in Oban.Midwife.init/1>, [alerts: [limit: 5]]]
+2026-10-26T16:16:47.227258388Z 
+2026-10-26T16:16:47.227280721Z 16:16:47.207 [error] Task #PID<0.7710.0> started from #PID<0.7708.0> terminating
+2026-10-26T16:16:47.227283430Z ** (MatchError) no match of right hand side value:
+2026-10-26T16:16:47.227284596Z 
+2026-10-26T16:16:47.227285471Z     {:error, {:already_started, #PID<0.7383.0>}}
+2026-10-26T16:16:47.227287013Z 
+2026-10-26T16:16:47.227288180Z     (oban 2.20.3) lib/oban/midwife.ex:61: anonymous fn/2 in Oban.Midwife.init/1
+2026-10-26T16:16:47.227289221Z     (elixir 1.19.5) lib/task/supervised.ex:105: Task.Supervised.invoke_mfa/2
+2026-10-26T16:16:47.227290180Z     (elixir 1.19.5) lib/task/supervised.ex:40: Task.Supervised.reply/4
+2026-10-26T16:16:47.227291430Z Function: &:erlang.apply/2
+2026-10-26T16:16:47.227292680Z     Args: [#Function<2.104455455/1 in Oban.Midwife.init/1>, [default: [limit: 10]]]
+2026-10-26T16:16:47.227293721Z 
+2026-10-26T16:16:47.227294555Z 16:16:47.207 [error] Task #PID<0.7714.0> started from #PID<0.7712.0> terminating
+2026-10-26T16:16:47.227295638Z ** (MatchError) no match of right hand side value:
+2026-10-26T16:16:47.227296596Z 
+2026-10-26T16:16:47.227297638Z     {:error, {:already_started, #PID<0.7383.0>}}
+2026-10-26T16:16:47.227298971Z 
+2026-10-26T16:16:47.227299846Z     (oban 2.20.3) lib/oban/midwife.ex:61: anonymous fn/2 in Oban.Midwife.init/1
+2026-10-26T16:16:47.227301513Z     (elixir 1.19.5) lib/task/supervised.ex:105: Task.Supervised.invoke_mfa/2
+2026-10-26T16:16:47.227303013Z     (elixir 1.19.5) lib/task/supervised.ex:40: Task.Supervised.reply/4
+2026-10-26T16:16:47.227303971Z Function: &:erlang.apply/2
+2026-10-26T16:16:47.227305513Z     Args: [#Function<2.104455455/1 in Oban.Midwife.init/1>, [default: [limit: 10]]]
+2026-10-26T16:16:47.227309596Z 
+2026-10-26T16:16:47.227320346Z 16:16:47.208 [error] Task #PID<0.7719.0> started from #PID<0.7716.0> terminating
+2026-10-26T16:16:47.227321888Z ** (MatchError) no match of right hand side value:
+2026-10-26T16:16:47.227323013Z 
+2026-10-26T16:16:47.227324513Z     {:error, {:already_started, #PID<0.7387.0>}}
+2026-10-26T16:16:47.227325471Z 
+2026-10-26T16:16:47.227326305Z     (oban 2.20.3) lib/oban/midwife.ex:61: anonymous fn/2 in Oban.Midwife.init/1
+2026-10-26T16:16:47.227327305Z     (elixir 1.19.5) lib/task/supervised.ex:105: Task.Supervised.invoke_mfa/2
+2026-10-26T16:16:47.227328263Z     (elixir 1.19.5) lib/task/supervised.ex:40: Task.Supervised.reply/4
+2026-10-26T16:16:47.227329513Z Function: &:erlang.apply/2
+2026-10-26T16:16:47.227331471Z     Args: [#Function<2.104455455/1 in Oban.Midwife.init/1>, [alerts: [limit: 5]]]
+2026-10-26T16:16:47.227332638Z 
+2026-10-26T16:16:47.227333513Z 16:16:47.174 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7385.0>, :long_schedule, [timeout: 567, in: {:application_controller, :get_application_module, 2}, out: :undefined]} |
+2026-10-26T16:16:47.227335680Z  process info: nil
+2026-10-26T16:16:47.228369263Z 
+2026-10-26T16:16:47.228384013Z 16:16:47.210 [error] Task #PID<0.7726.0> started from #PID<0.7724.0> terminating
+2026-10-26T16:16:47.228387055Z ** (MatchError) no match of right hand side value:
+2026-10-26T16:16:47.228388055Z 
+2026-10-26T16:16:47.228389513Z     {:error, {:already_started, #PID<0.7383.0>}}
+2026-10-26T16:16:47.228390513Z 
+2026-10-26T16:16:47.228391430Z     (oban 2.20.3) lib/oban/midwife.ex:61: anonymous fn/2 in Oban.Midwife.init/1
+2026-10-26T16:16:47.228392555Z     (elixir 1.19.5) lib/task/supervised.ex:105: Task.Supervised.invoke_mfa/2
+2026-10-26T16:16:47.228393513Z     (elixir 1.19.5) lib/task/supervised.ex:40: Task.Supervised.reply/4
+2026-10-26T16:16:47.228394471Z Function: &:erlang.apply/2
+2026-10-26T16:16:47.228395388Z     Args: [#Function<2.104455455/1 in Oban.Midwife.init/1>, [default: [limit: 10]]]
+2026-10-26T16:16:47.253315180Z 
+2026-10-26T16:16:47.253340638Z 16:16:47.246 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7389.0>, :long_schedule, [timeout: 626, in: {:application_controller, :get_application_module, 2}, out: :undefined]} |
+2026-10-26T16:16:47.253345680Z  process info: ["$ancestors": [#PID<0.7387.0>, #PID<0.7378.0>, #PID<0.7377.0>, #PID<0.7375.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Oban.Queue.Producer, :init, 1}]
+2026-10-26T16:16:47.285663138Z 
+2026-10-26T16:16:47.285758721Z 16:16:47.248 [warning] [message: "Oban.Notifier.status/1 check failed due to {:timeout, {GenServer, :call, [{:via, Registry, {Oban.Registry, {Oban, Oban.Sonar}}}, :get_status, 5000]}}", source: :oban, module: Oban.Notifier]
+2026-10-26T16:16:48.289475805Z 
+2026-10-26T16:16:48.289555264Z 16:16:48.282 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7796.0>, :long_message_queue, true} |
+2026-10-26T16:16:48.289568014Z  process info: ["$ancestors": [LogflareWeb.Endpoint, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {:supervisor, ThousandIsland.Server, 1}]
+2026-10-26T16:16:48.494336180Z 
+2026-10-26T16:16:48.494410180Z 16:16:48.415 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7796.0>, :long_message_queue, false} |
+2026-10-26T16:16:48.494423680Z  process info: ["$ancestors": [LogflareWeb.Endpoint, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {:supervisor, ThousandIsland.Server, 1}]
+2026-10-26T16:16:48.497319930Z 
+2026-10-26T16:16:48.497400430Z 16:16:48.484 [error] ** (RuntimeError) could not find persistent term for endpoint LogflareWeb.Endpoint. Make sure your endpoint is started and note you cannot access endpoint functions at compile-time
+2026-10-26T16:16:48.497411764Z     (logflare 1.50.1) deps/phoenix/lib/phoenix/endpoint.ex:544: LogflareWeb.Endpoint.persistent!/0
+2026-10-26T16:16:48.497417680Z     (logflare 1.50.1) deps/phoenix/lib/phoenix/endpoint.ex:584: LogflareWeb.Endpoint.script_name/0
+2026-10-26T16:16:48.497420222Z     (logflare 1.50.1) lib/logflare_web/endpoint.ex:1: LogflareWeb.Endpoint.call/2
+2026-10-26T16:16:48.497421722Z     (bandit 1.11.0) lib/bandit/pipeline.ex:126: Bandit.Pipeline.call_plug!/2
+2026-10-26T16:16:48.497427722Z     (bandit 1.11.0) lib/bandit/pipeline.ex:42: Bandit.Pipeline.run/5
+2026-10-26T16:16:48.497429555Z     (bandit 1.11.0) lib/bandit/http1/handler.ex:13: Bandit.HTTP1.Handler.handle_data/3
+2026-10-26T16:16:48.497431764Z     (bandit 1.11.0) lib/bandit/delegating_handler.ex:18: Bandit.DelegatingHandler.handle_data/3
+2026-10-26T16:16:48.497439014Z     (bandit 1.11.0) lib/bandit/delegating_handler.ex:8: Bandit.DelegatingHandler.handle_continue/2
+2026-10-26T16:16:48.497445722Z 
+2026-10-26T16:17:08.277443134Z [os_mon] cpu supervisor port (cpu_sup): Erlang has closed
+2026-10-26T16:17:08.287570300Z [os_mon] memory supervisor port (memsup): Erlang has closed
+2026-10-26T16:17:08.305334300Z Killed
+2026-10-26T16:17:19.339809416Z 
+2026-10-26T16:17:19.343335083Z 16:17:19.328 [warning] STRIPE_WEBHOOK_SECRET is not set — all Stripe webhook requests will be rejected
+2026-10-26T16:17:26.322774545Z 
+2026-10-26T16:17:26.339757128Z 16:17:26.307 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7368.0>, :long_schedule, [timeout: 612, in: {:prim_inet, :recv0, 3}, out: :undefined]} |
+2026-10-26T16:17:26.339797920Z  process info: ["$ancestors": [#PID<0.7362.0>, DBConnection.ConnectionPool.Supervisor, DBConnection.App, #PID<0.7060.0>], "$initial_call": {DBConnection.Connection, :init, 1}]
+2026-10-26T16:17:26.362957753Z 
+2026-10-26T16:17:26.363230211Z 16:17:26.352 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7367.0>, :long_schedule, [timeout: 688, in: {:prim_inet, :recv0, 3}, out: :undefined]} |
+2026-10-26T16:17:26.363294503Z  process info: ["$ancestors": [#PID<0.7362.0>, DBConnection.ConnectionPool.Supervisor, DBConnection.App, #PID<0.7060.0>], "$initial_call": {DBConnection.Connection, :init, 1}]
+2026-10-26T16:17:26.661760378Z 
+2026-10-26T16:17:26.661799170Z 16:17:26.431 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7364.0>, :long_schedule, [timeout: 5797, in: {:gen, :do_call, 4}, out: {:crypto, :alias, 2}]} |
+2026-10-26T16:17:26.661802336Z  process info: ["$ancestors": [#PID<0.7362.0>, DBConnection.ConnectionPool.Supervisor, DBConnection.App, #PID<0.7060.0>], "$initial_call": {DBConnection.Connection, :init, 1}]
+2026-10-26T16:17:26.895567128Z 
+2026-10-26T16:17:26.895645920Z 16:17:26.673 [error] GenServer {Oban.Registry, {Oban, {:producer, "alerts"}}} terminating
+2026-10-26T16:17:26.895653795Z ** (stop) exited in: :gen_statem.call(#PID<0.7376.0>, {{:listen, #PID<0.7385.0>, [:insert, :signal]}, #PID<0.7385.0>}, 5000)
+2026-10-26T16:17:26.895662587Z     ** (EXIT) time out
+2026-10-26T16:17:26.895667962Z     (stdlib 6.2.2.2) gen.erl:277: :gen.do_call/4
+2026-10-26T16:17:26.895669878Z     (stdlib 6.2.2.2) gen_statem.erl:3250: :gen_statem.call/3
+2026-10-26T16:17:26.895671795Z     (postgrex 0.22.0) lib/postgrex/simple_connection.ex:217: Postgrex.SimpleConnection.call/3
+2026-10-26T16:17:26.895673753Z     (oban 2.20.3) lib/oban/queue/producer.ex:63: Oban.Queue.Producer.handle_continue/2
+2026-10-26T16:17:26.895675628Z     (stdlib 6.2.2.2) gen_server.erl:2335: :gen_server.try_handle_continue/3
+2026-10-26T16:17:26.895677462Z     (stdlib 6.2.2.2) gen_server.erl:2244: :gen_server.loop/7
+2026-10-26T16:17:26.895679295Z     (stdlib 6.2.2.2) proc_lib.erl:329: :proc_lib.init_p_do_apply/3
+2026-10-26T16:17:26.895681128Z Last message: {:continue, {:start, [queue: "alerts", limit: 5]}}
+2026-10-26T16:17:26.914478753Z 
+2026-10-26T16:17:26.914605003Z 16:17:26.881 [error] GenServer {Oban.Registry, {Oban, Oban.Midwife}} terminating
+2026-10-26T16:17:26.914614253Z ** (stop) exited in: :gen_statem.call(#PID<0.7376.0>, {{:listen, #PID<0.7379.0>, [:signal]}, #PID<0.7379.0>}, 5000)
+2026-10-26T16:17:26.914621128Z     ** (EXIT) time out
+2026-10-26T16:17:26.914626045Z     (stdlib 6.2.2.2) gen.erl:277: :gen.do_call/4
+2026-10-26T16:17:26.914629670Z     (stdlib 6.2.2.2) gen_statem.erl:3250: :gen_statem.call/3
+2026-10-26T16:17:26.914630753Z     (postgrex 0.22.0) lib/postgrex/simple_connection.ex:217: Postgrex.SimpleConnection.call/3
+2026-10-26T16:17:26.914631753Z     (oban 2.20.3) lib/oban/midwife.ex:69: Oban.Midwife.handle_continue/2
+2026-10-26T16:17:26.914632753Z     (stdlib 6.2.2.2) gen_server.erl:2335: :gen_server.try_handle_continue/3
+2026-10-26T16:17:26.914633712Z     (stdlib 6.2.2.2) gen_server.erl:2244: :gen_server.loop/7
+2026-10-26T16:17:26.914634670Z     (stdlib 6.2.2.2) proc_lib.erl:329: :proc_lib.init_p_do_apply/3
+2026-10-26T16:17:26.914704670Z Last message: {:continue, :start}
+2026-10-26T16:17:26.916998170Z 
+2026-10-26T16:17:26.917022753Z 16:17:26.882 [error] GenServer {Oban.Registry, {Oban, Oban.Peer}} terminating
+2026-10-26T16:17:26.917030295Z ** (stop) exited in: :gen_statem.call(#PID<0.7376.0>, {{:listen, #PID<0.7391.0>, [:leader]}, #PID<0.7391.0>}, 5000)
+2026-10-26T16:17:26.917033628Z     ** (EXIT) time out
+2026-10-26T16:17:26.917035753Z     (stdlib 6.2.2.2) gen.erl:277: :gen.do_call/4
+2026-10-26T16:17:26.917042212Z     (stdlib 6.2.2.2) gen_statem.erl:3250: :gen_statem.call/3
+2026-10-26T16:17:26.917044753Z     (postgrex 0.22.0) lib/postgrex/simple_connection.ex:217: Postgrex.SimpleConnection.call/3
+2026-10-26T16:17:26.917047045Z     (oban 2.20.3) lib/oban/peers/database.ex:91: Oban.Peers.Database.handle_continue/2
+2026-10-26T16:17:26.917052462Z     (stdlib 6.2.2.2) gen_server.erl:2335: :gen_server.try_handle_continue/3
+2026-10-26T16:17:26.917055378Z     (stdlib 6.2.2.2) gen_server.erl:2244: :gen_server.loop/7
+2026-10-26T16:17:26.917057878Z     (stdlib 6.2.2.2) proc_lib.erl:329: :proc_lib.init_p_do_apply/3
+2026-10-26T16:17:26.917059670Z Last message: {:continue, :start}
+2026-10-26T16:17:26.918560337Z 
+2026-10-26T16:17:26.918586462Z 16:17:26.882 [error] GenServer {Oban.Registry, {Oban, {:producer, "default"}}} terminating
+2026-10-26T16:17:26.918591878Z ** (stop) exited in: :gen_statem.call(#PID<0.7376.0>, {{:listen, #PID<0.7389.0>, [:insert, :signal]}, #PID<0.7389.0>}, 5000)
+2026-10-26T16:17:26.918595128Z     ** (EXIT) time out
+2026-10-26T16:17:26.918596253Z     (stdlib 6.2.2.2) gen.erl:277: :gen.do_call/4
+2026-10-26T16:17:26.918597212Z     (stdlib 6.2.2.2) gen_statem.erl:3250: :gen_statem.call/3
+2026-10-26T16:17:26.918598295Z     (postgrex 0.22.0) lib/postgrex/simple_connection.ex:217: Postgrex.SimpleConnection.call/3
+2026-10-26T16:17:26.918600045Z     (oban 2.20.3) lib/oban/queue/producer.ex:63: Oban.Queue.Producer.handle_continue/2
+2026-10-26T16:17:26.918601420Z     (stdlib 6.2.2.2) gen_server.erl:2335: :gen_server.try_handle_continue/3
+2026-10-26T16:17:26.918613420Z     (stdlib 6.2.2.2) gen_server.erl:2244: :gen_server.loop/7
+2026-10-26T16:17:26.918618587Z     (stdlib 6.2.2.2) proc_lib.erl:329: :proc_lib.init_p_do_apply/3
+2026-10-26T16:17:26.918623253Z Last message: {:continue, {:start, [queue: "default", limit: 10]}}
+2026-10-26T16:17:27.135472920Z 
+2026-10-26T16:17:27.135724128Z 16:17:27.019 [warning] [message: "Oban.Notifier.status/1 check failed due to {:timeout, {GenServer, :call, [{:via, Registry, {Oban.Registry, {Oban, Oban.Sonar}}}, :get_status, 5000]}}", source: :oban, module: Oban.Notifier]
+2026-10-26T16:17:27.146752128Z 
+2026-10-26T16:17:27.146808628Z 16:17:27.074 [error] Task #PID<0.7588.0> started from #PID<0.7586.0> terminating
+2026-10-26T16:17:27.146817378Z ** (MatchError) no match of right hand side value:
+2026-10-26T16:17:27.146840712Z 
+2026-10-26T16:17:27.146848462Z     {:error, {:already_started, #PID<0.7387.0>}}
+2026-10-26T16:17:27.146852003Z 
+2026-10-26T16:17:27.146858212Z     (oban 2.20.3) lib/oban/midwife.ex:61: anonymous fn/2 in Oban.Midwife.init/1
+2026-10-26T16:17:27.146861045Z     (elixir 1.19.5) lib/task/supervised.ex:105: Task.Supervised.invoke_mfa/2
+2026-10-26T16:17:27.146862920Z     (elixir 1.19.5) lib/task/supervised.ex:40: Task.Supervised.reply/4
+2026-10-26T16:17:27.146864837Z Function: &:erlang.apply/2
+2026-10-26T16:17:27.146866712Z     Args: [#Function<2.104455455/1 in Oban.Midwife.init/1>, [default: [limit: 10]]]
+2026-10-26T16:17:27.172019670Z 
+2026-10-26T16:17:27.172073503Z 16:17:27.076 [error] Task #PID<0.7589.0> started from #PID<0.7586.0> terminating
+2026-10-26T16:17:27.172082212Z ** (MatchError) no match of right hand side value:
+2026-10-26T16:17:27.172089045Z 
+2026-10-26T16:17:27.172094420Z     {:error, {:already_started, #PID<0.7383.0>}}
+2026-10-26T16:17:27.172099753Z 
+2026-10-26T16:17:27.172102712Z     (oban 2.20.3) lib/oban/midwife.ex:61: anonymous fn/2 in Oban.Midwife.init/1
+2026-10-26T16:17:27.172105337Z     (elixir 1.19.5) lib/task/supervised.ex:105: Task.Supervised.invoke_mfa/2
+2026-10-26T16:17:27.172107337Z     (elixir 1.19.5) lib/task/supervised.ex:40: Task.Supervised.reply/4
+2026-10-26T16:17:27.172111712Z Function: &:erlang.apply/2
+2026-10-26T16:17:27.172115670Z     Args: [#Function<2.104455455/1 in Oban.Midwife.init/1>, [alerts: [limit: 5]]]
+2026-10-26T16:17:27.172118253Z 
+2026-10-26T16:17:27.172119962Z 16:17:27.112 [error] Task #PID<0.7603.0> started from #PID<0.7600.0> terminating
+2026-10-26T16:17:27.172122920Z ** (MatchError) no match of right hand side value:
+2026-10-26T16:17:27.172124878Z 
+2026-10-26T16:17:27.172127003Z     {:error, {:already_started, #PID<0.7383.0>}}
+2026-10-26T16:17:27.172129045Z 
+2026-10-26T16:17:27.172130670Z     (oban 2.20.3) lib/oban/midwife.ex:61: anonymous fn/2 in Oban.Midwife.init/1
+2026-10-26T16:17:27.172132670Z     (elixir 1.19.5) lib/task/supervised.ex:105: Task.Supervised.invoke_mfa/2
+2026-10-26T16:17:27.172135212Z     (elixir 1.19.5) lib/task/supervised.ex:40: Task.Supervised.reply/4
+2026-10-26T16:17:27.172137087Z Function: &:erlang.apply/2
+2026-10-26T16:17:27.172139128Z     Args: [#Function<2.104455455/1 in Oban.Midwife.init/1>, [alerts: [limit: 5]]]
+2026-10-26T16:17:27.174510795Z 
+2026-10-26T16:17:27.174537962Z 16:17:27.022 [error] GenServer {Oban.Registry, {Oban, Oban.Sonar}} terminating
+2026-10-26T16:17:27.174540628Z ** (stop) exited in: :gen_statem.call(#PID<0.7376.0>, {{:listen, #PID<0.7392.0>, [:sonar]}, #PID<0.7392.0>}, 5000)
+2026-10-26T16:17:27.174547420Z     ** (EXIT) time out
+2026-10-26T16:17:27.174551003Z     (stdlib 6.2.2.2) gen.erl:277: :gen.do_call/4
+2026-10-26T16:17:27.174553295Z     (stdlib 6.2.2.2) gen_statem.erl:3250: :gen_statem.call/3
+2026-10-26T16:17:27.174554545Z     (postgrex 0.22.0) lib/postgrex/simple_connection.ex:217: Postgrex.SimpleConnection.call/3
+2026-10-26T16:17:27.174555503Z     (oban 2.20.3) lib/oban/sonar.ex:49: Oban.Sonar.handle_continue/2
+2026-10-26T16:17:27.174556378Z     (stdlib 6.2.2.2) gen_server.erl:2335: :gen_server.try_handle_continue/3
+2026-10-26T16:17:27.174557295Z     (stdlib 6.2.2.2) gen_server.erl:2244: :gen_server.loop/7
+2026-10-26T16:17:27.174558212Z     (stdlib 6.2.2.2) proc_lib.erl:329: :proc_lib.init_p_do_apply/3
+2026-10-26T16:17:27.174559087Z Last message: {:continue, :start}
+2026-10-26T16:17:27.174559920Z 
+2026-10-26T16:17:27.174560753Z 16:17:27.146 [error] Task #PID<0.7607.0> started from #PID<0.7605.0> terminating
+2026-10-26T16:17:27.174561753Z ** (MatchError) no match of right hand side value:
+2026-10-26T16:17:27.174562628Z 
+2026-10-26T16:17:27.174563420Z     {:error, {:already_started, #PID<0.7387.0>}}
+2026-10-26T16:17:27.174564295Z 
+2026-10-26T16:17:27.174565087Z     (oban 2.20.3) lib/oban/midwife.ex:61: anonymous fn/2 in Oban.Midwife.init/1
+2026-10-26T16:17:27.174571420Z     (elixir 1.19.5) lib/task/supervised.ex:105: Task.Supervised.invoke_mfa/2
+2026-10-26T16:17:27.174572712Z     (elixir 1.19.5) lib/task/supervised.ex:40: Task.Supervised.reply/4
+2026-10-26T16:17:27.174573587Z Function: &:erlang.apply/2
+2026-10-26T16:17:27.174574587Z     Args: [#Function<2.104455455/1 in Oban.Midwife.init/1>, [default: [limit: 10]]]
+2026-10-26T16:17:27.174578545Z 
+2026-10-26T16:17:27.174579462Z 16:17:27.170 [error] Task #PID<0.7613.0> started from #PID<0.7610.0> terminating
+2026-10-26T16:17:27.174580462Z ** (MatchError) no match of right hand side value:
+2026-10-26T16:17:27.174584170Z 
+2026-10-26T16:17:27.174585295Z     {:error, {:already_started, #PID<0.7383.0>}}
+2026-10-26T16:17:27.174586170Z 
+2026-10-26T16:17:27.174586962Z     (oban 2.20.3) lib/oban/midwife.ex:61: anonymous fn/2 in Oban.Midwife.init/1
+2026-10-26T16:17:27.174587837Z     (elixir 1.19.5) lib/task/supervised.ex:105: Task.Supervised.invoke_mfa/2
+2026-10-26T16:17:27.174588712Z     (elixir 1.19.5) lib/task/supervised.ex:40: Task.Supervised.reply/4
+2026-10-26T16:17:27.174589587Z Function: &:erlang.apply/2
+2026-10-26T16:17:27.174590545Z     Args: [#Function<2.104455455/1 in Oban.Midwife.init/1>, [alerts: [limit: 5]]]
+2026-10-26T16:17:27.175745753Z 
+2026-10-26T16:17:27.175753795Z 16:17:27.174 [error] Task #PID<0.7618.0> started from #PID<0.7615.0> terminating
+2026-10-26T16:17:27.175759003Z ** (MatchError) no match of right hand side value:
+2026-10-26T16:17:27.175759962Z 
+2026-10-26T16:17:27.175761253Z     {:error, {:already_started, #PID<0.7383.0>}}
+2026-10-26T16:17:27.175762253Z 
+2026-10-26T16:17:27.175763045Z     (oban 2.20.3) lib/oban/midwife.ex:61: anonymous fn/2 in Oban.Midwife.init/1
+2026-10-26T16:17:27.175763962Z     (elixir 1.19.5) lib/task/supervised.ex:105: Task.Supervised.invoke_mfa/2
+2026-10-26T16:17:27.175764878Z     (elixir 1.19.5) lib/task/supervised.ex:40: Task.Supervised.reply/4
+2026-10-26T16:17:27.175765795Z Function: &:erlang.apply/2
+2026-10-26T16:17:27.175766753Z     Args: [#Function<2.104455455/1 in Oban.Midwife.init/1>, [alerts: [limit: 5]]]
+2026-10-26T16:17:27.977228504Z 
+2026-10-26T16:17:27.978985795Z 16:17:27.935 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7790.0>, :long_message_queue, true} |
+2026-10-26T16:17:27.979103587Z  process info: ["$ancestors": [LogflareWeb.Endpoint, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {:supervisor, ThousandIsland.Server, 1}]
+2026-10-26T16:17:28.337383504Z 
+2026-10-26T16:17:28.337455129Z 16:17:28.335 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7790.0>, :long_message_queue, false} |
+2026-10-26T16:17:28.337459421Z  process info: ["$ancestors": [LogflareWeb.Endpoint, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {:supervisor, ThousandIsland.Server, 1}]
+2026-10-26T16:17:28.393274087Z 
+2026-10-26T16:17:28.393343421Z 16:17:28.388 [error] ** (RuntimeError) could not find persistent term for endpoint LogflareWeb.Endpoint. Make sure your endpoint is started and note you cannot access endpoint functions at compile-time
+2026-10-26T16:17:28.393350712Z     (logflare 1.50.1) deps/phoenix/lib/phoenix/endpoint.ex:544: LogflareWeb.Endpoint.persistent!/0
+2026-10-26T16:17:28.393352337Z     (logflare 1.50.1) deps/phoenix/lib/phoenix/endpoint.ex:584: LogflareWeb.Endpoint.script_name/0
+2026-10-26T16:17:28.393354379Z     (logflare 1.50.1) lib/logflare_web/endpoint.ex:1: LogflareWeb.Endpoint.call/2
+2026-10-26T16:17:28.393405254Z     (bandit 1.11.0) lib/bandit/pipeline.ex:126: Bandit.Pipeline.call_plug!/2
+2026-10-26T16:17:28.393438587Z     (bandit 1.11.0) lib/bandit/pipeline.ex:42: Bandit.Pipeline.run/5
+2026-10-26T16:17:28.393442754Z     (bandit 1.11.0) lib/bandit/http1/handler.ex:13: Bandit.HTTP1.Handler.handle_data/3
+2026-10-26T16:17:28.393444296Z     (bandit 1.11.0) lib/bandit/delegating_handler.ex:18: Bandit.DelegatingHandler.handle_data/3
+2026-10-26T16:17:28.393445754Z     (bandit 1.11.0) lib/bandit/delegating_handler.ex:8: Bandit.DelegatingHandler.handle_continue/2
+2026-10-26T16:17:28.393447171Z 
+2026-10-26T16:17:46.927581429Z 
+2026-10-26T16:17:47.112826930Z 16:17:45.580 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7614.0>, :long_schedule, [timeout: 777, in: {DBConnection.Holder, :checkout_call, 5}, out: :undefined]} |
+2026-10-26T16:17:47.299283596Z  process info: ["$ancestors": [#PID<0.7375.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Oban.Sonar, :init, 1}]
+2026-10-26T16:17:48.864611180Z 
+2026-10-26T16:17:49.331099181Z 16:17:46.893 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7361.0>, :long_schedule, [timeout: 909, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:17:50.212002264Z  process info: ["$ancestors": [Logflare.Repo, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {DBConnection.ConnectionPool, :init, 1}]
+2026-10-26T16:17:57.953944126Z 
+2026-10-26T16:17:59.486082793Z 16:17:48.555 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11732.0>, :long_schedule, [timeout: 509, in: :undefined, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:17:59.504724710Z  process info: ["$ancestors": [#PID<0.11726.0>, #PID<0.7748.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.RecentInsertsCacher, :init, 1}]
+2026-10-26T16:17:59.517466876Z 
+2026-10-26T16:17:59.518709043Z 16:17:53.316 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7684.0>, :long_schedule, [timeout: 729, in: {:gen_server, :loop, 7}, out: {:erlang, :au_mem_blocks, 2}]} |
+2026-10-26T16:17:59.518715710Z  process info: ["$ancestors": [#PID<0.7683.0>, Logflare.SystemCache, Logflare.ContextCache.Supervisor, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.SystemCache.Warmer, :init, 1}]
+2026-10-26T16:17:59.518718168Z 
+2026-10-26T16:17:59.518719668Z 16:17:57.898 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11692.0>, :long_schedule, [timeout: 670, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:17:59.518721501Z  process info: ["$ancestors": [#PID<0.11690.0>, #PID<0.11688.0>, #PID<0.11686.0>, #PID<0.11682.0>, #PID<0.11678.0>, #PID<0.11667.0>, #PID<0.7752.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {GenStage, :init, 1}]
+2026-10-26T16:18:00.478153669Z 
+2026-10-26T16:18:00.486918752Z 16:17:59.200 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7734.0>, :long_schedule, [timeout: 2426, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:01.782486003Z  process info: ["$ancestors": [#PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.IngestEventQueue.BufferCacheWorker, :init, 1}]
+2026-10-26T16:18:02.276807378Z 
+2026-10-26T16:18:02.800901920Z 16:18:00.007 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11928.0>, :long_schedule, [timeout: 601, in: {:gen_server, :loop, 7}, out: :undefined]} |
+2026-10-26T16:18:03.246508795Z  process info: ["$ancestors": [#PID<0.11927.0>, #PID<0.11926.0>, #PID<0.11925.0>, #PID<0.11924.0>, #PID<0.11922.0>, #PID<0.11910.0>, #PID<0.7746.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {GenStage, :init, 1}]
+2026-10-26T16:18:03.816543337Z 
+2026-10-26T16:18:04.859183712Z 16:18:01.333 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7361.0>, :long_schedule, [timeout: 555, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:05.622834879Z  process info: ["$ancestors": [Logflare.Repo, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {DBConnection.ConnectionPool, :init, 1}]
+2026-10-26T16:18:06.047259630Z 
+2026-10-26T16:18:06.058147921Z 16:18:02.267 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11656.0>, :long_schedule, [timeout: 603, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:06.341923505Z  process info: ["$ancestors": [#PID<0.11655.0>, #PID<0.11641.0>, #PID<0.7747.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.IngestEventQueue.QueueJanitor, :init, 1}]
+2026-10-26T16:18:06.875420422Z 
+2026-10-26T16:18:06.890536672Z 16:18:02.896 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11670.0>, :long_schedule, [timeout: 565, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:07.723708422Z  process info: ["$ancestors": [#PID<0.11667.0>, #PID<0.7752.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Sources.Source.RateCounterServer, :init, 1}]
+2026-10-26T16:18:08.396928964Z 
+2026-10-26T16:18:10.411099882Z 16:18:03.717 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11745.0>, :long_schedule, [timeout: 819, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:10.907391007Z  process info: ["$ancestors": [#PID<0.11744.0>, #PID<0.11743.0>, #PID<0.11742.0>, #PID<0.11741.0>, #PID<0.11739.0>, #PID<0.11726.0>, #PID<0.7748.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {GenStage, :init, 1}]
+2026-10-26T16:18:12.060474882Z 
+2026-10-26T16:18:12.081192299Z 16:18:04.573 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7367.0>, :long_schedule, [timeout: 591, in: :undefined, out: :undefined]} |
+2026-10-26T16:18:12.082231716Z  process info: ["$ancestors": [#PID<0.7362.0>, DBConnection.ConnectionPool.Supervisor, DBConnection.App, #PID<0.7060.0>], "$initial_call": {DBConnection.Connection, :init, 1}]
+2026-10-26T16:18:12.082234382Z 
+2026-10-26T16:18:12.082235382Z 16:18:06.653 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11740.0>, :long_schedule, [timeout: 760, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:12.082236799Z  process info: ["$ancestors": [#PID<0.11739.0>, #PID<0.11726.0>, #PID<0.7748.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.IngestEventQueue.QueueJanitor, :init, 1}]
+2026-10-26T16:18:12.210999924Z 
+2026-10-26T16:18:12.216662716Z 16:18:08.099 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11877.0>, :long_schedule, [timeout: 512, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:12.245396758Z  process info: ["$ancestors": [#PID<0.11872.0>, #PID<0.7753.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Sources.Source.RateCounterServer, :init, 1}]
+2026-10-26T16:18:26.703860431Z 
+2026-10-26T16:18:26.703961723Z 16:18:10.187 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11596.0>, :long_schedule, [timeout: 710, in: {:prim_inet, :recv0, 3}, out: :undefined]} |
+2026-10-26T16:18:26.703973473Z  process info: ["$ancestors": [Logflare.SystemMetricsSup, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.SystemMetrics.AllLogsLogged, :init, 1}]
+2026-10-26T16:18:26.703984598Z 
+2026-10-26T16:18:26.703993139Z 16:18:18.923 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11923.0>, :long_schedule, [timeout: 1213, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:26.703999306Z  process info: ["$ancestors": [#PID<0.11922.0>, #PID<0.11910.0>, #PID<0.7746.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.IngestEventQueue.QueueJanitor, :init, 1}]
+2026-10-26T16:18:28.361258500Z 
+2026-10-26T16:18:28.361337666Z 16:18:26.698 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11959.0>, :long_schedule, [timeout: 748, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.361345958Z  process info: ["$ancestors": [#PID<0.11958.0>, #PID<0.11946.0>, #PID<0.7747.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.IngestEventQueue.QueueJanitor, :init, 1}]
+2026-10-26T16:18:28.383544541Z 
+2026-10-26T16:18:28.383631833Z 16:18:28.351 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11776.0>, :long_schedule, [timeout: 533, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.383642166Z  process info: ["$ancestors": [#PID<0.11775.0>, #PID<0.11763.0>, #PID<0.7749.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.IngestEventQueue.QueueJanitor, :init, 1}]
+2026-10-26T16:18:28.383646666Z 
+2026-10-26T16:18:28.383649750Z 16:18:28.354 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11680.0>, :long_schedule, [timeout: 1038, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.383653083Z  process info: ["$ancestors": [#PID<0.11678.0>, #PID<0.11667.0>, #PID<0.7752.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.IngestEventQueue.QueueJanitor, :init, 1}]
+2026-10-26T16:18:28.383662291Z 
+2026-10-26T16:18:28.383671958Z 16:18:28.362 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11660.0>, :long_schedule, [timeout: 825, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.389147291Z  process info: ["$ancestors": [#PID<0.11659.0>, Logflare.Backends.Adaptor.PostgresAdaptor.Supervisor.Repos, #PID<0.7737.0>, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {DBConnection.ConnectionPool, :init, 1}]
+2026-10-26T16:18:28.389162166Z 
+2026-10-26T16:18:28.389165666Z 16:18:28.380 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11663.0>, :long_schedule, [timeout: 526, in: :undefined, out: :undefined]} |
+2026-10-26T16:18:28.389167000Z  process info: ["$ancestors": [#PID<0.11662.0>, DBConnection.ConnectionPool.Supervisor, DBConnection.App, #PID<0.7060.0>], "$initial_call": {DBConnection.Connection, :init, 1}]
+2026-10-26T16:18:28.414148000Z 
+2026-10-26T16:18:28.414180416Z 16:18:28.382 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11731.0>, :long_schedule, [timeout: 726, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.414217458Z  process info: ["$ancestors": [#PID<0.11726.0>, #PID<0.7748.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Sources.Source.RateCounterServer, :init, 1}]
+2026-10-26T16:18:28.414221625Z 
+2026-10-26T16:18:28.414222791Z 16:18:28.387 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11848.0>, :long_schedule, [timeout: 1079, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.414224125Z  process info: ["$ancestors": [#PID<0.11847.0>, #PID<0.11835.0>, #PID<0.7751.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.IngestEventQueue.QueueJanitor, :init, 1}]
+2026-10-26T16:18:28.414225583Z 
+2026-10-26T16:18:28.414226416Z 16:18:28.387 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11892.0>, :long_schedule, [timeout: 1032, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.414228500Z  process info: ["$ancestors": [#PID<0.11891.0>, #PID<0.11890.0>, #PID<0.11889.0>, #PID<0.11888.0>, #PID<0.11885.0>, #PID<0.11872.0>, #PID<0.7753.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {GenStage, :init, 1}]
+2026-10-26T16:18:28.414258125Z 
+2026-10-26T16:18:28.414259458Z 16:18:28.388 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11886.0>, :long_schedule, [timeout: 1031, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.414264125Z  process info: ["$ancestors": [#PID<0.11885.0>, #PID<0.11872.0>, #PID<0.7753.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.IngestEventQueue.QueueJanitor, :init, 1}]
+2026-10-26T16:18:28.414269541Z 
+2026-10-26T16:18:28.414273458Z 16:18:28.388 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7364.0>, :long_schedule, [timeout: 593, in: :undefined, out: :undefined]} |
+2026-10-26T16:18:28.414353000Z  process info: ["$ancestors": [#PID<0.7362.0>, DBConnection.ConnectionPool.Supervisor, DBConnection.App, #PID<0.7060.0>], "$initial_call": {DBConnection.Connection, :init, 1}]
+2026-10-26T16:18:28.414372416Z 
+2026-10-26T16:18:28.414382708Z 16:18:28.392 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11914.0>, :long_schedule, [timeout: 730, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.414391291Z  process info: ["$ancestors": [#PID<0.11910.0>, #PID<0.7746.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Sources.Source.RateCounterServer, :init, 1}]
+2026-10-26T16:18:28.414398083Z 
+2026-10-26T16:18:28.414402583Z 16:18:28.398 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11853.0>, :long_schedule, [timeout: 1219, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.414409541Z  process info: ["$ancestors": [#PID<0.11852.0>, #PID<0.11851.0>, #PID<0.11850.0>, #PID<0.11849.0>, #PID<0.11847.0>, #PID<0.11835.0>, #PID<0.7751.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {GenStage, :init, 1}]
+2026-10-26T16:18:28.464100750Z 
+2026-10-26T16:18:28.464144625Z 16:18:28.463 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11915.0>, :long_schedule, [timeout: 767, in: :undefined, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.464149583Z  process info: ["$ancestors": [#PID<0.11910.0>, #PID<0.7746.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.RecentInsertsCacher, :init, 1}]
+2026-10-26T16:18:28.467424250Z 
+2026-10-26T16:18:28.467468375Z 16:18:28.465 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11670.0>, :long_schedule, [timeout: 568, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.467472416Z  process info: ["$ancestors": [#PID<0.11667.0>, #PID<0.7752.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Sources.Source.RateCounterServer, :init, 1}]
+2026-10-26T16:18:28.475131458Z 
+2026-10-26T16:18:28.475176708Z 16:18:28.471 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11692.0>, :long_schedule, [timeout: 974, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.475184583Z  process info: ["$ancestors": [#PID<0.11690.0>, #PID<0.11688.0>, #PID<0.11686.0>, #PID<0.11682.0>, #PID<0.11678.0>, #PID<0.11667.0>, #PID<0.7752.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {GenStage, :init, 1}]
+2026-10-26T16:18:28.475188500Z 
+2026-10-26T16:18:28.475190375Z 16:18:28.472 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11964.0>, :long_schedule, [timeout: 838, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.475204625Z  process info: ["$ancestors": [#PID<0.11963.0>, #PID<0.11962.0>, #PID<0.11961.0>, #PID<0.11960.0>, #PID<0.11958.0>, #PID<0.11946.0>, #PID<0.7747.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {GenStage, :init, 1}]
+2026-10-26T16:18:28.475214916Z 
+2026-10-26T16:18:28.475221666Z 16:18:28.473 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7361.0>, :long_schedule, [timeout: 1242, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.475227458Z  process info: ["$ancestors": [Logflare.Repo, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {DBConnection.ConnectionPool, :init, 1}]
+2026-10-26T16:18:28.537748958Z 
+2026-10-26T16:18:28.537791625Z 16:18:28.480 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11928.0>, :long_schedule, [timeout: 1113, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.537800500Z  process info: ["$ancestors": [#PID<0.11927.0>, #PID<0.11926.0>, #PID<0.11925.0>, #PID<0.11924.0>, #PID<0.11922.0>, #PID<0.11910.0>, #PID<0.7746.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {GenStage, :init, 1}]
+2026-10-26T16:18:28.547032250Z 
+2026-10-26T16:18:28.547053417Z 16:18:28.489 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11660.0>, :long_schedule, [timeout: 618, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.547055625Z  process info: ["$ancestors": [#PID<0.11659.0>, Logflare.Backends.Adaptor.PostgresAdaptor.Supervisor.Repos, #PID<0.7737.0>, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {DBConnection.ConnectionPool, :init, 1}]
+2026-10-26T16:18:28.547057458Z 
+2026-10-26T16:18:28.547058417Z 16:18:28.489 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7614.0>, :long_schedule, [timeout: 807, in: {:prim_inet, :recv0, 3}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.547059708Z  process info: ["$ancestors": [#PID<0.7375.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Oban.Sonar, :init, 1}]
+2026-10-26T16:18:28.547060917Z 
+2026-10-26T16:18:28.547061833Z 16:18:28.489 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7280.0>, :long_schedule, [timeout: 597, in: {:erlang, :au_mem_current, 3}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.547063125Z  process info: ["$ancestors": [:telemetry_poller_sup, #PID<0.7278.0>], "$initial_call": {:telemetry_poller, :init, 1}]
+2026-10-26T16:18:28.547064292Z 
+2026-10-26T16:18:28.547065167Z 16:18:28.490 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7734.0>, :long_schedule, [timeout: 5179, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.547066375Z  process info: ["$ancestors": [#PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.IngestEventQueue.BufferCacheWorker, :init, 1}]
+2026-10-26T16:18:28.547092375Z 
+2026-10-26T16:18:28.547095000Z 16:18:28.490 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11984.0>, :long_schedule, [timeout: 562, in: {:gen_server, :loop, 7}, out: :undefined]} |
+2026-10-26T16:18:28.547096292Z  process info: ["$ancestors": [#PID<0.11983.0>, #PID<0.7689.0>, Logflare.ContextCache.Supervisor, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {:epgsql_sock, :init, 1}]
+2026-10-26T16:18:28.547097750Z 
+2026-10-26T16:18:28.547098667Z 16:18:28.495 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11596.0>, :long_schedule, [timeout: 585, in: {:prim_inet, :recv0, 3}, out: {DBConnection.Holder, :checkout_call, 5}]} |
+2026-10-26T16:18:28.547101542Z  process info: ["$ancestors": [Logflare.SystemMetricsSup, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.SystemMetrics.AllLogsLogged, :init, 1}]
+2026-10-26T16:18:28.547102833Z 
+2026-10-26T16:18:28.547103750Z 16:18:28.496 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7734.0>, :long_schedule, [timeout: 548, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.547104958Z  process info: ["$ancestors": [#PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.IngestEventQueue.BufferCacheWorker, :init, 1}]
+2026-10-26T16:18:28.547106125Z 
+2026-10-26T16:18:28.547107042Z 16:18:28.498 [error] Postgrex.Protocol (#PID<0.7363.0> ("db_conn_1")) disconnected: ** (DBConnection.ConnectionError) client #PID<0.7396.0> (:proc_lib) timed out because it queued and checked out the connection for longer than 30000ms
+2026-10-26T16:18:28.547108458Z 
+2026-10-26T16:18:28.547109333Z #PID<0.7396.0> (:proc_lib) was at location:
+2026-10-26T16:18:28.547110333Z 
+2026-10-26T16:18:28.547111208Z     :erlang.port_control/3
+2026-10-26T16:18:28.547112125Z     :prim_inet.ctl_cmd/3
+2026-10-26T16:18:28.547113083Z     :prim_inet.async_recv/3
+2026-10-26T16:18:28.547117042Z     :prim_inet.recv0/3
+2026-10-26T16:18:28.547117958Z     (postgrex 0.22.0) lib/postgrex/protocol.ex:3272: Postgrex.Protocol.msg_recv/4
+2026-10-26T16:18:28.547118958Z     (postgrex 0.22.0) lib/postgrex/protocol.ex:2274: Postgrex.Protocol.recv_bind/3
+2026-10-26T16:18:28.547119958Z     (postgrex 0.22.0) lib/postgrex/protocol.ex:2129: Postgrex.Protocol.bind_execute_close/4
+2026-10-26T16:18:28.547123125Z 
+2026-10-26T16:18:28.547124542Z 
+2026-10-26T16:18:28.547128042Z 16:18:28.500 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7395.0>, :long_schedule, [timeout: 791, in: {:prim_inet, :recv0, 3}, out: :undefined]} |
+2026-10-26T16:18:28.547129250Z  process info: ["$ancestors": [#PID<0.7393.0>, #PID<0.7375.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Oban.Plugins.Cron, :init, 1}]
+2026-10-26T16:18:28.547130458Z 
+2026-10-26T16:18:28.547133000Z 16:18:28.519 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11623.0>, :long_schedule, [timeout: 927, in: {:gen, :do_call, 4}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.547134292Z  process info: ["$ancestors": [Logflare.SystemMetricsSup, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {:telemetry_poller, :init, 1}]
+2026-10-26T16:18:28.547135375Z 
+2026-10-26T16:18:28.547136250Z 16:18:28.519 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7614.0>, :long_schedule, [timeout: 525, in: {:gen_server, :loop, 7}, out: {DBConnection.Holder, :checkout_call, 5}]} |
+2026-10-26T16:18:28.547137500Z  process info: ["$ancestors": [#PID<0.7375.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Oban.Sonar, :init, 1}]
+2026-10-26T16:18:28.547138667Z 
+2026-10-26T16:18:28.547140333Z 16:18:28.535 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7734.0>, :long_schedule, [timeout: 661, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.547141542Z  process info: ["$ancestors": [#PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.IngestEventQueue.BufferCacheWorker, :init, 1}]
+2026-10-26T16:18:28.547143375Z 
+2026-10-26T16:18:28.547144250Z 16:18:28.538 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7395.0>, :long_schedule, [timeout: 503, in: {:prim_inet, :recv0, 3}, out: :undefined]} |
+2026-10-26T16:18:28.547145417Z  process info: ["$ancestors": [#PID<0.7393.0>, #PID<0.7375.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Oban.Plugins.Cron, :init, 1}]
+2026-10-26T16:18:28.547146542Z 
+2026-10-26T16:18:28.547147417Z 16:18:28.540 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7734.0>, :long_schedule, [timeout: 1943, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.547148625Z  process info: ["$ancestors": [#PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.IngestEventQueue.BufferCacheWorker, :init, 1}]
+2026-10-26T16:18:28.550128625Z 
+2026-10-26T16:18:28.550167625Z 16:18:28.541 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11812.0>, :long_schedule, [timeout: 653, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.550171500Z  process info: ["$ancestors": [#PID<0.11811.0>, #PID<0.11799.0>, #PID<0.7750.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.IngestEventQueue.QueueJanitor, :init, 1}]
+2026-10-26T16:18:28.551267958Z 
+2026-10-26T16:18:28.551283125Z 16:18:28.541 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7376.0>, :long_schedule, [timeout: 541, in: {:gen_statem, :loop_receive, 3}, out: {:gen_statem, :loop_receive, 3}]} |
+2026-10-26T16:18:28.551288042Z  process info: ["$ancestors": [#PID<0.7375.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Postgrex.SimpleConnection, :init, 1}]
+2026-10-26T16:18:28.551414458Z 
+2026-10-26T16:18:28.552996708Z 16:18:28.542 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11928.0>, :long_schedule, [timeout: 535, in: {:gen_server, :loop, 7}, out: :undefined]} |
+2026-10-26T16:18:28.553076625Z  process info: ["$ancestors": [#PID<0.11927.0>, #PID<0.11926.0>, #PID<0.11925.0>, #PID<0.11924.0>, #PID<0.11922.0>, #PID<0.11910.0>, #PID<0.7746.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {GenStage, :init, 1}]
+2026-10-26T16:18:28.553092292Z 
+2026-10-26T16:18:28.553094542Z 16:18:28.544 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11689.0>, :long_schedule, [timeout: 695, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.553097083Z  process info: ["$ancestors": [#PID<0.11687.0>, #PID<0.11685.0>, #PID<0.11684.0>, #PID<0.11658.0>, #PID<0.11655.0>, #PID<0.11641.0>, #PID<0.7747.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {GenStage, :init, 1}]
+2026-10-26T16:18:28.553100333Z 
+2026-10-26T16:18:28.553102000Z 16:18:28.544 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11637.0>, :long_schedule, [timeout: 611, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.553104458Z  process info: ["$ancestors": [Logflare.ActiveUserTracker, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Phoenix.Tracker.Shard, :init, 1}]
+2026-10-26T16:18:28.553106792Z 
+2026-10-26T16:18:28.553110875Z 16:18:28.544 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11745.0>, :long_schedule, [timeout: 566, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.553115042Z  process info: ["$ancestors": [#PID<0.11744.0>, #PID<0.11743.0>, #PID<0.11742.0>, #PID<0.11741.0>, #PID<0.11739.0>, #PID<0.11726.0>, #PID<0.7748.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {GenStage, :init, 1}]
+2026-10-26T16:18:28.553123667Z 
+2026-10-26T16:18:28.553126792Z 16:18:28.544 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11664.0>, :long_schedule, [timeout: 582, in: :undefined, out: :undefined]} |
+2026-10-26T16:18:28.553129042Z  process info: ["$ancestors": [#PID<0.11662.0>, DBConnection.ConnectionPool.Supervisor, DBConnection.App, #PID<0.7060.0>], "$initial_call": {DBConnection.Connection, :init, 1}]
+2026-10-26T16:18:28.553137667Z 
+2026-10-26T16:18:28.562173458Z 16:18:28.545 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11817.0>, :long_schedule, [timeout: 917, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.562187417Z  process info: ["$ancestors": [#PID<0.11816.0>, #PID<0.11815.0>, #PID<0.11814.0>, #PID<0.11813.0>, #PID<0.11811.0>, #PID<0.11799.0>, #PID<0.7750.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {GenStage, :init, 1}]
+2026-10-26T16:18:28.562207833Z 
+2026-10-26T16:18:28.562215417Z 16:18:28.545 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11656.0>, :long_schedule, [timeout: 612, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.562223625Z  process info: ["$ancestors": [#PID<0.11655.0>, #PID<0.11641.0>, #PID<0.7747.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.IngestEventQueue.QueueJanitor, :init, 1}]
+2026-10-26T16:18:28.562230250Z 
+2026-10-26T16:18:28.562236833Z 16:18:28.545 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11692.0>, :long_schedule, [timeout: 624, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.562243667Z  process info: ["$ancestors": [#PID<0.11690.0>, #PID<0.11688.0>, #PID<0.11686.0>, #PID<0.11682.0>, #PID<0.11678.0>, #PID<0.11667.0>, #PID<0.7752.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {GenStage, :init, 1}]
+2026-10-26T16:18:28.562249917Z 
+2026-10-26T16:18:28.562253542Z 16:18:28.545 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7370.0>, :long_schedule, [timeout: 582, in: :undefined, out: :undefined]} |
+2026-10-26T16:18:28.562255917Z  process info: ["$ancestors": [#PID<0.7362.0>, DBConnection.ConnectionPool.Supervisor, DBConnection.App, #PID<0.7060.0>], "$initial_call": {DBConnection.Connection, :init, 1}]
+2026-10-26T16:18:28.562258708Z 
+2026-10-26T16:18:28.562260458Z 16:18:28.545 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11767.0>, :long_schedule, [timeout: 606, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.562263125Z  process info: ["$ancestors": [#PID<0.11763.0>, #PID<0.7749.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Sources.Source.RateCounterServer, :init, 1}]
+2026-10-26T16:18:28.562265792Z 
+2026-10-26T16:18:28.562267750Z 16:18:28.545 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7280.0>, :long_schedule, [timeout: 658, in: {:gen_server, :loop, 7}, out: {:erlang, :au_mem_blocks, 2}]} |
+2026-10-26T16:18:28.562270333Z  process info: ["$ancestors": [:telemetry_poller_sup, #PID<0.7278.0>], "$initial_call": {:telemetry_poller, :init, 1}]
+2026-10-26T16:18:28.562277917Z 
+2026-10-26T16:18:28.562285333Z 16:18:28.546 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11664.0>, :long_schedule, [timeout: 641, in: :undefined, out: :undefined]} |
+2026-10-26T16:18:28.562289542Z  process info: ["$ancestors": [#PID<0.11662.0>, DBConnection.ConnectionPool.Supervisor, DBConnection.App, #PID<0.7060.0>], "$initial_call": {DBConnection.Connection, :init, 1}]
+2026-10-26T16:18:28.562292125Z 
+2026-10-26T16:18:28.562294042Z 16:18:28.546 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11660.0>, :long_schedule, [timeout: 677, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.562304000Z  process info: ["$ancestors": [#PID<0.11659.0>, Logflare.Backends.Adaptor.PostgresAdaptor.Supervisor.Repos, #PID<0.7737.0>, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {DBConnection.ConnectionPool, :init, 1}]
+2026-10-26T16:18:28.562310042Z 
+2026-10-26T16:18:28.562314708Z 16:18:28.546 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11964.0>, :long_schedule, [timeout: 793, in: {:gen_server, :loop, 7}, out: :undefined]} |
+2026-10-26T16:18:28.562321958Z  process info: ["$ancestors": [#PID<0.11963.0>, #PID<0.11962.0>, #PID<0.11961.0>, #PID<0.11960.0>, #PID<0.11958.0>, #PID<0.11946.0>, #PID<0.7747.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {GenStage, :init, 1}]
+2026-10-26T16:18:28.562328667Z 
+2026-10-26T16:18:28.562330375Z 16:18:28.546 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11680.0>, :long_schedule, [timeout: 1244, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.562333292Z  process info: ["$ancestors": [#PID<0.11678.0>, #PID<0.11667.0>, #PID<0.7752.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.IngestEventQueue.QueueJanitor, :init, 1}]
+2026-10-26T16:18:28.562336208Z 
+2026-10-26T16:18:28.562337875Z 16:18:28.546 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11848.0>, :long_schedule, [timeout: 1225, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.562340250Z  process info: ["$ancestors": [#PID<0.11847.0>, #PID<0.11835.0>, #PID<0.7751.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.IngestEventQueue.QueueJanitor, :init, 1}]
+2026-10-26T16:18:28.562349000Z 
+2026-10-26T16:18:28.562352833Z 16:18:28.546 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7614.0>, :long_schedule, [timeout: 1524, in: {:gen_server, :loop, 7}, out: :undefined]} |
+2026-10-26T16:18:28.562357792Z  process info: ["$ancestors": [#PID<0.7375.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Oban.Sonar, :init, 1}]
+2026-10-26T16:18:28.562362542Z 
+2026-10-26T16:18:28.562364417Z 16:18:28.546 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7734.0>, :long_schedule, [timeout: 4194, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.562366750Z  process info: ["$ancestors": [#PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.IngestEventQueue.BufferCacheWorker, :init, 1}]
+2026-10-26T16:18:28.562369500Z 
+2026-10-26T16:18:28.562371167Z 16:18:28.546 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7376.0>, :long_schedule, [timeout: 522, in: {:gen_statem, :loop_receive, 3}, out: :undefined]} |
+2026-10-26T16:18:28.562376417Z  process info: ["$ancestors": [#PID<0.7375.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Postgrex.SimpleConnection, :init, 1}]
+2026-10-26T16:18:28.562746958Z 
+2026-10-26T16:18:28.562755167Z 16:18:28.546 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11959.0>, :long_schedule, [timeout: 1226, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.562757042Z  process info: ["$ancestors": [#PID<0.11958.0>, #PID<0.11946.0>, #PID<0.7747.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.IngestEventQueue.QueueJanitor, :init, 1}]
+2026-10-26T16:18:28.562758875Z 
+2026-10-26T16:18:28.562760250Z 16:18:28.546 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11689.0>, :long_schedule, [timeout: 796, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.562762417Z  process info: ["$ancestors": [#PID<0.11687.0>, #PID<0.11685.0>, #PID<0.11684.0>, #PID<0.11658.0>, #PID<0.11655.0>, #PID<0.11641.0>, #PID<0.7747.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {GenStage, :init, 1}]
+2026-10-26T16:18:28.562779083Z 
+2026-10-26T16:18:28.562782167Z 16:18:28.547 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7370.0>, :long_schedule, [timeout: 707, in: :undefined, out: :undefined]} |
+2026-10-26T16:18:28.562783500Z  process info: ["$ancestors": [#PID<0.7362.0>, DBConnection.ConnectionPool.Supervisor, DBConnection.App, #PID<0.7060.0>], "$initial_call": {DBConnection.Connection, :init, 1}]
+2026-10-26T16:18:28.562921333Z 
+2026-10-26T16:18:28.562933458Z 16:18:28.547 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11886.0>, :long_schedule, [timeout: 1238, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.562937667Z  process info: ["$ancestors": [#PID<0.11885.0>, #PID<0.11872.0>, #PID<0.7753.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.IngestEventQueue.QueueJanitor, :init, 1}]
+2026-10-26T16:18:28.562948083Z 
+2026-10-26T16:18:28.562951583Z 16:18:28.547 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11663.0>, :long_schedule, [timeout: 514, in: :undefined, out: :undefined]} |
+2026-10-26T16:18:28.562952917Z  process info: ["$ancestors": [#PID<0.11662.0>, DBConnection.ConnectionPool.Supervisor, DBConnection.App, #PID<0.7060.0>], "$initial_call": {DBConnection.Connection, :init, 1}]
+2026-10-26T16:18:28.563008375Z 
+2026-10-26T16:18:28.563011875Z 16:18:28.547 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7280.0>, :long_schedule, [timeout: 833, in: {:erlang, :au_mem_blocks, 2}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.563013292Z  process info: ["$ancestors": [:telemetry_poller_sup, #PID<0.7278.0>], "$initial_call": {:telemetry_poller, :init, 1}]
+2026-10-26T16:18:28.563181833Z 
+2026-10-26T16:18:28.563195375Z 16:18:28.547 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11928.0>, :long_schedule, [timeout: 865, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.563197125Z  process info: ["$ancestors": [#PID<0.11927.0>, #PID<0.11926.0>, #PID<0.11925.0>, #PID<0.11924.0>, #PID<0.11922.0>, #PID<0.11910.0>, #PID<0.7746.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {GenStage, :init, 1}]
+2026-10-26T16:18:28.563198833Z 
+2026-10-26T16:18:28.563199750Z 16:18:28.547 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11781.0>, :long_schedule, [timeout: 952, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.563201000Z  process info: ["$ancestors": [#PID<0.11780.0>, #PID<0.11779.0>, #PID<0.11778.0>, #PID<0.11777.0>, #PID<0.11775.0>, #PID<0.11763.0>, #PID<0.7749.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {GenStage, :init, 1}]
+2026-10-26T16:18:28.563310500Z 
+2026-10-26T16:18:28.563322792Z 16:18:28.547 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11731.0>, :long_schedule, [timeout: 536, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.563326958Z  process info: ["$ancestors": [#PID<0.11726.0>, #PID<0.7748.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Sources.Source.RateCounterServer, :init, 1}]
+2026-10-26T16:18:28.563429000Z 
+2026-10-26T16:18:28.563434042Z 16:18:28.547 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11892.0>, :long_schedule, [timeout: 944, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.563437042Z  process info: ["$ancestors": [#PID<0.11891.0>, #PID<0.11890.0>, #PID<0.11889.0>, #PID<0.11888.0>, #PID<0.11885.0>, #PID<0.11872.0>, #PID<0.7753.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {GenStage, :init, 1}]
+2026-10-26T16:18:28.563441000Z 
+2026-10-26T16:18:28.563445542Z 16:18:28.547 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7684.0>, :long_schedule, [timeout: 515, in: {:erlang, :receive_emd, 3}, out: {:gen, :do_call, 4}]} |
+2026-10-26T16:18:28.563453125Z  process info: ["$ancestors": [#PID<0.7683.0>, Logflare.SystemCache, Logflare.ContextCache.Supervisor, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.SystemCache.Warmer, :init, 1}]
+2026-10-26T16:18:28.563547292Z 
+2026-10-26T16:18:28.563552333Z 16:18:28.547 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7365.0>, :long_schedule, [timeout: 610, in: :undefined, out: :undefined]} |
+2026-10-26T16:18:28.563553750Z  process info: ["$ancestors": [#PID<0.7362.0>, DBConnection.ConnectionPool.Supervisor, DBConnection.App, #PID<0.7060.0>], "$initial_call": {DBConnection.Connection, :init, 1}]
+2026-10-26T16:18:28.564468500Z 
+2026-10-26T16:18:28.564491083Z 16:18:28.547 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7376.0>, :long_schedule, [timeout: 534, in: :undefined, out: {:gen_statem, :loop_receive, 3}]} |
+2026-10-26T16:18:28.564497333Z  process info: ["$ancestors": [#PID<0.7375.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Postgrex.SimpleConnection, :init, 1}]
+2026-10-26T16:18:28.564499750Z 
+2026-10-26T16:18:28.564501500Z 16:18:28.547 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11817.0>, :long_schedule, [timeout: 632, in: {:gen_server, :loop, 7}, out: :undefined]} |
+2026-10-26T16:18:28.564503833Z  process info: ["$ancestors": [#PID<0.11816.0>, #PID<0.11815.0>, #PID<0.11814.0>, #PID<0.11813.0>, #PID<0.11811.0>, #PID<0.11799.0>, #PID<0.7750.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {GenStage, :init, 1}]
+2026-10-26T16:18:28.564506958Z 
+2026-10-26T16:18:28.564508542Z 16:18:28.547 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11923.0>, :long_schedule, [timeout: 711, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.564514958Z  process info: ["$ancestors": [#PID<0.11922.0>, #PID<0.11910.0>, #PID<0.7746.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.IngestEventQueue.QueueJanitor, :init, 1}]
+2026-10-26T16:18:28.564523000Z 
+2026-10-26T16:18:28.564529458Z 16:18:28.548 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7394.0>, :long_schedule, [timeout: 817, in: {:prim_inet, :recv0, 3}, out: :undefined]} |
+2026-10-26T16:18:28.564536875Z  process info: ["$ancestors": [#PID<0.7393.0>, #PID<0.7375.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Oban.Stager, :init, 1}]
+2026-10-26T16:18:28.564545333Z 
+2026-10-26T16:18:28.564550208Z 16:18:28.548 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11660.0>, :long_schedule, [timeout: 853, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.564552500Z  process info: ["$ancestors": [#PID<0.11659.0>, Logflare.Backends.Adaptor.PostgresAdaptor.Supervisor.Repos, #PID<0.7737.0>, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {DBConnection.ConnectionPool, :init, 1}]
+2026-10-26T16:18:28.564555167Z 
+2026-10-26T16:18:28.564557750Z 16:18:28.548 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7614.0>, :long_schedule, [timeout: 578, in: {:erts_internal, :is_process_alive, 1}, out: {DBConnection.Holder, :checkout_call, 5}]} |
+2026-10-26T16:18:28.564560167Z  process info: ["$ancestors": [#PID<0.7375.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Oban.Sonar, :init, 1}]
+2026-10-26T16:18:28.565112125Z 
+2026-10-26T16:18:28.565128208Z 16:18:28.548 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7361.0>, :long_schedule, [timeout: 880, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.565137250Z  process info: ["$ancestors": [Logflare.Repo, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {DBConnection.ConnectionPool, :init, 1}]
+2026-10-26T16:18:28.565144042Z 
+2026-10-26T16:18:28.565149875Z 16:18:28.548 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11745.0>, :long_schedule, [timeout: 1224, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.565155667Z  process info: ["$ancestors": [#PID<0.11744.0>, #PID<0.11743.0>, #PID<0.11742.0>, #PID<0.11741.0>, #PID<0.11739.0>, #PID<0.11726.0>, #PID<0.7748.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {GenStage, :init, 1}]
+2026-10-26T16:18:28.565162875Z 
+2026-10-26T16:18:28.565164958Z 16:18:28.548 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11731.0>, :long_schedule, [timeout: 776, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.565169833Z  process info: ["$ancestors": [#PID<0.11726.0>, #PID<0.7748.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Sources.Source.RateCounterServer, :init, 1}]
+2026-10-26T16:18:28.565171542Z 
+2026-10-26T16:18:28.565172458Z 16:18:28.548 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11670.0>, :long_schedule, [timeout: 714, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.565173708Z  process info: ["$ancestors": [#PID<0.11667.0>, #PID<0.7752.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Sources.Source.RateCounterServer, :init, 1}]
+2026-10-26T16:18:28.565175042Z 
+2026-10-26T16:18:28.565175958Z 16:18:28.548 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7614.0>, :long_schedule, [timeout: 595, in: {DBConnection.Holder, :checkout_call, 5}, out: :undefined]} |
+2026-10-26T16:18:28.565177208Z  process info: ["$ancestors": [#PID<0.7375.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Oban.Sonar, :init, 1}]
+2026-10-26T16:18:28.565294167Z 
+2026-10-26T16:18:28.565299833Z 16:18:28.548 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11645.0>, :long_schedule, [timeout: 508, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.565301750Z  process info: ["$ancestors": [#PID<0.11641.0>, #PID<0.7747.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Sources.Source.RateCounterServer, :init, 1}]
+2026-10-26T16:18:28.565364250Z 
+2026-10-26T16:18:28.565369708Z 16:18:28.548 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11660.0>, :long_schedule, [timeout: 581, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.565371292Z  process info: ["$ancestors": [#PID<0.11659.0>, Logflare.Backends.Adaptor.PostgresAdaptor.Supervisor.Repos, #PID<0.7737.0>, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {DBConnection.ConnectionPool, :init, 1}]
+2026-10-26T16:18:28.565483333Z 
+2026-10-26T16:18:28.565501542Z 16:18:28.548 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11812.0>, :long_schedule, [timeout: 1679, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.565524792Z  process info: ["$ancestors": [#PID<0.11811.0>, #PID<0.11799.0>, #PID<0.7750.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.IngestEventQueue.QueueJanitor, :init, 1}]
+2026-10-26T16:18:28.566201250Z 
+2026-10-26T16:18:28.566210833Z 16:18:28.548 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11731.0>, :long_schedule, [timeout: 752, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.566212500Z  process info: ["$ancestors": [#PID<0.11726.0>, #PID<0.7748.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Sources.Source.RateCounterServer, :init, 1}]
+2026-10-26T16:18:28.566407583Z 
+2026-10-26T16:18:28.566413000Z 16:18:28.548 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11692.0>, :long_schedule, [timeout: 1428, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.566415083Z  process info: ["$ancestors": [#PID<0.11690.0>, #PID<0.11688.0>, #PID<0.11686.0>, #PID<0.11682.0>, #PID<0.11678.0>, #PID<0.11667.0>, #PID<0.7752.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {GenStage, :init, 1}]
+2026-10-26T16:18:28.566417042Z 
+2026-10-26T16:18:28.566418000Z 16:18:28.548 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11656.0>, :long_schedule, [timeout: 1732, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.566424000Z  process info: ["$ancestors": [#PID<0.11655.0>, #PID<0.11641.0>, #PID<0.7747.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.IngestEventQueue.QueueJanitor, :init, 1}]
+2026-10-26T16:18:28.566604417Z 
+2026-10-26T16:18:28.566622250Z 16:18:28.549 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7686.0>, :long_schedule, [timeout: 971, in: {:gen_server, :loop, 7}, out: {:gen, :do_call, 4}]} |
+2026-10-26T16:18:28.566626833Z  process info: ["$ancestors": [Logflare.SystemCache, Logflare.ContextCache.Supervisor, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Cachex.Services.Janitor, :init, 1}]
+2026-10-26T16:18:28.567139625Z 
+2026-10-26T16:18:28.567148750Z 16:18:28.549 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11671.0>, :long_schedule, [timeout: 816, in: :undefined, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.567153417Z  process info: ["$ancestors": [#PID<0.11667.0>, #PID<0.7752.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.RecentInsertsCacher, :init, 1}]
+2026-10-26T16:18:28.567959708Z 
+2026-10-26T16:18:28.567968250Z 16:18:28.549 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11877.0>, :long_schedule, [timeout: 527, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.567972708Z  process info: ["$ancestors": [#PID<0.11872.0>, #PID<0.7753.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Sources.Source.RateCounterServer, :init, 1}]
+2026-10-26T16:18:28.568109500Z 
+2026-10-26T16:18:28.568113750Z 16:18:28.549 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11664.0>, :long_schedule, [timeout: 923, in: :undefined, out: :undefined]} |
+2026-10-26T16:18:28.568117375Z  process info: ["$ancestors": [#PID<0.11662.0>, DBConnection.ConnectionPool.Supervisor, DBConnection.App, #PID<0.7060.0>], "$initial_call": {DBConnection.Connection, :init, 1}]
+2026-10-26T16:18:28.568161958Z 
+2026-10-26T16:18:28.568165000Z 16:18:28.549 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11768.0>, :long_schedule, [timeout: 550, in: :undefined, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.568170917Z  process info: ["$ancestors": [#PID<0.11763.0>, #PID<0.7749.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.RecentInsertsCacher, :init, 1}]
+2026-10-26T16:18:28.568439667Z 
+2026-10-26T16:18:28.568443583Z 16:18:28.549 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11950.0>, :long_schedule, [timeout: 507, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.568444958Z  process info: ["$ancestors": [#PID<0.11946.0>, #PID<0.7747.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Sources.Source.RateCounterServer, :init, 1}]
+2026-10-26T16:18:28.568446417Z 
+2026-10-26T16:18:28.568447333Z 16:18:28.549 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11663.0>, :long_schedule, [timeout: 1282, in: :undefined, out: :undefined]} |
+2026-10-26T16:18:28.568448500Z  process info: ["$ancestors": [#PID<0.11662.0>, DBConnection.ConnectionPool.Supervisor, DBConnection.App, #PID<0.7060.0>], "$initial_call": {DBConnection.Connection, :init, 1}]
+2026-10-26T16:18:28.568449750Z 
+2026-10-26T16:18:28.568450708Z 16:18:28.549 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11928.0>, :long_schedule, [timeout: 937, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.568451917Z  process info: ["$ancestors": [#PID<0.11927.0>, #PID<0.11926.0>, #PID<0.11925.0>, #PID<0.11924.0>, #PID<0.11922.0>, #PID<0.11910.0>, #PID<0.7746.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {GenStage, :init, 1}]
+2026-10-26T16:18:28.568507167Z 
+2026-10-26T16:18:28.568513542Z 16:18:28.549 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11740.0>, :long_schedule, [timeout: 2359, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.568515083Z  process info: ["$ancestors": [#PID<0.11739.0>, #PID<0.11726.0>, #PID<0.7748.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.IngestEventQueue.QueueJanitor, :init, 1}]
+2026-10-26T16:18:28.569282208Z 
+2026-10-26T16:18:28.569293000Z 16:18:28.549 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11804.0>, :long_schedule, [timeout: 1164, in: :undefined, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.569295708Z  process info: ["$ancestors": [#PID<0.11799.0>, #PID<0.7750.0>, Logflare.Backends.SourcesSup, #PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.RecentInsertsCacher, :init, 1}]
+2026-10-26T16:18:28.570551833Z 
+2026-10-26T16:18:28.570583250Z 16:18:28.550 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.7734.0>, :long_schedule, [timeout: 5627, in: {:gen_server, :loop, 7}, out: {:gen_server, :loop, 7}]} |
+2026-10-26T16:18:28.570588792Z  process info: ["$ancestors": [#PID<0.7732.0>, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Logflare.Backends.IngestEventQueue.BufferCacheWorker, :init, 1}]
+2026-10-26T16:18:28.570596333Z 
+2026-10-26T16:18:28.570598458Z 16:18:28.550 [warning] Elixir.Logflare.ErlSysMon message: {:monitor, #PID<0.11647.0>, :long_schedule, [timeout: 8412, in: {:gen_server, :loop, 7}, out: {Cachex.Services.Overseer, :with, 2}]} |
+2026-10-26T16:18:28.570600958Z  process info: ["$ancestors": [#PID<0.7932.0>, #PID<0.7931.0>, #PID<0.7792.0>, #PID<0.7790.0>, LogflareWeb.Endpoint, Logflare.Supervisor, #PID<0.7294.0>], "$initial_call": {Bandit.DelegatingHandler, :init, 1}]
