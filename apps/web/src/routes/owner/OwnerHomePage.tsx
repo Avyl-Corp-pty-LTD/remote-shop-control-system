@@ -11,8 +11,7 @@ import { ownerClosingContextSchema, ownerDashboardReads } from '../../data/remot
 import { useOwnerOnlineGuard } from '../../features/owner/assert-owner-online';
 import { invalidateOwnerModules } from '../../data/remote/owner-dashboard';
 import { SessionStartActions } from '../../features/sessions/SessionStartActions';
-import { ensureSetupSession } from '../../features/sessions/ensure-setup-session';
-import { OwnerOpeningFloat } from './OwnerOpeningFloat';
+import type { SetupTask } from './owner-overview-model';
 
 type ClosePrerequisites = {
   state: string;
@@ -21,128 +20,20 @@ type ClosePrerequisites = {
   cashStatus?: string;
   stockStatus?: string;
 };
-const sessionStateCopy = {
-  OPEN: 'Open',
-  ACTIVE: 'Trading',
-  CLOSING: 'Closing',
-  CLOSED: 'Closed',
-} as const;
 
-function ShopSetupChecklist({ shopId }: { readonly shopId: string }) {
-  const clientConfigured = getSupabaseClient().kind === 'ready';
-  const [readiness, setReadiness] = useState<{
-    products: number;
-    missingPrices: number;
-    openingStock: number;
-    openingFloat: boolean;
-    workers: number;
-  } | null>(null);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    const client = getSupabaseClient();
-    if (client.kind !== 'ready') return;
-    let live = true;
-    void client.client.rpc('luna_owner_setup_readiness_v1', { p_shop_id: shopId }).then(
-      ({ data, error }) => {
-        if (!live) return;
-        if (error || !data || typeof data !== 'object' || Array.isArray(data)) {
-          setFailed(true);
-          return;
-        }
-        const value = data as Record<string, unknown>;
-        if (
-          [
-            value.activeProducts,
-            value.fixedPriceProductsMissingPrice,
-            value.productsWithOpeningStock,
-            value.activeWorkers,
-          ].some((entry) => typeof entry !== 'number')
-        ) {
-          setFailed(true);
-          return;
-        }
-        setReadiness({
-          products: value.activeProducts as number,
-          missingPrices: value.fixedPriceProductsMissingPrice as number,
-          openingStock: value.productsWithOpeningStock as number,
-          openingFloat: value.openingFloatRecorded === true,
-          workers: value.activeWorkers as number,
-        });
-      },
-      () => {
-        // A rejected request (offline, aborted) is shown as unavailable, never as loading forever.
-        if (live) setFailed(true);
-      },
-    );
-    return () => {
-      live = false;
-    };
-  }, [shopId]);
-  if (!clientConfigured || failed)
-    return (
-      <aside className="owner-pulse" aria-label="Shop setup status">
-        <h2>Shop setup status unavailable</h2>
-        <p>
-          Connect to check setup progress. Your business-day controls still determine when trading
-          can begin.
-        </p>
-      </aside>
-    );
-  if (!readiness)
-    return (
-      <aside className="owner-pulse" aria-label="Shop setup status">
-        <p role="status">Checking your shop setup…</p>
-      </aside>
-    );
-  const tasks = [
-    {
-      label: 'Add at least one product and set its price',
-      done: readiness.products > 0 && readiness.missingPrices === 0,
-      to: '/owner/catalogue',
-      action: 'Open Catalogue',
-      required: true,
-    },
-    {
-      label: 'Record opening stock for products you carry',
-      done: readiness.openingStock > 0,
-      to: '/owner/stock',
-      action: 'Open Stock',
-      required: false,
-    },
-    {
-      label: 'Record the opening cash float',
-      done: readiness.openingFloat,
-      to: '/owner/cash',
-      action: 'Open Cash',
-      required: true,
-    },
-    {
-      label: 'Invite Workers who need shop access',
-      done: readiness.workers > 0,
-      to: '/owner/settings/workers',
-      action: 'Manage Workers',
-      required: false,
-    },
-  ];
+/** Only outstanding setup work; completed steps are never shown on the Overview. */
+function OutstandingSetup({ tasks }: { readonly tasks: readonly SetupTask[] }) {
+  if (tasks.length === 0) return null;
+  const required = tasks.filter((task) => task.required);
+  const recommended = tasks.filter((task) => !task.required);
   return (
-    <aside className="owner-pulse luna-setup-checklist" aria-labelledby="shop-setup-title">
-      <h2 id="shop-setup-title">Get your shop ready</h2>
-      <p>
-        Setup progress comes from your shop records. This checklist helps you prepare; existing
-        session and transaction controls decide when an operation is allowed.
-      </p>
+    <aside className="luna-ov-setup" aria-labelledby="shop-setup-title">
+      <h3 id="shop-setup-title">Still to set up</h3>
       <ul>
-        {tasks.map((task) => (
-          <li key={task.label}>
-            <span aria-label={task.done ? 'Complete' : 'Needs attention'}>
-              {task.done ? '✓' : '○'}
-            </span>
-            <div>
-              <strong>{task.label}</strong>
-              <small>
-                {task.required ? 'Needed for the supported opening workflow' : 'Recommended'}
-              </small>
-            </div>
+        {[...required, ...recommended].map((task) => (
+          <li key={task.key} data-required={task.required ? 'true' : undefined}>
+            <span className="luna-ov-setup-kind">{task.required ? 'Required' : 'Recommended'}</span>
+            <strong>{task.label}</strong>
             <Link to={task.to}>{task.action}</Link>
           </li>
         ))}
@@ -164,9 +55,14 @@ export default function OwnerHomePage({
   showTitle = true,
   canonicalSession,
   canonicalSessionStatus,
+  setupTasks = [],
+  setupUnavailable = false,
   onSessionMutationSuccess,
 }: {
   readonly showTitle?: boolean;
+  /** Outstanding setup work only, from luna_owner_setup_readiness_v1 (read by the Overview). */
+  readonly setupTasks?: readonly SetupTask[];
+  readonly setupUnavailable?: boolean;
   readonly canonicalSession: OwnerSessionWindows['currentSession'];
   readonly canonicalSessionStatus: OwnerSessionWindows['status'];
   readonly onSessionMutationSuccess?: () => Promise<unknown>;
@@ -569,44 +465,17 @@ export default function OwnerHomePage({
           : 'unavailable';
 
   return (
-    // Inside the Home "Decisions and closing support" panel: setup checklist and the current
-    // session side by side when there is room, closing tools across the full width below.
+    // The Overview's conditional Decisions panel: outstanding setup, the Owner's session decision,
+    // and Worker-led closing support. Session status itself is shown once, in Shop pulse.
     <section className="luna-decisions-body">
       {showTitle && <h1>Owner home</h1>}
-      {account?.role === 'owner' && account.shopId && (
-        <ShopSetupChecklist shopId={account.shopId} />
+      <OutstandingSetup tasks={setupTasks} />
+      {setupUnavailable && canonicalSession?.state !== 'ACTIVE' && (
+        <p className="luna-ov-footnote" role="status">
+          Setup progress could not be checked. Session controls below still decide what is allowed.
+        </p>
       )}
       <div className="luna-decisions-session">
-        <h2>Current shop session</h2>
-        {canonicalSession ? (
-          <>
-            <p>
-              State: <strong>{sessionStateCopy[canonicalSession.state]}</strong>
-            </p>
-            <p>Business date: {canonicalSession.businessDate}</p>
-            <p>Opened: {formatOwnerTime(canonicalSession.openedAt)}</p>
-            {canonicalSession.continuesPastMidnight && <p>This session continues past midnight.</p>}
-            {canonicalSession.orderBasis === 'unknown' && <p>Session order is uncertain.</p>}
-          </>
-        ) : (
-          <p>
-            {canonicalSessionStatus === 'NO_CURRENT_BUSINESS_SESSION'
-              ? 'No current business session.'
-              : 'Session status unavailable.'}
-          </p>
-        )}
-        {account?.role === 'owner' &&
-          account.shopId &&
-          (canonicalSession?.state === 'OPEN' ||
-            (!canonicalSession && canonicalSessionStatus === 'NO_CURRENT_BUSINESS_SESSION')) && (
-            <OwnerOpeningFloat
-              shopId={account.shopId}
-              sessionId={canonicalSession?.sessionId ?? null}
-              ensureSession={() => ensureSetupSession(session)}
-              online={session.isOnline && !session.loading}
-              onRecorded={() => void refreshOwnerModules(['home', 'cash'])}
-            />
-          )}
         {account?.role === 'owner' && (
           <SessionStartActions
             state={sessionStartState}

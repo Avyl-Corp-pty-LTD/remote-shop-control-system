@@ -1,0 +1,652 @@
+/*
+ * LUNA Owner Overview — inner content only. The page keeps the original LUNA Overview identity from
+ * luna-owner.css: translucent grey .luna-panel surfaces over the rainbow backdrop, spaced Futura
+ * headings, the two-column .luna-home-grid and the .luna-home-more support row. This file never
+ * sets a panel surface, a page grid or a container name; it styles the improved figures inside the
+ * panels with the same translucent white tiles the original Shop pulse facts used.
+ */
+
+.owner-shell .luna-ov {
+  --ov-tile: rgb(255 255 255 / 62%);
+  --ov-tile-strong: rgb(255 255 255 / 78%);
+  --ov-line: rgb(18 18 18 / 10%);
+  --ov-ink: var(--luna-ink, #121212);
+  --ov-muted: var(--luna-muted, #55555c);
+  --ov-ok: #135f2e;
+  --ov-warn: #8a5a10;
+  --ov-warn-soft: rgb(251 242 224 / 88%);
+  --ov-alert: #a12b2b;
+  --ov-alert-soft: rgb(251 233 233 / 88%);
+  --ov-unknown: #6b6a72;
+  --ov-purple: var(--luna-purple, #7b3f98);
+  --ov-purple-soft: rgb(243 235 247 / 90%);
+}
+
+/* A section reached from a link (for example System status) shows where focus landed. */
+.owner-shell .luna-ov .luna-panel:focus:not(:focus-visible):not(:target) {
+  outline: none;
+}
+.owner-shell .luna-ov .luna-panel:is(:focus-visible, :target:focus) {
+  outline: 3px solid var(--luna-focus, #3451c7);
+  outline-offset: 3px;
+}
+
+.luna-ov-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  min-width: 0;
+}
+.owner-shell .luna-ov .luna-ov-body p {
+  margin: 0;
+}
+
+/* ------------------------------------------------------------ shop pulse */
+/* The original SESSION block stays on top; three improved facts sit beneath it. */
+.owner-shell .luna-ov .luna-overview-body {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+@container luna-overview (min-width: 30rem) {
+  .owner-shell .luna-ov .luna-overview .luna-ov-facts-pulse {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.luna-ov-facts-pulse > div {
+  display: flex;
+  flex-direction: column;
+}
+.luna-ov-facts-pulse dd {
+  display: grid;
+  gap: 0.1rem;
+}
+.luna-ov-fact-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.luna-ov-fact-sub {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--ov-muted);
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+.owner-shell .luna-ov .luna-facts > .luna-ov-fact-action[data-tone='alert'] {
+  background: var(--ov-purple-soft);
+}
+.owner-shell .luna-ov .luna-ov-fact-action a {
+  display: grid;
+  gap: 0.05rem;
+  color: var(--ov-ink);
+  text-decoration: none;
+}
+.owner-shell .luna-ov .luna-ov-fact-action a .luna-ov-fact-sub {
+  color: var(--ov-purple);
+  font-weight: 650;
+}
+.owner-shell .luna-ov .luna-ov-fact-action a:hover .luna-ov-fact-sub {
+  text-decoration: underline;
+}
+.luna-ov-count {
+  font-size: 1.35rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.luna-ov-dot {
+  flex: none;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--ov-unknown);
+}
+.luna-ov-dot[data-tone='ok'] {
+  background: #1f9d55;
+}
+.luna-ov-dot[data-tone='warn'] {
+  background: #e08a2b;
+}
+.luna-ov-dot[data-tone='alert'] {
+  background: var(--ov-alert);
+}
+.luna-ov-dot[data-tone='neutral'] {
+  background: #8a8a90;
+}
+
+/* ----------------------------------------------------- shared text parts */
+.owner-shell .luna-ov .luna-ov-context {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--ov-muted);
+  font-size: 0.85rem;
+}
+.luna-ov-live {
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: rgb(231 242 235 / 90%);
+  color: var(--ov-ok);
+  font-size: 0.72rem;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.owner-shell .luna-ov .luna-ov-state {
+  color: var(--ov-alert);
+}
+.owner-shell .luna-ov .luna-ov-state.luna-ov-loading {
+  color: var(--ov-muted);
+}
+.owner-shell .luna-ov .luna-ov-empty {
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.95rem;
+  background: var(--ov-tile);
+  color: var(--ov-muted);
+}
+.owner-shell .luna-ov .luna-ov-footnote {
+  color: var(--ov-muted);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+.owner-shell .luna-ov .luna-ov-note {
+  padding: 0.55rem 0.75rem;
+  border-left: 3px solid var(--ov-purple);
+  border-radius: 0.6rem;
+  background: var(--ov-tile-strong);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+.owner-shell .luna-ov :is(.luna-ov-note, .luna-ov-links) a,
+.owner-shell .luna-ov a.luna-ov-more {
+  color: var(--ov-purple);
+  font-weight: 650;
+}
+.luna-ov-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.2rem;
+  font-size: 0.88rem;
+}
+.luna-ov-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.88rem;
+}
+.owner-shell .luna-ov .luna-ov-mini-title {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  color: var(--ov-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.luna-ov-mini-title span {
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+/* Primary figure */
+.luna-ov-headline {
+  display: grid;
+  gap: 0.1rem;
+}
+.owner-shell .luna-ov .luna-ov-headline-label {
+  color: var(--ov-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.owner-shell .luna-ov .luna-ov-headline-value {
+  font-size: clamp(1.45rem, 2.1vw, 2rem);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+.owner-shell .luna-ov .luna-ov-muted-value {
+  color: var(--ov-unknown);
+}
+.owner-shell .luna-ov .luna-ov-reason {
+  color: var(--ov-muted);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+.owner-shell .luna-ov .luna-ov-quality {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--ov-warn);
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+
+/* Secondary figures: the original translucent white fact tiles. */
+.luna-ov .luna-ov-facts,
+.luna-ov .luna-ov-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+  gap: 0.5rem;
+  margin: 0;
+}
+.luna-ov :is(.luna-ov-facts, .luna-ov-figures) > div {
+  min-width: 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.95rem;
+  background: var(--ov-tile);
+}
+.luna-ov :is(.luna-ov-facts, .luna-ov-figures) dt {
+  color: var(--ov-muted);
+  font-size: 0.7rem;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.luna-ov :is(.luna-ov-facts, .luna-ov-figures) dd {
+  margin: 0.15rem 0 0;
+  font-size: 0.95rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: break-word;
+}
+.luna-ov [data-tone='alert'] > dd,
+.luna-ov dd[data-tone='alert'] {
+  color: var(--ov-alert);
+}
+
+/* -------------------------------------------------------------- sales */
+.luna-ov-sales-top {
+  display: grid;
+  gap: 0.6rem;
+}
+.luna-ov-mix {
+  display: grid;
+  gap: 0.4rem;
+}
+.luna-ov-mix-bar {
+  display: flex;
+  overflow: hidden;
+  height: 0.55rem;
+  border-radius: 999px;
+  background: var(--ov-tile);
+}
+.luna-ov-mix-bar > span {
+  min-width: 2px;
+  height: 100%;
+}
+.luna-ov-mix-bar > span + span {
+  border-left: 2px solid rgb(255 255 255 / 85%);
+}
+.luna-ov-mix-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+.luna-ov-mix-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--ov-muted);
+}
+.luna-ov-mix-legend strong {
+  color: var(--ov-ink);
+  font-variant-numeric: tabular-nums;
+}
+.luna-ov-swatch {
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 0.2rem;
+}
+.luna-ov-mix-bar > span,
+.luna-ov-swatch {
+  background: #9a9aa2;
+}
+.luna-ov-mix-bar > [data-part='cash'],
+.luna-ov-mix-legend [data-part='cash'] .luna-ov-swatch {
+  background: #7b3f98;
+}
+.luna-ov-mix-bar > [data-part='card'],
+.luna-ov-mix-legend [data-part='card'] .luna-ov-swatch {
+  background: #2f5bd3;
+}
+.luna-ov-mix-bar > [data-part='credit'],
+.luna-ov-mix-legend [data-part='credit'] .luna-ov-swatch {
+  background: #e0782a;
+}
+
+/* Session chart: the original LUNA trend bars (blue to teal, the live bar outlined), compact. */
+.luna-ov-chart {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+}
+.luna-ov-chart-plot {
+  position: relative;
+  padding-top: 1rem;
+  border-bottom: 2px solid rgb(0 0 0 / 14%);
+}
+.luna-ov-chart-max {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: var(--ov-muted);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+}
+.luna-ov-chart-plot::before {
+  position: absolute;
+  top: 1rem;
+  right: 0;
+  left: 0;
+  border-top: 1px dashed rgb(0 0 0 / 12%);
+  content: '';
+}
+.luna-ov-chart-bars {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-around;
+  gap: 0.5rem;
+  height: clamp(4.5rem, 9vw, 6.5rem);
+}
+.luna-ov-chart-col {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  max-width: 4rem;
+  height: 100%;
+}
+.luna-ov-chart-bar {
+  width: 100%;
+  max-width: 2.4rem;
+  border-radius: 0.5rem 0.5rem 0.15rem 0.15rem;
+  background: linear-gradient(180deg, #2f5bd3, #23c3c0);
+}
+.luna-ov-chart-bar[data-live='true'] {
+  background: rgb(255 255 255 / 60%);
+  box-shadow: inset 0 0 0 2px #2f5bd3;
+}
+.luna-ov-chart-bar[data-empty='true'] {
+  height: 2px;
+  border-radius: 1px;
+  background: #b9b8c0;
+  box-shadow: none;
+}
+.luna-ov-chart-label {
+  display: block;
+  margin-top: 0.3rem;
+  margin-bottom: -1.55rem;
+  color: var(--ov-muted);
+  font-size: 0.72rem;
+  text-align: center;
+  white-space: nowrap;
+}
+.luna-ov-chart-label em {
+  margin-left: 0.25rem;
+  color: #2f5bd3;
+  font-style: normal;
+  font-weight: 700;
+}
+.luna-ov-chart + .luna-ov-links {
+  margin-top: 1.3rem;
+}
+
+/* ------------------------------------------------------------ attention */
+.owner-shell .luna-ov .luna-operations .owner-attention-headline {
+  font-weight: 700;
+}
+
+/* --------------------------------------------------------------- stock */
+.luna-ov-stock-primary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.luna-ov-stock-primary > div {
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.95rem;
+  background: var(--ov-tile);
+}
+.luna-ov-stock-primary > [data-tone='alert'] {
+  background: var(--ov-alert-soft);
+}
+.owner-shell .luna-ov .luna-ov-stock-primary > [data-tone='alert'] .luna-ov-headline-value {
+  color: var(--ov-alert);
+}
+.luna-ov-stock-primary > [data-tone='warn'] {
+  background: var(--ov-warn-soft);
+}
+.owner-shell .luna-ov .luna-ov-stock-primary > [data-tone='warn'] .luna-ov-headline-value {
+  color: var(--ov-warn);
+}
+.luna-ov-stock-secondary {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.86rem;
+}
+.luna-ov-stock-secondary li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.32rem 0.1rem;
+  border-bottom: 1px solid var(--ov-line);
+  color: #3d3d44;
+}
+.luna-ov-stock-secondary li:last-child {
+  border-bottom: 0;
+}
+.luna-ov-stock-secondary strong {
+  color: var(--ov-ink);
+  font-variant-numeric: tabular-nums;
+}
+.luna-ov-stock-secondary [data-tone='alert'] strong {
+  color: var(--ov-alert);
+}
+.luna-ov-stock-secondary [data-tone='warn'] strong {
+  color: var(--ov-warn);
+}
+
+/* ------------------------------------------------------ decisions/setup */
+/* Outstanding setup keeps the original white checklist card with the purple accent. */
+.luna-ov-setup {
+  display: grid;
+  gap: 0.5rem;
+  padding: 1rem;
+  border: 1px solid rgb(18 18 18 / 10%);
+  border-left: 0.3rem solid var(--ov-purple);
+  border-radius: 0.8rem;
+  background: #fff;
+}
+.owner-shell .luna-ov .luna-ov-setup h3 {
+  margin: 0;
+  color: var(--luna-title, #66666b);
+  font-family: var(--luna-display);
+  font-size: clamp(0.98rem, 1.15vw, 1.2rem);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: none;
+}
+.luna-ov-setup ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.luna-ov-setup li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.35rem 0.85rem;
+  padding: 0.6rem 0;
+  border-top: 1px solid rgb(18 18 18 / 10%);
+}
+.luna-ov-setup-kind {
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: #f1f0f3;
+  color: var(--ov-muted);
+  font-size: 0.7rem;
+  font-weight: 750;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.luna-ov-setup li[data-required='true'] .luna-ov-setup-kind {
+  background: #fbf2e0;
+  color: var(--ov-warn);
+}
+.owner-shell .luna-ov .luna-ov-setup li a {
+  color: var(--ov-purple);
+  font-weight: 650;
+  white-space: nowrap;
+}
+@container luna-decisions (max-width: 34rem) {
+  .luna-ov-setup li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .luna-ov-setup-kind {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
+.luna-ov .luna-decisions-session > .worker-expense-secondary-action:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* Worker-led closing progress */
+.luna-ov-closing {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+.luna-ov-closing ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.luna-ov-closing li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.8rem;
+  border-radius: 0.95rem;
+  background: var(--ov-tile);
+}
+.luna-ov-closing li span {
+  color: var(--ov-muted);
+}
+
+/* -------------------------------------------------------- system/credit */
+.owner-shell .luna-ov .luna-ov-system-line {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 650;
+}
+.luna-ov-details {
+  font-size: 0.85rem;
+}
+.luna-ov-details summary {
+  color: var(--ov-purple);
+  font-weight: 650;
+  cursor: pointer;
+}
+.luna-ov-details ul {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0.45rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.luna-ov-details li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.15rem 0.8rem;
+  color: var(--ov-muted);
+}
+.luna-ov-details li > span:first-child {
+  color: var(--ov-ink);
+  font-weight: 600;
+}
+.luna-ov .luna-ov-facts-row {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* -------------------------------------------------------- performance */
+.owner-shell .luna-ov .luna-ov-compare {
+  color: var(--ov-muted);
+  font-size: 0.85rem;
+}
+
+/* ----------------------------------------------------------- activity */
+.luna-ov-activity-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.luna-ov-activity-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.55rem 0;
+  border-top: 1px solid var(--ov-line);
+}
+.luna-ov-activity-icon {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.65rem;
+  background: var(--ov-tile-strong);
+  color: var(--ov-purple);
+}
+.owner-shell .luna-ov .luna-ov-activity-list a {
+  color: var(--ov-ink);
+  font-weight: 650;
+  text-decoration: none;
+}
+.owner-shell .luna-ov .luna-ov-activity-list a:hover {
+  color: var(--ov-purple);
+  text-decoration: underline;
+}
+.owner-shell .luna-ov .luna-ov-activity-list p {
+  color: var(--ov-muted);
+  font-size: 0.8rem;
+}
+.luna-ov-activity-list strong {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Cash: two counts side by side, the last verified count across the panel. */
+.luna-ov .luna-ov-cash .luna-ov-facts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.luna-ov .luna-ov-cash .luna-ov-facts > div:last-child {
+  grid-column: 1 / -1;
+}
+/* While trading there is no session decision to show; never leave an empty card behind. */
+.luna-ov .luna-decisions-session:empty {
+  display: none;
+}

@@ -811,33 +811,26 @@ describe('LUNA dashboard views', () => {
         'luna-page-title',
       );
       expect(screen.queryByText('This view is being developed.')).not.toBeInTheDocument();
+      // The detailed Overview contract is covered in OwnerOverview.test.tsx; here: the route renders it.
+      expect(screen.getByRole('region', { name: 'Shop pulse' })).toBeInTheDocument();
+      const performance = screen.getByRole('region', { name: 'Performance' });
+      expect(within(performance).getByText('Withheld: costs missing')).toBeInTheDocument();
+      expect(within(performance).getByText('1 of 2')).toBeInTheDocument();
       expect(
-        screen.getByText(
-          (_, element) =>
-            element?.tagName === 'P' && element.textContent?.includes('Gross sales:') === true,
+        within(performance).getByText(
+          'Gross profit covers physical products, not digital services.',
         ),
       ).toBeInTheDocument();
-      expect(
-        screen.getByText(
-          (_, element) =>
-            element?.tagName === 'P' && element.textContent?.includes('Net sales:') === true,
-        ),
-      ).toBeInTheDocument();
-      expect(screen.getByLabelText('R15.00, South African rand')).toBeInTheDocument();
-      expect(screen.getByLabelText('R12.00, South African rand')).toBeInTheDocument();
-      expect(screen.getAllByText(/Cost coverage: PARTIAL_COST_COVERAGE/u)).toHaveLength(2);
-      expect(screen.getAllByText(/1\/2 required events covered/u)).toHaveLength(2);
-      expect(screen.getAllByText(/Physical gross margin: Unavailable/u)).toHaveLength(2);
-      expect(
-        screen.getByText('Physical product gross profit · Excludes digital services'),
-      ).toBeInTheDocument();
-      expect(screen.getByText(/Current period/u)).toBeInTheDocument();
-      expect(screen.getByText(/Comparison period/u)).toBeInTheDocument();
       view.unmount();
     }
-    expect(mocks.readModules).toContain('home');
-    expect(mocks.readModules).toContain('reports-profitability-v1');
-    expect(mocks.readModules).toContain('reports-sales-v1');
+    for (const module of [
+      'home',
+      'session',
+      'sales',
+      'reports-profitability-v1',
+      'reports-sales-v1',
+    ])
+      expect(mocks.readModules).toContain(module);
   });
   it('distinguishes an undefined margin from a margin withheld for cost coverage', () => {
     mocks.profitabilityReport = {
@@ -852,9 +845,11 @@ describe('LUNA dashboard views', () => {
       },
     };
     renderAt('/owner');
+    const performance = screen.getByRole('region', { name: 'Performance' });
     expect(
-      screen.getAllByText(/Physical gross margin: Undefined: physical net sales are zero/u),
-    ).toHaveLength(2);
+      within(performance).getByText('R0.00 · Undefined: physical net sales are zero'),
+    ).toBeInTheDocument();
+    expect(within(performance).queryByText(/Withheld/u)).toBeNull();
   });
   it('adds Profitability to Shop Reports using the existing date and period controls', () => {
     renderAt('/owner/reports?period=WEEK&date=2026-10-31');

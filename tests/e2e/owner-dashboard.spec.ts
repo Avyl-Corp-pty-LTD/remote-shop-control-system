@@ -342,24 +342,27 @@ test('Owner dashboard uses responsive navigation and keeps direct Sales windows 
   await stubRpc(page, handlers, calls);
   await navigateInApp(page, '/owner');
   await expect(page.getByRole('heading', { name: 'Shop Overview' })).toBeVisible();
-  await expect(page.getByText('No current business session').first()).toBeVisible();
+  await expect(page.getByText('No session yet').first()).toBeVisible();
   const homeHeadings = await page.locator('.owner-page h2').allTextContents();
-  for (const heading of [
+  // The original LUNA Overview composition (left column, then right column, then support row).
+  const order = [
+    'Shop pulse',
+    'Cash',
+    'Stock',
     'Credit',
+    'Sales Data',
+    'Attention',
     'Decisions and closing support',
     'System',
     'Performance',
     'Recent activity',
-  ])
+  ];
+  for (const heading of order)
     expect(homeHeadings, `missing Home heading: ${heading}`).toContain(heading);
-  expect(homeHeadings.indexOf('Credit')).toBeLessThan(
-    homeHeadings.indexOf('Decisions and closing support'),
-  );
-  expect(homeHeadings.indexOf('Decisions and closing support')).toBeLessThan(
-    homeHeadings.indexOf('System'),
-  );
-  expect(homeHeadings.indexOf('System')).toBeLessThan(homeHeadings.indexOf('Performance'));
-  expect(homeHeadings.indexOf('Performance')).toBeLessThan(homeHeadings.indexOf('Recent activity'));
+  for (let index = 1; index < order.length; index += 1)
+    expect(homeHeadings.indexOf(order[index - 1]!)).toBeLessThan(
+      homeHeadings.indexOf(order[index]!),
+    );
   const homeAxe = await new AxeBuilder({ page }).analyze();
   expect(homeAxe.violations, JSON.stringify(homeAxe.violations)).toEqual([]);
   const width =
@@ -514,20 +517,40 @@ test('Home keeps successful module facts and separate Owner reads visible during
   const stock = home.stock as Record<string, unknown>;
   stock.counts = { ...zeroCounts, outOfStock: 7, physical: 8, active: 8 };
   handlers.owner_home_summary = () => home;
+  // Sales and Stock cards read their dedicated readers; they must survive Home's Cash/Credit failure.
+  const salesSummary = handlers.owner_sales_summary;
+  handlers.owner_sales_summary = (body) => ({
+    ...(salesSummary(body) as Record<string, unknown>),
+    status: 'AVAILABLE',
+    grossSalesCents: '123456',
+    transactionCount: 3,
+    cashCents: '123456',
+    averageBasketNumeratorCents: '123456',
+    averageBasketDenominator: 3,
+  });
+  const stockSummary = handlers.owner_stock_summary;
+  handlers.owner_stock_summary = () => ({
+    ...(stockSummary({}) as Record<string, unknown>),
+    counts: { ...zeroCounts, outOfStock: 7, physical: 8, active: 8 },
+  });
   handlers.owner_attention_page = () => attentionPage([attentionItem(4)]);
   await bootSignedIn(page, 'owner');
   await stubRpc(page, handlers, []);
   await navigateInApp(page, '/owner');
-  await expect(page.getByText('R1,234.56')).toBeVisible();
-  await expect(page.getByText('Out of stock: 7')).toBeVisible();
-  await expect(page.getByText('Cash information unavailable')).toBeVisible();
-  await expect(page.getByText('Credit information unavailable')).toBeVisible();
+  const sales = page.getByRole('region', { name: 'Sales Data' });
+  await expect(sales.locator('.luna-ov-headline-value')).toHaveText('R1,234.56');
+  const stockCard = page.getByRole('region', { name: 'Stock' });
+  await expect(stockCard.locator('[data-tone="alert"] .luna-ov-headline-value')).toHaveText('7');
+  await expect(page.getByText('Cash information is unavailable right now.')).toBeVisible();
+  await expect(page.getByText('Credit information is unavailable.')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Attention' })).toBeVisible();
   await expect(page.getByText('Stock is low').first()).toBeVisible();
   await expect(page.getByText('Submitted expenses not recorded')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'System' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Recent activity' })).toBeVisible();
-  await expect(page.locator('.owner-page')).not.toContainText('R0.00');
+  // Failed modules never turn into zeros; known zeros from an available reader are facts.
+  for (const card of ['Cash', 'Credit'])
+    await expect(page.getByRole('region', { name: card })).not.toContainText('R0.00');
 });
 
 test('Home keeps canonical Cash, Sales, and Stock secondary facts visible', async ({
@@ -752,44 +775,45 @@ test('Home labels Today Sales separately from Last 7 trading sessions', async ({
     transactionCount: 2,
   };
   handlers.owner_home_summary = () => home;
-  handlers.owner_sales_summary = () => ({
-    asOf,
-    status: 'AVAILABLE',
-    quality: 'GOOD',
-    window: '7_TRADING_SESSIONS',
-    grossSalesCents: '98765',
-    transactionCount: 9,
-    cashCents: '4000',
-    cardCents: '5000',
-    creditCents: '6000',
-    unallocatedTenderCents: '7000',
-    averageBasketNumeratorCents: '5000',
-    averageBasketDenominator: 1,
-    sessions: [],
-    topProductsByQuantity: [],
-    topProductsByRevenue: [],
-    recentSales: [],
-  });
+  // The server answers each window separately; the headline must use the current-session window.
+  handlers.owner_sales_summary = (body) => {
+    const today = (body as { p_window: string }).p_window === 'TODAY';
+    return {
+      asOf,
+      status: 'AVAILABLE',
+      quality: 'GOOD',
+      window: (body as { p_window: string }).p_window,
+      grossSalesCents: today ? '1234' : '98765',
+      transactionCount: today ? 2 : 9,
+      cashCents: today ? '1234' : '4000',
+      cardCents: today ? '0' : '5000',
+      creditCents: today ? '0' : '6000',
+      unallocatedTenderCents: today ? '0' : '7000',
+      averageBasketNumeratorCents: today ? '1234' : '5000',
+      averageBasketDenominator: today ? 2 : 1,
+      sessions: [],
+      topProductsByQuantity: [],
+      topProductsByRevenue: [],
+      recentSales: [],
+    };
+  };
   await bootSignedIn(page, 'owner');
   await stubOwnerRpc(page, handlers, []);
   await navigateInApp(page, '/owner');
-  const salesHeading = page.getByRole('heading', { name: 'Sales Data', exact: true });
-  const sales = page.locator('.owner-card').filter({ has: salesHeading });
-  await expect(sales.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
-  await expect(sales).toContainText('Gross sales: R12.34');
-  await expect(sales).toContainText('Transactions: 2');
-  await expect(sales).toContainText('Recent trading context — Last 7 trading sessions');
-  await expect(sales).toContainText('Average per sale (rounded): R50.00');
-  await expect(sales).toContainText('Payment mix — Cash R40.00');
+  const sales = page.getByRole('region', { name: 'Sales Data' });
+  await expect(sales.locator('.luna-ov-headline-value')).toHaveText('R12.34');
+  await expect(sales).toContainText('Transactions2');
+  await expect(sales).toContainText('Average saleR6.17');
+  await expect(sales).toContainText('CashR12.34');
   await expect(sales.getByRole('link', { name: "View today's Sales" })).toHaveAttribute(
     'href',
     '/owner/sales?window=TODAY',
   );
-  await expect(sales.getByRole('link', { name: 'View last 7 trading sessions' })).toHaveAttribute(
+  await expect(sales.getByRole('link', { name: 'Last 7 sessions' })).toHaveAttribute(
     'href',
     '/owner/sales?window=7',
   );
-  await expect(sales).not.toContainText('Gross sales: R987.65');
+  await expect(sales).not.toContainText('R987.65');
 });
 
 test('Sales non-available statuses never present zero-like payload fields as facts', async ({
@@ -848,31 +872,43 @@ test('an older Home response completing after a newer one cannot replace the dis
   let response = 0;
   const calls: RecordedCall[] = [];
   const handlers = ownerReads();
-  handlers.owner_home_summary = () => {
-    const result = ownerReads().owner_home_summary({}) as Record<string, unknown>;
-    const sales = result.sales as Record<string, unknown>;
+  // The Sales headline reads the server's TODAY window; an older answer must not replace a newer one.
+  const base = handlers.owner_sales_summary;
+  handlers.owner_sales_summary = (body) => {
+    const result = base(body) as Record<string, unknown>;
+    if ((body as { p_window: string }).p_window !== 'TODAY') return result;
     response += 1;
-    if (response === 1) {
-      result.asOf = '2026-10-16T10:02:00.000Z';
-      sales.status = 'AVAILABLE';
-      sales.grossSalesCents = '123';
-    } else {
-      result.asOf = '2026-10-16T10:01:00.000Z';
-      sales.status = 'AVAILABLE';
-      sales.grossSalesCents = '987';
-    }
-    return result;
+    return {
+      ...result,
+      asOf: response === 1 ? '2026-10-16T10:02:00.000Z' : '2026-10-16T10:01:00.000Z',
+      status: 'AVAILABLE',
+      grossSalesCents: response === 1 ? '123' : '987',
+      transactionCount: 1,
+      cashCents: response === 1 ? '123' : '987',
+      averageBasketNumeratorCents: response === 1 ? '123' : '987',
+      averageBasketDenominator: 1,
+    };
   };
   await bootSignedIn(page, 'owner');
   await stubRpc(page, handlers, calls);
   await navigateInApp(page, '/owner');
-  await expect(page.getByText('Gross sales: R1.23')).toBeVisible();
+  const headline = page
+    .getByRole('region', { name: 'Sales Data' })
+    .locator('.luna-ov-headline-value');
+  await expect(headline).toHaveText('R1.23');
   await page.getByRole('button', { name: 'Refresh' }).click();
   await expect
-    .poll(() => calls.filter((call) => call.name === 'owner_home_summary').length)
+    .poll(
+      () =>
+        calls.filter(
+          (call) =>
+            call.name === 'owner_sales_summary' &&
+            (call.body as { p_window: string }).p_window === 'TODAY',
+        ).length,
+    )
     .toBe(2);
-  await expect(page.getByText('Gross sales: R1.23')).toBeVisible();
-  await expect(page.getByText('Gross sales: R9.87')).toHaveCount(0);
+  await expect(headline).toHaveText('R1.23');
+  await expect(page.getByText('R9.87')).toHaveCount(0);
 });
 
 test('Home request failure is local while independent Attention, freshness, and Activity reads stay usable', async ({

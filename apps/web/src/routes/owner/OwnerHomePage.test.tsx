@@ -44,6 +44,7 @@ vi.mock('../../features/sessions/useShopSession', () => ({
 }));
 vi.mock('../../features/catalogue/CatalogueWorkspace', () => ({ CatalogueWorkspace: () => null }));
 import OwnerHomePage from './OwnerHomePage';
+import { outstandingSetupTasks, type SetupTask } from './owner-overview-model';
 
 function renderOwnerHome(
   canonicalSession?: {
@@ -57,6 +58,7 @@ function renderOwnerHome(
     inProgress: boolean;
     continuesPastMidnight: boolean;
   } | null,
+  setup: { tasks?: readonly SetupTask[]; unavailable?: boolean } = {},
 ) {
   if (!mocks.rpc.getMockImplementation())
     mocks.rpc.mockImplementation(async (name: string) =>
@@ -96,6 +98,8 @@ function renderOwnerHome(
           canonicalSessionStatus={
             canonicalSession === null ? 'NO_CURRENT_BUSINESS_SESSION' : 'AVAILABLE'
           }
+          setupTasks={setup.tasks ?? []}
+          setupUnavailable={setup.unavailable ?? false}
         />
       </QueryClientProvider>
     </MemoryRouter>,
@@ -507,7 +511,8 @@ describe('Owner canonical session authority', () => {
   it('does not display or gate controls from a divergent legacy/local closing session', () => {
     mocks.sessionState = 'closing';
     renderOwnerHome(null);
-    expect(screen.getByText('No current business session.')).toBeTruthy();
+    // Session status is shown once, in Shop pulse; here only the canonical decision is offered.
+    expect(screen.getByRole('button', { name: 'Open shop session' })).toBeInTheDocument();
     expect(screen.queryByText('Closing', { exact: true })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Closing support' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Resume shop trading' })).toBeNull();
@@ -527,60 +532,73 @@ describe('Owner canonical session authority', () => {
       inProgress: true,
       continuesPastMidnight: false,
     });
-    expect(screen.getByText('Trading', { exact: true })).toBeTruthy();
-    expect(screen.getByText('Business date: 2026-10-13')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Closing support' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Start trading' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Resume shop trading' })).toBeNull();
   });
 });
 
 describe('Decisions and closing support layout', () => {
-  it('keeps the readiness checklist with its links, and groups the session controls together', async () => {
-    const { container } = renderOwnerHome(null);
-    const checklist = await screen.findByRole('complementary', { name: 'Get your shop ready' });
+  it('lists only outstanding setup work, required items first, with their destinations', () => {
+    const tasks = outstandingSetupTasks({
+      products: 2,
+      missingPrices: 1,
+      openingStock: 0,
+      openingFloat: false,
+      workers: 0,
+    });
+    const { container } = renderOwnerHome(null, { tasks });
+    const setup = screen.getByRole('complementary', { name: 'Still to set up' });
     expect(
-      within(checklist)
-        .getAllByRole('link')
-        .map((link) => [link.textContent, link.getAttribute('href')]),
+      within(setup)
+        .getAllByRole('listitem')
+        .map((item) => [
+          item.querySelector('.luna-ov-setup-kind')?.textContent,
+          item.querySelector('strong')?.textContent,
+          item.querySelector('a')?.getAttribute('href'),
+        ]),
     ).toEqual([
-      ['Open Catalogue', '/owner/catalogue'],
-      ['Open Stock', '/owner/stock'],
-      ['Open Cash', '/owner/cash'],
-      ['Manage Workers', '/owner/settings/workers'],
+      ['Required', 'Set a price for 1 product', '/owner/catalogue'],
+      ['Required', 'Record the opening cash', '/owner/cash/movements'],
+      ['Recommended', 'Record opening stock for the products you carry', '/owner/stock'],
+      ['Recommended', 'Invite the Workers who run the shop', '/owner/settings/workers'],
     ]);
-    expect(
-      within(checklist).getAllByText('Needed for the supported opening workflow'),
-    ).toHaveLength(2);
-    expect(within(checklist).getAllByText('Recommended')).toHaveLength(2);
-    expect(within(checklist).getAllByLabelText('Needs attention')).toHaveLength(4);
-
-    const body = container.querySelector('.luna-decisions-body')!;
-    expect(body).not.toHaveClass('placeholder');
-    const session = body.querySelector('.luna-decisions-session')!;
-    expect(within(session as HTMLElement).getByText('Current shop session')).toBeInTheDocument();
+    const session = container.querySelector('.luna-decisions-session')!;
     expect(
       within(session as HTMLElement).getByRole('button', { name: 'Open shop session' }),
     ).toBeInTheDocument();
   });
 
-  it('marks finished setup steps from the readiness record', async () => {
-    mocks.rpc.mockImplementation(async (name: string) =>
-      name === 'luna_owner_setup_readiness_v1'
-        ? {
-            data: {
-              activeProducts: 3,
-              fixedPriceProductsMissingPrice: 0,
-              productsWithOpeningStock: 2,
-              openingFloatRecorded: true,
-              activeWorkers: 1,
-            },
-            error: null,
-          }
-        : { data: null, error: null },
+  it('shows no setup list at all once every step is done', () => {
+    const tasks = outstandingSetupTasks({
+      products: 3,
+      missingPrices: 0,
+      openingStock: 2,
+      openingFloat: true,
+      workers: 1,
+    });
+    expect(tasks).toEqual([]);
+    renderOwnerHome(null, { tasks });
+    expect(screen.queryByRole('complementary', { name: 'Still to set up' })).toBeNull();
+    expect(screen.queryByText(/✓|Complete/)).toBeNull();
+  });
+
+  it('never embeds the opening cash form on the Overview', () => {
+    renderOwnerHome(null, {
+      tasks: outstandingSetupTasks({
+        products: 1,
+        missingPrices: 0,
+        openingStock: 1,
+        openingFloat: false,
+        workers: 1,
+      }),
+    });
+    expect(screen.queryByLabelText(/Cash counted/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /Record opening float/ })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Open Cash movements' })).toHaveAttribute(
+      'href',
+      '/owner/cash/movements',
     );
-    renderOwnerHome(null);
-    const checklist = await screen.findByRole('complementary', { name: 'Get your shop ready' });
-    expect(within(checklist).getAllByLabelText('Complete')).toHaveLength(4);
   });
 
   it('puts closing tools in a full-width row below the checklist and session', () => {
@@ -593,13 +611,8 @@ describe('Decisions and closing support layout', () => {
 });
 
 describe('Setup checklist read failures', () => {
-  it('shows setup status as unavailable when the readiness request rejects', async () => {
-    mocks.rpc.mockImplementation(async (name: string) => {
-      if (name === 'luna_owner_setup_readiness_v1') throw new TypeError('Failed to fetch');
-      return { data: null, error: null };
-    });
-    renderOwnerHome(null);
-    expect(await screen.findByText('Shop setup status unavailable')).toBeInTheDocument();
-    expect(screen.queryByText('Checking your shop setup…')).not.toBeInTheDocument();
+  it('says when setup progress could not be checked, outside trading', () => {
+    renderOwnerHome(null, { unavailable: true });
+    expect(screen.getByText(/Setup progress could not be checked/)).toBeInTheDocument();
   });
 });
