@@ -87,9 +87,9 @@ const task = {
   cardLegExecuted: true,
 };
 
-function renderPage() {
+function renderPage(entry = '/worker/refunds') {
   return render(
-    <MemoryRouter initialEntries={['/worker/refunds']}>
+    <MemoryRouter initialEntries={[entry]}>
       <Routes>
         <Route path="/worker/refunds" element={<WorkerRefundPage />} />
       </Routes>
@@ -395,5 +395,87 @@ describe('Worker refund execution', () => {
         }),
       ),
     );
+  });
+
+  it('resolves a sale handed over from Past Sales through the server lookup, without submitting anything', async () => {
+    const saleId = '70000000-0000-4000-8000-000000000001';
+    mocks.readWorkerPreview.mockResolvedValue({
+      contractVersion: 1,
+      asOf: '2026-11-08T07:00:00.000Z',
+      saleId,
+      saleReference: saleId,
+      revision: '3',
+      eligible: true,
+      denialReasonCode: null,
+      maximumRefundCents: '1000',
+      potentialAfterReservationReleaseCents: '1000',
+      lines: [],
+      tenders: { cashCents: '1000', cardCents: '0', creditCents: '0' },
+      creditConstraints: {
+        obligationExists: false,
+        remainingAfterRefundReservationsCents: '0',
+        reservedReductionCents: '0',
+        cardReimbursementCapacityCents: '0',
+        policyCode: 'debt_first_remainder_reimbursement',
+      },
+      authorizationHistory: [],
+      existingAuthorization: null,
+      planPreview: null,
+    });
+    renderPage(`/worker/refunds?saleId=${saleId}`);
+    expect(await screen.findByRole('heading', { name: `Sale ${saleId}` })).toBeInTheDocument();
+    expect(screen.getByLabelText('Original sale reference')).toHaveValue(saleId);
+    expect(mocks.readWorkerPreview).toHaveBeenCalledWith(
+      expect.anything(),
+      onlineAccess.account.shopId,
+      saleId,
+    );
+    expect(mocks.authorize).not.toHaveBeenCalled();
+    expect(mocks.submitAuthorization).not.toHaveBeenCalled();
+    expect(mocks.prepare).not.toHaveBeenCalled();
+  });
+
+  it('refuses a malformed handed-over reference before any lookup', async () => {
+    renderPage('/worker/refunds?saleId=not-a-sale');
+    expect(await screen.findByText(/Enter the sale reference/)).toBeInTheDocument();
+    expect(mocks.readWorkerPreview).not.toHaveBeenCalled();
+  });
+
+  it('shows a not-found sale as an error and never keeps a previous sale on screen', async () => {
+    mocks.readWorkerPreview.mockRejectedValue(new Error('not found'));
+    renderPage('/worker/refunds?saleId=70000000-0000-4000-8000-000000000009');
+    expect(
+      await screen.findByText(/No sale could be found for that reference/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Server check/)).not.toBeInTheDocument();
+  });
+
+  it('explains a missing policy and never presents a pending request as payout permission', async () => {
+    mocks.readRequests.mockResolvedValue([
+      {
+        requestId: '61000000-0000-4000-8000-000000000002',
+        saleId: '70000000-0000-4000-8000-000000000002',
+        policyVersion: 1,
+        businessDate: '2026-11-08',
+        payload: {},
+        cashAmountCents: '1000',
+        escalationCode: 'owner_approval_required',
+        createdAt: '2026-11-08T07:00:00.000Z',
+        expiresAt: '2026-11-09T07:00:00.000Z',
+        state: 'pending',
+        decisionNote: null,
+      },
+    ]);
+    mocks.readTasks.mockResolvedValue({ tasks: [] });
+    renderPage();
+    expect(await screen.findByText(/has not configured a refund policy/)).toBeInTheDocument();
+    expect(await screen.findByText('Waiting for Owner review')).toBeInTheDocument();
+    expect(
+      screen.getByText(/Do not hand over cash while the Owner is reviewing/),
+    ).toBeInTheDocument();
+    expect(screen.getByText('No authorized refund steps need Worker action.')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Start cash refund attempt/ }),
+    ).not.toBeInTheDocument();
   });
 });

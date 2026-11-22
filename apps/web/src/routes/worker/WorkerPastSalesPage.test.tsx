@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
@@ -120,7 +121,7 @@ describe('Worker Past Sales', () => {
       expect(link.getAttribute('href') ?? '').not.toMatch(/^\/owner/);
   });
 
-  it('expands a sale to its lines and links to Refunds without declaring it refundable', async () => {
+  it('expands a sale to its lines and offers Refund sale without declaring it refundable', async () => {
     const user = userEvent.setup();
     mocks.read.mockResolvedValue(page([row('a111', { changedAfterSale: true })]));
     renderPage();
@@ -128,12 +129,64 @@ describe('Worker Past Sales', () => {
     expect(screen.getByRole('table', { name: /Items in sale A1110000/ })).toBeVisible();
     expect(screen.getByText('2 White Bread Loaf'.replace('2 ', ''))).toBeVisible();
     expect(screen.getByRole('note')).toHaveTextContent('changed after it was recorded');
-    const refund = screen.getByRole('link', { name: /Open in Refunds/ });
+    const refund = screen.getByRole('link', { name: /Refund sale A1110000/ });
     expect(refund).toHaveAttribute(
       'href',
       '/worker/refunds?saleId=a1110000-0000-4000-8000-000000000001',
     );
     expect(document.body.textContent).not.toMatch(/refundable|eligible/i);
+  });
+
+  it('copies the exact full reference from its own button, repeatedly, without expanding the row', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    mocks.read.mockResolvedValue(page([row('a111')]));
+    renderPage();
+    const copy = await screen.findByRole('button', { name: /Copy reference for sale A1110000/ });
+    await user.click(copy);
+    expect(writeText).toHaveBeenLastCalledWith('a1110000-0000-4000-8000-000000000001');
+    expect(copy).toHaveTextContent('Copied');
+    expect(screen.getByRole('button', { name: /Show details for sale/ })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    await user.click(copy);
+    expect(writeText).toHaveBeenCalledTimes(2);
+    expect(
+      screen.getAllByRole('status').some((node) => /copied/i.test(node.textContent ?? '')),
+    ).toBe(true);
+  });
+
+  it('says so, without throwing, when the clipboard cannot be used', async () => {
+    const user = userEvent.setup();
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
+      configurable: true,
+    });
+    Object.defineProperty(document, 'execCommand', {
+      value: vi.fn(() => false),
+      configurable: true,
+    });
+    mocks.read.mockResolvedValue(page([row('a111')]));
+    renderPage();
+    const copy = await screen.findByRole('button', { name: /Copy reference for sale A1110000/ });
+    await user.click(copy);
+    expect(copy).toHaveTextContent('Not copied');
+    expect(document.body.textContent).toMatch(/Could not copy/);
+  });
+
+  it('puts the copy column between Items and Payment', async () => {
+    mocks.read.mockResolvedValue(page([row('a111')]));
+    const { container } = renderPage();
+    await screen.findByRole('list', { name: 'Sales, newest first' });
+    const headings = [...container.querySelectorAll('.worker-luna-sale-columns > span')].map(
+      (node) => node.textContent,
+    );
+    expect(headings.slice(2, 5)).toEqual(['Items', 'Copy', 'Payment']);
+    const css = readFileSync('src/styles/luna-worker.css', 'utf8');
+    expect(css).toMatch(/worker-luna-sale-cell-copy \{\s*grid-column: 4;/u);
+    expect(css).toMatch(/worker-luna-sale-cell-pay \{\s*grid-column: 5;/u);
   });
 
   it('sends filters to the server rather than filtering the loaded rows', async () => {

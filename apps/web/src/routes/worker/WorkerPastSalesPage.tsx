@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { ChevronDown, LoaderCircle, RefreshCw, RotateCcw, Search, WifiOff } from 'lucide-react';
+import {
+  Check,
+  ChevronDown,
+  Copy,
+  LoaderCircle,
+  RefreshCw,
+  RotateCcw,
+  Search,
+  WifiOff,
+} from 'lucide-react';
 import { formatCents } from '@avyl/domain';
 import { Link } from 'react-router-dom';
 import { useAccess } from '../../auth/useAccess';
@@ -91,11 +100,48 @@ const timeFormat = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute:
 const dayFormat = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
 const fullFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'full', timeStyle: 'medium' });
 
+type CopyState = 'idle' | 'copied' | 'failed';
+
+/** Clipboard write that also works on plain-http LAN origins, where navigator.clipboard is absent. */
+async function copyText(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    /* fall through to the legacy path */
+  }
+  try {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    const ok = document.execCommand('copy');
+    area.remove();
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
 function SaleRow({ sale }: { readonly sale: WorkerSalesHistoryRow }) {
   const [open, setOpen] = useState(false);
   const detailsId = useId();
   const recorded = new Date(sale.recordedAt);
   const reference = shortSaleReference(sale.reference);
+  const [copy, setCopy] = useState<CopyState>('idle');
+  const copyTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(copyTimer.current), []);
+  async function copyReference() {
+    const ok = await copyText(sale.reference);
+    setCopy(ok ? 'copied' : 'failed');
+    window.clearTimeout(copyTimer.current);
+    copyTimer.current = window.setTimeout(() => setCopy('idle'), ok ? 2000 : 4000);
+  }
   return (
     <li className="worker-luna-sale-row" data-open={open ? 'true' : undefined}>
       <div className="worker-luna-sale-row-summary">
@@ -117,6 +163,31 @@ function SaleRow({ sale }: { readonly sale: WorkerSalesHistoryRow }) {
               {sale.kind === 'digital' ? 'Digital' : 'Physical and digital'}
             </span>
           ) : null}
+        </span>
+        <span className="worker-luna-sale-cell-copy">
+          <button
+            aria-label={`Copy reference for sale ${reference}`}
+            className="worker-luna-sale-copy"
+            data-state={copy}
+            onClick={() => void copyReference()}
+            type="button"
+          >
+            {copy === 'copied' ? (
+              <Check aria-hidden="true" size={15} />
+            ) : (
+              <Copy aria-hidden="true" size={15} />
+            )}
+            <span aria-hidden="true">
+              {copy === 'copied' ? 'Copied' : copy === 'failed' ? 'Not copied' : 'Copy ref'}
+            </span>
+          </button>
+          <span aria-live="polite" className="sr-only" role="status">
+            {copy === 'copied'
+              ? `Reference for sale ${reference} copied.`
+              : copy === 'failed'
+                ? 'Could not copy. Open Details and select the full reference instead.'
+                : ''}
+          </span>
         </span>
         <span className="worker-luna-sale-cell-amount">{money(sale.totalCents)}</span>
         <button
@@ -178,12 +249,16 @@ function SaleRow({ sale }: { readonly sale: WorkerSalesHistoryRow }) {
           ) : null}
           <p className="worker-luna-sale-refund">
             <Link
-              className="worker-button worker-button-secondary"
+              aria-label={`Refund sale ${reference}`}
+              className="worker-button worker-button-primary"
               to={`/worker/refunds?saleId=${sale.saleId}`}
             >
-              <RotateCcw aria-hidden="true" size={17} /> Open in Refunds
+              <RotateCcw aria-hidden="true" size={17} /> Refund sale
             </Link>
-            <span>Refunds checks the current refund rules before anything is paid out.</span>
+            <span>
+              Opens Refunds with this sale selected. Nothing is refunded or paid until the shop’s
+              refund rules allow it.
+            </span>
           </p>
         </div>
       ) : null}
@@ -449,6 +524,7 @@ function WorkerPastSalesContent({ shopId }: { readonly shopId: string }) {
                 <span>Time</span>
                 <span>Reference</span>
                 <span>Items</span>
+                <span>Copy</span>
                 <span>Payment</span>
                 <span>Amount</span>
                 <span />
