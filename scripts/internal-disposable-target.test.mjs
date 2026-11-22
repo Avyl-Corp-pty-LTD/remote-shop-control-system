@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -85,11 +86,25 @@ function fixture() {
         return 'rcss_working_rehearsal|7699522281859637286|170011';
       if (query.includes('to_regclass')) return 'f';
       if (query.includes('to_regprocedure')) return 't';
+      if (query.includes('select version::text')) return profile.migrationVersions.join('\n');
       return '111|20261102220000';
     }
     throw new Error(`unexpected docker invocation ${args.join(' ')}`);
   };
   return { root, projectDir, profile, container, network, run };
+}
+
+function applyPlatformManifest(profile, container) {
+  profile.migrationVersions = [
+    ...Array.from({ length: 110 }, (_, index) => String(20261005000000 + index)),
+    '20261102220000',
+  ];
+  profile.migrationVersionsSha256 = createHash('sha256')
+    .update(profile.migrationVersions.join('\n'))
+    .digest('hex');
+  profile.containers[0].imageId =
+    'sha256:7374d196da7e301512cc5329e18040e0f7bb856287b323777cdadecccbc6c7e4';
+  if (container) container.Image = profile.containers[0].imageId;
 }
 
 test('internal profile requires explicit, unique, complete operator facts', () => {
@@ -279,6 +294,7 @@ test('Supabase target verifies a distinct bridge and only explicitly profiled lo
     NetworkSettings: { Networks: { [networkName]: { Aliases: [apiName] } } },
     State: { Status: 'running' },
   };
+  applyPlatformManifest(profile, container);
   profile.networkInternal = false;
   profile.platformLabelMode = 'supabase';
   profile.requireHostLoopbackBindings = true;
@@ -335,6 +351,54 @@ test('Supabase target verifies a distinct bridge and only explicitly profiled lo
   }
 });
 
+test('Supabase target pins PostgreSQL 17.11 image identity and complete ordered migrations', () => {
+  const { root, profile, container, run } = fixture();
+  applyPlatformManifest(profile, container);
+  profile.platformLabelMode = 'supabase';
+  try {
+    assert.doesNotThrow(() => validateInternalProfile(profile, profile.workdir));
+    assert.throws(
+      () =>
+        validateInternalProfile(
+          {
+            ...profile,
+            serverVersionNum: 170006,
+            containers: [
+              {
+                ...profile.containers[0],
+                image: 'public.ecr.aws/supabase/postgres:17.6.1.158',
+                imageId: `sha256:${'a'.repeat(64)}`,
+              },
+            ],
+          },
+          profile.workdir,
+        ),
+      /PostgreSQL 17\.11/u,
+    );
+    assert.throws(
+      () => validateInternalProfile({ ...profile, migrationVersionsSha256: '0'.repeat(64) }),
+      /migration manifest/u,
+    );
+    assert.throws(
+      () =>
+        verifyInternalTarget(profile, {
+          run: (_command, args) =>
+            args[0] === 'exec' && args.at(-1).includes('select version::text')
+              ? [
+                  profile.migrationVersions[1],
+                  profile.migrationVersions[0],
+                  ...profile.migrationVersions.slice(2),
+                ].join('\n')
+              : run(_command, args),
+          expectedWorkdir: profile.workdir,
+        }),
+      /ordered migration ledger/u,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 function supabaseAllInterfaceFixture({ hostIp, allow }) {
   const { root, profile, container, network, run } = fixture();
   const apiId = 'c'.repeat(64);
@@ -358,6 +422,7 @@ function supabaseAllInterfaceFixture({ hostIp, allow }) {
     NetworkSettings: { Networks: { [networkName]: { Aliases: [apiName] } } },
     State: { Status: 'running' },
   };
+  applyPlatformManifest(profile, container);
   profile.networkInternal = false;
   profile.platformLabelMode = 'supabase';
   profile.requireHostLoopbackBindings = true;
@@ -475,6 +540,7 @@ test('Supabase target rejects any port beyond its exact database and API profile
     NetworkSettings: { Networks: { [networkName]: { Aliases: [apiName] } } },
     State: { Status: 'running' },
   };
+  applyPlatformManifest(profile, container);
   profile.networkInternal = false;
   profile.platformLabelMode = 'supabase';
   profile.requireHostLoopbackBindings = true;

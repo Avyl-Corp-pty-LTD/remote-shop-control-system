@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -40,6 +41,10 @@ function inspectNetwork(name, run) {
   } catch (cause) {
     fail(`unable to inspect expected network ${name} (${cause.message})`);
   }
+}
+
+export function migrationVersionsSha256(versions) {
+  return createHash('sha256').update(versions.join('\n')).digest('hex');
 }
 
 export function validateInternalProfile(profile, expectedWorkdir = profile?.workdir) {
@@ -99,6 +104,28 @@ export function validateInternalProfile(profile, expectedWorkdir = profile?.work
     !['internal', 'supabase'].includes(profile.platformLabelMode)
   )
     fail('container label mode is not recognized');
+  if (profile.platformLabelMode === 'supabase') {
+    if (
+      profile.serverVersionNum !== 170011 ||
+      profile.containers?.find((entry) => entry.name === profile.dbContainer)?.image !==
+        'public.ecr.aws/supabase/postgres:17.11.0.003' ||
+      profile.containers?.find((entry) => entry.name === profile.dbContainer)?.imageId !==
+        'sha256:7374d196da7e301512cc5329e18040e0f7bb856287b323777cdadecccbc6c7e4'
+    )
+      fail('Supabase disposable requires the approved PostgreSQL 17.11 image and server version');
+    if (
+      !Array.isArray(profile.migrationVersions) ||
+      profile.migrationVersions.length !== profile.migrationCount ||
+      profile.migrationVersions.some(
+        (version, index) =>
+          !/^\d{14}$/u.test(version) ||
+          (index > 0 && profile.migrationVersions[index - 1] >= version),
+      ) ||
+      profile.migrationVersions.at(-1) !== profile.latestMigration ||
+      profile.migrationVersionsSha256 !== migrationVersionsSha256(profile.migrationVersions)
+    )
+      fail('Supabase disposable profile requires the exact ordered source migration manifest');
+  }
   if (profile.networkInternal === false) {
     if (
       profile.platformLabelMode !== 'supabase' ||
@@ -334,6 +361,16 @@ export function verifyInternalTarget(profile, { run = execFileSync, expectedWork
     if (migrationTableExists !== 'f')
       fail('empty-database profile requires no migration ledger table');
     actual += '|0|none';
+  } else if (profile.platformLabelMode === 'supabase') {
+    const ledger = execPsql(
+      'select version::text from supabase_migrations.schema_migrations order by version',
+    ).split(/\r?\n/u);
+    if (
+      ledger.length !== profile.migrationVersions.length ||
+      ledger.some((version, index) => version !== profile.migrationVersions[index])
+    )
+      fail('live ordered migration ledger differs from the approved source manifest');
+    actual += `|${ledger.length}|${ledger.at(-1) ?? 'none'}`;
   } else {
     actual += `|${execPsql("select count(*)::text || '|' || coalesce(max(version)::text, 'none') from supabase_migrations.schema_migrations")}`;
   }
