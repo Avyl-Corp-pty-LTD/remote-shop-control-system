@@ -23,7 +23,10 @@ export default function WorkerCashDepositPage() {
             Refresh shop status before starting a cash custody action.
           </p>
         )}
-        <CashDepositCustodyPanel sessionId={session.stale ? null : (session.session?.id ?? null)} />
+        <CashDepositCustodyPanel
+          continueWithoutDeposit={{ to: '/worker/cash-count' }}
+          sessionId={session.stale ? null : (session.session?.id ?? null)}
+        />
         <p className="worker-count-back">
           <Link to="/worker/operations#closing">Back to closing</Link>
         </p>

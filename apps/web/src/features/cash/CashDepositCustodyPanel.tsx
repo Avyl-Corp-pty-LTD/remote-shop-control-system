@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatCents } from '@avyl/domain';
 import { cashTextToCents } from './cash-count-client';
@@ -54,7 +55,24 @@ function cashInputFromCents(cents: string) {
   return `${amount / 100n}.${(amount % 100n).toString().padStart(2, '0')}`;
 }
 
-export function CashDepositCustodyPanel({ sessionId }: { readonly sessionId: string | null }) {
+/** A request still moving through custody: cash may be about to leave, or have left, the till. */
+const OPEN_CUSTODY_STATES: ReadonlySet<CustodyItem['state']> = new Set([
+  'REQUESTED',
+  'APPROVED',
+  'HANDED_OVER',
+]);
+
+export function CashDepositCustodyPanel({
+  sessionId,
+  continueWithoutDeposit,
+}: {
+  readonly sessionId: string | null;
+  /**
+   * Worker closing only. A deposit is never required to close, so this is pure navigation to the next closing
+   * step: it creates no request, deposit, expense or cash movement, and it claims nothing about the till.
+   */
+  readonly continueWithoutDeposit?: { readonly to: string };
+}) {
   const { account, startupState, capabilities } = useAccess();
   const queryClient = useQueryClient();
   const [amount, setAmount] = useState('');
@@ -68,7 +86,7 @@ export function CashDepositCustodyPanel({ sessionId }: { readonly sessionId: str
   const online = startupState === 'ONLINE_READY';
 
   const custodyQuery = useQuery({
-    queryKey: ['cash-custody', account?.shopId, account?.authGeneration],
+    queryKey: ['cash-custody', account?.shopId, account?.authGeneration, sessionId],
     enabled: !!account && online,
     queryFn: async () => {
       if (!account || !online) throw new Error('cash_custody_offline');
@@ -189,6 +207,14 @@ export function CashDepositCustodyPanel({ sessionId }: { readonly sessionId: str
   }
 
   if (!account) return null;
+  // Only a completed read can show that nothing is open; a loading, failed or offline read proves nothing.
+  // Cached data is not enough: a refetch in flight, or one that failed, leaves the last answer stale.
+  // Offline, the query is disabled and keeps its last answer, which says nothing about now.
+  const custodyChecked =
+    online && custodyQuery.isSuccess && !custodyQuery.isFetching && read !== null;
+  const hasOpenRequest = (read?.items ?? []).some(
+    (item) => item.sessionId === sessionId && OPEN_CUSTODY_STATES.has(item.state),
+  );
   const isOwner = account.role === 'owner';
   const eligible = isOwner
     ? custodians
@@ -238,6 +264,39 @@ export function CashDepositCustodyPanel({ sessionId }: { readonly sessionId: str
           <button type="submit" disabled={!online || !!busyId}>
             {activePendingRequestId ? 'Retry deposit request' : 'Request owner approval'}
           </button>
+          {continueWithoutDeposit &&
+            (!custodyChecked ? (
+              <>
+                <button className="cash-custody-no-deposit" disabled type="button">
+                  No deposit — continue closing
+                </button>
+                <p className="cash-custody-no-deposit-note">
+                  {custodyQuery.isFetching && online
+                    ? 'Checking for an open deposit request…'
+                    : 'Deposit requests could not be checked. Reconnect and refresh before continuing without a deposit.'}
+                </p>
+              </>
+            ) : hasOpenRequest ? (
+              <>
+                <button className="cash-custody-no-deposit" disabled type="button">
+                  No deposit — continue closing
+                </button>
+                <p className="cash-custody-no-deposit-note">
+                  A deposit request is still open. Cancel it before handover, or finish it, before
+                  continuing without a deposit.
+                </p>
+              </>
+            ) : (
+              <>
+                <Link className="cash-custody-no-deposit" to={continueWithoutDeposit.to}>
+                  No deposit — continue closing
+                </Link>
+                <p className="cash-custody-no-deposit-note">
+                  Nothing is recorded and no cash is removed from the till. Any later deposit is a
+                  separate handover.
+                </p>
+              </>
+            ))}
         </form>
       )}
 

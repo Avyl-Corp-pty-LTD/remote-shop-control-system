@@ -1965,7 +1965,7 @@
 .worker-app .worker-count-custody .cash-custody-request {
   display: grid;
   gap: 0.6rem;
-  max-width: 16rem;
+  max-width: 21rem;
 }
 .worker-app .worker-count-custody :is(.cash-custody-request, .cash-custody-actions) label {
   display: grid;
@@ -2128,4 +2128,70 @@
   .worker-app .worker-count-custody .cash-custody-facts dd {
     text-align: left;
   }
+}
+
+/* No deposit, and Undo closing, on the Worker closing screens. */
+.worker-app .worker-count-custody .cash-custody-request .cash-custody-no-deposit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 3rem;
+  padding: 0.6rem 1rem;
+  border: 1px solid #b9b9c2;
+  border-radius: 0.8rem;
+  background: #fff;
+  color: var(--worker-luna-ink);
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.worker-app
+  .worker-count-custody
+  .cash-custody-request
+  .cash-custody-no-deposit:hover:not(:disabled) {
+  background: #f7f2fa;
+}
+.worker-app .worker-count-custody .cash-custody-request .cash-custody-no-deposit:disabled {
+  background: #ececef;
+  border-color: var(--worker-luna-line);
+  color: #8a8a93;
+  cursor: not-allowed;
+}
+.worker-app .worker-count-custody .cash-custody-request .cash-custody-no-deposit:focus-visible {
+  outline: 3px solid var(--worker-luna-focus);
+  outline-offset: 2px;
+}
+.worker-app .worker-count-custody .cash-custody-no-deposit-note {
+  margin: 0;
+  color: var(--worker-luna-muted);
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+.worker-app .worker-count-journey-wrap {
+  display: grid;
+  gap: 0.35rem;
+}
+.worker-app .worker-count-undo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.8rem;
+}
+.worker-app .worker-count-undo .worker-count-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.92rem;
+  text-decoration: none;
+}
+.worker-app .worker-count-undo .worker-count-link:disabled {
+  color: #8a8a93;
+  cursor: not-allowed;
+}
+.worker-app .worker-count-undo-note {
+  color: var(--worker-luna-muted);
+  font-size: 0.85rem;
 }

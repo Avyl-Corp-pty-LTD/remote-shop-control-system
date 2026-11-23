@@ -2,6 +2,7 @@ import { Banknote, ClipboardCheck, Landmark, PackageSearch } from 'lucide-react'
 import { Link } from 'react-router-dom';
 import { SessionStartActions } from '../../features/sessions/SessionStartActions';
 import type { useShopSession } from '../../features/sessions/useShopSession';
+import { WorkerUndoClosing } from './WorkerUndoClosing';
 
 type ShopSession = ReturnType<typeof useShopSession>;
 
@@ -114,6 +115,7 @@ export function WorkerSessionPanel({
             </li>
           </ol>
         ) : null}
+        <WorkerUndoClosing />
       </section>
     );
   }

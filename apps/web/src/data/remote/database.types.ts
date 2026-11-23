@@ -5888,6 +5888,11 @@ export type Database = {
       worker_refund_policy_v1: { Args: { p_shop_id: string }; Returns: Json };
       owner_refund_approval_queue_v1: { Args: { p_shop_id: string }; Returns: Json };
       worker_refund_request_status_v1: { Args: { p_shop_id: string }; Returns: Json };
+      worker_closing_status_v1: { Args: { p_session_id: string }; Returns: Json };
+      worker_undo_closing_v1: {
+        Args: { p_expected_closing_attempt_seq: number; p_session_id: string };
+        Returns: Json;
+      };
       worker_refund_return_window_v1: {
         Args: { p_shop_id: string; p_sale_id: string };
         Returns: Json;

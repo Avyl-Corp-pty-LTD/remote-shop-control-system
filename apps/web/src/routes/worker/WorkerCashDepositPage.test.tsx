@@ -14,6 +14,7 @@ vi.mock('../../features/cash/CashDepositCustodyPanel', () => ({
     <section aria-label="custody panel">{sessionId ?? 'no session'}</section>
   ),
 }));
+vi.mock('./WorkerUndoClosing', () => ({ WorkerUndoClosing: () => null }));
 vi.mock('./WorkerShell', () => ({
   WorkerShell: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));

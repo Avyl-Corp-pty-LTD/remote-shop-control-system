@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Banknote, Landmark, PackageSearch, type LucideIcon } from 'lucide-react';
+import { WorkerUndoClosing } from './WorkerUndoClosing';
 
 export type WorkerClosingStep = 'stock' | 'cash' | 'deposit';
 
@@ -40,34 +41,37 @@ const STEPS: readonly {
  */
 export function WorkerClosingJourney({ current }: { readonly current: WorkerClosingStep }) {
   return (
-    <nav aria-label="Closing steps" className="worker-count-journey">
-      <ol>
-        {STEPS.map((step, position) => {
-          const Icon = step.icon;
-          const isCurrent = step.id === current;
-          return (
-            <li key={step.id}>
-              <Link
-                aria-current={isCurrent ? 'step' : undefined}
-                className="worker-count-journey-step"
-                data-current={isCurrent ? 'true' : undefined}
-                to={step.to}
-              >
-                <span aria-hidden="true" className="worker-count-journey-badge">
-                  <Icon size={16} />
-                </span>
-                <span className="worker-count-journey-text">
-                  <strong>
-                    <span className="worker-count-journey-number">{position + 1}. </span>
-                    {step.label}
-                  </strong>
-                  <span>{step.hint}</span>
-                </span>
-              </Link>
-            </li>
-          );
-        })}
-      </ol>
-    </nav>
+    <div className="worker-count-journey-wrap">
+      <nav aria-label="Closing steps" className="worker-count-journey">
+        <ol>
+          {STEPS.map((step, position) => {
+            const Icon = step.icon;
+            const isCurrent = step.id === current;
+            return (
+              <li key={step.id}>
+                <Link
+                  aria-current={isCurrent ? 'step' : undefined}
+                  className="worker-count-journey-step"
+                  data-current={isCurrent ? 'true' : undefined}
+                  to={step.to}
+                >
+                  <span aria-hidden="true" className="worker-count-journey-badge">
+                    <Icon size={16} />
+                  </span>
+                  <span className="worker-count-journey-text">
+                    <strong>
+                      <span className="worker-count-journey-number">{position + 1}. </span>
+                      {step.label}
+                    </strong>
+                    <span>{step.hint}</span>
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ol>
+      </nav>
+      <WorkerUndoClosing />
+    </div>
   );
 }
