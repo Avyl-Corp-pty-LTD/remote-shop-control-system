@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Minus, Plus } from 'lucide-react';
 import { useAccess } from '../../auth/useAccess';
 import { localDatabase } from '../../data/local/database';
 import {
@@ -22,7 +23,9 @@ import {
 } from '../../features/inventory/stock-count-client';
 import { useShopSession } from '../../features/sessions/useShopSession';
 import { useWorkerStockVisibility } from '../../features/inventory/useWorkerStockVisibility';
+import { WorkerClosingJourney } from './WorkerClosingJourney';
 import { WorkerShell } from './WorkerShell';
+import { WorkerPageHeader } from './WorkerWorkspace';
 
 type Entry = { productId: string; unitCode: string; quantityText: string; zeroConfirmed: boolean };
 
@@ -42,6 +45,8 @@ export default function WorkerStockCountPage() {
   const [pendingPhysicalCount, setPendingPhysicalCount] = useState<number | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [result, setResult] = useState<StockCountResult | null>(null);
+  // State updates are asynchronous, so a ref is what actually stops a fast second tap.
+  const submitting = useRef(false);
   const resultRef = useRef(result);
   useEffect(() => {
     resultRef.current = result;
@@ -190,6 +195,7 @@ export default function WorkerStockCountPage() {
   }
 
   async function submit() {
+    if (submitting.current) return;
     const supabase = getSupabaseClient();
     if (
       !account ||
@@ -201,6 +207,7 @@ export default function WorkerStockCountPage() {
       session.stale
     )
       return;
+    submitting.current = true;
     setBusy(true);
     setMessage(null);
     try {
@@ -241,6 +248,7 @@ export default function WorkerStockCountPage() {
           : 'The count could not be submitted. Your entries are saved.',
       );
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   }
@@ -286,222 +294,298 @@ export default function WorkerStockCountPage() {
     }
   }
 
+  const counting =
+    !result && scope && pendingPhysicalCount === 0 && current && currentProduct && !reviewing;
+  const countedSoFar = entries.length - missing.length;
+  const decimalsAllowed = currentProduct ? currentProduct.unitMaxDecimals > 0 : false;
+
   return (
     <WorkerShell>
-      <section className="inventory-page" aria-labelledby="stock-count-title">
-        <h1 id="stock-count-title">Stock count</h1>
-        <p className="inventory-caption">
-          Count the products you can see. Expected stock and stock warnings stay hidden until the
-          server confirms your count.
-        </p>
+      <div className="worker-luna-workspace worker-count">
+        <WorkerPageHeader eyebrow="CLOSING MODE" title="Stock count" titleId="stock-count-title">
+          <p>
+            Count the products you can see. Expected stock and stock warnings stay hidden until the
+            server confirms your count.
+          </p>
+        </WorkerPageHeader>
+        <WorkerClosingJourney current="stock" />
         {resultAttemptInvalidated ? (
-          <p role="status" className="inventory-caption">
+          <p className="worker-luna-notice" role="status">
             This count belongs to an earlier attempt. Its result is hidden.
           </p>
         ) : message ? (
-          <p role="status" className="inventory-success">
+          <p className="worker-luna-notice" role="status">
             {message}
           </p>
         ) : null}
         {canRevealResult && result ? (
-          <section aria-label="Saved count result">
-            <h2>Your count result</h2>
-            <ul className="inventory-list">
-              {result.lines.map((line) => {
-                return (
-                  <li className="inventory-item" key={line.productId}>
-                    <strong>{line.productName}</strong>
-                    <div>
-                      Expected {formatThousandths(line.expectedThousandths, line.unitMaxDecimals)} ·
-                      Counted {formatThousandths(line.countedThousandths, line.unitMaxDecimals)} ·
-                      Difference{' '}
-                      {formatThousandths(line.differenceThousandths, line.unitMaxDecimals)}{' '}
-                      {line.unitCode}
-                    </div>
-                  </li>
-                );
-              })}
+          <section
+            aria-labelledby="stock-result-title"
+            className="worker-luna-group worker-count-card"
+          >
+            <div className="worker-luna-group-head">
+              <h2 id="stock-result-title">Your count result</h2>
+            </div>
+            <ul className="worker-count-result-list">
+              {result.lines.map((line) => (
+                <li key={line.productId}>
+                  <strong>{line.productName}</strong>
+                  <span>
+                    Expected {formatThousandths(line.expectedThousandths, line.unitMaxDecimals)} ·
+                    Counted {formatThousandths(line.countedThousandths, line.unitMaxDecimals)} ·
+                    Difference {formatThousandths(line.differenceThousandths, line.unitMaxDecimals)}{' '}
+                    {line.unitCode}
+                  </span>
+                </li>
+              ))}
             </ul>
           </section>
         ) : null}
+        {result && !canRevealResult && !resultAttemptInvalidated ? (
+          <div className="worker-count-next">
+            <Link className="worker-button worker-button-primary" to="/worker/cash-count">
+              Continue to Count cash
+            </Link>
+          </div>
+        ) : null}
         {!canRevealResult && !scope ? (
-          <p role="status">{message ?? 'Checking the current closing attempt…'}</p>
+          <p className="worker-luna-notice" role="status">
+            {message ?? 'Checking the current closing attempt…'}
+          </p>
         ) : null}
         {!result && scope && pendingPhysicalCount === null ? (
-          <p role="status">Checking this tablet for pending physical sales…</p>
+          <p className="worker-luna-notice" role="status">
+            Checking this tablet for pending physical sales…
+          </p>
         ) : null}
         {!result && scope && (pendingPhysicalCount ?? 0) > 0 ? (
-          <section aria-label="Pending physical sales">
-            <p role="status">
+          <section
+            aria-label="Pending physical sales"
+            className="worker-luna-group worker-count-card"
+          >
+            <p className="worker-luna-notice worker-luna-notice-warn" role="status">
               {pendingPhysicalCount} pending physical sale
               {pendingPhysicalCount === 1 ? '' : 's'} need to sync before counting. This tablet
               cannot check work on other tablets.
             </p>
-            <button
-              type="button"
-              className="inventory-touch"
-              disabled={busy}
-              onClick={() => void refreshPendingPhysicalCount()}
-            >
-              Check again
-            </button>
+            <div className="worker-count-actions">
+              <button
+                className="worker-button worker-button-secondary"
+                disabled={busy}
+                onClick={() => void refreshPendingPhysicalCount()}
+                type="button"
+              >
+                Check again
+              </button>
+            </div>
           </section>
         ) : null}
-        {!result &&
-        scope &&
-        pendingPhysicalCount === 0 &&
-        current &&
-        currentProduct &&
-        !reviewing ? (
-          <section aria-label={`Product ${index + 1} of ${entries.length}`}>
-            <p className="inventory-caption">
-              Product {index + 1} of {entries.length}
-            </p>
-            <h2 className="stock-count-product">{currentProduct.name}</h2>
-            <p>Count in {currentProduct.unitCode}</p>
-            <label className="inventory-field">
-              Quantity
-              <input
-                autoFocus
-                inputMode={currentProduct.unitMaxDecimals === 0 ? 'numeric' : 'decimal'}
-                value={current.quantityText}
-                onChange={(event) =>
-                  void persist(
-                    entries.map((line, i) =>
-                      i === index
-                        ? { ...line, quantityText: event.target.value, zeroConfirmed: false }
-                        : line,
-                    ),
-                  )
-                }
-              />
-            </label>
-            {currentProduct.unitMaxDecimals === 0 ? (
-              <div className="inventory-actions" aria-label="Whole unit quantity stepper">
-                <button
-                  type="button"
-                  className="inventory-touch"
-                  disabled={!current.quantityText || current.quantityText === '0'}
-                  onClick={() => void stepWholeQuantity(-1)}
-                >
-                  Decrease quantity
-                </button>
-                <button
-                  type="button"
-                  className="inventory-touch"
-                  onClick={() => void stepWholeQuantity(1)}
-                >
-                  Increase quantity
-                </button>
+        {counting ? (
+          <section
+            aria-label={`Product ${index + 1} of ${entries.length}`}
+            className="worker-luna-group worker-count-card"
+          >
+            <div className="worker-count-progress">
+              <p className="worker-count-progress-label">
+                Product {index + 1} of {entries.length}
+              </p>
+              <div
+                aria-label="Counting progress"
+                aria-valuemax={entries.length}
+                aria-valuemin={0}
+                aria-valuenow={countedSoFar}
+                aria-valuetext={`${countedSoFar} of ${entries.length} products counted`}
+                className="worker-count-progress-bar"
+                role="progressbar"
+              >
+                <span style={{ width: `${(countedSoFar / entries.length) * 100}%` }} />
               </div>
-            ) : null}
-            <button
-              type="button"
-              className="inventory-touch"
-              onClick={() =>
-                void persist(
-                  entries.map((line, i) =>
-                    i === index ? { ...line, quantityText: '0', zeroConfirmed: true } : line,
-                  ),
-                )
-              }
-            >
-              Confirm zero
-            </button>
-            <div className="inventory-actions">
+            </div>
+            <div className="worker-count-product">
+              <h2 className="stock-count-product">{currentProduct.name}</h2>
+              <p>Count in {currentProduct.unitCode}</p>
+            </div>
+            <div className="worker-count-field">
+              <label htmlFor="stock-count-quantity">Quantity</label>
+              <div className="worker-count-stepper">
+                {!decimalsAllowed ? (
+                  <button
+                    aria-label="Decrease quantity"
+                    className="worker-count-step"
+                    disabled={!current.quantityText || current.quantityText === '0'}
+                    onClick={() => void stepWholeQuantity(-1)}
+                    type="button"
+                  >
+                    <Minus aria-hidden="true" size={20} />
+                  </button>
+                ) : null}
+                <input
+                  autoComplete="off"
+                  autoFocus
+                  enterKeyHint="next"
+                  id="stock-count-quantity"
+                  inputMode={decimalsAllowed ? 'decimal' : 'numeric'}
+                  onChange={(event) =>
+                    void persist(
+                      entries.map((line, i) =>
+                        i === index
+                          ? { ...line, quantityText: event.target.value, zeroConfirmed: false }
+                          : line,
+                      ),
+                    )
+                  }
+                  placeholder="0"
+                  value={current.quantityText}
+                />
+                {!decimalsAllowed ? (
+                  <button
+                    aria-label="Increase quantity"
+                    className="worker-count-step"
+                    onClick={() => void stepWholeQuantity(1)}
+                    type="button"
+                  >
+                    <Plus aria-hidden="true" size={20} />
+                  </button>
+                ) : null}
+              </div>
+              <div className="worker-count-zero">
+                <button
+                  aria-pressed={current.zeroConfirmed}
+                  className="worker-button worker-button-secondary"
+                  onClick={() =>
+                    void persist(
+                      entries.map((line, i) =>
+                        i === index ? { ...line, quantityText: '0', zeroConfirmed: true } : line,
+                      ),
+                    )
+                  }
+                  type="button"
+                >
+                  Confirm zero
+                </button>
+                {current.zeroConfirmed ? (
+                  <span className="worker-count-zero-note">Zero confirmed</span>
+                ) : (
+                  <span className="worker-count-zero-note">
+                    An empty field is not zero. Confirm zero if there is none.
+                  </span>
+                )}
+              </div>
+            </div>
+            <div className="worker-count-nav">
               <button
-                type="button"
-                className="inventory-touch"
+                className="worker-button worker-button-secondary"
                 disabled={index === 0}
                 onClick={() => setIndex((value) => value - 1)}
+                type="button"
               >
                 Back
               </button>
               <button
-                type="button"
-                className="inventory-touch"
+                className="worker-button worker-button-primary"
                 onClick={() => {
                   if (index + 1 < entries.length) setIndex((value) => value + 1);
                   else setReviewing(true);
                 }}
+                type="button"
               >
                 Next
               </button>
             </div>
-            <button type="button" className="inventory-touch" onClick={() => setReviewing(true)}>
+            <button className="worker-count-link" onClick={() => setReviewing(true)} type="button">
               Review count
             </button>
           </section>
         ) : null}
         {!result && scope && pendingPhysicalCount === 0 && entries.length === 0 && !reviewing ? (
-          <section>
+          <section className="worker-luna-group worker-count-card">
             <p>No initialized products need counting for this attempt.</p>
-            <button type="button" className="inventory-touch" onClick={() => setReviewing(true)}>
-              Review count
-            </button>
+            <div className="worker-count-actions">
+              <button
+                className="worker-button worker-button-primary"
+                onClick={() => setReviewing(true)}
+                type="button"
+              >
+                Review count
+              </button>
+            </div>
           </section>
         ) : null}
         {!result && scope && pendingPhysicalCount === 0 && reviewing ? (
-          <section aria-labelledby="count-review-title">
-            <h2 id="count-review-title">Review your count</h2>
+          <section
+            aria-labelledby="count-review-title"
+            className="worker-luna-group worker-count-card"
+          >
+            <div className="worker-luna-group-head">
+              <h2 id="count-review-title">Review your count</h2>
+            </div>
             {missing.length ? (
-              <p role="alert">Enter a quantity or confirm zero for every product.</p>
+              <p className="worker-luna-notice worker-luna-notice-alert" role="alert">
+                Enter a quantity or confirm zero for every product.
+              </p>
             ) : null}
-            <ul className="inventory-list">
+            <ul className="worker-count-review-list">
               {scope.products.map((product, i) => (
-                <li className="inventory-item" key={product.productId}>
+                <li key={product.productId}>
                   <button
-                    type="button"
-                    className="inventory-review-row"
+                    className="worker-count-review-row"
                     onClick={() => {
                       setIndex(i);
                       setReviewing(false);
                       setReviewConfirmed(false);
                     }}
+                    type="button"
                   >
                     {product.name} · {entries[i]?.quantityText || 'Not counted'} {product.unitCode}
                   </button>
                 </li>
               ))}
             </ul>
-            <label className="inventory-confirm">
+            <label className="worker-count-confirm">
               <input
-                type="checkbox"
                 checked={reviewConfirmed}
                 onChange={(event) => setReviewConfirmed(event.target.checked)}
-              />{' '}
-              I have finished counting every product
+                type="checkbox"
+              />
+              <span>I have finished counting every product</span>
             </label>
-            <button
-              type="button"
-              className="inventory-touch"
-              disabled={busy || missing.length > 0 || !reviewConfirmed}
-              onClick={() => void submit()}
-            >
-              Confirm and submit count
-            </button>
-            <button
-              type="button"
-              className="inventory-touch"
-              disabled={busy}
-              onClick={() => setReviewing(false)}
-            >
-              Back to counting
-            </button>
+            <div className="worker-count-nav">
+              <button
+                className="worker-button worker-button-secondary"
+                disabled={busy}
+                onClick={() => setReviewing(false)}
+                type="button"
+              >
+                Back to counting
+              </button>
+              <button
+                className="worker-button worker-button-primary"
+                disabled={busy || missing.length > 0 || !reviewConfirmed}
+                onClick={() => void submit()}
+                type="button"
+              >
+                Confirm and submit count
+              </button>
+            </div>
           </section>
         ) : null}
         {!result && identity && draftScope && (
-          <button
-            type="button"
-            className="inventory-touch"
-            disabled={busy}
-            onClick={() => void recover()}
-          >
-            Check saved submission status
-          </button>
+          <div className="worker-count-status">
+            <span>Interrupted while submitting? Your entries are saved on this tablet.</span>
+            <button
+              className="worker-button worker-button-secondary"
+              disabled={busy}
+              onClick={() => void recover()}
+              type="button"
+            >
+              Check saved submission status
+            </button>
+          </div>
         )}
-        <Link to="/worker">Back to Home</Link>
-      </section>
+        <p className="worker-count-back">
+          <Link to="/worker/operations#closing">Back to closing</Link>
+        </p>
+      </div>
     </WorkerShell>
   );
 }

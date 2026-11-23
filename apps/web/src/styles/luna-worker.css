@@ -1620,3 +1620,303 @@
   border-color: #cdb6da;
   background: var(--worker-luna-purple-soft);
 }
+
+/* Worker closing screens: Stock count and Count cash share one focused layout. */
+.worker-app .worker-count {
+  width: min(100%, 44rem);
+}
+.worker-app .worker-count-journey ol {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.worker-app .worker-count-journey-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 3rem;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--worker-luna-line);
+  border-radius: 0.85rem;
+  background: #fff;
+  color: var(--worker-luna-ink);
+  text-decoration: none;
+}
+.worker-app .worker-count-journey-step[data-current='true'] {
+  border-color: var(--worker-luna-purple);
+  background: var(--worker-luna-purple-soft);
+}
+.worker-app .worker-count-journey-badge {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 999px;
+  background: var(--worker-luna-purple-soft);
+  color: var(--worker-luna-purple);
+}
+.worker-app .worker-count-journey-step[data-current='true'] .worker-count-journey-badge {
+  background: var(--worker-luna-purple);
+  color: #fff;
+}
+.worker-app .worker-count-journey-text {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+  font-size: 0.8rem;
+  line-height: 1.3;
+}
+.worker-app .worker-count-journey-text strong {
+  font-size: 0.9rem;
+}
+.worker-app .worker-count-journey-text > span {
+  color: var(--worker-luna-muted);
+}
+.worker-app .worker-count-card {
+  gap: 1.1rem;
+}
+.worker-app .worker-count-progress {
+  display: grid;
+  gap: 0.45rem;
+}
+.worker-app .worker-count-progress-label {
+  margin: 0;
+  color: var(--worker-luna-muted);
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+.worker-app .worker-count-progress-bar {
+  height: 0.5rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--worker-luna-line);
+}
+.worker-app .worker-count-progress-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--worker-luna-purple);
+  transition: width 160ms ease;
+}
+.worker-app .worker-count-product h2 {
+  margin: 0;
+  font-family: var(--worker-luna-display);
+  font-size: clamp(1.35rem, 3vw, 1.75rem);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.worker-app .worker-count-product p {
+  margin: 0.25rem 0 0;
+  color: var(--worker-luna-muted);
+}
+.worker-app .worker-count-field {
+  display: grid;
+  gap: 0.5rem;
+}
+.worker-app .worker-count-field > label {
+  font-weight: 650;
+}
+.worker-app .worker-count-stepper,
+.worker-app .worker-count-money {
+  display: flex;
+  align-items: stretch;
+  gap: 0.5rem;
+  max-width: 16rem;
+}
+.worker-app .worker-count-stepper input,
+.worker-app .worker-count-money input {
+  /* An input's intrinsic width would otherwise widen the card's grid track on narrow screens. */
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  min-height: 3.25rem;
+  padding: 0.5rem 0.85rem;
+  border: 1px solid #b9b9c2;
+  border-radius: 0.8rem;
+  background: #fff;
+  color: var(--worker-luna-ink);
+  font: inherit;
+  font-size: 1.35rem;
+  font-variant-numeric: tabular-nums;
+}
+.worker-app .worker-count-stepper input {
+  text-align: center;
+}
+.worker-app .worker-count-money {
+  align-items: center;
+  max-width: 14rem;
+  padding-left: 0.85rem;
+  border: 1px solid #b9b9c2;
+  border-radius: 0.8rem;
+  background: #fff;
+}
+.worker-app .worker-count-money:focus-within {
+  outline: 3px solid var(--worker-luna-focus);
+  outline-offset: 2px;
+}
+.worker-app .worker-count-money > span {
+  color: var(--worker-luna-muted);
+  font-size: 1.2rem;
+  font-weight: 650;
+}
+.worker-app .worker-count-money input {
+  border: 0;
+  background: transparent;
+  outline: 0;
+}
+.worker-app .worker-count-step {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 3.25rem;
+  min-height: 3.25rem;
+  border: 1px solid #b9b9c2;
+  border-radius: 0.8rem;
+  background: #fff;
+  color: var(--worker-luna-purple);
+  cursor: pointer;
+}
+.worker-app .worker-count-step:disabled {
+  color: #9a9aa3;
+  cursor: not-allowed;
+}
+.worker-app .worker-count-stepper input:focus-visible,
+.worker-app .worker-count-step:focus-visible,
+.worker-app .worker-count-journey-step:focus-visible,
+.worker-app .worker-count-link:focus-visible,
+.worker-app .worker-count-review-row:focus-visible,
+.worker-app .worker-count-confirm input:focus-visible,
+.worker-app .worker-count-back a:focus-visible {
+  outline: 3px solid var(--worker-luna-focus);
+  outline-offset: 2px;
+}
+.worker-app .worker-count-zero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 0.9rem;
+}
+.worker-app .worker-count-zero-note {
+  color: var(--worker-luna-muted);
+  font-size: 0.88rem;
+}
+.worker-app .worker-count-nav,
+.worker-app .worker-count-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.worker-app .worker-count-nav .worker-button {
+  flex: 1 1 8rem;
+}
+.worker-app .worker-count-actions .worker-button {
+  flex: 0 1 auto;
+  min-width: 11rem;
+}
+.worker-app .worker-count-link {
+  justify-self: start;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.2rem;
+  border: 0;
+  background: none;
+  color: var(--worker-luna-purple);
+  font: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.worker-app .worker-count-review-list,
+.worker-app .worker-count-result-list {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.worker-app .worker-count-review-row {
+  width: 100%;
+  min-height: 2.9rem;
+  padding: 0.55rem 0.8rem;
+  border: 1px solid var(--worker-luna-line);
+  border-radius: 0.7rem;
+  background: #fff;
+  color: var(--worker-luna-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.worker-app .worker-count-result-list li {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--worker-luna-line);
+  border-radius: 0.7rem;
+  background: #fff;
+}
+.worker-app .worker-count-confirm {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  font-weight: 600;
+}
+.worker-app .worker-count-confirm input {
+  width: 1.3rem;
+  height: 1.3rem;
+  accent-color: var(--worker-luna-purple);
+}
+.worker-app .worker-count-figures {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.1rem 1rem;
+  margin: 0;
+}
+.worker-app .worker-count-figures dt,
+.worker-app .worker-count-figures dd {
+  margin: 0;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--worker-luna-line);
+}
+.worker-app .worker-count-figures dd {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  text-align: right;
+}
+.worker-app .worker-count-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.9rem;
+  color: var(--worker-luna-muted);
+  font-size: 0.88rem;
+}
+.worker-app .worker-count-status .worker-button {
+  min-height: 2.5rem;
+  padding: 0.4rem 0.8rem;
+  font-size: 0.9rem;
+}
+.worker-app .worker-count-back {
+  margin: 0;
+}
+.worker-app .worker-count-back a {
+  color: var(--worker-luna-purple);
+  font-weight: 650;
+}
+@media (max-width: 560px) {
+  .worker-app .worker-count-journey ol {
+    grid-template-columns: 1fr;
+  }
+  .worker-app .worker-count-stepper,
+  .worker-app .worker-count-money {
+    max-width: none;
+  }
+  .worker-app .worker-count-actions .worker-button {
+    flex: 1 1 100%;
+  }
+}

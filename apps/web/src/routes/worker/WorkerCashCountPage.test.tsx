@@ -218,7 +218,7 @@ describe('Worker cash count', () => {
     );
     renderPage();
     await screen.findByRole('button', { name: 'Submit count' });
-    fireEvent.change(screen.getByLabelText('Total cash amount (R)'), {
+    fireEvent.change(screen.getByLabelText('Total cash counted (R)'), {
       target: { value: '1250.50' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Submit count' }));
@@ -240,7 +240,7 @@ describe('Worker cash count', () => {
     });
     renderPage();
     await screen.findByRole('button', { name: 'Submit count' });
-    fireEvent.change(screen.getByLabelText('Total cash amount (R)'), {
+    fireEvent.change(screen.getByLabelText('Total cash counted (R)'), {
       target: { value: '1250.50' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Submit count' }));
@@ -248,5 +248,95 @@ describe('Worker cash count', () => {
     expect(mocks.submitCount.mock.calls[0]![0].countedCents).toBe('125050');
     expect(await screen.findByText(/Cash count recorded/)).toBeTruthy();
     expect(valueOf('Expected cash')).toBe('R900.00');
+  });
+
+  it('lets a genuine R0.00 count be submitted as zero cents', async () => {
+    mocks.submitCount.mockResolvedValueOnce({
+      state: 'accepted',
+      result: revealed({ expectedCents: '5000', countedCents: '0', varianceCents: '-5000' }),
+    });
+    renderPage();
+    await screen.findByRole('button', { name: 'Submit count' });
+    fireEvent.change(screen.getByLabelText('Total cash counted (R)'), {
+      target: { value: '0.00' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit count' }));
+    await waitFor(() => expect(mocks.submitCount).toHaveBeenCalledTimes(1));
+    expect(mocks.submitCount.mock.calls[0]![0].countedCents).toBe('0');
+  });
+
+  it('never treats an empty or malformed amount as zero', async () => {
+    renderPage();
+    await screen.findByRole('button', { name: 'Submit count' });
+    for (const value of ['', '12.345', '1,50', 'abc']) {
+      fireEvent.change(screen.getByLabelText('Total cash counted (R)'), { target: { value } });
+      fireEvent.click(screen.getByRole('button', { name: 'Submit count' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent(/whole amount or up to two/);
+    }
+    expect(mocks.submitCount).not.toHaveBeenCalled();
+  });
+
+  it('submits once even when the button is pressed twice before the server answers', async () => {
+    let finish: (value: unknown) => void = () => undefined;
+    mocks.submitCount.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    renderPage();
+    await screen.findByRole('button', { name: 'Submit count' });
+    fireEvent.change(screen.getByLabelText('Total cash counted (R)'), {
+      target: { value: '10' },
+    });
+    const submit = screen.getByRole('button', { name: 'Submit count' });
+    fireEvent.click(submit);
+    fireEvent.click(submit);
+    expect(mocks.submitCount).toHaveBeenCalledTimes(1);
+    finish({ state: 'rejected', code: 'rejected' });
+    await screen.findByRole('alert');
+  });
+
+  it('does not submit when Enter is pressed in the amount field', async () => {
+    renderPage();
+    await screen.findByRole('button', { name: 'Submit count' });
+    const field = screen.getByLabelText('Total cash counted (R)');
+    fireEvent.change(field, { target: { value: '10' } });
+    fireEvent.keyDown(field, { key: 'Enter', code: 'Enter' });
+    fireEvent.keyPress(field, { key: 'Enter', code: 'Enter', charCode: 13 });
+    fireEvent.keyUp(field, { key: 'Enter', code: 'Enter' });
+    expect(mocks.submitCount).not.toHaveBeenCalled();
+    expect(document.querySelector('.worker-count form')).toBeNull();
+  });
+
+  it('shows no expected, difference or shortage figure while the count is blind', async () => {
+    renderPage();
+    await screen.findByRole('button', { name: 'Submit count' });
+    expect(document.body.textContent).not.toMatch(
+      /Expected|Difference|shortage|surplus|Cash to keep/i,
+    );
+  });
+
+  it('offers the full closing journey including Bank deposit custody', async () => {
+    renderPage();
+    await screen.findByRole('button', { name: 'Submit count' });
+    const steps = screen.getByRole('navigation', { name: 'Closing steps' });
+    expect(steps).toHaveTextContent('Count stock');
+    expect(steps).toHaveTextContent('Bank deposit custody');
+    expect(screen.getByRole('link', { name: /Bank deposit custody/ }).getAttribute('href')).toBe(
+      '/worker/cash-deposits',
+    );
+    expect(screen.getByRole('link', { name: /Count cash/ }).getAttribute('aria-current')).toBe(
+      'step',
+    );
+    expect(screen.getByRole('link', { name: 'Back to closing' }).getAttribute('href')).toBe(
+      '/worker/operations#closing',
+    );
+  });
+
+  it('keeps Bank deposit custody reachable beside Close shop after the count', async () => {
+    mocks.loadResult.mockResolvedValue(revealed({ countedCents: '100' }));
+    renderPage();
+    await screen.findByRole('button', { name: 'Close shop' });
+    expect(
+      screen
+        .getAllByRole('link', { name: 'Bank deposit custody' })
+        .map((a) => a.getAttribute('href')),
+    ).toContain('/worker/cash-deposits');
   });
 });

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { formatCents } from '@avyl/domain';
 import { useAccess } from '../../auth/useAccess';
@@ -17,7 +17,9 @@ import {
   type CashCountResult,
 } from '../../features/cash/cash-count-client';
 import { useWorkerCashVisibility } from '../../features/cash/useWorkerCashVisibility';
+import { WorkerClosingJourney } from './WorkerClosingJourney';
 import { WorkerShell } from './WorkerShell';
+import { WorkerPageHeader } from './WorkerWorkspace';
 
 /** Exact canonical cents only: malformed or missing server values are unavailable, never coerced. */
 function money(cents?: string | null) {
@@ -86,6 +88,8 @@ export default function WorkerCashCountPage() {
   const [message, setMessage] = useState<CashCountMessage | null>(null);
   const [contextError, setContextError] = useState<ContextFailure | null>(null);
   const [closeId] = useState(() => crypto.randomUUID());
+  // State updates are asynchronous, so a ref is what actually stops a fast second tap or Enter.
+  const submitting = useRef(false);
   const connected = startupState === 'ONLINE_READY';
   const online = connected && !session.stale;
   const shopId = account?.shopId;
@@ -163,6 +167,7 @@ export default function WorkerCashCountPage() {
   };
 
   async function countCash() {
+    if (submitting.current) return;
     if (!account || !shopId || !sessionId || !context || !online) return;
     const countedCents = cashTextToCents(amount);
     if (countedCents === null) {
@@ -174,6 +179,7 @@ export default function WorkerCashCountPage() {
       setMessage({ text: 'Reconnect before counting cash.', severity: 'alert' });
       return;
     }
+    submitting.current = true;
     setBusy(true);
     setMessage(null);
     try {
@@ -225,6 +231,7 @@ export default function WorkerCashCountPage() {
         severity: 'alert',
       });
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   }
@@ -306,60 +313,86 @@ export default function WorkerCashCountPage() {
   const blockingPendingCount = pending
     ? pending.queued + pending.leased + pending.awaitingDependencies
     : null;
+  const closing = session.session?.state === 'closing';
+  const showEntry = closing && !result && (!attemptId || savedAttemptState === 'PREPARED');
+  const submitDisabled =
+    busy ||
+    !online ||
+    session.stale ||
+    Boolean(contextError) ||
+    !context ||
+    blockingPendingCount === null ||
+    blockingPendingCount > 0;
+
   return (
     <WorkerShell>
-      <section className="worker-home" aria-labelledby="cash-count-title">
-        <p className="worker-eyebrow">CLOSING MODE</p>
-        <h1 id="cash-count-title">Count cash</h1>
-        {!connected && <p role="status">Connect to the internet before counting or closing.</p>}
+      <div className="worker-luna-workspace worker-count">
+        <WorkerPageHeader eyebrow="CLOSING MODE" title="Count cash" titleId="cash-count-title">
+          <p>Count the physical cash in the shop and enter the total.</p>
+        </WorkerPageHeader>
+        <WorkerClosingJourney current="cash" />
+        {!connected && (
+          <p className="worker-luna-notice worker-luna-notice-warn" role="status">
+            Connect to the internet before counting or closing.
+          </p>
+        )}
         {connected && session.stale && (
-          <p role="status">Shop status is out of date. Refresh before counting.</p>
+          <p className="worker-luna-notice worker-luna-notice-warn" role="status">
+            Shop status is out of date. Refresh before counting.
+          </p>
         )}
-        {session.session?.state !== 'closing' && (
-          <p role="status">There is no active closing count. Return to the shop home.</p>
+        {!closing && (
+          <p className="worker-luna-notice" role="status">
+            There is no active closing count. Return to the shop home.
+          </p>
         )}
-        {session.session?.state === 'closing' && online && !context && !contextError && (
-          <p role="status">Checking the closing count setup…</p>
+        {closing && online && !context && !contextError && (
+          <p className="worker-luna-notice" role="status">
+            Checking the closing count setup…
+          </p>
         )}
-        {session.session?.state === 'closing' && contextError && (
-          <div role="alert">
+        {closing && contextError && (
+          <div className="worker-luna-notice worker-luna-notice-alert" role="alert">
             <p>{contextError.text}</p>
             <p>{contextError.guidance}</p>
           </div>
         )}
-        {session.session?.state === 'closing' &&
-          !result &&
-          (!attemptId || savedAttemptState === 'PREPARED') && (
-            <>
-              <p>Count the cash physically in the shop.</p>
-              <label htmlFor="cash-count-amount">Total cash amount (R)</label>
-              <input
-                id="cash-count-amount"
-                inputMode="decimal"
-                autoComplete="off"
-                value={amount}
-                disabled={savedAttemptState === 'PREPARED'}
-                onChange={(event) => setAmount(event.target.value)}
-                placeholder="0.00"
-              />
-              {blockingPendingCount !== null && blockingPendingCount > 0 && (
-                <p role="status">
-                  {blockingPendingCount} cash operation
-                  {blockingPendingCount === 1 ? ' is' : 's are'} still syncing. Wait before
-                  counting.
-                </p>
-              )}
+        {showEntry && (
+          <section
+            aria-labelledby="cash-count-card-title"
+            className="worker-luna-group worker-count-card"
+          >
+            <div className="worker-luna-group-head">
+              <h2 id="cash-count-card-title">Cash in the shop</h2>
+              <div className="worker-luna-group-intro">
+                <p>Include notes and coins. Enter 0.00 if there is no cash.</p>
+              </div>
+            </div>
+            <div className="worker-count-field">
+              <label htmlFor="cash-count-amount">Total cash counted (R)</label>
+              <div className="worker-count-money">
+                <span aria-hidden="true">R</span>
+                <input
+                  autoComplete="off"
+                  disabled={savedAttemptState === 'PREPARED'}
+                  id="cash-count-amount"
+                  inputMode="decimal"
+                  onChange={(event) => setAmount(event.target.value)}
+                  placeholder="0.00"
+                  value={amount}
+                />
+              </div>
+            </div>
+            {blockingPendingCount !== null && blockingPendingCount > 0 && (
+              <p className="worker-luna-notice worker-luna-notice-warn" role="status">
+                {blockingPendingCount} cash operation
+                {blockingPendingCount === 1 ? ' is' : 's are'} still syncing. Wait before counting.
+              </p>
+            )}
+            <div className="worker-count-actions">
               <button
                 className="worker-button worker-button-primary"
-                disabled={
-                  busy ||
-                  !online ||
-                  session.stale ||
-                  Boolean(contextError) ||
-                  !context ||
-                  blockingPendingCount === null ||
-                  blockingPendingCount > 0
-                }
+                disabled={submitDisabled}
                 onClick={() => void countCash()}
                 type="button"
               >
@@ -369,19 +402,37 @@ export default function WorkerCashCountPage() {
                     ? 'Submit saved count'
                     : 'Submit count'}
               </button>
-            </>
-          )}
+            </div>
+          </section>
+        )}
         {attemptId && !result && savedAttemptState !== 'PREPARED' && (
-          <section aria-label="Recover saved cash count">
-            <p>The saved count is being checked.</p>
-            <button disabled={busy || !online} onClick={() => void recover()} type="button">
-              Check saved result
-            </button>
+          <section
+            aria-labelledby="cash-recover-title"
+            className="worker-luna-group worker-count-recovery"
+          >
+            <h2 id="cash-recover-title">Saved count</h2>
+            <p className="worker-luna-group-intro">The saved count is being checked.</p>
+            <div className="worker-count-actions">
+              <button
+                className="worker-button worker-button-secondary"
+                disabled={busy || !online}
+                onClick={() => void recover()}
+                type="button"
+              >
+                Check saved result
+              </button>
+            </div>
           </section>
         )}
         {result && canReveal && (
-          <>
-            <dl>
+          <section
+            aria-labelledby="cash-review-title"
+            className="worker-luna-group worker-count-card"
+          >
+            <div className="worker-luna-group-head">
+              <h2 id="cash-review-title">Closing figures</h2>
+            </div>
+            <dl className="worker-count-figures">
               <dt>Expected cash</dt>
               <dd>{money(result.expectedCents)}</dd>
               <dt>Cash counted</dt>
@@ -394,26 +445,42 @@ export default function WorkerCashCountPage() {
               <dd>{money(result.expectedDepositCents)}</dd>
             </dl>
             {result.expectedCents === null && (
-              <p>Expected cash could not be calculated from an earlier verified count.</p>
+              <p className="worker-luna-notice worker-luna-notice-warn">
+                Expected cash could not be calculated from an earlier verified count.
+              </p>
             )}
-            <button
-              className="worker-button worker-button-primary"
-              disabled={busy || !online}
-              onClick={() => void closeShop()}
-              type="button"
-            >
-              Close shop
-            </button>
-          </>
+            <div className="worker-count-actions">
+              <button
+                className="worker-button worker-button-primary"
+                disabled={busy || !online}
+                onClick={() => void closeShop()}
+                type="button"
+              >
+                Close shop
+              </button>
+              <Link className="worker-button worker-button-secondary" to="/worker/cash-deposits">
+                Bank deposit custody
+              </Link>
+            </div>
+          </section>
         )}
         {result && !canReveal && (
-          <p role="status">Reconnect and refresh to confirm your cash review.</p>
+          <p className="worker-luna-notice" role="status">
+            Reconnect and refresh to confirm your cash review.
+          </p>
         )}
-        {message && <p role={message.severity}>{message.text}</p>}
-        <p>
-          <Link to="/worker">Back to shop home</Link>
+        {message && (
+          <p
+            className={`worker-luna-notice${message.severity === 'alert' ? ' worker-luna-notice-alert' : ''}`}
+            role={message.severity}
+          >
+            {message.text}
+          </p>
+        )}
+        <p className="worker-count-back">
+          <Link to="/worker/operations#closing">Back to closing</Link>
         </p>
-      </section>
+      </div>
     </WorkerShell>
   );
 }
