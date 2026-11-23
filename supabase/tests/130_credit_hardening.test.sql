@@ -691,6 +691,7 @@ with baseline(signature) as (values
  'public.owner_refund_approval_queue_v1(uuid)'::regprocedure,
  'public.owner_decide_refund_approval_v1(uuid,uuid,text,text)'::regprocedure,
  'public.worker_refund_policy_v1(uuid)'::regprocedure,
+ 'public.worker_refund_return_window_v1(uuid,uuid)'::regprocedure,
  'public.worker_refund_request_status_v1(uuid)'::regprocedure,
  'public.worker_sale_refund_preview_v1(uuid,uuid,jsonb)'::regprocedure,
  'private.check_owner_refund_cash_capacity(uuid,uuid,numeric)'::regprocedure,

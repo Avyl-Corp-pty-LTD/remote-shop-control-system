@@ -175,6 +175,19 @@ function AccessMessage() {
       />
     );
   }
+  if (
+    access.kind === 'needs_verification' &&
+    typeof navigator !== 'undefined' &&
+    navigator.onLine
+  ) {
+    return (
+      <ErrorScreen
+        actions={tryAgain}
+        message="The shop information did not load. Try again. If it keeps happening, contact support."
+        title="LUNA could not finish checking this tablet"
+      />
+    );
+  }
   if (access.kind === 'needs_verification') {
     return (
       <OfflineScreen

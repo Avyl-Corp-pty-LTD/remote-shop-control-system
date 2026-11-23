@@ -572,7 +572,7 @@ describe('LUNA system screens across the application shell', () => {
     ['revoked', 'Shop access ended'],
     ['ambiguous', 'Shop access needs attention'],
     ['account_changed', 'Checking this account'],
-    ['needs_verification', 'Internet needed to verify this tablet'],
+    ['needs_verification', 'LUNA could not finish checking this tablet'],
     ['local_state_incompatible', 'This tablet needs attention'],
     ['unsupported_browser', 'LUNA needs Chrome on this tablet'],
     ['app_update_required', 'Update LUNA before continuing'],

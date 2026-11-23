@@ -14,6 +14,10 @@ import {
   SystemLink,
 } from '../../app/system/SystemScreen';
 
+function browserLooksOnline(): boolean {
+  return typeof navigator === 'undefined' || navigator.onLine !== false;
+}
+
 export function WorkerStartupPage() {
   const { access, startupState, retry } = useAccess();
   const [savedItems, setSavedItems] = useState<readonly WorkerSavedItem[]>([]);
@@ -70,9 +74,16 @@ export function WorkerStartupPage() {
       retryable = true;
       break;
     case 'needs_verification':
-      title = 'Internet needed to verify this tablet';
-      message =
-        'Online verification is required before offline work. Connect to the internet, then try again.';
+      if (browserLooksOnline()) {
+        // The connection is fine, so asking for internet would send the Worker the wrong way.
+        title = 'LUNA could not finish checking this tablet';
+        message =
+          'The shop information did not load. Try again. If it keeps happening, tell the Owner.';
+      } else {
+        title = 'Internet needed to verify this tablet';
+        message =
+          'Online verification is required before offline work. Connect to the internet, then try again.';
+      }
       retryable = true;
       break;
     case 'no_active_membership':
@@ -165,8 +176,19 @@ export function WorkerStartupPage() {
   );
 
   switch (access.kind) {
-    case 'offline_blocked':
     case 'needs_verification':
+      if (browserLooksOnline())
+        return (
+          <ErrorScreen actions={actions} message={message} title={title}>
+            {extra}
+          </ErrorScreen>
+        );
+      return (
+        <OfflineScreen actions={actions} message={message} title={title}>
+          {extra}
+        </OfflineScreen>
+      );
+    case 'offline_blocked':
     case 'offline_unverified':
       return (
         <OfflineScreen actions={actions} message={message} title={title}>
