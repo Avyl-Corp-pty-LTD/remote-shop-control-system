@@ -261,42 +261,32 @@ export function CashDepositCustodyPanel({
               onChange={(event) => setAmount(event.target.value)}
             />
           </label>
-          <button type="submit" disabled={!online || !!busyId}>
-            {activePendingRequestId ? 'Retry deposit request' : 'Request owner approval'}
-          </button>
-          {continueWithoutDeposit &&
-            (!custodyChecked ? (
-              <>
-                <button className="cash-custody-no-deposit" disabled type="button">
-                  No deposit — continue closing
-                </button>
-                <p className="cash-custody-no-deposit-note">
-                  {custodyQuery.isFetching && online
-                    ? 'Checking for an open deposit request…'
-                    : 'Deposit requests could not be checked. Reconnect and refresh before continuing without a deposit.'}
-                </p>
-              </>
-            ) : hasOpenRequest ? (
-              <>
-                <button className="cash-custody-no-deposit" disabled type="button">
-                  No deposit — continue closing
-                </button>
-                <p className="cash-custody-no-deposit-note">
-                  A deposit request is still open. Cancel it before handover, or finish it, before
-                  continuing without a deposit.
-                </p>
-              </>
-            ) : (
-              <>
+          <div className="cash-custody-button-row">
+            <button type="submit" disabled={!online || !!busyId}>
+              {activePendingRequestId ? 'Retry deposit request' : 'Request owner approval'}
+            </button>
+            {continueWithoutDeposit &&
+              (custodyChecked && !hasOpenRequest ? (
                 <Link className="cash-custody-no-deposit" to={continueWithoutDeposit.to}>
                   No deposit — continue closing
                 </Link>
-                <p className="cash-custody-no-deposit-note">
-                  Nothing is recorded and no cash is removed from the till. Any later deposit is a
-                  separate handover.
-                </p>
-              </>
-            ))}
+              ) : (
+                <button className="cash-custody-no-deposit" disabled type="button">
+                  No deposit — continue closing
+                </button>
+              ))}
+          </div>
+          {continueWithoutDeposit && (
+            <p className="cash-custody-no-deposit-note">
+              {!custodyChecked
+                ? custodyQuery.isFetching && online
+                  ? 'Checking for an open deposit request…'
+                  : 'Deposit requests could not be checked. Reconnect and refresh before continuing without a deposit.'
+                : hasOpenRequest
+                  ? 'A deposit request is still open. Cancel it before handover, or finish it, before continuing without a deposit.'
+                  : 'Nothing is recorded and no cash is removed from the till. Any later deposit is a separate handover.'}
+            </p>
+          )}
         </form>
       )}
 

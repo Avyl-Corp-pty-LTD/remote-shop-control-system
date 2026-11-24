@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { Banknote, Landmark, PackageSearch, type LucideIcon } from 'lucide-react';
 import { WorkerUndoClosing } from './WorkerUndoClosing';
 
-export type WorkerClosingStep = 'stock' | 'cash' | 'deposit';
+export type WorkerClosingStep = 'stock' | 'deposit' | 'cash';
 
 const STEPS: readonly {
   readonly id: WorkerClosingStep;
@@ -19,18 +19,18 @@ const STEPS: readonly {
     icon: PackageSearch,
   },
   {
+    id: 'deposit',
+    to: '/worker/cash-deposits',
+    label: 'Bank deposit custody',
+    hint: 'Only if cash is handed over',
+    icon: Landmark,
+  },
+  {
     id: 'cash',
     to: '/worker/cash-count',
     label: 'Count cash',
     hint: 'Then close the shop',
     icon: Banknote,
-  },
-  {
-    id: 'deposit',
-    to: '/worker/cash-deposits',
-    label: 'Bank deposit custody',
-    hint: 'Only when cash is handed over',
-    icon: Landmark,
   },
 ];
 

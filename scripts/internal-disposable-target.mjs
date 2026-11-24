@@ -121,7 +121,9 @@ export function validateInternalProfile(profile, expectedWorkdir = profile?.work
           !/^\d{14}$/u.test(version) ||
           (index > 0 && profile.migrationVersions[index - 1] >= version),
       ) ||
-      profile.migrationVersions.at(-1) !== profile.latestMigration ||
+      (profile.migrationCount === 0
+        ? profile.latestMigration !== 'none'
+        : profile.migrationVersions.at(-1) !== profile.latestMigration) ||
       profile.migrationVersionsSha256 !== migrationVersionsSha256(profile.migrationVersions)
     )
       fail('Supabase disposable profile requires the exact ordered source migration manifest');

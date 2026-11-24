@@ -343,8 +343,8 @@ export default function WorkerStockCountPage() {
         ) : null}
         {result && !canRevealResult && !resultAttemptInvalidated ? (
           <div className="worker-count-next">
-            <Link className="worker-button worker-button-primary" to="/worker/cash-count">
-              Continue to Count cash
+            <Link className="worker-button worker-button-primary" to="/worker/cash-deposits">
+              Continue to Bank deposit custody
             </Link>
           </div>
         ) : null}
