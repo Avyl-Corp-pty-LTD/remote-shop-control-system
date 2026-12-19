@@ -25,6 +25,8 @@ const UNIT_NODE_TESTS = new Set([
   'scripts/provision-internal-disposable.test.mjs',
   'scripts/internal-disposable-process.test.mjs',
   'scripts/edge-function-origin.test.mjs',
+  'scripts/cloudflare-pages-config.test.mjs',
+  'scripts/migration-chain.test.mjs',
   'scripts/working-supabase-target.test.mjs',
   'scripts/database-types-guard.test.mjs',
   'scripts/sprint-11-6-data-matrix-guard.test.mjs',

@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
-    "build": "tsc --noEmit -p tsconfig.json && vite build",
+    "build": "tsc --noEmit -p tsconfig.json && vite build && node ../../scripts/generate-cloudflare-pages-headers.mjs dist",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {

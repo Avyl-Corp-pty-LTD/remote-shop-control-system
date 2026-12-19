@@ -280,12 +280,12 @@ test('the registration, first-shop and opening-float keys pass only with their r
     ].join('\n'),
   };
   const float = {
-    path: 'apps/web/src/routes/owner/OwnerOpeningFloat.tsx',
+    path: 'apps/web/src/routes/owner/opening-cash.ts',
     source: [
-      'function floatAttemptId(shopId, sessionId, amountCents) {',
-      '  const key = `luna-opening-float:${shopId}:${sessionId}:${amountCents}`;',
-      '  const saved = sessionStorage.getItem(key);',
-      '  sessionStorage.setItem(key, id);',
+      'export function openingCashAttemptId(shopId, sessionId, cents) {',
+      '  const key = `luna-opening-float:${shopId}:${sessionId}:${cents}`;',
+      '  const saved = localStorage.getItem(key);',
+      '  localStorage.setItem(key, id);',
       '}',
     ].join('\n'),
   };
@@ -311,9 +311,9 @@ test('the registration, first-shop and opening-float keys pass only with their r
   );
   assert.match(
     checkStorage([
-      { ...float, source: float.source.replace('function floatAttemptId', 'function other') },
+      { ...float, source: float.source.replace('function openingCashAttemptId', 'function other') },
     ]),
-    /OwnerOpeningFloat\.tsx declares (key|floatAttemptId) outside its reviewed bindings/u,
+    /opening-cash\.ts declares (key|openingCashAttemptId) outside its reviewed bindings/u,
   );
   // A duplicate of an allowed call, or a widened stored shape, is refused.
   assert.match(
