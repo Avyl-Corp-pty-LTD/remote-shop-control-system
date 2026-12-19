@@ -107,7 +107,7 @@ Incident: stop affected trading devices from making new online changes if financ
 
 ## 8. Release, acceptance and rollback
 
-Before release, require remote `main` freshness, green current CI for the release SHA, verified 245-migration clean hosted rehearsal, passing test evidence, independent review, security/secret scan of the built bundle, successful PWA install/update check, SMTP/Storage/Reatime checks, and completed restore drill. No historical CI statement in an older audit is evidence of current CI.
+Before release, require remote `main` freshness, green current CI for the release SHA, verified 245-migration clean hosted rehearsal, passing test evidence, independent review, security/secret scan of the built bundle, successful PWA install/update check, SMTP/Storage/Realtime checks, and completed restore drill. No historical CI statement in an older audit is evidence of current CI.
 
 Run the production acceptance checklist in `docs/operations/LUNA_V1_CEO_PRODUCTION_ACTION_SHEET.md` on rehearsal using synthetic data only. Production acceptance contains only the real Owner/shop setup, verified without synthetic sales or financial records. The first real session is the client-authorized go-live event.
 
