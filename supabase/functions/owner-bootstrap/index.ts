@@ -1,4 +1,5 @@
 import { allowedRequestOrigin, redirectOrigin } from '../_shared/origin.ts';
+import { supabaseApiKeys } from '../_shared/supabase-api-keys.mjs';
 const corsHeadersBase = {
   'Access-Control-Allow-Headers': 'authorization, apikey, x-client-info, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
@@ -46,7 +47,7 @@ async function rpc(
       method: 'POST',
       headers: {
         apikey: serviceRole,
-        Authorization: `Bearer ${serviceRole}`,
+        ...(serviceRole.startsWith('sb_secret_') ? {} : { Authorization: `Bearer ${serviceRole}` }),
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(args),
@@ -79,7 +80,7 @@ async function authPost(
       method: 'POST',
       headers: {
         apikey: apiKey,
-        Authorization: `Bearer ${apiKey}`,
+        ...(apiKey.startsWith('sb_') ? {} : { Authorization: `Bearer ${apiKey}` }),
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(body),
@@ -138,8 +139,9 @@ async function firstOwnerStatus(url: string, serviceRole: string) {
 
 function clientConfiguration() {
   const url = Deno.env.get('SUPABASE_URL');
-  const anon = Deno.env.get('SUPABASE_ANON_KEY');
-  const serviceRole = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  const { publishableKey: anon, secretKey: serviceRole } = supabaseApiKeys((name) =>
+    Deno.env.get(name),
+  );
   if (!url || !anon || !serviceRole) return null;
   return { url, anon, serviceRole };
 }
