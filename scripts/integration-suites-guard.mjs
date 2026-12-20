@@ -17,6 +17,7 @@ const PREFIX = 'supabase:test:';
 
 // Plain unit-style node tests that `pnpm test` runs directly; they are not database suites.
 const UNIT_NODE_TESTS = new Set([
+  'scripts/supabase-api-keys.test.mjs',
   'scripts/local-supabase-env.test.mjs',
   'scripts/internal-disposable-target.test.mjs',
   'scripts/internal-disposable-provisioning-contract.test.mjs',

@@ -21,3 +21,10 @@ export function supabaseApiKeys(getEnv) {
 
   return { publishableKey, secretKey };
 }
+
+export function supabaseApiKeyHeaders(key) {
+  return {
+    apikey: key,
+    ...(key.startsWith('sb_') ? {} : { Authorization: `Bearer ${key}` }),
+  };
+}

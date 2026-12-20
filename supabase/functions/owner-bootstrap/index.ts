@@ -1,5 +1,5 @@
 import { allowedRequestOrigin, redirectOrigin } from '../_shared/origin.ts';
-import { supabaseApiKeys } from '../_shared/supabase-api-keys.mjs';
+import { supabaseApiKeyHeaders, supabaseApiKeys } from '../_shared/supabase-api-keys.mjs';
 const corsHeadersBase = {
   'Access-Control-Allow-Headers': 'authorization, apikey, x-client-info, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
@@ -46,8 +46,7 @@ async function rpc(
     const response = await fetch(`${url.replace(/\/$/u, '')}/rest/v1/rpc/${name}`, {
       method: 'POST',
       headers: {
-        apikey: serviceRole,
-        ...(serviceRole.startsWith('sb_secret_') ? {} : { Authorization: `Bearer ${serviceRole}` }),
+        ...supabaseApiKeyHeaders(serviceRole),
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(args),
@@ -79,8 +78,7 @@ async function authPost(
     const response = await fetch(endpoint, {
       method: 'POST',
       headers: {
-        apikey: apiKey,
-        ...(apiKey.startsWith('sb_') ? {} : { Authorization: `Bearer ${apiKey}` }),
+        ...supabaseApiKeyHeaders(apiKey),
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(body),
@@ -118,8 +116,7 @@ async function firstOwnerStatus(url: string, serviceRole: string) {
       {
         method: 'POST',
         headers: {
-          apikey: serviceRole,
-          Authorization: `Bearer ${serviceRole}`,
+          ...supabaseApiKeyHeaders(serviceRole),
           'Content-Type': 'application/json',
         },
         body: '{}',

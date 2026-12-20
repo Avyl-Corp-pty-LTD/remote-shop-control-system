@@ -28,7 +28,19 @@ test('Docker-proxied Supabase commands yield the proxy event loop while running'
   assert.match(provisionerSource, /const finalStatusOutput = await runAsync\(/u);
 });
 
+test('provisioned profile records the exact ordered source migration manifest and checksum', () => {
+  assert.match(provisionerSource, /migrationVersions: \[\]/u);
+  assert.match(provisionerSource, /migrationVersionsSha256: migrationVersionsSha256\(\[\]\)/u);
+  assert.match(provisionerSource, /profile\.migrationVersions = sourceVersions/u);
+  assert.match(
+    provisionerSource,
+    /profile\.migrationVersionsSha256 = migrationVersionsSha256\(sourceVersions\)/u,
+  );
+  assert.doesNotMatch(provisionerSource, /profile\.sourceMigrationVersions = sourceVersions/u);
+});
+
 test('migration reset diagnostics are bounded and capture process, migration, readiness and PostgreSQL evidence', () => {
+  assert.match(provisionerSource, /timeoutMs: 300_000/u);
   assert.match(processRunnerSource, /timeoutMs = 120_000/u);
   assert.match(provisionerSource, /function run\([\s\S]*?timeout: 30_000/u);
   assert.match(provisionerSource, /function verifiedDockerRunner\([\s\S]*?timeout: 10_000/u);
@@ -49,7 +61,7 @@ test('migration reset diagnostics are bounded and capture process, migration, re
   assert.match(provisionerSource, /activity: redactProvisioningOutput\(activity\)/u);
   assert.match(provisionerSource, /activity: redactProvisioningOutput\(activity\)/u);
   assert.match(provisionerSource, /postResetContainerState/u);
-  assert.match(provisionerSource, /activitySamples\.length < 28/u);
+  assert.match(provisionerSource, /activitySamples\.length < 65/u);
   assert.match(processRunnerSource, /redactProvisioningOutput\(output\)/u);
 });
 

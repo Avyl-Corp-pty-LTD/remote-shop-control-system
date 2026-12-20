@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { supabaseApiKeys } from '../supabase/functions/_shared/supabase-api-keys.mjs';
+import {
+  supabaseApiKeyHeaders,
+  supabaseApiKeys,
+} from '../supabase/functions/_shared/supabase-api-keys.mjs';
 
 function env(values) {
   return (name) => values[name];
@@ -42,4 +45,15 @@ test('ignores malformed or wrong-type key maps without exposing their contents',
     ),
     { publishableKey: null, secretKey: null },
   );
+});
+
+test('uses modern API keys only in the apikey header and preserves legacy bearer behavior', () => {
+  assert.deepEqual(supabaseApiKeyHeaders('sb_secret_modern'), { apikey: 'sb_secret_modern' });
+  assert.deepEqual(supabaseApiKeyHeaders('sb_publishable_modern'), {
+    apikey: 'sb_publishable_modern',
+  });
+  assert.deepEqual(supabaseApiKeyHeaders('legacy.jwt.key'), {
+    apikey: 'legacy.jwt.key',
+    Authorization: 'Bearer legacy.jwt.key',
+  });
 });

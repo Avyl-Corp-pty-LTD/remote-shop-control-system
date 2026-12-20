@@ -15,7 +15,11 @@ import { mkdtempSync } from 'node:fs';
 import net from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
-import { loadInternalProfile, verifyInternalTarget } from './internal-disposable-target.mjs';
+import {
+  loadInternalProfile,
+  migrationVersionsSha256,
+  verifyInternalTarget,
+} from './internal-disposable-target.mjs';
 import { createDisposableDockerProxy } from './internal-disposable-docker-proxy.mjs';
 import { assertNoSymlinkWorkdirAncestors } from './internal-disposable-workdir.mjs';
 import { runBoundedProcess as runAsync } from './internal-disposable-process.mjs';
@@ -733,6 +737,8 @@ try {
     serverVersionNum: Number(identity[1]),
     migrationCount: 0,
     latestMigration: 'none',
+    migrationVersions: [],
+    migrationVersionsSha256: migrationVersionsSha256([]),
     dbContainer: dbContainerName,
     dbHostname: 'db',
     databaseVolume: databaseVolume.Name,
@@ -848,9 +854,9 @@ try {
     }
   };
   const resetObserver = (async () => {
-    while (!resetFinished && activitySamples.length < 28) {
+    while (!resetFinished && activitySamples.length < 65) {
       activitySamples.push(await capturePostgresActivity());
-      if (!resetFinished && activitySamples.length < 28) await sleep(5_000);
+      if (!resetFinished && activitySamples.length < 65) await sleep(5_000);
     }
   })();
   const resetError = await runAsync('pnpm', resetInvocation.slice(1), {
@@ -858,6 +864,12 @@ try {
     env: dockerEnv,
     onStdout: trackMigrationOutput,
     onStderr: trackMigrationOutput,
+    // The full 245-migration chain performs several expensive capability
+    // assertions on the bounded one-CPU disposable database. An observed
+    // clean replay progressed through migration 20261107120000 at 120 s;
+    // allow bounded completion while the manifest and final ledger remain
+    // mandatory acceptance checks.
+    timeoutMs: 300_000,
   })
     .then(
       () => null,
@@ -914,7 +926,7 @@ try {
         {
           invocation: resetInvocation,
           supabaseCliVersion,
-          timeoutMs: 120_000,
+          timeoutMs: 300_000,
           readiness: preResetReadiness,
           resetStartedAt,
           migrationImmediatelyBeforeFailure: precedingMigration,
@@ -1028,7 +1040,8 @@ try {
   profile.serverVersionNum = Number(finalIdentity[1]);
   profile.migrationCount = appliedVersions.length;
   profile.latestMigration = appliedVersions.at(-1);
-  profile.sourceMigrationVersions = sourceVersions;
+  profile.migrationVersions = sourceVersions;
+  profile.migrationVersionsSha256 = migrationVersionsSha256(sourceVersions);
   profile.containers = currentContainers.map((container) => ({
     name: container.Name.slice(1),
     id: container.Id,
