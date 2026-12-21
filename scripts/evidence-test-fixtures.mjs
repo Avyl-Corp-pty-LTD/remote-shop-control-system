@@ -255,7 +255,7 @@ export async function createEvidenceFixture(prefix = 'evidence') {
   const secondSaleId = uuid();
   const secondSaleLineId = uuid();
   const secondSaleOperationId = uuid();
-  const secondSale = await mustRpc(otherWorker.token, 'create_sale', {
+  const secondSale = await mustRpc(otherWorker.token, 'record_digital_sale', {
     p_envelope: envelope(
       otherWorker,
       'sale.create',
@@ -266,10 +266,9 @@ export async function createEvidenceFixture(prefix = 'evidence') {
           {
             lineId: secondSaleLineId,
             productId: products[0].productId,
-            pricingMode: 'fixed',
+            pricingMode: 'entered_at_sale',
             quantityThousandths: '1000',
-            priceId: products[0].priceId,
-            expectedLineTotalCents: '1200',
+            unitPriceCents: '1200',
           },
         ],
       },
@@ -294,8 +293,8 @@ export async function createEvidenceFixture(prefix = 'evidence') {
             replacement: {
               productId: products[1].productId,
               quantityThousandths: '1000',
-              pricingMode: 'fixed',
-              priceId: products[1].priceId,
+              pricingMode: 'entered_at_sale',
+              unitPriceCents: '1200',
             },
           },
         ],
