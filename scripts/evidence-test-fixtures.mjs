@@ -137,6 +137,13 @@ export async function createEvidenceFixture(prefix = 'evidence') {
     p_shop_session_id: sessionId,
   });
   await mustRpc(owner.token, 'activate_shop_session', { p_session_id: sessionId });
+  const digitalPolicy = await mustRpc(owner.token, 'set_digital_sale_policy', {
+    p_shop_id: shopId,
+    p_enabled: true,
+    p_ceiling_cents: '9223372036854775807',
+    p_expected_version: 0,
+  });
+  assert.equal(digitalPolicy.code, 'policy_recorded');
   await serviceRpc('enable_closing_regime_activation', {
     p_capability_version: `evidence-fixture-${uuid()}`,
     p_enabled_by: owner.id,
@@ -191,7 +198,7 @@ export async function createEvidenceFixture(prefix = 'evidence') {
   const saleId = uuid();
   const saleLineId = uuid();
   const saleOperationId = uuid();
-  const sale = await mustRpc(worker.token, 'create_sale', {
+  const sale = await mustRpc(worker.token, 'record_digital_sale', {
     p_envelope: envelope(
       worker,
       'sale.create',
