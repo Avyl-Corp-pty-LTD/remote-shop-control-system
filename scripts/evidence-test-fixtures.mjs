@@ -367,7 +367,6 @@ export async function createEvidenceFixture(prefix = 'evidence') {
     supplierId,
     purchaseId,
     purchaseOperationId,
-    purchaseLineId,
     receiptId,
     receiptOperationId,
     products,
