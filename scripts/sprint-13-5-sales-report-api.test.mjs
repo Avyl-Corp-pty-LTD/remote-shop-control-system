@@ -1042,25 +1042,39 @@ const nonSessionActivity = await mustRpc(owner.token, 'owner_activity_feed_v2', 
   p_from: null,
   p_to: null,
 });
+const allNonSessionActivityItems = [...nonSessionActivity.items];
+let nonSessionActivityPage = nonSessionActivity;
+while (nonSessionActivityPage.hasMore) {
+  nonSessionActivityPage = await mustRpc(owner.token, 'owner_activity_feed_v2', {
+    p_shop_id: shopId,
+    p_limit: 100,
+    p_cursor: nonSessionActivityPage.nextCursor,
+    p_event_class: null,
+    p_session_id: null,
+    p_from: null,
+    p_to: null,
+  });
+  allNonSessionActivityItems.push(...nonSessionActivityPage.items);
+}
 assert.ok(
-  nonSessionActivity.items.some(
+  allNonSessionActivityItems.some(
     (event) =>
       event.eventType === 'customer.registered' &&
       event.source.table === 'customers' &&
-      event.actorRole === 'unknown' &&
-      event.eventClass === 'INTEGRITY',
+      event.actorRole === 'owner' &&
+      event.eventClass === 'BUSINESS_EVENT',
   ),
 );
 assert.ok(
-  nonSessionActivity.items.some(
+  allNonSessionActivityItems.some(
     (event) =>
       event.eventType === 'customer.credit_limit_changed' &&
-      event.source.table === 'customer_credit_limits' &&
-      event.eventClass === 'INTEGRITY',
+      event.source.table === 'customer_credit_access_decisions' &&
+      event.eventClass === 'OWNER_DECISION',
   ),
 );
 assert.ok(
-  nonSessionActivity.items.some(
+  allNonSessionActivityItems.some(
     (event) =>
       event.eventType === 'catalogue.price_changed' &&
       event.source.table === 'product_prices' &&
@@ -1068,7 +1082,7 @@ assert.ok(
   ),
 );
 assert.ok(
-  nonSessionActivity.items.some(
+  allNonSessionActivityItems.some(
     (event) =>
       event.eventType === 'credit.repayment.recorded' &&
       event.source.table === 'credit_repayments' &&
