@@ -161,18 +161,17 @@ export async function createEvidenceFixture(prefix = 'evidence') {
   const products = [];
   for (let index = 0; index < 2; index += 1) {
     const productId = uuid();
-    const priceId = uuid();
     await mustRpc(owner.token, 'create_product', {
       p_product_id: productId,
       p_shop_id: shopId,
       p_name: `${prefix} digital ${index} ${uuid()}`,
       p_kind: 'digital_service',
       p_unit_code: 'each',
-      p_pricing_mode: 'fixed',
-      p_price_id: priceId,
-      p_price_cents: '1200',
+      p_pricing_mode: 'entered_at_sale',
+      p_price_id: null,
+      p_price_cents: null,
     });
-    products.push({ productId, priceId });
+    products.push({ productId });
   }
   let sequence = 0;
   const envelope = (actor, operationType, payload, operationId = uuid(), payloadVersion = 1) => {
@@ -209,10 +208,9 @@ export async function createEvidenceFixture(prefix = 'evidence') {
           {
             lineId: saleLineId,
             productId: products[0].productId,
-            pricingMode: 'fixed',
+            pricingMode: 'entered_at_sale',
             quantityThousandths: '1000',
-            priceId: products[0].priceId,
-            expectedLineTotalCents: '1200',
+            unitPriceCents: '1200',
           },
         ],
       },
@@ -237,8 +235,8 @@ export async function createEvidenceFixture(prefix = 'evidence') {
             replacement: {
               productId: products[1].productId,
               quantityThousandths: '1000',
-              pricingMode: 'fixed',
-              priceId: products[1].priceId,
+              pricingMode: 'entered_at_sale',
+              unitPriceCents: '1200',
             },
           },
         ],
