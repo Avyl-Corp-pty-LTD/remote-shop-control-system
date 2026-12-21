@@ -10,6 +10,7 @@ import {
   ownerSessionWindowsSchema,
 } from '../packages/sync-contracts/src/owner-dashboard.ts';
 import { isResumeRpc, withCurrentClosingAttempt } from './resume-shop-trading.mjs';
+import { seedHistoricalPurchase, seedHistoricalSupplier } from './historical-purchase-fixtures.mjs';
 
 const env = localSupabaseEnvironment();
 const url = requireLocalUrl(env.API_URL);
@@ -140,20 +141,26 @@ execFileSync(
   { stdio: 'pipe' },
 );
 const supplierId = randomUUID();
-await call(owner.token, 'create_supplier', {
+const retiredSupplier = await rpc(owner.token, 'create_supplier', {
   p_supplier_id: supplierId,
   p_shop_id: shopId,
   p_name: 'Synthetic Supplier',
 });
-await call(owner.token, 'rename_supplier', {
-  p_supplier_id: supplierId,
-  p_name: 'Synthetic Supplier Renamed',
-});
-await call(owner.token, 'set_supplier_active', { p_supplier_id: supplierId, p_is_active: false });
-await call(owner.token, 'set_supplier_active', { p_supplier_id: supplierId, p_is_active: true });
-await call(owner.token, 'rename_supplier', {
-  p_supplier_id: supplierId,
-  p_name: 'Synthetic Supplier',
+assert.equal(retiredSupplier.response.status, 500, JSON.stringify(retiredSupplier.body));
+assert.equal(retiredSupplier.body.message, 'procurement_retired');
+for (const [rpcName, args] of [
+  ['rename_supplier', { p_supplier_id: supplierId, p_name: 'Synthetic Supplier Renamed' }],
+  ['set_supplier_active', { p_supplier_id: supplierId, p_is_active: false }],
+]) {
+  const result = await rpc(owner.token, rpcName, args);
+  assert.equal(result.response.status, 500, JSON.stringify(result.body));
+  assert.equal(result.body.message, 'procurement_retired');
+}
+seedHistoricalSupplier(sql, {
+  shopId,
+  supplierId,
+  name: 'Synthetic Supplier',
+  actorId: owner.id,
 });
 async function product(name, unit = 'each', mode = 'fixed') {
   const id = randomUUID();
@@ -333,8 +340,24 @@ async function recordPurchase(
     },
     { actor: owner, session },
   );
-  const result = await call(owner.token, 'purchase_record', { p_envelope: op });
-  assert.equal(result.code, 'purchase_recorded');
+  seedHistoricalPurchase(sql, {
+    shopId,
+    supplierId,
+    supplierName: 'Synthetic Supplier',
+    actor: owner,
+    sessionId: session,
+    operation: op,
+    purchaseId,
+    purchaseDate: '2026-10-06',
+    lines: [
+      {
+        lineId,
+        productId,
+        quantityThousandths,
+        lineCostCents: '1000',
+      },
+    ],
+  });
   return { purchaseId, lineId, operation: op };
 }
 const duplicatePurchaseLineId = randomUUID();
@@ -357,13 +380,22 @@ const duplicatePurchasePayload = {
     },
   ],
 };
-const duplicatePurchaseResult = await call(owner.token, 'purchase_record', {
-  p_envelope: envelope('purchase.record', duplicatePurchasePayload, { actor: owner }),
+const duplicatePurchaseEnv = envelope('purchase.record', duplicatePurchasePayload, {
+  actor: owner,
 });
+const duplicatePurchaseResult = await call(owner.token, 'purchase_record', {
+  p_envelope: duplicatePurchaseEnv,
+});
+assert.equal(duplicatePurchaseResult.code, 'procurement_retired');
 assert.equal(
-  duplicatePurchaseResult.code,
-  'invalid_payload',
-  'duplicate client line IDs are rejected before writes',
+  (
+    await rows(
+      'operations',
+      `shop_id=eq.${shopId}&operation_id=eq.${duplicatePurchaseEnv.operationId}&select=operation_id`,
+    )
+  ).length,
+  0,
+  'retired purchase authoring creates no operation',
 );
 const purchaseEntityConflictBase = await recordPurchase(saleProduct.id, '1000');
 const purchaseEntityConflict = await call(owner.token, 'purchase_record', {
@@ -386,7 +418,7 @@ const purchaseEntityConflict = await call(owner.token, 'purchase_record', {
   ),
 });
 assert.equal(purchaseEntityConflict.state, 'rejected');
-assert.equal(purchaseEntityConflict.code, 'entity_id_conflict');
+assert.equal(purchaseEntityConflict.code, 'procurement_retired');
 assert.equal(
   (
     await rows(
@@ -542,6 +574,24 @@ const purchaseEnv = envelope(
   },
   { actor: owner },
 );
+seedHistoricalPurchase(sql, {
+  shopId,
+  supplierId,
+  supplierName: 'Synthetic Supplier',
+  actor: owner,
+  sessionId,
+  operation: purchaseEnv,
+  purchaseId,
+  purchaseDate: '2026-10-06',
+  lines: [
+    {
+      lineId: purchaseLineId,
+      productId: saleProduct.id,
+      quantityThousandths: '10000',
+      lineCostCents: '8000',
+    },
+  ],
+});
 assert.equal(
   (await call(owner.token, 'purchase_record', { p_envelope: purchaseEnv })).code,
   'purchase_recorded',
@@ -1359,36 +1409,53 @@ const crossB = await initializedProduct('Cross order B');
 const crossPurchaseId = randomUUID();
 const crossLineA = randomUUID();
 const crossLineB = randomUUID();
-assert.equal(
-  (
-    await call(owner.token, 'purchase_record', {
-      p_envelope: envelope(
-        'purchase.record',
-        {
-          purchaseId: crossPurchaseId,
-          supplierId,
-          purchaseDate: '2026-10-06',
-          lines: [
-            {
-              lineId: crossLineA,
-              productId: crossA.id,
-              quantityThousandths: '10000',
-              lineCostCents: '1000',
-            },
-            {
-              lineId: crossLineB,
-              productId: crossB.id,
-              quantityThousandths: '10000',
-              lineCostCents: '1000',
-            },
-          ],
-        },
-        { actor: owner },
-      ),
-    })
-  ).code,
-  'purchase_recorded',
+const crossPurchaseEnv = envelope(
+  'purchase.record',
+  {
+    purchaseId: crossPurchaseId,
+    supplierId,
+    purchaseDate: '2026-10-06',
+    lines: [
+      {
+        lineId: crossLineA,
+        productId: crossA.id,
+        quantityThousandths: '10000',
+        lineCostCents: '1000',
+      },
+      {
+        lineId: crossLineB,
+        productId: crossB.id,
+        quantityThousandths: '10000',
+        lineCostCents: '1000',
+      },
+    ],
+  },
+  { actor: owner },
 );
+seedHistoricalPurchase(sql, {
+  shopId,
+  supplierId,
+  supplierName: 'Synthetic Supplier',
+  actor: owner,
+  sessionId,
+  operation: crossPurchaseEnv,
+  purchaseId: crossPurchaseId,
+  purchaseDate: '2026-10-06',
+  lines: [
+    {
+      lineId: crossLineA,
+      productId: crossA.id,
+      quantityThousandths: '10000',
+      lineCostCents: '1000',
+    },
+    {
+      lineId: crossLineB,
+      productId: crossB.id,
+      quantityThousandths: '10000',
+      lineCostCents: '1000',
+    },
+  ],
+});
 const crossReceipt = (order, receiptId) => ({
   receiptId,
   purchaseId: crossPurchaseId,
@@ -2657,10 +2724,11 @@ await call(foreignOwner.token, 'open_shop_session', {
 });
 await call(foreignOwner.token, 'activate_shop_session', { p_session_id: foreignSessionId });
 const foreignSupplierId = randomUUID();
-await call(foreignOwner.token, 'create_supplier', {
-  p_supplier_id: foreignSupplierId,
-  p_shop_id: foreignShopId,
-  p_name: 'Foreign Synthetic Supplier',
+seedHistoricalSupplier(sql, {
+  shopId: foreignShopId,
+  supplierId: foreignSupplierId,
+  name: 'Foreign Synthetic Supplier',
+  actorId: foreignOwner.id,
 });
 async function supplierMutationProbe(rpcName, supplierRef) {
   const result = await rpc(owner.token, rpcName, {
@@ -2705,26 +2773,37 @@ const foreignEnvelope = (operationType, payload) => ({
 });
 const foreignPurchaseId = randomUUID();
 const foreignPurchaseLineId = randomUUID();
-assert.equal(
-  (
-    await call(foreignOwner.token, 'purchase_record', {
-      p_envelope: foreignEnvelope('purchase.record', {
-        purchaseId: foreignPurchaseId,
-        supplierId: foreignSupplierId,
-        purchaseDate: '2026-10-06',
-        lines: [
-          {
-            lineId: foreignPurchaseLineId,
-            productId: foreignProductId,
-            quantityThousandths: '1000',
-            lineCostCents: '100',
-          },
-        ],
-      }),
-    })
-  ).code,
-  'purchase_recorded',
-);
+const foreignPurchaseEnv = foreignEnvelope('purchase.record', {
+  purchaseId: foreignPurchaseId,
+  supplierId: foreignSupplierId,
+  purchaseDate: '2026-10-06',
+  lines: [
+    {
+      lineId: foreignPurchaseLineId,
+      productId: foreignProductId,
+      quantityThousandths: '1000',
+      lineCostCents: '100',
+    },
+  ],
+});
+seedHistoricalPurchase(sql, {
+  shopId: foreignShopId,
+  supplierId: foreignSupplierId,
+  supplierName: 'Foreign Synthetic Supplier',
+  actor: foreignOwner,
+  sessionId: foreignSessionId,
+  operation: foreignPurchaseEnv,
+  purchaseId: foreignPurchaseId,
+  purchaseDate: '2026-10-06',
+  lines: [
+    {
+      lineId: foreignPurchaseLineId,
+      productId: foreignProductId,
+      quantityThousandths: '1000',
+      lineCostCents: '100',
+    },
+  ],
+});
 const foreignOwnCosts = await request(
   `/rest/v1/purchase_line_cost_view?shop_id=eq.${foreignShopId}&purchase_line_id=eq.${foreignPurchaseLineId}&select=purchase_line_id,line_cost_cents`,
   { token: foreignOwner.token },
@@ -2968,8 +3047,8 @@ await transition('resume_shop_trading', sessionId);
 await transition('begin_shop_closing', sessionId);
 await transition('close_shop_session', sessionId);
 
-// A CLOSED latest session is permitted for owner procurement and bootstrap opening,
-// but cannot receive, convert, write off, or record emergency stock.
+// Historical purchase records remain visible after close, and bootstrap opening
+// may reference a CLOSED latest session. New Procurement authoring stays retired.
 const closedPurchaseEnv = envelope(
   'purchase.record',
   {
@@ -2987,10 +3066,22 @@ const closedPurchaseEnv = envelope(
   },
   { actor: owner, session: sessionId },
 );
-assert.equal(
-  (await call(owner.token, 'purchase_record', { p_envelope: closedPurchaseEnv })).code,
-  'purchase_recorded',
-);
+seedHistoricalPurchase(sql, {
+  shopId,
+  supplierId,
+  supplierName: 'Synthetic Supplier',
+  actor: owner,
+  sessionId,
+  operation: closedPurchaseEnv,
+  purchaseId: closedPurchaseEnv.payload.purchaseId,
+  purchaseDate: closedPurchaseEnv.payload.purchaseDate,
+  lines: closedPurchaseEnv.payload.lines.map((line) => ({
+    lineId: line.lineId,
+    productId: line.productId,
+    quantityThousandths: line.quantityThousandths,
+    lineCostCents: line.lineCostCents,
+  })),
+});
 const closedOpeningProduct = await product('Closed session opening');
 assert.equal(
   (
@@ -3035,10 +3126,22 @@ const openStatePurchase = envelope(
   },
   { actor: owner, session: openSessionId },
 );
-assert.equal(
-  (await call(owner.token, 'purchase_record', { p_envelope: openStatePurchase })).code,
-  'purchase_recorded',
-);
+seedHistoricalPurchase(sql, {
+  shopId,
+  supplierId,
+  supplierName: 'Synthetic Supplier',
+  actor: owner,
+  sessionId: openSessionId,
+  operation: openStatePurchase,
+  purchaseId: openStatePurchase.payload.purchaseId,
+  purchaseDate: openStatePurchase.payload.purchaseDate,
+  lines: openStatePurchase.payload.lines.map((line) => ({
+    lineId: line.lineId,
+    productId: line.productId,
+    quantityThousandths: line.quantityThousandths,
+    lineCostCents: line.lineCostCents,
+  })),
+});
 const stalePurchase = structuredClone(openStatePurchase);
 stalePurchase.operationId = randomUUID();
 stalePurchase.localSequence = ++seq;
@@ -3048,8 +3151,8 @@ stalePurchase.shopSessionId = sessionId;
 const stalePurchaseResult = await call(owner.token, 'purchase_record', {
   p_envelope: stalePurchase,
 });
-assert.equal(stalePurchaseResult.state, 'needs_attention');
-assert.equal(stalePurchaseResult.code, 'session_not_current');
+assert.equal(stalePurchaseResult.state, 'rejected');
+assert.equal(stalePurchaseResult.code, 'procurement_retired');
 const staleOpening = envelope(
   'inventory.opening_balance',
   {

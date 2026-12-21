@@ -9,6 +9,7 @@ import {
 } from '../packages/sync-contracts/src/owner-dashboard.ts';
 import { isResumeRpc, withCurrentClosingAttempt } from './resume-shop-trading.mjs';
 import { withCommittedFixture } from './with-committed-fixture.mjs';
+import { seedHistoricalPurchase, seedHistoricalSupplier } from './historical-purchase-fixtures.mjs';
 
 const env = localSupabaseEnvironment();
 const url = requireLocalUrl(env.API_URL);
@@ -3468,15 +3469,17 @@ await call(foreign.token, 'record_opening_cash_float', {
 await call(foreign.token, 'activate_shop_session', { p_session_id: foreignSessionId });
 const localSupplierId = randomUUID();
 const foreignSupplierId = randomUUID();
-await call(owner.token, 'create_supplier', {
-  p_supplier_id: localSupplierId,
-  p_shop_id: shopId,
-  p_name: 'Anti-oracle local supplier',
+seedHistoricalSupplier(sql, {
+  shopId,
+  supplierId: localSupplierId,
+  name: 'Anti-oracle local supplier',
+  actorId: owner.id,
 });
-await call(foreign.token, 'create_supplier', {
-  p_supplier_id: foreignSupplierId,
-  p_shop_id: foreignShopId,
-  p_name: 'Anti-oracle foreign supplier',
+seedHistoricalSupplier(sql, {
+  shopId: foreignShopId,
+  supplierId: foreignSupplierId,
+  name: 'Anti-oracle foreign supplier',
+  actorId: foreign.id,
 });
 const localPurchaseProductId = randomUUID();
 await call(owner.token, 'create_product', {
@@ -3519,7 +3522,14 @@ const foreignDigitalPolicy = await call(foreign.token, 'set_digital_sale_policy'
   p_expected_version: 0,
 });
 assert.equal(foreignDigitalPolicy.code, 'policy_recorded');
-const submitPurchase = async ({ token, actor, operationShop, session, supplier, product }) => {
+const submitPurchase = async ({
+  actor,
+  operationShop,
+  session,
+  supplier,
+  supplierName,
+  product,
+}) => {
   const purchaseId = randomUUID();
   const operation = {
     envelopeVersion: 1,
@@ -3548,8 +3558,22 @@ const submitPurchase = async ({ token, actor, operationShop, session, supplier, 
       ],
     },
   };
-  const result = await call(token, 'purchase_record', { p_envelope: operation });
-  assert.equal(result.code, 'purchase_recorded');
+  seedHistoricalPurchase(sql, {
+    shopId: operationShop,
+    supplierId: supplier,
+    supplierName,
+    actor,
+    sessionId: session,
+    operation,
+    purchaseId,
+    purchaseDate: operation.payload.purchaseDate,
+    lines: operation.payload.lines.map((line) => ({
+      lineId: line.lineId,
+      productId: line.productId,
+      quantityThousandths: line.quantityThousandths,
+      lineCostCents: line.lineCostCents,
+    })),
+  });
   return purchaseId;
 };
 const sameShopPurchaseId = await submitPurchase({
@@ -3558,6 +3582,7 @@ const sameShopPurchaseId = await submitPurchase({
   operationShop: shopId,
   session: antiSessionId,
   supplier: localSupplierId,
+  supplierName: 'Anti-oracle local supplier',
   product: localPurchaseProductId,
 });
 const foreignPurchaseId = await submitPurchase({
@@ -3566,6 +3591,7 @@ const foreignPurchaseId = await submitPurchase({
   operationShop: foreignShopId,
   session: foreignSessionId,
   supplier: foreignSupplierId,
+  supplierName: 'Anti-oracle foreign supplier',
   product: foreignProductId,
 });
 const submitPurchasePayment = async (purchaseId, actor = owner) => {
