@@ -189,6 +189,13 @@ await call(owner.token, 'create_product', {
   p_price_id: null,
   p_price_cents: null,
 });
+const digitalPolicy = await call(owner.token, 'set_digital_sale_policy', {
+  p_shop_id: shopId,
+  p_enabled: true,
+  p_ceiling_cents: '9223372036854775807',
+  p_expected_version: 0,
+});
+assert.equal(digitalPolicy.code, 'policy_recorded');
 const inventoryOnly = await product('Inventory only', 'each', 'not_for_sale');
 const tray = await product('Conversion input', 'litre');
 const output = await product('Conversion output', 'litre');
@@ -505,7 +512,7 @@ assert.equal(
   1,
 );
 const digitalSaleId = randomUUID();
-const digitalSale = await call(worker.token, 'create_sale', {
+const digitalSale = await call(worker.token, 'record_digital_sale', {
   p_envelope: envelope('sale.create', {
     saleId: digitalSaleId,
     lines: [

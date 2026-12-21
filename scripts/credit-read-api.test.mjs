@@ -338,6 +338,15 @@ await rpc(owner.token, 'create_product', {
   p_price_id: null,
   p_price_cents: null,
 });
+const digitalPolicy = unwrap(
+  await rpc(owner.token, 'set_digital_sale_policy', {
+    p_shop_id: shopId,
+    p_enabled: true,
+    p_ceiling_cents: '9223372036854775807',
+    p_expected_version: 0,
+  }),
+);
+assert.equal(digitalPolicy.code, 'policy_recorded');
 async function submitCreditSale(customer, cents) {
   const operation = {
     envelopeVersion: 1,
@@ -377,7 +386,7 @@ async function submitCreditSale(customer, cents) {
   );
   operation.operationId = reservation.operationId;
   return unwrap(
-    await rpc(worker.token, 'create_sale', {
+    await rpc(worker.token, 'record_digital_sale', {
       p_envelope: operation,
     }),
   );
