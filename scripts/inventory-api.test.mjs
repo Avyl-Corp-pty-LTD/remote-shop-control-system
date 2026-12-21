@@ -394,15 +394,23 @@ const duplicatePurchaseResult = await call(owner.token, 'purchase_record', {
   p_envelope: duplicatePurchaseEnv,
 });
 assert.equal(duplicatePurchaseResult.code, 'procurement_retired');
+assert.deepEqual(
+  await rows(
+    'operations',
+    `shop_id=eq.${shopId}&operation_id=eq.${duplicatePurchaseEnv.operationId}&select=state,result_code`,
+  ),
+  [{ state: 'rejected', result_code: 'procurement_retired' }],
+  'retired authoring records an idempotent refusal',
+);
 assert.equal(
   (
     await rows(
-      'operations',
-      `shop_id=eq.${shopId}&operation_id=eq.${duplicatePurchaseEnv.operationId}&select=operation_id`,
+      'purchases',
+      `shop_id=eq.${shopId}&id=eq.${duplicatePurchasePayload.purchaseId}&select=id`,
     )
   ).length,
   0,
-  'retired purchase authoring creates no operation',
+  'retired purchase authoring creates no purchase record',
 );
 const purchaseEntityConflictBase = await recordPurchase(saleProduct.id, '1000');
 const purchaseEntityConflict = await call(owner.token, 'purchase_record', {
