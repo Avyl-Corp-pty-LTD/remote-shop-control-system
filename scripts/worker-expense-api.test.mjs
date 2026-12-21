@@ -143,6 +143,13 @@ await call(owner.token, 'create_product', {
   p_price_id: null,
   p_price_cents: null,
 });
+const digitalPolicy = await call(owner.token, 'set_digital_sale_policy', {
+  p_shop_id: shopId,
+  p_enabled: true,
+  p_ceiling_cents: '9223372036854775807',
+  p_expected_version: 0,
+});
+assert.equal(digitalPolicy.code, 'policy_recorded');
 
 const deviceId = randomUUID();
 let sequence = 0;
@@ -289,7 +296,7 @@ assert.deepEqual(pair.map(outcome), ['accepted/expense_recorded', 'accepted/expe
 // Lane safety: a terminal expense never blocks the next sale in the lane
 // ---------------------------------------------------------------------------
 const laneExpense = await expense(worker1, expensePayload('supplies'), { session: randomUUID() });
-const laneSale = await call(worker1.token, 'create_sale', {
+const laneSale = await call(worker1.token, 'record_digital_sale', {
   p_envelope: envelope(
     worker1,
     'sale.create',
@@ -316,7 +323,7 @@ assert.equal(
   'accepted/sale_recorded',
   'the lane advances past the terminal expense',
 );
-const saleWaiting = await call(worker1.token, 'create_sale', {
+const saleWaiting = await call(worker1.token, 'record_digital_sale', {
   p_envelope: envelope(
     worker1,
     'sale.create',
@@ -342,7 +349,7 @@ assert.equal(
   'awaiting_dependencies/dependencies_pending',
   'Sale dependency waiting is unchanged',
 );
-const saleMissingSession = await call(worker1.token, 'create_sale', {
+const saleMissingSession = await call(worker1.token, 'record_digital_sale', {
   p_envelope: envelope(
     worker1,
     'sale.create',
