@@ -25,6 +25,28 @@ const sql = (statement) =>
     },
   ).trim();
 const q = (value) => `'${String(value).replaceAll("'", "''")}'`;
+const canonicalDeposit = (shopId, depositId) => {
+  const result = sql(`
+    select jsonb_build_object(
+      'id',id::text,'shop_id',shop_id::text,'shop_session_id',shop_session_id::text,
+      'operation_id',operation_id::text,'custody_request_id',custody_request_id::text,
+      'policy_id',policy_id::text,'amount_cents',amount_cents::text,
+      'available_before_cents',available_before_cents::text,
+      'petty_cash_target_cents',petty_cash_target_cents::text,
+      'expected_deposit_cents',expected_deposit_cents::text,'variance_cents',variance_cents::text
+    )::text
+    from public.bank_deposits
+    where shop_id=${q(shopId)} and id=${q(depositId)}
+  `);
+  return result ? JSON.parse(result) : null;
+};
+const depositSnapshot = (deposit) => ({
+  available_before_cents: deposit.available_before_cents,
+  petty_cash_target_cents: deposit.petty_cash_target_cents,
+  expected_deposit_cents: deposit.expected_deposit_cents,
+  amount_cents: deposit.amount_cents,
+  variance_cents: deposit.variance_cents,
+});
 async function request(path, { token = anonKey, key = anonKey, method = 'GET', body } = {}) {
   const response = await fetch(`${url}${path}`, {
     method,
@@ -1158,6 +1180,7 @@ assert.equal(
   0,
   'unsettled custody handovers stay out of the legacy settled-deposit view',
 );
+assert.ok(canonicalDeposit(shopId, firstDepositEnvelope.payload.depositId));
 assert.equal(
   (
     await rows(
@@ -1200,7 +1223,8 @@ assert.equal(
       `shop_id=eq.${shopId}&id=eq.${depositReplayEnv.payload.depositId}&select=id`,
     )
   ).length,
-  1,
+  0,
+  'an unsettled replay remains absent from the legacy settled-deposit view',
 );
 assert.equal(
   (
@@ -1217,15 +1241,26 @@ const deposits = await rows(
   'bank_deposit_view',
   `shop_id=eq.${shopId}&select=id,shop_session_id,amount_cents,available_before_cents,expected_deposit_cents,variance_cents&order=recorded_at.asc`,
 );
-const snapshots = deposits
-  .map((x) => BigInt(x.expected_deposit_cents))
+assert.equal(deposits.length, 0, 'new custody handovers are omitted from the legacy view');
+const canonicalDeposits = JSON.parse(
+  sql(`
+    select coalesce(jsonb_agg(jsonb_build_object(
+      'expected_deposit_cents',expected_deposit_cents::text,
+      'variance_cents',variance_cents::text
+    ) order by recorded_at,id),'[]'::jsonb)::text
+    from public.bank_deposits
+    where shop_id=${q(shopId)} and shop_session_id=${q(sessionId)} and custody_request_id is not null
+  `),
+);
+const snapshots = canonicalDeposits
+  .map((deposit) => BigInt(deposit.expected_deposit_cents))
   .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 assert.equal(snapshots.length, 4);
 assert.equal(snapshots[0], 25249n);
 assert.equal(snapshots[2], 40249n);
 assert.equal(snapshots[3], 100249n);
 assert.ok(snapshots[1] === 30249n || snapshots[1] === 35249n);
-assert.equal(deposits[0].variance_cents, '-40249');
+assert.equal(canonicalDeposits[0].variance_cents, '-40249');
 await call(owner.token, 'begin_shop_closing', { p_session_id: sessionId });
 const closingContext = await call(owner.token, 'owner_closing_context', {
   p_shop_id: shopId,
@@ -1948,13 +1983,10 @@ const independentVarianceDeposit = await call(worker.token, 'bank_deposit_record
   p_envelope: independentVarianceDepositEnvelope,
 });
 assert.equal(independentVarianceDeposit.state, 'accepted');
-const independentVarianceDepositRow = (
-  await rows(
-    owner.token,
-    'bank_deposits',
-    `shop_id=eq.${shopId}&id=eq.${independentVarianceDepositEnvelope.payload.depositId}&select=id,variance_cents`,
-  )
-)[0];
+const independentVarianceDepositRow = canonicalDeposit(
+  shopId,
+  independentVarianceDepositEnvelope.payload.depositId,
+);
 assert.ok(
   BigInt(independentVarianceDepositRow.variance_cents) !== 0n,
   'the next-session deposit has a nonzero canonical deposit variance',
@@ -2080,15 +2112,10 @@ assert.equal(
       `shop_id=eq.${shopId}&id=eq.${sharedDepositId}&select=id`,
     )
   ).length,
-  1,
+  0,
+  'unsettled handovers stay outside the legacy deposit view',
 );
-const policyV1BeforeChange = (
-  await rows(
-    owner.token,
-    'bank_deposit_view',
-    `shop_id=eq.${shopId}&id=eq.${sharedDepositId}&select=id,policy_id,petty_cash_target_cents,available_before_cents,expected_deposit_cents,amount_cents,variance_cents`,
-  )
-)[0];
+const policyV1BeforeChange = canonicalDeposit(shopId, sharedDepositId);
 assert.equal(policyV1BeforeChange.policy_id, policyId);
 assert.equal(policyV1BeforeChange.petty_cash_target_cents, '15000');
 const nextPolicyId = randomUUID();
@@ -2107,10 +2134,20 @@ assert.equal(
   (await call(worker.token, 'bank_deposit_record', { p_envelope: policyV2DepositEnv })).code,
   'cash_handed_over',
 );
-const policySnapshots = await rows(
-  owner.token,
-  'bank_deposit_view',
-  `shop_id=eq.${shopId}&id=in.(${sharedDepositId},${policyV2DepositEnv.payload.depositId})&select=id,policy_id,petty_cash_target_cents,available_before_cents,expected_deposit_cents,variance_cents`,
+const policySnapshots = [
+  policyV1BeforeChange,
+  canonicalDeposit(shopId, policyV2DepositEnv.payload.depositId),
+];
+assert.equal(
+  (
+    await rows(
+      owner.token,
+      'bank_deposit_view',
+      `shop_id=eq.${shopId}&id=in.(${sharedDepositId},${policyV2DepositEnv.payload.depositId})&select=id`,
+    )
+  ).length,
+  0,
+  'unsettled policy snapshots stay outside the legacy deposit view',
 );
 assert.deepEqual(
   policySnapshots
@@ -2124,7 +2161,14 @@ assert.deepEqual(
 );
 const retainedPolicyV1 = policySnapshots.find((x) => x.id === sharedDepositId);
 assert.deepEqual(
-  retainedPolicyV1,
+  {
+    id: retainedPolicyV1.id,
+    policy_id: retainedPolicyV1.policy_id,
+    petty_cash_target_cents: retainedPolicyV1.petty_cash_target_cents,
+    available_before_cents: retainedPolicyV1.available_before_cents,
+    expected_deposit_cents: retainedPolicyV1.expected_deposit_cents,
+    variance_cents: retainedPolicyV1.variance_cents,
+  },
   {
     id: sharedDepositId,
     policy_id: policyV1BeforeChange.policy_id,
@@ -2456,19 +2500,26 @@ assert.equal(
   (await call(worker.token, 'bank_deposit_record', { p_envelope: excessiveDepositEnv })).code,
   'cash_handed_over',
 );
-const excessiveDepositView = await rows(
-  owner.token,
-  'bank_deposit_view',
-  `shop_id=eq.${shopId}&id=eq.${excessiveDepositEnv.payload.depositId}&select=available_before_cents,expected_deposit_cents,amount_cents,exceeds_available`,
+const excessiveDepositSnapshot = canonicalDeposit(shopId, excessiveDepositEnv.payload.depositId);
+assert.deepEqual(
+  [
+    excessiveDepositSnapshot.available_before_cents,
+    excessiveDepositSnapshot.expected_deposit_cents,
+    excessiveDepositSnapshot.amount_cents,
+    BigInt(excessiveDepositSnapshot.amount_cents) >
+      BigInt(excessiveDepositSnapshot.available_before_cents),
+  ],
+  ['0', '0', '100', true],
 );
-assert.deepEqual(excessiveDepositView, [
-  {
-    available_before_cents: '0',
-    expected_deposit_cents: '0',
-    amount_cents: '100',
-    exceeds_available: true,
-  },
-]);
+assert.deepEqual(
+  await rows(
+    owner.token,
+    'bank_deposit_view',
+    `shop_id=eq.${shopId}&id=eq.${excessiveDepositEnv.payload.depositId}&select=id`,
+  ),
+  [],
+  'unsettled excessive handover stays outside the legacy deposit view',
+);
 const underflowExpenseEnv = ownerEnvelope(
   'expense.record',
   {
@@ -2671,14 +2722,8 @@ assert.equal(
   (await call(worker.token, 'bank_deposit_record', { p_envelope: partialOne })).code,
   'cash_handed_over',
 );
-const partialOneView = (
-  await rows(
-    owner.token,
-    'bank_deposit_view',
-    `shop_id=eq.${partialShopId}&id=eq.${partialOne.payload.depositId}&select=available_before_cents,petty_cash_target_cents,expected_deposit_cents,amount_cents,variance_cents`,
-  )
-)[0];
-assert.deepEqual(partialOneView, {
+const partialOneView = canonicalDeposit(partialShopId, partialOne.payload.depositId);
+assert.deepEqual(depositSnapshot(partialOneView), {
   available_before_cents: '115000',
   petty_cash_target_cents: '15000',
   expected_deposit_cents: '100000',
@@ -2690,14 +2735,8 @@ assert.equal(
   (await call(worker.token, 'bank_deposit_record', { p_envelope: partialTwo })).code,
   'cash_handed_over',
 );
-const partialTwoView = (
-  await rows(
-    owner.token,
-    'bank_deposit_view',
-    `shop_id=eq.${partialShopId}&id=eq.${partialTwo.payload.depositId}&select=available_before_cents,petty_cash_target_cents,expected_deposit_cents,amount_cents,variance_cents`,
-  )
-)[0];
-assert.deepEqual(partialTwoView, {
+const partialTwoView = canonicalDeposit(partialShopId, partialTwo.payload.depositId);
+assert.deepEqual(depositSnapshot(partialTwoView), {
   available_before_cents: '55000',
   petty_cash_target_cents: '15000',
   expected_deposit_cents: '40000',
@@ -2986,14 +3025,8 @@ assert.equal(
   (await call(worker.token, 'bank_deposit_record', { p_envelope: exactDeposit })).code,
   'cash_handed_over',
 );
-const exactDepositSnapshot = (
-  await rows(
-    owner.token,
-    'bank_deposits',
-    `shop_id=eq.${exactShop.id}&id=eq.${exactDeposit.payload.depositId}&select=available_before_cents,expected_deposit_cents,amount_cents,variance_cents`,
-  )
-)[0];
-assert.deepEqual(exactDepositSnapshot, {
+const exactDepositSnapshot = canonicalDeposit(exactShop.id, exactDeposit.payload.depositId);
+assert.deepEqual(depositSnapshot(exactDepositSnapshot), {
   available_before_cents: (9007199254740993n + 50000n - 1234n).toString(),
   expected_deposit_cents: (9007199254740993n + 50000n - 1234n - 15000n).toString(),
   amount_cents: '3000',
@@ -3078,14 +3111,8 @@ assert.equal(
   (await call(worker.token, 'bank_deposit_record', { p_envelope: nearMaxDeposit })).code,
   'cash_handed_over',
 );
-const nearMaxSnapshot = (
-  await rows(
-    owner.token,
-    'bank_deposits',
-    `shop_id=eq.${nearMaxShop.id}&id=eq.${nearMaxDeposit.payload.depositId}&select=available_before_cents,expected_deposit_cents,amount_cents,variance_cents`,
-  )
-)[0];
-assert.deepEqual(nearMaxSnapshot, {
+const nearMaxSnapshot = canonicalDeposit(nearMaxShop.id, nearMaxDeposit.payload.depositId);
+assert.deepEqual(depositSnapshot(nearMaxSnapshot), {
   available_before_cents: nearMaxAvailable.toString(),
   expected_deposit_cents: nearMaxAvailable.toString(),
   amount_cents: '1000',
