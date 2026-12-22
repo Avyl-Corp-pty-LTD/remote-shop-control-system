@@ -43,7 +43,16 @@ begin
     raise exception 'luna_hosted_pg_net_contract_unreviewed';
   end if;
 
-  if to_regprocedure('vault.create_secret(text,text,text)') is null then
+  -- Vault 0.3.2 declares the 4-argument identity signature; the last three
+  -- arguments have defaults, so calls with 1–3 arguments are valid even though
+  -- to_regprocedure('vault.create_secret(text,text,text)') returns NULL.
+  if not exists (
+    select 1
+    from pg_proc p
+    where p.oid = to_regprocedure('vault.create_secret(text,text,text,uuid)')
+      and p.pronargdefaults = 3
+      and p.prorettype = 'uuid'::regtype
+  ) then
     raise exception 'luna_hosted_vault_create_secret_unavailable';
   end if;
 
