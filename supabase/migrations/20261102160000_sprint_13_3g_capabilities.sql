@@ -5,18 +5,21 @@ begin;
 create or replace function rcss_resolution.resolution_boundary_manifest()
 returns text language sql immutable security definer set search_path=''
 as $function$
-  select 'd655c7b6e3c9664aea011a53ef7eb92516fb780ededf86fe199823538d5ac78f'
+  select '72ae4305f87e7a9119b35bc4afc9919e6f9a5b368f44eb6547e0473b5d2a1ead'
 $function$;
 revoke all on function rcss_resolution.resolution_boundary_manifest() from public,anon,authenticated,service_role;
 
--- R7 recomputes the writer's effective catalog boundary.  The pg_net objects
--- are explicitly included because PostgreSQL grants them to PUBLIC; this
--- detects that capability and does not purport to remove it (F-NET).
+-- R7 recomputes the writer's effective catalog boundary. Hosted Supabase
+-- pg_net 0.20.4 can expose exactly http_get/http_post through owner-granted
+-- PUBLIC EXECUTE. Admit only that pinned extension pair; all other capability
+-- additions remain fail-closed and the application writer has no dynamic SQL
+-- or call path to those outbound-request functions.
 create or replace function rcss_resolution.resolution_boundary_intact()
 returns boolean language plpgsql stable security definer set search_path=''
 as $function$
 declare w oid:='rcss_resolution_writer'::regrole::oid; expected_functions oid[]; expected_count integer;
-  actual_count integer; actual_fingerprint text; expected_fingerprint text; saved_search_path text;
+  actual_count integer; actual_functions oid[]; expected_callable_functions oid[]; hosted_pg_net_functions oid[]; hosted_callable_functions oid[];
+  actual_fingerprint text; expected_fingerprint text; saved_search_path text;
 begin
   expected_functions:=array[
     to_regprocedure('public.resolution_verify(jsonb)'),
@@ -49,14 +52,42 @@ begin
     to_regprocedure('net.http_collect_response(bigint,boolean)')
   ];
   expected_count:=cardinality(expected_functions);
-  if expected_count<>28 or array_position(expected_functions,null) is not null then return false; end if;
   expected_fingerprint:=rcss_resolution.resolution_boundary_manifest();
-  if coalesce((select array_agg(p.oid order by p.oid) from pg_catalog.pg_proc p
+  hosted_pg_net_functions:=array[
+    to_regprocedure('net.http_get(text,jsonb,jsonb,integer)'),
+    to_regprocedure('net.http_post(text,jsonb,jsonb,jsonb,integer)')
+  ];
+  if expected_count<>28 or array_position(expected_functions,null) is not null
+     or array_position(hosted_pg_net_functions,null) is not null then return false; end if;
+  expected_callable_functions:=coalesce((select array_agg(distinct u.function_oid order by u.function_oid)
+    from unnest(expected_functions) u(function_oid)),'{}'::oid[]);
+  actual_functions:=coalesce((select array_agg(p.oid order by p.oid) from pg_catalog.pg_proc p
         join pg_catalog.pg_namespace n on n.oid=p.pronamespace
        where p.oid>=16384 and has_function_privilege(w,p.oid,'EXECUTE')
-         and has_schema_privilege(w,n.oid,'USAGE')),'{}'::oid[])
-     is distinct from coalesce((select array_agg(distinct x order by x) from unnest(expected_functions) x),'{}'::oid[])
-  then return false; end if;
+         and has_schema_privilege(w,n.oid,'USAGE')),'{}'::oid[]);
+  if actual_functions is distinct from expected_callable_functions then
+    hosted_callable_functions:=coalesce((select array_agg(distinct u.function_oid order by u.function_oid)
+      from unnest(expected_functions||hosted_pg_net_functions) u(function_oid)),'{}'::oid[]);
+    if actual_functions is distinct from hosted_callable_functions
+       or not exists(select 1 from pg_catalog.pg_extension e
+          join pg_catalog.pg_namespace en on en.oid=e.extnamespace
+         where e.extname='pg_net' and e.extversion='0.20.4' and en.nspname='extensions')
+       or exists(select 1 from unnest(hosted_pg_net_functions) h(function_oid)
+          join pg_catalog.pg_proc p on p.oid=h.function_oid
+         where p.proowner<>'supabase_admin'::regrole
+           or not exists(select 1 from pg_catalog.pg_depend d
+                join pg_catalog.pg_extension e on e.oid=d.refobjid
+               where d.classid='pg_catalog.pg_proc'::regclass and d.objid=p.oid
+                 and d.deptype='e' and e.extname='pg_net')
+           or not exists(select 1 from pg_catalog.aclexplode(coalesce(p.proacl,pg_catalog.acldefault('f',p.proowner))) a
+               where a.grantee=0 and a.grantor='supabase_admin'::regrole and a.privilege_type='EXECUTE')
+           or encode(extensions.digest(pg_catalog.pg_get_functiondef(p.oid),'sha256'),'hex') is distinct from
+              case p.oid
+                when hosted_pg_net_functions[1] then 'a314aa28b0562dc66cc6816ef80ac8572f0f8dad52a2384436aead7f5773e391'
+                when hosted_pg_net_functions[2] then '0f55d7f307a02151f2ced9329d5b5ac8274a7099254fed625aaaa2722764a39b'
+                else null end) then return false; end if;
+  end if;
+  expected_fingerprint:=rcss_resolution.resolution_boundary_manifest();
 
   -- pg_temp is a per-backend namespace created by TEMP-capable sessions (the
   -- reviewed PUBLIC TEMP baseline); it is not persistent schema USAGE/CREATE.
@@ -69,6 +100,15 @@ begin
      or exists(select 1 from pg_catalog.pg_namespace n where n.nspname not like 'pg_temp_%'
       and n.nspname not like 'pg_toast_temp_%' and has_schema_privilege(w,n.oid,'CREATE'))
      or has_database_privilege(w,current_database(),'CREATE') then return false; end if;
+
+
+  -- PostgreSQL 17 adds MAINTAIN as a separate relation capability. The
+  -- managed pg_net queue/response tables are the only reviewed ambient target.
+  if exists(select 1 from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid=c.relnamespace
+      where c.oid>=16384 and c.relkind in ('r','p') and has_schema_privilege(w,n.oid,'USAGE')
+        and has_table_privilege(w,c.oid,'MAINTAIN')
+        and not (n.nspname='net' and c.relname in ('http_request_queue','_http_response')))
+    then return false; end if;
 
   if not rcss_resolution.writer_membership_shape(w) then return false; end if;
   if exists(select 1 from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid=c.relnamespace
@@ -285,12 +325,22 @@ end
 $function$;
 revoke all on function rcss_resolution.guard_resolution_insert() from public,anon,authenticated,service_role;
 
-revoke all on function rcss_resolution.resolution_guard_context(uuid,uuid,text,xid8) from rcss_resolution_writer;
-revoke all on function rcss_resolution.record_write_context(uuid,uuid,xid8) from rcss_resolution_writer;
-revoke all on function rcss_resolution.claim_payload_write_context(uuid,uuid,xid8) from rcss_resolution_writer;
-drop function rcss_resolution.resolution_guard_context(uuid,uuid,text,xid8);
-drop function rcss_resolution.record_write_context(uuid,uuid,xid8);
-drop function rcss_resolution.claim_payload_write_context(uuid,uuid,xid8);
+do $legacy_resolution_helpers$
+begin
+  if to_regprocedure('rcss_resolution.resolution_guard_context(uuid,uuid,text,xid8)') is not null then
+    execute 'revoke all on function rcss_resolution.resolution_guard_context(uuid,uuid,text,xid8) from rcss_resolution_writer';
+    execute 'drop function rcss_resolution.resolution_guard_context(uuid,uuid,text,xid8)';
+  end if;
+  if to_regprocedure('rcss_resolution.record_write_context(uuid,uuid,xid8)') is not null then
+    execute 'revoke all on function rcss_resolution.record_write_context(uuid,uuid,xid8) from rcss_resolution_writer';
+    execute 'drop function rcss_resolution.record_write_context(uuid,uuid,xid8)';
+  end if;
+  if to_regprocedure('rcss_resolution.claim_payload_write_context(uuid,uuid,xid8)') is not null then
+    execute 'revoke all on function rcss_resolution.claim_payload_write_context(uuid,uuid,xid8) from rcss_resolution_writer';
+    execute 'drop function rcss_resolution.claim_payload_write_context(uuid,uuid,xid8)';
+  end if;
+end
+$legacy_resolution_helpers$;
 
 -- Re-pin the versioned evidence contract at its central assertion. Regex
 -- captures the existing hash for the exact signature, then replaces it with
@@ -305,7 +355,17 @@ begin
     'private.resolve_evidence_subject(text,uuid)',
     'public.create_evidence_upload_intent(uuid,text,uuid)'
   ] loop
-    needle:=quote_literal(signature_text)||'::regprocedure,';
+    if signature_text='private.resolve_evidence_subject(text,uuid)' then
+      -- The resolver also appears later in the role-audit list. Anchor to
+      -- its VALUES tuple by including the opening tuple parenthesis, rather
+      -- than matching the later signature-only occurrence.
+      -- The resolver also appears later in the role-audit list. Anchor to
+      -- its VALUES tuple here, including the opening tuple parenthesis, so
+      -- the prior hash cannot be read from the later signature-only list.
+      needle:='('||quote_literal(signature_text)||'::regprocedure,';
+    else
+      needle:=quote_literal(signature_text)||'::regprocedure,';
+    end if;
     offset_value:=pg_catalog.strpos(source,needle);
     if offset_value=0 then raise exception 'sprint_13_3_evidence_pin_missing:%',signature_text; end if;
     prior_hash:=pg_catalog.substr(source,offset_value+pg_catalog.length(needle)+1,64);
@@ -485,7 +545,7 @@ $resolution_owner_integration$;
 create or replace function rcss_resolution.resolution_boundary_manifest()
 returns text language sql immutable security definer set search_path=''
 as $function$
-  select 'd655c7b6e3c9664aea011a53ef7eb92516fb780ededf86fe199823538d5ac78f'
+  select '72ae4305f87e7a9119b35bc4afc9919e6f9a5b368f44eb6547e0473b5d2a1ead'
 $function$;
 revoke all on function rcss_resolution.resolution_boundary_manifest() from public,anon,authenticated,service_role;
 

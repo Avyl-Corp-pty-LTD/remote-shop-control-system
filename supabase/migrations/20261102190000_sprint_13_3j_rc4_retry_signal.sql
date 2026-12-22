@@ -7,7 +7,7 @@ begin
   if not rcss_resolution.resolution_boundary_intact()
      or encode(extensions.digest(pg_get_functiondef('public.resolution_verify(jsonb)'::regprocedure),'sha256'),'hex')
        is distinct from '7b367b011e8648e66bff301498702b4f56f8bac448c36e5cdbff488e181b05f6'
-     or rcss_resolution.resolution_boundary_manifest() is distinct from '4e58a63d642fd16d68488b10951f4b04f7230ed2274fb0b0cb83337384a30fc4' then
+     or rcss_resolution.resolution_boundary_manifest() is distinct from 'ebba183d9a67e3ea51e3a978eed8d0ac90db11db1458df43afe6ac2629dd7a56' then
     raise exception 'sprint_13_3j_rc4_source_baseline_mismatch' using errcode='P0001';
   end if;
 end
@@ -48,7 +48,7 @@ revoke create on schema public from rcss_resolution_writer;
 create or replace function rcss_resolution.resolution_boundary_manifest()
 returns text language sql immutable security definer set search_path=''
 as $function$
-  select 'b2663b2ffb522b788dac73da05fd203745d064e43c8dd7afe3e30d07d54dc8a2'
+  select 'a132c7f47bbc147c1fc8ee5dd24b80a4b1944b324413d3e178cf2fadd0e7ead5'
 $function$;
 revoke all on function rcss_resolution.resolution_boundary_manifest() from public,anon,authenticated,service_role;
 
@@ -56,7 +56,7 @@ do $rc4_postconditions$
 declare definition text;
 begin
   definition:=pg_catalog.pg_get_functiondef('public.resolution_verify(jsonb)'::regprocedure);
-  if rcss_resolution.resolution_boundary_manifest() is distinct from 'b2663b2ffb522b788dac73da05fd203745d064e43c8dd7afe3e30d07d54dc8a2'
+  if rcss_resolution.resolution_boundary_manifest() is distinct from 'a132c7f47bbc147c1fc8ee5dd24b80a4b1944b324413d3e178cf2fadd0e7ead5'
      or not rcss_resolution.resolution_boundary_intact()
      or pg_catalog.pg_get_userbyid((select p.proowner from pg_catalog.pg_proc p where p.oid='public.resolution_verify(jsonb)'::regprocedure))<>'rcss_resolution_writer'
      or pg_catalog.array_position((select p.proconfig from pg_catalog.pg_proc p where p.oid='public.resolution_verify(jsonb)'::regprocedure),'search_path=""') is null

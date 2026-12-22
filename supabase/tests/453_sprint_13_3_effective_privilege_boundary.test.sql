@@ -3,6 +3,45 @@ select no_plan();
 
 select is(rcss_resolution.resolution_boundary_intact(),true,'the PostgreSQL 17 role and capability manifest matches the reviewed baseline');
 select lives_ok($$select rcss_resolution.assert_writer_privilege_graph()$$,'migration privilege assertion accepts the actual platform grant shape');
+
+-- Supabase's hosted pg_net 0.20.4 may grant exactly these two extension
+-- functions to PUBLIC. Reproduce the hosted grant owner and verify that only
+-- this exact, pinned platform difference is admitted.
+set local role supabase_admin;
+grant execute on function net.http_get(text,jsonb,jsonb,integer) to public;
+grant execute on function net.http_post(text,jsonb,jsonb,jsonb,integer) to public;
+reset role;
+select ok(has_function_privilege('rcss_resolution_writer','net.http_get(text,jsonb,jsonb,integer)','execute')
+  and has_function_privilege('rcss_resolution_writer','net.http_post(text,jsonb,jsonb,jsonb,integer)','execute'),
+  'hosted pg_net grants reach the isolated writer only through the expected PUBLIC ACL');
+select is(rcss_resolution.resolution_boundary_intact(),true,
+  'C1-C7 accepts exactly the pinned Supabase pg_net 0.20.4 PUBLIC grant pair');
+select is((select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+  cross join lateral aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+  where n.nspname='net' and p.proname in ('http_get','http_post') and a.grantee=0
+    and a.grantor='supabase_admin'::regrole and a.privilege_type='EXECUTE'),2,
+  'the exception is limited to owner-granted EXECUTE on the two pg_net functions');
+select is((select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+  where p.oid>=16384 and p.prokind='f' and has_function_privilege('rcss_resolution_writer',p.oid,'execute')
+    and has_schema_privilege('rcss_resolution_writer',n.oid,'usage')
+    and (position('EXECUTE ' in upper(pg_get_functiondef(p.oid)))>0
+      or position('net.http_get(' in lower(pg_get_functiondef(p.oid)))>0
+      or position('net.http_post(' in lower(pg_get_functiondef(p.oid)))>0)),0,
+  'the writer-callable application function graph has no dynamic SQL or pg_net get/post call path');
+
+set local role supabase_admin;
+create function net.luna_unreviewed_capability_probe() returns integer
+  language sql immutable set search_path='' as $$ select 1 $$;
+grant execute on function net.luna_unreviewed_capability_probe() to public;
+reset role;
+select is(rcss_resolution.resolution_boundary_intact(),false,
+  'an additional PUBLIC-callable function in net remains rejected');
+set local role supabase_admin;
+drop function net.luna_unreviewed_capability_probe();
+reset role;
+select is(rcss_resolution.resolution_boundary_intact(),true,
+  'removing the unreviewed net function restores the exact approved graph');
+
 revoke rcss_resolution_writer from postgres;
 grant rcss_resolution_writer to postgres with inherit false, set false;
 select is(rcss_resolution.writer_membership_shape('rcss_resolution_writer'::regrole::oid),false,
