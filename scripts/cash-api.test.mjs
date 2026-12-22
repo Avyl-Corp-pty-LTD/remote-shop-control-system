@@ -2421,14 +2421,13 @@ const lateDeposit = await call(worker.token, 'cash_deposit_command', {
 assert.equal(lateDeposit.state, 'needs_attention');
 assert.equal(lateDeposit.code, 'session_cash_counted');
 assert.equal(
-  (
-    await rows(
-      owner.token,
-      'bank_deposits',
-      `shop_id=eq.${shopId}&custody_request_id=eq.${lateDepositRequestId}&select=id`,
-    )
-  ).length,
-  0,
+  sql(`
+    select count(*)::text
+    from public.bank_deposits
+    where shop_id=${q(shopId)} and custody_request_id=${q(lateDepositRequestId)}
+  `),
+  '0',
+  'a late deposit after stock and cash counts creates no canonical deposit row',
 );
 await call(owner.token, 'close_shop_session', { p_session_id: nextSessionId });
 const closedLateSaleEnvelope = {
