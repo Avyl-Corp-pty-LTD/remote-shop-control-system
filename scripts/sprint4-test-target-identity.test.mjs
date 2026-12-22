@@ -981,7 +981,7 @@ test('actual runner entry rejects live system, ledger and executor mismatches be
       const docker = join(bin, `docker-${index}`);
       writeFileSync(
         docker,
-        `#!/bin/sh\nprintf '%s\\n' "$*" >> '${callLog}'\nif [ "$1" = inspect ]; then printf '%s\\n' '${c}'; elif [ "$1" = network ]; then printf '%s\\n' '${n}'; elif [ "$1" = image ]; then printf '%s\\n' '${i}'; elif [ "$1" = exec ]; then case "$*" in *sha256sum*) printf '%s\\n' '${hashes.split('\n').join("' '")}';; *supabase_admin*) printf '%s\\n' '${auth}';; *) printf '%s\\n' '${row}';; esac; else exit 74; fi\n`,
+        `#!/bin/sh\nprintf '%s\\n' "$*" >> '${callLog}'\nif [ "$1" = inspect ]; then printf '%s\\n' '${c}'; elif [ "$1" = network ]; then printf '%s\\n' '${n}'; elif [ "$1" = image ]; then printf '%s\\n' '${i}'; elif [ "$1" = exec ]; then case "$*" in *sha256sum*) printf '%s\\n' '${hashes.split('\n').join("' '")}';; *supabase_admin*) cat >/dev/null; printf '%s\\n' '${auth}';; *) cat >/dev/null; printf '%s\\n' '${row}';; esac; else exit 74; fi\n`,
       );
       chmodSync(docker, 0o755);
       const runnerBin = join(temp, `runner-${index}`);
