@@ -2060,18 +2060,25 @@ async function faulted(env, fault, token) {
   await assertOperationRolledBack(env.operationId);
   return result;
 }
+const unexpectedUniqueInput = await initializedProduct('Unique fault conversion input');
+const unexpectedUniqueOutput = await initializedProduct('Unique fault conversion output');
 const unexpectedUniqueEnv = envelope(
-  'purchase.record',
+  'inventory.convert',
   {
-    purchaseId: randomUUID(),
-    supplierId,
-    purchaseDate: '2026-10-06',
-    lines: [
+    conversionId: randomUUID(),
+    inputs: [
       {
         lineId: randomUUID(),
-        productId: saleProduct.id,
+        productId: unexpectedUniqueInput.id,
         quantityThousandths: '1000',
-        lineCostCents: '100',
+        declaredLossThousandths: '0',
+      },
+    ],
+    outputs: [
+      {
+        lineId: randomUUID(),
+        productId: unexpectedUniqueOutput.id,
+        quantityThousandths: '1000',
       },
     ],
   },
