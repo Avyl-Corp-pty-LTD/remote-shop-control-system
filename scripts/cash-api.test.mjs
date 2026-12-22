@@ -73,7 +73,7 @@ async function depositActor(member, shopId) {
   const cached = depositActorCache.get(key);
   if (cached) return cached;
   const membership = await admin(
-    `/rest/v1/shop_memberships?shop_id=eq.${shopId}&user_id=eq.${member.id}&select=id`,
+    `/rest/v1/shop_memberships?shop_id=eq.${shopId}&user_id=eq.${member.id}&revoked_at=is.null&select=id`,
     'GET',
   );
   assert.equal(membership.response.status, 200, JSON.stringify(membership.body));
@@ -117,7 +117,7 @@ async function prepareCurrentDeposit(envelope) {
     const worker = usersById.get(envelope.actorId);
     assert.ok(worker, 'deposit fixture actor was created by this test suite');
     const ownerRow = await admin(
-      `/rest/v1/shop_memberships?shop_id=eq.${envelope.shopId}&role=eq.owner&select=user_id`,
+      `/rest/v1/shop_memberships?shop_id=eq.${envelope.shopId}&role=eq.owner&revoked_at=is.null&select=user_id`,
       'GET',
     );
     assert.equal(ownerRow.response.status, 200, JSON.stringify(ownerRow.body));
