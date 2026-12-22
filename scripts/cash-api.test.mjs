@@ -2009,9 +2009,17 @@ assert.ok(
   independentDepositAttentionIds.some(
     (item) =>
       item.attentionId ===
+      `custody_outstanding:${independentVarianceDepositEnvelope.payload.requestId}`,
+  ),
+  'reviewing the prior cash-count variance does not close an outstanding custody handover',
+);
+assert.ok(
+  independentDepositAttentionIds.every(
+    (item) =>
+      item.attentionId !==
       `deposit_variance:${independentVarianceDepositEnvelope.payload.depositId}`,
   ),
-  'reviewing the prior cash-count variance does not close an open deposit variance',
+  'a cash handover is not reported as an unsettled bank deposit variance',
 );
 const saleBeforeClosingEnv = {
   ...envelope(
