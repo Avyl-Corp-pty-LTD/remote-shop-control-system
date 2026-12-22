@@ -1155,7 +1155,8 @@ assert.equal(
       `shop_id=eq.${shopId}&id=eq.${firstDepositEnvelope.payload.depositId}&select=id`,
     )
   ).length,
-  1,
+  0,
+  'unsettled custody handovers stay out of the legacy settled-deposit view',
 );
 assert.equal(
   (
