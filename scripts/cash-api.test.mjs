@@ -41,8 +41,138 @@ async function request(path, { token = anonKey, key = anonKey, method = 'GET', b
 const admin = (path, method, body) =>
   request(path, { method, body, key: serviceKey, token: serviceKey });
 const digitalProducts = new Set();
+const usersById = new Map();
+const depositActorCache = new Map();
+const depositSequence = new Map();
+const preparedDeposits = new Map();
+
+async function depositActor(member, shopId) {
+  const key = `${shopId}:${member.id}`;
+  const cached = depositActorCache.get(key);
+  if (cached) return cached;
+  const membership = await admin(
+    `/rest/v1/shop_memberships?shop_id=eq.${shopId}&user_id=eq.${member.id}&select=id`,
+    'GET',
+  );
+  assert.equal(membership.response.status, 200, JSON.stringify(membership.body));
+  assert.equal(membership.body.length, 1, `deposit participant has one membership in ${shopId}`);
+  const actor = { membershipId: membership.body[0].id, deviceId: randomUUID() };
+  await call(member.token, 'register_device_actor', {
+    p_shop_id: shopId,
+    p_device_id: actor.deviceId,
+  });
+  depositActorCache.set(key, actor);
+  return actor;
+}
+
+function custodyOperation(member, shopId, sessionId, actor, operationType, payload) {
+  const key = `${shopId}:${member.id}`;
+  const localSequence = (depositSequence.get(key) ?? 0) + 1;
+  depositSequence.set(key, localSequence);
+  return {
+    envelopeVersion: 1,
+    operationId: randomUUID(),
+    operationType,
+    payloadVersion: 1,
+    shopId,
+    actorId: member.id,
+    actorMembershipId: actor.membershipId,
+    deviceId: actor.deviceId,
+    localSequence,
+    shopSessionId: sessionId,
+    clientCreatedAt: new Date().toISOString(),
+    timezone: 'Africa/Johannesburg',
+    dependencyIds: [],
+    payload,
+  };
+}
+
+async function prepareCurrentDeposit(envelope) {
+  if (envelope.payloadVersion === 2) return envelope;
+  const key = `${envelope.shopId}:${envelope.operationId}`;
+  if (preparedDeposits.has(key)) return preparedDeposits.get(key);
+  const preparation = (async () => {
+    const worker = usersById.get(envelope.actorId);
+    assert.ok(worker, 'deposit fixture actor was created by this test suite');
+    const ownerRow = await admin(
+      `/rest/v1/shop_memberships?shop_id=eq.${envelope.shopId}&role=eq.owner&select=user_id`,
+      'GET',
+    );
+    assert.equal(ownerRow.response.status, 200, JSON.stringify(ownerRow.body));
+    assert.ok(ownerRow.body.length > 0, 'deposit fixture shop has an Owner');
+    const owner = usersById.get(ownerRow.body[0].user_id);
+    assert.ok(owner, 'deposit fixture Owner was created by this test suite');
+
+    const requestId = randomUUID();
+    const amountCents = envelope.payload.amountCents;
+    const workerActor = await depositActor(worker, envelope.shopId);
+    const ownerActor = await depositActor(owner, envelope.shopId);
+    const amountIsValid =
+      typeof amountCents === 'string' &&
+      /^[1-9][0-9]{0,18}$/u.test(amountCents) &&
+      BigInt(amountCents) <= 9223372036854775807n;
+    if (amountIsValid) {
+      const requestEnvelope = custodyOperation(
+        worker,
+        envelope.shopId,
+        envelope.shopSessionId,
+        workerActor,
+        'cash_deposit.request',
+        { requestId, amountCents },
+      );
+      const requestResult = await call(worker.token, 'cash_deposit_command', {
+        p_envelope: requestEnvelope,
+      });
+      assert.equal(requestResult.state, 'accepted', 'current deposit fixture request is accepted');
+      const approvalEnvelope = custodyOperation(
+        owner,
+        envelope.shopId,
+        envelope.shopSessionId,
+        ownerActor,
+        'cash_deposit.decision',
+        {
+          requestId,
+          decision: 'approve',
+          amountCents,
+          custodianUserId: worker.id,
+        },
+      );
+      const approvalResult = await call(owner.token, 'cash_deposit_command', {
+        p_envelope: approvalEnvelope,
+      });
+      assert.equal(
+        approvalResult.state,
+        'accepted',
+        'current deposit fixture approval is accepted',
+      );
+    }
+
+    envelope.actorMembershipId = workerActor.membershipId;
+    envelope.deviceId = workerActor.deviceId;
+    const workerKey = `${envelope.shopId}:${worker.id}`;
+    const depositSequenceNumber = (depositSequence.get(workerKey) ?? 0) + 1;
+    depositSequence.set(workerKey, depositSequenceNumber);
+    envelope.localSequence = depositSequenceNumber;
+    envelope.payloadVersion = 2;
+    envelope.payload = {
+      depositId: envelope.payload.depositId,
+      requestId,
+      custodianUserId: worker.id,
+      amountCents,
+    };
+    return envelope;
+  })();
+  preparedDeposits.set(key, preparation);
+  return preparation;
+}
+
 const rpc = async (token, name, args) => {
   if (isResumeRpc(name)) args = withCurrentClosingAttempt(args, sql);
+  if (
+    (name === 'bank_deposit_record' || name === 'cash_with_local_fault') &&
+    args.p_envelope?.operationType === 'bank_deposit.record'
+  )
+    args.p_envelope = await prepareCurrentDeposit(args.p_envelope);
   const targetName =
     name === 'create_sale' &&
     args.p_envelope?.payload?.lines?.some((line) => digitalProducts.has(line.productId))
@@ -64,7 +194,9 @@ async function user(label) {
     body: { email, password },
   });
   assert.equal(login.response.status, 200, JSON.stringify(login.body));
-  return { id: made.body.id, token: login.body.access_token };
+  const result = { id: made.body.id, token: login.body.access_token };
+  usersById.set(result.id, result);
+  return result;
 }
 async function call(token, name, args) {
   const r = await rpc(token, name, args);
@@ -1935,7 +2067,7 @@ const depositOutcomes = sameDepositResults.map((r) => (Array.isArray(r.body) ? r
 assert.deepEqual(
   depositOutcomes.map((x) => [x.state, x.code]).sort((a, b) => a[0].localeCompare(b[0])),
   [
-    ['accepted', 'bank_deposit_recorded'],
+    ['accepted', 'cash_handed_over'],
     ['rejected', 'entity_id_conflict'],
   ],
 );
@@ -1972,7 +2104,7 @@ const policyV2DepositEnv = envelope(
 );
 assert.equal(
   (await call(worker.token, 'bank_deposit_record', { p_envelope: policyV2DepositEnv })).code,
-  'bank_deposit_recorded',
+  'cash_handed_over',
 );
 const policySnapshots = await rows(
   owner.token,
@@ -2220,16 +2352,19 @@ assert.equal(
   ).length,
   0,
 );
-const lateDepositEnv = envelope(
-  'bank_deposit.record',
-  {
-    depositId: randomUUID(),
-    amountCents: '50',
-    bankedOn,
-  },
+const lateDepositRequestId = randomUUID();
+const lateDepositActor = await depositActor(worker, shopId);
+const lateDepositEnv = custodyOperation(
+  worker,
+  shopId,
   nextSessionId,
+  lateDepositActor,
+  'cash_deposit.request',
+  { requestId: lateDepositRequestId, amountCents: '50' },
 );
-const lateDeposit = await call(worker.token, 'bank_deposit_record', { p_envelope: lateDepositEnv });
+const lateDeposit = await call(worker.token, 'cash_deposit_command', {
+  p_envelope: lateDepositEnv,
+});
 assert.equal(lateDeposit.state, 'needs_attention');
 assert.equal(lateDeposit.code, 'session_cash_counted');
 assert.equal(
@@ -2237,7 +2372,7 @@ assert.equal(
     await rows(
       owner.token,
       'bank_deposits',
-      `shop_id=eq.${shopId}&id=eq.${lateDepositEnv.payload.depositId}&select=id`,
+      `shop_id=eq.${shopId}&custody_request_id=eq.${lateDepositRequestId}&select=id`,
     )
   ).length,
   0,
@@ -2318,7 +2453,7 @@ const excessiveDepositEnv = envelope(
 );
 assert.equal(
   (await call(worker.token, 'bank_deposit_record', { p_envelope: excessiveDepositEnv })).code,
-  'bank_deposit_recorded',
+  'cash_handed_over',
 );
 const excessiveDepositView = await rows(
   owner.token,
@@ -2533,7 +2668,7 @@ const partialEnvelope = (amountCents) => ({
 const partialOne = partialEnvelope('60000');
 assert.equal(
   (await call(worker.token, 'bank_deposit_record', { p_envelope: partialOne })).code,
-  'bank_deposit_recorded',
+  'cash_handed_over',
 );
 const partialOneView = (
   await rows(
@@ -2552,7 +2687,7 @@ assert.deepEqual(partialOneView, {
 const partialTwo = partialEnvelope('20000');
 assert.equal(
   (await call(worker.token, 'bank_deposit_record', { p_envelope: partialTwo })).code,
-  'bank_deposit_recorded',
+  'cash_handed_over',
 );
 const partialTwoView = (
   await rows(
@@ -2848,7 +2983,7 @@ const exactDeposit = exactShop.makeOperation('bank_deposit.record', {
 });
 assert.equal(
   (await call(worker.token, 'bank_deposit_record', { p_envelope: exactDeposit })).code,
-  'bank_deposit_recorded',
+  'cash_handed_over',
 );
 const exactDepositSnapshot = (
   await rows(
@@ -2940,7 +3075,7 @@ const nearMaxDeposit = nearMaxShop.makeOperation('bank_deposit.record', {
 });
 assert.equal(
   (await call(worker.token, 'bank_deposit_record', { p_envelope: nearMaxDeposit })).code,
-  'bank_deposit_recorded',
+  'cash_handed_over',
 );
 const nearMaxSnapshot = (
   await rows(
@@ -3771,7 +3906,7 @@ const foreignDeposit = {
 };
 assert.equal(
   (await call(foreign.token, 'bank_deposit_record', { p_envelope: foreignDeposit })).code,
-  'bank_deposit_recorded',
+  'cash_handed_over',
 );
 await call(foreign.token, 'begin_shop_closing', { p_session_id: foreignSessionId });
 const foreignCount = {
@@ -5311,7 +5446,7 @@ const carriedDeposit = await call(worker.token, 'bank_deposit_record', {
     },
   },
 });
-assert.equal(carriedDeposit.code, 'bank_deposit_recorded');
+assert.equal(carriedDeposit.code, 'cash_handed_over');
 const afterCountDeposit = await rows(
   owner.token,
   'cash_position_view',
