@@ -5,7 +5,7 @@ import { localSupabaseEnvironment, requireLocalUrl } from './local-supabase-env.
 import {
   ownerActivityPageSchema,
   ownerAttentionPageSchema,
-  ownerCashSummarySchema,
+  ownerCashSummaryV2Schema,
 } from '../packages/sync-contracts/src/owner-dashboard.ts';
 import { isResumeRpc, withCurrentClosingAttempt } from './resume-shop-trading.mjs';
 import { withCommittedFixture } from './with-committed-fixture.mjs';
@@ -1610,8 +1610,8 @@ assert.deepEqual(
   [1, 'CLOSED'],
   'Owner review state reports the REVIEWED discrepancy as closed attention',
 );
-const reviewedOwnerCash = await call(owner.token, 'owner_cash_summary', { p_shop_id: shopId });
-ownerCashSummarySchema.parse(reviewedOwnerCash);
+const reviewedOwnerCash = await call(owner.token, 'owner_cash_summary_v2', { p_shop_id: shopId });
+ownerCashSummaryV2Schema.parse(reviewedOwnerCash);
 assert.equal(reviewedOwnerCash.status, 'AVAILABLE');
 assert.equal(reviewedOwnerCash.countState, 'SUBMITTED');
 assert.deepEqual(reviewedOwnerCash.latestCount, {
@@ -1871,8 +1871,8 @@ assert.deepEqual(
   ['ACCEPTED', 2, 'REOPENED'],
 );
 assert.equal(reopened.current.status, 'OPEN', 'REOPENED restores current operational attention');
-const reopenedOwnerCash = await call(owner.token, 'owner_cash_summary', { p_shop_id: shopId });
-ownerCashSummarySchema.parse(reopenedOwnerCash);
+const reopenedOwnerCash = await call(owner.token, 'owner_cash_summary_v2', { p_shop_id: shopId });
+ownerCashSummaryV2Schema.parse(reopenedOwnerCash);
 assert.deepEqual(reopenedOwnerCash.latestCount.review, {
   status: 'OPEN',
   disposition: 'REOPENED',
@@ -2597,10 +2597,10 @@ assert.deepEqual(
   [{ basis_cents: '0', basis_source: 'prior_count', expected_cash_cents: '0' }],
   'fresh session carries the zero counted basis and has no movements',
 );
-const zeroExpectedOwnerCash = await call(owner.token, 'owner_cash_summary', {
+const zeroExpectedOwnerCash = await call(owner.token, 'owner_cash_summary_v2', {
   p_shop_id: shopId,
 });
-ownerCashSummarySchema.parse(zeroExpectedOwnerCash);
+ownerCashSummaryV2Schema.parse(zeroExpectedOwnerCash);
 assert.equal(zeroExpectedOwnerCash.expectedCents, '0');
 assert.equal(zeroExpectedOwnerCash.basisState, 'ESTABLISHED');
 assert.equal(zeroExpectedOwnerCash.countState, 'NOT_SUBMITTED');
@@ -2657,8 +2657,8 @@ assert.equal(
   '0',
   'zero-variance subject creates no review revision',
 );
-const zeroVarianceRead = await call(owner.token, 'owner_cash_summary', { p_shop_id: shopId });
-ownerCashSummarySchema.parse(zeroVarianceRead);
+const zeroVarianceRead = await call(owner.token, 'owner_cash_summary_v2', { p_shop_id: shopId });
+ownerCashSummaryV2Schema.parse(zeroVarianceRead);
 assert.equal(zeroVarianceRead.latestCount.countId, thirdZeroCountId);
 assert.equal(zeroVarianceRead.latestCount.expectedCents, '0');
 assert.equal(zeroVarianceRead.latestCount.countedCents, '0');
@@ -5061,10 +5061,10 @@ assert.deepEqual(
   { expected: null, variance: null },
   'canonical API count stores NULL expected cash and NULL variance',
 );
-const noBasisOwnerCash = await call(owner.token, 'owner_cash_summary', {
+const noBasisOwnerCash = await call(owner.token, 'owner_cash_summary_v2', {
   p_shop_id: noBasisShopId,
 });
-ownerCashSummarySchema.parse(noBasisOwnerCash);
+ownerCashSummaryV2Schema.parse(noBasisOwnerCash);
 assert.equal(noBasisOwnerCash.expectedCents, null);
 assert.equal(noBasisOwnerCash.basisState, 'EXPECTED_UNKNOWN');
 assert.equal(noBasisOwnerCash.latestCount.countedCents, '1000');
