@@ -20,6 +20,7 @@ const UNIT_NODE_TESTS = new Set([
   'scripts/supabase-api-keys.test.mjs',
   'scripts/local-supabase-env.test.mjs',
   'scripts/internal-disposable-target.test.mjs',
+  'scripts/internal-disposable-migration-stage.test.mjs',
   'scripts/internal-disposable-provisioning-contract.test.mjs',
   'scripts/internal-disposable-docker-proxy.test.mjs',
   'scripts/internal-disposable-docker-cli.test.mjs',
