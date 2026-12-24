@@ -9,7 +9,7 @@ const apiUrl = requireLocalUrl(env.API_URL);
 const dbUrl = new URL(env.DB_URL);
 assert.equal(dbUrl.protocol, 'postgresql:');
 assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(dbUrl.hostname));
-assert.equal(dbUrl.port, '54442');
+assert.equal(dbUrl.port, env.E2E_TARGET_KIND === 'internal' ? env.E2E_DB_PORT : '54442');
 assert.equal(dbUrl.pathname, '/postgres');
 const anonKey = env.ANON_KEY;
 const serviceKey = env.SERVICE_ROLE_KEY;
@@ -100,7 +100,13 @@ function syntheticSaId() {
 let activationGateEnabled = false;
 async function fixture(
   label,
-  { openingCents = '100000', cashControl = true, activated = false } = {},
+  {
+    openingCents = '100000',
+    cashControl = true,
+    activated = false,
+    salePriceCents,
+    emergencyProduct = false,
+  } = {},
 ) {
   const shopId = randomUUID();
   const sessionId = randomUUID();
@@ -125,6 +131,19 @@ async function fixture(
     if (member === worker) workerMembershipId = membershipRow.id;
     if (member === owner) ownerMembershipId = membershipRow.id;
   }
+  const f = {
+    shopId,
+    sessionId,
+    productId: null,
+    productPriceId: null,
+    saleStocked: false,
+    physicalProductId: null,
+    physicalProductStocked: false,
+    ownerMembershipId,
+    workerMembershipId,
+  };
+  if (salePriceCents !== undefined) await createCashSaleProduct(f, salePriceCents);
+  if (emergencyProduct) await createEmergencyProduct(f);
   await call(owner.token, 'open_shop_session', { p_session_id: sessionId, p_shop_id: shopId });
   if (cashControl) {
     await call(owner.token, 'set_cash_policy', {
@@ -141,6 +160,14 @@ async function fixture(
     });
   }
   await call(owner.token, 'activate_shop_session', { p_session_id: sessionId });
+  if (f.productId) {
+    await seedInitialInventory(f, [{ productId: f.productId, quantity: '5000' }]);
+    f.saleStocked = true;
+  }
+  if (f.physicalProductId) {
+    await seedInitialInventory(f, [{ productId: f.physicalProductId, quantity: '0' }]);
+    f.physicalProductStocked = true;
+  }
   if (activated) {
     if (!activationGateEnabled) {
       await trustedRpc('enable_closing_regime_activation', {
@@ -154,7 +181,57 @@ async function fixture(
       p_activated_by: owner.id,
     });
   }
-  return { shopId, sessionId, productId: null, ownerMembershipId, workerMembershipId };
+  return f;
+}
+
+async function createCashSaleProduct(f, priceCents) {
+  if (f.productId) {
+    assert.equal(f.productPriceCents, priceCents, 'sale fixture price is stable per shop');
+    return;
+  }
+  f.productId = randomUUID();
+  f.productPriceId = randomUUID();
+  f.productPriceCents = priceCents;
+  await call(owner.token, 'create_product', {
+    p_product_id: f.productId,
+    p_shop_id: f.shopId,
+    p_name: `Cash lock sale ${randomUUID()}`,
+    p_kind: 'physical',
+    p_unit_code: 'each',
+    p_pricing_mode: 'fixed',
+    p_price_id: f.productPriceId,
+    p_price_cents: priceCents,
+  });
+}
+
+async function createEmergencyProduct(f) {
+  if (f.physicalProductId) return;
+  f.physicalProductId = randomUUID();
+  await call(owner.token, 'create_product', {
+    p_product_id: f.physicalProductId,
+    p_shop_id: f.shopId,
+    p_name: `Cash lock emergency item ${randomUUID()}`,
+    p_kind: 'physical',
+    p_unit_code: 'each',
+    p_pricing_mode: 'not_for_sale',
+    p_price_id: null,
+    p_price_cents: null,
+  });
+}
+
+async function seedInitialInventory(f, lines) {
+  const opening = envelope(f, 'inventory.opening_balance', {
+    openingId: randomUUID(),
+    lines: lines.map(({ productId, quantity }) => ({
+      lineId: randomUUID(),
+      productId,
+      quantityThousandths: quantity,
+    })),
+  });
+  opening.actorId = owner.id;
+  opening.actorMembershipId = f.ownerMembershipId;
+  const opened = await call(owner.token, 'inventory_opening_balance', { p_envelope: opening });
+  assert.deepEqual([opened.state, opened.code], ['accepted', 'opening_recorded']);
 }
 
 async function seedRepaymentCustomer(f, label) {
@@ -300,18 +377,10 @@ async function closeBlindAndReadExpected(f) {
   return { operation, result };
 }
 async function saleEnvelope(f, amountCents) {
-  if (!f.productId) {
-    f.productId = randomUUID();
-    await call(owner.token, 'create_product', {
-      p_product_id: f.productId,
-      p_shop_id: f.shopId,
-      p_name: `Cash lock sale ${randomUUID()}`,
-      p_kind: 'digital_service',
-      p_unit_code: 'each',
-      p_pricing_mode: 'entered_at_sale',
-      p_price_id: null,
-      p_price_cents: null,
-    });
+  await createCashSaleProduct(f, amountCents);
+  if (!f.saleStocked) {
+    await seedInitialInventory(f, [{ productId: f.productId, quantity: '5000' }]);
+    f.saleStocked = true;
   }
   const operation = envelope(f, 'sale.create', {
     saleId: randomUUID(),
@@ -319,9 +388,10 @@ async function saleEnvelope(f, amountCents) {
       {
         lineId: randomUUID(),
         productId: f.productId,
-        pricingMode: 'entered_at_sale',
+        pricingMode: 'fixed',
         quantityThousandths: '1000',
-        unitPriceCents: amountCents,
+        priceId: f.productPriceId,
+        expectedLineTotalCents: amountCents,
       },
     ],
     payments: [{ paymentId: randomUUID(), method: 'cash', amountCents }],
@@ -330,18 +400,11 @@ async function saleEnvelope(f, amountCents) {
   return operation;
 }
 async function mixedSaleEnvelope(f) {
-  if (!f.productId) {
-    f.productId = randomUUID();
-    await call(owner.token, 'create_product', {
-      p_product_id: f.productId,
-      p_shop_id: f.shopId,
-      p_name: `Cash lock mixed sale ${randomUUID()}`,
-      p_kind: 'digital_service',
-      p_unit_code: 'each',
-      p_pricing_mode: 'entered_at_sale',
-      p_price_id: null,
-      p_price_cents: null,
-    });
+  const totalCents = '2000';
+  await createCashSaleProduct(f, totalCents);
+  if (!f.saleStocked) {
+    await seedInitialInventory(f, [{ productId: f.productId, quantity: '5000' }]);
+    f.saleStocked = true;
   }
   const operation = envelope(f, 'sale.create', {
     saleId: randomUUID(),
@@ -349,9 +412,10 @@ async function mixedSaleEnvelope(f) {
       {
         lineId: randomUUID(),
         productId: f.productId,
-        pricingMode: 'entered_at_sale',
+        pricingMode: 'fixed',
         quantityThousandths: '1000',
-        unitPriceCents: '2000',
+        priceId: f.productPriceId,
+        expectedLineTotalCents: totalCents,
       },
     ],
     payments: [
@@ -363,25 +427,10 @@ async function mixedSaleEnvelope(f) {
   return operation;
 }
 async function emergencyPurchaseEnvelope(f, clientCreatedAt = new Date().toISOString()) {
-  if (!f.physicalProductId) {
-    f.physicalProductId = randomUUID();
-    await call(owner.token, 'create_product', {
-      p_product_id: f.physicalProductId,
-      p_shop_id: f.shopId,
-      p_name: `Cash lock emergency item ${randomUUID()}`,
-      p_kind: 'physical',
-      p_unit_code: 'each',
-      p_pricing_mode: 'not_for_sale',
-      p_price_id: null,
-      p_price_cents: null,
-    });
-    const opening = envelope(f, 'inventory.opening_balance', {
-      openingId: randomUUID(),
-      lines: [{ lineId: randomUUID(), productId: f.physicalProductId, quantityThousandths: '0' }],
-    });
-    opening.actorId = owner.id;
-    opening.actorMembershipId = f.ownerMembershipId;
-    await call(owner.token, 'inventory_opening_balance', { p_envelope: opening });
+  await createEmergencyProduct(f);
+  if (!f.physicalProductStocked) {
+    await seedInitialInventory(f, [{ productId: f.physicalProductId, quantity: '0' }]);
+    f.physicalProductStocked = true;
   }
   const op = envelope(f, 'purchase.record_emergency', {
     purchaseId: randomUUID(),
@@ -571,11 +620,20 @@ async function heldOperationFirst(f, kind, operation, transitionName, transition
       );
     }
     const transitionPromise = rpc(owner.token, transitionName, transitionArgs);
-    await waitForDbWait(
+    const transitionWait = waitForDbWait(
       transitionName,
       'lock',
       `${transitionName} to wait for the held session row`,
     );
+    const earlyTransition = await Promise.race([
+      transitionPromise.then((response) => ({ response })),
+      transitionWait.then(() => null),
+    ]);
+    if (earlyTransition) {
+      assert.fail(
+        `${transitionName} completed before the held writer released the session (${earlyTransition.response.response.status}): ${JSON.stringify(earlyTransition.response.body)}`,
+      );
+    }
     controller.send("select pg_advisory_unlock(82183201,1); select 'CASH_HOLD_RELEASED';");
     const [heldResponse, transitionResponse] = await Promise.all([heldPromise, transitionPromise]);
     assert.equal(
@@ -647,11 +705,20 @@ async function heldCashWriterFirst(
       p_envelope: firstOperation,
       p_hold_kind: kind,
     });
-    await waitForDbWait(
+    const holdReached = waitForDbWait(
       'cash_with_session_hold_local',
       'advisory',
       `${kind} writer reaches fixture hold`,
     );
+    const early = await Promise.race([
+      firstPromise.then((response) => ({ response })),
+      holdReached.then(() => null),
+    ]);
+    if (early) {
+      assert.fail(
+        `${kind} writer completed before the fixture hold (${early.response.response.status}): ${JSON.stringify(early.response.body)}`,
+      );
+    }
     const firstPid = await waitingBackendPid(
       'cash_with_session_hold_local',
       'advisory',
@@ -942,75 +1009,6 @@ for (let i = 0; i < repetitions; i += 1) {
   ]);
 }
 
-{
-  const f = await fixture('activated-count-first-resume', { activated: true });
-  await call(owner.token, 'begin_shop_closing_v2', {
-    p_session_id: f.sessionId,
-    p_blind_contract: 3,
-  });
-  const context = await call(worker.token, 'get_cash_count_context', {
-    p_shop_id: f.shopId,
-    p_session_id: f.sessionId,
-  });
-  const operation = activatedCountEnvelope(f, context);
-  const raced = await heldOperationFirst(f, 'count', operation, 'resume_shop_trading', {
-    p_session_id: f.sessionId,
-  });
-  assert.deepEqual([raced.operation.state, raced.operation.code], ['accepted', 'cash_counted']);
-  assert.equal(raced.transition.state, 'active');
-  const persisted = await rows(
-    'cash_count_view',
-    `shop_id=eq.${f.shopId}&shop_session_id=eq.${f.sessionId}&select=id,closing_attempt_seq,is_effective_tip`,
-  );
-  assert.equal(persisted.length, 1);
-  assert.equal(persisted[0].closing_attempt_seq, context.closingAttemptSeq);
-  assert.equal(
-    persisted[0].is_effective_tip,
-    true,
-    'the immutable count remains historical chain tip',
-  );
-  cashWriterCoverage.push(
-    'activated count-first/resume-second: immutable count remains bound to aborted attempt',
-  );
-}
-
-{
-  const f = await fixture('activated-resume-first-count', { activated: true });
-  await call(owner.token, 'begin_shop_closing_v2', {
-    p_session_id: f.sessionId,
-    p_blind_contract: 3,
-  });
-  const oldContext = await call(worker.token, 'get_cash_count_context', {
-    p_shop_id: f.shopId,
-    p_session_id: f.sessionId,
-  });
-  const staleOperation = activatedCountEnvelope(f, oldContext);
-  await call(owner.token, 'resume_shop_trading', { p_session_id: f.sessionId });
-  await call(owner.token, 'begin_shop_closing_v2', {
-    p_session_id: f.sessionId,
-    p_blind_contract: 3,
-  });
-  const newContext = await call(worker.token, 'get_cash_count_context', {
-    p_shop_id: f.shopId,
-    p_session_id: f.sessionId,
-  });
-  assert.notEqual(newContext.closingAttemptSeq, oldContext.closingAttemptSeq);
-  const stale = await call(worker.token, 'cash_count', { p_envelope: staleOperation });
-  assert.notEqual(stale.state, 'accepted');
-  assert.equal(
-    (
-      await rows(
-        'cash_count_view',
-        `shop_id=eq.${f.shopId}&shop_session_id=eq.${f.sessionId}&select=id`,
-      )
-    ).length,
-    0,
-  );
-  cashWriterCoverage.push(
-    'activated resume-first/count-second: stale attempt refused and no count attaches to next attempt',
-  );
-}
-
 for (let i = 0; i < repetitions; i += 1) {
   const f = await fixture(`recount-first-resume-${i}`);
   const root = await recordRootCount(f);
@@ -1164,15 +1162,21 @@ for (const winner of ['expense-a', 'expense-b']) {
 }
 
 for (const winner of ['sale', 'expense']) {
-  // Each direction independently approaches a bigint boundary, while the
-  // opposite signed movement returns the ledger to its safe starting point.
-  // Opposite-signed cash movements cannot make their combined endpoint exceed
-  // both individually safe endpoints.
+  // The sale-first direction reaches bigint max exactly; the opposite signed
+  // movement returns the ledger to its safe starting point. Keep the line
+  // amount inside the sale RPC's current numeric-rounding range so this race
+  // tests cash concurrency rather than line-total rounding at extreme prices.
+  const saleAndExpenseCents = '9000000000000000';
+  const startingCents = (9223372036854775807n - BigInt(saleAndExpenseCents)).toString();
+  assert.equal(
+    (BigInt(startingCents) + BigInt(saleAndExpenseCents)).toString(),
+    '9223372036854775807',
+  );
   const f = await fixture(`sale-expense-near-boundary-${winner}`, {
-    openingCents: '223372036854775807',
+    openingCents: startingCents,
   });
-  const sale = await saleEnvelope(f, '9000000000000000000');
-  const expense = expenseEnvelope(f, '9000000000000000000');
+  const sale = await saleEnvelope(f, saleAndExpenseCents);
+  const expense = expenseEnvelope(f, saleAndExpenseCents);
   const first = winner === 'sale' ? sale : expense;
   const second = winner === 'sale' ? expense : sale;
   const result = await heldCashWriterFirst(f, winner, first, second);
@@ -1191,7 +1195,7 @@ for (const winner of ['sale', 'expense']) {
       `shop_id=eq.${f.shopId}&shop_session_id=eq.${f.sessionId}&select=expected_cash_cents`,
     )
   )[0].expected_cash_cents;
-  assert.equal(expected, '223372036854775807');
+  assert.equal(expected, startingCents);
   cashWriterCoverage.push(
     `sale/expense near-boundary ${winner} first: both accepted, final cash remains exact, lock wait observed`,
   );
@@ -1252,11 +1256,274 @@ cashWriterCoverage.push(
   'no-basis sequential overflow: first accepted, second rejected, basis remains absent',
 );
 
+assert.equal(coverage.length, 50);
+assert.ok(coverage.every((row) => row[2] === true || row[2] === false));
+
+// Two authenticated Owner RPCs compete for the same canonical discrepancy.
+// A local insert trigger deliberately holds the winner after it owns the
+// subject advisory lock, so the second independent API transaction is proven
+// waiting on that exact lock before the winner is released.
+{
+  const f = await fixture('sprint12-review-race');
+  await call(owner.token, 'begin_shop_closing', { p_session_id: f.sessionId });
+  const countOperation = envelope(f, 'cash.count', {
+    countId: randomUUID(),
+    countedCents: '95000',
+  });
+  const acceptedCount = await call(worker.token, 'cash_count', { p_envelope: countOperation });
+  assert.deepEqual([acceptedCount.state, acceptedCount.code], ['accepted', 'cash_counted']);
+  const attempt = Number(
+    dbScalar(
+      `select closing_attempt_seq from public.cash_counts where shop_id='${f.shopId}' and id='${countOperation.payload.countId}'`,
+    ),
+  );
+  const accountingBefore = dbScalar(`select jsonb_build_object(
+    'count',(select to_jsonb(c) from public.cash_counts c where c.shop_id='${f.shopId}' and c.id='${countOperation.payload.countId}'),
+    'movements',(select count(*) from public.cash_movements where shop_id='${f.shopId}'),
+    'deposits',(select count(*) from public.bank_deposits where shop_id='${f.shopId}'),
+    'closes',(select count(*) from public.shop_session_closes where shop_id='${f.shopId}')
+  )::text`);
+  dbScalar(`create function public.sprint12_review_race_delay() returns trigger language plpgsql set search_path='' as $body$
+    begin if new.shop_id='${f.shopId}'::uuid then perform pg_sleep(2); end if; return new; end
+  $body$;
+  create trigger sprint12_review_race_delay before insert on public.owner_cash_variance_reviews
+  for each row when (new.shop_id='${f.shopId}'::uuid) execute function public.sprint12_review_race_delay()`);
+  const subject = {
+    p_shop_id: f.shopId,
+    p_session_id: f.sessionId,
+    p_closing_attempt_seq: attempt,
+    p_cash_count_id: countOperation.payload.countId,
+    p_disposition: 'REVIEWED',
+    p_note: null,
+    p_expected_revision: 0,
+  };
+  const firstPromise = rpc(owner.token, 'review_cash_variance', {
+    ...subject,
+    p_review_command_id: randomUUID(),
+  });
+  try {
+    await waitFor(
+      () =>
+        dbScalar(
+          `select count(*) from pg_stat_activity where query ilike '%review_cash_variance%' and wait_event='PgSleep'`,
+        ) !== '0',
+      'first Owner review reaches the held insert trigger',
+    );
+    const secondPromise = rpc(owner.token, 'review_cash_variance', {
+      ...subject,
+      p_review_command_id: randomUUID(),
+    });
+    await waitForDbWait(
+      'review_cash_variance',
+      'advisory',
+      'second Owner review waits on canonical subject lock',
+    );
+    const [firstResponse, secondResponse] = await Promise.all([firstPromise, secondPromise]);
+    assert.equal(firstResponse.response.status, 200, JSON.stringify(firstResponse.body));
+    assert.equal(secondResponse.response.status, 200, JSON.stringify(secondResponse.body));
+    const firstResult = value(firstResponse.body);
+    const secondResult = value(secondResponse.body);
+    assert.deepEqual(
+      [firstResult.outcome, secondResult.outcome].sort(),
+      ['ACCEPTED', 'REJECTED'],
+      'exactly one competing Owner review commits',
+    );
+    const loser = firstResult.code === 'disposition_stale' ? firstResult : secondResult;
+    assert.equal(loser.code, 'disposition_stale', 'losing Owner receives canonical stale result');
+  } finally {
+    dbScalar(
+      'drop trigger if exists sprint12_review_race_delay on public.owner_cash_variance_reviews; drop function if exists public.sprint12_review_race_delay()',
+    );
+  }
+  assert.equal(
+    dbScalar(
+      `select count(*) from public.owner_cash_variance_reviews where shop_id='${f.shopId}' and cash_count_id='${countOperation.payload.countId}'`,
+    ),
+    '1',
+  );
+  assert.equal(
+    dbScalar(
+      `select count(*) from public.owner_cash_variance_reviews where shop_id='${f.shopId}' and cash_count_id='${countOperation.payload.countId}' and disposition='REVIEWED'`,
+    ),
+    '1',
+  );
+  assert.equal(
+    dbScalar(`select jsonb_build_object(
+      'count',(select to_jsonb(c) from public.cash_counts c where c.shop_id='${f.shopId}' and c.id='${countOperation.payload.countId}'),
+      'movements',(select count(*) from public.cash_movements where shop_id='${f.shopId}'),
+      'deposits',(select count(*) from public.bank_deposits where shop_id='${f.shopId}'),
+      'closes',(select count(*) from public.shop_session_closes where shop_id='${f.shopId}')
+    )::text`),
+    accountingBefore,
+    'review race changes no canonical accounting facts',
+  );
+  cashWriterCoverage.push(
+    'two independent Owner review transactions: one current disposition, one stale result, accounting unchanged',
+  );
+}
+
+// CR-01b: the initial Owner lookup is an unlocked snapshot. Force the review
+// to block on its shop KEY SHARE lock after that check, revoke the membership,
+// then release it. Only the locked membership re-check can deny this call.
+{
+  const f = await fixture('sprint12-review-revocation-race');
+  await call(owner.token, 'begin_shop_closing', { p_session_id: f.sessionId });
+  const countOperation = countEnvelope(f, undefined);
+  countOperation.payload.countedCents = '95000';
+  const acceptedCount = await call(worker.token, 'cash_count', { p_envelope: countOperation });
+  assert.deepEqual([acceptedCount.state, acceptedCount.code], ['accepted', 'cash_counted']);
+  const attempt = Number(
+    dbScalar(
+      `select closing_attempt_seq from public.cash_counts where shop_id='${f.shopId}' and id='${countOperation.payload.countId}'`,
+    ),
+  );
+  const accountingBefore = dbScalar(`select jsonb_build_object(
+    'count',(select to_jsonb(c) from public.cash_counts c where c.shop_id='${f.shopId}' and c.id='${countOperation.payload.countId}'),
+    'movements',(select count(*) from public.cash_movements where shop_id='${f.shopId}'),
+    'deposits',(select count(*) from public.bank_deposits where shop_id='${f.shopId}'),
+    'closes',(select count(*) from public.shop_session_closes where shop_id='${f.shopId}')
+  )::text`);
+  const commandId = randomUUID();
+  const blocker = startShopRowBlocker(f.shopId);
+  try {
+    await waitFor(() => blocker.output().includes('REVIEW_SHOP_LOCK_HELD'), 'shop row lock held');
+    const reviewPromise = rpc(owner.token, 'review_cash_variance', {
+      p_shop_id: f.shopId,
+      p_session_id: f.sessionId,
+      p_closing_attempt_seq: attempt,
+      p_cash_count_id: countOperation.payload.countId,
+      p_disposition: 'REVIEWED',
+      p_note: null,
+      p_expected_revision: 0,
+      p_review_command_id: commandId,
+    });
+    await waitForDbWait(
+      'review_cash_variance',
+      'lock',
+      'review passes snapshot Owner check and blocks before locked re-check',
+    );
+    const revoked = await admin(`/rest/v1/shop_memberships?id=eq.${f.ownerMembershipId}`, 'PATCH', {
+      revoked_at: new Date().toISOString(),
+    });
+    assert.equal(revoked.response.status, 200, JSON.stringify(revoked.body));
+    blocker.send("commit; select 'REVIEW_SHOP_LOCK_RELEASED';");
+    await waitFor(
+      () => blocker.output().includes('REVIEW_SHOP_LOCK_RELEASED'),
+      'shop row lock released',
+    );
+    const deniedReview = await reviewPromise;
+    assert.equal(deniedReview.response.status, 403, JSON.stringify(deniedReview.body));
+    assert.equal(deniedReview.body.message, 'not_authorized');
+  } finally {
+    blocker.close();
+  }
+  assert.equal(
+    dbScalar(
+      `select count(*) from public.owner_cash_variance_reviews where shop_id='${f.shopId}' and cash_count_id='${countOperation.payload.countId}'`,
+    ),
+    '0',
+    'revoked between checks Owner creates no review row',
+  );
+  assert.equal(
+    dbScalar(
+      `select count(*) from public.owner_cash_variance_review_commands where shop_id='${f.shopId}' and review_command_id='${commandId}'`,
+    ),
+    '0',
+    'revoked between checks Owner creates no command result',
+  );
+  assert.equal(
+    dbScalar(`select jsonb_build_object(
+      'count',(select to_jsonb(c) from public.cash_counts c where c.shop_id='${f.shopId}' and c.id='${countOperation.payload.countId}'),
+      'movements',(select count(*) from public.cash_movements where shop_id='${f.shopId}'),
+      'deposits',(select count(*) from public.bank_deposits where shop_id='${f.shopId}'),
+      'closes',(select count(*) from public.shop_session_closes where shop_id='${f.shopId}')
+    )::text`),
+    accountingBefore,
+    'revocation race leaves canonical accounting unchanged',
+  );
+  cashWriterCoverage.push(
+    'CR-01b Owner revocation between snapshot and locked check is denied without side effects',
+  );
+}
+
+{
+  const f = await fixture('activated-count-first-resume', { activated: true });
+  await call(owner.token, 'begin_shop_closing_v2', {
+    p_session_id: f.sessionId,
+    p_blind_contract: 3,
+  });
+  const context = await call(worker.token, 'get_cash_count_context', {
+    p_shop_id: f.shopId,
+    p_session_id: f.sessionId,
+  });
+  const operation = activatedCountEnvelope(f, context);
+  const raced = await heldOperationFirst(f, 'count', operation, 'resume_shop_trading', {
+    p_session_id: f.sessionId,
+  });
+  assert.deepEqual([raced.operation.state, raced.operation.code], ['accepted', 'cash_counted']);
+  assert.equal(raced.transition.state, 'active');
+  const persisted = await rows(
+    'cash_count_view',
+    `shop_id=eq.${f.shopId}&shop_session_id=eq.${f.sessionId}&select=id,closing_attempt_seq,is_effective_tip`,
+  );
+  assert.equal(persisted.length, 1);
+  assert.equal(persisted[0].closing_attempt_seq, context.closingAttemptSeq);
+  assert.equal(
+    persisted[0].is_effective_tip,
+    true,
+    'the immutable count remains historical chain tip',
+  );
+  cashWriterCoverage.push(
+    'activated count-first/resume-second: immutable count remains bound to aborted attempt',
+  );
+}
+
+{
+  const f = await fixture('activated-resume-first-count', { activated: true });
+  await call(owner.token, 'begin_shop_closing_v2', {
+    p_session_id: f.sessionId,
+    p_blind_contract: 3,
+  });
+  const oldContext = await call(worker.token, 'get_cash_count_context', {
+    p_shop_id: f.shopId,
+    p_session_id: f.sessionId,
+  });
+  const staleOperation = activatedCountEnvelope(f, oldContext);
+  await call(owner.token, 'resume_shop_trading', { p_session_id: f.sessionId });
+  await call(owner.token, 'begin_shop_closing_v2', {
+    p_session_id: f.sessionId,
+    p_blind_contract: 3,
+  });
+  const newContext = await call(worker.token, 'get_cash_count_context', {
+    p_shop_id: f.shopId,
+    p_session_id: f.sessionId,
+  });
+  assert.notEqual(newContext.closingAttemptSeq, oldContext.closingAttemptSeq);
+  const stale = await call(worker.token, 'cash_count', { p_envelope: staleOperation });
+  assert.notEqual(stale.state, 'accepted');
+  assert.equal(
+    (
+      await rows(
+        'cash_count_view',
+        `shop_id=eq.${f.shopId}&shop_session_id=eq.${f.sessionId}&select=id`,
+      )
+    ).length,
+    0,
+  );
+  cashWriterCoverage.push(
+    'activated resume-first/count-second: stale attempt refused and no count attaches to next attempt',
+  );
+}
+
 // Activated-regime boundary races use the production CLOSING RPC. The test-only
 // wrapper pauses only after the canonical writer has acquired the session lock
 // and inserted its movement, so the lock winner is deterministic and observable.
 for (const writer of ['sale', 'mixed_sale', 'expense', 'deposit']) {
-  const f = await fixture(`activated-${writer}-writer-first`, { activated: true });
+  const f = await fixture(`activated-${writer}-writer-first`, {
+    activated: true,
+    ...(writer === 'sale' ? { salePriceCents: '1000' } : {}),
+    ...(writer === 'mixed_sale' ? { salePriceCents: '2000' } : {}),
+  });
   let operation;
   if (writer === 'sale') operation = await saleEnvelope(f, '1000');
   else if (writer === 'mixed_sale') operation = await mixedSaleEnvelope(f);
@@ -1285,7 +1552,11 @@ for (const writer of ['sale', 'mixed_sale', 'expense', 'deposit']) {
 }
 
 for (const writer of ['sale', 'mixed_sale', 'expense', 'deposit']) {
-  const f = await fixture(`activated-${writer}-closing-first`, { activated: true });
+  const f = await fixture(`activated-${writer}-closing-first`, {
+    activated: true,
+    ...(writer === 'sale' ? { salePriceCents: '1000' } : {}),
+    ...(writer === 'mixed_sale' ? { salePriceCents: '2000' } : {}),
+  });
   const approvedDeposit =
     writer === 'deposit' ? await approvedCustodyDepositEnvelope(f) : undefined;
   await call(owner.token, 'begin_shop_closing_v2', {
@@ -1296,8 +1567,8 @@ for (const writer of ['sale', 'mixed_sale', 'expense', 'deposit']) {
   let rpcName;
   let targetId;
   if (writer === 'sale' || writer === 'mixed_sale') {
-    operation = await saleEnvelope(f, '1000');
-    if (writer === 'mixed_sale') operation = await mixedSaleEnvelope(f);
+    operation =
+      writer === 'mixed_sale' ? await mixedSaleEnvelope(f) : await saleEnvelope(f, '1000');
     rpcName = 'create_sale';
     targetId = operation.payload.saleId;
   } else if (writer === 'expense') {
@@ -1311,26 +1582,42 @@ for (const writer of ['sale', 'mixed_sale', 'expense', 'deposit']) {
   }
   operation.clientCreatedAt = '2000-01-01T00:00:00.000Z';
   const refused = await rpc(tokenFor(operation), rpcName, { p_envelope: operation });
-  if (refused.response.status === 200) {
-    assert.notEqual(
-      value(refused.body).state,
-      'accepted',
-      `activated ${writer} must refuse after CLOSING`,
+  if (writer === 'deposit') {
+    // The custody contract explicitly permits an approved handover while CLOSING,
+    // until the current attempt has an accepted cash count.
+    assert.equal(refused.response.status, 200, JSON.stringify(refused.body));
+    assert.deepEqual(
+      [value(refused.body).state, value(refused.body).code],
+      ['accepted', 'cash_handed_over'],
     );
+    assert.equal((await movementCount(f)).length, 1);
+    assert.ok(depositFact(f, targetId));
   } else {
-    assert.match(refused.body.message, /session_not_active/);
+    if (refused.response.status === 200) {
+      assert.notEqual(
+        value(refused.body).state,
+        'accepted',
+        `activated ${writer} must refuse after CLOSING`,
+      );
+    } else {
+      assert.match(refused.body.message, /session_not_active/);
+    }
+    assert.equal((await movementCount(f)).length, 0);
+    if (writer === 'expense') assert.equal((await expenseCount(f, targetId)).length, 0);
   }
-  assert.equal((await movementCount(f)).length, 0);
-  if (writer === 'expense') assert.equal((await expenseCount(f, targetId)).length, 0);
-  if (writer === 'deposit') assert.equal(depositFact(f, targetId), null);
   assert.equal((await sessionState(f)).state, 'closing');
   cashWriterCoverage.push(
-    `activated ${writer} CLOSING-first: backdated device timestamp is ignored, refused with zero cash movement`,
+    writer === 'deposit'
+      ? 'activated deposit CLOSING-first: approved custody handover remains permitted before cash count'
+      : `activated ${writer} CLOSING-first: backdated device timestamp is ignored, refused with zero cash movement`,
   );
 }
 
 {
-  const f = await fixture('activated-emergency-writer-first', { activated: true });
+  const f = await fixture('activated-emergency-writer-first', {
+    activated: true,
+    emergencyProduct: true,
+  });
   const operation = await emergencyPurchaseEnvelope(f, '2099-01-01T00:00:00.000Z');
   const held = await heldOperationFirst(f, 'emergency', operation, 'begin_shop_closing_v2', {
     p_session_id: f.sessionId,
@@ -1357,7 +1644,10 @@ for (const writer of ['sale', 'mixed_sale', 'expense', 'deposit']) {
 }
 
 {
-  const f = await fixture('activated-emergency-closing-first', { activated: true });
+  const f = await fixture('activated-emergency-closing-first', {
+    activated: true,
+    emergencyProduct: true,
+  });
   const operation = await emergencyPurchaseEnvelope(f, '2000-01-01T00:00:00.000Z');
   await call(owner.token, 'begin_shop_closing_v2', {
     p_session_id: f.sessionId,
@@ -1593,196 +1883,6 @@ for (const writer of ['sale', 'mixed_sale', 'expense', 'deposit']) {
   );
   cashWriterCoverage.push(
     'activated different close IDs race: one canonical close result and one CLOSED event',
-  );
-}
-
-assert.equal(coverage.length, 50);
-assert.ok(coverage.every((row) => row[2] === true || row[2] === false));
-
-// Two authenticated Owner RPCs compete for the same canonical discrepancy.
-// A local insert trigger deliberately holds the winner after it owns the
-// subject advisory lock, so the second independent API transaction is proven
-// waiting on that exact lock before the winner is released.
-{
-  const f = await fixture('sprint12-review-race');
-  await call(owner.token, 'begin_shop_closing', { p_session_id: f.sessionId });
-  const countOperation = envelope(f, 'cash.count', {
-    countId: randomUUID(),
-    countedCents: '95000',
-  });
-  const acceptedCount = await call(worker.token, 'cash_count', { p_envelope: countOperation });
-  assert.deepEqual([acceptedCount.state, acceptedCount.code], ['accepted', 'cash_counted']);
-  const attempt = Number(
-    dbScalar(
-      `select closing_attempt_seq from public.cash_counts where shop_id='${f.shopId}' and id='${countOperation.payload.countId}'`,
-    ),
-  );
-  const accountingBefore = dbScalar(`select jsonb_build_object(
-    'count',(select to_jsonb(c) from public.cash_counts c where c.shop_id='${f.shopId}' and c.id='${countOperation.payload.countId}'),
-    'movements',(select count(*) from public.cash_movements where shop_id='${f.shopId}'),
-    'deposits',(select count(*) from public.bank_deposits where shop_id='${f.shopId}'),
-    'closes',(select count(*) from public.shop_session_closes where shop_id='${f.shopId}')
-  )::text`);
-  dbScalar(`create function public.sprint12_review_race_delay() returns trigger language plpgsql set search_path='' as $body$
-    begin if new.shop_id='${f.shopId}'::uuid then perform pg_sleep(2); end if; return new; end
-  $body$;
-  create trigger sprint12_review_race_delay before insert on public.owner_cash_variance_reviews
-  for each row when (new.shop_id='${f.shopId}'::uuid) execute function public.sprint12_review_race_delay()`);
-  const subject = {
-    p_shop_id: f.shopId,
-    p_session_id: f.sessionId,
-    p_closing_attempt_seq: attempt,
-    p_cash_count_id: countOperation.payload.countId,
-    p_disposition: 'REVIEWED',
-    p_note: null,
-    p_expected_revision: 0,
-  };
-  const firstPromise = rpc(owner.token, 'review_cash_variance', {
-    ...subject,
-    p_review_command_id: randomUUID(),
-  });
-  try {
-    await waitFor(
-      () =>
-        dbScalar(
-          `select count(*) from pg_stat_activity where query ilike '%review_cash_variance%' and wait_event='PgSleep'`,
-        ) !== '0',
-      'first Owner review reaches the held insert trigger',
-    );
-    const secondPromise = rpc(owner.token, 'review_cash_variance', {
-      ...subject,
-      p_review_command_id: randomUUID(),
-    });
-    await waitForDbWait(
-      'review_cash_variance',
-      'advisory',
-      'second Owner review waits on canonical subject lock',
-    );
-    const [firstResponse, secondResponse] = await Promise.all([firstPromise, secondPromise]);
-    assert.equal(firstResponse.response.status, 200, JSON.stringify(firstResponse.body));
-    assert.equal(secondResponse.response.status, 200, JSON.stringify(secondResponse.body));
-    const firstResult = value(firstResponse.body);
-    const secondResult = value(secondResponse.body);
-    assert.deepEqual(
-      [firstResult.outcome, secondResult.outcome].sort(),
-      ['ACCEPTED', 'REJECTED'],
-      'exactly one competing Owner review commits',
-    );
-    const loser = firstResult.code === 'disposition_stale' ? firstResult : secondResult;
-    assert.equal(loser.code, 'disposition_stale', 'losing Owner receives canonical stale result');
-  } finally {
-    dbScalar(
-      'drop trigger if exists sprint12_review_race_delay on public.owner_cash_variance_reviews; drop function if exists public.sprint12_review_race_delay()',
-    );
-  }
-  assert.equal(
-    dbScalar(
-      `select count(*) from public.owner_cash_variance_reviews where shop_id='${f.shopId}' and cash_count_id='${countOperation.payload.countId}'`,
-    ),
-    '1',
-  );
-  assert.equal(
-    dbScalar(
-      `select count(*) from public.owner_cash_variance_reviews where shop_id='${f.shopId}' and cash_count_id='${countOperation.payload.countId}' and disposition='REVIEWED'`,
-    ),
-    '1',
-  );
-  assert.equal(
-    dbScalar(`select jsonb_build_object(
-      'count',(select to_jsonb(c) from public.cash_counts c where c.shop_id='${f.shopId}' and c.id='${countOperation.payload.countId}'),
-      'movements',(select count(*) from public.cash_movements where shop_id='${f.shopId}'),
-      'deposits',(select count(*) from public.bank_deposits where shop_id='${f.shopId}'),
-      'closes',(select count(*) from public.shop_session_closes where shop_id='${f.shopId}')
-    )::text`),
-    accountingBefore,
-    'review race changes no canonical accounting facts',
-  );
-  cashWriterCoverage.push(
-    'two independent Owner review transactions: one current disposition, one stale result, accounting unchanged',
-  );
-}
-
-// CR-01b: the initial Owner lookup is an unlocked snapshot. Force the review
-// to block on its shop KEY SHARE lock after that check, revoke the membership,
-// then release it. Only the locked membership re-check can deny this call.
-{
-  const f = await fixture('sprint12-review-revocation-race');
-  await call(owner.token, 'begin_shop_closing', { p_session_id: f.sessionId });
-  const countOperation = countEnvelope(f, undefined);
-  countOperation.payload.countedCents = '95000';
-  const acceptedCount = await call(worker.token, 'cash_count', { p_envelope: countOperation });
-  assert.deepEqual([acceptedCount.state, acceptedCount.code], ['accepted', 'cash_counted']);
-  const attempt = Number(
-    dbScalar(
-      `select closing_attempt_seq from public.cash_counts where shop_id='${f.shopId}' and id='${countOperation.payload.countId}'`,
-    ),
-  );
-  const accountingBefore = dbScalar(`select jsonb_build_object(
-    'count',(select to_jsonb(c) from public.cash_counts c where c.shop_id='${f.shopId}' and c.id='${countOperation.payload.countId}'),
-    'movements',(select count(*) from public.cash_movements where shop_id='${f.shopId}'),
-    'deposits',(select count(*) from public.bank_deposits where shop_id='${f.shopId}'),
-    'closes',(select count(*) from public.shop_session_closes where shop_id='${f.shopId}')
-  )::text`);
-  const commandId = randomUUID();
-  const blocker = startShopRowBlocker(f.shopId);
-  try {
-    await waitFor(() => blocker.output().includes('REVIEW_SHOP_LOCK_HELD'), 'shop row lock held');
-    const reviewPromise = rpc(owner.token, 'review_cash_variance', {
-      p_shop_id: f.shopId,
-      p_session_id: f.sessionId,
-      p_closing_attempt_seq: attempt,
-      p_cash_count_id: countOperation.payload.countId,
-      p_disposition: 'REVIEWED',
-      p_note: null,
-      p_expected_revision: 0,
-      p_review_command_id: commandId,
-    });
-    await waitForDbWait(
-      'review_cash_variance',
-      'lock',
-      'review passes snapshot Owner check and blocks before locked re-check',
-    );
-    const revoked = await admin(`/rest/v1/shop_memberships?id=eq.${f.ownerMembershipId}`, 'PATCH', {
-      revoked_at: new Date().toISOString(),
-    });
-    assert.equal(revoked.response.status, 200, JSON.stringify(revoked.body));
-    blocker.send("commit; select 'REVIEW_SHOP_LOCK_RELEASED';");
-    await waitFor(
-      () => blocker.output().includes('REVIEW_SHOP_LOCK_RELEASED'),
-      'shop row lock released',
-    );
-    const deniedReview = await reviewPromise;
-    assert.equal(deniedReview.response.status, 403, JSON.stringify(deniedReview.body));
-    assert.equal(deniedReview.body.message, 'not_authorized');
-  } finally {
-    blocker.close();
-  }
-  assert.equal(
-    dbScalar(
-      `select count(*) from public.owner_cash_variance_reviews where shop_id='${f.shopId}' and cash_count_id='${countOperation.payload.countId}'`,
-    ),
-    '0',
-    'revoked between checks Owner creates no review row',
-  );
-  assert.equal(
-    dbScalar(
-      `select count(*) from public.owner_cash_variance_review_commands where shop_id='${f.shopId}' and review_command_id='${commandId}'`,
-    ),
-    '0',
-    'revoked between checks Owner creates no command result',
-  );
-  assert.equal(
-    dbScalar(`select jsonb_build_object(
-      'count',(select to_jsonb(c) from public.cash_counts c where c.shop_id='${f.shopId}' and c.id='${countOperation.payload.countId}'),
-      'movements',(select count(*) from public.cash_movements where shop_id='${f.shopId}'),
-      'deposits',(select count(*) from public.bank_deposits where shop_id='${f.shopId}'),
-      'closes',(select count(*) from public.shop_session_closes where shop_id='${f.shopId}')
-    )::text`),
-    accountingBefore,
-    'revocation race leaves canonical accounting unchanged',
-  );
-  cashWriterCoverage.push(
-    'CR-01b Owner revocation between snapshot and locked check is denied without side effects',
   );
 }
 
