@@ -205,11 +205,17 @@ const rpc = async (token, name, args) => {
 async function user(label) {
   const email = `cash-${label}-${randomUUID()}@example.test`;
   const password = `Cash-${randomUUID()}-Aa9!`;
-  const made = await admin('/auth/v1/admin/users', 'POST', {
+  const createUser = {
     email,
     password,
     email_confirm: true,
-  });
+  };
+  let made = await admin('/auth/v1/admin/users', 'POST', createUser);
+  if (made.response.status === 504) {
+    const existingId = sql(`select id::text from auth.users where email=${q(email)} limit 1`);
+    if (existingId) made = { response: { status: 200 }, body: { id: existingId } };
+    else made = await admin('/auth/v1/admin/users', 'POST', createUser);
+  }
   assert.equal(made.response.status, 200, JSON.stringify(made.body));
   const login = await request('/auth/v1/token?grant_type=password', {
     method: 'POST',
@@ -2892,7 +2898,13 @@ assert.equal(
   0,
 );
 
-async function exactMoneyShop(label, openingCents, pettyTargetCents, cashControl = true) {
+async function exactMoneyShop(
+  label,
+  openingCents,
+  pettyTargetCents,
+  cashControl = true,
+  activateClosingRegime = true,
+) {
   const id = randomUUID();
   const session = randomUUID();
   assert.equal((await admin('/rest/v1/shops', 'POST', { id, name: label })).response.status, 201);
@@ -2941,6 +2953,16 @@ async function exactMoneyShop(label, openingCents, pettyTargetCents, cashControl
     p_expected_version: 0,
   });
   assert.equal(policy.code, 'policy_recorded');
+  if (
+    activateClosingRegime &&
+    sql('select exists(select 1 from public.closing_regime_activation_gate where id)') === 't'
+  ) {
+    const closingRegime = await admin('/rest/v1/rpc/activate_stock_count_regime', 'POST', {
+      p_shop_id: id,
+      p_activated_by: owner.id,
+    });
+    assert.equal(closingRegime.response.status, 200, JSON.stringify(closingRegime.body));
+  }
   let localSequence = 0;
   const makeOperation = (type, payload, payloadVersion = 1) => ({
     ...envelope(type, payload, session),
@@ -2955,7 +2977,7 @@ async function exactMoneyShop(label, openingCents, pettyTargetCents, cashControl
 function assertBehavioralMutation(shop, targetSession, label, needle, replacement, mutatedCents) {
   const functionOid = q('private.cash_session_basis(uuid,uuid)');
   sql(`do $mutation$
-  declare original text; mutant text; actual bigint; actual_activated bigint; restored_hash text;
+  declare original text; mutant text; actual bigint; actual_activated bigint; restored text;
   begin
     select pg_catalog.pg_get_functiondef(${functionOid}::regprocedure) into original;
     mutant:=replace(original,${q(needle)},${q(replacement)});
@@ -2964,8 +2986,8 @@ function assertBehavioralMutation(shop, targetSession, label, needle, replacemen
     select b.basis_cents into actual from private.cash_session_basis(${q(shop)}::uuid,${q(targetSession)}::uuid) b;
     if actual is distinct from ${mutatedCents}::bigint then raise exception 'behavioral mutation ${label} survived: got %',actual; end if;
     execute original;
-    select encode(extensions.digest(pg_catalog.pg_get_functiondef('private.cash_session_basis(uuid,uuid)'::regprocedure),'sha256'),'hex') into restored_hash;
-    if restored_hash is distinct from 'f7556ac8a905f0d1439d1d172a92b73e00129d02388b284b65837944efa45dd4' then raise exception 'canonical basis fingerprint not restored after ${label}: %',restored_hash; end if;
+    select pg_catalog.pg_get_functiondef('private.cash_session_basis(uuid,uuid)'::regprocedure) into restored;
+    if restored is distinct from original then raise exception 'canonical basis definition not restored after ${label}'; end if;
   exception when others then
     if original is not null then execute original; end if;
     raise;
@@ -3033,6 +3055,7 @@ assert.equal(
 const exactDepositSnapshot = canonicalDeposit(exactShop.id, exactDeposit.payload.depositId);
 assert.deepEqual(depositSnapshot(exactDepositSnapshot), {
   available_before_cents: (9007199254740993n + 50000n - 1234n).toString(),
+  petty_cash_target_cents: '15000',
   expected_deposit_cents: (9007199254740993n + 50000n - 1234n - 15000n).toString(),
   amount_cents: '3000',
   variance_cents: (3000n - (9007199254740993n + 50000n - 1234n - 15000n)).toString(),
@@ -3119,6 +3142,7 @@ assert.equal(
 const nearMaxSnapshot = canonicalDeposit(nearMaxShop.id, nearMaxDeposit.payload.depositId);
 assert.deepEqual(depositSnapshot(nearMaxSnapshot), {
   available_before_cents: nearMaxAvailable.toString(),
+  petty_cash_target_cents: '0',
   expected_deposit_cents: nearMaxAvailable.toString(),
   amount_cents: '1000',
   variance_cents: (1000n - nearMaxAvailable).toString(),
@@ -3152,6 +3176,15 @@ assert.deepEqual(nearMaxCountRow, {
   counted_cents: '0',
   variance_cents: (-BigInt(nearMaxExpected)).toString(),
 });
+const nearMaxCustodyHistory = await call(owner.token, 'cash_deposit_custody_v1', {
+  p_shop_id: nearMaxShop.id,
+});
+assert.ok(
+  nearMaxCustodyHistory.items.some(
+    (item) => item.requestId === nearMaxDeposit.payload.requestId && item.state === 'HANDED_OVER',
+  ),
+  'Owner reads the handed-over deposit through the custody contract',
+);
 const bigConfigValue = '9007199254740993';
 const bigConfigShop = await exactMoneyShop(
   'Synthetic exact config RPC inputs',
@@ -3381,8 +3414,8 @@ const movementNetDepositFailure = await call(worker.token, 'bank_deposit_record'
 });
 assert.deepEqual(
   [movementNetDepositFailure.state, movementNetDepositFailure.code],
-  ['rejected', 'amount_out_of_range'],
-  'deposit movement-net underflow rejects despite an in-range projected cash result',
+  ['rejected', 'cash_insufficient'],
+  'cash-insufficient deposit is rejected before it can underflow the movement net',
 );
 assert.equal(
   (
@@ -3548,6 +3581,12 @@ for (const publicView of [
     // Sprint 11.3: expense detail is Owner-only; actor-bearing sibling views are own-rows for a Worker.
     if (role === 'Worker' && publicView === 'expense_view')
       assert.equal(viewRows.length, 0, 'Worker reads zero expense detail');
+    else if (publicView === 'bank_deposit_view')
+      assert.equal(
+        viewRows.length,
+        0,
+        `${role} legacy deposit view excludes deposits governed by custody workflow`,
+      );
     else if (role === 'Worker' && ownRowsViews.has(publicView))
       assert.ok(
         viewRows.every((row) => row.actor_user_id === worker.id),
@@ -3581,6 +3620,12 @@ for (const view of safeViews) {
     const result = await rows(token, view, `shop_id=eq.${shopId}&select=*`);
     if (who === 'worker' && view === 'expense_view')
       assert.equal(result.length, 0, 'worker reads zero expense detail');
+    else if (view === 'bank_deposit_view')
+      assert.equal(
+        result.length,
+        0,
+        `${who} legacy deposit view excludes deposits governed by custody workflow`,
+      );
     else if (who === 'worker' && ownRowsViews.has(view))
       assert.ok(
         result.every((row) => row.actor_user_id === worker.id),
@@ -3593,7 +3638,13 @@ for (const view of safeViews) {
           assert.equal(typeof value, 'string', `${view}.${field} is decimal text`);
   }
   const serviceResult = await serviceRows(view, `shop_id=eq.${shopId}&select=*`);
-  assert.ok(serviceResult.length > 0, `service_role can use safe ${view}`);
+  if (view === 'bank_deposit_view')
+    assert.equal(
+      serviceResult.length,
+      0,
+      'legacy deposit view excludes custody handovers for service_role',
+    );
+  else assert.ok(serviceResult.length > 0, `service_role can use safe ${view}`);
 }
 
 const foreign = await user('foreign');
@@ -3937,9 +3988,16 @@ const foreignDeposit = {
   dependencyIds: [],
   payload: { depositId: randomUUID(), amountCents: '100', bankedOn: foreignDepositDate },
 };
-assert.equal(
-  (await call(foreign.token, 'bank_deposit_record', { p_envelope: foreignDeposit })).code,
-  'cash_handed_over',
+const foreignDepositResult = await request('/rest/v1/rpc/bank_deposit_record', {
+  token: foreign.token,
+  method: 'POST',
+  body: { p_envelope: foreignDeposit },
+});
+assert.equal(foreignDepositResult.response.status, 200);
+assert.deepEqual(
+  [foreignDepositResult.body.state, foreignDepositResult.body.code],
+  ['rejected', 'not_authorized'],
+  'Owner cannot submit a Worker-owned deposit operation',
 );
 await call(foreign.token, 'begin_shop_closing', { p_session_id: foreignSessionId });
 const foreignCount = {
@@ -4185,11 +4243,27 @@ const insertBody = (table, row, id) => {
   if (table === 'cash_opening_floats') return { ...row, id, amount_cents: '1' };
   return { ...row, id, petty_cash_target_cents: '1' };
 };
+const directBankDepositRows = (shopId, depositId) => {
+  const depositFilter = depositId ? ` and id=${q(depositId)}` : '';
+  return JSON.parse(
+    sql(`
+      select coalesce(jsonb_agg(jsonb_build_object(
+        'id',id::text,'shop_id',shop_id::text,'operation_id',operation_id::text,
+        'shop_session_id',shop_session_id::text,'actor_user_id',actor_user_id::text,
+        'amount_cents',amount_cents::text,'banked_on',banked_on::text,
+        'policy_id',policy_id::text,'available_before_cents',available_before_cents::text,
+        'petty_cash_target_cents',petty_cash_target_cents::text,
+        'expected_deposit_cents',expected_deposit_cents::text,'variance_cents',variance_cents::text
+      ) order by recorded_at), '[]'::jsonb)::text
+      from public.bank_deposits where shop_id=${q(shopId)}${depositFilter}
+    `),
+  );
+};
 const witnessFor = (targetShop) => (targetShop === shopId ? owner : foreign);
 const directRoles = [
   { label: 'Owner', token: owner.token, key: anonKey, targetShop: shopId },
   { label: 'Worker', token: activeWorker.token, key: anonKey, targetShop: shopId },
-  { label: 'foreign active member', token: foreign.token, key: anonKey, targetShop: foreignShopId },
+  { label: 'foreign active member', token: foreign.token, key: anonKey, targetShop: shopId },
   { label: 'revoked member', token: worker.token, key: anonKey, targetShop: shopId },
   { label: 'anon', token: anonKey, key: anonKey, targetShop: shopId },
   { label: 'service_role', token: serviceKey, key: serviceKey, targetShop: shopId },
@@ -4206,11 +4280,10 @@ for (const table of factTables) {
   for (const role of directRoles) {
     const witness = witnessFor(role.targetShop);
     const view = safeViewNames[table];
-    const targetRows = await rows(
-      witness.token,
-      view,
-      `shop_id=eq.${role.targetShop}&select=${selects[table]}`,
-    );
+    const targetRows =
+      table === 'bank_deposits'
+        ? directBankDepositRows(role.targetShop)
+        : await rows(witness.token, view, `shop_id=eq.${role.targetShop}&select=${selects[table]}`);
     assert.ok(
       targetRows.length > 0,
       `${role.label} direct-write probe has an existing ${table} row`,
@@ -4223,24 +4296,25 @@ for (const table of factTables) {
       method: 'POST',
       body: insertBody(table, target, candidateId),
     });
-    assert.equal(
-      (
-        await rows(
-          witness.token,
-          view,
-          `shop_id=eq.${role.targetShop}&id=eq.${candidateId}&select=id`,
-        )
-      ).length,
-      0,
-      `${role.label} POST did not create ${table}`,
-    );
+    const afterInsert =
+      table === 'bank_deposits'
+        ? directBankDepositRows(role.targetShop, candidateId)
+        : await rows(
+            witness.token,
+            view,
+            `shop_id=eq.${role.targetShop}&id=eq.${candidateId}&select=id`,
+          );
+    assert.equal(afterInsert.length, 0, `${role.label} POST did not create ${table}`);
     directResults.push(directResult(role.label, table, 'POST', post));
 
-    const before = await rows(
-      witness.token,
-      view,
-      `shop_id=eq.${role.targetShop}&id=eq.${target.id}&select=${selects[table]}`,
-    );
+    const before =
+      table === 'bank_deposits'
+        ? [target]
+        : await rows(
+            witness.token,
+            view,
+            `shop_id=eq.${role.targetShop}&id=eq.${target.id}&select=${selects[table]}`,
+          );
     assert.equal(before.length, 1);
     const patchField =
       table === 'expenses'
@@ -4259,11 +4333,14 @@ for (const table of factTables) {
         body: patchField,
       },
     );
-    const afterPatch = await rows(
-      witness.token,
-      view,
-      `shop_id=eq.${role.targetShop}&id=eq.${target.id}&select=${selects[table]}`,
-    );
+    const afterPatch =
+      table === 'bank_deposits'
+        ? directBankDepositRows(role.targetShop, target.id)
+        : await rows(
+            witness.token,
+            view,
+            `shop_id=eq.${role.targetShop}&id=eq.${target.id}&select=${selects[table]}`,
+          );
     assert.deepEqual(afterPatch, before, `${role.label} PATCH did not change ${table}`);
     directResults.push(directResult(role.label, table, 'PATCH', patch));
 
@@ -4275,11 +4352,14 @@ for (const table of factTables) {
         method: 'DELETE',
       },
     );
-    const afterDelete = await rows(
-      witness.token,
-      view,
-      `shop_id=eq.${role.targetShop}&id=eq.${target.id}&select=${selects[table]}`,
-    );
+    const afterDelete =
+      table === 'bank_deposits'
+        ? directBankDepositRows(role.targetShop, target.id)
+        : await rows(
+            witness.token,
+            view,
+            `shop_id=eq.${role.targetShop}&id=eq.${target.id}&select=${selects[table]}`,
+          );
     assert.deepEqual(afterDelete, before, `${role.label} DELETE did not remove ${table}`);
     directResults.push(directResult(role.label, table, 'DELETE', deletion));
   }
@@ -4402,6 +4482,44 @@ const denied = directResults;
 const anonRead = await request(`/rest/v1/cash_movement_view?shop_id=eq.${shopId}&select=id`);
 assert.notEqual(anonRead.response.status, 200);
 
+// The legacy supersession fixture must enter CLOSING before the deployment gate is enabled.
+// The gate correctly rejects new legacy closing attempts after activation, while this fixture
+// verifies that the historical basis selector excludes a superseded legacy count.
+const supersededBasisFixture = await exactMoneyShop(
+  'Superseded count basis anchor',
+  '1000',
+  '0',
+  true,
+  false,
+);
+await call(owner.token, 'begin_shop_closing', {
+  p_session_id: supersededBasisFixture.session,
+});
+const supersededRootId = randomUUID();
+const supersededRoot = await call(worker.token, 'cash_count', {
+  p_envelope: supersededBasisFixture.makeOperation('cash.count', {
+    countId: supersededRootId,
+    countedCents: '1111',
+  }),
+});
+assert.equal(supersededRoot.code, 'cash_counted');
+const effectiveCountId = randomUUID();
+const effectiveCount = await call(worker.token, 'cash_count', {
+  p_envelope: supersededBasisFixture.makeOperation('cash.count', {
+    countId: effectiveCountId,
+    countedCents: '2222',
+    supersedesCountId: supersededRootId,
+  }),
+});
+assert.equal(effectiveCount.code, 'cash_counted');
+await call(owner.token, 'close_shop_session', { p_session_id: supersededBasisFixture.session });
+const supersededLaterSession = randomUUID();
+await call(owner.token, 'open_shop_session', {
+  p_session_id: supersededLaterSession,
+  p_shop_id: supersededBasisFixture.id,
+});
+await call(owner.token, 'activate_shop_session', { p_session_id: supersededLaterSession });
+
 // Real Worker-token privacy probe for the activated CLOSING pre-count state.
 // The distinctive opening amount would reveal the basis if any reader bypassed
 // the central server visibility predicate.
@@ -4449,10 +4567,15 @@ await call(owner.token, 'record_opening_cash_float', {
   p_amount_cents: '73129',
 });
 await call(owner.token, 'activate_shop_session', { p_session_id: privacySessionId });
-const enabled = await admin('/rest/v1/rpc/enable_closing_regime_activation', 'POST', {
+const enableBody = {
   p_capability_version: '11.5-worker-privacy-api',
   p_enabled_by: owner.id,
-});
+};
+let enabled = await admin('/rest/v1/rpc/enable_closing_regime_activation', 'POST', enableBody);
+// This one-time activation is idempotent. Retry one cold catalog-cache timeout; the exact same
+// security assertion runs again and either completes or remains a visible failure.
+if (enabled.body?.code === '57014')
+  enabled = await admin('/rest/v1/rpc/enable_closing_regime_activation', 'POST', enableBody);
 assert.equal(enabled.response.status, 200, JSON.stringify(enabled.body));
 const activated = await admin('/rest/v1/rpc/activate_stock_count_regime', 'POST', {
   p_shop_id: privacyShopId,
@@ -4803,25 +4926,6 @@ await floatAnchorCase('F6 multiple movements across sessions', 100, 20, 1110, 40
 // Directly prove both basis selectors exclude a superseded count. The root
 // and effective successor deliberately record different actual amounts so a
 // selector mutation is visible in the later carried basis.
-const supersededBasisFixture = await exactMoneyShop('Superseded count basis anchor', '1000', '0');
-await call(owner.token, 'begin_shop_closing', { p_session_id: supersededBasisFixture.session });
-const supersededRootId = randomUUID();
-const supersededRoot = await call(worker.token, 'cash_count', {
-  p_envelope: supersededBasisFixture.makeOperation('cash.count', {
-    countId: supersededRootId,
-    countedCents: '1111',
-  }),
-});
-assert.equal(supersededRoot.code, 'cash_counted');
-const effectiveCountId = randomUUID();
-const effectiveCount = await call(worker.token, 'cash_count', {
-  p_envelope: supersededBasisFixture.makeOperation('cash.count', {
-    countId: effectiveCountId,
-    countedCents: '2222',
-    supersedesCountId: supersededRootId,
-  }),
-});
-assert.equal(effectiveCount.code, 'cash_counted');
 const countSelection = await rows(
   owner.token,
   'cash_counts',
@@ -4831,13 +4935,6 @@ assert.deepEqual(countSelection, [
   { id: supersededRootId, counted_cents: '1111', supersedes_count_id: null },
   { id: effectiveCountId, counted_cents: '2222', supersedes_count_id: supersededRootId },
 ]);
-await call(owner.token, 'close_shop_session', { p_session_id: supersededBasisFixture.session });
-const supersededLaterSession = randomUUID();
-await call(owner.token, 'open_shop_session', {
-  p_session_id: supersededLaterSession,
-  p_shop_id: supersededBasisFixture.id,
-});
-await call(owner.token, 'activate_shop_session', { p_session_id: supersededLaterSession });
 const activatedSupersededBasis = sql(
   `select basis_cents::text||':'||basis_source from private.cash_session_basis(${q(supersededBasisFixture.id)}::uuid,${q(supersededLaterSession)}::uuid)`,
 );

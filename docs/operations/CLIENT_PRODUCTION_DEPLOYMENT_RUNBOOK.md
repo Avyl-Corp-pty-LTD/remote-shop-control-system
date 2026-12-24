@@ -1,16 +1,16 @@
 # LUNA V1 — Client Production Deployment Runbook
 
-**Status:** authoritative procedure; deployment has not been performed. **Last reviewed against repository:** 2026-12-19. **Client:** B3QCO. **Application origin:** `https://app.b3qco.co.za`.
+**Status:** production database deployment complete; application commissioning is in progress. **Last reviewed:** 2026-12-24. **Client:** B3QCO. **Application origin:** `https://app.b3qco.co.za`.
 
-This runbook describes a clean, migration-only installation. No step imports `supabase/seed.sql`. Do not run a command until the target project reference, account, environment and expected effect have been verified. The B3QCO project is production and must stay untouched until the rehearsal passes and the CEO explicitly authorizes release.
+This runbook preserves the migration-only procedure and records the remaining launch work. The confirmed production project `usglpmgtihjcdchiqusy` has all 245 migrations installed and three Edge Functions active. No step imports `supabase/seed.sql`; do not rerun production migrations or reset production. The current checklist and release evidence are in `LUNA_V1_PRODUCTION_COMMISSIONING_RECORD.md`.
 
 ## 1. Release baseline and scope
 
 - Repository: `Avyl-Corp-pty-LTD/remote-shop-control-system`; pnpm workspace root.
-- Historical audit commit: `ba1d1e58954d252253e59ada914741210c23587d`. Reconfirm current release branch, SHA, GitHub `main`, and CI at release time.
-- Expected migration chain at audit baseline: 245 ordered SQL files; final version `20261125100000_luna_worker_undo_closing.sql`. Run `node scripts/verify-migration-chain.mjs` and record its output before release.
+- Current candidate branch: `feature/luna-v1-production-readiness`; remote head `176592a646fcd530ecea934a57df0d6e34c9d24c` at the last check. See the commissioning record for current CI and release status.
+- Production migration chain: 245 ordered SQL files; final version `20261125100000_luna_worker_undo_closing.sql`. The exact production content manifest and first-104 prefix are recorded in the commissioning record. `node scripts/verify-migration-chain.mjs` confirms the ordered chain.
 - Required installed product functions include Stock Simplification, Owner Cash, Worker UX, refunds and return-window controls, Owner Overview, blind stock/cash counts, optional bank deposit, and guarded Undo Closing. Do not remove these when preparing deployment.
-- Hosted migration compatibility has **not** been proven until a clean Supabase rehearsal completes. Local disposable replay does not substitute for hosted rehearsal.
+- Hosted migration compatibility was verified on B3QCO production and by a clean 245-migration disposable replay. Do not reopen migration engineering without a demonstrated operational defect.
 
 ## 2. Architecture and Cloudflare Pages
 
@@ -50,7 +50,7 @@ In Cloudflare Pages, attach `app.b3qco.co.za` to the project, then use the CNAME
 
 ### Project and platform compatibility
 
-Create/use a **separate rehearsal project**, with its own project reference and no B3QCO data. Use the same region and plan intended for production. The current client project is Free; a Free rehearsal does not establish Pro backup behavior. Do not create a billable project or upgrade a plan without CEO approval. Protect the B3QCO project reference in a target confirmation record and never use `supabase link` for production during rehearsal.
+Use only a separate disposable or explicitly authorized rehearsal project for future migration or integration work. Do not create a billable project or upgrade a plan without client approval. The production project reference is `usglpmgtihjcdchiqusy`; never use it for disposable tests or rehearsal provisioning.
 
 The reviewed migration chain targets PostgreSQL 17 and asserts exact capability/function definitions. Required hosted objects include Supabase `auth`, `storage`, `extensions`, and `vault` schemas and the standard `anon`, `authenticated`, `authenticator`, `service_role`, and `postgres` roles. It uses `pgcrypto`, installs pgTAP in `extensions`, and pins the `pg_net` platform contract to version `0.20.4` in `extensions`; Vault is the Supabase Vault service/schema, not a seed file. Realtime publication membership is migration-managed. Do not add broad API grants or weaken RLS to get past a failed assertion.
 
@@ -137,4 +137,4 @@ Monthly: verify billing/usage, backups and error logs, auth delivery, storage ca
 
 ## 11. Verification record template
 
-Record the release branch/SHA; remote `main` SHA; migration count/head; PostgreSQL and `pg_net` versions; readiness JSON; Cloudflare build SHA and bundle scan; test/CI links and failures; independent reviewer verdict; SMTP, function, Storage, Realtime, PWA and restore-drill evidence; CEO decisions (plan, RPO/RTO, costing release); outstanding blocker owner and date. Do not mark the installation production-ready until hosted rehearsal and paid backup posture are accepted.
+Record the release branch/SHA; remote `main` SHA; migration count/head; PostgreSQL and `pg_net` versions; readiness JSON; Cloudflare build SHA and bundle scan; test/CI links and failures; independent reviewer verdict; SMTP, function, Storage, Realtime, PWA and restore-drill evidence; CEO decisions (plan, RPO/RTO, costing release); outstanding blocker owner and date. The database installation is complete. Commercial activation remains blocked until the remaining production security, recovery, identity and client acceptance checks in the commissioning record are complete.
