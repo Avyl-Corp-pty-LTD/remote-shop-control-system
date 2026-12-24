@@ -728,10 +728,17 @@ async function movementCount(f) {
 async function expenseCount(f, expenseId) {
   return rows('expense_view', `shop_id=eq.${f.shopId}&id=eq.${expenseId}&select=id,amount_cents`);
 }
-async function depositCount(f, depositId) {
-  return rows(
-    'bank_deposits',
-    `shop_id=eq.${f.shopId}&id=eq.${depositId}&select=id,amount_cents,expected_deposit_cents,banked_on`,
+function depositFact(f, depositId) {
+  return JSON.parse(
+    dbScalar(`select coalesce((
+      select jsonb_build_object(
+        'amount_cents',amount_cents::text,
+        'expected_deposit_cents',expected_deposit_cents::text,
+        'banked_on',banked_on
+      )
+      from public.bank_deposits
+      where shop_id='${f.shopId}' and id='${depositId}'
+    ),'null'::jsonb)::text`),
   );
 }
 async function counts(f, countId) {
@@ -814,11 +821,11 @@ for (let i = 0; i < repetitions; i += 1) {
   });
   assert.deepEqual([raced.operation.state, raced.operation.code], ['accepted', 'cash_handed_over']);
   assert.equal(raced.transition.state, 'closing');
-  const deposit = await depositCount(f, op.payload.depositId);
-  assert.equal(deposit.length, 1);
-  assert.equal(deposit[0].amount_cents, '1000');
-  assert.equal(deposit[0].expected_deposit_cents, '100000');
-  assert.equal(deposit[0].banked_on, null, 'handover is not a bank-confirmed deposit');
+  const deposit = depositFact(f, op.payload.depositId);
+  assert.ok(deposit);
+  assert.equal(deposit.amount_cents, '1000');
+  assert.equal(deposit.expected_deposit_cents, '100000');
+  assert.equal(deposit.banked_on, null, 'handover is not a bank-confirmed deposit');
   assert.equal((await movementCount(f)).length, 1);
   assert.equal((await sessionState(f)).state, 'closing');
   coverage.push([
@@ -836,10 +843,10 @@ for (let i = 0; i < repetitions; i += 1) {
   await call(owner.token, 'begin_shop_closing', { p_session_id: f.sessionId });
   const result = await call(worker.token, 'bank_deposit_record', { p_envelope: op });
   assert.deepEqual([result.state, result.code], ['accepted', 'cash_handed_over']);
-  const deposit = await depositCount(f, op.payload.depositId);
-  assert.equal(deposit.length, 1);
-  assert.equal(deposit[0].expected_deposit_cents, '100000');
-  assert.equal(deposit[0].banked_on, null, 'handover is not a bank-confirmed deposit');
+  const deposit = depositFact(f, op.payload.depositId);
+  assert.ok(deposit);
+  assert.equal(deposit.expected_deposit_cents, '100000');
+  assert.equal(deposit.banked_on, null, 'handover is not a bank-confirmed deposit');
   assert.equal((await movementCount(f)).length, 1);
   assert.equal((await sessionState(f)).state, 'closing');
   coverage.push([
