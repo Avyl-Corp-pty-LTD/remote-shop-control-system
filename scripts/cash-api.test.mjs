@@ -2505,18 +2505,16 @@ const excessiveDepositEnv = envelope(
 );
 assert.equal(
   (await call(worker.token, 'bank_deposit_record', { p_envelope: excessiveDepositEnv })).code,
-  'cash_handed_over',
+  'cash_insufficient',
 );
-const excessiveDepositSnapshot = canonicalDeposit(shopId, excessiveDepositEnv.payload.depositId);
 assert.deepEqual(
-  [
-    excessiveDepositSnapshot.available_before_cents,
-    excessiveDepositSnapshot.expected_deposit_cents,
-    excessiveDepositSnapshot.amount_cents,
-    BigInt(excessiveDepositSnapshot.amount_cents) >
-      BigInt(excessiveDepositSnapshot.available_before_cents),
-  ],
-  ['0', '0', '100', true],
+  await rows(
+    owner.token,
+    'bank_deposits',
+    `shop_id=eq.${shopId}&id=eq.${excessiveDepositEnv.payload.depositId}&select=id`,
+  ),
+  [],
+  'a handover above available till cash creates no deposit',
 );
 assert.deepEqual(
   await rows(
@@ -2547,7 +2545,7 @@ const negativePosition = await rows(
   'cash_position_view',
   `shop_id=eq.${shopId}&shop_session_id=eq.${thirdSessionId}&select=expected_cash_cents,is_negative`,
 );
-assert.deepEqual(negativePosition, [{ expected_cash_cents: '-150', is_negative: true }]);
+assert.deepEqual(negativePosition, [{ expected_cash_cents: '-50', is_negative: true }]);
 await call(owner.token, 'begin_shop_closing', { p_session_id: thirdSessionId });
 const attemptOneCount = envelope(
   'cash.count',

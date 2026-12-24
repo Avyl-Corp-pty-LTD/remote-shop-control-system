@@ -3,8 +3,8 @@ begin;
 -- Static C1-C7 repin for the reviewed Sprint 3C operation-layer changes.
 -- The literal is intentionally fixed; an unexpected object graph aborts.
 do $sprint_3c_manifest_repin$
-declare source text; old_hash constant text:='d73656bab2d49a406c1bc67a105a4759c70a056f49e7fb3875869220fec27198';
-  expected_hash constant text:='cb497c5c203c60459c11b3b73f0fc9c21f4474101b9430571d7015c3d595622a';
+declare source text; old_hash constant text:='536b8f761af4c091ace7f05252ff6c5fc7a3b53364ccb116cb0c4b55ea02deab';
+  expected_hash constant text:='290d9a450054364ffc48fd6bcc25556ca453b65c196557973c49be14a615f487';
   actual_count bigint; actual_hash text; saved_owner oid; saved_secdef boolean; saved_config text[]; saved_acl aclitem[];
   after_owner oid; after_secdef boolean; after_config text[]; after_acl aclitem[];
 begin

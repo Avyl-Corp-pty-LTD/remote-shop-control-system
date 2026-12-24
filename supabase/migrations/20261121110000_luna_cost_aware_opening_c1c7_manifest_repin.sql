@@ -4,8 +4,8 @@ begin;
 -- assert_inventory_source are pinned pipeline functions patched by 20261121100000).
 -- The literal is intentionally fixed; an unexpected object graph aborts.
 do $cost_aware_opening_manifest_repin$
-declare source text; old_hash constant text:='4ae7b4247af774ecfd9d6b3700588fb12d1e79c1645b9ce261130abb9fd63b69';
-  expected_hash constant text:='70240906185c3c3aaae15151fee5c31bd6f9734515ec17a4f0b126099da585d7';
+declare source text; old_hash constant text:='3bcb9b3bc13a352ff9023de7e4ff28a1584426417a00cea23b0dab24789d7bc4';
+  expected_hash constant text:='109b002da918f41715799efa24e422d12af2fa4f2e29a4e9bcd496984335bf37';
   actual_count bigint; actual_hash text; saved_owner oid; saved_secdef boolean; saved_config text[]; saved_acl aclitem[];
   after_owner oid; after_secdef boolean; after_config text[]; after_acl aclitem[];
 begin

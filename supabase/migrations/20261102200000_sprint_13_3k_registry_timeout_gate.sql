@@ -169,7 +169,9 @@ alter table rcss_resolution.resolution_dispositions
 create or replace function rcss_resolution.resolution_boundary_manifest()
 returns text language sql immutable security definer set search_path=''
 as $function$
-  select 'a3f7463edb31af005f76ad950f7bc50ddbc5d3709a9c14413058c2c6ac88033a'
+  -- Re-pinned from the exact 69-function graph after the hosted pg_net
+  -- compatibility amendments in migrations 13.3g–13.3j.
+  select 'd242b8e2c4061bca6ebd4bb4fe2d24029636858b055ee8a9ad0f77a1225a0e02'
 $function$;
 revoke all on function rcss_resolution.resolution_boundary_manifest() from public,anon,authenticated,service_role;
 

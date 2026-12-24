@@ -117,7 +117,7 @@ begin
   execute source;
   execute $manifest$create or replace function rcss_resolution.resolution_boundary_manifest()
     returns text language sql immutable security definer set search_path=''
-    as $function$ select 'cd6f48d115599f8bc4ba9f893e48365650dc89f0527fdc58155e7f95da1c381f' $function$
+    as $function$ select '94e3eb8468c3cf6345b38f6fabbe7a59b1ce2d0a7d9ae6b82620895f27ad1fd6' $function$
     $manifest$;
   revoke all on function rcss_resolution.resolution_boundary_manifest() from public,anon,authenticated,service_role;
 end

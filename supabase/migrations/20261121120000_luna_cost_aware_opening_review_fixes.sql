@@ -22,8 +22,8 @@ $cost_aware_opening_review$;
 
 -- Re-pin the C1-C7 boundary fingerprint: assert_inventory_source is a pinned pipeline function.
 do $cost_aware_opening_review_manifest_repin$
-declare source text; old_hash constant text:='70240906185c3c3aaae15151fee5c31bd6f9734515ec17a4f0b126099da585d7';
-  expected_hash constant text:='7dbc30c21728b0629ca33c7d3489fb230da3a8e631587c3328bfe7cb8171a4ec';
+declare source text; old_hash constant text:='109b002da918f41715799efa24e422d12af2fa4f2e29a4e9bcd496984335bf37';
+  expected_hash constant text:='fefbb215f83b011d2621497c58b86aeab1c70fa9d3467582cebd3f0ee9457f48';
   actual_count bigint; actual_hash text; saved_owner oid; saved_secdef boolean; saved_config text[]; saved_acl aclitem[];
   after_owner oid; after_secdef boolean; after_config text[]; after_acl aclitem[];
 begin

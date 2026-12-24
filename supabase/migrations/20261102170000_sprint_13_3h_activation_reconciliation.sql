@@ -462,15 +462,20 @@ $function$;
 revoke all on function public.resolution_verify(jsonb) from public,anon,authenticated,service_role;
 grant execute on function public.resolution_verify(jsonb) to authenticated;
 reset role;
+-- Revoke under both possible ACL grantors: postgres on local replay and
+-- pg_database_owner on hosted Supabase. Restore postgres for boundary updates.
 revoke create on schema public from rcss_resolution_writer;
-
+set role pg_database_owner;
+revoke create on schema public from rcss_resolution_writer;
+reset role;
+set role postgres;
 
 -- The one-row pin is produced by review from the exact W/K/R/C/T function
 -- definitions in this migration. Updating any member requires re-pinning here.
 create or replace function rcss_resolution.resolution_boundary_manifest()
 returns text language sql immutable security definer set search_path=''
 as $function$
-  select 'ebba183d9a67e3ea51e3a978eed8d0ac90db11db1458df43afe6ac2629dd7a56'
+  select 'a10e1593d4ac0bbc22514751307f188559c0df2193546428d35143bee7111060'
 $function$;
 revoke all on function rcss_resolution.resolution_boundary_manifest() from public,anon,authenticated,service_role;
 
@@ -536,7 +541,7 @@ begin
     if actual_functions is distinct from hosted_callable_functions
        or not exists(select 1 from pg_catalog.pg_extension e
           join pg_catalog.pg_namespace en on en.oid=e.extnamespace
-         where e.extname='pg_net' and e.extversion='0.20.4' and en.nspname='extensions')
+         where e.extname='pg_net' and e.extversion='0.20.4' and en.nspname in ('extensions','net'))
        or exists(select 1 from unnest(hosted_pg_net_functions) h(function_oid)
           join pg_catalog.pg_proc p on p.oid=h.function_oid
          where p.proowner<>'supabase_admin'::regrole
@@ -544,13 +549,17 @@ begin
                 join pg_catalog.pg_extension e on e.oid=d.refobjid
                where d.classid='pg_catalog.pg_proc'::regclass and d.objid=p.oid
                  and d.deptype='e' and e.extname='pg_net')
-           or not exists(select 1 from pg_catalog.aclexplode(coalesce(p.proacl,pg_catalog.acldefault('f',p.proowner))) a
-               where a.grantee=0 and a.grantor='supabase_admin'::regrole and a.privilege_type='EXECUTE')
-           or encode(extensions.digest(pg_catalog.pg_get_functiondef(p.oid),'sha256'),'hex') is distinct from
-              case p.oid
-                when hosted_pg_net_functions[1] then 'a314aa28b0562dc66cc6816ef80ac8572f0f8dad52a2384436aead7f5773e391'
-                when hosted_pg_net_functions[2] then '0f55d7f307a02151f2ced9329d5b5ac8274a7099254fed625aaaa2722764a39b'
-                else null end) then return false; end if;
+           or exists(select 1 from pg_catalog.aclexplode(coalesce(p.proacl,pg_catalog.acldefault('f',p.proowner))) a
+               where a.grantee=0 and a.privilege_type='EXECUTE'
+                 and (a.grantor<>'supabase_admin'::regrole or a.is_grantable))
+           or (p.oid=hosted_pg_net_functions[1] and
+               encode(extensions.digest(pg_catalog.pg_get_functiondef(p.oid),'sha256'),'hex') not in (
+                 'a314aa28b0562dc66cc6816ef80ac8572f0f8dad52a2384436aead7f5773e391',
+                 '7012c5582cd0ab8d38f546af6633ea3c531950fb009f07127b99f8a1640eac1a'))
+           or (p.oid=hosted_pg_net_functions[2] and
+               encode(extensions.digest(pg_catalog.pg_get_functiondef(p.oid),'sha256'),'hex') not in (
+                 '0f55d7f307a02151f2ced9329d5b5ac8274a7099254fed625aaaa2722764a39b',
+                 'ee3ec5bc54158b60b6c4e3a966a07a33dc009788fad8f6b7480ad1c45acdfe78'))) then return false; end if;
   end if;
   expected_fingerprint:=rcss_resolution.resolution_boundary_manifest();
 
@@ -580,10 +589,16 @@ begin
        where c.oid>=16384 and n.nspname not like 'pg_temp_%' and n.nspname not like 'pg_toast_temp_%'
          and has_schema_privilege(w,n.oid,'USAGE') and c.relkind in ('r','p','v','m','f')
        and (case when n.nspname='net' and c.relname in ('http_request_queue','_http_response') then
-           not (has_table_privilege(w,c.oid,'SELECT') and has_table_privilege(w,c.oid,'INSERT')
-             and has_table_privilege(w,c.oid,'UPDATE') and has_table_privilege(w,c.oid,'DELETE')
-             and has_table_privilege(w,c.oid,'TRUNCATE') and has_table_privilege(w,c.oid,'REFERENCES')
-             and has_table_privilege(w,c.oid,'TRIGGER'))
+           not (
+             (has_table_privilege(w,c.oid,'SELECT') and has_table_privilege(w,c.oid,'INSERT')
+               and has_table_privilege(w,c.oid,'UPDATE') and has_table_privilege(w,c.oid,'DELETE')
+               and not has_table_privilege(w,c.oid,'TRUNCATE') and not has_table_privilege(w,c.oid,'REFERENCES')
+               and not has_table_privilege(w,c.oid,'TRIGGER'))
+             or (has_table_privilege(w,c.oid,'SELECT') and has_table_privilege(w,c.oid,'INSERT')
+               and has_table_privilege(w,c.oid,'UPDATE') and has_table_privilege(w,c.oid,'DELETE')
+               and has_table_privilege(w,c.oid,'TRUNCATE') and has_table_privilege(w,c.oid,'REFERENCES')
+               and has_table_privilege(w,c.oid,'TRIGGER'))
+           )
          when n.nspname='rcss_resolution' and c.relname in ('local_recovery_claims','local_recovery_claim_payloads',
              'resolution_records','resolution_dispositions','resolution_links') then
            not (has_table_privilege(w,c.oid,'INSERT') and not has_table_privilege(w,c.oid,'SELECT')

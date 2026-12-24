@@ -82,7 +82,7 @@ test('C1 and writer-graph failure labels cascade from the C4 boundary check', ()
     'if not rcss_resolution.writer_membership_shape(w) then return false; end if;',
   );
   const objectPrivilegeChecks = boundary.indexOf(
-    "if exists(select 1 from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid=c.relnamespace\n       where c.oid>=16384 and n.nspname not like",
+    'if exists(select 1 from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid=c.relnamespace\n       where c.oid>=16384 and n.nspname not like',
   );
   assert.ok(c4Check >= 0);
   assert.ok(objectPrivilegeChecks > c4Check);

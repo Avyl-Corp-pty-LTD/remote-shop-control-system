@@ -268,10 +268,7 @@ test('network subnet selection skips overlapping existing IPAM blocks', () => {
   ];
   assert.throws(() => selectUnusedNetworkSubnet(allReservedRanges), /no unused \/28/u);
   assert.equal(
-    selectUnusedNetworkSubnet([
-      ...occupied,
-      { IPAM: { Config: [{ Subnet: '203.0.113.0/28' }] } },
-    ]),
+    selectUnusedNetworkSubnet([...occupied, { IPAM: { Config: [{ Subnet: '203.0.113.0/28' }] } }]),
     '203.0.113.16/28',
   );
 });

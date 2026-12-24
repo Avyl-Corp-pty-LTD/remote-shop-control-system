@@ -69,9 +69,9 @@ begin
   select pg_catalog.pg_get_functiondef('rcss_resolution.resolution_boundary_manifest()'::regprocedure)
     into manifest_source;
   if pg_catalog.strpos(manifest_source,
-      'cd6f48d115599f8bc4ba9f893e48365650dc89f0527fdc58155e7f95da1c381f')=0
+      '94e3eb8468c3cf6345b38f6fabbe7a59b1ce2d0a7d9ae6b82620895f27ad1fd6')=0
      or pg_catalog.length(manifest_source)-pg_catalog.length(pg_catalog.replace(manifest_source,
-      'cd6f48d115599f8bc4ba9f893e48365650dc89f0527fdc58155e7f95da1c381f',''))<>64 then
+      '94e3eb8468c3cf6345b38f6fabbe7a59b1ce2d0a7d9ae6b82620895f27ad1fd6',''))<>64 then
     raise exception 'c1c7_expected_old_manifest_literal_missing_or_ambiguous' using errcode='P0001';
   end if;
 
@@ -134,15 +134,15 @@ begin
 
   perform pg_catalog.set_config('search_path','',true);
   if actual_count <> 69
-     or actual_hash <> '7bf8b331240da7259abf974da79ffcda5615af5e06bbfd11e363111110599ed4'
-     or reconstructed_old_hash <> 'cd6f48d115599f8bc4ba9f893e48365650dc89f0527fdc58155e7f95da1c381f' then
+     or actual_hash <> 'ac8b07ecdfe2bef174022e66a6ec45b02a87701e7b260c0290a97ada0c322a6c'
+     or reconstructed_old_hash <> '94e3eb8468c3cf6345b38f6fabbe7a59b1ce2d0a7d9ae6b82620895f27ad1fd6' then
     raise exception 'c1c7_graph_hash_precondition_failed' using errcode='P0001',
       detail=coalesce(actual_count::text,'null')||':'||coalesce(actual_hash,'null')||':'||coalesce(reconstructed_old_hash,'null');
   end if;
 
   manifest_replacement:=pg_catalog.replace(manifest_source,
-    'cd6f48d115599f8bc4ba9f893e48365650dc89f0527fdc58155e7f95da1c381f',
-    '7bf8b331240da7259abf974da79ffcda5615af5e06bbfd11e363111110599ed4');
+    '94e3eb8468c3cf6345b38f6fabbe7a59b1ce2d0a7d9ae6b82620895f27ad1fd6',
+    'ac8b07ecdfe2bef174022e66a6ec45b02a87701e7b260c0290a97ada0c322a6c');
   execute manifest_replacement;
 
   select p.proowner, p.prosecdef, p.proconfig, p.proacl
@@ -155,7 +155,7 @@ begin
   end if;
 
   if rcss_resolution.resolution_boundary_manifest() <>
-       '7bf8b331240da7259abf974da79ffcda5615af5e06bbfd11e363111110599ed4'
+       'ac8b07ecdfe2bef174022e66a6ec45b02a87701e7b260c0290a97ada0c322a6c'
      or not rcss_resolution.resolution_boundary_intact() then
     raise exception 'c1c7_resolution_boundary_postcondition_failed' using errcode='P0001';
   end if;

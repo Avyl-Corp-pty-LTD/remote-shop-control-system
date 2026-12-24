@@ -45,7 +45,7 @@ begin
       where applied.version is null or applied.name is distinct from required.name
     )
     or rcss_resolution.resolution_boundary_manifest()<>
-      '7bf8b331240da7259abf974da79ffcda5615af5e06bbfd11e363111110599ed4'
+      'ac8b07ecdfe2bef174022e66a6ec45b02a87701e7b260c0290a97ada0c322a6c'
     or not rcss_resolution.writer_membership_shape('rcss_resolution_writer'::regrole::oid)
     or rcss_resolution.resolution_boundary_intact() then
     raise exception 'sprint_3b_c1c7_repin_precondition_failed' using errcode='P0001';
@@ -126,8 +126,8 @@ begin
     into actual_count,actual_fingerprint,reconstructed_old_fingerprint from graph_rows;
   perform pg_catalog.set_config('search_path',saved_search_path,true);
   if actual_count<>69 or actual_fingerprint<>
-    'd73656bab2d49a406c1bc67a105a4759c70a056f49e7fb3875869220fec27198'
-    or reconstructed_old_fingerprint<>'7bf8b331240da7259abf974da79ffcda5615af5e06bbfd11e363111110599ed4' then
+    '536b8f761af4c091ace7f05252ff6c5fc7a3b53364ccb116cb0c4b55ea02deab'
+    or reconstructed_old_fingerprint<>'ac8b07ecdfe2bef174022e66a6ec45b02a87701e7b260c0290a97ada0c322a6c' then
     raise exception 'sprint_3b_c1c7_reconstructed_graph_mismatch' using errcode='P0001',
       detail=actual_count::text||':'||coalesce(reconstructed_old_fingerprint,'NULL')||':'||coalesce(actual_fingerprint,'NULL');
   end if;
@@ -139,14 +139,14 @@ begin
     or config_before is distinct from array['search_path=""']::text[]
     or acl_before is distinct from '{postgres=X/postgres}'::aclitem[]
     or pg_catalog.pg_get_functiondef('rcss_resolution.resolution_boundary_manifest()'::regprocedure)
-      not like '%7bf8b331240da7259abf974da79ffcda5615af5e06bbfd11e363111110599ed4%' then
+      not like '%ac8b07ecdfe2bef174022e66a6ec45b02a87701e7b260c0290a97ada0c322a6c%' then
     raise exception 'sprint_3b_c1c7_manifest_definition_mismatch' using errcode='P0001';
   end if;
 
   execute $replace$
     create or replace function rcss_resolution.resolution_boundary_manifest()
     returns text language sql immutable security definer set search_path=''
-    as $body$ select 'd73656bab2d49a406c1bc67a105a4759c70a056f49e7fb3875869220fec27198' $body$
+    as $body$ select '536b8f761af4c091ace7f05252ff6c5fc7a3b53364ccb116cb0c4b55ea02deab' $body$
   $replace$;
 
   select p.proowner,p.prosecdef,p.proconfig,p.proacl

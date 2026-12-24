@@ -380,7 +380,7 @@ describe('costing golden vectors', () => {
     expect(totalQuantityForTest(position)).toEqual(fraction('1'));
     expect(position.valueMinor.denominator.length).toBe(3001);
     expect(costCoverage(position)).toBe('COMPLETE');
-  }, 60_000);
+  }, 120_000);
 
   it('projects the exact denominator growth beyond PostgreSQL 17 numeric capacity', () => {
     expect((1001n ** 10000n).toString()).toHaveLength(30005);

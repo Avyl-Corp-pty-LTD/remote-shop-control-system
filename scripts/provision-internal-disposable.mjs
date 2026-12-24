@@ -43,8 +43,14 @@ import {
   volumesCreatedForProject,
 } from './internal-disposable-provisioning-contract.mjs';
 
-const [projectId, requestedWorkdir, apiPortArg, dbPortArg, repoRoot = process.cwd(), migrationModeArg] =
-  process.argv.slice(2);
+const [
+  projectId,
+  requestedWorkdir,
+  apiPortArg,
+  dbPortArg,
+  repoRoot = process.cwd(),
+  migrationModeArg,
+] = process.argv.slice(2);
 const allowedRoot = '/private/tmp/rcss-s14-internal';
 const pgImage = 'public.ecr.aws/supabase/postgres:17.11.0.003';
 const cliPgImage = 'public.ecr.aws/supabase/postgres:17.6.1.158';
@@ -1128,10 +1134,10 @@ try {
       systemIdentifier: finalIdentity[0],
       initialGuardPassedBeforeMigration: true,
       migrationCount: sourceVersions.length,
-    sourceMigrationCount: canonicalVersions.length,
-    sourceLatestMigration: canonicalVersions.at(-1),
-    provisionedMigrationCount: sourceVersions.length,
-    provisionedLatestMigration: sourceVersions.at(-1),
+      sourceMigrationCount: canonicalVersions.length,
+      sourceLatestMigration: canonicalVersions.at(-1),
+      provisionedMigrationCount: sourceVersions.length,
+      provisionedLatestMigration: sourceVersions.at(-1),
       profilePath,
       identityVerified: true,
     }),

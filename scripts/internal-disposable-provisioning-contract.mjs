@@ -127,10 +127,14 @@ export function selectUnusedNetworkSubnet(networks) {
 
 export function selectMigrationVersions(canonicalVersions, prefix104 = false) {
   if (!Array.isArray(canonicalVersions) || canonicalVersions.length !== 245)
-    throw new Error('Refusing provisioning: the canonical 245-migration release chain is required.');
+    throw new Error(
+      'Refusing provisioning: the canonical 245-migration release chain is required.',
+    );
   if (!prefix104) return canonicalVersions;
   if (canonicalVersions[103] !== '20261102150000')
-    throw new Error('Refusing provisioning: the requested 104-migration prefix is not the approved ledger boundary.');
+    throw new Error(
+      'Refusing provisioning: the requested 104-migration prefix is not the approved ledger boundary.',
+    );
   return canonicalVersions.slice(0, 104);
 }
 

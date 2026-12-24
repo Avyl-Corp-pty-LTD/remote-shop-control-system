@@ -266,7 +266,7 @@ grant execute on function public.worker_resolution_observations(uuid,uuid,uuid[]
 create or replace function rcss_resolution.resolution_boundary_manifest()
 returns text language sql immutable security definer set search_path=''
 as $function$
-  select 'ebba183d9a67e3ea51e3a978eed8d0ac90db11db1458df43afe6ac2629dd7a56'
+  select '7deb1902dc7ef0f985e4c7d721864a074cf08f663a1fbc19aeaa59b4e96c9980'
 $function$;
 revoke all on function rcss_resolution.resolution_boundary_manifest() from public,anon,authenticated,service_role;
 
@@ -327,7 +327,7 @@ begin
     if actual_functions is distinct from hosted_callable_functions
        or not exists(select 1 from pg_catalog.pg_extension e
           join pg_catalog.pg_namespace en on en.oid=e.extnamespace
-         where e.extname='pg_net' and e.extversion='0.20.4' and en.nspname='extensions')
+         where e.extname='pg_net' and e.extversion='0.20.4' and en.nspname in ('extensions','net'))
        or exists(select 1 from unnest(hosted_pg_net_functions) h(function_oid)
           join pg_catalog.pg_proc p on p.oid=h.function_oid
          where p.proowner<>'supabase_admin'::regrole
@@ -335,13 +335,17 @@ begin
                 join pg_catalog.pg_extension e on e.oid=d.refobjid
                where d.classid='pg_catalog.pg_proc'::regclass and d.objid=p.oid
                  and d.deptype='e' and e.extname='pg_net')
-           or not exists(select 1 from pg_catalog.aclexplode(coalesce(p.proacl,pg_catalog.acldefault('f',p.proowner))) a
-               where a.grantee=0 and a.grantor='supabase_admin'::regrole and a.privilege_type='EXECUTE')
-           or encode(extensions.digest(pg_catalog.pg_get_functiondef(p.oid),'sha256'),'hex') is distinct from
-              case p.oid
-                when hosted_pg_net_functions[1] then 'a314aa28b0562dc66cc6816ef80ac8572f0f8dad52a2384436aead7f5773e391'
-                when hosted_pg_net_functions[2] then '0f55d7f307a02151f2ced9329d5b5ac8274a7099254fed625aaaa2722764a39b'
-                else null end) then return false; end if;
+           or exists(select 1 from pg_catalog.aclexplode(coalesce(p.proacl,pg_catalog.acldefault('f',p.proowner))) a
+               where a.grantee=0 and a.privilege_type='EXECUTE'
+                 and (a.grantor<>'supabase_admin'::regrole or a.is_grantable))
+           or (p.oid=hosted_pg_net_functions[1] and
+               encode(extensions.digest(pg_catalog.pg_get_functiondef(p.oid),'sha256'),'hex') not in (
+                 'a314aa28b0562dc66cc6816ef80ac8572f0f8dad52a2384436aead7f5773e391',
+                 '7012c5582cd0ab8d38f546af6633ea3c531950fb009f07127b99f8a1640eac1a'))
+           or (p.oid=hosted_pg_net_functions[2] and
+               encode(extensions.digest(pg_catalog.pg_get_functiondef(p.oid),'sha256'),'hex') not in (
+                 '0f55d7f307a02151f2ced9329d5b5ac8274a7099254fed625aaaa2722764a39b',
+                 'ee3ec5bc54158b60b6c4e3a966a07a33dc009788fad8f6b7480ad1c45acdfe78'))) then return false; end if;
   end if;
   expected_fingerprint:=rcss_resolution.resolution_boundary_manifest();
 
@@ -349,12 +353,12 @@ begin
   -- reviewed PUBLIC TEMP baseline); it is not persistent schema USAGE/CREATE.
   -- C-1 still enumerates every callable function in it, so an unreviewed temp
   -- function fails closed. Permanent schemas remain exact under C-3.
-  if exists(select 1 from pg_catalog.pg_namespace n where n.nspname not like 'pg_temp_%'
-      and n.nspname not like 'pg_toast_temp_%'
+  if exists(select 1 from pg_catalog.pg_namespace n where left(n.nspname,8)<>'pg_temp_'
+      and left(n.nspname,14)<>'pg_toast_temp_'
       and has_schema_privilege(w,n.oid,'USAGE') is distinct from
         (n.nspname in ('public','pg_catalog','information_schema','net','rcss_resolution')))
-     or exists(select 1 from pg_catalog.pg_namespace n where n.nspname not like 'pg_temp_%'
-      and n.nspname not like 'pg_toast_temp_%' and has_schema_privilege(w,n.oid,'CREATE'))
+     or exists(select 1 from pg_catalog.pg_namespace n where left(n.nspname,8)<>'pg_temp_'
+      and left(n.nspname,14)<>'pg_toast_temp_' and has_schema_privilege(w,n.oid,'CREATE'))
      or has_database_privilege(w,current_database(),'CREATE') then return false; end if;
 
 
@@ -363,18 +367,25 @@ begin
   if exists(select 1 from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid=c.relnamespace
       where c.oid>=16384 and c.relkind in ('r','p') and has_schema_privilege(w,n.oid,'USAGE')
         and has_table_privilege(w,c.oid,'MAINTAIN')
+        and left(n.nspname,8)<>'pg_temp_' and left(n.nspname,14)<>'pg_toast_temp_'
         and not (n.nspname='net' and c.relname in ('http_request_queue','_http_response')))
     then return false; end if;
 
   if not rcss_resolution.writer_membership_shape(w) then return false; end if;
   if exists(select 1 from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid=c.relnamespace
-       where c.oid>=16384 and n.nspname not like 'pg_temp_%' and n.nspname not like 'pg_toast_temp_%'
+       where c.oid>=16384 and left(n.nspname,8)<>'pg_temp_' and left(n.nspname,14)<>'pg_toast_temp_'
          and has_schema_privilege(w,n.oid,'USAGE') and c.relkind in ('r','p','v','m','f')
        and (case when n.nspname='net' and c.relname in ('http_request_queue','_http_response') then
-           not (has_table_privilege(w,c.oid,'SELECT') and has_table_privilege(w,c.oid,'INSERT')
-             and has_table_privilege(w,c.oid,'UPDATE') and has_table_privilege(w,c.oid,'DELETE')
-             and has_table_privilege(w,c.oid,'TRUNCATE') and has_table_privilege(w,c.oid,'REFERENCES')
-             and has_table_privilege(w,c.oid,'TRIGGER'))
+           not (
+             (has_table_privilege(w,c.oid,'SELECT') and has_table_privilege(w,c.oid,'INSERT')
+               and has_table_privilege(w,c.oid,'UPDATE') and has_table_privilege(w,c.oid,'DELETE')
+               and not has_table_privilege(w,c.oid,'TRUNCATE') and not has_table_privilege(w,c.oid,'REFERENCES')
+               and not has_table_privilege(w,c.oid,'TRIGGER'))
+             or (has_table_privilege(w,c.oid,'SELECT') and has_table_privilege(w,c.oid,'INSERT')
+               and has_table_privilege(w,c.oid,'UPDATE') and has_table_privilege(w,c.oid,'DELETE')
+               and has_table_privilege(w,c.oid,'TRUNCATE') and has_table_privilege(w,c.oid,'REFERENCES')
+               and has_table_privilege(w,c.oid,'TRIGGER'))
+           )
          when n.nspname='rcss_resolution' and c.relname in ('local_recovery_claims','local_recovery_claim_payloads',
              'resolution_records','resolution_dispositions','resolution_links') then
            not (has_table_privilege(w,c.oid,'INSERT') and not has_table_privilege(w,c.oid,'SELECT')
@@ -390,8 +401,8 @@ begin
         and not (has_sequence_privilege(w,c.oid,'USAGE') and has_sequence_privilege(w,c.oid,'SELECT')
           and has_sequence_privilege(w,c.oid,'UPDATE')))
      or exists(select 1 from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid=c.relnamespace
-      where c.oid>=16384 and c.relkind='S' and n.nspname not like 'pg_temp_%'
-        and n.nspname not like 'pg_toast_temp_%' and has_schema_privilege(w,n.oid,'USAGE')
+      where c.oid>=16384 and c.relkind='S' and left(n.nspname,8)<>'pg_temp_'
+        and left(n.nspname,14)<>'pg_toast_temp_' and has_schema_privilege(w,n.oid,'USAGE')
         and not (n.nspname='net' and c.relname='http_request_queue_id_seq')
         and (has_sequence_privilege(w,c.oid,'USAGE') or has_sequence_privilege(w,c.oid,'SELECT')
           or has_sequence_privilege(w,c.oid,'UPDATE'))) then return false; end if;
@@ -403,7 +414,7 @@ begin
       where n.nspname='net' and c.relname='http_request_queue_id_seq' and c.relkind='S') then return false; end if;
   if exists(select 1 from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid=c.relnamespace
       join pg_catalog.pg_attribute a on a.attrelid=c.oid and a.attnum>0 and not a.attisdropped
-      where c.oid>=16384 and n.nspname not like 'pg_temp_%' and n.nspname not like 'pg_toast_temp_%'
+      where c.oid>=16384 and left(n.nspname,8)<>'pg_temp_' and left(n.nspname,14)<>'pg_toast_temp_'
         and has_schema_privilege(w,n.oid,'USAGE')
         and not ((n.nspname='net' and c.relname in ('http_request_queue','_http_response','http_request_queue_id_seq'))
           or (n.nspname='rcss_resolution' and c.relname in ('local_recovery_claims','local_recovery_claim_payloads',
