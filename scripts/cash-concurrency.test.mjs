@@ -730,8 +730,8 @@ async function expenseCount(f, expenseId) {
 }
 async function depositCount(f, depositId) {
   return rows(
-    'bank_deposit_view',
-    `shop_id=eq.${f.shopId}&id=eq.${depositId}&select=id,amount_cents,expected_deposit_cents`,
+    'bank_deposits',
+    `shop_id=eq.${f.shopId}&id=eq.${depositId}&select=id,amount_cents,expected_deposit_cents,banked_on`,
   );
 }
 async function counts(f, countId) {
@@ -818,6 +818,7 @@ for (let i = 0; i < repetitions; i += 1) {
   assert.equal(deposit.length, 1);
   assert.equal(deposit[0].amount_cents, '1000');
   assert.equal(deposit[0].expected_deposit_cents, '100000');
+  assert.equal(deposit[0].banked_on, null, 'handover is not a bank-confirmed deposit');
   assert.equal((await movementCount(f)).length, 1);
   assert.equal((await sessionState(f)).state, 'closing');
   coverage.push([
@@ -838,6 +839,7 @@ for (let i = 0; i < repetitions; i += 1) {
   const deposit = await depositCount(f, op.payload.depositId);
   assert.equal(deposit.length, 1);
   assert.equal(deposit[0].expected_deposit_cents, '100000');
+  assert.equal(deposit[0].banked_on, null, 'handover is not a bank-confirmed deposit');
   assert.equal((await movementCount(f)).length, 1);
   assert.equal((await sessionState(f)).state, 'closing');
   coverage.push([
