@@ -203,6 +203,10 @@ function envelope(f, type, payload, { deviceId = randomUUID(), localSequence = 1
     // Sprint 11.3: Worker expense v1 is denied, so v1 expense locking is exercised as Owner v1.
     actorId:
       type === 'expense.record' || type === 'purchase.record_emergency' ? owner.id : worker.id,
+    actorMembershipId:
+      type === 'expense.record' || type === 'purchase.record_emergency'
+        ? f.ownerMembershipId
+        : f.workerMembershipId,
     deviceId,
     localSequence,
     shopSessionId: f.sessionId,
@@ -221,12 +225,27 @@ const expenseEnvelope = (f, amountCents = '1000', paymentSource = 'till_cash') =
     amountCents,
     paymentSource,
   });
-const depositEnvelope = (f) =>
-  envelope(f, 'bank_deposit.record', {
-    depositId: randomUUID(),
-    amountCents: '1000',
-    bankedOn,
+async function approvedCustodyDepositEnvelope(f) {
+  const requestId = randomUUID();
+  const amountCents = '1000';
+  await call(worker.token, 'cash_deposit_command', {
+    p_envelope: envelope(f, 'cash_deposit.request', { requestId, amountCents }),
   });
+  await call(owner.token, 'cash_deposit_command', {
+    p_envelope: envelope(f, 'cash_deposit.decision', {
+      requestId,
+      decision: 'approve',
+      amountCents,
+      custodianUserId: owner.id,
+    }),
+  });
+  return envelope(
+    f,
+    'bank_deposit.record',
+    { depositId: randomUUID(), requestId, custodianUserId: owner.id, amountCents },
+    2,
+  );
+}
 const repaymentEnvelope = (f, customerId) =>
   envelope(f, 'credit.repayment.record', {
     repaymentId: randomUUID(),
@@ -780,7 +799,7 @@ for (let i = 0; i < repetitions; i += 1) {
 
 for (let i = 0; i < repetitions; i += 1) {
   const f = await fixture(`deposit-first-${i}`);
-  const op = depositEnvelope(f);
+  const op = await approvedCustodyDepositEnvelope(f);
   const raced = await heldOperationFirst(f, 'deposit', op, 'begin_shop_closing', {
     p_session_id: f.sessionId,
   });
@@ -806,8 +825,8 @@ for (let i = 0; i < repetitions; i += 1) {
 }
 for (let i = 0; i < repetitions; i += 1) {
   const f = await fixture(`closing-first-deposit-${i}`);
+  const op = await approvedCustodyDepositEnvelope(f);
   await call(owner.token, 'begin_shop_closing', { p_session_id: f.sessionId });
-  const op = depositEnvelope(f);
   const result = await call(worker.token, 'bank_deposit_record', { p_envelope: op });
   assert.deepEqual([result.state, result.code], ['accepted', 'bank_deposit_recorded']);
   const deposit = await depositCount(f, op.payload.depositId);
@@ -1180,7 +1199,7 @@ assert.equal((await movementCount(normalExpensePair)).length, 2);
 cashWriterCoverage.push('ordinary expense/expense: both accepted, lock wait observed');
 
 const normalDepositExpense = await fixture('normal-deposit-expense');
-const normalDeposit = depositEnvelope(normalDepositExpense);
+const normalDeposit = await approvedCustodyDepositEnvelope(normalDepositExpense);
 const normalExpense = expenseEnvelope(normalDepositExpense, '2000');
 const depositExpenseRace = await heldCashWriterFirst(
   normalDepositExpense,
@@ -1227,7 +1246,7 @@ for (const writer of ['sale', 'mixed_sale', 'expense', 'deposit']) {
   if (writer === 'sale') operation = await saleEnvelope(f, '1000');
   else if (writer === 'mixed_sale') operation = await mixedSaleEnvelope(f);
   else if (writer === 'expense') operation = expenseEnvelope(f, '1000');
-  else operation = depositEnvelope(f);
+  else operation = await approvedCustodyDepositEnvelope(f);
   operation.clientCreatedAt = '2099-01-01T00:00:00.000Z';
   const held = await heldOperationFirst(
     f,
@@ -1252,6 +1271,8 @@ for (const writer of ['sale', 'mixed_sale', 'expense', 'deposit']) {
 
 for (const writer of ['sale', 'mixed_sale', 'expense', 'deposit']) {
   const f = await fixture(`activated-${writer}-closing-first`, { activated: true });
+  const approvedDeposit =
+    writer === 'deposit' ? await approvedCustodyDepositEnvelope(f) : undefined;
   await call(owner.token, 'begin_shop_closing_v2', {
     p_session_id: f.sessionId,
     p_blind_contract: 3,
@@ -1269,7 +1290,7 @@ for (const writer of ['sale', 'mixed_sale', 'expense', 'deposit']) {
     rpcName = 'expense_record';
     targetId = operation.payload.expenseId;
   } else {
-    operation = depositEnvelope(f);
+    operation = approvedDeposit;
     rpcName = 'bank_deposit_record';
     targetId = operation.payload.depositId;
   }
