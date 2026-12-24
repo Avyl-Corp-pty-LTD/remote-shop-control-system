@@ -37,7 +37,7 @@ This record tracks commissioning facts and release evidence. A database-complete
 | ------------------------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Production database installation            | Complete                     | 245/245; readiness and targeted security checks passed                                                                                                                                       |
 | Database release record                     | In progress                  | Content manifest recorded; final Git release SHA and CI link pending                                                                                                                         |
-| Release branch acceptance and promotion     | In progress                  | Local typecheck and build passed; formatting/lint fixes are being finalized; current local unit run and remote CI need final results                                                         |
+| Release branch acceptance and promotion     | In progress                  | Candidate commit `8cb1a0d` is pushed in draft PR #3; remote CI is running                                                                                                                    |
 | Supabase catalog-cache warning              | Resolved                     | Current `supabase migration list --linked` matched all 245 local/remote versions; linked `db push --dry-run` returned `upToDate: true`, with no migrations pending                           |
 | Vault identity keys                         | Blocked                      | Production Vault has no `identity_enc_v1` or `identity_blind_v1`; client-controlled recovery custody must be established before initialization                                               |
 | Backup and restore readiness                | Blocked                      | Project is on Free; paid backup posture and a restore drill are not established. Do not upgrade or create a billable project without client approval                                         |
@@ -51,6 +51,6 @@ This record tracks commissioning facts and release evidence. A database-complete
 ## Release identity
 
 - Candidate branch: `feature/luna-v1-production-readiness`.
-- Candidate Git SHA: to be recorded after the accepted changes are committed.
+- Candidate Git SHA: `8cb1a0d` (`feature/luna-v1-production-readiness`, draft PR #3).
 - Production migration manifest: recorded above.
 - CI, PR, Pages build, restore drill, and commercial acceptance links: to be added as each is completed.
