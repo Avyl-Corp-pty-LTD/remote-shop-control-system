@@ -27,23 +27,6 @@ alter role authenticator set lock_timeout='8s';
 alter role authenticated set statement_timeout='8s';
 alter role service_role set statement_timeout='8s';
 
--- Disposable pgTAP setup: Suite 453 must SET ROLE supabase_admin to model the
--- hosted pg_net grantor exactly. Keep this membership limited to the local
--- postgres test executor; it does not grant application roles any capability.
-do $test_executor_role$
-begin
-  if current_user <> 'postgres' or to_regrole('supabase_admin') is null then
-    raise exception 'sprint13_3_platform_test_executor_precondition_failed';
-  end if;
-  if not pg_catalog.pg_has_role('postgres','supabase_admin','SET') then
-    execute 'grant supabase_admin to postgres with admin false, inherit false, set true';
-  end if;
-  if not pg_catalog.pg_has_role('postgres','supabase_admin','SET') then
-    raise exception 'sprint13_3_platform_test_executor_set_role_unavailable';
-  end if;
-end
-$test_executor_role$;
-
 do $verify$
 begin
   if not exists(select 1 from pg_extension e join pg_namespace n on n.oid=e.extnamespace
