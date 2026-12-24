@@ -83,8 +83,6 @@ const businessDate = new Intl.DateTimeFormat('en-CA', {
   month: '2-digit',
   day: '2-digit',
 }).format(new Date());
-const bankedOn = businessDate;
-
 function syntheticSaId() {
   const digits = `800101${String(Math.floor(Math.random() * 10000)).padStart(4, '0')}0${Math.floor(Math.random() * 10)}`;
   let sum = 0;
