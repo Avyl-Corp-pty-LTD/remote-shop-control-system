@@ -191,12 +191,17 @@ const tokenFor = (operation) =>
     ? owner.token
     : worker.token;
 
-function envelope(f, type, payload, { deviceId = randomUUID(), localSequence = 1 } = {}) {
+function envelope(
+  f,
+  type,
+  payload,
+  { deviceId = randomUUID(), localSequence = 1, payloadVersion = 1 } = {},
+) {
   return {
     envelopeVersion: 1,
     operationId: randomUUID(),
     operationType: type,
-    payloadVersion: 1,
+    payloadVersion,
     shopId: f.shopId,
     // Sprint 11.3: Worker expense v1 is denied, so v1 expense locking is exercised as Owner v1.
     actorId:
@@ -247,7 +252,7 @@ async function approvedCustodyDepositEnvelope(f) {
     f,
     'bank_deposit.record',
     { depositId: randomUUID(), requestId, custodianUserId: owner.id, amountCents },
-    2,
+    { payloadVersion: 2 },
   );
 }
 const repaymentEnvelope = (f, customerId) =>
