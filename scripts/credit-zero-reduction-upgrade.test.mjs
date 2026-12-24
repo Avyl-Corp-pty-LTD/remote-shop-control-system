@@ -26,6 +26,7 @@ const paidCustomer = '44240000-0000-4000-8000-000000000002';
 const bannedCustomer = '44240000-0000-4000-8000-000000000003';
 const cutoverCustomer = '44240000-0000-4000-8000-000000000004';
 const asOfDate = '2026-10-21';
+let cutoverDueOn;
 
 function run(command, args, input) {
   return execFileSync(command, args, {
@@ -45,6 +46,7 @@ function reset(version) {
   run('pnpm', args);
 }
 function seed() {
+  cutoverDueOn = sql('select (current_date + 7)::text');
   let fixture = readFileSync(
     resolve(root, 'supabase/local/credit-reduction-concurrency.setup.sql'),
     'utf8',
@@ -67,7 +69,7 @@ function seed() {
     insert into public.customers(shop_id,id,created_by) values('${shop}','${cutoverCustomer}','${owner}');
     select public.record_legacy_credit_balance('${shop}','44270000-0000-4000-8000-000000000010','${paidCustomer}','1000','2025-01-01',null);
     select public.record_legacy_credit_balance('${shop}','44270000-0000-4000-8000-000000000011','${bannedCustomer}','1200','2026-05-01',null);
-    select public.record_legacy_credit_balance('${shop}','44270000-0000-4000-8000-000000000012','${cutoverCustomer}','800',null,'2026-10-30');
+    select public.record_legacy_credit_balance('${shop}','44270000-0000-4000-8000-000000000012','${cutoverCustomer}','800',null,'${cutoverDueOn}');
     create function pg_temp.upgrade_env(op uuid,seq bigint,payload jsonb) returns jsonb language sql as $$
       select jsonb_build_object('envelopeVersion',1,'operationId',op,'operationType','credit.repayment.record',
        'payloadVersion',1,'shopId','${shop}','actorId',auth.uid(),
@@ -226,7 +228,7 @@ try {
     'legacy_opening_balance',
     'covered legacy cutover date retains its canonical ageing basis',
   );
-  assert.equal(scenarioByCustomer[cutoverCustomer].obligations[0].dueOn, '2026-10-30');
+  assert.equal(scenarioByCustomer[cutoverCustomer].obligations[0].dueOn, cutoverDueOn);
   run('pnpm', ['exec', 'supabase', '--workdir', disposable.workdir, 'migration', 'up', '--local']);
   assert.equal(
     sql('select count(*) from supabase_migrations.schema_migrations'),

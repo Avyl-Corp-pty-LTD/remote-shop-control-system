@@ -75,6 +75,9 @@ const sqlScalar = (sql) =>
   }).trim();
 const johannesburgToday = sqlScalar('select private.johannesburg_date(clock_timestamp())::text');
 const databaseToday = sqlScalar('select current_date::text');
+const cutoverDueNextWeek = sqlScalar(
+  'select (private.johannesburg_date(clock_timestamp()) + 7)::text',
+);
 function syntheticSaId() {
   const prefix = `800101${String(Math.floor(Math.random() * 10000)).padStart(4, '0')}0${Math.floor(Math.random() * 10)}`;
   let sum = 0;
@@ -119,6 +122,7 @@ assert.equal(memberships.response.status, 201);
 const workerMembershipId = memberships.body.find(
   (membership) => membership.user_id === worker.id,
 ).id;
+const ownerMembershipId = memberships.body.find((membership) => membership.user_id === owner.id).id;
 await mustRpc(owner.token, 'open_shop_session', { p_session_id: sessionId, p_shop_id: shopId });
 await mustRpc(owner.token, 'record_opening_cash_float', {
   p_shop_id: shopId,
@@ -406,34 +410,106 @@ await mustRpc(owner.token, 'set_cash_policy', {
   p_petty_cash_target_cents: '1',
   p_banking_weekdays: [0, 1, 2, 3, 4, 5, 6],
 });
-const bankedOn = johannesburgToday;
-const depositEnvelope = {
+const ownerDeviceId = randomUUID();
+await mustRpc(worker.token, 'register_device_actor', {
+  p_shop_id: shopId,
+  p_device_id: deviceId,
+});
+await mustRpc(owner.token, 'register_device_actor', {
+  p_shop_id: shopId,
+  p_device_id: ownerDeviceId,
+});
+const custodyRequestId = randomUUID();
+const custodyRequest = {
   envelopeVersion: 1,
   operationId: randomUUID(),
-  operationType: 'bank_deposit.record',
+  operationType: 'cash_deposit.request',
   payloadVersion: 1,
   shopId,
   actorId: worker.id,
+  actorMembershipId: workerMembershipId,
   deviceId,
   localSequence: 1001,
   shopSessionId: sessionId,
   clientCreatedAt: new Date().toISOString(),
   timezone: 'Africa/Johannesburg',
   dependencyIds: [],
-  payload: { depositId: randomUUID(), amountCents: '15999', bankedOn },
+  payload: { requestId: custodyRequestId, amountCents: '15999' },
+};
+const custodyRequestResult = await mustRpc(worker.token, 'cash_deposit_command', {
+  p_envelope: custodyRequest,
+});
+assert.equal(custodyRequestResult.state, 'accepted', JSON.stringify(custodyRequestResult));
+const custodyApproval = await mustRpc(owner.token, 'cash_deposit_command', {
+  p_envelope: {
+    envelopeVersion: 1,
+    operationId: randomUUID(),
+    operationType: 'cash_deposit.decision',
+    payloadVersion: 1,
+    shopId,
+    actorId: owner.id,
+    actorMembershipId: ownerMembershipId,
+    deviceId: ownerDeviceId,
+    localSequence: 1,
+    shopSessionId: sessionId,
+    clientCreatedAt: new Date().toISOString(),
+    timezone: 'Africa/Johannesburg',
+    dependencyIds: [],
+    payload: {
+      requestId: custodyRequestId,
+      decision: 'approve',
+      amountCents: '15999',
+      custodianUserId: owner.id,
+    },
+  },
+});
+assert.equal(custodyApproval.state, 'accepted', JSON.stringify(custodyApproval));
+const depositEnvelope = {
+  envelopeVersion: 1,
+  operationId: randomUUID(),
+  operationType: 'bank_deposit.record',
+  payloadVersion: 2,
+  shopId,
+  actorId: worker.id,
+  actorMembershipId: workerMembershipId,
+  deviceId,
+  localSequence: 1002,
+  shopSessionId: sessionId,
+  clientCreatedAt: new Date().toISOString(),
+  timezone: 'Africa/Johannesburg',
+  dependencyIds: [],
+  payload: {
+    depositId: randomUUID(),
+    requestId: custodyRequestId,
+    custodianUserId: owner.id,
+    amountCents: '15999',
+  },
 };
 const depositResult = await mustRpc(worker.token, 'bank_deposit_record', {
   p_envelope: depositEnvelope,
 });
 assert.equal(depositResult.state, 'accepted');
-const depositRead = await request(
-  `/rest/v1/bank_deposit_view?shop_id=eq.${shopId}&id=eq.${depositEnvelope.payload.depositId}&select=available_before_cents,expected_deposit_cents,amount_cents`,
-  { token: worker.token },
+const custodyView = await mustRpc(worker.token, 'cash_deposit_custody_v1', {
+  p_shop_id: shopId,
+});
+const handedOverRequest = custodyView.items.find((item) => item.requestId === custodyRequestId);
+assert.equal(handedOverRequest.state, 'HANDED_OVER');
+assert.equal(handedOverRequest.amountCents, '15999');
+const depositRead = JSON.parse(
+  sqlScalar(`
+    select jsonb_build_object(
+      'available_before_cents', available_before_cents::text,
+      'expected_deposit_cents', expected_deposit_cents::text,
+      'amount_cents', amount_cents::text
+    )::text
+    from public.bank_deposits
+    where shop_id='${shopId}' and id='${depositEnvelope.payload.depositId}'
+  `),
 );
 assert.deepEqual(
-  depositRead.body,
-  [{ available_before_cents: '16000', expected_deposit_cents: '15999', amount_cents: '15999' }],
-  'normal deposit calculation includes physical repayment through cash custody',
+  depositRead,
+  { available_before_cents: '16000', expected_deposit_cents: '15999', amount_cents: '15999' },
+  'custody handover calculation includes physical repayment at the exact expected cash amount',
 );
 const cashAfterDeposit = await request(
   `/rest/v1/cash_position_view?shop_id=eq.${shopId}&shop_session_id=eq.${sessionId}&select=expected_cash_cents`,
@@ -657,7 +733,7 @@ assert.equal(
 );
 for (const entry of [
   { amount: '7000', known: databaseToday, cutover: null },
-  { amount: '8000', known: null, cutover: '2026-11-01' },
+  { amount: '8000', known: null, cutover: cutoverDueNextWeek },
 ]) {
   const legacy = await mustRpc(owner.token, 'record_legacy_credit_balance', {
     p_shop_id: shopId,
