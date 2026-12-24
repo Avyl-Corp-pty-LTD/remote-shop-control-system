@@ -200,9 +200,15 @@ function envelope(f, type, payload, { deviceId = randomUUID(), localSequence = 1
     shopId: f.shopId,
     // Sprint 11.3: Worker expense v1 is denied, so v1 expense locking is exercised as Owner v1.
     actorId:
-      type === 'expense.record' || type === 'purchase.record_emergency' ? owner.id : worker.id,
+      type === 'expense.record' ||
+      type === 'purchase.record_emergency' ||
+      type === 'cash_deposit.decision'
+        ? owner.id
+        : worker.id,
     actorMembershipId:
-      type === 'expense.record' || type === 'purchase.record_emergency'
+      type === 'expense.record' ||
+      type === 'purchase.record_emergency' ||
+      type === 'cash_deposit.decision'
         ? f.ownerMembershipId
         : f.workerMembershipId,
     deviceId,
