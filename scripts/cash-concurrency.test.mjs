@@ -1322,7 +1322,7 @@ for (const writer of ['sale', 'mixed_sale', 'expense', 'deposit']) {
   }
   assert.equal((await movementCount(f)).length, 0);
   if (writer === 'expense') assert.equal((await expenseCount(f, targetId)).length, 0);
-  if (writer === 'deposit') assert.equal((await depositCount(f, targetId)).length, 0);
+  if (writer === 'deposit') assert.equal(depositFact(f, targetId), null);
   assert.equal((await sessionState(f)).state, 'closing');
   cashWriterCoverage.push(
     `activated ${writer} CLOSING-first: backdated device timestamp is ignored, refused with zero cash movement`,
