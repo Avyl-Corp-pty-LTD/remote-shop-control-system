@@ -812,10 +812,7 @@ for (let i = 0; i < repetitions; i += 1) {
   const raced = await heldOperationFirst(f, 'deposit', op, 'begin_shop_closing', {
     p_session_id: f.sessionId,
   });
-  assert.deepEqual(
-    [raced.operation.state, raced.operation.code],
-    ['accepted', 'bank_deposit_recorded'],
-  );
+  assert.deepEqual([raced.operation.state, raced.operation.code], ['accepted', 'cash_handed_over']);
   assert.equal(raced.transition.state, 'closing');
   const deposit = await depositCount(f, op.payload.depositId);
   assert.equal(deposit.length, 1);
@@ -827,7 +824,7 @@ for (let i = 0; i < repetitions; i += 1) {
     'deposit → closing',
     'deposit first',
     true,
-    'accepted/bank_deposit_recorded',
+    'accepted/cash_handed_over',
     'closing',
     '1 deposit + 1 movement',
   ]);
@@ -837,7 +834,7 @@ for (let i = 0; i < repetitions; i += 1) {
   const op = await approvedCustodyDepositEnvelope(f);
   await call(owner.token, 'begin_shop_closing', { p_session_id: f.sessionId });
   const result = await call(worker.token, 'bank_deposit_record', { p_envelope: op });
-  assert.deepEqual([result.state, result.code], ['accepted', 'bank_deposit_recorded']);
+  assert.deepEqual([result.state, result.code], ['accepted', 'cash_handed_over']);
   const deposit = await depositCount(f, op.payload.depositId);
   assert.equal(deposit.length, 1);
   assert.equal(deposit[0].expected_deposit_cents, '100000');
@@ -847,7 +844,7 @@ for (let i = 0; i < repetitions; i += 1) {
     'closing → deposit',
     'closing first',
     false,
-    'closing succeeded; accepted/bank_deposit_recorded',
+    'closing succeeded; accepted/cash_handed_over',
     'closing',
     '1 deposit + 1 movement',
   ]);
