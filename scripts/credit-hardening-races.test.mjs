@@ -31,7 +31,10 @@ const request = async (path, { token = anon, key = anon, method = 'GET', body } 
 const admin = (path, method, body) => request(path, { token: service, key: service, method, body });
 const reservationRequestIds = new WeakMap();
 const rpc = async (token, name, args) => {
-  if (name === 'create_sale' && args?.p_envelope?.payloadVersion === 3) {
+  if (
+    ['create_sale', 'record_digital_sale'].includes(name) &&
+    args?.p_envelope?.payloadVersion === 3
+  ) {
     const envelope = args.p_envelope;
     const actorId = (() => {
       try {
@@ -215,6 +218,11 @@ async function fixture(label) {
   const shopId = randomUUID();
   const sessionId = randomUUID();
   const deviceId = randomUUID();
+  const deviceIds = {
+    [owner.id]: randomUUID(),
+    [worker.id]: randomUUID(),
+    [secondWorker.id]: randomUUID(),
+  };
   assert.equal(
     (await admin('/rest/v1/shops', 'POST', { id: shopId, name: `Hardening ${label}` })).response
       .status,
@@ -256,6 +264,13 @@ async function fixture(label) {
     p_price_id: null,
     p_price_cents: null,
   });
+  const digitalPolicy = await rpc(owner.token, 'set_digital_sale_policy', {
+    p_shop_id: shopId,
+    p_enabled: true,
+    p_ceiling_cents: '9223372036854775807',
+    p_expected_version: 0,
+  });
+  assert.equal(digitalPolicy.code, 'policy_recorded', JSON.stringify(digitalPolicy));
   const f = {
     owner,
     worker,
@@ -263,12 +278,19 @@ async function fixture(label) {
     shopId,
     sessionId,
     deviceId,
+    deviceIds,
     product: { id: productId, priceId },
   };
   f.membership = (userId) =>
     sql(
       `select id from public.shop_memberships where shop_id=${q(shopId)} and user_id=${q(userId)} and revoked_at is null`,
     );
+  for (const member of [owner, worker, secondWorker]) {
+    await rpc(member.token, 'register_device_actor', {
+      p_shop_id: shopId,
+      p_device_id: deviceIds[member.id],
+    });
+  }
   f.customer = async (seed, legacy = 0) => {
     const customerId = randomUUID();
     const registered = await rpc(owner.token, 'register_customer', {
@@ -281,6 +303,15 @@ async function fixture(label) {
       p_identity_inspected: true,
     });
     assert.equal(registered.code, 'registered', JSON.stringify(registered));
+    const access = await rpc(owner.token, 'set_customer_credit_access', {
+      p_shop_id: shopId,
+      p_customer_id: customerId,
+      p_request_id: randomUUID(),
+      p_credit_enabled: true,
+      p_limit_cents: '20000',
+      p_expected_version: 1,
+    });
+    assert.equal(access.code, 'credit_access_recorded', JSON.stringify(access));
     if (legacy) {
       const today = sql('select current_date::text');
       const imported = await rpc(owner.token, 'record_legacy_credit_balance', {
@@ -297,12 +328,26 @@ async function fixture(label) {
   };
   return f;
 }
+function custodyEnvelope(f, actor, type, payload, payloadVersion = 1) {
+  const value = envelope(f, type, payload, actor);
+  value.actorMembershipId = f.membership(actor.id);
+  value.deviceId = f.deviceIds[actor.id];
+  value.payloadVersion = payloadVersion;
+  return value;
+}
 async function observeWait(pattern, blockerPid, label) {
   let rows = [];
-  await waitFor(() => {
-    rows = waiters(pattern);
-    return rows.some((row) => row.blockers.includes(blockerPid));
-  }, label);
+  try {
+    await waitFor(() => {
+      rows = waiters(pattern);
+      return rows.some((row) => row.blockers.includes(blockerPid));
+    }, label);
+  } catch (error) {
+    const blocked = sql(
+      `select coalesce(json_agg(json_build_object('pid',a.pid,'query',a.query,'wait',a.wait_event,'blockers',pg_blocking_pids(a.pid))),'[]'::json)::text from pg_stat_activity a where ${blockerPid}=any(pg_blocking_pids(a.pid)) and a.pid<>pg_backend_pid()`,
+    );
+    throw new Error(`${error.message}; database waiters=${blocked}`, { cause: error });
+  }
   return rows.find((row) => row.blockers.includes(blockerPid));
 }
 async function finishScenario(before, label) {
@@ -329,18 +374,26 @@ const cashRaceCustomer = await f.customer(1999, 8000);
   const lock = productGate(f.shopId, f.product.id);
   let salePid;
   let sell;
+  let settledSale;
   try {
     const gatePid = await lock.ready();
     const op = sale(f, identityCustomer);
-    sell = rpc(f.worker.token, 'create_sale', { p_envelope: op }).then(
-      (result) => ({ result }),
-      (error) => ({ error }),
+    sell = rpc(f.worker.token, 'record_digital_sale', { p_envelope: op }).then(
+      (result) => ((settledSale = { result }), settledSale),
+      (error) => ((settledSale = { error: error.message }), settledSale),
     );
-    const waiter = await observeWait(
-      'create_sale',
-      gatePid,
-      'sale blocked by product gate after customer lock',
-    );
+    let waiter;
+    try {
+      waiter = await observeWait(
+        'record_digital_sale',
+        gatePid,
+        'sale blocked by product gate after customer lock',
+      );
+    } catch (error) {
+      throw new Error(`${error.message}; sale outcome=${JSON.stringify(settledSale)}`, {
+        cause: error,
+      });
+    }
     salePid = waiter.pid;
     assert.ok(!waiter.blockers.includes(gatePid) || waiter.pid !== gatePid);
     const revise = rpc(f.owner.token, 'revise_customer', {
@@ -396,34 +449,37 @@ const cashRaceCustomer = await f.customer(1999, 8000);
   }
 }
 
-// The sale first takes shop FOR SHARE and reaches the customer gate. A policy
-// writer's shop FOR UPDATE must wait; the resulting obligation records one
-// coherent pre-update limit. Then prove the policy-first serialization order.
+// The sale first takes the customer lock and reaches the product gate. The
+// Owner's versioned access update waits behind that sale, which records the
+// pre-update limit. Then prove the access-first serialization order.
 {
   const cA = policyCustomerA;
   const b = deadlocks();
-  const lock = customerGate(f.shopId, cA);
+  const lock = productGate(f.shopId, f.product.id);
   try {
     const gatePid = await lock.ready();
     const op = sale(f, cA);
-    const pendingSale = rpc(f.worker.token, 'create_sale', { p_envelope: op });
-    const saleWaiter = await observeWait('create_sale', gatePid, 'sale customer gate');
-    const policy = rpc(f.owner.token, 'set_credit_policy', {
+    const pendingSale = rpc(f.worker.token, 'record_digital_sale', { p_envelope: op });
+    const saleWaiter = await observeWait('record_digital_sale', gatePid, 'sale product gate');
+    const accessUpdate = rpc(f.owner.token, 'set_customer_credit_access', {
       p_shop_id: f.shopId,
+      p_customer_id: cA,
       p_request_id: randomUUID(),
-      p_default_limit_cents: '123456',
+      p_credit_enabled: true,
+      p_limit_cents: '123456',
+      p_expected_version: 2,
     });
-    const policyWaiter = await observeWait(
-      'set_credit_policy',
+    const accessWaiter = await observeWait(
+      'set_customer_credit_access',
       saleWaiter.pid,
-      'policy waits on shop lock held by sale',
+      'customer access waits on customer lock held by sale',
     );
-    assert.ok(policyWaiter.blockers.includes(saleWaiter.pid));
+    assert.ok(accessWaiter.blockers.includes(saleWaiter.pid));
     await lock.release();
     const saleResult = await pendingSale;
-    const policyResult = await policy;
+    const accessResult = await accessUpdate;
     assert.equal(saleResult.code, 'sale_recorded');
-    assert.equal(policyResult.code, 'credit_policy_set');
+    assert.equal(accessResult.code, 'credit_access_recorded');
     assert.equal(
       sql(
         `select effective_limit_cents_applied::text from public.credit_obligations where shop_id=${q(f.shopId)} and operation_id=${q(op.operationId)}`,
@@ -431,13 +487,16 @@ const cashRaceCustomer = await f.customer(1999, 8000);
       '20000',
     );
     const cB = policyCustomerB;
-    const policyFirst = await rpc(f.owner.token, 'set_credit_policy', {
+    const accessFirst = await rpc(f.owner.token, 'set_customer_credit_access', {
       p_shop_id: f.shopId,
+      p_customer_id: cB,
       p_request_id: randomUUID(),
-      p_default_limit_cents: '234567',
+      p_credit_enabled: true,
+      p_limit_cents: '234567',
+      p_expected_version: 2,
     });
-    assert.equal(policyFirst.code, 'credit_policy_set');
-    const nextSale = await rpc(f.worker.token, 'create_sale', { p_envelope: sale(f, cB) });
+    assert.equal(accessFirst.code, 'credit_access_recorded');
+    const nextSale = await rpc(f.worker.token, 'record_digital_sale', { p_envelope: sale(f, cB) });
     assert.equal(nextSale.code, 'sale_recorded');
     assert.equal(
       sql(
@@ -445,9 +504,9 @@ const cashRaceCustomer = await f.customer(1999, 8000);
       ),
       '234567',
     );
-    assert.equal(await finishScenario(b, 'policy vs sale'), 0);
+    assert.equal(await finishScenario(b, 'customer access vs sale'), 0);
     console.log(
-      `policy-vs-sale PASS orderA_blocker=${saleWaiter.pid} lock=${JSON.stringify(policyWaiter.locks)} orderB=policy-committed-first`,
+      `customer-access-vs-sale PASS orderA_blocker=${saleWaiter.pid} lock=${JSON.stringify(accessWaiter.locks)} orderB=access-committed-first`,
     );
   } finally {
     await lock.release().catch(() => {});
@@ -464,11 +523,15 @@ async function revokeAfterAuthorizedOperation(kind, actor, customerId) {
   try {
     const gatePid = await gate.ready();
     const op = kind === 'sale' ? sale(f, customerId, actor) : repayment(f, customerId, actor);
-    pending = rpc(actor.token, kind === 'sale' ? 'create_sale' : 'record_credit_repayment', {
-      p_envelope: op,
-    });
+    pending = rpc(
+      actor.token,
+      kind === 'sale' ? 'record_digital_sale' : 'record_credit_repayment',
+      {
+        p_envelope: op,
+      },
+    );
     const opWaiter = await observeWait(
-      kind === 'sale' ? 'create_sale' : 'record_credit_repayment',
+      kind === 'sale' ? 'record_digital_sale' : 'record_credit_repayment',
       gatePid,
       `${kind} waits after membership authorization`,
     );
@@ -553,6 +616,11 @@ const activeWorkerMembership = await admin('/rest/v1/shop_memberships', 'POST', 
   role: 'worker',
 });
 assert.equal(activeWorkerMembership.response.status, 201, activeWorkerMembership.raw);
+f.deviceIds[activeWorkerAfterRevocations.id] = randomUUID();
+await rpc(activeWorkerAfterRevocations.token, 'register_device_actor', {
+  p_shop_id: f.shopId,
+  p_device_id: f.deviceIds[activeWorkerAfterRevocations.id],
+});
 
 // Explicit two-customer/two-shop advisory key separation using real blocked
 // writers and PostgreSQL blocker lists.
@@ -571,11 +639,11 @@ assert.equal(activeWorkerMembership.response.status, 201, activeWorkerMembership
       'repayment A waits on its customer gate',
     );
     const saleOp = sale(f, cB, activeWorkerAfterRevocations);
-    const pendingSale = rpc(activeWorkerAfterRevocations.token, 'create_sale', {
+    const pendingSale = rpc(activeWorkerAfterRevocations.token, 'record_digital_sale', {
       p_envelope: saleOp,
     });
     const saleWaiter = await observeWait(
-      'create_sale',
+      'record_digital_sale',
       repWaiter.pid,
       'customer B sale waits only on shared session lock',
     );
@@ -650,10 +718,12 @@ assert.equal(activeWorkerMembership.response.status, 201, activeWorkerMembership
     const [pidA, pidB] = await Promise.all([gateA.ready(), gateB.ready()]);
     const opA = sale(f, policyCustomerB, activeWorkerAfterRevocations);
     const opB = sale(other, otherCustomer, other.worker);
-    const pendingA = rpc(activeWorkerAfterRevocations.token, 'create_sale', { p_envelope: opA });
-    const pendingB = rpc(other.worker.token, 'create_sale', { p_envelope: opB });
-    const waiterA = await observeWait('create_sale', pidA, 'shop A sale gate');
-    const waiterB = await observeWait('create_sale', pidB, 'shop B sale gate');
+    const pendingA = rpc(activeWorkerAfterRevocations.token, 'record_digital_sale', {
+      p_envelope: opA,
+    });
+    const pendingB = rpc(other.worker.token, 'record_digital_sale', { p_envelope: opB });
+    const waiterA = await observeWait('record_digital_sale', pidA, 'shop A sale gate');
+    const waiterB = await observeWait('record_digital_sale', pidB, 'shop B sale gate');
     assert.ok(!waiterA.blockers.includes(pidB));
     assert.ok(!waiterB.blockers.includes(pidA));
     await Promise.all([gateA.release(), gateB.release()]);
@@ -701,6 +771,26 @@ assert.equal(activeWorkerMembership.response.status, 201, activeWorkerMembership
 // committed repayment in its expected-cash calculation.
 {
   const before = deadlocks();
+  const expectedDeposit = sql(
+    `select (100000 + coalesce(sum(delta_cents::numeric),0) + 1000)::text from public.cash_movements where shop_id=${q(f.shopId)} and shop_session_id=${q(f.sessionId)}`,
+  );
+  const requestId = randomUUID();
+  const depositRequest = await rpc(activeWorkerAfterRevocations.token, 'cash_deposit_command', {
+    p_envelope: custodyEnvelope(f, activeWorkerAfterRevocations, 'cash_deposit.request', {
+      requestId,
+      amountCents: expectedDeposit,
+    }),
+  });
+  assert.equal(depositRequest.state, 'accepted', JSON.stringify(depositRequest));
+  const depositApproval = await rpc(f.owner.token, 'cash_deposit_command', {
+    p_envelope: custodyEnvelope(f, f.owner, 'cash_deposit.decision', {
+      requestId,
+      decision: 'approve',
+      amountCents: expectedDeposit,
+      custodianUserId: activeWorkerAfterRevocations.id,
+    }),
+  });
+  assert.equal(depositApproval.state, 'accepted', JSON.stringify(depositApproval));
   const gate = customerGate(f.shopId, cashRaceCustomer);
   try {
     const gatePid = await gate.ready();
@@ -713,17 +803,21 @@ assert.equal(activeWorkerMembership.response.status, 201, activeWorkerMembership
       gatePid,
       'cash repayment customer gate',
     );
-    const today = sql('select private.johannesburg_date(clock_timestamp())::text');
-    const expectedDeposit = sql(
-      `select (100000 + coalesce(sum(delta_cents::numeric),0) + 1000)::text from public.cash_movements where shop_id=${q(f.shopId)} and shop_session_id=${q(f.sessionId)}`,
-    );
-    const depositOp = envelope(
+    const depositOp = custodyEnvelope(
       f,
+      activeWorkerAfterRevocations,
       'bank_deposit.record',
-      { depositId: randomUUID(), amountCents: expectedDeposit, bankedOn: today },
-      f.owner,
+      {
+        depositId: randomUUID(),
+        requestId,
+        custodianUserId: activeWorkerAfterRevocations.id,
+        amountCents: expectedDeposit,
+      },
+      2,
     );
-    const pendingDeposit = rpc(f.owner.token, 'bank_deposit_record', { p_envelope: depositOp });
+    const pendingDeposit = rpc(activeWorkerAfterRevocations.token, 'bank_deposit_record', {
+      p_envelope: depositOp,
+    });
     const depositWaiter = await observeWait(
       'bank_deposit_record',
       repaymentWaiter.pid,
@@ -733,7 +827,7 @@ assert.equal(activeWorkerMembership.response.status, 201, activeWorkerMembership
     await gate.release();
     const [repResult, depositResult] = await Promise.all([pendingRepayment, pendingDeposit]);
     assert.equal(repResult.code, 'repayment_recorded', JSON.stringify(repResult));
-    assert.equal(depositResult.code, 'bank_deposit_recorded', JSON.stringify(depositResult));
+    assert.equal(depositResult.code, 'cash_handed_over', JSON.stringify(depositResult));
     assert.equal(
       sql(
         `select expected_deposit_cents::text from public.bank_deposits where shop_id=${q(f.shopId)} and id=${q(depositOp.payload.depositId)}`,

@@ -17,14 +17,18 @@ const PREFIX = 'supabase:test:';
 
 // Plain unit-style node tests that `pnpm test` runs directly; they are not database suites.
 const UNIT_NODE_TESTS = new Set([
+  'scripts/supabase-api-keys.test.mjs',
   'scripts/local-supabase-env.test.mjs',
   'scripts/internal-disposable-target.test.mjs',
+  'scripts/internal-disposable-migration-stage.test.mjs',
   'scripts/internal-disposable-provisioning-contract.test.mjs',
   'scripts/internal-disposable-docker-proxy.test.mjs',
   'scripts/internal-disposable-docker-cli.test.mjs',
   'scripts/provision-internal-disposable.test.mjs',
   'scripts/internal-disposable-process.test.mjs',
   'scripts/edge-function-origin.test.mjs',
+  'scripts/cloudflare-pages-config.test.mjs',
+  'scripts/migration-chain.test.mjs',
   'scripts/working-supabase-target.test.mjs',
   'scripts/database-types-guard.test.mjs',
   'scripts/sprint-11-6-data-matrix-guard.test.mjs',

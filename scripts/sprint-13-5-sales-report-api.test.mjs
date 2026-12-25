@@ -84,6 +84,13 @@ for (const [actor, role] of [
 }
 await mustRpc(owner.token, 'open_shop_session', { p_shop_id: shopId, p_session_id: sessionId });
 await mustRpc(owner.token, 'activate_shop_session', { p_session_id: sessionId });
+const digitalPolicy = await mustRpc(owner.token, 'set_digital_sale_policy', {
+  p_shop_id: shopId,
+  p_enabled: true,
+  p_ceiling_cents: '9223372036854775807',
+  p_expected_version: 0,
+});
+assert.equal(digitalPolicy.code, 'policy_recorded');
 const productId = uuid();
 await mustRpc(owner.token, 'create_product', {
   p_product_id: productId,
@@ -125,7 +132,7 @@ const operation = {
     ],
   },
 };
-const created = await mustRpc(worker.token, 'create_sale', { p_envelope: operation });
+const created = await mustRpc(worker.token, 'record_digital_sale', { p_envelope: operation });
 assert.equal(created.code, 'sale_recorded', JSON.stringify(created));
 
 const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Johannesburg' });
@@ -159,14 +166,16 @@ const customerRegistered = await mustRpc(owner.token, 'register_customer', {
 assert.equal(customerRegistered.code, 'registered');
 assert.equal(
   (
-    await mustRpc(owner.token, 'set_customer_credit_limit', {
+    await mustRpc(owner.token, 'set_customer_credit_access', {
       p_shop_id: shopId,
       p_customer_id: creditCustomerId,
       p_request_id: uuid(),
+      p_credit_enabled: true,
       p_limit_cents: '5000',
+      p_expected_version: 1,
     })
   ).code,
-  'customer_credit_limit_set',
+  'credit_access_recorded',
 );
 const creditSaleOperation = {
   envelopeVersion: 1,
@@ -204,7 +213,7 @@ const creditReservation = await mustRpc(worker.token, 'reserve_credit_sale_opera
 });
 creditSaleOperation.operationId = creditReservation.operationId;
 assert.equal(
-  (await mustRpc(worker.token, 'create_sale', { p_envelope: creditSaleOperation })).code,
+  (await mustRpc(worker.token, 'record_digital_sale', { p_envelope: creditSaleOperation })).code,
   'sale_recorded',
 );
 
@@ -525,27 +534,14 @@ assert.equal(procurementReport.metrics.totals.purchaseCount, 0);
 assert.equal(procurementReport.metrics.totals.purchasePaymentCents, '0');
 assert.deepEqual(procurementReport.metrics.totals.inTransitLines, []);
 
-const procurementProductId = uuid();
-const procurementPriceId = uuid();
-await mustRpc(owner.token, 'create_product', {
-  p_product_id: procurementProductId,
+const retiredSupplier = await rpc(owner.token, 'create_supplier', {
+  p_supplier_id: uuid(),
   p_shop_id: shopId,
-  p_name: `Procurement report ${nonce}`,
-  p_kind: 'physical',
-  p_unit_code: 'each',
-  p_pricing_mode: 'fixed',
-  p_price_id: procurementPriceId,
-  p_price_cents: '100',
+  p_name: `Retired ${nonce}`,
 });
-const supplierId = uuid();
-await mustRpc(owner.token, 'create_supplier', {
-  p_supplier_id: supplierId,
-  p_shop_id: shopId,
-  p_name: `Synthetic ${nonce}`,
-});
-const purchaseId = uuid();
-const purchaseLineId = uuid();
-const purchaseRecord = await mustRpc(owner.token, 'purchase_record', {
+assert.equal(retiredSupplier.response.status, 500, JSON.stringify(retiredSupplier.body));
+assert.equal(retiredSupplier.body.message, 'procurement_retired');
+const retiredPurchase = await mustRpc(owner.token, 'purchase_record', {
   p_envelope: {
     envelopeVersion: 1,
     operationId: uuid(),
@@ -559,104 +555,10 @@ const purchaseRecord = await mustRpc(owner.token, 'purchase_record', {
     clientCreatedAt: new Date().toISOString(),
     timezone: 'Africa/Johannesburg',
     dependencyIds: [],
-    payload: {
-      purchaseId,
-      supplierId,
-      purchaseDate: day,
-      lines: [
-        {
-          lineId: purchaseLineId,
-          productId: procurementProductId,
-          quantityThousandths: '10000',
-          lineCostCents: '5000',
-        },
-      ],
-    },
+    payload: { purchaseId: uuid(), supplierId: uuid(), purchaseDate: day, lines: [] },
   },
 });
-assert.equal(purchaseRecord.code, 'purchase_recorded');
-const procurementWorkerMembership = await request(
-  `/rest/v1/shop_memberships?shop_id=eq.${shopId}&user_id=eq.${worker.id}&select=id`,
-  { token: worker.token },
-);
-assert.equal(procurementWorkerMembership.response.status, 200);
-assert.equal(
-  (
-    await mustRpc(owner.token, 'inventory_opening_balance', {
-      p_envelope: {
-        envelopeVersion: 1,
-        operationId: uuid(),
-        operationType: 'inventory.opening_balance',
-        payloadVersion: 1,
-        shopId,
-        actorId: owner.id,
-        deviceId: uuid(),
-        localSequence: 2,
-        shopSessionId: sessionId,
-        clientCreatedAt: new Date().toISOString(),
-        timezone: 'Africa/Johannesburg',
-        dependencyIds: [],
-        payload: {
-          openingId: uuid(),
-          lines: [{ lineId: uuid(), productId: procurementProductId, quantityThousandths: '1000' }],
-        },
-      },
-    })
-  ).code,
-  'opening_recorded',
-);
-assert.equal(
-  (
-    await mustRpc(worker.token, 'purchase_receive', {
-      p_envelope: {
-        envelopeVersion: 1,
-        operationId: uuid(),
-        operationType: 'purchase.receive',
-        payloadVersion: 1,
-        shopId,
-        actorId: worker.id,
-        actorMembershipId: procurementWorkerMembership.body[0].id,
-        deviceId: uuid(),
-        localSequence: 4,
-        shopSessionId: sessionId,
-        clientCreatedAt: new Date().toISOString(),
-        timezone: 'Africa/Johannesburg',
-        dependencyIds: [],
-        payload: {
-          receiptId: uuid(),
-          purchaseId,
-          lines: [{ receiptLineId: uuid(), purchaseLineId, quantityThousandths: '4000' }],
-        },
-      },
-    })
-  ).code,
-  'receipt_recorded',
-);
-const procurementWithReceipt = await mustRpc(owner.token, 'owner_report_procurement_v1', {
-  p_shop_id: shopId,
-  p_period: 'DAY',
-  p_anchor_date: day,
-});
-const reportedPurchase = procurementWithReceipt.metrics.purchases.find(
-  (row) => row.purchaseId === purchaseId,
-);
-assert.ok(reportedPurchase, 'canonical purchase is reported');
-assert.equal(reportedPurchase.purchaseDate, day);
-assert.equal(reportedPurchase.purchaseSessionId, sessionId);
-assert.equal(reportedPurchase.lines[0].purchasedQuantity, '10.000');
-assert.equal(reportedPurchase.lines[0].receivedQuantity, '4.000');
-assert.equal(reportedPurchase.lines[0].inTransitQuantity, '6.000');
-assert.equal(
-  reportedPurchase.payments.length,
-  0,
-  'purchase and receipt do not fabricate a payment',
-);
-assert.equal(reportedPurchase.receipts.length, 1);
-assert.equal(reportedPurchase.receipts[0].receiptSessionId, sessionId);
-assert.equal(reportedPurchase.receipts[0].lines[0].quantity, '4.000');
-assert.equal(procurementWithReceipt.metrics.totals.purchaseCount, 1);
-assert.equal(procurementWithReceipt.metrics.totals.purchasePaymentCents, '0');
-assert.equal(procurementWithReceipt.metrics.totals.inTransitLines[0].quantity, '6.000');
+assert.equal(retiredPurchase.code, 'procurement_retired');
 
 const replacementProductId = uuid();
 const replacementPriceId = uuid();
@@ -825,7 +727,7 @@ for (let index = 0; index < 21; index += 1) {
   const tiedSaleId = uuid();
   assert.equal(
     (
-      await mustRpc(worker.token, 'create_sale', {
+      await mustRpc(worker.token, 'record_digital_sale', {
         p_envelope: {
           envelopeVersion: 1,
           operationId: uuid(),
@@ -890,7 +792,7 @@ assert.deepEqual(
   'M-08 ties use stable product and native-unit ordering',
 );
 const pendingOperationId = uuid();
-const pendingSale = await mustRpc(worker.token, 'create_sale', {
+const pendingSale = await mustRpc(worker.token, 'record_digital_sale', {
   p_envelope: {
     envelopeVersion: 1,
     operationId: pendingOperationId,
@@ -1091,15 +993,6 @@ const businessEvents = await mustRpc(owner.token, 'owner_activity_feed_v2', {
   p_from: null,
   p_to: null,
 });
-const purchaseActivity = businessEvents.items.find(
-  (event) => event.eventId === `purchase:${purchaseId}`,
-);
-assert.equal(purchaseActivity?.source.table, 'purchases');
-const receiptActivity = businessEvents.items.find(
-  (event) => event.eventType === 'purchase.received',
-);
-assert.equal(receiptActivity?.source.table, 'receipts');
-assert.equal(receiptActivity?.eventClass, 'BUSINESS_EVENT');
 const openingActivity = businessEvents.items.find(
   (event) => event.eventType === 'inventory.opening_recorded',
 );
@@ -1149,25 +1042,39 @@ const nonSessionActivity = await mustRpc(owner.token, 'owner_activity_feed_v2', 
   p_from: null,
   p_to: null,
 });
+const allNonSessionActivityItems = [...nonSessionActivity.items];
+let nonSessionActivityPage = nonSessionActivity;
+while (nonSessionActivityPage.hasMore) {
+  nonSessionActivityPage = await mustRpc(owner.token, 'owner_activity_feed_v2', {
+    p_shop_id: shopId,
+    p_limit: 100,
+    p_cursor: nonSessionActivityPage.nextCursor,
+    p_event_class: null,
+    p_session_id: null,
+    p_from: null,
+    p_to: null,
+  });
+  allNonSessionActivityItems.push(...nonSessionActivityPage.items);
+}
 assert.ok(
-  nonSessionActivity.items.some(
+  allNonSessionActivityItems.some(
     (event) =>
       event.eventType === 'customer.registered' &&
       event.source.table === 'customers' &&
-      event.actorRole === 'unknown' &&
-      event.eventClass === 'INTEGRITY',
+      event.actorRole === 'owner' &&
+      event.eventClass === 'BUSINESS_EVENT',
   ),
 );
 assert.ok(
-  nonSessionActivity.items.some(
+  allNonSessionActivityItems.some(
     (event) =>
       event.eventType === 'customer.credit_limit_changed' &&
-      event.source.table === 'customer_credit_limits' &&
-      event.eventClass === 'INTEGRITY',
+      event.source.table === 'customer_credit_access_decisions' &&
+      event.eventClass === 'OWNER_DECISION',
   ),
 );
 assert.ok(
-  nonSessionActivity.items.some(
+  allNonSessionActivityItems.some(
     (event) =>
       event.eventType === 'catalogue.price_changed' &&
       event.source.table === 'product_prices' &&
@@ -1175,7 +1082,7 @@ assert.ok(
   ),
 );
 assert.ok(
-  nonSessionActivity.items.some(
+  allNonSessionActivityItems.some(
     (event) =>
       event.eventType === 'credit.repayment.recorded' &&
       event.source.table === 'credit_repayments' &&
@@ -1288,6 +1195,13 @@ await mustRpc(otherOwner.token, 'open_shop_session', {
 });
 await mustRpc(otherOwner.token, 'activate_shop_session', { p_session_id: foreignSessionId });
 const foreignProductId = uuid();
+const foreignDigitalPolicy = await mustRpc(otherOwner.token, 'set_digital_sale_policy', {
+  p_shop_id: otherShopId,
+  p_enabled: true,
+  p_ceiling_cents: '9223372036854775807',
+  p_expected_version: 0,
+});
+assert.equal(foreignDigitalPolicy.code, 'policy_recorded');
 await mustRpc(otherOwner.token, 'create_product', {
   p_product_id: foreignProductId,
   p_shop_id: otherShopId,
@@ -1299,7 +1213,7 @@ await mustRpc(otherOwner.token, 'create_product', {
   p_price_cents: null,
 });
 const foreignSaleId = uuid();
-const foreignSale = await mustRpc(otherOwner.token, 'create_sale', {
+const foreignSale = await mustRpc(otherOwner.token, 'record_digital_sale', {
   p_envelope: {
     envelopeVersion: 1,
     operationId: uuid(),

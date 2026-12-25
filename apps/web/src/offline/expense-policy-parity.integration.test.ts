@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -55,6 +56,8 @@ integration('expense policy parity: real SQL vs real TypeScript', () => {
       process.env.API_URL && process.env.ANON_KEY && process.env.SERVICE_ROLE_KEY
         ? process.env
         : localSupabaseEnvironment();
+    const dbUrl = String(localSupabaseEnvironment().DB_URL ?? '');
+    assert.ok(dbUrl, 'the guarded disposable database URL is available');
     const url = requireLocalUrl(env.API_URL);
     const anon = env.ANON_KEY!;
     const service = env.SERVICE_ROLE_KEY!;
@@ -158,37 +161,44 @@ integration('expense policy parity: real SQL vs real TypeScript', () => {
       actorMembershipId: memberships.get(user.id),
     });
 
-    // Real purchases for Owner v1 cases that carry a purchaseId.
-    const supplierId = randomUUID();
-    await rpc(owner.token, 'create_supplier', {
-      p_supplier_id: supplierId,
-      p_shop_id: shopId,
-      p_name: 'Parity supplier',
-    });
-    const productId = randomUUID();
-    await rpc(owner.token, 'create_product', {
-      p_product_id: productId,
-      p_shop_id: shopId,
-      p_name: 'Parity item',
-      p_kind: 'physical',
-      p_unit_code: 'each',
-      p_pricing_mode: 'fixed',
-      p_price_id: randomUUID(),
-      p_price_cents: 100,
-    });
+    // Procurement authoring is retired. Seed minimal disposable-only historical
+    // purchases so Owner v1 purchase-payment cases still use real purchase IDs.
     async function purchase(): Promise<string> {
       const purchaseId = randomUUID();
-      const result = await rpc<{ code: string }>(owner.token, 'purchase_record', {
-        p_envelope: envelopeFor(owner, 'purchase.record', 1, {
-          purchaseId,
-          supplierId,
-          purchaseDate: new Date().toISOString().slice(0, 10),
-          lines: [
-            { lineId: randomUUID(), productId, quantityThousandths: '1000', lineCostCents: '100' },
-          ],
-        }),
-      });
-      assert.equal(result.code, 'purchase_recorded');
+      const supplierId = randomUUID();
+      const supplierName = `Parity historical supplier ${supplierId}`;
+      const operation = envelopeFor(owner, 'purchase.record', 1, { purchaseId });
+      const quote = (value: string) => `'${value.replaceAll("'", "''")}'`;
+      execFileSync(
+        'psql',
+        [
+          dbUrl,
+          '-X',
+          '-q',
+          '-v',
+          'ON_ERROR_STOP=1',
+          '-c',
+          `begin;
+          set local session_replication_role=replica;
+          insert into public.suppliers(id,shop_id,name,created_by,updated_by)
+          values(${quote(supplierId)}::uuid,${quote(shopId)}::uuid,${quote(supplierName)},
+            ${quote(owner.id)}::uuid,${quote(owner.id)}::uuid);
+          insert into public.operations(shop_id,operation_id,operation_type,payload_version,envelope_version,
+            semantic_hash,hash_version,actor_user_id,actor_role,device_id,local_sequence,shop_session_id,
+            client_created_at,timezone,state,result_code,processed_at)
+          values(${quote(shopId)}::uuid,${quote(operation.operationId)}::uuid,'purchase.record',1,1,
+            decode(repeat('00',32),'hex'),1,${quote(owner.id)}::uuid,'owner',${quote(deviceId)}::uuid,
+            ${operation.localSequence},${quote(sessionId)}::uuid,${quote(operation.clientCreatedAt)}::timestamptz,
+            'Africa/Johannesburg','accepted','purchase_recorded',clock_timestamp());
+          insert into public.purchases(id,shop_id,operation_id,shop_session_id,actor_user_id,origin,
+            supplier_id,supplier_name,purchase_date)
+          values(${quote(purchaseId)}::uuid,${quote(shopId)}::uuid,${quote(operation.operationId)}::uuid,
+            ${quote(sessionId)}::uuid,${quote(owner.id)}::uuid,'owner_procurement',${quote(supplierId)}::uuid,
+            ${quote(supplierName)},current_date);
+          commit;`,
+        ],
+        { encoding: 'utf8' },
+      );
       return purchaseId;
     }
     const sharedPurchase = await purchase();
@@ -197,10 +207,11 @@ integration('expense policy parity: real SQL vs real TypeScript', () => {
     const table = await http('/rest/v1/expense_categories?select=code', { token: worker.token });
     assert.equal(table.response.status, 200, table.raw);
     const tableCodes = (table.data as { code: string }[]).map((row) => row.code).sort();
-    assert.deepEqual(
-      tableCodes,
-      matrix.dimensions.category.filter((code) => code !== 'mystery').sort(),
-      'the matrix covers the seven canonical categories plus one unknown',
+    assert.ok(
+      matrix.dimensions.category
+        .filter((code) => code !== 'mystery')
+        .every((code) => tableCodes.includes(code)),
+      'all seven legacy policy-matrix categories remain in the live canonical table',
     );
     assert.ok(
       WORKER_EXPENSE_CATEGORIES.every((category) => tableCodes.includes(category.code)),

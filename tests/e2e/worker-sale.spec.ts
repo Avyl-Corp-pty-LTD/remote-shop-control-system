@@ -1,4 +1,5 @@
 import { mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
@@ -452,7 +453,7 @@ test('Worker can start a new digital sale after confirmed cash and card records'
   await page.getByLabel('Digital service').selectOption(digitalProductId);
   await page.getByLabel('Transaction value (R)').fill('20.00');
   const screenshotDir =
-    process.env.RCSS_DIGITAL_SALE_SCREENSHOT_DIR ?? '/private/tmp/rcss-b3-digital-sale-redesign';
+    process.env.RCSS_DIGITAL_SALE_SCREENSHOT_DIR ?? join(tmpdir(), 'rcss-b3-digital-sale-redesign');
   mkdirSync(screenshotDir, { recursive: true, mode: 0o700 });
   const viewports = [
     { width: 1024, height: 768, label: '1024x768' },

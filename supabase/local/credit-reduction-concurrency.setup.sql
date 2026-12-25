@@ -26,6 +26,7 @@ select public.create_product('44260000-0000-4000-8000-000000000001','44210000-00
 select public.create_product('44260000-0000-4000-8000-000000000002','44210000-0000-4000-8000-000000000001','Replacement digital','digital_service','each','fixed','44270000-0000-4000-8000-000000000002',5000);
 select public.create_product('44260000-0000-4000-8000-000000000003','44210000-0000-4000-8000-000000000001','Second original digital','digital_service','each','fixed','44270000-0000-4000-8000-000000000003',5000);
 select public.create_product('44260000-0000-4000-8000-000000000004','44210000-0000-4000-8000-000000000001','Second replacement digital','digital_service','each','fixed','44270000-0000-4000-8000-000000000004',5000);
+select public.set_digital_sale_policy('44210000-0000-4000-8000-000000000001',true,'9223372036854775807',0);
 create function pg_temp.env(op uuid,kind text,seq bigint,payload jsonb,version integer default 1)
 returns jsonb language sql as $$
  select jsonb_build_object('envelopeVersion',1,'operationId',op,'operationType',kind,'payloadVersion',version,
@@ -37,7 +38,7 @@ returns jsonb language sql as $$
 $$;
 select set_config('request.jwt.claim.sub','44200000-0000-4000-8000-000000000002',true);
 create temporary table reserve_op as select public.reserve_credit_sale_operation('44210000-0000-4000-8000-000000000001','44280000-0000-4000-8000-000000000001','sale.create',3) result;
-select is(public.create_sale(pg_temp.env((select (result->>'operationId')::uuid from reserve_op),'sale.create',1,
+select is(public.record_digital_sale(pg_temp.env((select (result->>'operationId')::uuid from reserve_op),'sale.create',1,
  jsonb_build_object('saleId','44290000-0000-4000-8000-000000000001','customerId','44240000-0000-4000-8000-000000000001',
  'payments',jsonb_build_array(jsonb_build_object('paymentId','442a0000-0000-4000-8000-000000000001','method','credit','amountCents','10000')),
  'lines',jsonb_build_array(jsonb_build_object('lineId','442b0000-0000-4000-8000-000000000001','productId','44260000-0000-4000-8000-000000000001',
@@ -56,7 +57,7 @@ select is(public.correct_sale(pg_temp.env('44280000-0000-4000-8000-000000000002'
 select is((select count(*)::int from public.sale_amendments where sale_id='44290000-0000-4000-8000-000000000001' and amendment_kind='correction'),1,'transitional correction parent is canonical');
 select set_config('request.jwt.claim.sub','44200000-0000-4000-8000-000000000002',true);
 create temporary table reserve_b as select public.reserve_credit_sale_operation('44210000-0000-4000-8000-000000000001','44280000-0000-4000-8000-000000000003','sale.create',3) result;
-select is(public.create_sale(pg_temp.env((select (result->>'operationId')::uuid from reserve_b),'sale.create',3,
+select is(public.record_digital_sale(pg_temp.env((select (result->>'operationId')::uuid from reserve_b),'sale.create',3,
  jsonb_build_object('saleId','44290000-0000-4000-8000-000000000002','customerId','44240000-0000-4000-8000-000000000001',
  'payments',jsonb_build_array(jsonb_build_object('paymentId','442a0000-0000-4000-8000-000000000002','method','credit','amountCents','5000')),
  'lines',jsonb_build_array(jsonb_build_object('lineId','442b0000-0000-4000-8000-000000000003','productId','44260000-0000-4000-8000-000000000001',

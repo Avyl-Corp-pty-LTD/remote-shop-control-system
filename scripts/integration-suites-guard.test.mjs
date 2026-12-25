@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { APPROVED_DISPOSABLE } from './disposable-supabase-identity.mjs';
-import { INTEGRATION_SUITES } from './integration-suites.mjs';
+import { INTEGRATION_SUITES, integrationSuitesFrom } from './integration-suites.mjs';
 import {
   validateIntegrationSuites,
   validateRepositoryIntegrationSuites,
@@ -179,6 +179,12 @@ test('the real aggregate ends with the database-rebuilding suite', () => {
   assert.equal(INTEGRATION_SUITES.at(-1), 'migration-stop-paths');
 });
 
+test('integration resume defaults to all suites and accepts only a registered suite boundary', () => {
+  assert.deepEqual(integrationSuitesFrom(), INTEGRATION_SUITES);
+  assert.deepEqual(integrationSuitesFrom('cash-custody-api'), INTEGRATION_SUITES.slice(47));
+  assert.throws(() => integrationSuitesFrom('unknown-suite'), /Unknown integration suite start/u);
+});
+
 test('rejects a registered suite whose manifest omits the live disposable-target contract', () => {
   const suiteManifest = {
     ...base.suiteManifest,
@@ -209,8 +215,13 @@ test('the real aggregate and destructive runners require the same explicit dispo
   );
   assert.match(
     aggregate,
-    /for \(const suite of INTEGRATION_SUITES\) \{\s*resetDisposableForSuite\(suite\);/u,
-    'each mutating child starts from an independently rebuilt database',
+    /const suites = integrationSuitesFrom\(process\.env\.RCSS_INTEGRATION_START \?\? ''\);[\s\S]*?for \(const suite of suites\) \{\s*resetDisposableForSuite\(suite\);/u,
+    'default CI covers the whole manifest, while a reviewed resume starts at an exact suite boundary and resets before every suite',
+  );
+  assert.match(
+    aggregate,
+    /process\.env\.RCSS_INTEGRATION_CONTINUE_ON_FAILURE === 'true'/u,
+    'diagnostic CI runs every selected suite while collecting failures',
   );
   assert.match(
     aggregate,
@@ -227,15 +238,23 @@ test('the real aggregate and destructive runners require the same explicit dispo
     /observeRebuiltDisposableIdentity[\s\S]*?requireDisposableSupabase\(disposableConfigFromEnvironment\(env\)\)[\s\S]*?sprint-13-3-platform-baseline\.sql/u,
     'every rebuilt disposable database is identity-checked before reviewed platform provisioning is restored',
   );
-  assert.match(stopPaths, /requireDisposableSupabase\(disposableConfigFromEnvironment\(\)\)/u);
-  assert.match(stopPaths, /--workdir', disposable\.workdir/u);
+  assert.match(
+    stopPaths,
+    /import \{ localSupabaseEnvironment \} from '\.\/local-supabase-env\.mjs';[\s\S]*?const disposable = localSupabaseEnvironment\(\);[\s\S]*?disposable\.E2E_WORKDIR/u,
+    'the destructive stop-path runner uses the shared guarded target and its approved workdir',
+  );
+  assert.match(stopPaths, /--workdir',[\s\S]*?disposable\.E2E_WORKDIR/u);
   assert.deepEqual(
     validateRepositoryIntegrationSuites(),
     [],
     'reset and lifecycle scripts remain identity-guarded',
   );
   for (const script of resetScripts)
-    assert.match(script, /requireDisposableSupabase\(disposableConfigFromEnvironment\(\)\)/u);
+    assert.match(
+      script,
+      /import \{ localSupabaseEnvironment \} from '\.\/local-supabase-env\.mjs';[\s\S]*?const disposable = localSupabaseEnvironment\(\);[\s\S]*?--workdir',[\s\S]*?disposable\.E2E_WORKDIR/u,
+      'each reset script passes the guarded target workdir to the destructive CLI',
+    );
 });
 
 const e2eRunner = 'scripts/owner-financial-position-api.test.mjs';

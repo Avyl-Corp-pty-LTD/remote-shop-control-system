@@ -7,7 +7,7 @@ begin
   if not rcss_resolution.resolution_boundary_intact()
      or encode(extensions.digest(pg_get_functiondef('public.resolution_verify(jsonb)'::regprocedure),'sha256'),'hex')
        is distinct from '7b367b011e8648e66bff301498702b4f56f8bac448c36e5cdbff488e181b05f6'
-     or rcss_resolution.resolution_boundary_manifest() is distinct from '4e58a63d642fd16d68488b10951f4b04f7230ed2274fb0b0cb83337384a30fc4' then
+     or rcss_resolution.resolution_boundary_manifest() is distinct from '7deb1902dc7ef0f985e4c7d721864a074cf08f663a1fbc19aeaa59b4e96c9980' then
     raise exception 'sprint_13_3j_rc4_source_baseline_mismatch' using errcode='P0001';
   end if;
 end
@@ -40,7 +40,13 @@ begin
 end
 $rc4_repin_verify$;
 reset role;
+-- Revoke under both local and hosted ACL grantors, then restore the owner
+-- context before replacing the postgres-owned boundary manifest.
 revoke create on schema public from rcss_resolution_writer;
+set role pg_database_owner;
+revoke create on schema public from rcss_resolution_writer;
+reset role;
+set role postgres;
 
 -- The graph remains exact: the single reviewed RPC-body change is pinned to
 -- this literal fingerprint. No runtime assertion or privilege predicate is
@@ -48,7 +54,7 @@ revoke create on schema public from rcss_resolution_writer;
 create or replace function rcss_resolution.resolution_boundary_manifest()
 returns text language sql immutable security definer set search_path=''
 as $function$
-  select 'b2663b2ffb522b788dac73da05fd203745d064e43c8dd7afe3e30d07d54dc8a2'
+  select 'e03ff230fe9a7cbc98028dfb3e1c83a3b53482e9df52a4971eac49de7072d0db'
 $function$;
 revoke all on function rcss_resolution.resolution_boundary_manifest() from public,anon,authenticated,service_role;
 
@@ -56,7 +62,7 @@ do $rc4_postconditions$
 declare definition text;
 begin
   definition:=pg_catalog.pg_get_functiondef('public.resolution_verify(jsonb)'::regprocedure);
-  if rcss_resolution.resolution_boundary_manifest() is distinct from 'b2663b2ffb522b788dac73da05fd203745d064e43c8dd7afe3e30d07d54dc8a2'
+  if rcss_resolution.resolution_boundary_manifest() is distinct from 'e03ff230fe9a7cbc98028dfb3e1c83a3b53482e9df52a4971eac49de7072d0db'
      or not rcss_resolution.resolution_boundary_intact()
      or pg_catalog.pg_get_userbyid((select p.proowner from pg_catalog.pg_proc p where p.oid='public.resolution_verify(jsonb)'::regprocedure))<>'rcss_resolution_writer'
      or pg_catalog.array_position((select p.proconfig from pg_catalog.pg_proc p where p.oid='public.resolution_verify(jsonb)'::regprocedure),'search_path=""') is null

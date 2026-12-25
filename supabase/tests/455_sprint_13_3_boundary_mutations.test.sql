@@ -5,6 +5,12 @@ select lives_ok($$select rcss_resolution.assert_writer_privilege_graph()$$,
   'PRIV-1: the exact C-1 through C-7 capability graph starts valid');
 select lives_ok($$select private.assert_closing_regime_capabilities()$$,
   'RV-04: the clean cumulative activation path starts valid');
+grant maintain on public.products to public;
+select is(rcss_resolution.resolution_boundary_intact(),false,
+  'N-0: an unreviewed PostgreSQL 17 MAINTAIN grant on a business table fails C-2');
+revoke maintain on public.products from public;
+select is(rcss_resolution.resolution_boundary_intact(),true,
+  'N-0: removing the unreviewed business-table MAINTAIN grant restores C-1 through C-7');
 select is((select count(*) from private.refund_consumer_registry
   where consumer_signature in ('private.assert_closing_regime_capabilities_pre_sprint133()',
     'private.assert_sprint13_3_capabilities()') and classification='canonical_writer'),2::bigint,

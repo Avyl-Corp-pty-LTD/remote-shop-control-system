@@ -30,19 +30,19 @@ select ok(not has_table_privilege('authenticated','public.cash_movements','SELEC
 set local role authenticated;
 select set_config('request.jwt.claim.sub','99000000-0000-4000-8000-000000000001',true);
 select set_config('request.jwt.claims','{"sub":"99000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
-select is(public.owner_financial_position_v1('99100000-0000-4000-8000-000000000001',current_date)->>'report',
+select is(public.owner_financial_position_v1('99100000-0000-4000-8000-000000000001',((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date))->>'report',
   'owner_financial_position_v1','Owner can read an empty shop');
-select is(public.owner_financial_position_v1('99100000-0000-4000-8000-000000000001',current_date)->'cash'->>'recordedReceiptsCents',
+select is(public.owner_financial_position_v1('99100000-0000-4000-8000-000000000001',((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date))->'cash'->>'recordedReceiptsCents',
   '0','empty recorded receipts are exact zero');
-select is(public.owner_financial_position_v1('99100000-0000-4000-8000-000000000001',current_date)->'cash'->'physicalCashOnHandCents',
+select is(public.owner_financial_position_v1('99100000-0000-4000-8000-000000000001',((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date))->'cash'->'physicalCashOnHandCents',
   'null'::jsonb,'empty shop does not invent physical cash on hand');
-select is(public.owner_financial_position_v1('99100000-0000-4000-8000-000000000001',current_date)->'customerReceivables'->>'outstandingCents',
+select is(public.owner_financial_position_v1('99100000-0000-4000-8000-000000000001',((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date))->'customerReceivables'->>'outstandingCents',
   '0','empty customer receivables are exact zero');
-select is(public.owner_financial_position_v1('99100000-0000-4000-8000-000000000001',current_date)->'inventory'->>'carryingValueCents',
+select is(public.owner_financial_position_v1('99100000-0000-4000-8000-000000000001',((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date))->'inventory'->>'carryingValueCents',
   '0','empty stock ledger has exact zero carrying value');
-select is(public.owner_financial_position_v1('99100000-0000-4000-8000-000000000001',current_date)->'recordedObligations'->'totalCents',
+select is(public.owner_financial_position_v1('99100000-0000-4000-8000-000000000001',((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date))->'recordedObligations'->'totalCents',
   'null'::jsonb,'unsupported obligations are not reported as zero');
-select is(public.owner_financial_position_v1('99100000-0000-4000-8000-000000000001',current_date)->'completeness'->>'classification',
+select is(public.owner_financial_position_v1('99100000-0000-4000-8000-000000000001',((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date))->'completeness'->>'classification',
   'UNAVAILABLE','overall completeness reflects the unavailable obligation category');
 
 -- Canonical cash sale and stock opening exercise accepted writers. The source
@@ -100,7 +100,7 @@ insert into public.credit_obligations(id,shop_id,customer_id,ledger_seq,source,a
   legacy_balance_id,recorded_by,recorded_membership_id)
 values ('99900000-0000-4000-8000-000000000011','99100000-0000-4000-8000-000000000001',
   '99900000-0000-4000-8000-000000000010',1,'legacy','legacy_known_date',10000,
-  current_date-90,current_date,'99900000-0000-4000-8000-000000000011',
+  ((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date)-90,((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date),'99900000-0000-4000-8000-000000000011',
   '99000000-0000-4000-8000-000000000001','99200000-0000-4000-8000-000000000001');
 set local role authenticated;
 select set_config('request.jwt.claim.sub','99000000-0000-4000-8000-000000000001',true);
@@ -165,23 +165,23 @@ reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','99000000-0000-4000-8000-000000000001',true);
 select set_config('request.jwt.claims','{"sub":"99000000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}',true);
-select throws_ok($$select public.owner_financial_position_v1('99100000-0000-4000-8000-000000000001',current_date+1)$$,
+select throws_ok($$select public.owner_financial_position_v1('99100000-0000-4000-8000-000000000001',((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date)+1)$$,
   '22023','invalid_as_of_date','future dates are rejected');
-select throws_ok($$select public.owner_financial_position_v1('99100000-0000-4000-8000-000000000002',current_date)$$,
+select throws_ok($$select public.owner_financial_position_v1('99100000-0000-4000-8000-000000000002',((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date))$$,
   '42501','not_authorized','cross-shop owner is denied');
 reset role;
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub','99000000-0000-4000-8000-000000000002',true);
 select set_config('request.jwt.claims','{"sub":"99000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
-select throws_ok($$select public.owner_financial_position_v1('99100000-0000-4000-8000-000000000001',current_date)$$,
+select throws_ok($$select public.owner_financial_position_v1('99100000-0000-4000-8000-000000000001',((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date))$$,
   '42501','not_authorized','Worker is denied');
 reset role;
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub','99000000-0000-4000-8000-000000000003',true);
 select set_config('request.jwt.claims','{"sub":"99000000-0000-4000-8000-000000000003","role":"authenticated"}',true);
-select throws_ok($$select public.owner_financial_position_v1('99100000-0000-4000-8000-000000000001',current_date)$$,
+select throws_ok($$select public.owner_financial_position_v1('99100000-0000-4000-8000-000000000001',((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date))$$,
   '42501','not_authorized','revoked Owner is denied');
 
 select * from finish();

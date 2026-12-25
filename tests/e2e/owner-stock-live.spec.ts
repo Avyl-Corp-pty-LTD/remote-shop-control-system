@@ -2,11 +2,6 @@ import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page, type Request } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { localSupabaseEnvironment } from '../../scripts/local-supabase-env.mjs';
-import {
-  loadInternalProfile,
-  verifyInternalTarget,
-} from '../../scripts/internal-disposable-target.mjs';
 import { ownerStockSummarySchema } from '../../packages/sync-contracts/src/owner-dashboard';
 import { stockProductRowSchema } from '../../apps/web/src/features/inventory/inventory-client';
 import { requireDisposableE2ETarget } from './support/disposable-target';
@@ -22,28 +17,12 @@ let foreignShopId: string | null = null;
 let fixtureWritesStarted = false;
 
 function readOnlySql(statement: string): string {
-  const local = localSupabaseEnvironment();
-  const expectedWorkdir = process.env.RCSS_TEST_WORKDIR;
-  if (!expectedWorkdir || !process.env.RCSS_INTERNAL_TEST_PROFILE)
-    throw new Error('A verified internal E2E profile is required for disposable SQL assertions.');
-  const profile = loadInternalProfile(process.env.RCSS_INTERNAL_TEST_PROFILE, expectedWorkdir);
-  const runDocker = (
-    command: string,
-    args: string[],
-    options: Parameters<typeof execFileSync>[2],
-  ) =>
-    execFileSync(
-      command,
-      command === 'docker' ? ['--context', 'desktop-linux', ...args] : args,
-      options,
-    );
-  verifyInternalTarget(profile, { run: runDocker, expectedWorkdir });
-  const projectId = String(local.E2E_PROJECT_ID);
-  return runDocker(
+  const current = requireActiveTarget();
+  return execFileSync(
     'docker',
     [
       'exec',
-      `supabase_db_${projectId}`,
+      `supabase_db_${current.projectId}`,
       'psql',
       '-X',
       '-A',
@@ -61,30 +40,14 @@ function readOnlySql(statement: string): string {
   ).trim();
 }
 
-/** This E2E-only fixture write is allowed only after the unchanged profile guard passes. */
+/** This E2E-only fixture write is allowed only after the guarded target resolves successfully. */
 function fixtureSql(statement: string): string {
-  const local = localSupabaseEnvironment();
-  const expectedWorkdir = process.env.RCSS_TEST_WORKDIR;
-  if (!expectedWorkdir || !process.env.RCSS_INTERNAL_TEST_PROFILE)
-    throw new Error('A verified internal E2E profile is required for disposable SQL fixtures.');
-  const profile = loadInternalProfile(process.env.RCSS_INTERNAL_TEST_PROFILE, expectedWorkdir);
-  const runDocker = (
-    command: string,
-    args: string[],
-    options: Parameters<typeof execFileSync>[2],
-  ) =>
-    execFileSync(
-      command,
-      command === 'docker' ? ['--context', 'desktop-linux', ...args] : args,
-      options,
-    );
-  verifyInternalTarget(profile, { run: runDocker, expectedWorkdir });
-  const projectId = String(local.E2E_PROJECT_ID);
-  return runDocker(
+  const current = requireActiveTarget();
+  return execFileSync(
     'docker',
     [
       'exec',
-      `supabase_db_${projectId}`,
+      `supabase_db_${current.projectId}`,
       'psql',
       '-X',
       '-A',
@@ -100,6 +63,11 @@ function fixtureSql(statement: string): string {
     ],
     { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
   ).trim();
+}
+
+function requireActiveTarget(): Target {
+  if (!target) throw new Error('A guarded disposable E2E target must be active.');
+  return target;
 }
 
 async function api(
@@ -163,9 +131,8 @@ async function assertNoHorizontalOverflow(page: Page) {
 
 test.afterEach(async () => {
   if (fixtureWritesStarted && target) {
-    const projectId = String(localSupabaseEnvironment().E2E_PROJECT_ID);
     console.info(
-      `Disposable browser target ${projectId} is consumed; provision a fresh isolated target before rerunning this live fixture.`,
+      `Disposable browser target ${target.projectId} is consumed; provision a fresh isolated target before rerunning this live fixture.`,
     );
   }
   target = undefined;
@@ -183,16 +150,12 @@ test('Owner and Worker Stock journeys preserve live inventory and cost facts', a
   test.setTimeout(180_000);
   target = requireDisposableE2ETarget();
   const current = target;
-  expect(
-    readOnlySql(
-      "select count(*) from public.shops where id<>'00000000-0000-4000-8000-000000000001' or name<>'AVYL Local Demo Shop';",
-    ),
-    'live write test requires a fresh disposable database with only the repository seed shop',
-  ).toBe('0');
-  expect(readOnlySql('select count(*) from public.operations;')).toBe('0');
-  expect(readOnlySql('select count(*) from public.shop_memberships;')).toBe('0');
-  fixtureWritesStarted = true;
   shopId = uid();
+  expect(readOnlySql(`select count(*) from public.shops where id='${shopId}';`)).toBe('0');
+  expect(readOnlySql(`select count(*) from public.operations where shop_id='${shopId}';`)).toBe(
+    '0',
+  );
+  fixtureWritesStarted = true;
   const createdShop = await api(current, '/rest/v1/shops', current.serviceRoleKey, 'POST', {
     id: shopId,
     name: 'Temporary live stock UI test shop',

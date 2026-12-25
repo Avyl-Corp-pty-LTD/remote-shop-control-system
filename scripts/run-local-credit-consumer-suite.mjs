@@ -25,6 +25,7 @@ const faultSetups = {
     triggers: [
       ['inventory_local_movement_fault', 'public.inventory_movements'],
       ['inventory_local_unique_fault', 'public.purchase_lines'],
+      ['inventory_local_conversion_unique_fault', 'public.conversion_lines'],
       ['inventory_local_finish_fault', 'public.operations'],
       ['inventory_local_deferred_fault', 'public.inventory_movements'],
     ],

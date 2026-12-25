@@ -106,13 +106,13 @@ select is(public.owner_last_verified_cash_v1('98100000-0000-4000-8000-0000000000
   'no prior count is explicitly unavailable as verified cash');
 select is(jsonb_array_length(public.owner_credit_customers_page_v1('98100000-0000-4000-8000-000000000001')->'items'),0,
   'empty credit customer page is valid');
-select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000001','DAY',current_date)->>'definitionVersion','2',
+select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000001','DAY',((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date))->>'definitionVersion','2',
   'cash quality disclosure uses a versioned report contract');
-select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000001','DAY',current_date)->>'quality','UNKNOWN',
+select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000001','DAY',((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date))->>'quality','UNKNOWN',
   'empty period quality is UNKNOWN');
-select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000001','DAY',current_date)->'qualityDisclosure'->>'missingCountSessions','0',
+select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000001','DAY',((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date))->'qualityDisclosure'->>'missingCountSessions','0',
   'empty period reports no missing-count sessions');
-select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000001','DAY',current_date)->'reconciliation','null'::jsonb,
+select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000001','DAY',((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date))->'reconciliation','null'::jsonb,
   'empty-period report preserves the R2 no-session semantics');
 
 select lives_ok($$select public.open_shop_session('98400000-0000-4000-8000-000000000001','98100000-0000-4000-8000-000000000001')$$,
@@ -123,21 +123,21 @@ select lives_ok($$select public.activate_shop_session('98400000-0000-4000-8000-0
   'Owner activates a populated reader fixture session');
 create temporary table s3a_session_fixture as
   select '98400000-0000-4000-8000-000000000001'::uuid session_id;
-select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000001','DAY',current_date)->>'quality','INCOMPLETE',
+select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000001','DAY',((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date))->>'quality','INCOMPLETE',
   'active in-progress period cannot be marked GOOD');
-select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000001','DAY',current_date)->'period'->>'status','IN_PROGRESS',
+select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000001','DAY',((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date))->'period'->>'status','IN_PROGRESS',
   'active fixture is an in-progress base period');
 select is((public.expense_record(pg_temp.env(pg_temp.uid('98700000',5),'98000000-0000-4000-8000-000000000001',4,
   jsonb_build_object('expenseId',pg_temp.uid('98800000',5),'categoryCode','utilities','description','Waiting expense','amountCents','125','paymentSource','till_cash'),
   (select session_id from s3a_session_fixture),1,jsonb_build_array(pg_temp.uid('98700000',998))))->>'state'),
   'awaiting_dependencies','cash-affecting Owner operation waits on its declared unresolved dependency');
-select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000001','DAY',current_date)->>'quality','INCOMPLETE',
+select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000001','DAY',((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date))->>'quality','INCOMPLETE',
   'pending cash-affecting work degrades a known-basis period to INCOMPLETE');
-select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000001','DAY',current_date)->'qualityDisclosure'->>'pendingCashAffectingOperations','1',
+select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000001','DAY',((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date))->'qualityDisclosure'->>'pendingCashAffectingOperations','1',
   'incomplete quality discloses its pending cash-affecting operation count');
-select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000001','DAY',current_date)->'qualityDisclosure'->>'needsAttentionOperations','0',
+select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000001','DAY',((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date))->'qualityDisclosure'->>'needsAttentionOperations','0',
   'the incomplete-only fixture has no higher-priority attention warning');
-select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000001','DAY',current_date)->>'quality','INCOMPLETE',
+select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000001','DAY',((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date))->>'quality','INCOMPLETE',
   'incomplete period without a higher-priority warning remains INCOMPLETE');
 create temporary table s3b_owner_expense_envelope as select pg_temp.env(pg_temp.uid('98710000',1),
   '98000000-0000-4000-8000-000000000001',40,
@@ -226,16 +226,16 @@ reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','98000000-0000-4000-8000-000000000001',true);
 select set_config('request.jwt.claims','{"sub":"98000000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}',true);
-select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000001','DAY',current_date)->>'quality','NEEDS_ATTENTION',
+select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000001','DAY',((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date))->>'quality','NEEDS_ATTENTION',
   'needs-attention operations outrank incomplete disclosures when basis is known');
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','98000000-0000-4000-8000-000000000001',true);
 select set_config('request.jwt.claims','{"sub":"98000000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}',true);
 create temporary table s3a_expense_page_one as
-  select public.owner_expense_register_v1('98100000-0000-4000-8000-000000000001',current_date,current_date+1,null,null,2,null) result;
+  select public.owner_expense_register_v1('98100000-0000-4000-8000-000000000001',((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date),((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date)+1,null,null,2,null) result;
 create temporary table s3a_expense_page_two as
-  select public.owner_expense_register_v1('98100000-0000-4000-8000-000000000001',current_date,current_date+1,null,null,2,
+  select public.owner_expense_register_v1('98100000-0000-4000-8000-000000000001',((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date),((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date)+1,null,null,2,
     (select result->'nextCursor' from s3a_expense_page_one)) result;
 select is(jsonb_array_length((select result->'items' from s3a_expense_page_one)),2,
   'expense register returns the requested first page');
@@ -308,7 +308,7 @@ begin
     customer_id:=('98900000-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid;
     obligation_id:=('98910000-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid;
     result:=public.record_legacy_credit_balance('98100000-0000-4000-8000-000000000001',obligation_id,
-      customer_id,'5000',current_date::text,null::text);
+      customer_id,'5000',(transaction_timestamp()::date)::text,null::text);
     if result->>'code'<>'legacy_credit_recorded' then raise exception 'credit_test_obligation_failed:%',result; end if;
   end loop;
 end
@@ -324,7 +324,7 @@ select 'S3A_RUNTIME_ONE|'||jsonb_build_object(
  'lastVerifiedCash',public.owner_last_verified_cash_v1('98100000-0000-4000-8000-000000000001'),
  'creditPageOne',(select result from s3a_credit_page_one),
  'creditPageTwo',(select result from s3a_credit_page_two),
- 'cashReport',public.owner_report_cash_v2('98100000-0000-4000-8000-000000000001','DAY',current_date))::text;
+ 'cashReport',public.owner_report_cash_v2('98100000-0000-4000-8000-000000000001','DAY',((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date)))::text;
 select is(jsonb_array_length((select result->'items' from s3a_credit_page_one)),50,
   'credit visibility first page exceeds the former 50-customer ceiling through pagination');
 select ok((select (result->>'hasMore')::boolean and length(result->>'nextCursor')=32 from s3a_credit_page_one),
@@ -339,28 +339,28 @@ select is((select count(distinct customer_ref)::integer from (
 select ok(not (select (result->>'hasMore')::boolean from s3a_credit_page_two),
   'final credit page has no continuation cursor');
 select is(jsonb_array_length(public.owner_expense_register_v1('98100000-0000-4000-8000-000000000001',
-  current_date,current_date+1,'utilities','till_cash',50,null)->'items'),1,
+  ((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date),((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date)+1,'utilities','till_cash',50,null)->'items'),1,
   'expense category and payment-source filters intersect');
 select is(jsonb_array_length(public.owner_expense_register_v1('98100000-0000-4000-8000-000000000001',
-  current_date-1,current_date,'utilities',null,50,null)->'items'),0,
+  ((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date)-1,((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date),'utilities',null,50,null)->'items'),0,
   'expense date filter excludes rows outside the half-open session business-date period');
 select is((public.owner_session_history_v1('98100000-0000-4000-8000-000000000001')->'items'->0->>'state'),'ACTIVE',
   'session history includes the current active session');
 select is((public.owner_session_history_v1('98100000-0000-4000-8000-000000000001')->'items'->0->>'missingCount'),'false',
   'an active session with no close count is not reported as a missing closing count');
-select is((public.owner_report_cash_v2('98100000-0000-4000-8000-000000000001','DAY',current_date)->'reconciliation'->>'R2'),'PASS',
+select is((public.owner_report_cash_v2('98100000-0000-4000-8000-000000000001','DAY',((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date))->'reconciliation'->>'R2'),'PASS',
   'cash report v2 preserves the existing R2 reconciliation result');
-select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000001','DAY',current_date)
+select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000001','DAY',((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date))
   ->'qualityDisclosure'->>'pendingCashAffectingOperations','1',
   'quality disclosure counts the real dependency-waiting cash expense');
-select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000001','DAY',current_date)
+select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000001','DAY',((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date))
   ->'qualityDisclosure'->>'needsAttentionOperations','2',
   'quality disclosure counts both rejected cash-affecting Worker operations');
-select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000001','DAY',current_date)
+select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000001','DAY',((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date))
   ->'qualityDisclosure'->>'possibleUnsyncedActivity','true',
   'quality disclosure reports the stale Worker device while the session remains active');
 
-select throws_ok($$select public.owner_expense_register_v1('98100000-0000-4000-8000-000000000001',current_date,current_date,'utilities',null,50,null)$$,
+select throws_ok($$select public.owner_expense_register_v1('98100000-0000-4000-8000-000000000001',((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date),((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date),'utilities',null,50,null)$$,
   '22023','invalid_period','expense date ranges are half-open and must be ordered');
 select throws_ok($$select public.owner_session_history_v1('98100000-0000-4000-8000-000000000001',50,'{"businessDate":"2026-11-01","openedAt":"2026-11-01T00:00:00Z","sessionId":"98100000-0000-4000-8000-000000000001","extra":true}')$$,
   '22023','invalid_cursor','session cursors reject extra fields');
@@ -375,7 +375,7 @@ select throws_ok($$select public.owner_expense_register_v1('98100000-0000-4000-8
   '42501',null,'anonymous role cannot execute an Owner financial reader');
 reset role;
 set local role service_role;
-select throws_ok($$select public.owner_report_cash_v2('98100000-0000-4000-8000-000000000001','DAY',current_date)$$,
+select throws_ok($$select public.owner_report_cash_v2('98100000-0000-4000-8000-000000000001','DAY',((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date))$$,
   '42501',null,'service role cannot execute an Owner financial reader');
 reset role;
 
@@ -423,7 +423,7 @@ select is((public.review_cash_variance('98100000-0000-4000-8000-000000000001','9
   'accepted','Owner can reopen the variance review');
 select is((public.owner_session_history_v1('98100000-0000-4000-8000-000000000001')->'items'->0->>'reviewState'),'OPEN',
   'REOPENED variance returns to open review status');
-select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000001','DAY',current_date)
+select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000001','DAY',((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date))
   ->'qualityDisclosure'->>'unreviewedVariances','1',
   'cash report v2 discloses the reopened nonzero variance');
 reset role;
@@ -588,7 +588,7 @@ select 'S3A_RPC_EXPENSE_REGISTER='||public.owner_expense_register_v1('98100000-0
 select 'S3A_RPC_SESSION_HISTORY='||public.owner_session_history_v1('98100000-0000-4000-8000-000000000006')::text;
 select 'S3A_RPC_LAST_VERIFIED_CASH='||public.owner_last_verified_cash_v1('98100000-0000-4000-8000-000000000006')::text;
 select 'S3A_RPC_CREDIT_PAGE='||public.owner_credit_customers_page_v1('98100000-0000-4000-8000-000000000006')::text;
-select 'S3A_RPC_CASH_REPORT='||public.owner_report_cash_v2('98100000-0000-4000-8000-000000000006','DAY',current_date)::text;
+select 'S3A_RPC_CASH_REPORT='||public.owner_report_cash_v2('98100000-0000-4000-8000-000000000006','DAY',((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date))::text;
 select is(public.owner_session_history_v1('98100000-0000-4000-8000-000000000006')->'items'->0->>'countedCashCents','735',
  'session history preserves the physical Worker count');
 select is(public.owner_session_history_v1('98100000-0000-4000-8000-000000000006')->'items'->0->>'expectedCashCents','700',
@@ -610,13 +610,13 @@ select is(public.owner_last_verified_cash_v1('98100000-0000-4000-8000-0000000000
  'AVAILABLE verified cash includes the exact close variance');
 select is(public.owner_last_verified_cash_v1('98100000-0000-4000-8000-000000000006')->>'basisSource','opening_float',
  'AVAILABLE verified cash identifies the known opening basis');
-select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000006','DAY',current_date)->>'quality','NEEDS_ATTENTION',
+select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000006','DAY',((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date))->>'quality','NEEDS_ATTENTION',
  'known-basis closed period discloses its unreviewed nonzero variance');
 select is((public.review_cash_variance('98100000-0000-4000-8000-000000000006','98400000-0000-4000-8000-000000000006',
   (select max(seq) from public.shop_session_state_history where session_id='98400000-0000-4000-8000-000000000006' and to_state='closing'),
   '98800000-0000-4000-8000-000000000006','REVIEWED','Reviewed canonical counted close',0,'99400000-0000-4000-8000-000000000003')->>'code'),
  'accepted','Owner closes the variance review for the otherwise complete period');
-select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000006','DAY',current_date)->>'quality','NEEDS_ATTENTION',
+select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000006','DAY',((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date))->>'quality','NEEDS_ATTENTION',
  'a closed known-basis period retains the separate needs-attention expense warning');
 
 -- A separate, clean canonical close proves GOOD without the deliberate warning
@@ -686,7 +686,7 @@ select is((select mode||':'||cash_status||':'||stock_status from public.shop_ses
 set local role authenticated;
 select set_config('request.jwt.claim.sub','98000000-0000-4000-8000-000000000001',true);
 select set_config('request.jwt.claims','{"sub":"98000000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}',true);
-select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000007','DAY',current_date)->>'quality','GOOD',
+select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000007','DAY',((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date))->>'quality','GOOD',
  'closed period with known basis, completed counts and no warnings is GOOD');
 reset role;
 select 'S3A_RUNTIME_NORMAL|'||public.owner_session_history_v1('98100000-0000-4000-8000-000000000006')::text;
@@ -704,12 +704,12 @@ values('98100000-0000-4000-8000-000000000004','98300000-0000-4000-8000-000000000
 select set_config('avyl.session_lifecycle','trusted',true);
 insert into public.shop_sessions(id,shop_id,state,opened_at,opened_by,business_date)
 values('98400000-0000-4000-8000-000000000004','98100000-0000-4000-8000-000000000004','open',
-  ((current_date-40)::timestamp+interval '10 hours') at time zone 'Africa/Johannesburg',
-  '98000000-0000-4000-8000-000000000001',current_date-40);
+  ((((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date)-40)::timestamp+interval '10 hours') at time zone 'Africa/Johannesburg',
+  '98000000-0000-4000-8000-000000000001',((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date)-40);
 insert into public.shop_session_state_history(session_id,shop_id,seq,from_state,to_state,changed_by,actor_role,changed_at)
 values('98400000-0000-4000-8000-000000000004','98100000-0000-4000-8000-000000000004',1,null,'open',
   '98000000-0000-4000-8000-000000000001','owner',
-  ((current_date-40)::timestamp+interval '10 hours') at time zone 'Africa/Johannesburg');
+  ((((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date)-40)::timestamp+interval '10 hours') at time zone 'Africa/Johannesburg');
 select set_config('avyl.session_lifecycle','untrusted',true);
 set local role authenticated;
 select set_config('request.jwt.claim.sub','98000000-0000-4000-8000-000000000001',true);
@@ -751,7 +751,7 @@ set local session_replication_role=origin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','98000000-0000-4000-8000-000000000001',true);
 select set_config('request.jwt.claims','{"sub":"98000000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}',true);
-select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000004','DAY',current_date-40)->'reconciliation'->>'R2','MISMATCH',
+select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000004','DAY',((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date)-40)->'reconciliation'->>'R2','MISMATCH',
   'source corruption fixture produces an actual R2 mismatch for the quality precedence test');
 create temporary table historical_missing_items(items text[]);
 insert into historical_missing_items
@@ -784,16 +784,16 @@ select is(public.owner_session_history_v1('98100000-0000-4000-8000-000000000004'
 select 'S3A_RUNTIME_EXCEPTION|'||jsonb_build_object(
  'sessionHistory',public.owner_session_history_v1('98100000-0000-4000-8000-000000000004'),
  'lastVerifiedCash',public.owner_last_verified_cash_v1('98100000-0000-4000-8000-000000000004'),
- 'cashReport',public.owner_report_cash_v2('98100000-0000-4000-8000-000000000004','DAY',current_date-40))::text;
+ 'cashReport',public.owner_report_cash_v2('98100000-0000-4000-8000-000000000004','DAY',((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date)-40))::text;
 select is((public.owner_last_verified_cash_v1('98100000-0000-4000-8000-000000000004')->>'availability'),'NO_VERIFIED_CASH',
   'exception closure without a count cannot become verified cash');
-select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000004','DAY',current_date-40)
+select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000004','DAY',((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date)-40)
   ->'qualityDisclosure'->>'missingCountSessions','1',
   'historical cash report discloses one missing count');
-select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000004','DAY',current_date-40)
+select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000004','DAY',((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date)-40)
   ->'qualityDisclosure'->>'exceptionCloses','1',
   'historical cash report discloses the exception close');
-select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000004','DAY',current_date-40)->>'quality','UNKNOWN',
+select is(public.owner_report_cash_v2('98100000-0000-4000-8000-000000000004','DAY',((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date)-40)->>'quality','UNKNOWN',
   'unknown cash basis remains UNKNOWN despite an exception-close warning');
 select lives_ok($$select public.open_shop_session('98400000-0000-4000-8000-000000000003',
   '98100000-0000-4000-8000-000000000004')$$,'current-period session opens after the historical close');
@@ -801,9 +801,9 @@ select lives_ok($$select public.activate_shop_session('98400000-0000-4000-8000-0
   'current-period session activates through the public lifecycle API');
 select is(jsonb_array_length(public.owner_session_history_v1('98100000-0000-4000-8000-000000000004')->'items'),2,
   'session history spans current and prior business dates');
-select is(public.owner_session_history_v1('98100000-0000-4000-8000-000000000004')->'items'->0->>'businessDate',current_date::text,
+select is(public.owner_session_history_v1('98100000-0000-4000-8000-000000000004')->'items'->0->>'businessDate',((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date)::text,
   'session history sorts the current business date first');
-select is(public.owner_session_history_v1('98100000-0000-4000-8000-000000000004')->'items'->1->>'businessDate',(current_date-40)::text,
+select is(public.owner_session_history_v1('98100000-0000-4000-8000-000000000004')->'items'->1->>'businessDate',(((transaction_timestamp() AT TIME ZONE 'Africa/Johannesburg')::date)-40)::text,
   'session history retains the prior business date');
 select is(public.owner_session_history_v1('98100000-0000-4000-8000-000000000004')->'items'->0->>'basisSource','none',
   'current session with no usable cash anchor remains unknown rather than zero');

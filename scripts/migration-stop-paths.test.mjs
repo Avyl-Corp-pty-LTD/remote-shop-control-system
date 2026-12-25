@@ -6,10 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import assert from 'node:assert/strict';
-import {
-  disposableConfigFromEnvironment,
-  requireDisposableSupabase,
-} from './disposable-supabase-identity.mjs';
+import { localSupabaseEnvironment } from './local-supabase-env.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const canonicalMigrationCount = readdirSync(resolve(root, 'supabase/migrations')).filter((name) =>
@@ -27,8 +24,8 @@ assert.ok(
 );
 // This runner resets its target repeatedly. Validate the exact project, live
 // Docker labels/ports, and PostgreSQL system identifier before any reset.
-const disposable = requireDisposableSupabase(disposableConfigFromEnvironment());
-const databaseUrl = disposable.dbUrl;
+const disposable = localSupabaseEnvironment();
+const databaseUrl = disposable.DB_URL;
 
 const migration = (name) => resolve(root, 'supabase/migrations', name);
 const PRE_A = '20261027010000'; // all migrations before Migration A
@@ -51,7 +48,7 @@ function resetLocal(version) {
     'exec',
     'supabase',
     '--workdir',
-    disposable.workdir,
+    disposable.E2E_WORKDIR,
     'db',
     'reset',
     '--local',
@@ -74,7 +71,7 @@ function restoreCanonical() {
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     last = sh(
       'pnpm',
-      ['exec', 'supabase', '--workdir', disposable.workdir, 'db', 'reset', '--local'],
+      ['exec', 'supabase', '--workdir', disposable.E2E_WORKDIR, 'db', 'reset', '--local'],
       { encoding: 'utf8' },
     );
     if (last.status === 0) return;

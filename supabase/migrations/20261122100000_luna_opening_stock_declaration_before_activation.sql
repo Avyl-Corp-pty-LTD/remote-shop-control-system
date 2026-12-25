@@ -79,8 +79,8 @@ $ws1$;
 
 -- Re-pin the C1-C7 boundary fingerprint (pinned pipeline functions were patched above).
 do $cost_aware_declaration_manifest_repin$
-declare source text; old_hash constant text:='7dbc30c21728b0629ca33c7d3489fb230da3a8e631587c3328bfe7cb8171a4ec';
-  expected_hash constant text:='94297867cffada7d501c99641302b9c31bd78e3d72777f80938c3d86bf675d1a';
+declare source text; old_hash constant text:='fefbb215f83b011d2621497c58b86aeab1c70fa9d3467582cebd3f0ee9457f48';
+  expected_hash constant text:='2d1cadece80c1b9fe0dbbf02206d3b96194071834460b5a06b84e17c92b64041';
   actual_count bigint; actual_hash text; saved_owner oid; saved_secdef boolean; saved_config text[]; saved_acl aclitem[];
   after_owner oid; after_secdef boolean; after_config text[]; after_acl aclitem[];
 begin

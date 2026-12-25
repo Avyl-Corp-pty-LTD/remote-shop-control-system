@@ -101,6 +101,7 @@ export function localSupabaseEnvironment() {
     FUNCTIONS_URL: `${approved.apiUrl}/functions/v1`,
     REST_URL: `${approved.apiUrl}/rest/v1`,
     E2E_TARGET_KIND: 'shared',
+    E2E_WORKDIR: approved.workdir,
   };
 }
 

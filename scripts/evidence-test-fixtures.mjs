@@ -137,6 +137,13 @@ export async function createEvidenceFixture(prefix = 'evidence') {
     p_shop_session_id: sessionId,
   });
   await mustRpc(owner.token, 'activate_shop_session', { p_session_id: sessionId });
+  const digitalPolicy = await mustRpc(owner.token, 'set_digital_sale_policy', {
+    p_shop_id: shopId,
+    p_enabled: true,
+    p_ceiling_cents: '9223372036854775807',
+    p_expected_version: 0,
+  });
+  assert.equal(digitalPolicy.code, 'policy_recorded');
   await serviceRpc('enable_closing_regime_activation', {
     p_capability_version: `evidence-fixture-${uuid()}`,
     p_enabled_by: owner.id,
@@ -154,37 +161,18 @@ export async function createEvidenceFixture(prefix = 'evidence') {
   const products = [];
   for (let index = 0; index < 2; index += 1) {
     const productId = uuid();
-    const priceId = uuid();
     await mustRpc(owner.token, 'create_product', {
       p_product_id: productId,
       p_shop_id: shopId,
       p_name: `${prefix} digital ${index} ${uuid()}`,
       p_kind: 'digital_service',
       p_unit_code: 'each',
-      p_pricing_mode: 'fixed',
-      p_price_id: priceId,
-      p_price_cents: '1200',
+      p_pricing_mode: 'entered_at_sale',
+      p_price_id: null,
+      p_price_cents: null,
     });
-    products.push({ productId, priceId });
+    products.push({ productId });
   }
-  const procurementProductId = uuid();
-  await mustRpc(owner.token, 'create_product', {
-    p_product_id: procurementProductId,
-    p_shop_id: shopId,
-    p_name: `${prefix} procurement item ${uuid()}`,
-    p_kind: 'physical',
-    p_unit_code: 'each',
-    p_pricing_mode: 'not_for_sale',
-    p_price_id: null,
-    p_price_cents: null,
-  });
-  const supplierId = uuid();
-  await mustRpc(owner.token, 'create_supplier', {
-    p_supplier_id: supplierId,
-    p_shop_id: shopId,
-    p_name: `${prefix} supplier ${uuid()}`,
-  });
-
   let sequence = 0;
   const envelope = (actor, operationType, payload, operationId = uuid(), payloadVersion = 1) => {
     sequence += 1;
@@ -209,7 +197,7 @@ export async function createEvidenceFixture(prefix = 'evidence') {
   const saleId = uuid();
   const saleLineId = uuid();
   const saleOperationId = uuid();
-  const sale = await mustRpc(worker.token, 'create_sale', {
+  const sale = await mustRpc(worker.token, 'record_digital_sale', {
     p_envelope: envelope(
       worker,
       'sale.create',
@@ -220,10 +208,9 @@ export async function createEvidenceFixture(prefix = 'evidence') {
           {
             lineId: saleLineId,
             productId: products[0].productId,
-            pricingMode: 'fixed',
+            pricingMode: 'entered_at_sale',
             quantityThousandths: '1000',
-            priceId: products[0].priceId,
-            expectedLineTotalCents: '1200',
+            unitPriceCents: '1200',
           },
         ],
       },
@@ -248,8 +235,8 @@ export async function createEvidenceFixture(prefix = 'evidence') {
             replacement: {
               productId: products[1].productId,
               quantityThousandths: '1000',
-              pricingMode: 'fixed',
-              priceId: products[1].priceId,
+              pricingMode: 'entered_at_sale',
+              unitPriceCents: '1200',
             },
           },
         ],
@@ -268,7 +255,7 @@ export async function createEvidenceFixture(prefix = 'evidence') {
   const secondSaleId = uuid();
   const secondSaleLineId = uuid();
   const secondSaleOperationId = uuid();
-  const secondSale = await mustRpc(otherWorker.token, 'create_sale', {
+  const secondSale = await mustRpc(otherWorker.token, 'record_digital_sale', {
     p_envelope: envelope(
       otherWorker,
       'sale.create',
@@ -279,10 +266,9 @@ export async function createEvidenceFixture(prefix = 'evidence') {
           {
             lineId: secondSaleLineId,
             productId: products[0].productId,
-            pricingMode: 'fixed',
+            pricingMode: 'entered_at_sale',
             quantityThousandths: '1000',
-            priceId: products[0].priceId,
-            expectedLineTotalCents: '1200',
+            unitPriceCents: '1200',
           },
         ],
       },
@@ -307,8 +293,8 @@ export async function createEvidenceFixture(prefix = 'evidence') {
             replacement: {
               productId: products[1].productId,
               quantityThousandths: '1000',
-              pricingMode: 'fixed',
-              priceId: products[1].priceId,
+              pricingMode: 'entered_at_sale',
+              unitPriceCents: '1200',
             },
           },
         ],
@@ -324,55 +310,47 @@ export async function createEvidenceFixture(prefix = 'evidence') {
   );
   assert.ok(secondAmendmentId, 'second accepted sale amendment fixture exists');
 
-  const opening = await mustRpc(owner.token, 'inventory_opening_balance', {
-    p_envelope: envelope(owner, 'inventory.opening_balance', {
-      openingId: uuid(),
-      lines: [{ lineId: uuid(), productId: procurementProductId, quantityThousandths: '0' }],
-    }),
-  });
-  assert.equal(opening.code, 'opening_recorded', JSON.stringify(opening));
-
   const purchaseId = uuid();
-  const purchaseLineId = uuid();
   const purchaseOperationId = uuid();
-  const purchase = await mustRpc(owner.token, 'purchase_record', {
-    p_envelope: envelope(
-      owner,
-      'purchase.record',
-      {
-        purchaseId,
-        supplierId,
-        purchaseDate: '2026-10-18',
-        lines: [
-          {
-            lineId: purchaseLineId,
-            productId: procurementProductId,
-            quantityThousandths: '1000',
-            lineCostCents: '1500',
-          },
-        ],
-      },
-      purchaseOperationId,
-    ),
-  });
-  assert.equal(purchase.code, 'purchase_recorded', JSON.stringify(purchase));
-
   const receiptId = uuid();
-  const receiptLineId = uuid();
   const receiptOperationId = uuid();
-  const receipt = await mustRpc(worker.token, 'purchase_receive', {
-    p_envelope: envelope(
-      worker,
-      'purchase.receive',
-      {
-        receiptId,
-        purchaseId,
-        lines: [{ receiptLineId, purchaseLineId, quantityThousandths: '1000' }],
-      },
-      receiptOperationId,
-    ),
-  });
-  assert.equal(receipt.code, 'receipt_recorded', JSON.stringify(receipt));
+  const purchaseOperation = envelope(owner, 'purchase.record', { purchaseId }, purchaseOperationId);
+  const receiptOperation = envelope(
+    worker,
+    'purchase.receive',
+    { receiptId, purchaseId },
+    receiptOperationId,
+  );
+  const supplierId = uuid();
+  // Procurement authoring is retired. These minimal rows represent historical
+  // supplier-backed records so evidence compatibility and access rules remain
+  // testable without invoking the retired create_supplier/purchase_record APIs.
+  sql(`begin;
+    set local session_replication_role=replica;
+    insert into public.suppliers(id,shop_id,name,created_by,updated_by)
+    values(${q(supplierId)}::uuid,${q(shopId)}::uuid,${q(`${prefix} historical supplier`)},
+      ${q(owner.id)}::uuid,${q(owner.id)}::uuid);
+    insert into public.operations(shop_id,operation_id,operation_type,payload_version,envelope_version,
+      semantic_hash,hash_version,actor_user_id,actor_role,device_id,local_sequence,shop_session_id,
+      client_created_at,timezone,state,result_code,processed_at)
+    values
+      (${q(shopId)}::uuid,${q(purchaseOperationId)}::uuid,'purchase.record',1,1,decode(repeat('00',32),'hex'),1,
+       ${q(owner.id)}::uuid,'owner',${q(owner.deviceId)}::uuid,${purchaseOperation.localSequence},
+       ${q(sessionId)}::uuid,${q(purchaseOperation.clientCreatedAt)}::timestamptz,
+       'Africa/Johannesburg','accepted','purchase_recorded',clock_timestamp()),
+      (${q(shopId)}::uuid,${q(receiptOperationId)}::uuid,'purchase.receive',1,1,decode(repeat('00',32),'hex'),1,
+       ${q(worker.id)}::uuid,'worker',${q(worker.deviceId)}::uuid,${receiptOperation.localSequence},
+       ${q(sessionId)}::uuid,${q(receiptOperation.clientCreatedAt)}::timestamptz,
+       'Africa/Johannesburg','accepted','receipt_recorded',clock_timestamp());
+    insert into public.purchases(id,shop_id,operation_id,shop_session_id,actor_user_id,origin,supplier_id,
+      supplier_name,purchase_date)
+    values(${q(purchaseId)}::uuid,${q(shopId)}::uuid,${q(purchaseOperationId)}::uuid,${q(sessionId)}::uuid,
+      ${q(owner.id)}::uuid,'owner_procurement',${q(supplierId)}::uuid,${q(`${prefix} historical supplier`)},
+      current_date);
+    insert into public.receipts(id,shop_id,purchase_id,operation_id,shop_session_id,actor_user_id)
+    values(${q(receiptId)}::uuid,${q(shopId)}::uuid,${q(purchaseId)}::uuid,${q(receiptOperationId)}::uuid,
+      ${q(sessionId)}::uuid,${q(worker.id)}::uuid);
+    commit;`);
 
   return {
     owner,
@@ -390,11 +368,9 @@ export async function createEvidenceFixture(prefix = 'evidence') {
     amendmentOperationId,
     secondAmendmentId,
     secondAmendmentOperationId,
-    procurementProductId,
     supplierId,
     purchaseId,
     purchaseOperationId,
-    purchaseLineId,
     receiptId,
     receiptOperationId,
     products,

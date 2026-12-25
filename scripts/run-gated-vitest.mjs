@@ -1,10 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import {
-  disposableConfigFromEnvironment,
-  requireDisposableSupabase,
-} from './disposable-supabase-identity.mjs';
+import { localSupabaseEnvironment } from './local-supabase-env.mjs';
 
 const target = process.argv[2];
 if (
@@ -19,14 +16,14 @@ if (
     'Only reviewed local Supabase integration test files may be invoked by this runner.',
   );
 }
-const disposable = requireDisposableSupabase(disposableConfigFromEnvironment());
+const disposable = localSupabaseEnvironment();
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const env = {
   ...process.env,
-  API_URL: disposable.apiUrl,
-  DB_URL: disposable.dbUrl,
-  ANON_KEY: process.env.RCSS_TEST_ANON_KEY,
-  SERVICE_ROLE_KEY: process.env.RCSS_TEST_SERVICE_ROLE_KEY,
+  API_URL: disposable.API_URL,
+  DB_URL: disposable.DB_URL,
+  ANON_KEY: disposable.ANON_KEY,
+  SERVICE_ROLE_KEY: disposable.SERVICE_ROLE_KEY,
   RUN_LOCAL_SUPABASE_INTEGRATION: '1',
 };
 const result = spawnSync('pnpm', ['exec', 'vitest', 'run', target], {

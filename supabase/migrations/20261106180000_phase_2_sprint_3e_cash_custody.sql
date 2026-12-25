@@ -72,8 +72,8 @@ declare source text; actual_policy_hash text;
   old_policy_hash constant text:='38347aea12bfb97130efd9304bec5418f2c7f25c27cf34831c1d443fbbe77470';
   owner_oid oid; secdef boolean; config text[]; acl aclitem[]; count_graph bigint; graph_hash text;
   manifest_source text;
-  old_graph_hash constant text:='3647ee21f4c382db710495a61626c92ef21231d99e11d2b0884bbd0c07e22557';
-  successor_graph_hash constant text:='4ae7b4247af774ecfd9d6b3700588fb12d1e79c1645b9ce261130abb9fd63b69';
+  old_graph_hash constant text:='2ddf7a17dad28fb50f7c291da99ed5e8786814778d82303b0e6b990f0ec08f82';
+  successor_graph_hash constant text:='3bcb9b3bc13a352ff9023de7e4ff28a1584426417a00cea23b0dab24789d7bc4';
 begin
   actual_policy_hash:=encode(extensions.digest(pg_catalog.pg_get_functiondef('private.operation_execution_policy(text,integer)'::regprocedure),'sha256'),'hex');
   if actual_policy_hash is distinct from new_policy_hash then

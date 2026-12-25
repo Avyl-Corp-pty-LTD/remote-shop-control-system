@@ -105,24 +105,25 @@ const CLASSIFIED_STORAGE = [
   },
   {
     // Random attempt ID for one Owner opening float (per shop, session and amount), so a
-    // retry after an uncertain response is the same operation (C-ACT).
-    path: 'apps/web/src/routes/owner/OwnerOpeningFloat.tsx',
-    call: /^sessionStorage\.(?:getItem\(key\)|setItem\(key, id\))/u,
+    // retry after an uncertain response or page reload is the same operation (C-ACT).
+    path: 'apps/web/src/routes/owner/opening-cash.ts',
+    call: /^localStorage\.(?:getItem\(key\)|setItem\(key, id\))/u,
     references: 2,
     keyDefinition: [
-      /\bconst key = `luna-opening-float:\$\{shopId\}:\$\{sessionId\}:\$\{amountCents\}`;/u,
+      /\bconst key = `luna-opening-float:\$\{shopId\}:\$\{sessionId\}:\$\{cents\}`;/u,
     ],
     bindings: {
       key: [
         (node) =>
           ts.isVariableDeclaration(node) &&
           isConst(node) &&
-          normalised(node.initializer) ===
-            '`luna-opening-float:${shopId}:${sessionId}:${amountCents}`' &&
+          normalised(node.initializer) === '`luna-opening-float:${shopId}:${sessionId}:${cents}`' &&
           ts.isFunctionDeclaration(node.parent.parent.parent.parent) &&
-          node.parent.parent.parent.parent.name?.text === 'floatAttemptId',
+          node.parent.parent.parent.parent.name?.text === 'openingCashAttemptId',
       ],
-      floatAttemptId: [(node) => ts.isFunctionDeclaration(node) && ts.isSourceFile(node.parent)],
+      openingCashAttemptId: [
+        (node) => ts.isFunctionDeclaration(node) && ts.isSourceFile(node.parent),
+      ],
     },
     helperCalls: {},
   },

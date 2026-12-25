@@ -18,6 +18,7 @@ import {
   setSectionBoolean,
   setSectionPort,
   selectUnusedNetworkSubnet,
+  selectMigrationVersions,
   sanitizeProvisioningFailure,
   volumesCreatedForProject,
 } from './internal-disposable-provisioning-contract.mjs';
@@ -103,7 +104,9 @@ test('initial identity guard runs before the provisioning migration reset', () =
   );
   assert.match(script, /`\$\{resolve\(repoRoot, 'supabase\/templates'\)\}\/\.`/u);
   assert.ok(script.indexOf("'/auth/v1/health'") < script.lastIndexOf('writeFileSync(profilePath'));
-  assert.match(script, /`\$\{resolve\(repoRoot, 'supabase\/migrations'\)\}\/\.`/u);
+  assert.match(script, /selectMigrationVersions\(canonicalVersions, prefix104\)/u);
+  assert.match(script, /sourceMigrationFiles\.slice\(0, sourceVersions\.length\)/u);
+  assert.match(script, /'db\.seed', 'enabled', !prefix104/u);
   assert.ok(lockAcquired >= 0 && dockerSnapshot > lockAcquired);
   assert.ok(localContextVerification >= 0 && networkCreate > localContextVerification);
   assert.ok(postResetIdentity >= 0 && stableIdentityCheck > postResetIdentity);
@@ -257,7 +260,28 @@ test('network subnet selection skips overlapping existing IPAM blocks', () => {
   const occupied = Array.from({ length: 16 }, (_, index) => ({
     IPAM: { Config: [{ Subnet: `192.0.2.${index * 16}/28` }] },
   }));
-  assert.throws(() => selectUnusedNetworkSubnet(occupied), /no unused \/28/u);
+  const allReservedRanges = [
+    ...occupied,
+    ...Array.from({ length: 16 }, (_, index) => ({
+      IPAM: { Config: [{ Subnet: `203.0.113.${index * 16}/28` }] },
+    })),
+  ];
+  assert.throws(() => selectUnusedNetworkSubnet(allReservedRanges), /no unused \/28/u);
+  assert.equal(
+    selectUnusedNetworkSubnet([...occupied, { IPAM: { Config: [{ Subnet: '203.0.113.0/28' }] } }]),
+    '203.0.113.16/28',
+  );
+});
+
+test('104-migration rehearsal requires the exact prefix of the complete release chain', () => {
+  const versions = Array.from({ length: 245 }, (_, index) => String(20261005000000 + index));
+  versions[103] = '20261102150000';
+  assert.equal(selectMigrationVersions(versions).length, 245);
+  assert.deepEqual(selectMigrationVersions(versions, true), versions.slice(0, 104));
+  assert.throws(() => selectMigrationVersions(versions.slice(0, 104), true), /canonical 245/u);
+  const wrongBoundary = [...versions];
+  wrongBoundary[103] = '20261102140000';
+  assert.throws(() => selectMigrationVersions(wrongBoundary, true), /approved ledger boundary/u);
 });
 
 test('rollback selects only new containers with this invocation project and workdir labels', () => {

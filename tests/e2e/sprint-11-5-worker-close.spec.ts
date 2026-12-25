@@ -90,7 +90,7 @@ test('Worker counts cash blind, reviews the canonical result, and closes once', 
   await navigateInApp(page, '/worker/cash-count');
   await expect(page.getByRole('heading', { name: 'Count cash' })).toBeVisible();
   await expect(page.getByText('Expected cash')).toHaveCount(0);
-  await page.getByLabel('Total cash amount (R)').fill('123.45');
+  await page.getByLabel('Total cash counted (R)').fill('123.45');
   await page.getByRole('button', { name: 'Submit count' }).click();
 
   await expect(page.getByText('Expected cash')).toBeVisible();

@@ -496,12 +496,14 @@ export const ownerDashboardReads = {
     parseRpc(
       client.rpc('owner_expense_register_v1', {
         p_shop_id: shopId,
-        p_from_date: filters.fromDate,
-        p_to_date_exclusive: filters.toDateExclusive,
-        p_category: filters.category,
-        p_payment_source: filters.paymentSource,
+        ...(filters.fromDate === null ? {} : { p_from_date: filters.fromDate }),
+        ...(filters.toDateExclusive === null
+          ? {}
+          : { p_to_date_exclusive: filters.toDateExclusive }),
+        ...(filters.category === null ? {} : { p_category: filters.category }),
+        ...(filters.paymentSource === null ? {} : { p_payment_source: filters.paymentSource }),
         p_limit: filters.limit,
-        p_cursor: filters.cursor,
+        ...(filters.cursor === null ? {} : { p_cursor: filters.cursor }),
       }),
       ownerExpenseRegisterV1Schema,
     ),
@@ -520,12 +522,14 @@ export const ownerDashboardReads = {
     parseRpc(
       client.rpc('owner_expense_register_v2', {
         p_shop_id: shopId,
-        p_from_date: filters.fromDate,
-        p_to_date_exclusive: filters.toDateExclusive,
-        p_category: filters.category,
-        p_payment_source: filters.paymentSource,
+        ...(filters.fromDate === null ? {} : { p_from_date: filters.fromDate }),
+        ...(filters.toDateExclusive === null
+          ? {}
+          : { p_to_date_exclusive: filters.toDateExclusive }),
+        ...(filters.category === null ? {} : { p_category: filters.category }),
+        ...(filters.paymentSource === null ? {} : { p_payment_source: filters.paymentSource }),
         p_limit: filters.limit,
-        p_cursor: filters.cursor,
+        ...(filters.cursor === null ? {} : { p_cursor: filters.cursor }),
       }),
       ownerExpenseRegisterV2Schema,
     ),
@@ -544,12 +548,14 @@ export const ownerDashboardReads = {
     parseRpc(
       client.rpc('owner_expense_register_v3', {
         p_shop_id: shopId,
-        p_from_date: filters.fromDate,
-        p_to_date_exclusive: filters.toDateExclusive,
-        p_category: filters.category,
-        p_payment_source: filters.paymentSource,
+        ...(filters.fromDate === null ? {} : { p_from_date: filters.fromDate }),
+        ...(filters.toDateExclusive === null
+          ? {}
+          : { p_to_date_exclusive: filters.toDateExclusive }),
+        ...(filters.category === null ? {} : { p_category: filters.category }),
+        ...(filters.paymentSource === null ? {} : { p_payment_source: filters.paymentSource }),
         p_limit: filters.limit,
-        p_cursor: filters.cursor,
+        ...(filters.cursor === null ? {} : { p_cursor: filters.cursor }),
       }),
       ownerExpenseRegisterV3Schema,
     ),
@@ -563,7 +569,7 @@ export const ownerDashboardReads = {
       client.rpc('owner_session_history_v1', {
         p_shop_id: shopId,
         p_limit: limit,
-        p_cursor: cursor,
+        ...(cursor === null ? {} : { p_cursor: cursor }),
       }),
       ownerSessionHistoryV1Schema,
     ),
@@ -587,7 +593,7 @@ export const ownerDashboardReads = {
       client.rpc('owner_credit_customers_page_v1', {
         p_shop_id: shopId,
         p_limit: limit,
-        p_after_customer_ref: afterCustomerRef,
+        ...(afterCustomerRef === null ? {} : { p_after_customer_ref: afterCustomerRef }),
       }),
       ownerCreditCustomersPageV1Schema,
     ),

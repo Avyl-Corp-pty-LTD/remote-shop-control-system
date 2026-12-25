@@ -314,8 +314,8 @@ $plumbing$;
 
 -- Re-pin the C1-C7 boundary fingerprint (pinned pipeline functions were patched above).
 do $cost_aware_stock_receive_manifest_repin$
-declare source text; old_hash constant text:='94297867cffada7d501c99641302b9c31bd78e3d72777f80938c3d86bf675d1a';
-  expected_hash constant text:='c60d4647a21637846faab0af683e104d148958248c8c6bc46d7ec6bd195db4f3';
+declare source text; old_hash constant text:='2d1cadece80c1b9fe0dbbf02206d3b96194071834460b5a06b84e17c92b64041';
+  expected_hash constant text:='6b8e36467883f2f4b69a3f746692944a39a948694466185892aedce73a708752';
   actual_count bigint; actual_hash text; saved_owner oid; saved_secdef boolean; saved_config text[]; saved_acl aclitem[];
   after_owner oid; after_secdef boolean; after_config text[]; after_acl aclitem[];
 begin

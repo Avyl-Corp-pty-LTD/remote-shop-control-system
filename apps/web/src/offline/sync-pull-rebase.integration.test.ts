@@ -154,6 +154,13 @@ integration('local Supabase worker pull/rebase integration', () => {
       p_price_id: priceId,
       p_price_cents: '500',
     });
+    const digitalPolicy = await rpc<{ code: string }>(owner.token, 'set_digital_sale_policy', {
+      p_shop_id: shopId,
+      p_enabled: true,
+      p_ceiling_cents: '9223372036854775807',
+      p_expected_version: 0,
+    });
+    assert.equal(digitalPolicy.code, 'policy_recorded');
     await rpc(owner.token, 'record_opening_cash_float', {
       p_shop_id: shopId,
       p_float_id: randomUUID(),
@@ -464,7 +471,7 @@ integration('local Supabase worker pull/rebase integration', () => {
       }),
       /known physical catalogue products/u,
     );
-    const onlineDigital = await rpc<{ state: string }>(worker.token, 'create_sale', {
+    const onlineDigital = await rpc<{ state: string }>(worker.token, 'record_digital_sale', {
       p_envelope: canonicalEnvelope(digitalEnvelope),
     });
     assert.equal(onlineDigital.state, 'accepted');
@@ -487,29 +494,128 @@ integration('local Supabase worker pull/rebase integration', () => {
       false,
     );
 
-    // Session inactive: the queued operation retains the original session after it closes.
+    // CLOSING is not ACTIVE: the queued operation retains its original session and requires attention.
     const lateSale = await queue('sale.create', sale());
-    await rpc(owner.token, 'begin_shop_closing', { p_session_id: sessionId });
+    const enabled = await admin('/rest/v1/rpc/enable_closing_regime_activation', 'POST', {
+      p_capability_version: 'sync-pull-rebase-closing-v1',
+      p_enabled_by: owner.id,
+    });
+    assert.equal(enabled.response.status, 200, enabled.raw);
+    const activationBody = {
+      p_shop_id: shopId,
+      p_activated_by: owner.id,
+    };
+    let closingRegime = await admin(
+      '/rest/v1/rpc/activate_stock_count_regime',
+      'POST',
+      activationBody,
+    );
+    if (closingRegime.data && (closingRegime.data as { code?: string }).code === '57014')
+      closingRegime = await admin(
+        '/rest/v1/rpc/activate_stock_count_regime',
+        'POST',
+        activationBody,
+      );
+    assert.equal(closingRegime.response.status, 200, closingRegime.raw);
+    await rpc(owner.token, 'begin_shop_closing_v2', {
+      p_session_id: sessionId,
+      p_blind_contract: 3,
+    });
+    const countDeviceId = randomUUID();
+    await rpc(worker.token, 'register_device_actor', {
+      p_shop_id: shopId,
+      p_device_id: countDeviceId,
+    });
+    const countScope = await rpc<{
+      products: Array<{ productId: string; unitCode: string }>;
+      blindContext: { closingAttemptSeq: number };
+    }>(worker.token, 'list_count_scope', {
+      p_shop_id: shopId,
+      p_session_id: sessionId,
+    });
+    const stockCountId = randomUUID();
+    const stockCount = await rpc<{ code: string }>(worker.token, 'stock_count_submit', {
+      p_envelope: {
+        envelopeVersion: 1,
+        operationId: randomUUID(),
+        operationType: 'stock.count_submit',
+        payloadVersion: 1,
+        shopId,
+        actorId: worker.id,
+        actorMembershipId: membershipIds.get(worker.id)!,
+        deviceId: countDeviceId,
+        localSequence: 1,
+        shopSessionId: sessionId,
+        clientCreatedAt: new Date().toISOString(),
+        timezone: 'Africa/Johannesburg',
+        dependencyIds: [],
+        payload: {
+          countId: stockCountId,
+          closingAttemptSeq: countScope.blindContext.closingAttemptSeq,
+          blindContext: countScope.blindContext,
+          localUnsyncedPhysicalCount: 1,
+          lines: countScope.products.map((product) => ({
+            productId: product.productId,
+            unitCode: product.unitCode,
+            entryMarker: 'zero_confirmed',
+            countedQuantityThousandths: '0',
+          })),
+        },
+      },
+    });
+    assert.equal(stockCount.code, 'stock_count_recorded');
+    const blindContext = await rpc<Record<string, unknown>>(
+      worker.token,
+      'get_cash_count_context',
+      {
+        p_shop_id: shopId,
+        p_session_id: sessionId,
+      },
+    );
     const cashCountEnvelope = {
       envelopeVersion: 1,
       operationId: randomUUID(),
       operationType: 'cash.count',
-      payloadVersion: 1,
+      payloadVersion: 2,
       shopId,
-      actorId: owner.id,
-      deviceId: randomUUID(),
-      localSequence: 1,
+      actorId: worker.id,
+      actorMembershipId: membershipIds.get(worker.id)!,
+      deviceId: countDeviceId,
+      localSequence: 2,
       shopSessionId: sessionId,
       clientCreatedAt: new Date().toISOString(),
       timezone: 'Africa/Johannesburg',
       dependencyIds: [],
-      payload: { countId: randomUUID(), countedCents: '11375' },
+      payload: {
+        countId: randomUUID(),
+        countedCents: '11375',
+        blindContext,
+        localPhysicalOperationAttestation: {
+          queued: 1,
+          leased: 0,
+          awaitingDependencies: 0,
+          needsAttention: 0,
+          rejected: 0,
+          localRecovery: 0,
+        },
+      },
     };
-    const countResult = await rpc<{ state: string }>(owner.token, 'cash_count', {
+    const countResult = await rpc<{
+      state: string;
+      metadata: { entity_refs?: Array<{ type: string; id: string }> };
+    }>(worker.token, 'cash_count', {
       p_envelope: cashCountEnvelope,
     });
     assert.equal(countResult.state, 'accepted');
-    await rpc(owner.token, 'close_shop_session', { p_session_id: sessionId });
+    const countId = countResult.metadata.entity_refs?.find((ref) => ref.type === 'cash_count')?.id;
+    assert.ok(countId, 'accepted closing count returns its canonical count ID');
+    const closed = await rpc<{ state: string }>(owner.token, 'close_shop_session_v2', {
+      p_session_id: sessionId,
+      p_closing_attempt_seq: Number(blindContext.closingAttemptSeq),
+      p_close_id: randomUUID(),
+      p_blind_contract: { countId },
+    });
+    assert.equal(closed.state, 'closed');
     const lateResult = await rpc<{
       state: string;
       code: string;

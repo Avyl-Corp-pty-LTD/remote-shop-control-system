@@ -349,7 +349,7 @@ test('real Worker closes a shop with blind cash count and canonical result', asy
   await navigateInApp(page, '/worker/cash-count');
   await expect(page.getByRole('heading', { name: 'Count cash' })).toBeVisible();
   await expect(page.getByText('Expected cash')).toHaveCount(0);
-  await page.getByLabel('Total cash amount (R)').fill('100.00');
+  await page.getByLabel('Total cash counted (R)').fill('100.00');
   await page.route('**/rest/v1/rpc/cash_count', async (route) => {
     const committed = await route.fetch();
     expect(committed.status()).toBe(200);
@@ -506,7 +506,7 @@ test('real Owner sees and closes the exact changing exception set without fabric
   await acknowledgement.check();
   await expect(close).toBeEnabled();
   await close.click();
-  await expect(page.getByText('State: Closed')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Close result' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Close with missing evidence' })).toHaveCount(0);
 
   const result = await rpc<{
@@ -564,7 +564,7 @@ test('real Owner resume invalidates both evidence types for the next Worker atte
   await expect(page.getByRole('heading', { name: 'Resume this closing attempt?' })).toBeVisible();
   await expect(page.getByText(/Closing started/)).toBeVisible();
   await page.getByRole('button', { name: 'Confirm resume' }).click();
-  await expect(page.getByText('State: Trading')).toBeVisible();
+  await expect(page.getByText(/Trading · 2026-10-16/u)).toBeVisible();
 
   await bridgeCall(page, 'setSupabaseSession', worker, workerRefreshToken);
   await bridgeCall(page, 'requestStartup');

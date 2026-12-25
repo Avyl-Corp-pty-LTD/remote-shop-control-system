@@ -386,8 +386,8 @@ $plumbing$;
 
 -- Re-pin the C1-C7 boundary fingerprint (pinned pipeline functions were patched above).
 do $cost_aware_resolution_manifest_repin$
-declare source text; old_hash constant text:='c60d4647a21637846faab0af683e104d148958248c8c6bc46d7ec6bd195db4f3';
-  expected_hash constant text:='1db4ee0a6a369579ef7d15c0b4275974e8d2ee921682565581cdb6391a784212';
+declare source text; old_hash constant text:='6b8e36467883f2f4b69a3f746692944a39a948694466185892aedce73a708752';
+  expected_hash constant text:='aae62c7c2bf25e71f1e2418f617f950b4e65ad7097879a2b1748a8eb6da364cc';
   actual_count bigint; actual_hash text; saved_owner oid; saved_secdef boolean; saved_config text[]; saved_acl aclitem[];
   after_owner oid; after_secdef boolean; after_config text[]; after_acl aclitem[];
 begin
@@ -576,8 +576,8 @@ grant execute on function public.owner_unknown_cost_stock_v1(uuid) to authentica
 -- possible-effects warning, while retaining the C1-C7 function fingerprint boundary.
 do $ws4_effect_classification$
 declare src text; old_text text; n integer; manifest_src text; graph_hash text; actual_count bigint;
-  old_manifest_hash constant text:='1db4ee0a6a369579ef7d15c0b4275974e8d2ee921682565581cdb6391a784212';
-  expected_graph_hash constant text:='a2c2d62cdb4cf86a129ee66b9a05d44bbd4bf1b483abadee1e842e61e06d9915';
+  old_manifest_hash constant text:='aae62c7c2bf25e71f1e2418f617f950b4e65ad7097879a2b1748a8eb6da364cc';
+  expected_graph_hash constant text:='7dba86cd967ae5bf13d02755c234930861275c94eeea1604f7684586ccfd54ab';
   saved_owner oid; saved_secdef boolean; saved_config text[]; saved_acl aclitem[];
   after_owner oid; after_secdef boolean; after_config text[]; after_acl aclitem[];
 begin

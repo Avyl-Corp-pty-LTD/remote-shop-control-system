@@ -37,7 +37,7 @@ try {
   assert.notEqual(definition(), original, 'loaded repayment function has reversed FIFO ordering');
   console.log('FIFO mutation installed: repayment obligations are traversed newest first.');
 
-  const run = spawnSync('pnpm', ['supabase:test:repayment-api'], {
+  const run = spawnSync('node', ['scripts/repayment-api.test.mjs'], {
     encoding: 'utf8',
     timeout: 120000,
     env: process.env,
@@ -58,7 +58,7 @@ try {
   console.log('Exact production function definition restored.');
 }
 
-const restoredRun = spawnSync('pnpm', ['supabase:test:repayment-api'], {
+const restoredRun = spawnSync('node', ['scripts/repayment-api.test.mjs'], {
   stdio: 'inherit',
   timeout: 120000,
   env: process.env,

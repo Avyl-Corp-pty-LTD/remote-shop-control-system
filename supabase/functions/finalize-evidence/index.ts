@@ -1,4 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.117.0';
+import { supabaseApiKeys } from '../_shared/supabase-api-keys.mjs';
 
 const MAX_BYTES = 8 * 1024 * 1024;
 const FINALIZER_VERSION = 'evidence-finalizer-v1';
@@ -178,8 +179,9 @@ Deno.serve(async (request) => {
   }
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL');
-  const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
-  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  const { publishableKey: anonKey, secretKey: serviceRoleKey } = supabaseApiKeys((name) =>
+    Deno.env.get(name),
+  );
   if (!supabaseUrl || !anonKey || !serviceRoleKey)
     return json(503, { error: 'finalizer_unavailable' });
 

@@ -11,9 +11,13 @@ import { resolve } from 'node:path';
 import { localSupabaseEnvironment } from './local-supabase-env.mjs';
 
 const root = resolve(import.meta.dirname, '..');
-const { DB_URL: dbUrl } = localSupabaseEnvironment();
+const env = localSupabaseEnvironment();
+const dbUrl = env.DB_URL;
 const parsed = new URL(dbUrl);
-assert.ok(['127.0.0.1', 'localhost'].includes(parsed.hostname) && parsed.port === '54442');
+assert.ok(
+  ['127.0.0.1', 'localhost'].includes(parsed.hostname) &&
+    parsed.port === (env.E2E_TARGET_KIND === 'internal' ? env.E2E_DB_PORT : '54442'),
+);
 const fixtureIds = new Map();
 const fixtureRunId = randomUUID();
 function rebindFixtureIds(sql) {
@@ -136,7 +140,7 @@ function saleSql(suffix) {
     select set_config('request.jwt.claim.sub','44200000-0000-4000-8000-000000000002',true);
     select 'SALE_PID:'||pg_backend_pid();
     with reserved as (select public.reserve_credit_sale_operation('${shop}','${request}','sale.create',3) result),
-    outcome as (select public.create_sale(jsonb_build_object(
+    outcome as (select public.record_digital_sale(jsonb_build_object(
       'envelopeVersion',1,'operationId',(reserved.result->>'operationId')::uuid,
       'operationType','sale.create','payloadVersion',3,'shopId','${shop}',
       'actorId','44200000-0000-4000-8000-000000000002',
@@ -468,7 +472,7 @@ try {
         and a.wait_event_type='Lock' and ${saleGatePid}=any(pg_blocking_pids(a.pid))`) === '1' ||
         saleWriter.errors.length > 0 ||
         saleWriter.output.includes('SALE:'),
-      'create_sale customer-lock WAITING trace',
+      'record_digital_sale customer-lock WAITING trace',
     );
     assert.equal(
       saleWriter.errors,
@@ -483,7 +487,7 @@ try {
     );
     reductionWriter.send(reductionSql());
     await waitFor(() => blockers(saleGatePid) === 1, 'reduction guard queued behind sale');
-    assert.equal(queryBlockers(saleGatePid, 'create_sale'), 1);
+    assert.equal(queryBlockers(saleGatePid, 'record_digital_sale'), 1);
     assert.equal(blockers(saleGatePid), 1);
     saleGate.send("commit; select 'SALE_GATE_RELEASED:1';");
     await saleGate.marker('SALE_GATE_RELEASED');

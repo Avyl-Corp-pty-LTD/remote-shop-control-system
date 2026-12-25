@@ -15,7 +15,11 @@ import { mkdtempSync } from 'node:fs';
 import net from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
-import { loadInternalProfile, verifyInternalTarget } from './internal-disposable-target.mjs';
+import {
+  loadInternalProfile,
+  migrationVersionsSha256,
+  verifyInternalTarget,
+} from './internal-disposable-target.mjs';
 import { createDisposableDockerProxy } from './internal-disposable-docker-proxy.mjs';
 import { assertNoSymlinkWorkdirAncestors } from './internal-disposable-workdir.mjs';
 import { runBoundedProcess as runAsync } from './internal-disposable-process.mjs';
@@ -31,6 +35,7 @@ import {
   prepareInternalDisposableConfig,
   platformRoleTimeoutSql,
   redactProvisioningOutput,
+  selectMigrationVersions,
   selectUnusedNetworkSubnet,
   sanitizeProvisioningFailure,
   setSectionBoolean,
@@ -38,8 +43,14 @@ import {
   volumesCreatedForProject,
 } from './internal-disposable-provisioning-contract.mjs';
 
-const [projectId, requestedWorkdir, apiPortArg, dbPortArg, repoRoot = process.cwd()] =
-  process.argv.slice(2);
+const [
+  projectId,
+  requestedWorkdir,
+  apiPortArg,
+  dbPortArg,
+  repoRoot = process.cwd(),
+  migrationModeArg,
+] = process.argv.slice(2);
 const allowedRoot = '/private/tmp/rcss-s14-internal';
 const pgImage = 'public.ecr.aws/supabase/postgres:17.11.0.003';
 const cliPgImage = 'public.ecr.aws/supabase/postgres:17.6.1.158';
@@ -47,8 +58,11 @@ const disabledOptionalSections = ['realtime', 'studio', 'local_smtp', 'edge_runt
 
 if (!projectId || !requestedWorkdir || !apiPortArg || !dbPortArg)
   throw new Error(
-    'Usage: node scripts/provision-internal-disposable.mjs <unique-project-id> <new-workdir> <api-port> <db-port> [repo-root]',
+    'Usage: node scripts/provision-internal-disposable.mjs <unique-project-id> <new-workdir> <api-port> <db-port> [repo-root] [--prefix-104]',
   );
+if (migrationModeArg !== undefined && migrationModeArg !== '--prefix-104')
+  throw new Error('Refusing provisioning: unknown migration mode.');
+const prefix104 = migrationModeArg === '--prefix-104';
 if (!/^rcss-s14-internal-[a-z0-9-]{8,}$/u.test(projectId) || projectId.length > 40)
   throw new Error(
     'Refusing provisioning: project ID must use the RCSS internal prefix and be at most 40 characters.',
@@ -398,7 +412,8 @@ try {
   writeFileSync(resolve(workdir, 'supabase/roles.sql'), platformRoleTimeoutSql(platformBaseline), {
     mode: 0o600,
   });
-  const sourceVersions = sourceMigrationVersions(repoRoot);
+  const canonicalVersions = sourceMigrationVersions(repoRoot);
+  const sourceVersions = selectMigrationVersions(canonicalVersions, prefix104);
 
   createdNetworkId = docker([
     'network',
@@ -733,6 +748,8 @@ try {
     serverVersionNum: Number(identity[1]),
     migrationCount: 0,
     latestMigration: 'none',
+    migrationVersions: [],
+    migrationVersionsSha256: migrationVersionsSha256([]),
     dbContainer: dbContainerName,
     dbHostname: 'db',
     databaseVolume: databaseVolume.Name,
@@ -768,16 +785,21 @@ try {
 
   // Initial guard approval is now complete. Install the exact source chain and synthetic local seed,
   // then use the documented local reset path to apply them to this verified new project only.
-  run('cp', [
-    '-R',
-    `${resolve(repoRoot, 'supabase/migrations')}/.`,
-    resolve(workdir, 'supabase/migrations'),
-  ]);
+  const sourceMigrationDir = resolve(repoRoot, 'supabase/migrations');
+  const sourceMigrationFiles = readdirSync(sourceMigrationDir)
+    .filter((name) => /^\d{14}_.+\.sql$/u.test(name))
+    .sort();
+  for (const name of sourceMigrationFiles.slice(0, sourceVersions.length))
+    writeFileSync(
+      resolve(workdir, 'supabase/migrations', name),
+      readFileSync(resolve(sourceMigrationDir, name)),
+      { mode: 0o600 },
+    );
   const seedSource = resolve(repoRoot, 'supabase/seed.sql');
-  if (existsSync(seedSource))
+  if (!prefix104 && existsSync(seedSource))
     writeFileSync(resolve(workdir, 'supabase/seed.sql'), readFileSync(seedSource), { mode: 0o600 });
   config = setSectionBoolean(config, 'db.migrations', 'enabled', true);
-  config = setSectionBoolean(config, 'db.seed', 'enabled', true);
+  config = setSectionBoolean(config, 'db.seed', 'enabled', !prefix104);
   writeFileSync(resolve(workdir, 'supabase/config.toml'), config, { mode: 0o600 });
   const supabaseCliVersion = await runAsync('pnpm', ['exec', 'supabase', '--version'], {
     cwd: repoRoot,
@@ -848,9 +870,9 @@ try {
     }
   };
   const resetObserver = (async () => {
-    while (!resetFinished && activitySamples.length < 28) {
+    while (!resetFinished && activitySamples.length < 65) {
       activitySamples.push(await capturePostgresActivity());
-      if (!resetFinished && activitySamples.length < 28) await sleep(5_000);
+      if (!resetFinished && activitySamples.length < 65) await sleep(5_000);
     }
   })();
   const resetError = await runAsync('pnpm', resetInvocation.slice(1), {
@@ -858,6 +880,12 @@ try {
     env: dockerEnv,
     onStdout: trackMigrationOutput,
     onStderr: trackMigrationOutput,
+    // The full 245-migration chain performs several expensive capability
+    // assertions on the bounded one-CPU disposable database. An observed
+    // clean replay progressed through migration 20261107120000 at 120 s;
+    // allow bounded completion while the manifest and final ledger remain
+    // mandatory acceptance checks.
+    timeoutMs: 300_000,
   })
     .then(
       () => null,
@@ -914,7 +942,7 @@ try {
         {
           invocation: resetInvocation,
           supabaseCliVersion,
-          timeoutMs: 120_000,
+          timeoutMs: 300_000,
           readiness: preResetReadiness,
           resetStartedAt,
           migrationImmediatelyBeforeFailure: precedingMigration,
@@ -1028,7 +1056,8 @@ try {
   profile.serverVersionNum = Number(finalIdentity[1]);
   profile.migrationCount = appliedVersions.length;
   profile.latestMigration = appliedVersions.at(-1);
-  profile.sourceMigrationVersions = sourceVersions;
+  profile.migrationVersions = sourceVersions;
+  profile.migrationVersionsSha256 = migrationVersionsSha256(sourceVersions);
   profile.containers = currentContainers.map((container) => ({
     name: container.Name.slice(1),
     id: container.Id,
@@ -1105,8 +1134,10 @@ try {
       systemIdentifier: finalIdentity[0],
       initialGuardPassedBeforeMigration: true,
       migrationCount: sourceVersions.length,
-      sourceMigrationCount: sourceVersions.length,
-      sourceLatestMigration: sourceVersions.at(-1),
+      sourceMigrationCount: canonicalVersions.length,
+      sourceLatestMigration: canonicalVersions.at(-1),
+      provisionedMigrationCount: sourceVersions.length,
+      provisionedLatestMigration: sourceVersions.at(-1),
       profilePath,
       identityVerified: true,
     }),

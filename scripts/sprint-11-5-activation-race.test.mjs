@@ -4,10 +4,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import assert from 'node:assert/strict';
-import {
-  disposableConfigFromEnvironment,
-  requireDisposableSupabase,
-} from './disposable-supabase-identity.mjs';
+import { localSupabaseEnvironment } from './local-supabase-env.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const canonicalMigrationCount = readdirSync(resolve(root, 'supabase/migrations')).filter((name) =>
@@ -23,8 +20,8 @@ assert.ok(
   ),
   'the current canonical migration chain includes the 13.2B finalization child guards',
 );
-const disposable = requireDisposableSupabase(disposableConfigFromEnvironment());
-const databaseUrl = disposable.dbUrl;
+const disposable = localSupabaseEnvironment();
+const databaseUrl = disposable.DB_URL;
 
 const PRE_MA = '20261028030000';
 const MIGRATION_A = resolve(
@@ -61,7 +58,7 @@ function resetPreMA() {
     'exec',
     'supabase',
     '--workdir',
-    disposable.workdir,
+    disposable.E2E_WORKDIR,
     'db',
     'reset',
     '--local',
@@ -82,7 +79,7 @@ function restoreCanonical() {
     'exec',
     'supabase',
     '--workdir',
-    disposable.workdir,
+    disposable.E2E_WORKDIR,
     'db',
     'reset',
     '--local',

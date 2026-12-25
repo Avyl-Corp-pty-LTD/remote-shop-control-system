@@ -1,7 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import { localSupabaseEnvironment } from '../../scripts/local-supabase-env.mjs';
 import { requireDisposableE2ETarget } from './support/disposable-target';
 
 // Database-backed journey on the dedicated, profile-verified disposable stack (never the CEO preview, hosted
@@ -11,7 +10,7 @@ import { requireDisposableE2ETarget } from './support/disposable-target';
 //   3. costing readiness, activation and a concurrent quantity change through the Owner UI.
 
 const target = requireDisposableE2ETarget();
-const projectId = String(localSupabaseEnvironment().E2E_PROJECT_ID);
+const projectId = target.projectId;
 const dbContainer = `supabase_db_${projectId}`;
 const inbucketContainer = `supabase_inbucket_${projectId}`;
 

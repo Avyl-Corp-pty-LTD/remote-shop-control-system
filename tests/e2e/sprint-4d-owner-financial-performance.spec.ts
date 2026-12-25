@@ -366,7 +366,7 @@ test('Owner Financial Performance uses the live Sprint 4B reader end to end', as
   });
   await page.goto('/sign-in');
   await page.getByLabel('Email').fill(owner.email);
-  await page.getByLabel('Password').fill(owner.password);
+  await page.getByRole('textbox', { name: 'Password', exact: true }).fill(owner.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { name: 'Shop Overview' })).toBeVisible({
     timeout: 60_000,
@@ -608,7 +608,7 @@ test('Owner Financial Performance uses the live Sprint 4B reader end to end', as
   });
   await workerPage.goto('/sign-in');
   await workerPage.getByLabel('Email').fill(worker.email);
-  await workerPage.getByLabel('Password').fill(worker.password);
+  await workerPage.getByRole('textbox', { name: 'Password', exact: true }).fill(worker.password);
   await workerPage.getByRole('button', { name: 'Sign in' }).click();
   await expect(workerPage).not.toHaveURL(/\/sign-in$/u, { timeout: 60_000 });
   await workerPage.goto('/owner/financial-performance');

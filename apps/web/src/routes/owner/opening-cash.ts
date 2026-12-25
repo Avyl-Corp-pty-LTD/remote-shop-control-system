@@ -41,7 +41,7 @@ export function parseOpeningCash(text: string): OpeningCashAmount {
 
 /** Stable per attempt, so a retry after an unclear result replays the same request, never a second one. */
 export function openingCashAttemptId(shopId: string, sessionId: string, cents: string): string {
-  // Kept in localStorage, not per-tab sessionStorage: a retry from another tab or after a reload must send
+  // Kept in origin-scoped persistent browser storage: a retry from another tab or after a reload must send
   // the same request id so the server replays the original record instead of refusing a "second" one.
   const key = `luna-opening-float:${shopId}:${sessionId}:${cents}`;
   try {

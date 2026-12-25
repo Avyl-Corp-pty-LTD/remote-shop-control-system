@@ -62,6 +62,7 @@ for (const view of [
 }
 for (const fn of [
   'create_sale(jsonb)',
+  'record_digital_sale(jsonb)',
   'record_credit_repayment(jsonb)',
   'set_credit_policy(uuid,uuid,text)',
   'set_customer_credit_limit(uuid,uuid,uuid,text)',
@@ -306,6 +307,13 @@ await rpc(userA.token, 'create_product', {
   p_price_id: null,
   p_price_cents: null,
 });
+const digitalPolicy = await rpc(userA.token, 'set_digital_sale_policy', {
+  p_shop_id: shopA,
+  p_enabled: true,
+  p_ceiling_cents: '9223372036854775807',
+  p_expected_version: 0,
+});
+assert.equal(digitalPolicy.body.code, 'policy_recorded', digitalPolicy.raw);
 let localSequence = 0;
 const envelope = (shop, session, actor, operationType, payload, payloadVersion = 1) => ({
   envelopeVersion: 1,
@@ -351,7 +359,9 @@ const saleReservation = await rpc(activeWorker.token, 'reserve_credit_sale_opera
 });
 assert.equal(saleReservation.response.status, 200, saleReservation.raw);
 allowedSale.operationId = saleReservation.body.operationId;
-const saleAllowed = await rpc(activeWorker.token, 'create_sale', { p_envelope: allowedSale });
+const saleAllowed = await rpc(activeWorker.token, 'record_digital_sale', {
+  p_envelope: allowedSale,
+});
 assert.equal(saleAllowed.body.state, 'accepted', saleAllowed.raw);
 const repaymentAId = randomUUID();
 const allowedRepayment = envelope(shopA, sessionA, activeWorker, 'credit.repayment.record', {

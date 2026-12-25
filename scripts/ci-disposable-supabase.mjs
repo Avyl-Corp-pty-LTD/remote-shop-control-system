@@ -140,6 +140,48 @@ if (action === 'provision') {
       stdio: ['pipe', 'inherit', 'inherit'],
     },
   );
+  // Suite 453 models the hosted pg_net grantor with SET ROLE. Supabase reserves
+  // this membership for its admin executor, so only that superuser can grant
+  // postgres the test-only SET option. The disposable identity guard above has
+  // already pinned this exact CI database; no application role gains the grant.
+  execFileSync(
+    'docker',
+    [
+      'exec',
+      APPROVED_DISPOSABLE.dbContainer,
+      'psql',
+      '-U',
+      'supabase_admin',
+      '-d',
+      'postgres',
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-q',
+      '-c',
+      'grant supabase_admin to postgres with admin false, inherit false, set true',
+    ],
+    { encoding: 'utf8' },
+  );
+  const setRoleAvailable = execFileSync(
+    'docker',
+    [
+      'exec',
+      APPROVED_DISPOSABLE.dbContainer,
+      'psql',
+      '-U',
+      'postgres',
+      '-d',
+      'postgres',
+      '-At',
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-c',
+      "select pg_catalog.pg_has_role('postgres','supabase_admin','SET')",
+    ],
+    { encoding: 'utf8' },
+  ).trim();
+  if (setRoleAvailable !== 't')
+    throw new Error('Refusing: guarded CI postgres executor cannot SET ROLE supabase_admin.');
   console.log('Applied the reviewed platform baseline to the verified pinned CI stack.');
 } else {
   // Read the identifier from the pinned container only, then let the normal guard

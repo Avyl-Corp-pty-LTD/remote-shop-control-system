@@ -157,15 +157,18 @@ async function stubOwnerRpc(
   );
 }
 
-async function openOwnerStock(page: Page) {
-  await navigateInApp(page, '/owner/stock');
+async function openOwnerStock(
+  page: Page,
+  view: 'products' | 'procurement' | 'reconciliation' = 'products',
+) {
+  await navigateInApp(page, `/owner/stock?view=${view}`);
   await expect(page.getByRole('heading', { name: 'Shop Stock', exact: true })).toBeVisible();
 }
 
 /** A product's row in the Products list (not its entry in the Set opening stock section). */
 function rowFor(page: Page, name: string) {
   return page
-    .getByRole('region', { name: 'Products' })
+    .getByRole('region', { name: 'Product inventory' })
     .getByRole('listitem')
     .filter({ hasText: name })
     .first();
@@ -178,7 +181,7 @@ test('Owner stock renders expected-stock terminology, initialization and thresho
   const server = ownerServer();
   await bootSignedIn(page, 'owner');
   await stubOwnerRpc(page, server, calls);
-  await openOwnerStock(page);
+  await openOwnerStock(page, 'products');
 
   await expect(page.getByText('Expected stock (system record, not counted)').first()).toBeVisible();
   await expect(page.getByText(/actual stock/i)).toHaveCount(0);
@@ -269,7 +272,7 @@ test('Owner reviews neutral variance and approves an adjustment through the onli
   ];
   await bootSignedIn(page, 'owner');
   await stubOwnerRpc(page, server, calls);
-  await openOwnerStock(page);
+  await openOwnerStock(page, 'reconciliation');
   const reconciliation = page.getByRole('region', { name: 'Stock count reconciliation' });
   await expect(reconciliation.getByText('Counted more than expected · 25.0%')).toBeVisible();
   await expect(reconciliation.getByText('Quantity: unknown')).toBeVisible();
@@ -303,7 +306,7 @@ test('Owner sets a threshold exactly, the list reflects it, and clearing sends a
   const server = ownerServer();
   await bootSignedIn(page, 'owner');
   await stubOwnerRpc(page, server, calls);
-  await openOwnerStock(page);
+  await openOwnerStock(page, 'products');
 
   const row = rowFor(page, 'Paraffin');
   await row.getByLabel('Low-stock threshold').fill('3.5');
@@ -332,7 +335,7 @@ test('Excess reports are labelled not recorded as stock, offer no stock action, 
   const calls: RecordedCall[] = [];
   await bootSignedIn(page, 'owner');
   await stubOwnerRpc(page, ownerServer(), calls);
-  await openOwnerStock(page);
+  await openOwnerStock(page, 'procurement');
 
   const section = page.getByRole('region', { name: 'Unconfirmed delivery reports' });
   await expect(section.getByText(/Not recorded as stock/).first()).toBeVisible();
@@ -362,7 +365,7 @@ test('Emergency purchases with unknown cost show as cost attention while the sto
   const calls: RecordedCall[] = [];
   await bootSignedIn(page, 'owner');
   await stubOwnerRpc(page, ownerServer(), calls);
-  await openOwnerStock(page);
+  await openOwnerStock(page, 'procurement');
 
   const section = page.getByRole('region', { name: 'Emergency purchases with unknown cost' });
   await expect(section.getByText('Stock is recorded. The cost still needs review.')).toBeVisible();

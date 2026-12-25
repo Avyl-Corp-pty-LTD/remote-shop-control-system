@@ -5,17 +5,14 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import {
-  disposableConfigFromEnvironment,
-  requireDisposableSupabase,
-} from './disposable-supabase-identity.mjs';
+import { localSupabaseEnvironment } from './local-supabase-env.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const migrationCount = readdirSync(resolve(root, 'supabase/migrations')).filter((name) =>
   /^\d{14}_.+\.sql$/u.test(name),
 ).length;
-const disposable = requireDisposableSupabase(disposableConfigFromEnvironment());
-const dbUrl = disposable.dbUrl;
+const disposable = localSupabaseEnvironment();
+const dbUrl = disposable.DB_URL;
 const shop = '44210000-0000-4000-8000-000000000001';
 const customer = '44240000-0000-4000-8000-000000000001';
 const owner = '44200000-0000-4000-8000-000000000001';
@@ -26,6 +23,7 @@ const paidCustomer = '44240000-0000-4000-8000-000000000002';
 const bannedCustomer = '44240000-0000-4000-8000-000000000003';
 const cutoverCustomer = '44240000-0000-4000-8000-000000000004';
 const asOfDate = '2026-10-21';
+let cutoverDueOn;
 
 function run(command, args, input) {
   return execFileSync(command, args, {
@@ -40,16 +38,39 @@ function sql(statement) {
   return run('psql', [dbUrl, '-X', '-A', '-t', '-q', '-v', 'ON_ERROR_STOP=1'], statement);
 }
 function reset(version) {
-  const args = ['exec', 'supabase', '--workdir', disposable.workdir, 'db', 'reset', '--local'];
+  const args = ['exec', 'supabase', '--workdir', disposable.E2E_WORKDIR, 'db', 'reset', '--local'];
   if (version) args.push('--version', version, '--no-seed');
   run('pnpm', args);
 }
 function seed() {
+  cutoverDueOn = sql('select (current_date + 7)::text');
   let fixture = readFileSync(
     resolve(root, 'supabase/local/credit-reduction-concurrency.setup.sql'),
     'utf8',
   );
-  fixture = fixture.replace('select plan(6);', 'select plan(5);');
+  // The pre-upgrade schema predates Sprint 14's digital policy and writer RPC.
+  assert.match(fixture, /^select public\.set_digital_sale_policy\([^\n]+\);$/mu);
+  fixture = fixture.replace(/^select public\.set_digital_sale_policy\([^\n]+\);\n/mu, '');
+  assert.equal((fixture.match(/public\.record_digital_sale\(/gu) ?? []).length, 2);
+  // The migration-88 create_sale contract is physical-only for this test's sale rows.
+  fixture = fixture.replaceAll('public.record_digital_sale(', 'public.create_sale(');
+  assert.equal((fixture.match(/'digital_service'/gu) ?? []).length, 4);
+  fixture = fixture.replaceAll("'digital_service'", "'physical'");
+  const workerClaim =
+    "select set_config('request.jwt.claim.sub','44200000-0000-4000-8000-000000000002',true);\n";
+  assert.equal(fixture.split(workerClaim).length - 1, 2);
+  fixture = fixture.replace(
+    workerClaim,
+    `select is(public.inventory_opening_balance(pg_temp.env(
+      '44280000-0000-4000-8000-000000000010','inventory.opening_balance',90,
+      jsonb_build_object('openingId','442d0000-0000-4000-8000-000000000001','lines',jsonb_build_array(
+        jsonb_build_object('lineId','442b0000-0000-4000-8000-000000000010','productId','44260000-0000-4000-8000-000000000001','quantityThousandths','5000'),
+        jsonb_build_object('lineId','442b0000-0000-4000-8000-000000000011','productId','44260000-0000-4000-8000-000000000002','quantityThousandths','5000'),
+        jsonb_build_object('lineId','442b0000-0000-4000-8000-000000000012','productId','44260000-0000-4000-8000-000000000003','quantityThousandths','5000'),
+        jsonb_build_object('lineId','442b0000-0000-4000-8000-000000000013','productId','44260000-0000-4000-8000-000000000004','quantityThousandths','5000')
+      )),1))->>'code','opening_recorded','legacy credit sale products have initialized stock');
+${workerClaim}`,
+  );
   fixture = fixture.replace(
     /^select is\(\(select count\(\*\)::int from private\.credit_obligation_reductions\).*\n/m,
     '',
@@ -67,7 +88,7 @@ function seed() {
     insert into public.customers(shop_id,id,created_by) values('${shop}','${cutoverCustomer}','${owner}');
     select public.record_legacy_credit_balance('${shop}','44270000-0000-4000-8000-000000000010','${paidCustomer}','1000','2025-01-01',null);
     select public.record_legacy_credit_balance('${shop}','44270000-0000-4000-8000-000000000011','${bannedCustomer}','1200','2026-05-01',null);
-    select public.record_legacy_credit_balance('${shop}','44270000-0000-4000-8000-000000000012','${cutoverCustomer}','800',null,'2026-10-30');
+    select public.record_legacy_credit_balance('${shop}','44270000-0000-4000-8000-000000000012','${cutoverCustomer}','800',null,'${cutoverDueOn}');
     create function pg_temp.upgrade_env(op uuid,seq bigint,payload jsonb) returns jsonb language sql as $$
       select jsonb_build_object('envelopeVersion',1,'operationId',op,'operationType','credit.repayment.record',
        'payloadVersion',1,'shopId','${shop}','actorId',auth.uid(),
@@ -226,8 +247,16 @@ try {
     'legacy_opening_balance',
     'covered legacy cutover date retains its canonical ageing basis',
   );
-  assert.equal(scenarioByCustomer[cutoverCustomer].obligations[0].dueOn, '2026-10-30');
-  run('pnpm', ['exec', 'supabase', '--workdir', disposable.workdir, 'migration', 'up', '--local']);
+  assert.equal(scenarioByCustomer[cutoverCustomer].obligations[0].dueOn, cutoverDueOn);
+  run('pnpm', [
+    'exec',
+    'supabase',
+    '--workdir',
+    disposable.E2E_WORKDIR,
+    'migration',
+    'up',
+    '--local',
+  ]);
   assert.equal(
     sql('select count(*) from supabase_migrations.schema_migrations'),
     String(migrationCount),

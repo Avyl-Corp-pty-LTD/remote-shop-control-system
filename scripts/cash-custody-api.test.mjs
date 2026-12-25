@@ -666,7 +666,9 @@ const revoked = await admin(
     revoked_at: new Date().toISOString(),
   },
 );
-assert.equal(revoked.response.status, 204, JSON.stringify(revoked.body));
+assert.equal(revoked.response.status, 200, JSON.stringify(revoked.body));
+assert.equal(revoked.body.length, 1, 'the targeted custodian membership was updated');
+assert.ok(revoked.body[0].revoked_at, 'the custodian membership is revoked');
 const revokedCustodianHandover = await custodyRpc(
   worker.token,
   'bank_deposit_record',
@@ -710,6 +712,11 @@ for (const nextRequestId of [preCountRequestId, postCountRequestId]) {
     }),
   });
 }
+const closingRegimeEnabled = await admin('/rest/v1/rpc/enable_closing_regime_activation', 'POST', {
+  p_capability_version: '11.5-cash-custody-api',
+  p_enabled_by: owner.id,
+});
+assert.equal(closingRegimeEnabled.response.status, 200, JSON.stringify(closingRegimeEnabled.body));
 const activatedCustody = await admin('/rest/v1/rpc/activate_stock_count_regime', 'POST', {
   p_shop_id: custodyShopId,
   p_activated_by: owner.id,

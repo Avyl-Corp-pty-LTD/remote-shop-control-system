@@ -92,6 +92,7 @@ export function assertDisposableTargetShape(
 export interface DisposableE2ETarget {
   readonly apiUrl: string;
   readonly dbUrl: string;
+  readonly projectId: string;
   readonly anonKey: string;
   readonly serviceRoleKey: string;
 }
@@ -122,6 +123,7 @@ export function requireDisposableE2ETarget(): DisposableE2ETarget {
   return {
     apiUrl,
     dbUrl: String(local.DB_URL),
+    projectId: String(local.PROJECT_ID),
     anonKey: String(local.ANON_KEY),
     serviceRoleKey: String(local.SERVICE_ROLE_KEY),
   };

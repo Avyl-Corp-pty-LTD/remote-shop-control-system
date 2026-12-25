@@ -113,15 +113,29 @@ export function selectUnusedNetworkSubnet(networks) {
   const occupied = networks.flatMap((network) =>
     (network.IPAM?.Config ?? []).map((entry) => ipv4Bounds(entry.Subnet)).filter(Boolean),
   );
-  for (let base = 0; base < 256; base += 16) {
-    const candidate = `192.0.2.${base}/28`;
-    const bounds = ipv4Bounds(candidate);
-    if (bounds && occupied.every(([start, end]) => end < bounds[0] || start > bounds[1]))
-      return candidate;
-  }
+  for (const range of ['192.0.2', '203.0.113'])
+    for (let base = 0; base < 256; base += 16) {
+      const candidate = `${range}.${base}/28`;
+      const bounds = ipv4Bounds(candidate);
+      if (bounds && occupied.every(([start, end]) => end < bounds[0] || start > bounds[1]))
+        return candidate;
+    }
   throw new Error(
-    'Refusing provisioning: no unused /28 remains in reserved 192.0.2.0/24 Docker test range.',
+    'Refusing provisioning: no unused /28 remains in the reserved Docker test ranges.',
   );
+}
+
+export function selectMigrationVersions(canonicalVersions, prefix104 = false) {
+  if (!Array.isArray(canonicalVersions) || canonicalVersions.length !== 245)
+    throw new Error(
+      'Refusing provisioning: the canonical 245-migration release chain is required.',
+    );
+  if (!prefix104) return canonicalVersions;
+  if (canonicalVersions[103] !== '20261102150000')
+    throw new Error(
+      'Refusing provisioning: the requested 104-migration prefix is not the approved ledger boundary.',
+    );
+  return canonicalVersions.slice(0, 104);
 }
 
 export function redactProvisioningOutput(output) {

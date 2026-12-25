@@ -288,7 +288,7 @@ export function OwnerShell() {
         <OwnerAccountMenu variant="side" />
       </div>
       <div className="luna-main">
-        <header className="luna-header">
+        <div className="luna-header">
           <button
             ref={drawerTrigger}
             type="button"
@@ -326,7 +326,7 @@ export function OwnerShell() {
               <OwnerAccountMenu variant="header" />
             </div>
           </div>
-        </header>
+        </div>
         <div className="owner-content" id="owner-main" tabIndex={-1}>
           <OwnerTitleSlot.Provider value={home ? null : titleSlot}>
             {/* A page's code can still be loading: keep the Owner navigation on screen around it. */}

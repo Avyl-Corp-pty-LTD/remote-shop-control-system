@@ -159,7 +159,7 @@ export function baseOwnerReads(sessionActive: boolean): Record<string, Handler> 
       topProductsByRevenue: [],
       recentSales: [],
     }),
-    owner_cash_summary: () => ({ asOf, status: 'NO_CURRENT_BUSINESS_SESSION', quality: 'GOOD' }),
+    owner_cash_summary_v2: () => ({ asOf, status: 'NO_CURRENT_BUSINESS_SESSION', quality: 'GOOD' }),
     owner_stock_summary: () => ({
       asOf,
       sourceAsOf: asOf,

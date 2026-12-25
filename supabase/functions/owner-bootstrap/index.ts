@@ -1,4 +1,5 @@
 import { allowedRequestOrigin, redirectOrigin } from '../_shared/origin.ts';
+import { supabaseApiKeyHeaders, supabaseApiKeys } from '../_shared/supabase-api-keys.mjs';
 const corsHeadersBase = {
   'Access-Control-Allow-Headers': 'authorization, apikey, x-client-info, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
@@ -45,8 +46,7 @@ async function rpc(
     const response = await fetch(`${url.replace(/\/$/u, '')}/rest/v1/rpc/${name}`, {
       method: 'POST',
       headers: {
-        apikey: serviceRole,
-        Authorization: `Bearer ${serviceRole}`,
+        ...supabaseApiKeyHeaders(serviceRole),
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(args),
@@ -78,8 +78,7 @@ async function authPost(
     const response = await fetch(endpoint, {
       method: 'POST',
       headers: {
-        apikey: apiKey,
-        Authorization: `Bearer ${apiKey}`,
+        ...supabaseApiKeyHeaders(apiKey),
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(body),
@@ -117,8 +116,7 @@ async function firstOwnerStatus(url: string, serviceRole: string) {
       {
         method: 'POST',
         headers: {
-          apikey: serviceRole,
-          Authorization: `Bearer ${serviceRole}`,
+          ...supabaseApiKeyHeaders(serviceRole),
           'Content-Type': 'application/json',
         },
         body: '{}',
@@ -138,8 +136,9 @@ async function firstOwnerStatus(url: string, serviceRole: string) {
 
 function clientConfiguration() {
   const url = Deno.env.get('SUPABASE_URL');
-  const anon = Deno.env.get('SUPABASE_ANON_KEY');
-  const serviceRole = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  const { publishableKey: anon, secretKey: serviceRole } = supabaseApiKeys((name) =>
+    Deno.env.get(name),
+  );
   if (!url || !anon || !serviceRole) return null;
   return { url, anon, serviceRole };
 }

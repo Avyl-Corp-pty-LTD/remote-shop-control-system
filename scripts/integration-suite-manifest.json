@@ -655,8 +655,11 @@
       "apiUrl": "http://127.0.0.1:54441",
       "dbUrl": "postgresql://postgres:postgres@127.0.0.1:54442/postgres"
     },
-    "transitiveScripts": ["scripts/repayment-fifo-mutation.test.mjs"],
-    "externalExecutables": ["node", "pnpm", "psql"],
+    "transitiveScripts": [
+      "scripts/repayment-api.test.mjs",
+      "scripts/repayment-fifo-mutation.test.mjs"
+    ],
+    "externalExecutables": ["node", "psql"],
     "rebuildsDatabase": false
   },
   "offline-ingestion-api": {

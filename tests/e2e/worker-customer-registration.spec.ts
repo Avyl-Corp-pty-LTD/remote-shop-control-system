@@ -1,4 +1,5 @@
 import { mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -17,7 +18,7 @@ async function bridgeCall<T>(page: Page, method: string, ...args: unknown[]): Pr
 
 test('Worker registration is usable at approved tablet and mobile sizes', async ({ page }) => {
   const screenshotDir =
-    process.env.RCSS_REGISTRATION_SCREENSHOT_DIR ?? '/private/tmp/rcss-b3-worker-registration';
+    process.env.RCSS_REGISTRATION_SCREENSHOT_DIR ?? join(tmpdir(), 'rcss-b3-worker-registration');
   mkdirSync(screenshotDir, { recursive: true, mode: 0o700 });
   await page.route('**/rest/v1/rpc/search_worker_credit_customers', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),

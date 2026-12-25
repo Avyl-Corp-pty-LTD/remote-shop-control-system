@@ -7,7 +7,7 @@ begin
  if current_setting('avyl.test_inventory_fault',true)='movement_insert' and tg_table_name='inventory_movements' then
   raise exception 'local inventory fault during movement insert' using errcode='P0001';
  end if;
- if current_setting('avyl.test_inventory_fault',true)='unique_violation' and tg_table_name='purchase_lines' then
+ if current_setting('avyl.test_inventory_fault',true)='unique_violation' and tg_table_name in ('purchase_lines','conversion_lines') then
   raise exception 'synthetic unexpected inventory unique violation' using errcode='23505', constraint='synthetic_inventory_unique';
  end if;
  if current_setting('avyl.test_inventory_fault',true)='finish' and tg_table_name='operations' and to_jsonb(new)->>'state'='accepted' then
@@ -19,6 +19,8 @@ drop trigger if exists inventory_local_movement_fault on public.inventory_moveme
 create trigger inventory_local_movement_fault before insert on public.inventory_movements for each row execute function private.inventory_local_fault();
 drop trigger if exists inventory_local_unique_fault on public.purchase_lines;
 create trigger inventory_local_unique_fault before insert on public.purchase_lines for each row execute function private.inventory_local_fault();
+drop trigger if exists inventory_local_conversion_unique_fault on public.conversion_lines;
+create trigger inventory_local_conversion_unique_fault before insert on public.conversion_lines for each row execute function private.inventory_local_fault();
 drop trigger if exists inventory_local_finish_fault on public.operations;
 create trigger inventory_local_finish_fault after update on public.operations for each row execute function private.inventory_local_fault();
 

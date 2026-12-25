@@ -1,5 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.117.0';
 import { allowedRequestOrigin, redirectOrigin } from '../_shared/origin.ts';
+import { supabaseApiKeys } from '../_shared/supabase-api-keys.mjs';
 
 const corsHeadersBase = {
   'Access-Control-Allow-Headers': 'authorization, apikey, x-client-info, content-type',
@@ -56,8 +57,9 @@ Deno.serve(async (request) => {
     return json(400, { error: 'invalid_request' }, origin);
   }
   const url = Deno.env.get('SUPABASE_URL');
-  const anon = Deno.env.get('SUPABASE_ANON_KEY');
-  const serviceRole = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  const { publishableKey: anon, secretKey: serviceRole } = supabaseApiKeys((name) =>
+    Deno.env.get(name),
+  );
   if (!url || !anon || !serviceRole) return json(503, { error: 'delivery_unavailable' }, origin);
   const authClient = createClient(url, anon, {
     auth: { persistSession: false, autoRefreshToken: false },
