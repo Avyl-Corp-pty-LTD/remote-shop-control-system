@@ -1024,14 +1024,10 @@ create trigger sprint13_4_rc4_ev before insert on rcss_resolution.resolution_rec
       expect(late.state).toBe('needs_attention');
       // Reviews are recorded only while the shop is trading (F-9): close the counted session and
       // open the next one. The only close blocker of this shop is the cash count.
-      const cashContext = await rpc<Record<string, unknown>>(
-        worker.token,
-        'get_cash_count_context',
-        {
-          p_shop_id: s.shopId,
-          p_session_id: s.sessionId,
-        },
-      );
+      const cashContext = (await rpc(worker.token, 'get_cash_count_context', {
+        p_shop_id: s.shopId,
+        p_session_id: s.sessionId,
+      })) as Record<string, unknown>;
       const cashCountId = randomUUID();
       const cashCount = await rpc(worker.token, 'cash_count', {
         p_envelope: {

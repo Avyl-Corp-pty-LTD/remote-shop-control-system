@@ -56,7 +56,8 @@ integration('expense policy parity: real SQL vs real TypeScript', () => {
       process.env.API_URL && process.env.ANON_KEY && process.env.SERVICE_ROLE_KEY
         ? process.env
         : localSupabaseEnvironment();
-    const dbUrl = localSupabaseEnvironment().DB_URL;
+    const dbUrl = String(localSupabaseEnvironment().DB_URL ?? '');
+    assert.ok(dbUrl, 'the guarded disposable database URL is available');
     const url = requireLocalUrl(env.API_URL);
     const anon = env.ANON_KEY!;
     const service = env.SERVICE_ROLE_KEY!;
@@ -170,7 +171,14 @@ integration('expense policy parity: real SQL vs real TypeScript', () => {
       const quote = (value: string) => `'${value.replaceAll("'", "''")}'`;
       execFileSync(
         'psql',
-        [dbUrl, '-X', '-q', '-v', 'ON_ERROR_STOP=1', '-c', `begin;
+        [
+          dbUrl,
+          '-X',
+          '-q',
+          '-v',
+          'ON_ERROR_STOP=1',
+          '-c',
+          `begin;
           set local session_replication_role=replica;
           insert into public.suppliers(id,shop_id,name,created_by,updated_by)
           values(${quote(supplierId)}::uuid,${quote(shopId)}::uuid,${quote(supplierName)},
@@ -187,7 +195,8 @@ integration('expense policy parity: real SQL vs real TypeScript', () => {
           values(${quote(purchaseId)}::uuid,${quote(shopId)}::uuid,${quote(operation.operationId)}::uuid,
             ${quote(sessionId)}::uuid,${quote(owner.id)}::uuid,'owner_procurement',${quote(supplierId)}::uuid,
             ${quote(supplierName)},current_date);
-          commit;`],
+          commit;`,
+        ],
         { encoding: 'utf8' },
       );
       return purchaseId;
