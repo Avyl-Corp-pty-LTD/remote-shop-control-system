@@ -53,7 +53,10 @@ function seed() {
   assert.match(fixture, /^select public\.set_digital_sale_policy\([^\n]+\);$/mu);
   fixture = fixture.replace(/^select public\.set_digital_sale_policy\([^\n]+\);\n/mu, '');
   assert.equal((fixture.match(/public\.record_digital_sale\(/gu) ?? []).length, 2);
+  // The migration-88 create_sale contract is physical-only for this test's sale rows.
   fixture = fixture.replaceAll('public.record_digital_sale(', 'public.create_sale(');
+  assert.equal((fixture.match(/'digital_service'/gu) ?? []).length, 4);
+  fixture = fixture.replaceAll("'digital_service'", "'physical'");
   fixture = fixture.replace(
     /^select is\(\(select count\(\*\)::int from private\.credit_obligation_reductions\).*\n/m,
     '',
