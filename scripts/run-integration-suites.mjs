@@ -8,7 +8,11 @@ import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { INTEGRATION_SUITES, INTEGRATION_SUITE_MANIFEST } from './integration-suites.mjs';
+import {
+  INTEGRATION_SUITES,
+  INTEGRATION_SUITE_MANIFEST,
+  integrationSuitesFrom,
+} from './integration-suites.mjs';
 import {
   disposableConfigFromEnvironment,
   observeRebuiltDisposableIdentity,
@@ -24,6 +28,7 @@ function main(argv) {
     for (const suite of INTEGRATION_SUITES) console.log(suite);
     return 0;
   }
+  const suites = integrationSuitesFrom(process.env.RCSS_INTEGRATION_START ?? '');
   // Refuse the aggregate before launching any suite unless the explicit,
   // live-verified disposable target is the reviewed RCSS scratch project.
   requireDisposableSupabase(disposableConfigFromEnvironment());
@@ -86,10 +91,10 @@ function main(argv) {
       `Verified clean disposable target for ${suite}: ${refreshed.projectId}|${refreshed.systemIdentifier}; platform baseline applied.`,
     );
   };
-  for (const suite of INTEGRATION_SUITES) {
+  for (const suite of suites) {
     resetDisposableForSuite(suite);
     console.log(
-      `\n=== integration suite ${results.length + 1}/${INTEGRATION_SUITES.length}: ${suite}`,
+      `\n=== integration suite ${INTEGRATION_SUITES.indexOf(suite) + 1}/${INTEGRATION_SUITES.length}: ${suite}`,
     );
     const started = Date.now();
     const run = spawnSync('pnpm', ['run', `supabase:test:${suite}`], {

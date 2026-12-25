@@ -12,4 +12,11 @@ export const INTEGRATION_SUITES = Object.freeze(
   ),
 );
 
+export function integrationSuitesFrom(startSuite = '') {
+  if (startSuite === '') return INTEGRATION_SUITES;
+  const index = INTEGRATION_SUITES.indexOf(startSuite);
+  if (index < 0) throw new Error(`Unknown integration suite start: ${startSuite}`);
+  return INTEGRATION_SUITES.slice(index);
+}
+
 export const DATABASE_REBUILDING_SUITE = 'migration-stop-paths';
