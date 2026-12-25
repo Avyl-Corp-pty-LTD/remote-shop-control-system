@@ -58,7 +58,7 @@ function seed() {
   fixture = fixture.replaceAll("'digital_service'", "'physical'");
   const workerClaim =
     "select set_config('request.jwt.claim.sub','44200000-0000-4000-8000-000000000002',true);\n";
-  assert.equal(fixture.split(workerClaim).length - 1, 1);
+  assert.equal(fixture.split(workerClaim).length - 1, 2);
   fixture = fixture.replace(
     workerClaim,
     `select is(public.inventory_opening_balance(pg_temp.env(
