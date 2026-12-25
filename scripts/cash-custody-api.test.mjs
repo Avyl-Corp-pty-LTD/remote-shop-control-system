@@ -18,6 +18,14 @@ const sql = (statement) =>
     },
   ).trim();
 const q = (value) => `'${String(value).replaceAll("'", "''")}'`;
+const businessDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Johannesburg' }).format(
+  new Date(),
+);
+const priorBusinessDate = (() => {
+  const date = new Date(`${businessDate}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - 1);
+  return date.toISOString().slice(0, 10);
+})();
 async function request(path, { token = anonKey, key = anonKey, method = 'GET', body } = {}) {
   const response = await fetch(`${url}${path}`, {
     method,
@@ -357,7 +365,7 @@ const legacyBypass = await custodyRpc(
   custodyEnvelope(worker, 'bank_deposit.record', {
     depositId: randomUUID(),
     amountCents: '25000',
-    bankedOn: new Date().toISOString().slice(0, 10),
+    bankedOn: businessDate,
   }),
 );
 assert.equal(legacyBypass.response.status, 200);
@@ -368,7 +376,7 @@ const ownerLegacyBypass = await custodyRpc(
   custodyEnvelope(owner, 'bank_deposit.record', {
     depositId: randomUUID(),
     amountCents: '25000',
-    bankedOn: new Date().toISOString().slice(0, 10),
+    bankedOn: businessDate,
   }),
 );
 assert.equal(ownerLegacyBypass.response.status, 200);
@@ -627,10 +635,25 @@ assert.equal(
   selfReportedItem.timeline.find((event) => event.type === 'DELIVERY_REPORTED').actorUserId,
   owner.id,
 );
+const emptyCashReportV5 = await call(owner.token, 'owner_report_cash_v5', {
+  p_shop_id: custodyShopId,
+  p_period: 'DAY',
+  p_anchor_date: priorBusinessDate,
+});
+assert.ok(emptyCashReportV5, 'an empty cash period still returns a report object');
+assert.equal(emptyCashReportV5.definitionVersion, 5);
+assert.equal(emptyCashReportV5.status, 'NO_SESSIONS_IN_PERIOD');
+assert.equal(emptyCashReportV5.metrics, null);
+assert.deepEqual(emptyCashReportV5.custody, {
+  cashRemovedFromTillCents: '0',
+  bankDeliveryReportedCents: '0',
+  ownerReviewedCents: '0',
+  settlementConfirmedCents: '0',
+});
 const cashReportV5 = await call(owner.token, 'owner_report_cash_v5', {
   p_shop_id: custodyShopId,
   p_period: 'DAY',
-  p_anchor_date: new Date().toISOString().slice(0, 10),
+  p_anchor_date: businessDate,
 });
 assert.equal(cashReportV5.custody.cashRemovedFromTillCents, '26000');
 assert.equal(cashReportV5.custody.bankDeliveryReportedCents, '26000');

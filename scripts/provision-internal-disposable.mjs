@@ -880,7 +880,7 @@ try {
     env: dockerEnv,
     onStdout: trackMigrationOutput,
     onStderr: trackMigrationOutput,
-    // The full 245-migration chain performs several expensive capability
+    // The full 246-migration chain performs several expensive capability
     // assertions on the bounded one-CPU disposable database. An observed
     // clean replay progressed through migration 20261107120000 at 120 s;
     // allow bounded completion while the manifest and final ledger remain

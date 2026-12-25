@@ -274,11 +274,11 @@ test('network subnet selection skips overlapping existing IPAM blocks', () => {
 });
 
 test('104-migration rehearsal requires the exact prefix of the complete release chain', () => {
-  const versions = Array.from({ length: 245 }, (_, index) => String(20261005000000 + index));
+  const versions = Array.from({ length: 246 }, (_, index) => String(20261005000000 + index));
   versions[103] = '20261102150000';
-  assert.equal(selectMigrationVersions(versions).length, 245);
+  assert.equal(selectMigrationVersions(versions).length, 246);
   assert.deepEqual(selectMigrationVersions(versions, true), versions.slice(0, 104));
-  assert.throws(() => selectMigrationVersions(versions.slice(0, 104), true), /canonical 245/u);
+  assert.throws(() => selectMigrationVersions(versions.slice(0, 104), true), /canonical 246/u);
   const wrongBoundary = [...versions];
   wrongBoundary[103] = '20261102140000';
   assert.throws(() => selectMigrationVersions(wrongBoundary, true), /approved ledger boundary/u);

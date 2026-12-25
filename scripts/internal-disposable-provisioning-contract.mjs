@@ -126,9 +126,9 @@ export function selectUnusedNetworkSubnet(networks) {
 }
 
 export function selectMigrationVersions(canonicalVersions, prefix104 = false) {
-  if (!Array.isArray(canonicalVersions) || canonicalVersions.length !== 245)
+  if (!Array.isArray(canonicalVersions) || canonicalVersions.length !== 246)
     throw new Error(
-      'Refusing provisioning: the canonical 245-migration release chain is required.',
+      'Refusing provisioning: the canonical 246-migration release chain is required.',
     );
   if (!prefix104) return canonicalVersions;
   if (canonicalVersions[103] !== '20261102150000')

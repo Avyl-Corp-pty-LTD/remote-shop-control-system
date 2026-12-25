@@ -7,10 +7,10 @@ import { inspectMigrationChain } from './verify-migration-chain.mjs';
 
 test('repository migration chain is complete, unique, ordered, and at the audited baseline', async () => {
   const chain = await inspectMigrationChain(resolve('supabase/migrations'));
-  assert.equal(chain.count, 245);
+  assert.equal(chain.count, 246);
   assert.equal(chain.ordered, true);
   assert.equal(chain.first, '20261005000000_enable_pgtap.sql');
-  assert.equal(chain.final, '20261125100000_luna_worker_undo_closing.sql');
+  assert.equal(chain.final, '20261226010000_owner_cash_report_v5_empty_period_custody.sql');
 });
 
 test('migration chain inspection rejects duplicate versions and malformed names', async (context) => {
