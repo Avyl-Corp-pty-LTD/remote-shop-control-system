@@ -999,7 +999,7 @@ create trigger sprint13_4_rc4_ev before insert on rcss_resolution.resolution_rec
       expect(
         (
           await rpc(owner.token, 'stock_reconciliation_decide', {
-            p_envelope: op(owner, ownerDevice, ++ownerSeq, 'stock.reconciliation_decide', {
+            p_envelope: op(owner, ownerDevice, ownerSeq + 1, 'stock.reconciliation_decide', {
               decisionId: randomUUID(),
               countId,
               lines: [
