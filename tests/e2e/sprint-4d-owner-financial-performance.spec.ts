@@ -377,7 +377,7 @@ test('Owner Financial Performance uses the live Sprint 4B reader end to end', as
   const navLink = page
     .getByRole('navigation', { name: 'Owner' })
     .first()
-    .getByRole('link', { name: 'Financials' });
+    .getByRole('link', { name: 'Financial Position' });
   await navLink.focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/owner\/financial-performance$/u);

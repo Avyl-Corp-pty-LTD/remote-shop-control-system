@@ -324,33 +324,34 @@ test('Owner reports and Activity v2 render canonical summaries, filters, and acc
   page,
 }) => {
   const calls: { name: string; body: unknown }[] = [];
-  await bootSignedIn(page, 'owner');
-  await stubRpc(
-    page,
-    {
-      owner_attention_page: () => ownerAttention(),
-      owner_report_sales_v1: () => report,
-      owner_report_refund_settlement_v1: () => refundSettlementReport,
-      owner_sale_detail_v2: () => saleDetailV2,
-      owner_report_cash_v1: () => cashReport,
-      owner_report_cash_v5: () => cashReportV5,
-      owner_report_procurement_v1: () => procurementReport,
-      owner_activity_feed_v2: () => ({
-        definitionVersion: 2,
-        asOf,
-        status: 'AVAILABLE',
-        quality: 'COMPLETE',
-        eventClassFilter: 'ALL',
-        sessionFilter: null,
-        from: null,
-        toExclusive: null,
-        items: [activityEvent],
-        count: 1,
-        hasMore: false,
-        nextCursor: null,
-      }),
-    },
-    calls,
+  await bootSignedIn(page, 'owner', () =>
+    stubRpc(
+      page,
+      {
+        owner_attention_page: () => ownerAttention(),
+        owner_report_sales_v1: () => report,
+        owner_report_refund_settlement_v1: () => refundSettlementReport,
+        owner_sale_detail_v2: () => saleDetailV2,
+        owner_report_cash_v1: () => cashReport,
+        owner_report_cash_v5: () => cashReportV5,
+        owner_report_procurement_v1: () => procurementReport,
+        owner_activity_feed_v2: () => ({
+          definitionVersion: 2,
+          asOf,
+          status: 'AVAILABLE',
+          quality: 'COMPLETE',
+          eventClassFilter: 'ALL',
+          sessionFilter: null,
+          from: null,
+          toExclusive: null,
+          items: [activityEvent],
+          count: 1,
+          hasMore: false,
+          nextCursor: null,
+        }),
+      },
+      calls,
+    ),
   );
 
   // Shop Reports: one section at a time; each section reads only its own report.
@@ -390,9 +391,9 @@ test('Owner reports and Activity v2 render canonical summaries, filters, and acc
 
   await navigateInApp(page, '/owner/activity');
   await expect(page.getByRole('heading', { name: 'Shop Activity', exact: true })).toBeVisible();
-  await expect(page.getByText('sale recorded')).toBeVisible();
-  await expect(page.getByText('BUSINESS_EFFECT_RECORDED')).toBeVisible();
-  await expect(page.getByLabel('Shop session ID')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Sale recorded' })).toBeVisible();
+  await expect(page.getByText('Completed').first()).toBeVisible();
+  await expect(page.getByLabel('Shop session')).toBeVisible();
   const activityRequest = calls.find((call) => call.name === 'owner_activity_feed_v2');
   expect(activityRequest?.body).toMatchObject({
     p_event_class: null,
@@ -400,11 +401,11 @@ test('Owner reports and Activity v2 render canonical summaries, filters, and acc
     p_from: null,
     p_to: null,
   });
-  await page.getByLabel('Event type').selectOption('BUSINESS_EVENT');
+  await page.getByRole('radio', { name: 'Shop activity' }).check();
   await expect
     .poll(() => calls.filter((call) => call.name === 'owner_activity_feed_v2').length)
     .toBeGreaterThan(1);
-  await expect(page.getByLabel('Event type')).toHaveValue('BUSINESS_EVENT');
+  await expect(page.getByRole('radio', { name: 'Shop activity' })).toBeChecked();
   const activityA11y = await new AxeBuilder({ page }).analyze();
   expect(activityA11y.violations).toEqual([]);
 

@@ -142,8 +142,7 @@ test('E2E-T3 Owner sees refund status read-only on Attention, Home and Activity'
     nextCursor: null,
   });
 
-  await bootSignedIn(page, 'owner');
-  await routeRpc(page, handlers, calls);
+  await bootSignedIn(page, 'owner', () => routeRpc(page, handlers, calls));
 
   await navigateInApp(page, '/owner');
   await expect(page.getByText('Refunds needing action').first()).toBeVisible();
@@ -173,7 +172,7 @@ test('E2E-T3 Owner sees refund status read-only on Attention, Home and Activity'
   await page.setViewportSize({ width: 1280, height: 900 });
   await navigateInApp(page, '/owner/activity');
   await expect(page.getByText('refund state changed').first()).toBeVisible();
-  await expect(page.getByText('refund attempt uncertain').first()).toBeVisible();
+  await expect(page.getByText('Refund outcome reported').first()).toBeVisible();
   const activityAxe = await new AxeBuilder({ page }).analyze();
   expect(activityAxe.violations, JSON.stringify(activityAxe.violations)).toEqual([]);
   // Read-only: no refund mutation RPC was issued by any screen.

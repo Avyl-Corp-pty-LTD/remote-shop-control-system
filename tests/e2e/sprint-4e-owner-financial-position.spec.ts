@@ -370,10 +370,10 @@ test('Sprint 4E Owner Financial Position uses the live reader and remains access
     await page.getByRole('button', { name: 'Menu' }).click();
     await page
       .getByRole('dialog', { name: 'Owner navigation' })
-      .getByRole('link', { name: 'Financials' })
+      .getByRole('link', { name: 'Financial Position' })
       .click();
   } else {
-    await page.getByRole('link', { name: 'Financials' }).click();
+    await page.getByRole('link', { name: 'Financial Position' }).click();
   }
   await expect(page.getByRole('heading', { name: 'Financial Performance' })).toBeVisible();
   const performanceRead = waitForPerformance(page, businessDate, johannesburgDate(1));

@@ -120,28 +120,29 @@ type Server = { status: Record<string, unknown>; valuation: Record<string, unkno
 
 async function boot(page: Page, server: Server) {
   const calls: RecordedCall[] = [];
-  await bootSignedIn(page, 'owner');
-  await stubRpc(
-    page,
-    {
-      owner_inventory_valuation_v1: () => {
-        if (server.valuation === 'error') return { malformed: true };
-        return server.valuation;
+  await bootSignedIn(page, 'owner', () =>
+    stubRpc(
+      page,
+      {
+        owner_inventory_valuation_v1: () => {
+          if (server.valuation === 'error') return { malformed: true };
+          return server.valuation;
+        },
+        inventory_costing_status_v1: () => server.status,
+        inventory_costing_declarations_v1: () => [],
+        list_stock_products: () => [stockRow(TEA, 'Tea'), stockRow(SUGAR, 'Sugar')],
+        list_emergency_cost_attention: () => [],
+        list_excess_delivery_attention: () => ({
+          items: [],
+          hasMore: false,
+          nextCursor: null,
+          totalCount: '0',
+        }),
+        list_stock_reconciliation: () => [],
+        owner_stock_summary: () => ({ status: 'UNAVAILABLE' }),
       },
-      inventory_costing_status_v1: () => server.status,
-      inventory_costing_declarations_v1: () => [],
-      list_stock_products: () => [stockRow(TEA, 'Tea'), stockRow(SUGAR, 'Sugar')],
-      list_emergency_cost_attention: () => [],
-      list_excess_delivery_attention: () => ({
-        items: [],
-        hasMore: false,
-        nextCursor: null,
-        totalCount: '0',
-      }),
-      list_stock_reconciliation: () => [],
-      owner_stock_summary: () => ({ status: 'UNAVAILABLE' }),
-    },
-    calls,
+      calls,
+    ),
   );
   return calls;
 }

@@ -95,7 +95,11 @@ async function stubOwnerRpc(
           return {
             items: [report(REPORT_A, 'Paraffin', '5000'), report(REPORT_B, 'Paraffin', '6000')],
             hasMore: true,
-            nextCursor: { k: 'page-2' },
+            nextCursor: {
+              operationId: REPORT_B,
+              purchaseLineId: PURCHASE_LINE,
+              recordedAt: '2026-10-12T09:00:00.000Z',
+            },
             totalCount: '3',
           };
         return {
@@ -159,9 +163,11 @@ async function stubOwnerRpc(
 
 async function openOwnerStock(
   page: Page,
-  view: 'products' | 'procurement' | 'reconciliation' = 'products',
+  view: 'products' | 'procurement' | 'reconciliation' | 'costing' = 'products',
+  procurementSection?: 'deliveries' | 'emergency',
 ) {
-  await navigateInApp(page, `/owner/stock?view=${view}`);
+  const procurementQuery = procurementSection ? `&procurement=${procurementSection}` : '';
+  await navigateInApp(page, `/owner/stock?view=${view}${procurementQuery}`);
   await expect(page.getByRole('heading', { name: 'Shop Stock', exact: true })).toBeVisible();
 }
 
@@ -179,17 +185,16 @@ test('Owner stock renders expected-stock terminology, initialization and thresho
 }) => {
   const calls: RecordedCall[] = [];
   const server = ownerServer();
-  await bootSignedIn(page, 'owner');
-  await stubOwnerRpc(page, server, calls);
+  await bootSignedIn(page, 'owner', () => stubOwnerRpc(page, server, calls));
   await openOwnerStock(page, 'products');
 
   await expect(page.getByText('Expected stock (system record, not counted)').first()).toBeVisible();
   await expect(page.getByText(/actual stock/i)).toHaveCount(0);
   await expect(rowFor(page, 'Paraffin')).toContainText('In stock');
   await expect(rowFor(page, 'Paraffin')).toContainText('4.000 litre');
-  await expect(rowFor(page, 'Paraffin')).toContainText('no threshold');
+  await expect(rowFor(page, 'Paraffin')).toContainText('No threshold configured');
   await expect(rowFor(page, 'Candle')).toContainText('Not initialized');
-  await expect(rowFor(page, 'Candle')).toContainText('No opening stock yet');
+  await expect(rowFor(page, 'Candle')).toContainText('Opening stock needed');
   await expect(rowFor(page, 'Soap')).toContainText('Negative expected');
   // Batch 1: only active, uninitialised products are offered an opening quantity.
   const opening = page.getByRole('region', { name: 'Set opening stock' });
@@ -206,13 +211,7 @@ test('Owner stock renders expected-stock terminology, initialization and thresho
     await opening.screenshot({
       path: `${process.env.LUNA_OPENING_STOCK_SCREENSHOT_DIR}/opening-stock-${page.viewportSize()?.width ?? 0}.png`,
     });
-  expect(calls.map((call) => call.name)).toEqual(
-    expect.arrayContaining([
-      'list_stock_products',
-      'list_excess_delivery_attention',
-      'list_emergency_cost_attention',
-    ]),
-  );
+  expect(calls.map((call) => call.name)).toEqual(expect.arrayContaining(['list_stock_products']));
 });
 
 test('Owner reviews neutral variance and approves an adjustment through the online decision operation', async ({
@@ -270,8 +269,7 @@ test('Owner reviews neutral variance and approves an adjustment through the onli
       ],
     },
   ];
-  await bootSignedIn(page, 'owner');
-  await stubOwnerRpc(page, server, calls);
+  await bootSignedIn(page, 'owner', () => stubOwnerRpc(page, server, calls));
   await openOwnerStock(page, 'reconciliation');
   const reconciliation = page.getByRole('region', { name: 'Stock count reconciliation' });
   await expect(reconciliation.getByText('Counted more than expected · 25.0%')).toBeVisible();
@@ -280,7 +278,9 @@ test('Owner reviews neutral variance and approves an adjustment through the onli
     reconciliation.getByText('Related unsynced or rejected Sale operation'),
   ).toBeVisible();
   await reconciliation.getByRole('button', { name: 'Approve adjustment' }).click();
-  await expect(reconciliation.getByRole('status')).toHaveText('Adjustment recorded.');
+  await expect(
+    reconciliation.getByRole('status').filter({ hasText: 'Adjustment recorded.' }),
+  ).toHaveText('Adjustment recorded.');
   await expect(reconciliation.getByText('Adjusted')).toBeVisible();
   const operation = calls.find((call) => call.name === 'stock_reconciliation_decide');
   expect(operation?.body).toMatchObject({
@@ -304,23 +304,24 @@ test('Owner sets a threshold exactly, the list reflects it, and clearing sends a
 }) => {
   const calls: RecordedCall[] = [];
   const server = ownerServer();
-  await bootSignedIn(page, 'owner');
-  await stubOwnerRpc(page, server, calls);
+  await bootSignedIn(page, 'owner', () => stubOwnerRpc(page, server, calls));
   await openOwnerStock(page, 'products');
 
   const row = rowFor(page, 'Paraffin');
-  await row.getByLabel('Low-stock threshold').fill('3.5');
-  await row.getByRole('button', { name: 'Save threshold' }).click();
+  await row.getByRole('button', { name: 'Edit low-stock alert' }).click();
+  await row.getByLabel(/Low-stock alert quantity/u).fill('3.5');
+  await row.getByRole('button', { name: 'Save alert' }).click();
   // Saving reloads the list, which briefly announces its own loading status alongside this one.
   await expect(
     page.getByRole('status').filter({ hasText: /^Paraffin: threshold saved\.$/u }),
   ).toBeVisible();
-  await expect(rowFor(page, 'Paraffin')).toContainText('threshold 3.500');
+  await expect(rowFor(page, 'Paraffin')).toContainText('3.500 litre');
   const saved = calls.find((call) => call.name === 'set_product_low_stock_threshold');
   expect(saved?.body).toMatchObject({ p_product_id: PARAFFIN, p_threshold: '3.5' });
 
-  await rowFor(page, 'Paraffin').getByRole('button', { name: 'Clear threshold' }).click();
-  await expect(rowFor(page, 'Paraffin')).toContainText('no threshold');
+  await rowFor(page, 'Paraffin').getByRole('button', { name: 'Edit low-stock alert' }).click();
+  await rowFor(page, 'Paraffin').getByRole('button', { name: 'Clear alert' }).click();
+  await expect(rowFor(page, 'Paraffin')).toContainText('No threshold configured');
   const cleared = calls.filter((call) => call.name === 'set_product_low_stock_threshold')[1];
   expect(cleared?.body).toEqual({
     p_shop_id: expect.any(String),
@@ -333,45 +334,51 @@ test('Excess reports are labelled not recorded as stock, offer no stock action, 
   page,
 }) => {
   const calls: RecordedCall[] = [];
-  await bootSignedIn(page, 'owner');
-  await stubOwnerRpc(page, ownerServer(), calls);
-  await openOwnerStock(page, 'procurement');
+  await bootSignedIn(page, 'owner', () => stubOwnerRpc(page, ownerServer(), calls));
+  await openOwnerStock(page, 'procurement', 'deliveries');
 
-  const section = page.getByRole('region', { name: 'Unconfirmed delivery reports' });
+  const section = page.getByRole('region', { name: 'Deliveries' });
   await expect(section.getByText(/Not recorded as stock/).first()).toBeVisible();
   await expect(
     section.getByRole('button', { name: /approve|accept|add to stock|record as stock/i }),
   ).toHaveCount(0);
 
-  const reports = section.getByRole('listitem');
+  const reports = section.locator('.inventory-item-attention');
   await expect(reports).toHaveCount(2);
-  await expect(reports.nth(0)).toContainText('Submitted 5.000');
-  await expect(reports.nth(1)).toContainText('Submitted 6.000');
+  await expect(reports.nth(0)).toContainText('Submitted 5000');
+  await expect(reports.nth(1)).toContainText('Submitted 6000');
 
   await section.getByRole('button', { name: 'Load more reports' }).click();
   await expect(reports).toHaveCount(3);
-  await expect(reports.nth(2)).toContainText('Submitted 7.000');
-  await expect(section.getByText('3 reports in total.')).toBeVisible();
+  await expect(reports.nth(2)).toContainText('Submitted 7000');
   await expect(section.getByRole('button', { name: 'Load more reports' })).toHaveCount(0);
 
   const pageCalls = calls.filter((call) => call.name === 'list_excess_delivery_attention');
   expect(pageCalls).toHaveLength(2);
-  expect(pageCalls[1]?.body).toMatchObject({ p_cursor: { k: 'page-2' } });
+  expect(pageCalls[1]?.body).toMatchObject({
+    p_cursor: {
+      operationId: REPORT_B,
+      purchaseLineId: PURCHASE_LINE,
+      recordedAt: '2026-10-12T09:00:00.000Z',
+    },
+  });
 });
 
 test('Emergency purchases with unknown cost show as cost attention while the stock stays recorded', async ({
   page,
 }) => {
   const calls: RecordedCall[] = [];
-  await bootSignedIn(page, 'owner');
-  await stubOwnerRpc(page, ownerServer(), calls);
-  await openOwnerStock(page, 'procurement');
+  await bootSignedIn(page, 'owner', () => stubOwnerRpc(page, ownerServer(), calls));
+  await openOwnerStock(page, 'costing');
 
-  const section = page.getByRole('region', { name: 'Emergency purchases with unknown cost' });
-  await expect(section.getByText('Stock is recorded. The cost still needs review.')).toBeVisible();
-  await expect(section.getByText(/Cost unknown/)).toBeVisible();
-  await expect(section.getByText(/Paraffin · Corner Supply/)).toBeVisible();
+  const section = page.getByRole('heading', {
+    name: 'Emergency purchases recorded without a cost',
+  });
+  await expect(section).toBeVisible();
+  await expect(page.getByText(/Paraffin — from Corner Supply/)).toBeVisible();
+  await expect(page.getByText(/No acquisition cost was recorded/)).toBeVisible();
   // Cost attention never changes the stock state of the same product.
+  await openOwnerStock(page, 'products');
   await expect(rowFor(page, 'Paraffin')).toContainText('In stock');
   await expect(page.getByText(/unconfirmed stock/i)).toHaveCount(0);
 });

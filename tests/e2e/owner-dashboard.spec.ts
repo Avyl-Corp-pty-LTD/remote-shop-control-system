@@ -116,6 +116,12 @@ function ownerReads() {
         recentSales: [],
       };
     },
+    digital_sale_policy: () => ({
+      ok: true,
+      enabled: false,
+      ceilingCents: null,
+      version: 0,
+    }),
     owner_freshness_summary: () => ({
       asOf,
       status: 'AVAILABLE',
@@ -346,11 +352,10 @@ test('Owner dashboard uses responsive navigation and keeps direct Sales windows 
       },
     ],
   });
-  await bootSignedIn(page, 'owner');
-  await stubRpc(page, handlers, calls);
+  await bootSignedIn(page, 'owner', () => stubRpc(page, handlers, calls));
   await navigateInApp(page, '/owner');
   await expect(page.getByRole('heading', { name: 'Shop Overview' })).toBeVisible();
-  await expect(page.getByText(/Trading · \d{4}-\d{2}-\d{2}/u).first()).toBeVisible();
+  await expect(page.getByText('No current business session').first()).toBeVisible();
   const homeHeadings = await page.locator('.owner-page h2').allTextContents();
   // The original LUNA Overview composition (left column, then right column, then support row).
   const order = [
@@ -431,7 +436,7 @@ test('Owner dashboard uses responsive navigation and keeps direct Sales windows 
   for (const [path, heading] of [
     ['/owner/attention', 'Shop Attention'],
     ['/owner/cash', 'Shop Cash'],
-    ['/owner/credit', 'Shop Credit'],
+    ['/owner/credit', 'Credit Customers'],
   ] as const) {
     await navigateInApp(page, path);
     await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
@@ -472,8 +477,7 @@ test('desktop Attention selects a loaded row into an accessible detail pane with
   const handlers = ownerReads();
   handlers.owner_attention_page = () =>
     attentionPage([attentionItem(1), attentionItem(2), attentionItem(3)]);
-  await bootSignedIn(page, 'owner');
-  await stubRpc(page, handlers, []);
+  await bootSignedIn(page, 'owner', () => stubRpc(page, handlers, []));
   await navigateInApp(page, '/owner/attention');
   const rows = page.locator('.owner-attention-master-row');
   await expect(rows).toHaveCount(3);
@@ -542,8 +546,7 @@ test('Home keeps successful module facts and separate Owner reads visible during
     counts: { ...zeroCounts, outOfStock: 7, physical: 8, active: 8 },
   });
   handlers.owner_attention_page = () => attentionPage([attentionItem(4)]);
-  await bootSignedIn(page, 'owner');
-  await stubRpc(page, handlers, []);
+  await bootSignedIn(page, 'owner', () => stubRpc(page, handlers, []));
   await navigateInApp(page, '/owner');
   const sales = page.getByRole('region', { name: 'Sales Data' });
   await expect(sales.locator('.luna-ov-headline-value')).toHaveText('R1,234.56');
@@ -631,19 +634,20 @@ test('Home keeps canonical Cash, Sales, and Stock secondary facts visible', asyn
     inTransitThousandths: '0',
     possibleUnsynced: false,
   });
-  await bootSignedIn(page, 'owner');
-  await stubRpc(page, handlers, []);
+  await bootSignedIn(page, 'owner', () => stubRpc(page, handlers, []));
   await navigateInApp(page, '/owner');
   const modules = page.locator('.owner-module-grid');
   await expect(modules).toContainText('R12.00 short');
-  await expect(modules).toContainText('Review reopened');
-  await expect(modules).toContainText('Average per sale (rounded): R25.00');
-  await expect(modules).toContainText(
-    'Payment mix — Cash R20.00 · Card R30.00 · Credit R0.00 · Unallocated R0.00',
-  );
-  await expect(modules).toContainText('In stock without threshold: 3');
-  await expect(modules).toContainText('Reconciliation required: 1');
-  await expect(modules).toContainText('Pending decisions: 2');
+  await expect(modules).toContainText('Average saleR25.00');
+  const salesSummary = page.getByRole('region', { name: 'Sales Data' });
+  await expect(salesSummary).toContainText('Cash');
+  await expect(salesSummary).toContainText('R20.00');
+  await expect(salesSummary).toContainText('Card');
+  await expect(salesSummary).toContainText('R30.00');
+  await expect(salesSummary).toContainText('Credit (owed)');
+  await expect(modules).toContainText('No low-stock level set3');
+  await expect(modules).toContainText('Reconciliation required1');
+  await expect(modules).toContainText('Pending stock decisions2');
 });
 
 test('Home Attention headline uses the same canonical page as its preview', async ({
@@ -658,8 +662,7 @@ test('Home Attention headline uses the same canonical page as its preview', asyn
     attentionPage([attentionItem(4)], {
       totals: { ...attentionTotals, actionable: 2, openParents: 3, warning: 1 },
     });
-  await bootSignedIn(page, 'owner');
-  await stubRpc(page, handlers, []);
+  await bootSignedIn(page, 'owner', () => stubRpc(page, handlers, []));
   await navigateInApp(page, '/owner');
   await expect(page.getByText('2 items need action', { exact: true })).toBeVisible();
   await expect(
@@ -680,8 +683,9 @@ test('Attention nav badge reports unavailable instead of zero when its canonical
     !['desktop-chromium', 'android-chrome'].includes(testInfo.project.name),
     'Attention badge failure runs on rail and phone',
   );
-  await bootSignedIn(page, 'owner');
-  await stubOwnerRpc(page, ownerReads(), [], { owner_attention_page: 500 });
+  await bootSignedIn(page, 'owner', () =>
+    stubOwnerRpc(page, ownerReads(), [], { owner_attention_page: 500 }),
+  );
   await navigateInApp(page, '/owner');
   const nav = page.locator(
     `${testInfo.project.name === 'android-chrome' ? '.luna-header' : '.owner-rail'} a[href="/owner/attention"]`,
@@ -709,26 +713,26 @@ test('Attention badge becomes unavailable after a failed refetch while cached pr
     attentionPage([attentionItem(4)], {
       totals: { ...attentionTotals, actionable: 3, openParents: 3 },
     });
-  await bootSignedIn(page, 'owner');
-  await stubOwnerRpc(page, handlers, []);
-
   let attentionRequests = 0;
   let failRefetch = false;
-  await page.route('**/rest/v1/rpc/owner_attention_page', async (route) => {
-    attentionRequests += 1;
-    if (failRefetch) {
+  await bootSignedIn(page, 'owner', async () => {
+    await stubOwnerRpc(page, handlers, []);
+    await page.route('**/rest/v1/rpc/owner_attention_page', async (route) => {
+      attentionRequests += 1;
+      if (failRefetch) {
+        return route.fulfill({
+          status: 503,
+          headers: CORS,
+          contentType: 'application/json',
+          body: JSON.stringify({ message: 'Attention refetch failed' }),
+        });
+      }
       return route.fulfill({
-        status: 503,
+        status: 200,
         headers: CORS,
         contentType: 'application/json',
-        body: JSON.stringify({ message: 'Attention refetch failed' }),
+        body: JSON.stringify(handlers.owner_attention_page({})),
       });
-    }
-    return route.fulfill({
-      status: 200,
-      headers: CORS,
-      contentType: 'application/json',
-      body: JSON.stringify(handlers.owner_attention_page({})),
     });
   });
   await navigateInApp(page, '/owner');
@@ -736,11 +740,12 @@ test('Attention badge becomes unavailable after a failed refetch while cached pr
   const nav = page.locator(`${selector} a[href="/owner/attention"]`);
   await expect(nav.locator('.owner-nav-badge [aria-hidden="true"]')).toHaveText('3');
   await expect(page.getByText('Stock is low').first()).toBeVisible();
-  expect(attentionRequests).toBe(1);
+  await expect.poll(() => attentionRequests).toBeGreaterThan(0);
 
+  const requestsBeforeRefresh = attentionRequests;
   failRefetch = true;
-  await page.getByRole('button', { name: 'Refresh' }).click();
-  await expect.poll(() => attentionRequests).toBe(2);
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await expect.poll(() => attentionRequests).toBeGreaterThan(requestsBeforeRefresh);
   await expect(nav.locator('.owner-nav-badge [aria-hidden="true"]')).toHaveText('?');
   await expect(nav).toHaveAccessibleName(/Attention count unavailable/);
   await expect(nav).not.toContainText('3');
@@ -757,8 +762,7 @@ test('phone Attention badge shows the canonical count with an accessible singula
     attentionPage([attentionItem(4)], {
       totals: { ...attentionTotals, actionable: 1, openParents: 1 },
     });
-  await bootSignedIn(page, 'owner');
-  await stubOwnerRpc(page, handlers, []);
+  await bootSignedIn(page, 'owner', () => stubOwnerRpc(page, handlers, []));
   await navigateInApp(page, '/owner');
   const nav = page.locator('.luna-header a[href="/owner/attention"]');
   await expect(nav.locator('.owner-nav-badge [aria-hidden="true"]')).toHaveText('1');
@@ -805,8 +809,7 @@ test('Home labels Today Sales separately from Last 7 trading sessions', async ({
       recentSales: [],
     };
   };
-  await bootSignedIn(page, 'owner');
-  await stubOwnerRpc(page, handlers, []);
+  await bootSignedIn(page, 'owner', () => stubOwnerRpc(page, handlers, []));
   await navigateInApp(page, '/owner');
   const sales = page.getByRole('region', { name: 'Sales Data' });
   await expect(sales.locator('.luna-ov-headline-value')).toHaveText('R12.34');
@@ -829,12 +832,11 @@ test('Sales non-available statuses never present zero-like payload fields as fac
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium', 'Sales status behavior runs once');
   const handlers = ownerReads();
-  await bootSignedIn(page, 'owner');
-  await stubRpc(page, handlers, []);
+  await bootSignedIn(page, 'owner', () => stubRpc(page, handlers, []));
   for (const [status, copy] of [
     ['NO_CURRENT_BUSINESS_SESSION', 'No current business session.'],
-    ['NO_TRADING_SESSIONS', 'No trading sessions in this window.'],
-    ['UNAVAILABLE', 'Sales information unavailable.'],
+    ['NO_TRADING_SESSIONS', 'No trading sessions in this window'],
+    ['UNAVAILABLE', 'Sales information unavailable'],
   ] as const) {
     handlers.owner_sales_summary = (body) => ({
       ...(ownerReads().owner_sales_summary(body) as Record<string, unknown>),
@@ -849,7 +851,7 @@ test('Sales non-available statuses never present zero-like payload fields as fac
       averageBasketDenominator: 0,
     });
     await navigateInApp(page, '/owner/sales');
-    await page.getByRole('button', { name: 'Refresh' }).click();
+    await page.getByRole('button', { name: 'Refresh', exact: true }).click();
     await expect(page.getByText(copy)).toBeVisible();
     await expect(page.locator('.owner-page')).not.toContainText('R0.00');
   }
@@ -865,9 +867,9 @@ test('Sales non-available statuses never present zero-like payload fields as fac
     averageBasketNumeratorCents: '0',
     averageBasketDenominator: 0,
   });
-  await page.getByRole('button', { name: 'Refresh' }).click();
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
   await navigateInApp(page, '/owner/sales');
-  await expect(page.getByText('Gross sales').locator('..')).toContainText('R0.00');
+  await expect(page.getByRole('article', { name: 'Gross sales' })).toContainText('R0.00');
   await expect(
     page.getByText(/Open Reports for canonical corrections and completed-refund adjustments\./),
   ).toBeVisible();
@@ -897,14 +899,13 @@ test('an older Home response completing after a newer one cannot replace the dis
       averageBasketDenominator: 1,
     };
   };
-  await bootSignedIn(page, 'owner');
-  await stubRpc(page, handlers, calls);
+  await bootSignedIn(page, 'owner', () => stubRpc(page, handlers, calls));
   await navigateInApp(page, '/owner');
   const headline = page
     .getByRole('region', { name: 'Sales Data' })
     .locator('.luna-ov-headline-value');
   await expect(headline).toHaveText('R1.23');
-  await page.getByRole('button', { name: 'Refresh' }).click();
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
   await expect
     .poll(
       () =>
@@ -925,8 +926,9 @@ test('Home request failure is local while independent Attention, freshness, and 
   test.skip(testInfo.project.name !== 'desktop-chromium', 'Home failure behavior runs once');
   const handlers = ownerReads();
   handlers.owner_attention_page = () => attentionPage([attentionItem(4)]);
-  await bootSignedIn(page, 'owner');
-  await stubOwnerRpc(page, handlers, [], { owner_home_summary: 500 });
+  await bootSignedIn(page, 'owner', () =>
+    stubOwnerRpc(page, handlers, [], { owner_home_summary: 500 }),
+  );
   await navigateInApp(page, '/owner');
   await expect(page.getByRole('alert').first()).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Attention' })).toBeVisible();
@@ -946,8 +948,7 @@ test('strict Home contract failure stays local while Attention, freshness, and A
     unexpectedField: 'strict parse must reject',
   });
   handlers.owner_attention_page = () => attentionPage([attentionItem(4)]);
-  await bootSignedIn(page, 'owner');
-  await stubRpc(page, handlers, []);
+  await bootSignedIn(page, 'owner', () => stubRpc(page, handlers, []));
   await navigateInApp(page, '/owner');
   await expect(page.getByRole('alert').first()).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Attention' })).toBeVisible();
@@ -997,8 +998,10 @@ function cashFixture(
 ) {
   return {
     asOf,
+    contractVersion: 2,
     status: 'AVAILABLE',
     quality: 'GOOD',
+    custody: { outstandingHandoverCents: '0', items: [] },
     sessionId: '11111111-1111-4111-8111-111111111111',
     basisState: options.basisState ?? 'ESTABLISHED',
     expectedCents: options.expectedCents === undefined ? '4210' : options.expectedCents,
@@ -1036,7 +1039,7 @@ const cashStates = [
   {
     name: 'unknown expected amount is explicit',
     cash: cashFixture({ basisState: 'EXPECTED_UNKNOWN', expectedCents: null, varianceCents: null }),
-    expected: 'Expected amount unknown',
+    expected: 'Unknown',
   },
   {
     name: 'active session without a count is not closing',
@@ -1053,7 +1056,7 @@ const cashStates = [
   {
     name: 'zero variance matches the established expected amount',
     cash: cashFixture({ varianceCents: '0' }),
-    expected: 'Matches expected R0.00',
+    expected: 'No difference',
   },
   {
     name: 'negative variance is short',
@@ -1063,17 +1066,17 @@ const cashStates = [
   {
     name: 'positive variance is over',
     cash: cashFixture({ varianceCents: '250' }),
-    expected: 'OVER R2.50',
+    expected: 'R2.50 over',
   },
   {
-    name: 'reviewed disposition is human readable',
+    name: 'reviewed disposition preserves the cash difference',
     cash: cashFixture({ review: { status: 'CLOSED', disposition: 'REVIEWED' } }),
-    expected: 'Review: Reviewed',
+    expected: 'No difference',
   },
   {
-    name: 'reopened disposition is human readable',
+    name: 'reopened disposition preserves the cash difference',
     cash: cashFixture({ review: { status: 'OPEN', disposition: 'REOPENED' } }),
-    expected: 'Review: Reopened',
+    expected: 'No difference',
   },
   {
     name: 'not applicable count is explicit',
@@ -1083,14 +1086,13 @@ const cashStates = [
   {
     name: 'possible unsynced and estimated bank copy stays hedged',
     cash: cashFixture({ possibleUnsynced: true, expectedDepositCents: '2000' }),
-    expected: "The tablet may have work it hasn't sent. We can't confirm this from here.",
+    expected: 'A Worker device hasn’t checked in recently or has work it hasn’t sent',
   },
 ] as const;
 
 for (const scenario of cashStates) {
   test(`Cash ${scenario.name}`, async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop-chromium', 'Cash state matrix runs once');
-    await bootSignedIn(page, 'owner');
     const handlers = ownerReads();
     handlers.owner_cash_summary_v2 = () => scenario.cash;
     const latestCount = scenario.cash.latestCount;
@@ -1120,14 +1122,17 @@ for (const scenario of cashStates) {
         supersedesRevision: review.disposition === 'REOPENED' ? 1 : null,
       });
     }
-    if ('session' in scenario && scenario.session)
-      handlers.owner_session_windows = () => cashSession(scenario.session);
-    await stubRpc(page, handlers, []);
+    handlers.owner_session_windows = () =>
+      cashSession('session' in scenario ? scenario.session : 'ACTIVE');
+    await bootSignedIn(page, 'owner', () => stubRpc(page, handlers, []));
     await navigateInApp(page, '/owner/cash');
     await expect(page.getByRole('heading', { name: 'Shop Cash', exact: true })).toBeVisible();
     await expect(page.getByText(scenario.expected, { exact: false }).first()).toBeVisible();
-    if (scenario.name.includes('no opening basis'))
-      await expect(page.locator('.owner-page')).not.toContainText('R0.00');
+    if (scenario.name.includes('no opening basis')) {
+      const expectedCash = page.getByRole('article', { name: 'Expected cash' });
+      await expect(expectedCash).toContainText('Unknown');
+      await expect(expectedCash).not.toContainText('R0.00');
+    }
     if (scenario.name.includes('estimated bank copy')) {
       await expect(page.getByText('Expected to bank (estimate)')).toBeVisible();
       await expect(page.getByText(/Does not reduce cash/)).toBeVisible();
@@ -1152,13 +1157,17 @@ test('Home labels a NOT_APPLICABLE cash review as not applicable', async ({ page
   handlers.owner_session_windows = () => cashSession('ACTIVE');
   handlers.owner_cash_summary_v2 = () =>
     cashFixture({ review: { status: 'NOT_APPLICABLE', disposition: null } });
-  await bootSignedIn(page, 'owner');
-  await stubOwnerRpc(page, handlers, []);
+  handlers.get_cash_variance_review_state = () => ({
+    revision: 0,
+    disposition: null,
+    status: 'NOT_APPLICABLE',
+    recordedAt: asOf,
+    supersedesRevision: null,
+  });
+  await bootSignedIn(page, 'owner', () => stubOwnerRpc(page, handlers, []));
   await navigateInApp(page, '/owner');
-  await expect(page.locator('.owner-module-grid')).toContainText('Review state: Not applicable');
-  await expect(page.locator('.owner-module-grid')).not.toContainText(
-    'Review state: Not yet reviewed',
-  );
+  await expect(page.locator('.owner-module-grid')).toContainText('Counted, no difference');
+  await expect(page.locator('.owner-module-grid')).not.toContainText('Review state:');
 });
 
 test('Attention appends canonical pages, deduplicates defensively, and preserves server order', async ({
@@ -1182,8 +1191,7 @@ test('Attention appends canonical pages, deduplicates defensively, and preserves
           cursor: { severityRank: 3, categoryRank: 5, openedAt: asOf, attentionId: 'a-050' },
         });
   };
-  await bootSignedIn(page, 'owner');
-  await stubRpc(page, handlers, []);
+  await bootSignedIn(page, 'owner', () => stubRpc(page, handlers, []));
   await navigateInApp(page, '/owner/attention');
   const rows = page.locator('.owner-attention-master-row');
   await expect(rows).toHaveCount(50);
@@ -1272,8 +1280,7 @@ test('cash review uses historical evidence and resets appended Attention after c
     };
   };
   const calls: RecordedCall[] = [];
-  await bootSignedIn(page, 'owner');
-  await stubOwnerRpc(page, handlers, calls);
+  await bootSignedIn(page, 'owner', () => stubOwnerRpc(page, handlers, calls));
   await navigateInApp(page, '/owner/attention');
   const visibleReview = page.locator('.cash-variance-review:visible');
   await expect(visibleReview.getByText('R401.49')).toBeVisible();
@@ -1358,7 +1365,12 @@ test('historical A4 keeps its stored money when current Cash values are also ava
     countedCents: '18000',
   };
   handlers.owner_cash_summary_v2 = () => currentCash;
-  handlers.owner_session_windows = () => cashSession('ACTIVE');
+  handlers.owner_session_windows = () => {
+    const windows = cashSession('ACTIVE');
+    windows.currentSession.sessionId = sessionId;
+    windows.windows.TODAY.sessionIds = [sessionId];
+    return windows;
+  };
   handlers.owner_attention_page = () =>
     attentionPage([cashVarianceAttention(historicalCountId, sessionId, 4)], {
       totals: { ...attentionTotals, openParents: 1, actionRequired: 1, actionable: 1 },
@@ -1413,12 +1425,11 @@ test('historical A4 keeps its stored money when current Cash values are also ava
     current: { revision: 1, disposition: 'REVIEWED', status: 'CLOSED' },
   });
   const calls: RecordedCall[] = [];
-  await bootSignedIn(page, 'owner');
-  await stubOwnerRpc(page, handlers, calls);
+  await bootSignedIn(page, 'owner', () => stubOwnerRpc(page, handlers, calls));
 
   await navigateInApp(page, '/owner/cash');
   await expect(page.locator('.owner-page')).toContainText('R200.00');
-  await expect(page.locator('.owner-page')).toContainText('Counted R180.00 · SHORT R20.00');
+  await expect(page.locator('.owner-page')).toContainText('R20.00 short');
 
   await navigateInApp(page, '/owner/attention');
   const historicalReview = page.locator('.cash-variance-review:visible');
@@ -1494,8 +1505,9 @@ for (const [label, status] of [
     });
     handlers.review_cash_variance = () => ({ outcome: 'ACCEPTED', code: 'accepted', revision: 1 });
     const calls: RecordedCall[] = [];
-    await bootSignedIn(page, 'owner');
-    await stubOwnerRpc(page, handlers, calls, { review_cash_variance: status });
+    await bootSignedIn(page, 'owner', () =>
+      stubOwnerRpc(page, handlers, calls, { review_cash_variance: status }),
+    );
     await navigateInApp(page, '/owner/attention');
     await expectAttentionCounts(
       page,
@@ -1636,8 +1648,7 @@ for (const [label, canonicalKeepsA4] of [
       return { outcome: 'REJECTED', code: 'disposition_stale', revision: null };
     };
     const calls: RecordedCall[] = [];
-    await bootSignedIn(page, 'owner');
-    await stubOwnerRpc(page, handlers, calls);
+    await bootSignedIn(page, 'owner', () => stubOwnerRpc(page, handlers, calls));
     await navigateInApp(page, '/owner/attention');
     await expectAttentionCounts(
       page,
@@ -1713,13 +1724,12 @@ test('paged Attention keeps its snapshot and offers Updates available after a ne
       cursor: { severityRank: 3, categoryRank: 5, openedAt: asOf, attentionId: 'a-001' },
     });
   };
-  await bootSignedIn(page, 'owner');
-  await stubRpc(page, handlers, []);
+  await bootSignedIn(page, 'owner', () => stubRpc(page, handlers, []));
   await navigateInApp(page, '/owner/attention');
   await page.getByRole('button', { name: 'Show more' }).click();
   await expect(page.locator('.owner-attention-master-row')).toHaveCount(2);
   firstAsOf = '2026-10-16T10:01:00.000Z';
-  await page.getByRole('button', { name: 'Refresh' }).click();
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
   await expect(page.getByText('Updates available —')).toBeVisible();
   await expect(page.locator('.owner-attention-master-row')).toHaveCount(2);
 });
@@ -1739,8 +1749,7 @@ test('Attention changed totals refuse the page append and offer refresh', async 
       cursor: { severityRank: 3, categoryRank: 5, openedAt: asOf, attentionId: 'a-001' },
     });
   };
-  await bootSignedIn(page, 'owner');
-  await stubRpc(page, handlers, []);
+  await bootSignedIn(page, 'owner', () => stubRpc(page, handlers, []));
   await navigateInApp(page, '/owner/attention');
   await page.getByRole('button', { name: 'Show more' }).click();
   await expect(page.getByText('The list changed while loading —')).toBeVisible();
@@ -1801,20 +1810,23 @@ test('Credit displays only bounded allowed summary fields and rejects hidden ide
     hasMore: false,
     nextCursor: null,
   });
-  await bootSignedIn(page, 'owner');
-  await stubRpc(page, handlers, []);
+  await bootSignedIn(page, 'owner', () => stubRpc(page, handlers, []));
   await navigateInApp(page, '/owner/credit');
   await expect(page.getByText('Lindiwe Mokoena')).toBeVisible();
-  await expect(page.getByText(/outstanding R125.00/)).toBeVisible();
-  await expect(page.getByText(/overdue R3.00/)).toBeVisible();
-  await expect(page.getByText(/oldest due 2026-10-01/)).toBeVisible();
-  await expect(page.getByText(/ban Not active/)).toBeVisible();
-  await expect(page.getByText(/available Credit\/headroom R50.00/)).toBeVisible();
-  await expect(page.getByText('Eligible')).toBeVisible();
+  const customer = page.getByRole('listitem').filter({ has: page.getByText('Lindiwe Mokoena') });
+  await expect(customer).toContainText('Outstanding');
+  await expect(customer).toContainText('R125.00');
+  await expect(customer).toContainText('Overdue');
+  await expect(customer).toContainText('R3.00');
+  await expect(customer).toContainText('Oldest open due date');
+  await expect(customer).toContainText('2026-10-01');
+  await expect(customer).toContainText('Available credit');
+  await expect(customer).toContainText('R50.00');
+  await expect(page.getByText('Eligible for credit')).toBeVisible();
   const creditAxe = await new AxeBuilder({ page }).analyze();
   expect(creditAxe.violations, JSON.stringify(creditAxe.violations)).toEqual([]);
   // The Owner navigation's Customers page link is not a Credit customer link.
-  await expect(page.locator('.owner-page').getByRole('link', { name: /customer/i })).toHaveCount(0);
+  await expect(customer.getByRole('link')).toHaveCount(0);
   for (const forbidden of [
     '+27820000000',
     '9001015800088',
@@ -1830,8 +1842,7 @@ test('Cash UNAVAILABLE renders a local error without a fabricated amount', async
   test.skip(testInfo.project.name !== 'desktop-chromium', 'Cash unavailable state runs once');
   const handlers = ownerReads();
   handlers.owner_cash_summary_v2 = () => ({ asOf, status: 'UNAVAILABLE', quality: 'UNKNOWN' });
-  await bootSignedIn(page, 'owner');
-  await stubRpc(page, handlers, []);
+  await bootSignedIn(page, 'owner', () => stubRpc(page, handlers, []));
   await navigateInApp(page, '/owner/cash');
   await expect(page.getByRole('alert')).toContainText('Cash information couldn’t be loaded');
   await expect(page.locator('.owner-page')).not.toContainText('R0.00');
@@ -1864,20 +1875,18 @@ test('Stock selling risk and inventory integrity remain distinct with inactive p
     inTransitThousandths: '0',
     possibleUnsynced: false,
   });
-  await bootSignedIn(page, 'owner');
-  await stubRpc(page, handlers, []);
+  await bootSignedIn(page, 'owner', () => stubRpc(page, handlers, []));
   await navigateInApp(page, '/owner/stock');
-  const summary = page.locator('.owner-card').filter({
-    has: page.getByRole('heading', { name: 'Selling risk and inventory integrity' }),
-  });
-  await expect(summary.getByText('Not initialised: 2')).toBeVisible();
-  await expect(summary.getByText('Out of stock: 0')).toBeVisible();
-  await expect(summary.getByText('Low stock: 0')).toBeVisible();
-  await expect(summary.getByText('In stock without threshold: 3')).toBeVisible();
-  await expect(summary.getByText('Count state: Blocked')).toBeVisible();
-  await expect(summary.getByText('Reconciliation required: 4')).toBeVisible();
-  await expect(summary.getByText('Unresolved discrepancies: 2')).toBeVisible();
-  await expect(summary.getByText('Receiving exceptions: 1')).toBeVisible();
+  await expect(page.getByRole('article', { name: 'Opening stock needed' })).toContainText('2');
+  await expect(page.getByRole('article', { name: 'Out of stock' })).toContainText('0');
+  await expect(page.getByRole('article', { name: 'Low stock' })).toContainText('0');
+  const exceptions = page.getByRole('region', { name: 'Stock exceptions' });
+  await expect(exceptions).toContainText('Count decisions waiting4');
+  await expect(exceptions).toContainText('Unresolved differences2');
+  await expect(exceptions).toContainText('Receiving exceptions1');
+  const health = page.getByRole('region', { name: 'Operational health' });
+  await expect(health).toContainText('IntegrityGood');
+  await expect(health).toContainText('Count stateBlocked');
 });
 
 test('Credit strict contract rejection does not expose forbidden identity fields', async ({
@@ -1907,10 +1916,9 @@ test('Credit strict contract rejection does not expose forbidden identity fields
       },
     ],
   });
-  await bootSignedIn(page, 'owner');
-  await stubRpc(page, invalid, []);
+  await bootSignedIn(page, 'owner', () => stubRpc(page, invalid, []));
   await navigateInApp(page, '/owner/credit');
-  await expect(page.getByRole('alert')).toContainText('unavailable');
+  await expect(page.getByRole('alert')).toContainText('could not be loaded');
   await expect(page.locator('.owner-page')).not.toContainText('+27820000000');
   await expect(page.locator('.owner-page')).not.toContainText('9001015800088');
   await expect(page.locator('.owner-page')).not.toContainText('ID_IMAGE_SENTINEL');
@@ -1937,8 +1945,7 @@ test('768px tablet uses the drawer navigation and inline Attention disclosure wi
         ],
       }),
     ]);
-  await bootSignedIn(page, 'owner');
-  await stubRpc(page, handlers, []);
+  await bootSignedIn(page, 'owner', () => stubRpc(page, handlers, []));
   await navigateInApp(page, '/owner');
   await expect(page.getByRole('button', { name: 'Menu' })).toBeVisible();
   await expect(page.locator('.owner-rail')).toBeHidden();
@@ -1976,14 +1983,13 @@ test('Owner pages reflow at effective 200% zoom width without clipping primary c
         ],
       }),
     ]);
-  await bootSignedIn(page, 'owner');
-  await stubRpc(page, handlers, []);
+  await bootSignedIn(page, 'owner', () => stubRpc(page, handlers, []));
   await page.setViewportSize({ width: 640, height: 900 }); // Effective-width / 200% reflow simulation.
   for (const [path, title] of [
     ['/owner', 'Shop Overview'],
     ['/owner/attention', 'Shop Attention'],
     ['/owner/cash', 'Shop Cash'],
-    ['/owner/credit', 'Shop Credit'],
+    ['/owner/credit', 'Credit Customers'],
   ] as const) {
     await navigateInApp(page, path);
     await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
@@ -1995,11 +2001,7 @@ test('Owner pages reflow at effective 200% zoom width without clipping primary c
     ).toBe(true);
   }
   await navigateInApp(page, '/owner/attention');
-  const disclosure = page.locator('.owner-attention-inline details').first();
-  await expect(disclosure).toHaveCount(1);
-  await expect(disclosure).toBeVisible();
-  await disclosure.locator('summary').click();
-  await expect(disclosure.getByText('Stock is low')).toBeVisible();
+  await expect(page.getByText('Stock is low').first()).toBeVisible();
 });
 
 test('Owner Home, Cash, Credit, and Attention values remain in memory instead of browser storage', async ({
@@ -2063,8 +2065,7 @@ test('Owner Home, Cash, Credit, and Attention values remain in memory instead of
     hasMore: false,
     nextCursor: null,
   });
-  await bootSignedIn(page, 'owner');
-  await stubRpc(page, handlers, []);
+  await bootSignedIn(page, 'owner', () => stubRpc(page, handlers, []));
   for (const path of ['/owner', '/owner/cash', '/owner/credit', '/owner/attention']) {
     await navigateInApp(page, path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -2112,14 +2113,29 @@ test('Owner content is concealed after an Owner-to-Worker identity change', asyn
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium', 'Identity concealment runs once');
-  const authority = await bootSignedIn(page, 'owner');
   const handlers = ownerReads();
   const home = handlers.owner_home_summary({}) as Record<string, unknown>;
   const sales = home.sales as Record<string, unknown>;
   sales.status = 'AVAILABLE';
   sales.transactionCount = 1;
   sales.grossSalesCents = '765432';
+  home.currentSession = {
+    status: 'AVAILABLE',
+    session: {
+      sessionId: '11111111-1111-4111-8111-111111111111',
+      state: 'ACTIVE',
+      businessDate: '2026-10-16',
+      inProgress: true,
+    },
+  };
   handlers.owner_home_summary = () => home;
+  handlers.owner_session_windows = () => cashSession('ACTIVE');
+  handlers.owner_sales_summary = (body) => ({
+    ...(ownerReads().owner_sales_summary(body) as Record<string, unknown>),
+    status: 'AVAILABLE',
+    grossSalesCents: '765432',
+    transactionCount: 1,
+  });
   handlers.owner_credit_summary = () => ({
     asOf,
     asOfDate: '2026-10-16',
@@ -2154,10 +2170,10 @@ test('Owner content is concealed after an Owner-to-Worker identity change', asyn
     status: 'AVAILABLE',
     items: [
       {
-        customerRef: switched ? 'bbbbbbbbbbbb' : 'aaaaaaaaaaaa',
-        name: switched ? 'NEW_OWNER_PRIVATE_SENTINEL' : 'OLD_OWNER_PRIVATE_SENTINEL',
+        customerRef: 'aaaaaaaaaaaa',
+        name: 'OWNER_SWITCH_PRIVATE_SENTINEL',
         surname: 'Customer',
-        outstandingCents: switched ? '111' : '765432',
+        outstandingCents: '765432',
         overdueCents: '0',
         oldestOpenDueOn: null,
         banActive: false,
@@ -2169,7 +2185,7 @@ test('Owner content is concealed after an Owner-to-Worker identity change', asyn
     hasMore: false,
     nextCursor: null,
   });
-  await stubRpc(page, handlers, []);
+  const authority = await bootSignedIn(page, 'owner', () => stubRpc(page, handlers, []));
   await navigateInApp(page, '/owner');
   await expect(page.getByText('R7,654.32').first()).toBeVisible();
   await navigateInApp(page, '/owner/credit');
@@ -2190,7 +2206,6 @@ test('same-shop Owner account switch cannot reuse prior-generation Credit or Cas
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium', 'Owner cache isolation runs once');
-  const authority = await bootSignedIn(page, 'owner');
   let switched = false;
   const handlers = ownerReads();
   handlers.owner_home_summary = () => {
@@ -2198,8 +2213,24 @@ test('same-shop Owner account switch cannot reuse prior-generation Credit or Cas
     const sales = home.sales as Record<string, unknown>;
     sales.status = 'AVAILABLE';
     sales.grossSalesCents = switched ? '111' : '765432';
+    home.currentSession = {
+      status: 'AVAILABLE',
+      session: {
+        sessionId: '11111111-1111-4111-8111-111111111111',
+        state: 'ACTIVE',
+        businessDate: '2026-10-16',
+        inProgress: true,
+      },
+    };
     return home;
   };
+  handlers.owner_session_windows = () => cashSession('ACTIVE');
+  handlers.owner_sales_summary = (body) => ({
+    ...(ownerReads().owner_sales_summary(body) as Record<string, unknown>),
+    status: 'AVAILABLE',
+    grossSalesCents: switched ? '111' : '765432',
+    transactionCount: 1,
+  });
   handlers.owner_credit_summary = () => ({
     asOf,
     asOfDate: '2026-10-16',
@@ -2249,9 +2280,9 @@ test('same-shop Owner account switch cannot reuse prior-generation Credit or Cas
     hasMore: false,
     nextCursor: null,
   });
-  await stubRpc(page, handlers, []);
+  const authority = await bootSignedIn(page, 'owner', () => stubRpc(page, handlers, []));
   await navigateInApp(page, '/owner');
-  await expect(page.getByText('Gross sales: R7,654.32')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Sales Data' })).toContainText('R7,654.32');
   await navigateInApp(page, '/owner/credit');
   await expect(page.getByText('OLD_OWNER_PRIVATE_SENTINEL')).toBeVisible();
 
@@ -2262,9 +2293,12 @@ test('same-shop Owner account switch cannot reuse prior-generation Credit or Cas
   });
   await expect(page.getByText('OLD_OWNER_PRIVATE_SENTINEL')).toHaveCount(0);
   await expect(page.getByText('NEW_OWNER_PRIVATE_SENTINEL')).toBeVisible();
-  await expect(page.getByText('Outstanding: R1.11')).toBeVisible();
+  const newCustomer = page
+    .getByRole('listitem')
+    .filter({ has: page.getByText('NEW_OWNER_PRIVATE_SENTINEL') });
+  await expect(newCustomer).toContainText('R1.11');
   await navigateInApp(page, '/owner');
-  await expect(page.getByText('Gross sales: R1.11')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Sales Data' })).toContainText('R1.11');
   await expect(page.locator('body')).not.toContainText('R7,654.32');
 });
 

@@ -214,8 +214,9 @@ test('Worker sign-out keeps a SUBMITTED entry when cancelled, and keeps it throu
   page,
 }) => {
   const calls: RecordedCall[] = [];
-  const worker = await bootSignedIn(page, 'worker');
-  await stubRpc(page, { purchase_receive: () => ({ kind: 'result', state: 'rejected' }) }, calls);
+  const worker = await bootSignedIn(page, 'worker', () =>
+    stubRpc(page, { purchase_receive: () => ({ kind: 'result', state: 'rejected' }) }, calls),
+  );
   const attempt = await bridgeCall<SeededAttempt>(page, 'seedInventoryAttempt', {
     state: 'SUBMITTED',
     operationType: 'purchase.receive',
@@ -226,18 +227,28 @@ test('Worker sign-out keeps a SUBMITTED entry when cancelled, and keeps it throu
   await expect(page.getByRole('heading', { name: 'Today at E2E Shop' })).toBeVisible();
 
   await openWorkerAccountMenu(page);
-  await page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
+  await page
+    .getByRole('dialog', { name: 'Your account' })
+    .getByRole('button', { name: 'Sign out' })
+    .click();
   await expect(
     page.getByRole('heading', { name: 'A stock action is still being confirmed' }),
   ).toBeVisible();
-  await expect(page.getByRole('dialog')).not.toContainText(attempt.operationId);
+  await expect(
+    page.getByRole('dialog', { name: 'A stock action is still being confirmed' }),
+  ).not.toContainText(attempt.operationId);
   await page.getByRole('button', { name: 'Stay signed in' }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(
+    page.getByRole('dialog', { name: 'A stock action is still being confirmed' }),
+  ).toHaveCount(0);
   expect((await readAttempt(page, attempt.attemptId))?.state).toBe('SUBMITTED');
   await expect(page).not.toHaveURL(/sign-in/);
 
   await openWorkerAccountMenu(page);
-  await page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
+  await page
+    .getByRole('dialog', { name: 'Your account' })
+    .getByRole('button', { name: 'Sign out' })
+    .click();
   await page.getByRole('button', { name: 'Sign out anyway' }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
 
@@ -251,8 +262,7 @@ test('Worker sign-out discards an unsent entry through the explicit warning, whi
   page,
 }) => {
   const calls: RecordedCall[] = [];
-  await bootSignedIn(page, 'worker');
-  await stubRpc(page, {}, calls);
+  await bootSignedIn(page, 'worker', () => stubRpc(page, {}, calls));
   const attempt = await bridgeCall<SeededAttempt>(page, 'seedInventoryAttempt', {
     state: 'PREPARED',
     operationType: 'purchase.receive',

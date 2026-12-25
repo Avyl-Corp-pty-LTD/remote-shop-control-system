@@ -55,7 +55,11 @@ export const CORS = {
 };
 
 /** Boots a signed-in Owner or Worker through the bridge, with the auth user endpoint stubbed. */
-export async function bootSignedIn(page: Page, role: 'owner' | 'worker'): Promise<SeededAuthority> {
+export async function bootSignedIn(
+  page: Page,
+  role: 'owner' | 'worker',
+  beforeAuthorityReady?: () => Promise<void>,
+): Promise<SeededAuthority> {
   await page.addInitScript(() => {
     (window as Window & { __avylE2E_MANUAL_STARTUP__?: boolean }).__avylE2E_MANUAL_STARTUP__ = true;
   });
@@ -85,6 +89,9 @@ export async function bootSignedIn(page: Page, role: 'owner' | 'worker'): Promis
   await page.goto('/');
   await page.waitForFunction(() => Boolean((window as Window & { __avylE2E?: unknown }).__avylE2E));
   await bridgeCall(page, 'ready');
+  // Install per-test RPC handlers before the test bridge publishes ONLINE_READY. Otherwise the
+  // app's eager Owner/Worker reads can race a fast local Supabase response and bypass the fixture.
+  await beforeAuthorityReady?.();
   const authority = await bridgeCall<SeededAuthority>(
     page,
     role === 'owner' ? 'seedOwnerAuthority' : 'seedWorkerAuthority',
