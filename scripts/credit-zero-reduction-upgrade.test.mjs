@@ -49,6 +49,11 @@ function seed() {
     'utf8',
   );
   fixture = fixture.replace('select plan(6);', 'select plan(5);');
+  // The pre-upgrade schema predates Sprint 14's digital policy and writer RPC.
+  assert.match(fixture, /^select public\.set_digital_sale_policy\([^\n]+\);$/mu);
+  fixture = fixture.replace(/^select public\.set_digital_sale_policy\([^\n]+\);\n/mu, '');
+  assert.equal((fixture.match(/public\.record_digital_sale\(/gu) ?? []).length, 2);
+  fixture = fixture.replaceAll('public.record_digital_sale(', 'public.create_sale(');
   fixture = fixture.replace(
     /^select is\(\(select count\(\*\)::int from private\.credit_obligation_reductions\).*\n/m,
     '',
