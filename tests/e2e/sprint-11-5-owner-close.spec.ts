@@ -9,7 +9,7 @@ import {
 function expectOwnerReadsAfterMutation(calls: RecordedCall[], mutation: string) {
   const mutationIndex = calls.findIndex((call) => call.name === mutation);
   expect(mutationIndex).toBeGreaterThanOrEqual(0);
-  for (const readName of ['owner_session_windows', 'owner_home_summary', 'owner_cash_summary']) {
+  for (const readName of ['owner_session_windows', 'owner_home_summary', 'owner_cash_summary_v2']) {
     const lastReadIndex = calls
       .map((call, index) => (call.name === readName ? index : -1))
       .reduce((latest, index) => Math.max(latest, index), -1);
@@ -157,7 +157,7 @@ test('Owner resume warns that the closing attempt is cancelled', async ({ page }
         closingStartedAt: getSessionState() === 'closing' ? '2026-10-13T09:00:00.000Z' : null,
       }),
       owner_home_summary: readHomeSummary,
-      owner_cash_summary: readCashSummary,
+      owner_cash_summary_v2: readCashSummary,
       get_session_close_prerequisites: () => ({
         state: 'closing',
         closingAttemptSeq: 4,
@@ -174,19 +174,19 @@ test('Owner resume warns that the closing attempt is cancelled', async ({ page }
   await expect(page.getByRole('heading', { name: 'Shop Overview' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Resume shop trading' })).toBeVisible();
   const homeReadsBeforeResume = getReadCount('owner_home_summary');
-  const cashReadsBeforeResume = getReadCount('owner_cash_summary');
+  const cashReadsBeforeResume = getReadCount('owner_cash_summary_v2');
   await page.getByRole('button', { name: 'Resume shop trading' }).click();
   await expect(page.getByRole('heading', { name: 'Resume this closing attempt?' })).toBeVisible();
   await expect(page.getByText(/Closing started/)).toBeVisible();
   await page.getByRole('button', { name: 'Confirm resume' }).click();
-  await expect(page.getByText('State: Trading')).toBeVisible();
+  await expect(page.getByText(/Trading · 2026-10-16/u)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Resume shop trading' })).toHaveCount(0);
   await expect.poll(() => getCanonicalReadCount()).toBeGreaterThan(1);
   await expect
     .poll(() => getReadCount('owner_home_summary'))
     .toBeGreaterThan(homeReadsBeforeResume);
   await expect
-    .poll(() => getReadCount('owner_cash_summary'))
+    .poll(() => getReadCount('owner_cash_summary_v2'))
     .toBeGreaterThan(cashReadsBeforeResume);
   expectOwnerReadsAfterMutation(calls, 'resume_shop_trading');
   expect(calls.map((call) => call.name)).toContain('resume_shop_trading');
@@ -210,7 +210,7 @@ test('Owner exception close requires deliberate acknowledgement of the exact mis
     {
       owner_session_windows: readCanonicalSession,
       owner_home_summary: readHomeSummary,
-      owner_cash_summary: readCashSummary,
+      owner_cash_summary_v2: readCashSummary,
       get_session_close_prerequisites: () => ({
         state: 'closing',
         closingAttemptSeq: 4,
@@ -242,7 +242,7 @@ test('Owner exception close requires deliberate acknowledgement of the exact mis
 
   await expect(page.getByText('Missing: cash count, stock count')).toBeVisible();
   const homeReadsBeforeClose = getReadCount('owner_home_summary');
-  const cashReadsBeforeClose = getReadCount('owner_cash_summary');
+  const cashReadsBeforeClose = getReadCount('owner_cash_summary_v2');
   await expect(page.getByText(/will not invent a cash count, stock count/)).toBeVisible();
   const close = page.getByRole('button', { name: 'Close with missing evidence' });
   await expect(close).toBeDisabled();
@@ -252,11 +252,13 @@ test('Owner exception close requires deliberate acknowledgement of the exact mis
   await close.click();
   await expect.poll(() => acknowledged).toEqual(['cash_count_missing', 'stock_count_missing']);
   await expect(page.getByText('Close type')).toBeVisible();
-  await expect(page.getByText('State: Closed')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Close result' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Close with missing evidence' })).toHaveCount(0);
   await expect.poll(() => getCanonicalReadCount()).toBeGreaterThan(1);
   await expect.poll(() => getReadCount('owner_home_summary')).toBeGreaterThan(homeReadsBeforeClose);
-  await expect.poll(() => getReadCount('owner_cash_summary')).toBeGreaterThan(cashReadsBeforeClose);
+  await expect
+    .poll(() => getReadCount('owner_cash_summary_v2'))
+    .toBeGreaterThan(cashReadsBeforeClose);
   expectOwnerReadsAfterMutation(calls, 'close_shop_session_with_exception');
   await expect(page.getByText('exception', { exact: true })).toBeVisible();
   expect(calls.map((call) => call.name)).toContain('close_shop_session_with_exception');

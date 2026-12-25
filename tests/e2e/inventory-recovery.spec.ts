@@ -56,11 +56,17 @@ function entry(page: Page) {
 }
 
 async function openOwnerRecovery(page: Page) {
-  await navigateInApp(page, '/owner/stock');
+  await navigateInApp(page, '/owner/stock?view=reconciliation');
   await expect(page.getByRole('heading', { name: 'Shop Stock', exact: true })).toBeVisible();
   await expect(
     page.getByRole('heading', { name: 'Unfinished inventory entries on this device' }),
   ).toBeVisible();
+}
+
+async function openWorkerAccountMenu(page: Page) {
+  const menu = page.getByRole('button', { name: 'Menu' });
+  if (await menu.isVisible()) await menu.click();
+  await page.getByRole('button', { name: 'Account' }).click();
 }
 
 /** Owner stock RPCs answer empty so only the recovery panel is under test. */
@@ -219,7 +225,7 @@ test('Worker sign-out keeps a SUBMITTED entry when cancelled, and keeps it throu
   await navigateInApp(page, '/worker');
   await expect(page.getByRole('heading', { name: 'Today at E2E Shop' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Account' }).click();
+  await openWorkerAccountMenu(page);
   await page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
   await expect(
     page.getByRole('heading', { name: 'A stock action is still being confirmed' }),
@@ -230,7 +236,7 @@ test('Worker sign-out keeps a SUBMITTED entry when cancelled, and keeps it throu
   expect((await readAttempt(page, attempt.attemptId))?.state).toBe('SUBMITTED');
   await expect(page).not.toHaveURL(/sign-in/);
 
-  await page.getByRole('button', { name: 'Account' }).click();
+  await openWorkerAccountMenu(page);
   await page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
   await page.getByRole('button', { name: 'Sign out anyway' }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
@@ -258,7 +264,7 @@ test('Worker sign-out discards an unsent entry through the explicit warning, whi
   await navigateInApp(page, '/worker');
   await expect(page.getByRole('heading', { name: 'Today at E2E Shop' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Account' }).click();
+  await openWorkerAccountMenu(page);
   await page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByRole('heading', { name: 'A stock entry was not sent' })).toBeVisible();
   await page.getByRole('button', { name: 'Discard entry' }).click();

@@ -6,7 +6,6 @@ import { ownerShopAnalyticsV1Schema } from '../../packages/sync-contracts/src/ow
 import { requireDisposableE2ETarget } from './support/disposable-target';
 
 const uid = () => randomUUID();
-const shopId = 'd36b097f-aed0-424c-9abf-a2cf2c460794';
 const analyticsReader = 'owner_shop_analytics_v1';
 
 type Target = ReturnType<typeof requireDisposableE2ETarget>;
@@ -110,6 +109,12 @@ test('Owner navigation opens accepted financial screens with validated live read
   test.setTimeout(180_000);
   const target = requireDisposableE2ETarget();
   cleanupTarget = target;
+  const shopId = uid();
+  const shop = await admin(target, '/rest/v1/shops', 'POST', {
+    id: shopId,
+    name: `Owner integration ${shopId.slice(0, 8)}`,
+  });
+  expect(shop.response.status, JSON.stringify(shop.value)).toBe(201);
 
   const email = `owner-integration-${uid()}@example.test`;
   const password = `LunaIntegration-${uid()}-Aa9!`;
@@ -189,7 +194,7 @@ test('Owner navigation opens accepted financial screens with validated live read
   });
   await page.goto('/sign-in');
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill(password);
+  await page.getByRole('textbox', { name: 'Password', exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { name: 'Shop Overview' })).toBeVisible({
     timeout: 60_000,
@@ -453,7 +458,7 @@ test('Owner navigation opens accepted financial screens with validated live read
   });
   await workerPage.goto('/sign-in');
   await workerPage.getByLabel('Email').fill(workerEmail);
-  await workerPage.getByLabel('Password').fill(workerPassword);
+  await workerPage.getByRole('textbox', { name: 'Password', exact: true }).fill(workerPassword);
   await workerPage.getByRole('button', { name: 'Sign in' }).click();
   await expect(workerPage).not.toHaveURL(/\/sign-in$/u, { timeout: 60_000 });
   await workerPage.goto('/owner?view=analytics');

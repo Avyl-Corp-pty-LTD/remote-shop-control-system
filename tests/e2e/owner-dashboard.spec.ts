@@ -140,7 +140,7 @@ function ownerReads() {
       hasMore: false,
       nextCursor: null,
     }),
-    owner_cash_summary: () => ({ asOf, status: 'NO_CURRENT_BUSINESS_SESSION', quality: 'GOOD' }),
+    owner_cash_summary_v2: () => ({ asOf, status: 'NO_CURRENT_BUSINESS_SESSION', quality: 'GOOD' }),
     owner_stock_summary: () => ({
       asOf,
       sourceAsOf: asOf,
@@ -170,6 +170,14 @@ function ownerReads() {
       customersWithHeadroom: 0,
       recentCreditSales: [],
       customers: [],
+    }),
+    owner_credit_customers_page_v1: () => ({
+      contractVersion: 1,
+      asOf,
+      status: 'AVAILABLE',
+      items: [],
+      hasMore: false,
+      nextCursor: null,
     }),
     get_session_close_prerequisites: () => ({ state: 'closed', missingItems: [] }),
     list_stock_products: () => [],
@@ -342,7 +350,7 @@ test('Owner dashboard uses responsive navigation and keeps direct Sales windows 
   await stubRpc(page, handlers, calls);
   await navigateInApp(page, '/owner');
   await expect(page.getByRole('heading', { name: 'Shop Overview' })).toBeVisible();
-  await expect(page.getByText('No session yet').first()).toBeVisible();
+  await expect(page.getByText(/Trading · \d{4}-\d{2}-\d{2}/u).first()).toBeVisible();
   const homeHeadings = await page.locator('.owner-page h2').allTextContents();
   // The original LUNA Overview composition (left column, then right column, then support row).
   const order = [
@@ -592,7 +600,7 @@ test('Home keeps canonical Cash, Sales, and Stock secondary facts visible', asyn
   };
   handlers.owner_home_summary = () => home;
   handlers.owner_session_windows = () => cashSession('ACTIVE');
-  handlers.owner_cash_summary = () => ({
+  handlers.owner_cash_summary_v2 = () => ({
     ...cashFixture({ varianceCents: '-1200', review: { status: 'OPEN', disposition: 'REOPENED' } }),
     sessionId: '11111111-1111-4111-8111-111111111111',
   });
@@ -627,7 +635,7 @@ test('Home keeps canonical Cash, Sales, and Stock secondary facts visible', asyn
   await stubRpc(page, handlers, []);
   await navigateInApp(page, '/owner');
   const modules = page.locator('.owner-module-grid');
-  await expect(modules).toContainText('SHORT R12.00');
+  await expect(modules).toContainText('R12.00 short');
   await expect(modules).toContainText('Review reopened');
   await expect(modules).toContainText('Average per sale (rounded): R25.00');
   await expect(modules).toContainText(
@@ -842,7 +850,7 @@ test('Sales non-available statuses never present zero-like payload fields as fac
     });
     await navigateInApp(page, '/owner/sales');
     await page.getByRole('button', { name: 'Refresh' }).click();
-    await expect(page.getByText(copy, { exact: true })).toBeVisible();
+    await expect(page.getByText(copy)).toBeVisible();
     await expect(page.locator('.owner-page')).not.toContainText('R0.00');
   }
   handlers.owner_sales_summary = (body) => ({
@@ -1050,7 +1058,7 @@ const cashStates = [
   {
     name: 'negative variance is short',
     cash: cashFixture({ varianceCents: '-1200' }),
-    expected: 'SHORT R12.00',
+    expected: 'R12.00 short',
   },
   {
     name: 'positive variance is over',
@@ -1084,7 +1092,7 @@ for (const scenario of cashStates) {
     test.skip(testInfo.project.name !== 'desktop-chromium', 'Cash state matrix runs once');
     await bootSignedIn(page, 'owner');
     const handlers = ownerReads();
-    handlers.owner_cash_summary = () => scenario.cash;
+    handlers.owner_cash_summary_v2 = () => scenario.cash;
     const latestCount = scenario.cash.latestCount;
     if (latestCount) {
       const review = latestCount.review;
@@ -1142,7 +1150,7 @@ test('Home labels a NOT_APPLICABLE cash review as not applicable', async ({ page
   };
   handlers.owner_home_summary = () => home;
   handlers.owner_session_windows = () => cashSession('ACTIVE');
-  handlers.owner_cash_summary = () =>
+  handlers.owner_cash_summary_v2 = () =>
     cashFixture({ review: { status: 'NOT_APPLICABLE', disposition: null } });
   await bootSignedIn(page, 'owner');
   await stubOwnerRpc(page, handlers, []);
@@ -1349,7 +1357,7 @@ test('historical A4 keeps its stored money when current Cash values are also ava
     attemptSeq: 6,
     countedCents: '18000',
   };
-  handlers.owner_cash_summary = () => currentCash;
+  handlers.owner_cash_summary_v2 = () => currentCash;
   handlers.owner_session_windows = () => cashSession('ACTIVE');
   handlers.owner_attention_page = () =>
     attentionPage([cashVarianceAttention(historicalCountId, sessionId, 4)], {
@@ -1772,6 +1780,27 @@ test('Credit displays only bounded allowed summary fields and rejects hidden ide
       },
     ],
   });
+  handlers.owner_credit_customers_page_v1 = () => ({
+    contractVersion: 1,
+    asOf,
+    status: 'AVAILABLE',
+    items: [
+      {
+        customerRef: 'abcdef123456',
+        name: 'Lindiwe',
+        surname: 'Mokoena',
+        outstandingCents: '12500',
+        overdueCents: '300',
+        oldestOpenDueOn: '2026-10-01',
+        banActive: false,
+        banUntilExclusive: null,
+        availableHeadroomCents: '5000',
+        eligibilityReason: 'eligible',
+      },
+    ],
+    hasMore: false,
+    nextCursor: null,
+  });
   await bootSignedIn(page, 'owner');
   await stubRpc(page, handlers, []);
   await navigateInApp(page, '/owner/credit');
@@ -1800,11 +1829,11 @@ test('Cash UNAVAILABLE renders a local error without a fabricated amount', async
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium', 'Cash unavailable state runs once');
   const handlers = ownerReads();
-  handlers.owner_cash_summary = () => ({ asOf, status: 'UNAVAILABLE', quality: 'UNKNOWN' });
+  handlers.owner_cash_summary_v2 = () => ({ asOf, status: 'UNAVAILABLE', quality: 'UNKNOWN' });
   await bootSignedIn(page, 'owner');
   await stubRpc(page, handlers, []);
   await navigateInApp(page, '/owner/cash');
-  await expect(page.getByRole('alert')).toContainText('Cash information unavailable');
+  await expect(page.getByRole('alert')).toContainText('Cash information couldn’t be loaded');
   await expect(page.locator('.owner-page')).not.toContainText('R0.00');
 });
 
@@ -1856,10 +1885,10 @@ test('Credit strict contract rejection does not expose forbidden identity fields
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium', 'Credit parse behavior runs once');
   const invalid = ownerReads();
-  const valid = ownerReads().owner_credit_summary({}) as Record<string, unknown>;
-  invalid.owner_credit_summary = () => ({
+  const valid = ownerReads().owner_credit_customers_page_v1({}) as Record<string, unknown>;
+  invalid.owner_credit_customers_page_v1 = () => ({
     ...valid,
-    customers: [
+    items: [
       {
         customerRef: 'abcdef123456',
         name: 'Allowed',
@@ -1984,7 +2013,7 @@ test('Owner Home, Cash, Credit, and Attention values remain in memory instead of
         params: { productName: 'OWNER_ATTENTION_PRIVATE_SENTINEL', reasonCode: 'low_stock' },
       }),
     ]);
-  handlers.owner_cash_summary = () => cashFixture({ expectedCents: '765432' });
+  handlers.owner_cash_summary_v2 = () => cashFixture({ expectedCents: '765432' });
   handlers.owner_credit_summary = () => ({
     asOf,
     asOfDate: '2026-10-16',
@@ -2012,6 +2041,27 @@ test('Owner Home, Cash, Credit, and Attention values remain in memory instead of
         eligibilityReason: 'eligible',
       },
     ],
+  });
+  handlers.owner_credit_customers_page_v1 = () => ({
+    contractVersion: 1,
+    asOf,
+    status: 'AVAILABLE',
+    items: [
+      {
+        customerRef: 'abcdef123456',
+        name: 'OWNER_CREDIT_PRIVATE_SENTINEL',
+        surname: 'Customer',
+        outstandingCents: '765432',
+        overdueCents: '0',
+        oldestOpenDueOn: null,
+        banActive: false,
+        banUntilExclusive: null,
+        availableHeadroomCents: '1',
+        eligibilityReason: 'eligible',
+      },
+    ],
+    hasMore: false,
+    nextCursor: null,
   });
   await bootSignedIn(page, 'owner');
   await stubRpc(page, handlers, []);
@@ -2098,6 +2148,27 @@ test('Owner content is concealed after an Owner-to-Worker identity change', asyn
       },
     ],
   });
+  handlers.owner_credit_customers_page_v1 = () => ({
+    contractVersion: 1,
+    asOf,
+    status: 'AVAILABLE',
+    items: [
+      {
+        customerRef: switched ? 'bbbbbbbbbbbb' : 'aaaaaaaaaaaa',
+        name: switched ? 'NEW_OWNER_PRIVATE_SENTINEL' : 'OLD_OWNER_PRIVATE_SENTINEL',
+        surname: 'Customer',
+        outstandingCents: switched ? '111' : '765432',
+        overdueCents: '0',
+        oldestOpenDueOn: null,
+        banActive: false,
+        banUntilExclusive: null,
+        availableHeadroomCents: '1',
+        eligibilityReason: 'eligible',
+      },
+    ],
+    hasMore: false,
+    nextCursor: null,
+  });
   await stubRpc(page, handlers, []);
   await navigateInApp(page, '/owner');
   await expect(page.getByText('R7,654.32').first()).toBeVisible();
@@ -2156,6 +2227,27 @@ test('same-shop Owner account switch cannot reuse prior-generation Credit or Cas
         eligibilityReason: 'eligible',
       },
     ],
+  });
+  handlers.owner_credit_customers_page_v1 = () => ({
+    contractVersion: 1,
+    asOf,
+    status: 'AVAILABLE',
+    items: [
+      {
+        customerRef: switched ? 'bbbbbbbbbbbb' : 'aaaaaaaaaaaa',
+        name: switched ? 'NEW_OWNER_PRIVATE_SENTINEL' : 'OLD_OWNER_PRIVATE_SENTINEL',
+        surname: 'Customer',
+        outstandingCents: switched ? '111' : '765432',
+        overdueCents: '0',
+        oldestOpenDueOn: null,
+        banActive: false,
+        banUntilExclusive: null,
+        availableHeadroomCents: '1',
+        eligibilityReason: 'eligible',
+      },
+    ],
+    hasMore: false,
+    nextCursor: null,
   });
   await stubRpc(page, handlers, []);
   await navigateInApp(page, '/owner');
@@ -2225,7 +2317,7 @@ test('real local Supabase Owner Home smoke uses real authentication, membership,
   );
   await page.goto('/');
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill(password);
+  await page.getByRole('textbox', { name: 'Password', exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { name: 'Shop Overview' })).toBeVisible({
     timeout: 60_000,

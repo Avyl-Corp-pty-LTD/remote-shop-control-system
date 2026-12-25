@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
@@ -34,6 +35,31 @@ type AttentionResponse = {
 };
 
 const uid = () => randomUUID();
+
+function fixtureSql(
+  target: ReturnType<typeof requireDisposableE2ETarget>,
+  statement: string,
+): string {
+  return execFileSync(
+    'docker',
+    [
+      'exec',
+      `supabase_db_${target.projectId}`,
+      'psql',
+      '-U',
+      'postgres',
+      '-d',
+      'postgres',
+      '-X',
+      '-At',
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-c',
+      statement,
+    ],
+    { encoding: 'utf8' },
+  ).trim();
+}
 
 async function jsonRequest(
   target: ReturnType<typeof requireDisposableE2ETarget>,
@@ -173,6 +199,8 @@ test('Owner reporting, Activity detail and Attention use live disposable canonic
   const supplierId = uid();
   const purchaseId = uid();
   const purchaseLineId = uid();
+  const purchaseOperationId = uid();
+  const historicalDeviceId = uid();
   const ownerDeviceId = uid();
   const workerDeviceId = uid();
   const shopName = `Live Sprint 13.5 ${uid().slice(0, 8)}`;
@@ -236,35 +264,74 @@ test('Owner reporting, Activity detail and Attention use live disposable canonic
     }),
   });
   expect(opening.code).toBe('opening_recorded');
-  await rpc(target, owner.token, 'create_supplier', {
-    p_supplier_id: supplierId,
-    p_shop_id: shopId,
-    p_name: `Supplier ${shopName}`,
-  });
-  const purchase = await rpc<RpcBody>(target, owner.token, 'purchase_record', {
-    p_envelope: envelope({
-      operationType: 'purchase.record',
-      shopId,
-      actorId: owner.id,
-      deviceId: ownerDeviceId,
-      sessionId,
-      localSequence: 2,
-      payload: {
-        purchaseId,
-        supplierId,
-        purchaseDate: businessDate,
-        lines: [
-          {
-            lineId: purchaseLineId,
-            productId,
-            quantityThousandths: '10000',
-            lineCostCents: '5000',
-          },
-        ],
+  const supplierName = `Supplier ${shopName}`;
+  const createdAt = new Date().toISOString();
+  const purchasePayload = JSON.stringify({
+    purchaseId,
+    supplierId,
+    purchaseDate: businessDate,
+    lines: [
+      {
+        lineId: purchaseLineId,
+        productId,
+        quantityThousandths: '10000',
+        lineCostCents: '5000',
       },
-    }),
+    ],
   });
-  expect(purchase.code).toBe('purchase_recorded');
+  fixtureSql(
+    target,
+    `
+    do $fixture$
+    declare
+      order_envelope jsonb := jsonb_build_object(
+        'envelopeVersion',1,'operationId','${purchaseOperationId}'::uuid,'operationType','purchase.record',
+        'payloadVersion',1,'shopId','${shopId}'::uuid,'actorId','${owner.id}'::uuid,
+        'deviceId','${historicalDeviceId}'::uuid,'localSequence',1,
+        'shopSessionId','${sessionId}'::uuid,'clientCreatedAt','${createdAt}'::timestamptz,
+        'timezone','Africa/Johannesburg','dependencyIds','[]'::jsonb,'payload','${purchasePayload}'::jsonb
+      );
+      parsed jsonb;
+      fingerprint bytea;
+    begin
+      parsed := private.parse_operation_envelope(order_envelope);
+      fingerprint := private.operation_semantic_hash(parsed);
+      perform set_config('request.jwt.claim.sub','${owner.id}',true);
+      perform set_config('request.jwt.claims','{"sub":"${owner.id}","role":"authenticated","aud":"authenticated"}',true);
+      perform set_config('avyl.supplier_write','${shopId}:${supplierId}',true);
+      insert into public.suppliers(shop_id,id,name,created_by,updated_by)
+        values('${shopId}','${supplierId}','${supplierName}','${owner.id}','${owner.id}');
+      insert into public.devices(shop_id,id,first_seen_by)
+        values('${shopId}','${historicalDeviceId}','${owner.id}');
+      perform set_config('avyl.operation_claim','${shopId}:${purchaseOperationId}',true);
+      insert into public.operations(shop_id,operation_id,operation_type,payload_version,envelope_version,semantic_hash,
+        hash_version,actor_user_id,actor_role,device_id,local_sequence,shop_session_id,client_created_at,timezone,state)
+        values('${shopId}','${purchaseOperationId}','purchase.record',1,1,fingerprint,1,'${owner.id}','owner',
+          '${historicalDeviceId}',1,'${sessionId}','${createdAt}'::timestamptz,'Africa/Johannesburg','claimed');
+      insert into public.operation_payloads(shop_id,operation_id,payload)
+        values('${shopId}','${purchaseOperationId}',order_envelope->'payload');
+      perform set_config('avyl.operation_execute','${shopId}:${purchaseOperationId}',true);
+      perform set_config('avyl.inventory_write','${shopId}:${purchaseOperationId}',true);
+      insert into public.purchases(id,shop_id,operation_id,shop_session_id,actor_user_id,origin,supplier_id,supplier_name,purchase_date)
+        values('${purchaseId}','${shopId}','${purchaseOperationId}','${sessionId}','${owner.id}','owner_procurement',
+          '${supplierId}','${supplierName}',(order_envelope->'payload'->>'purchaseDate')::date);
+      insert into public.purchase_lines(id,shop_id,purchase_id,product_id,unit_code,product_name,quantity)
+        select '${purchaseLineId}','${shopId}','${purchaseId}',p.id,p.unit_code,p.name,10
+        from public.products p where p.id='${productId}' and p.shop_id='${shopId}';
+      insert into public.purchase_line_costs(shop_id,purchase_line_id,line_cost_cents)
+        values('${shopId}','${purchaseLineId}',5000);
+      perform private.finish_operation('${shopId}'::uuid,'${purchaseOperationId}'::uuid,'accepted','purchase_recorded',
+        jsonb_build_object('entity_refs',jsonb_build_array(jsonb_build_object('type','purchase','id','${purchaseId}'))));
+    end
+    $fixture$;
+  `,
+  );
+  expect(
+    fixtureSql(
+      target,
+      `select (select state from public.operations where shop_id='${shopId}' and operation_id='${purchaseOperationId}')||'|'||(select new_orders_allowed::text from private.procurement_policy);`,
+    ),
+  ).toBe('accepted|false');
   const receipt = await rpc<RpcBody>(target, worker.token, 'purchase_receive', {
     p_envelope: {
       ...envelope({
@@ -317,7 +384,7 @@ test('Owner reporting, Activity detail and Attention use live disposable canonic
 
   await page.goto('/sign-in');
   await page.getByLabel('Email').fill(owner.email);
-  await page.getByLabel('Password').fill(owner.password);
+  await page.getByRole('textbox', { name: 'Password', exact: true }).fill(owner.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { name: 'Shop Overview' })).toBeVisible({
     timeout: 60_000,

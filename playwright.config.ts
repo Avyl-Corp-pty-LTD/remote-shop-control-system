@@ -7,6 +7,9 @@ const anonKey = localSupabase.ANON_KEY;
 
 export default defineConfig({
   testDir: './tests/e2e',
+  // The first-run journey intentionally starts from an uninitialized disposable database. Keep
+  // DB-backed browser journeys ordered so another live fixture cannot initialize that target first.
+  workers: process.env.CI ? 1 : undefined,
   use: { baseURL: 'http://127.0.0.1:4173' },
   projects: [
     { name: 'desktop-chromium', testMatch: '**/*.spec.ts', use: { ...devices['Desktop Chrome'] } },
