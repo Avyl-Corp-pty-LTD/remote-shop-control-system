@@ -23,7 +23,9 @@ import {
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
 function main(argv) {
-  const continueOnFailure = argv.includes('--continue-on-failure');
+  const continueOnFailure =
+    argv.includes('--continue-on-failure') ||
+    process.env.RCSS_INTEGRATION_CONTINUE_ON_FAILURE === 'true';
   if (argv.includes('--list')) {
     for (const suite of INTEGRATION_SUITES) console.log(suite);
     return 0;

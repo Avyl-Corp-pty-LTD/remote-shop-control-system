@@ -9,6 +9,10 @@ on:
         description: Resume after suites already verified on this commit (blank runs all suites)
         required: false
         type: string
+      integration_continue_on_failure:
+        description: Diagnostic mode to run every selected integration suite and report all failures
+        required: false
+        type: boolean
 
 jobs:
   foundation:
@@ -48,6 +52,7 @@ jobs:
         # push and pull request runs leave the input blank and always cover the full list.
         env:
           RCSS_INTEGRATION_START: ${{ github.event.inputs.integration_start }}
+          RCSS_INTEGRATION_CONTINUE_ON_FAILURE: ${{ github.event.inputs.integration_continue_on_failure }}
         run: node scripts/with-disposable-supabase.mjs node scripts/run-integration-suites.mjs
       # migration-stop-paths rebuilds the database, which changes its live system identifier.
       - run: node scripts/ci-disposable-supabase.mjs adopt-identity

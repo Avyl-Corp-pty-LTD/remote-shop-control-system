@@ -220,6 +220,11 @@ test('the real aggregate and destructive runners require the same explicit dispo
   );
   assert.match(
     aggregate,
+    /process\.env\.RCSS_INTEGRATION_CONTINUE_ON_FAILURE === 'true'/u,
+    'diagnostic CI runs every selected suite while collecting failures',
+  );
+  assert.match(
+    aggregate,
     /for \(let attempt = 1; attempt <= 2; attempt \+= 1\) \{\s*before = requireDisposableSupabase\(disposableConfigFromEnvironment\(env\)\)[\s\S]*?'db', 'reset', '--local'/u,
     'the per-child destructive reset is pinned to the verified disposable workdir',
   );
