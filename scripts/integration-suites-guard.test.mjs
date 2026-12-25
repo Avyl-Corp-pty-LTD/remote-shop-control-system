@@ -227,15 +227,23 @@ test('the real aggregate and destructive runners require the same explicit dispo
     /observeRebuiltDisposableIdentity[\s\S]*?requireDisposableSupabase\(disposableConfigFromEnvironment\(env\)\)[\s\S]*?sprint-13-3-platform-baseline\.sql/u,
     'every rebuilt disposable database is identity-checked before reviewed platform provisioning is restored',
   );
-  assert.match(stopPaths, /requireDisposableSupabase\(disposableConfigFromEnvironment\(\)\)/u);
-  assert.match(stopPaths, /--workdir', disposable\.workdir/u);
+  assert.match(
+    stopPaths,
+    /import \{ localSupabaseEnvironment \} from '\.\/local-supabase-env\.mjs';[\s\S]*?const disposable = localSupabaseEnvironment\(\);[\s\S]*?disposable\.E2E_WORKDIR/u,
+    'the destructive stop-path runner uses the shared guarded target and its approved workdir',
+  );
+  assert.match(stopPaths, /--workdir',[\s\S]*?disposable\.E2E_WORKDIR/u);
   assert.deepEqual(
     validateRepositoryIntegrationSuites(),
     [],
     'reset and lifecycle scripts remain identity-guarded',
   );
   for (const script of resetScripts)
-    assert.match(script, /requireDisposableSupabase\(disposableConfigFromEnvironment\(\)\)/u);
+    assert.match(
+      script,
+      /import \{ localSupabaseEnvironment \} from '\.\/local-supabase-env\.mjs';[\s\S]*?localSupabaseEnvironment\(\)/u,
+      'reset scripts use the shared guarded target resolver',
+    );
 });
 
 const e2eRunner = 'scripts/owner-financial-position-api.test.mjs';
