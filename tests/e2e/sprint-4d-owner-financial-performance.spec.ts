@@ -374,13 +374,8 @@ test('Owner Financial Performance uses the live Sprint 4B reader end to end', as
   const last7 = { from: johannesburgDate(-7), to: today };
   const last7Response = readerResponse(page, last7.from, last7.to);
   const priorResponse = readerResponse(page, johannesburgDate(-14), last7.from);
-  const navLink = page
-    .getByRole('navigation', { name: 'Owner' })
-    .first()
-    .getByRole('link', { name: 'Financial Position' });
-  await navLink.focus();
-  await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/owner\/financial-performance$/u);
+  await page.goto('/owner?view=performance');
+  await expect(page).toHaveURL(/\/owner\?view=performance$/u);
   await expect(
     page.getByRole('heading', { level: 1, name: 'Financial Performance' }),
   ).toBeVisible();

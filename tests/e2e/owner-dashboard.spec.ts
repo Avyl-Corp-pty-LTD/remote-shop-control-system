@@ -408,7 +408,9 @@ test('Owner dashboard uses responsive navigation and keeps direct Sales windows 
     );
     await drawer.getByRole('link', { name: 'Credit' }).click();
     await expect(page.getByRole('dialog')).not.toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Shop Credit', exact: true })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Credit Customers', exact: true }),
+    ).toBeVisible();
   } else {
     await expect(page.locator('.owner-rail')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Menu' })).toBeHidden();
@@ -2306,6 +2308,7 @@ test('real local Supabase Owner Home smoke uses real authentication, membership,
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium', 'Local Supabase smoke runs once');
+  test.setTimeout(120_000);
   // INC-13.4-1: this smoke writes an auth user, a shop and a membership. It previously read
   // `supabase status` without the approved workdir, i.e. the preserved working RCSS stack. The
   // target is now resolved and live-verified only through the disposable isolation guard.

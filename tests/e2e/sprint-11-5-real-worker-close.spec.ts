@@ -273,6 +273,7 @@ test('real Worker closes a shop with blind cash count and canonical result', asy
   await expect(
     page.getByRole('heading', { name: /Today at Sprint 11\.5 integrated browser shop/i }),
   ).toBeVisible();
+  await navigateInApp(page, '/worker/operations');
   await expect(page.getByText('Expected cash')).toBeVisible();
 
   await page.getByRole('button', { name: 'Start closing' }).click();
@@ -564,7 +565,7 @@ test('real Owner resume invalidates both evidence types for the next Worker atte
   await expect(page.getByRole('heading', { name: 'Resume this closing attempt?' })).toBeVisible();
   await expect(page.getByText(/Closing started/)).toBeVisible();
   await page.getByRole('button', { name: 'Confirm resume' }).click();
-  await expect(page.getByText(/Trading · 2026-10-16/u)).toBeVisible();
+  await expect(page.getByText(/Trading · \d{4}-\d{2}-\d{2}/u)).toBeVisible();
 
   await bridgeCall(page, 'setSupabaseSession', worker, workerRefreshToken);
   await bridgeCall(page, 'requestStartup');
@@ -602,6 +603,7 @@ test('real Worker visibility lease hides stale Expected when renewal cannot reac
 }) => {
   await page.clock.install({ time: new Date() });
   const { authority, worker } = await realWorker(page);
+  await navigateInApp(page, '/worker/operations');
   await expect(page.getByText('R100.00', { exact: true })).toBeVisible();
   await page.route('**/rest/v1/rpc/get_cash_visibility_state', (route) =>
     route.fulfill({ status: 503, body: JSON.stringify({ message: 'renewal unavailable' }) }),

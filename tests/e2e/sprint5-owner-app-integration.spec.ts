@@ -142,6 +142,19 @@ test('Owner navigation opens accepted financial screens with validated live read
   const accessToken = (login.value as { access_token: string }).access_token;
   const fromDate = johannesburgDate(0);
   const toDateExclusive = johannesburgDate(1);
+  const sessionId = uid();
+  const opened = await request(target, '/rest/v1/rpc/open_shop_session', {
+    token: accessToken,
+    method: 'POST',
+    body: { p_session_id: sessionId, p_shop_id: shopId },
+  });
+  expect(opened.response.ok, JSON.stringify(opened.value)).toBeTruthy();
+  const activated = await request(target, '/rest/v1/rpc/activate_shop_session', {
+    token: accessToken,
+    method: 'POST',
+    body: { p_session_id: sessionId },
+  });
+  expect(activated.response.ok, JSON.stringify(activated.value)).toBeTruthy();
   const direct = await request(target, `/rest/v1/rpc/${analyticsReader}`, {
     token: accessToken,
     method: 'POST',

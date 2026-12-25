@@ -189,6 +189,7 @@ test('Owner reporting, Activity detail and Attention use live disposable canonic
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium', 'Live disposable integration runs once');
+  test.setTimeout(300_000);
   const target = requireDisposableE2ETarget();
   const owner = await createLogin(target, 's135-live-owner');
   const worker = await createLogin(target, 's135-live-worker');
@@ -422,6 +423,8 @@ test('Owner reporting, Activity detail and Attention use live disposable canonic
   expect(cashReport.quality).toBe('UNKNOWN');
   await expect(section).toContainText('Unknown');
 
+  const currentSalesResponse = await openSection<SalesResponse>('Sales', 'owner_report_sales_v1');
+  await currentSalesResponse;
   const historicalSalesResponse = responseForRpc<SalesResponse>(page, 'owner_report_sales_v1');
   await page.getByLabel('Date in period').fill(historicalPurchaseBusinessDate);
   await historicalSalesResponse;

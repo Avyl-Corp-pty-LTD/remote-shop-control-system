@@ -4,7 +4,7 @@ test('configured browser build protects owner and worker routes before authentic
   page,
 }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Welcome to LUNA' })).toBeVisible();
   await page.goto('/owner');
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await page.goto('/worker');

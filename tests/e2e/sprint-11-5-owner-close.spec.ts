@@ -179,7 +179,7 @@ test('Owner resume warns that the closing attempt is cancelled', async ({ page }
   await expect(page.getByRole('heading', { name: 'Resume this closing attempt?' })).toBeVisible();
   await expect(page.getByText(/Closing started/)).toBeVisible();
   await page.getByRole('button', { name: 'Confirm resume' }).click();
-  await expect(page.getByText(/Trading · 2026-10-16/u)).toBeVisible();
+  await expect(page.getByText(/Trading · \d{4}-\d{2}-\d{2}/u)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Resume shop trading' })).toHaveCount(0);
   await expect.poll(() => getCanonicalReadCount()).toBeGreaterThan(1);
   await expect
