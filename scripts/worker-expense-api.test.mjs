@@ -323,6 +323,213 @@ assert.equal(
   'accepted/sale_recorded',
   'the lane advances past the terminal expense',
 );
+// ---------------------------------------------------------------------------
+// Read privacy
+// ---------------------------------------------------------------------------
+const shopQuery = `shop_id=eq.${shopId}&select=*`;
+const ownerExpenses = await rows(owner.token, 'expense_view', shopQuery);
+assert.ok(ownerExpenses.length >= 4, 'the Owner reads same-shop expense detail');
+assert.ok(ownerExpenses.every((row) => typeof row.amount_cents === 'string'));
+assert.ok(ownerExpenses.some((row) => row.description === 'Other: Bread'));
+for (const [label, who] of [
+  ['Worker 1', worker1],
+  ['Worker 2', worker2],
+  ['other-shop Owner', outsider],
+  ['revoked Owner', revokedOwner],
+])
+  assert.equal(
+    (await rows(who.token, 'expense_view', shopQuery)).length,
+    0,
+    `${label} reads zero expense detail`,
+  );
+assert.ok(
+  (await serviceRows('expense_view', shopQuery)).length >= 4,
+  'service_role keeps internal expense reads',
+);
+assert.equal(
+  (await request(`/rest/v1/expenses?${shopQuery}`, { token: worker1.token })).response.status,
+  403,
+  'direct expenses table access stays denied',
+);
+
+const ownerMovements = await rows(owner.token, 'cash_movement_view', shopQuery);
+assert.ok(ownerMovements.length >= 5);
+for (const [who, label] of [
+  [worker1, 'Worker 1'],
+  [worker2, 'Worker 2'],
+]) {
+  const own = await rows(who.token, 'cash_movement_view', shopQuery);
+  assert.ok(own.length >= 1, `${label} keeps their own movements`);
+  assert.ok(
+    own.every((row) => row.actor_user_id === who.id),
+    `${label} sees only their own cash actor rows`,
+  );
+}
+for (const who of [outsider, revokedOwner])
+  assert.equal((await rows(who.token, 'cash_movement_view', shopQuery)).length, 0);
+
+// Deposits use the approved custody request/Owner approval/Worker handoff path.
+// Each Worker remains the custodian; the Owner can read both completed deposits.
+const custodyDevices = new Map([
+  [owner.id, randomUUID()],
+  [worker1.id, randomUUID()],
+  [worker2.id, randomUUID()],
+]);
+for (const actor of [owner, worker1, worker2])
+  await call(actor.token, 'register_device_actor', {
+    p_shop_id: shopId,
+    p_device_id: custodyDevices.get(actor.id),
+  });
+const custodySequence = new Map();
+function custodyEnvelope(actor, operationType, payload, payloadVersion = 1) {
+  const localSequence = (custodySequence.get(actor.id) ?? 0) + 1;
+  custodySequence.set(actor.id, localSequence);
+  return {
+    envelopeVersion: 1,
+    operationId: randomUUID(),
+    operationType,
+    payloadVersion,
+    shopId,
+    actorId: actor.id,
+    actorMembershipId: memberships.get(actor.id),
+    deviceId: custodyDevices.get(actor.id),
+    localSequence,
+    shopSessionId: sessionId,
+    clientCreatedAt: new Date().toISOString(),
+    timezone: 'Africa/Johannesburg',
+    dependencyIds: [],
+    payload,
+  };
+}
+for (const actor of [worker1, worker2]) {
+  const requestId = randomUUID();
+  const request = await call(actor.token, 'cash_deposit_command', {
+    p_envelope: custodyEnvelope(actor, 'cash_deposit.request', {
+      requestId,
+      amountCents: '100',
+    }),
+  });
+  assert.equal(request.state, 'accepted', JSON.stringify(request));
+  const approval = await call(owner.token, 'cash_deposit_command', {
+    p_envelope: custodyEnvelope(owner, 'cash_deposit.decision', {
+      requestId,
+      decision: 'approve',
+      amountCents: '100',
+      custodianUserId: actor.id,
+    }),
+  });
+  assert.equal(approval.state, 'accepted', JSON.stringify(approval));
+  const handoff = await call(actor.token, 'bank_deposit_record', {
+    p_envelope: custodyEnvelope(
+      actor,
+      'bank_deposit.record',
+      { depositId: requestId, requestId, custodianUserId: actor.id, amountCents: '100' },
+      2,
+    ),
+  });
+  assert.equal(handoff.code, 'cash_handed_over', JSON.stringify(handoff));
+}
+const ownerDeposits = await call(owner.token, 'cash_deposit_custody_v1', { p_shop_id: shopId });
+assert.equal(ownerDeposits.items.length, 2, 'the Owner reads every same-shop custody request');
+for (const who of [worker1, worker2]) {
+  const own = await call(who.token, 'cash_deposit_custody_v1', { p_shop_id: shopId });
+  assert.equal(own.items.length, 1, 'a Worker reads only their own custody request');
+  assert.equal(own.items[0].requesterUserId, who.id);
+}
+const outsiderCustody = await request('/rest/v1/rpc/cash_deposit_custody_v1', {
+  token: outsider.token,
+  method: 'POST',
+  body: { p_shop_id: shopId },
+});
+assert.notEqual(outsiderCustody.response.status, 200, 'a non-member cannot read custody history');
+const enableClosingGate = () =>
+  admin('/rest/v1/rpc/enable_closing_regime_activation', 'POST', {
+    p_capability_version: 'worker-expense-api-closing-v1',
+    p_enabled_by: owner.id,
+  });
+let closingGate = await enableClosingGate();
+if (closingGate.data?.code === '57014') closingGate = await enableClosingGate();
+assert.equal(closingGate.response.status, 200, closingGate.raw);
+const activateClosing = async () =>
+  admin('/rest/v1/rpc/activate_stock_count_regime', 'POST', {
+    p_shop_id: shopId,
+    p_activated_by: owner.id,
+  });
+let closingRegime = await activateClosing();
+if (closingRegime.data?.code === '57014') closingRegime = await activateClosing();
+assert.equal(closingRegime.response.status, 200, closingRegime.raw);
+await call(owner.token, 'begin_shop_closing_v2', {
+  p_session_id: sessionId,
+  p_blind_contract: 3,
+});
+const countDeviceId = randomUUID();
+await call(worker1.token, 'register_device_actor', {
+  p_shop_id: shopId,
+  p_device_id: countDeviceId,
+});
+const blindContext = await call(worker1.token, 'get_cash_count_context', {
+  p_shop_id: shopId,
+  p_session_id: sessionId,
+});
+const submittedCashCount = await call(worker1.token, 'cash_count', {
+  p_envelope: {
+    ...custodyEnvelope(
+      worker1,
+      'cash.count',
+      {
+        countId: randomUUID(),
+        countedCents: '1000',
+        blindContext,
+        localPhysicalOperationAttestation: {
+          queued: 0,
+          leased: 0,
+          awaitingDependencies: 0,
+          needsAttention: 0,
+          rejected: 0,
+          localRecovery: 0,
+        },
+      },
+      2,
+    ),
+    deviceId: countDeviceId,
+    localSequence: 1,
+  },
+});
+assert.equal(submittedCashCount.code, 'cash_counted');
+const ownerCountResult = await call(owner.token, 'get_cash_count_result', {
+  p_shop_id: shopId,
+  p_session_id: sessionId,
+});
+assert.equal(ownerCountResult.visibility, 'revealed_post_count');
+assert.equal(ownerCountResult.countedCents, '1000');
+const workerCountResult = await call(worker1.token, 'get_cash_count_result', {
+  p_shop_id: shopId,
+  p_session_id: sessionId,
+});
+assert.equal(workerCountResult.visibility, 'revealed_post_count');
+assert.equal(workerCountResult.countedCents, '1000');
+assert.deepEqual(
+  await call(worker2.token, 'get_cash_count_result', {
+    p_shop_id: shopId,
+    p_session_id: sessionId,
+  }),
+  { visibility: 'blind' },
+  'another Worker reads no foreign count',
+);
+const outsiderCountResult = await request('/rest/v1/rpc/get_cash_count_result', {
+  token: outsider.token,
+  method: 'POST',
+  body: { p_shop_id: shopId, p_session_id: sessionId },
+});
+assert.notEqual(
+  outsiderCountResult.response.status,
+  200,
+  'non-member cannot read cash count results',
+);
+await call(owner.token, 'resume_shop_trading', { p_session_id: sessionId });
+
+// Keep intentionally unresolved sale operations after the closing count: the
+// close contract correctly refuses to count while financial operations wait.
 const saleWaiting = await call(worker1.token, 'record_digital_sale', {
   p_envelope: envelope(
     worker1,
@@ -376,90 +583,6 @@ assert.equal(
   'Sale missing-session waiting is unchanged',
 );
 
-// ---------------------------------------------------------------------------
-// Read privacy
-// ---------------------------------------------------------------------------
-const shopQuery = `shop_id=eq.${shopId}&select=*`;
-const ownerExpenses = await rows(owner.token, 'expense_view', shopQuery);
-assert.ok(ownerExpenses.length >= 4, 'the Owner reads same-shop expense detail');
-assert.ok(ownerExpenses.every((row) => typeof row.amount_cents === 'string'));
-assert.ok(ownerExpenses.some((row) => row.description === 'Other: Bread'));
-for (const [label, who] of [
-  ['Worker 1', worker1],
-  ['Worker 2', worker2],
-  ['other-shop Owner', outsider],
-  ['revoked Owner', revokedOwner],
-])
-  assert.equal(
-    (await rows(who.token, 'expense_view', shopQuery)).length,
-    0,
-    `${label} reads zero expense detail`,
-  );
-assert.ok(
-  (await serviceRows('expense_view', shopQuery)).length >= 4,
-  'service_role keeps internal expense reads',
-);
-assert.equal(
-  (await request(`/rest/v1/expenses?${shopQuery}`, { token: worker1.token })).response.status,
-  403,
-  'direct expenses table access stays denied',
-);
-
-const ownerMovements = await rows(owner.token, 'cash_movement_view', shopQuery);
-assert.ok(ownerMovements.length >= 5);
-for (const [who, label] of [
-  [worker1, 'Worker 1'],
-  [worker2, 'Worker 2'],
-]) {
-  const own = await rows(who.token, 'cash_movement_view', shopQuery);
-  assert.ok(own.length >= 1, `${label} keeps their own movements`);
-  assert.ok(
-    own.every((row) => row.actor_user_id === who.id),
-    `${label} sees only their own cash actor rows`,
-  );
-}
-for (const who of [outsider, revokedOwner])
-  assert.equal((await rows(who.token, 'cash_movement_view', shopQuery)).length, 0);
-
-// Deposits and counts: Owner and each Worker record their own.
-const bankedOn = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'Africa/Johannesburg',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-}).format(new Date());
-for (const actor of [worker1, worker2, owner]) {
-  const deposit = await call(actor.token, 'bank_deposit_record', {
-    p_envelope: envelope(actor, 'bank_deposit.record', 1, {
-      depositId: randomUUID(),
-      amountCents: '100',
-      bankedOn,
-    }),
-  });
-  assert.equal(deposit.state, 'accepted', JSON.stringify(deposit));
-}
-const ownerDeposits = await rows(owner.token, 'bank_deposit_view', shopQuery);
-assert.equal(ownerDeposits.length, 3, 'the Owner reads every same-shop deposit');
-for (const who of [worker1, worker2]) {
-  const own = await rows(who.token, 'bank_deposit_view', shopQuery);
-  assert.equal(own.length, 1, 'a Worker reads only their own deposit');
-  assert.equal(own[0].actor_user_id, who.id);
-}
-assert.equal((await rows(outsider.token, 'bank_deposit_view', shopQuery)).length, 0);
-await call(owner.token, 'begin_shop_closing', { p_session_id: sessionId });
-await call(worker1.token, 'cash_count', {
-  p_envelope: envelope(worker1, 'cash.count', 1, { countId: randomUUID(), countedCents: '1000' }),
-});
-assert.equal((await rows(owner.token, 'cash_count_view', shopQuery)).length, 1);
-assert.equal((await rows(worker1.token, 'cash_count_view', shopQuery)).length, 1);
-assert.equal(
-  (await rows(worker2.token, 'cash_count_view', shopQuery)).length,
-  0,
-  'another Worker reads no foreign count',
-);
-assert.equal((await rows(outsider.token, 'cash_count_view', shopQuery)).length, 0);
-await call(owner.token, 'resume_shop_trading', { p_session_id: sessionId });
-
 // The shop-level worker snapshot still proves another Worker's accepted movement.
 const snapshot = await call(worker2.token, 'worker_sync_snapshot', {
   p_shop_id: shopId,
@@ -512,8 +635,22 @@ assert.equal(
 // ---------------------------------------------------------------------------
 // Owner attention reader
 // ---------------------------------------------------------------------------
-const attention = (token, args = {}) =>
-  call(token, 'list_owner_expense_attention', { p_shop_id: shopId, ...args });
+const attention = async (token, args = {}) => {
+  const body = { p_shop_id: shopId, ...args };
+  let result = await request('/rest/v1/rpc/list_owner_expense_attention', {
+    token,
+    method: 'POST',
+    body,
+  });
+  if (result.data?.code === '57014')
+    result = await request('/rest/v1/rpc/list_owner_expense_attention', {
+      token,
+      method: 'POST',
+      body,
+    });
+  assert.equal(result.response.status, 200, `list_owner_expense_attention: ${result.raw}`);
+  return Array.isArray(result.data) ? result.data[0] : result.data;
+};
 const firstPage = await attention(owner.token, { p_limit: 50 });
 const listed = new Map(firstPage.rows.map((row) => [row.operationId, row]));
 assert.ok(listed.has(missingSession.operationId), 'missing-session attempt is listed');

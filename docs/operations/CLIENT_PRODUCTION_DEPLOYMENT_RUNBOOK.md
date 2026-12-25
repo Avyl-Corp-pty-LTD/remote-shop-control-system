@@ -44,7 +44,7 @@ The build writes `apps/web/dist/_headers` from the emitted HTML and chosen Supab
 
 ### Custom domain and previews
 
-In Cloudflare Pages, attach `app.b3qco.co.za` to the project, then use the CNAME target Cloudflare presents. The domain must be attached in Pages before the DNS CNAME is added. If Namhost does not activate Cloudflare nameservers, ask Namhost whether its DNS editor supports a CNAME for `app`; do not edit DNS until the CEO approves the exact record. Confirm TLS is active, `/` and deep links load, and security/cache headers are present.
+The existing Pages project is `b3qco-luna`, linked to `Avyl-Corp-pty-LTD/remote-shop-control-system` on `main`. Its production deployment is intentionally disabled while PR #3 acceptance is in progress; preview deployments are disabled and have no Supabase backend variables. After the accepted release is promoted, enable production deployments for `main`, verify the deployed build at `b3qco-luna.pages.dev`, attach `app.b3qco.co.za` in Pages, then add the explicit CNAME `app` to the Pages target shown by Cloudflare. Preserve the existing wildcard and all mail records. Confirm TLS is active, `/` and deep links load, and security/cache headers are present. Cloudflare currently reports no explicit `app` record and no attached custom domain.
 
 ## 3. Clean hosted Supabase prerequisites
 
@@ -97,9 +97,9 @@ Use an organization-owned transactional email provider approved by the CEO. Set 
 
 ## 7. Backup, restore and incident response
 
-The current B3QCO project is Free. Do not treat Free as an acceptable backup posture for live financial records: confirm the current Supabase plan limits in its dashboard before launch. Obtain CEO approval for the plan/PITR expenditure needed to meet the agreed financial-data recovery target. A database backup does not imply Storage object bytes, Edge Function code/secrets, SMTP settings, Auth templates/redirects, Cloudflare variables, DNS, or Vault key recovery are included.
+The current B3QCO project is Free and the client has decided not to upgrade or incur additional expenditure. Supabase Free does not provide managed daily backups. The proposed no-paid-service arrangement and its blockers are recorded in [luna-production-backup-recovery.md](luna-production-backup-recovery.md). A database backup does not imply Storage object bytes, Edge Function code/secrets, SMTP settings, Auth templates/redirects, Cloudflare variables, DNS, or Vault key recovery are included.
 
-Before launch, document client-approved RPO/RTO. Minimum proposal for sign-off: database RPO no worse than 24 hours and RTO within one business day, with scheduled off-site export and a successful restore drill; if the client requires lower data loss, select PITR and rehearse it. Backup ownership belongs to the client account owner with a named AVYL operator. Store exports encrypted in client-controlled off-site storage with a checksum and access log. Back up `shop-evidence` objects separately. Store Vault key recovery copies separately from database backup.
+The requested targets are RPO at most 24 hours and RTO within one business day. They remain unproven until encrypted daily database and Storage exports, off-site retention, alerts, two-custodian Vault recovery, and an isolated restore drill are operational. Do not claim these targets from a runbook alone. Store Vault recovery copies separately from database backup.
 
 Restore drill: restore the chosen database backup to a **new isolated project**, restore evidence objects, restore/verify Vault secrets, reapply role timeouts and platform prerequisites, redeploy the exact Edge Function source and secrets, restore Auth/SMTP/templates/redirects, verify Pages points at the intended restored backend, run readiness and compare sampled sale/cash/stock totals. Record actual RPO/RTO. A restored database without its Vault keys or evidence objects is not a complete recovery.
 

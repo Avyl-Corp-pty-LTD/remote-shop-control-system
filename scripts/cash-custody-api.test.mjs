@@ -666,7 +666,9 @@ const revoked = await admin(
     revoked_at: new Date().toISOString(),
   },
 );
-assert.equal(revoked.response.status, 204, JSON.stringify(revoked.body));
+assert.equal(revoked.response.status, 200, JSON.stringify(revoked.body));
+assert.equal(revoked.body.length, 1, 'the targeted custodian membership was updated');
+assert.ok(revoked.body[0].revoked_at, 'the custodian membership is revoked');
 const revokedCustodianHandover = await custodyRpc(
   worker.token,
   'bank_deposit_record',

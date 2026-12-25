@@ -196,6 +196,23 @@ integration('Owner refund read-model contract on the disposable stack (DRIFT-T1,
       ).code,
     ).toBe('opening_recorded');
 
+    const refundPolicy = await rpc(owner.token, 'owner_set_refund_policy_v2', {
+      p_shop_id: shopId,
+      p_return_window_days: 10,
+      p_worker_per_refund_cents: '10000',
+      p_worker_daily_cents: '20000',
+      p_shop_daily_cents: '1000000000',
+      p_allowed_reasons: ['customer_return'],
+      p_allowed_conditions: ['returned_sellable'],
+      p_require_return: false,
+      p_allow_card_funded_cash: true,
+      p_owner_approval_reasons: ['outside_policy'],
+      p_blocked_reasons: ['fraud'],
+      p_repeat_refund_threshold: 2,
+      p_card_rules_confirmed: true,
+    });
+    expect(refundPolicy.code, JSON.stringify(refundPolicy)).toBe('refund_policy_saved');
+
     async function saleWithRefund(authorizer: Actor) {
       const saleId = randomUUID();
       const lineId = randomUUID();
@@ -254,13 +271,13 @@ integration('Owner refund read-model contract on the disposable stack (DRIFT-T1,
       expect(authorized.code, JSON.stringify(authorized)).toBe('refund_authorized');
       return entity(authorized, 'refund_authorization');
     }
-    const start = async (authorizationId: string, method: 'cash' | 'card') =>
+    const start = async (authorizationId: string) =>
       entity(
         await rpc(worker.token, 'sale_refund_attempt_start', {
           p_envelope: envelope(worker, 'sale.refund.attempt_start', {
             authorizationId,
-            method,
-            expectedAmountCents: method === 'cash' ? '700' : '500',
+            method: 'cash',
+            expectedAmountCents: '1200',
           }),
         }),
         'refund_attempt',
@@ -281,19 +298,16 @@ integration('Owner refund read-model contract on the disposable stack (DRIFT-T1,
     // Authorised with legs, no attempt.
     await saleWithRefund(owner);
     // Executing with an unresolved attempt.
-    await start(await saleWithRefund(owner), 'card');
-    // An `uncertain` report (the attempt stays unresolved) and a `not_executed` report. The card
-    // leg must be executed before a cash attempt may start (13.2B `refund_card_leg_first`).
-    await report(await start(await saleWithRefund(owner), 'card'), 'uncertain');
-    await report(await start(await saleWithRefund(owner), 'card'), 'not_executed');
+    await start(await saleWithRefund(owner));
+    // An `uncertain` report (the attempt stays unresolved) and a `not_executed` report.
+    await report(await start(await saleWithRefund(owner)), 'uncertain');
+    await report(await start(await saleWithRefund(owner)), 'not_executed');
     // Executed, not finalised.
     const executed = await saleWithRefund(owner);
-    await report(await start(executed, 'card'), 'executed');
-    await report(await start(executed, 'cash'), 'executed');
+    await report(await start(executed), 'executed');
     // Completed.
     const completed = await saleWithRefund(owner);
-    await report(await start(completed, 'card'), 'executed');
-    await report(await start(completed, 'cash'), 'executed');
+    await report(await start(completed), 'executed');
     expect(
       (
         await rpc(worker.token, 'sale_refund_finalize', {
@@ -411,7 +425,7 @@ integration('Owner refund read-model contract on the disposable stack (DRIFT-T1,
     );
     expect(Object.keys(home.refundLifecycle).sort()).toEqual([...REFUND_LIFECYCLE_KEYS].sort());
     expect(home.refundLifecycle.unresolvedAttempts).toBe(2);
-    expect(home.refundLifecycle.executedNotCompleted).toBe(2);
+    expect(home.refundLifecycle.executedNotCompleted).toBe(1);
     expect(home.refundLifecycle.revokedAuthorizerUntouched).toBe(1);
 
     const tasks = refundExecutionTasksSchema.parse(

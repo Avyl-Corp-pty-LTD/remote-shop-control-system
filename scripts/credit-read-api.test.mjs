@@ -31,7 +31,7 @@ const dbUrl = env.DB_URL;
 const api = new URL(env.API_URL);
 assert.equal(api.protocol, 'http:');
 assert.equal(api.hostname, '127.0.0.1');
-assert.equal(api.port, '54441');
+assert.equal(api.port, env.E2E_API_PORT ?? '54441');
 const url = api.origin;
 const anonKey = env.ANON_KEY;
 const serviceKey = env.SERVICE_ROLE_KEY;
@@ -624,10 +624,13 @@ const cashSaleOperation = {
     payments: [{ paymentId: randomUUID(), method: 'cash', amountCents: '1' }],
   },
 };
+const nonCreditSale = unwrap(
+  await rpc(worker.token, 'record_digital_sale', { p_envelope: cashSaleOperation }),
+);
 assert.equal(
-  unwrap(await rpc(worker.token, 'create_sale', { p_envelope: cashSaleOperation })).state,
+  nonCreditSale.state,
   'accepted',
-  'a canonical non-credit Sale makes the recent Credit Sales filter discriminating',
+  `a canonical non-credit Sale makes the recent Credit Sales filter discriminating: ${JSON.stringify(nonCreditSale)}`,
 );
 const recentCreditCustomer = await registerRangeCustomer('RecentCreditSales');
 await setLimit(recentCreditCustomer, '100000');
@@ -666,7 +669,7 @@ for (let index = 0; index < 120; index += 1) {
       },
     };
     const cashResult = unwrap(
-      await rpc(worker.token, 'create_sale', { p_envelope: cashOperation }),
+      await rpc(worker.token, 'record_digital_sale', { p_envelope: cashOperation }),
     );
     assert.equal(cashResult.state, 'accepted', JSON.stringify(cashResult));
     insertedRecentCashSales.push(cashResult.saleId);

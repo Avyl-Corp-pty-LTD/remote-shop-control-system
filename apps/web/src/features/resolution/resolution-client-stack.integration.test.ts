@@ -560,7 +560,7 @@ create trigger sprint13_4_rc4 before insert on rcss_resolution.resolution_record
       const { db } = await journal(s, owner, 'owner', ownerDevice);
       const fn = `public.sprint13_4_rc4_ev_${randomUUID().replaceAll('-', '')}`;
       sql(`create function ${fn}() returns trigger language plpgsql security invoker set search_path='' as $f$
-begin if new.shop_id=${q(s.shopId)}::uuid then raise exception 'resolution_concurrent_canonical_state_changed' using errcode='40001'; end if; return new; end$f$;
+begin if new.shop_id=${q(s.shopId)}::uuid then perform pg_sleep(5); raise exception 'resolution_concurrent_canonical_state_changed' using errcode='40001'; end if; return new; end$f$;
 revoke all on function ${fn}() from public,anon,authenticated,service_role;
 create trigger sprint13_4_rc4_ev before insert on rcss_resolution.resolution_records for each row execute function ${fn}();`);
       const attempt = await prepareOwnerDecision(
@@ -948,6 +948,24 @@ create trigger sprint13_4_rc4_ev before insert on rcss_resolution.resolution_rec
       ).toBe('opening_recorded');
       const saleTime = new Date(Date.now() - 60_000).toISOString();
       const saleSequence = ++ownerSeq;
+      const enabled = await admin('/rest/v1/rpc/enable_closing_regime_activation', 'POST', {
+        p_capability_version: 'resolution-client-stack-closing-v1',
+        p_enabled_by: owner.id,
+      });
+      expect(enabled.status, JSON.stringify(enabled.body)).toBe(200);
+      const activationArgs = { p_shop_id: s.shopId, p_activated_by: owner.id };
+      let closingRegime = await admin(
+        '/rest/v1/rpc/activate_stock_count_regime',
+        'POST',
+        activationArgs,
+      );
+      if ((closingRegime.body as { code?: string } | null)?.code === '57014')
+        closingRegime = await admin(
+          '/rest/v1/rpc/activate_stock_count_regime',
+          'POST',
+          activationArgs,
+        );
+      expect(closingRegime.status, JSON.stringify(closingRegime.body)).toBe(200);
       await rpc(owner.token, 'begin_shop_closing_v2', {
         p_session_id: s.sessionId,
         p_blind_contract: 3,
@@ -1006,13 +1024,41 @@ create trigger sprint13_4_rc4_ev before insert on rcss_resolution.resolution_rec
       expect(late.state).toBe('needs_attention');
       // Reviews are recorded only while the shop is trading (F-9): close the counted session and
       // open the next one. The only close blocker of this shop is the cash count.
-      await rpc(owner.token, 'cash_count', {
-        p_envelope: op(owner, ownerDevice, ownerSeq + 1, 'cash.count', {
-          countId: randomUUID(),
-          countedCents: '10000',
-        }),
+      const cashContext = await rpc<Record<string, unknown>>(
+        worker.token,
+        'get_cash_count_context',
+        {
+          p_shop_id: s.shopId,
+          p_session_id: s.sessionId,
+        },
+      );
+      const cashCountId = randomUUID();
+      const cashCount = await rpc(worker.token, 'cash_count', {
+        p_envelope: {
+          ...op(worker, workerDevice, 2, 'cash.count', {
+            countId: cashCountId,
+            countedCents: '10000',
+            blindContext: cashContext,
+            localPhysicalOperationAttestation: {
+              queued: 0,
+              leased: 0,
+              awaitingDependencies: 0,
+              needsAttention: 0,
+              rejected: 0,
+              localRecovery: 0,
+            },
+          }),
+          payloadVersion: 2,
+        },
       });
-      await rpc(owner.token, 'close_shop_session', { p_session_id: s.sessionId });
+      expect(cashCount.code, JSON.stringify(cashCount)).toBe('cash_counted');
+      const sessionCloseResult = await rpc(owner.token, 'close_shop_session_v2', {
+        p_session_id: s.sessionId,
+        p_closing_attempt_seq: Number(scope.blindContext.closingAttemptSeq),
+        p_close_id: randomUUID(),
+        p_blind_contract: { countId: cashCountId },
+      });
+      expect(sessionCloseResult.state).toBe('closed');
       const nextSession = randomUUID();
       await rpc(owner.token, 'open_shop_session', {
         p_session_id: nextSession,

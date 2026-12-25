@@ -3,14 +3,11 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
-import {
-  disposableConfigFromEnvironment,
-  requireDisposableSupabase,
-} from './disposable-supabase-identity.mjs';
+import { localSupabaseEnvironment } from './local-supabase-env.mjs';
 
 const root = resolve(import.meta.dirname, '..');
-const disposable = requireDisposableSupabase(disposableConfigFromEnvironment());
-const dbUrl = disposable.dbUrl;
+const disposable = localSupabaseEnvironment();
+const dbUrl = disposable.DB_URL;
 const migration = resolve(
   root,
   'supabase/migrations/20261102010000_sprint_13_0a_inventory_ledger_watermark.sql',
@@ -41,7 +38,7 @@ const restoreCanonical = () => {
     'exec',
     'supabase',
     '--workdir',
-    disposable.workdir,
+    disposable.E2E_WORKDIR,
     'db',
     'reset',
     '--local',
@@ -54,7 +51,7 @@ try {
     'exec',
     'supabase',
     '--workdir',
-    disposable.workdir,
+    disposable.E2E_WORKDIR,
     'db',
     'reset',
     '--local',

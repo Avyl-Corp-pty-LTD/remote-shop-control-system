@@ -309,7 +309,22 @@ assert.equal(
 // and versions; covered by operation-transport.test.ts so no RPC is invoked.
 
 // D: session closure turns a delayed offline operation into terminal attention.
-await call(owner.token, 'begin_shop_closing', { p_session_id: session });
+if (sql('select exists(select 1 from public.closing_regime_activation_gate where id)') !== 't') {
+  const enabled = await admin('/rest/v1/rpc/enable_closing_regime_activation', 'POST', {
+    p_capability_version: 'offline-sync-transport-closing-v1',
+    p_enabled_by: owner.id,
+  });
+  assert.equal(enabled.response.status, 200, enabled.raw);
+}
+const closingRegime = await admin('/rest/v1/rpc/activate_stock_count_regime', 'POST', {
+  p_shop_id: shop,
+  p_activated_by: owner.id,
+});
+assert.equal(closingRegime.response.status, 200, closingRegime.raw);
+await call(owner.token, 'begin_shop_closing_v2', {
+  p_session_id: session,
+  p_blind_contract: 3,
+});
 const late = envelope('sale.create', sale());
 const lateResult = await rpc(actor.token, 'create_sale', late);
 assert.equal(lateResult.response.status, 200, lateResult.raw);

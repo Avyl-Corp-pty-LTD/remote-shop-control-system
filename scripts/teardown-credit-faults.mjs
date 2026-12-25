@@ -2,12 +2,13 @@ import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { localSupabaseEnvironment } from './local-supabase-env.mjs';
 
-const databaseUrl = localSupabaseEnvironment().DB_URL;
+const environment = localSupabaseEnvironment();
+const databaseUrl = environment.DB_URL;
 const parsed = new URL(databaseUrl);
 if (
   !['127.0.0.1', 'localhost', '[::1]'].includes(parsed.hostname) ||
   !['postgresql:', 'postgres:'].includes(parsed.protocol) ||
-  parsed.port !== '54442' ||
+  parsed.port !== (environment.E2E_TARGET_KIND === 'internal' ? environment.E2E_DB_PORT : '54442') ||
   parsed.pathname !== '/postgres'
 )
   throw new Error('Refusing credit fault teardown outside this project local database.');

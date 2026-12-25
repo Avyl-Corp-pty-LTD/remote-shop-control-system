@@ -882,7 +882,22 @@ assert.equal(
 // ---------------------------------------------------------------------------
 // B / J. Active member + non-ACTIVE original session -> durable Needs Attention
 // ---------------------------------------------------------------------------
-await ok(owner.token, 'begin_shop_closing', { p_session_id: sessionA });
+if (sql('select exists(select 1 from public.closing_regime_activation_gate where id)') !== 't') {
+  const enabled = await admin('/rest/v1/rpc/enable_closing_regime_activation', 'POST', {
+    p_capability_version: 'offline-ingestion-api-closing-v1',
+    p_enabled_by: owner.id,
+  });
+  assert.equal(enabled.response.status, 200, JSON.stringify(enabled.body));
+}
+const closingRegime = await admin('/rest/v1/rpc/activate_stock_count_regime', 'POST', {
+  p_shop_id: shopA,
+  p_activated_by: owner.id,
+});
+assert.equal(closingRegime.response.status, 200, JSON.stringify(closingRegime.body));
+await ok(owner.token, 'begin_shop_closing_v2', {
+  p_session_id: sessionA,
+  p_blind_contract: 3,
+});
 before = effects(shopA);
 const lateSaleEnvelope = envelope('sale.create', sale());
 const lateSale = await ok(worker.token, 'create_sale', { p_envelope: lateSaleEnvelope });

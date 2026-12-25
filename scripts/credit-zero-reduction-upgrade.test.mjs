@@ -5,17 +5,14 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import {
-  disposableConfigFromEnvironment,
-  requireDisposableSupabase,
-} from './disposable-supabase-identity.mjs';
+import { localSupabaseEnvironment } from './local-supabase-env.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const migrationCount = readdirSync(resolve(root, 'supabase/migrations')).filter((name) =>
   /^\d{14}_.+\.sql$/u.test(name),
 ).length;
-const disposable = requireDisposableSupabase(disposableConfigFromEnvironment());
-const dbUrl = disposable.dbUrl;
+const disposable = localSupabaseEnvironment();
+const dbUrl = disposable.DB_URL;
 const shop = '44210000-0000-4000-8000-000000000001';
 const customer = '44240000-0000-4000-8000-000000000001';
 const owner = '44200000-0000-4000-8000-000000000001';
@@ -41,7 +38,7 @@ function sql(statement) {
   return run('psql', [dbUrl, '-X', '-A', '-t', '-q', '-v', 'ON_ERROR_STOP=1'], statement);
 }
 function reset(version) {
-  const args = ['exec', 'supabase', '--workdir', disposable.workdir, 'db', 'reset', '--local'];
+  const args = ['exec', 'supabase', '--workdir', disposable.E2E_WORKDIR, 'db', 'reset', '--local'];
   if (version) args.push('--version', version, '--no-seed');
   run('pnpm', args);
 }
@@ -229,7 +226,15 @@ try {
     'covered legacy cutover date retains its canonical ageing basis',
   );
   assert.equal(scenarioByCustomer[cutoverCustomer].obligations[0].dueOn, cutoverDueOn);
-  run('pnpm', ['exec', 'supabase', '--workdir', disposable.workdir, 'migration', 'up', '--local']);
+  run('pnpm', [
+    'exec',
+    'supabase',
+    '--workdir',
+    disposable.E2E_WORKDIR,
+    'migration',
+    'up',
+    '--local',
+  ]);
   assert.equal(
     sql('select count(*) from supabase_migrations.schema_migrations'),
     String(migrationCount),

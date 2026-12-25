@@ -8,10 +8,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import {
-  disposableConfigFromEnvironment,
-  requireDisposableSupabase,
-} from './disposable-supabase-identity.mjs';
+import { localSupabaseEnvironment } from './local-supabase-env.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const migrations = readdirSync(resolve(root, 'supabase/migrations')).filter((name) =>
@@ -28,8 +25,8 @@ assert.ok(migrations.includes('20261102030000_pre_13_cash_float_anchor_basis.sql
 assert.ok(migrations.includes('20261102040000_sprint_13_0c_sale_correction_command.sql'));
 assert.ok(migrations.includes('20261102050000_sprint_13_1_evidence_foundation.sql'));
 assert.ok(migrations.includes('20261102094000_sprint_13_2b_amendment_guard_capability_repin.sql'));
-const disposable = requireDisposableSupabase(disposableConfigFromEnvironment());
-const dbUrl = disposable.dbUrl;
+const disposable = localSupabaseEnvironment();
+const dbUrl = disposable.DB_URL;
 
 const shop = 'ea000000-0000-4000-8000-000000000001';
 const owner = 'ea100000-0000-4000-8000-000000000001';
@@ -79,7 +76,7 @@ function applyPlatformBaseline() {
 }
 
 function reset(version) {
-  const args = ['exec', 'supabase', '--workdir', disposable.workdir, 'db', 'reset', '--local'];
+  const args = ['exec', 'supabase', '--workdir', disposable.E2E_WORKDIR, 'db', 'reset', '--local'];
   if (version) args.push('--version', version);
   if (version) args.push('--no-seed');
   run('pnpm', args);
@@ -192,7 +189,15 @@ try {
   // Migration 86 and the correction migration are pending at version 85.
   // Applying through the canonical head verifies the anchored cash basis
   // remains intact after correction support is installed.
-  run('pnpm', ['exec', 'supabase', '--workdir', disposable.workdir, 'migration', 'up', '--local']);
+  run('pnpm', [
+    'exec',
+    'supabase',
+    '--workdir',
+    disposable.E2E_WORKDIR,
+    'migration',
+    'up',
+    '--local',
+  ]);
   applyPlatformBaseline();
   assert.equal(
     sql('select count(*) from supabase_migrations.schema_migrations'),
