@@ -25,6 +25,7 @@
     "supabase:start": "node scripts/disposable-supabase-lifecycle.mjs start",
     "supabase:stop": "node scripts/disposable-supabase-lifecycle.mjs stop",
     "supabase:reset": "node scripts/with-disposable-supabase.mjs node scripts/reset-disposable-supabase.mjs",
+    "supabase:reset:migrations-only": "node scripts/with-disposable-supabase.mjs node scripts/reset-disposable-supabase.mjs --no-seed",
     "supabase:test": "node scripts/with-disposable-supabase.mjs node scripts/setup-operation-probe.mjs && node scripts/with-disposable-supabase.mjs pnpm exec supabase --workdir /tmp/rcss-sprint133-replay-20261021-2 test db --local",
     "supabase:cleanup-operation-probe": "node scripts/cleanup-operation-probe.mjs",
     "supabase:provision-local": "node scripts/provision-local-identities.mjs",

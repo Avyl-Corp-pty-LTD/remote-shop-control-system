@@ -7,6 +7,12 @@ const anonKey = localSupabase.ANON_KEY;
 
 export default defineConfig({
   testDir: './tests/e2e',
+  // First-run onboarding is a serial three-test journey with module-level identity state. It runs
+  // once against an empty migration-only database; keep it out of the later seeded-baseline run.
+  testIgnore:
+    process.env.AVYL_E2E_SEEDED_BASELINE === 'true'
+      ? '**/luna-first-run-journey.spec.ts'
+      : undefined,
   // The first-run journey intentionally starts from an uninitialized disposable database. Keep
   // DB-backed browser journeys ordered so another live fixture cannot initialize that target first.
   workers: process.env.CI ? 1 : undefined,

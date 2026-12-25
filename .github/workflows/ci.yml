@@ -62,7 +62,7 @@ jobs:
       # migration-stop-paths rebuilds the database, which changes its live system identifier.
       - run: node scripts/ci-disposable-supabase.mjs adopt-identity
       - name: Reset to the canonical migration-only schema before checking app types
-        run: pnpm supabase:reset
+        run: pnpm supabase:reset:migrations-only
       - run: node scripts/ci-disposable-supabase.mjs adopt-identity
       - run: node scripts/ci-disposable-supabase.mjs platform-baseline
       - name: Check generated app types without local test fixtures
@@ -79,4 +79,13 @@ jobs:
           path: apps/web/src/data/remote/database.types.ts
           if-no-files-found: error
       - run: pnpm exec playwright install --with-deps chromium
-      - run: node scripts/with-disposable-supabase.mjs pnpm exec playwright test
+      - name: Run first-run onboarding from a clean migration-only database
+        run: node scripts/with-disposable-supabase.mjs pnpm exec playwright test tests/e2e/luna-first-run-journey.spec.ts
+      - name: Reset the disposable E2E baseline and platform privileges
+        run: pnpm supabase:reset
+      - run: node scripts/ci-disposable-supabase.mjs adopt-identity
+      - run: node scripts/ci-disposable-supabase.mjs platform-baseline
+      - name: Run browser acceptance against the seeded disposable baseline
+        env:
+          AVYL_E2E_SEEDED_BASELINE: 'true'
+        run: node scripts/with-disposable-supabase.mjs pnpm exec playwright test

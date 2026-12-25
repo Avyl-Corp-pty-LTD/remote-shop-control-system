@@ -214,7 +214,7 @@ for (const vp of VIEWPORTS) {
     const anchors = {
       title: 'h1.luna-page-title',
       stockNav: 'nav[aria-label="Stock sections"]',
-      header: 'header.luna-header',
+      header: '.luna-header',
     } as const;
     const before = {
       title: await rect(page, anchors.title),
