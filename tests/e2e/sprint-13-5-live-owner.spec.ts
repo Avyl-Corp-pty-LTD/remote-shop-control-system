@@ -207,6 +207,17 @@ test('Owner reporting, Activity detail and Attention use live disposable canonic
   const businessDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Johannesburg' }).format(
     new Date(),
   );
+  const historicalPurchase = JSON.parse(
+    fixtureSql(
+      target,
+      `select json_build_object(
+        'createdAt',to_char((retired_at-interval '1 second') at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
+        'businessDate',((retired_at-interval '1 second') at time zone 'Africa/Johannesburg')::date::text
+      )::text from private.procurement_policy where singleton;`,
+    ),
+  ) as { createdAt: string; businessDate: string };
+  const historicalCreatedAt = historicalPurchase.createdAt;
+  const historicalPurchaseBusinessDate = historicalPurchase.businessDate;
 
   await adminInsert(target, 'shops', { id: shopId, name: shopName });
   await adminInsert(target, 'shop_memberships', {
@@ -265,11 +276,10 @@ test('Owner reporting, Activity detail and Attention use live disposable canonic
   });
   expect(opening.code).toBe('opening_recorded');
   const supplierName = `Supplier ${shopName}`;
-  const createdAt = new Date().toISOString();
   const purchasePayload = JSON.stringify({
     purchaseId,
     supplierId,
-    purchaseDate: businessDate,
+    purchaseDate: historicalPurchaseBusinessDate,
     lines: [
       {
         lineId: purchaseLineId,
@@ -288,7 +298,7 @@ test('Owner reporting, Activity detail and Attention use live disposable canonic
         'envelopeVersion',1,'operationId','${purchaseOperationId}'::uuid,'operationType','purchase.record',
         'payloadVersion',1,'shopId','${shopId}'::uuid,'actorId','${owner.id}'::uuid,
         'deviceId','${historicalDeviceId}'::uuid,'localSequence',1,
-        'shopSessionId','${sessionId}'::uuid,'clientCreatedAt','${createdAt}'::timestamptz,
+        'shopSessionId','${sessionId}'::uuid,'clientCreatedAt','${historicalCreatedAt}'::timestamptz,
         'timezone','Africa/Johannesburg','dependencyIds','[]'::jsonb,'payload','${purchasePayload}'::jsonb
       );
       parsed jsonb;
@@ -307,7 +317,7 @@ test('Owner reporting, Activity detail and Attention use live disposable canonic
       insert into public.operations(shop_id,operation_id,operation_type,payload_version,envelope_version,semantic_hash,
         hash_version,actor_user_id,actor_role,device_id,local_sequence,shop_session_id,client_created_at,timezone,state)
         values('${shopId}','${purchaseOperationId}','purchase.record',1,1,fingerprint,1,'${owner.id}','owner',
-          '${historicalDeviceId}',1,'${sessionId}','${createdAt}'::timestamptz,'Africa/Johannesburg','claimed');
+          '${historicalDeviceId}',1,'${sessionId}','${historicalCreatedAt}'::timestamptz,'Africa/Johannesburg','claimed');
       insert into public.operation_payloads(shop_id,operation_id,payload)
         values('${shopId}','${purchaseOperationId}',order_envelope->'payload');
       perform set_config('avyl.operation_execute','${shopId}:${purchaseOperationId}',true);
@@ -412,6 +422,9 @@ test('Owner reporting, Activity detail and Attention use live disposable canonic
   expect(cashReport.quality).toBe('UNKNOWN');
   await expect(section).toContainText('Unknown');
 
+  const historicalSalesResponse = responseForRpc<SalesResponse>(page, 'owner_report_sales_v1');
+  await page.getByLabel('Date in period').fill(historicalPurchaseBusinessDate);
+  await historicalSalesResponse;
   const procurementReport = await openSection<ProcurementResponse>(
     'Purchases',
     'owner_report_procurement_v1',
