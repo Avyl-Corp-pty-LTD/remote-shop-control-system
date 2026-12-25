@@ -48,7 +48,6 @@ function seed() {
     resolve(root, 'supabase/local/credit-reduction-concurrency.setup.sql'),
     'utf8',
   );
-  fixture = fixture.replace('select plan(6);', 'select plan(5);');
   // The pre-upgrade schema predates Sprint 14's digital policy and writer RPC.
   assert.match(fixture, /^select public\.set_digital_sale_policy\([^\n]+\);$/mu);
   fixture = fixture.replace(/^select public\.set_digital_sale_policy\([^\n]+\);\n/mu, '');
@@ -57,6 +56,21 @@ function seed() {
   fixture = fixture.replaceAll('public.record_digital_sale(', 'public.create_sale(');
   assert.equal((fixture.match(/'digital_service'/gu) ?? []).length, 4);
   fixture = fixture.replaceAll("'digital_service'", "'physical'");
+  const workerClaim =
+    "select set_config('request.jwt.claim.sub','44200000-0000-4000-8000-000000000002',true);\n";
+  assert.equal(fixture.split(workerClaim).length - 1, 1);
+  fixture = fixture.replace(
+    workerClaim,
+    `select is(public.inventory_opening_balance(pg_temp.env(
+      '44280000-0000-4000-8000-000000000010','inventory.opening_balance',90,
+      jsonb_build_object('openingId','442d0000-0000-4000-8000-000000000001','lines',jsonb_build_array(
+        jsonb_build_object('lineId','442b0000-0000-4000-8000-000000000010','productId','44260000-0000-4000-8000-000000000001','quantityThousandths','5000'),
+        jsonb_build_object('lineId','442b0000-0000-4000-8000-000000000011','productId','44260000-0000-4000-8000-000000000002','quantityThousandths','5000'),
+        jsonb_build_object('lineId','442b0000-0000-4000-8000-000000000012','productId','44260000-0000-4000-8000-000000000003','quantityThousandths','5000'),
+        jsonb_build_object('lineId','442b0000-0000-4000-8000-000000000013','productId','44260000-0000-4000-8000-000000000004','quantityThousandths','5000')
+      )),1))->>'code','opening_recorded','legacy credit sale products have initialized stock');
+${workerClaim}`,
+  );
   fixture = fixture.replace(
     /^select is\(\(select count\(\*\)::int from private\.credit_obligation_reductions\).*\n/m,
     '',
