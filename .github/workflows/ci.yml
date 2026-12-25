@@ -13,6 +13,10 @@ on:
         description: Diagnostic mode to run every selected integration suite and report all failures
         required: false
         type: boolean
+      capture_generated_types:
+        description: Capture freshly generated database types for drift diagnosis
+        required: false
+        type: boolean
 
 jobs:
   foundation:
@@ -61,6 +65,17 @@ jobs:
       - run: node scripts/ci-disposable-supabase.mjs adopt-identity
       - run: node scripts/ci-disposable-supabase.mjs platform-baseline
       - name: Check generated app types without local test fixtures
+        if: ${{ github.event.inputs.capture_generated_types != 'true' }}
         run: pnpm supabase:types:check
+      - name: Capture generated app types for drift diagnosis
+        if: ${{ github.event.inputs.capture_generated_types == 'true' }}
+        run: node scripts/with-disposable-supabase.mjs node scripts/database-types.mjs --write
+      - name: Upload generated app types for drift diagnosis
+        if: ${{ github.event.inputs.capture_generated_types == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: captured-database-types
+          path: apps/web/src/data/remote/database.types.ts
+          if-no-files-found: error
       - run: pnpm exec playwright install --with-deps chromium
       - run: node scripts/with-disposable-supabase.mjs pnpm exec playwright test
