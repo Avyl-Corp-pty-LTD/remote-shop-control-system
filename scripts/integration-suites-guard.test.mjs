@@ -241,8 +241,8 @@ test('the real aggregate and destructive runners require the same explicit dispo
   for (const script of resetScripts)
     assert.match(
       script,
-      /import \{ localSupabaseEnvironment \} from '\.\/local-supabase-env\.mjs';[\s\S]*?localSupabaseEnvironment\(\)/u,
-      'reset scripts use the shared guarded target resolver',
+      /import \{ localSupabaseEnvironment \} from '\.\/local-supabase-env\.mjs';[\s\S]*?const disposable = localSupabaseEnvironment\(\);[\s\S]*?--workdir',[\s\S]*?disposable\.E2E_WORKDIR/u,
+      'each reset script passes the guarded target workdir to the destructive CLI',
     );
 });
 
