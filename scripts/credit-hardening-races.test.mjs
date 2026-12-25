@@ -523,9 +523,13 @@ async function revokeAfterAuthorizedOperation(kind, actor, customerId) {
   try {
     const gatePid = await gate.ready();
     const op = kind === 'sale' ? sale(f, customerId, actor) : repayment(f, customerId, actor);
-    pending = rpc(actor.token, kind === 'sale' ? 'record_digital_sale' : 'record_credit_repayment', {
-      p_envelope: op,
-    });
+    pending = rpc(
+      actor.token,
+      kind === 'sale' ? 'record_digital_sale' : 'record_credit_repayment',
+      {
+        p_envelope: op,
+      },
+    );
     const opWaiter = await observeWait(
       kind === 'sale' ? 'record_digital_sale' : 'record_credit_repayment',
       gatePid,
@@ -714,7 +718,9 @@ await rpc(activeWorkerAfterRevocations.token, 'register_device_actor', {
     const [pidA, pidB] = await Promise.all([gateA.ready(), gateB.ready()]);
     const opA = sale(f, policyCustomerB, activeWorkerAfterRevocations);
     const opB = sale(other, otherCustomer, other.worker);
-    const pendingA = rpc(activeWorkerAfterRevocations.token, 'record_digital_sale', { p_envelope: opA });
+    const pendingA = rpc(activeWorkerAfterRevocations.token, 'record_digital_sale', {
+      p_envelope: opA,
+    });
     const pendingB = rpc(other.worker.token, 'record_digital_sale', { p_envelope: opB });
     const waiterA = await observeWait('record_digital_sale', pidA, 'shop A sale gate');
     const waiterB = await observeWait('record_digital_sale', pidB, 'shop B sale gate');
@@ -770,26 +776,19 @@ await rpc(activeWorkerAfterRevocations.token, 'register_device_actor', {
   );
   const requestId = randomUUID();
   const depositRequest = await rpc(activeWorkerAfterRevocations.token, 'cash_deposit_command', {
-    p_envelope: custodyEnvelope(
-      f,
-      activeWorkerAfterRevocations,
-      'cash_deposit.request',
-      { requestId, amountCents: expectedDeposit },
-    ),
+    p_envelope: custodyEnvelope(f, activeWorkerAfterRevocations, 'cash_deposit.request', {
+      requestId,
+      amountCents: expectedDeposit,
+    }),
   });
   assert.equal(depositRequest.state, 'accepted', JSON.stringify(depositRequest));
   const depositApproval = await rpc(f.owner.token, 'cash_deposit_command', {
-    p_envelope: custodyEnvelope(
-      f,
-      f.owner,
-      'cash_deposit.decision',
-      {
-        requestId,
-        decision: 'approve',
-        amountCents: expectedDeposit,
-        custodianUserId: activeWorkerAfterRevocations.id,
-      },
-    ),
+    p_envelope: custodyEnvelope(f, f.owner, 'cash_deposit.decision', {
+      requestId,
+      decision: 'approve',
+      amountCents: expectedDeposit,
+      custodianUserId: activeWorkerAfterRevocations.id,
+    }),
   });
   assert.equal(depositApproval.state, 'accepted', JSON.stringify(depositApproval));
   const gate = customerGate(f.shopId, cashRaceCustomer);

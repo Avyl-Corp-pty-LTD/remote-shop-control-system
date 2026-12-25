@@ -564,10 +564,14 @@ integration('local Supabase worker pull/rebase integration', () => {
       },
     });
     assert.equal(stockCount.code, 'stock_count_recorded');
-    const blindContext = await rpc<Record<string, unknown>>(worker.token, 'get_cash_count_context', {
-      p_shop_id: shopId,
-      p_session_id: sessionId,
-    });
+    const blindContext = await rpc<Record<string, unknown>>(
+      worker.token,
+      'get_cash_count_context',
+      {
+        p_shop_id: shopId,
+        p_session_id: sessionId,
+      },
+    );
     const cashCountEnvelope = {
       envelopeVersion: 1,
       operationId: randomUUID(),

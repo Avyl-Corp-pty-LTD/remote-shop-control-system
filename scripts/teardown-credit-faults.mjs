@@ -8,7 +8,8 @@ const parsed = new URL(databaseUrl);
 if (
   !['127.0.0.1', 'localhost', '[::1]'].includes(parsed.hostname) ||
   !['postgresql:', 'postgres:'].includes(parsed.protocol) ||
-  parsed.port !== (environment.E2E_TARGET_KIND === 'internal' ? environment.E2E_DB_PORT : '54442') ||
+  parsed.port !==
+    (environment.E2E_TARGET_KIND === 'internal' ? environment.E2E_DB_PORT : '54442') ||
   parsed.pathname !== '/postgres'
 )
   throw new Error('Refusing credit fault teardown outside this project local database.');
