@@ -125,17 +125,25 @@ export function selectUnusedNetworkSubnet(networks) {
   );
 }
 
-export function selectMigrationVersions(canonicalVersions, prefix104 = false) {
+export function selectMigrationVersions(canonicalVersions, prefixLength = null) {
   if (!Array.isArray(canonicalVersions) || canonicalVersions.length !== 246)
     throw new Error(
       'Refusing provisioning: the canonical 246-migration release chain is required.',
     );
-  if (!prefix104) return canonicalVersions;
-  if (canonicalVersions[103] !== '20261102150000')
+  if (prefixLength === null) return canonicalVersions;
+  if (prefixLength === 104 && canonicalVersions[103] !== '20261102150000')
     throw new Error(
       'Refusing provisioning: the requested 104-migration prefix is not the approved ledger boundary.',
     );
-  return canonicalVersions.slice(0, 104);
+  if (prefixLength === 245 && canonicalVersions[244] !== '20261125100000')
+    throw new Error(
+      'Refusing provisioning: the requested 245-migration prefix is not the approved ledger boundary.',
+    );
+  if (prefixLength !== 104 && prefixLength !== 245)
+    throw new Error(
+      'Refusing provisioning: only approved 104- and 245-migration prefixes are valid.',
+    );
+  return canonicalVersions.slice(0, prefixLength);
 }
 
 export function redactProvisioningOutput(output) {

@@ -72,6 +72,8 @@ test('failed-reset cleanup has a bounded retry budget when project containers ke
 test('initial identity guard runs before the provisioning migration reset', () => {
   const initialGuard = script.indexOf('verifyInternalTarget(loadedProfile');
   const migrationReset = script.search(/'db',\s*'reset',[\s\S]*?'--network-id',\s*networkName/u);
+  const restStoppedForReset = script.indexOf("docker(['stop', restContainerName]);");
+  const restRestartedAfterReset = script.indexOf("docker(['start', restContainerName]);");
   const startCommand = script.indexOf("'start',");
   const lockAcquired = script.indexOf("openSync(lockPath, 'wx'");
   const dockerSnapshot = script.indexOf("docker(['ps', '-a', '--format', '{{.Names}}'])");
@@ -80,6 +82,8 @@ test('initial identity guard runs before the provisioning migration reset', () =
   const postResetIdentity = script.indexOf('const finalIdentity = currentPsql(');
   const stableIdentityCheck = script.indexOf('assertStableProvisionedIdentity(');
   assert.ok(initialGuard >= 0 && migrationReset > initialGuard);
+  assert.ok(restStoppedForReset > initialGuard && restStoppedForReset < migrationReset);
+  assert.ok(restRestartedAfterReset > migrationReset);
   assert.match(script, /'db',\s*'reset',[\s\S]*?'--network-id',\s*networkName/u);
   assert.ok(startCommand > script.indexOf("'db.migrations', 'enabled', false"));
   assert.ok(startCommand > script.indexOf("'db.seed', 'enabled', false"));
@@ -104,9 +108,9 @@ test('initial identity guard runs before the provisioning migration reset', () =
   );
   assert.match(script, /`\$\{resolve\(repoRoot, 'supabase\/templates'\)\}\/\.`/u);
   assert.ok(script.indexOf("'/auth/v1/health'") < script.lastIndexOf('writeFileSync(profilePath'));
-  assert.match(script, /selectMigrationVersions\(canonicalVersions, prefix104\)/u);
+  assert.match(script, /selectMigrationVersions\(canonicalVersions, prefixLength\)/u);
   assert.match(script, /sourceMigrationFiles\.slice\(0, sourceVersions\.length\)/u);
-  assert.match(script, /'db\.seed', 'enabled', !prefix104/u);
+  assert.match(script, /'db\.seed', 'enabled', !prefixMode/u);
   assert.ok(lockAcquired >= 0 && dockerSnapshot > lockAcquired);
   assert.ok(localContextVerification >= 0 && networkCreate > localContextVerification);
   assert.ok(postResetIdentity >= 0 && stableIdentityCheck > postResetIdentity);
@@ -273,15 +277,20 @@ test('network subnet selection skips overlapping existing IPAM blocks', () => {
   );
 });
 
-test('104-migration rehearsal requires the exact prefix of the complete release chain', () => {
+test('approved 104- and 245-migration rehearsals require exact release prefixes', () => {
   const versions = Array.from({ length: 246 }, (_, index) => String(20261005000000 + index));
   versions[103] = '20261102150000';
+  versions[244] = '20261125100000';
   assert.equal(selectMigrationVersions(versions).length, 246);
-  assert.deepEqual(selectMigrationVersions(versions, true), versions.slice(0, 104));
-  assert.throws(() => selectMigrationVersions(versions.slice(0, 104), true), /canonical 246/u);
+  assert.deepEqual(selectMigrationVersions(versions, 104), versions.slice(0, 104));
+  assert.deepEqual(selectMigrationVersions(versions, 245), versions.slice(0, 245));
+  assert.throws(() => selectMigrationVersions(versions.slice(0, 104), 104), /canonical 246/u);
   const wrongBoundary = [...versions];
   wrongBoundary[103] = '20261102140000';
-  assert.throws(() => selectMigrationVersions(wrongBoundary, true), /approved ledger boundary/u);
+  assert.throws(() => selectMigrationVersions(wrongBoundary, 104), /approved ledger boundary/u);
+  const wrong245Boundary = [...versions];
+  wrong245Boundary[244] = '20261124120000';
+  assert.throws(() => selectMigrationVersions(wrong245Boundary, 245), /approved ledger boundary/u);
 });
 
 test('rollback selects only new containers with this invocation project and workdir labels', () => {

@@ -58,11 +58,13 @@ const disabledOptionalSections = ['realtime', 'studio', 'local_smtp', 'edge_runt
 
 if (!projectId || !requestedWorkdir || !apiPortArg || !dbPortArg)
   throw new Error(
-    'Usage: node scripts/provision-internal-disposable.mjs <unique-project-id> <new-workdir> <api-port> <db-port> [repo-root] [--prefix-104]',
+    'Usage: node scripts/provision-internal-disposable.mjs <unique-project-id> <new-workdir> <api-port> <db-port> [repo-root] [--prefix-104|--prefix-245]',
   );
-if (migrationModeArg !== undefined && migrationModeArg !== '--prefix-104')
+if (migrationModeArg !== undefined && !['--prefix-104', '--prefix-245'].includes(migrationModeArg))
   throw new Error('Refusing provisioning: unknown migration mode.');
 const prefix104 = migrationModeArg === '--prefix-104';
+const prefixMode = migrationModeArg !== undefined;
+const prefixLength = prefix104 ? 104 : migrationModeArg === '--prefix-245' ? 245 : null;
 if (!/^rcss-s14-internal-[a-z0-9-]{8,}$/u.test(projectId) || projectId.length > 40)
   throw new Error(
     'Refusing provisioning: project ID must use the RCSS internal prefix and be at most 40 characters.',
@@ -413,7 +415,7 @@ try {
     mode: 0o600,
   });
   const canonicalVersions = sourceMigrationVersions(repoRoot);
-  const sourceVersions = selectMigrationVersions(canonicalVersions, prefix104);
+  const sourceVersions = selectMigrationVersions(canonicalVersions, prefixLength);
 
   createdNetworkId = docker([
     'network',
@@ -796,10 +798,10 @@ try {
       { mode: 0o600 },
     );
   const seedSource = resolve(repoRoot, 'supabase/seed.sql');
-  if (!prefix104 && existsSync(seedSource))
+  if (!prefixMode && existsSync(seedSource))
     writeFileSync(resolve(workdir, 'supabase/seed.sql'), readFileSync(seedSource), { mode: 0o600 });
   config = setSectionBoolean(config, 'db.migrations', 'enabled', true);
-  config = setSectionBoolean(config, 'db.seed', 'enabled', !prefix104);
+  config = setSectionBoolean(config, 'db.seed', 'enabled', !prefixMode);
   writeFileSync(resolve(workdir, 'supabase/config.toml'), config, { mode: 0o600 });
   const supabaseCliVersion = await runAsync('pnpm', ['exec', 'supabase', '--version'], {
     cwd: repoRoot,
@@ -842,6 +844,11 @@ try {
     throw new Error(
       `Refusing migration reset: database/API readiness check failed: ${JSON.stringify(preResetReadiness)}`,
     );
+  // PostgREST performs expensive schema-cache queries after every DDL
+  // notification while the ordered migration chain is replayed. Pause only
+  // this project's already-verified REST container during reset, then restore
+  // it before the final API and schema checks.
+  docker(['stop', restContainerName]);
   const resetInvocation = [
     'pnpm',
     'exec',
@@ -870,9 +877,9 @@ try {
     }
   };
   const resetObserver = (async () => {
-    while (!resetFinished && activitySamples.length < 65) {
+    while (!resetFinished && activitySamples.length < 365) {
       activitySamples.push(await capturePostgresActivity());
-      if (!resetFinished && activitySamples.length < 65) await sleep(5_000);
+      if (!resetFinished && activitySamples.length < 365) await sleep(5_000);
     }
   })();
   const resetError = await runAsync('pnpm', resetInvocation.slice(1), {
@@ -880,12 +887,12 @@ try {
     env: dockerEnv,
     onStdout: trackMigrationOutput,
     onStderr: trackMigrationOutput,
-    // The full 246-migration chain performs several expensive capability
-    // assertions on the bounded one-CPU disposable database. An observed
-    // clean replay progressed through migration 20261107120000 at 120 s;
-    // allow bounded completion while the manifest and final ledger remain
+    // The full migration replay performs several expensive capability
+    // assertions on the bounded one-CPU disposable database. PostgREST is
+    // paused during DDL to avoid repeated catalog-lock contention. Allow a
+    // bounded 30 minutes while exact manifest and ledger checks remain
     // mandatory acceptance checks.
-    timeoutMs: 300_000,
+    timeoutMs: 1_800_000,
   })
     .then(
       () => null,
@@ -942,7 +949,7 @@ try {
         {
           invocation: resetInvocation,
           supabaseCliVersion,
-          timeoutMs: 300_000,
+          timeoutMs: 1_800_000,
           readiness: preResetReadiness,
           resetStartedAt,
           migrationImmediatelyBeforeFailure: precedingMigration,
@@ -954,6 +961,7 @@ try {
       { cause: resetError },
     );
   }
+  docker(['start', restContainerName]);
 
   const currentContainerIds = docker([
     'ps',
