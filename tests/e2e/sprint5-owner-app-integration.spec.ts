@@ -565,22 +565,6 @@ test('Owner navigation opens accepted financial screens with validated live read
   await expect(page.getByRole('region', { name: 'Selected period summary' })).toHaveCount(0);
   await expect(page.getByText(money(oracle.sales.salesCents), { exact: true })).toHaveCount(0);
 
-  const workerEmail = `worker-integration-${uid()}@example.test`;
-  const workerPassword = `LunaWorker-${uid()}-Aa9!`;
-  const worker = await admin(target, '/auth/v1/admin/users', 'POST', {
-    email: workerEmail,
-    password: workerPassword,
-    email_confirm: true,
-  });
-  expect(worker.response.status).toBe(200);
-  const workerMembership = await admin(target, '/rest/v1/shop_memberships', 'POST', {
-    shop_id: shopId,
-    user_id: (worker.value as { id: string }).id,
-    role: 'worker',
-  });
-  expect(workerMembership.response.status).toBe(201);
-  const workerMembershipId = (workerMembership.value as Array<{ id: string }>)[0]!.id;
-  cleanupMembershipIds.push(workerMembershipId);
   const workerContext = await page.context().browser()!.newContext();
   const workerPage = await workerContext.newPage();
   const workerReaderCalls: Request[] = [];
