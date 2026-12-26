@@ -64,9 +64,16 @@ async function openOwnerRecovery(page: Page) {
 }
 
 async function openWorkerAccountMenu(page: Page) {
-  const menu = page.locator('.luna-header').getByRole('button', { name: 'Menu' });
-  if (await menu.isVisible()) await menu.click();
-  await page.getByRole('button', { name: 'Account' }).click();
+  const menu = page.getByRole('button', { name: 'Menu' });
+  if (await menu.isVisible()) {
+    await menu.click();
+    await page
+      .getByRole('dialog', { name: 'Worker menu' })
+      .getByRole('button', { name: 'Account' })
+      .click();
+    return;
+  }
+  await page.locator('.worker-sidebar-account').getByRole('button', { name: 'Account' }).click();
 }
 
 /** Owner stock RPCs answer empty so only the recovery panel is under test. */

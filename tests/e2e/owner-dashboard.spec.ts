@@ -2352,7 +2352,7 @@ test('real local Supabase Owner Home smoke uses real authentication, membership,
       response.url().includes('/rest/v1/rpc/owner_home_summary') &&
       response.request().method() === 'POST',
   );
-  await page.goto('/');
+  await page.goto('/sign-in');
   await page.getByLabel('Email').fill(email);
   await page.getByRole('textbox', { name: 'Password', exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();

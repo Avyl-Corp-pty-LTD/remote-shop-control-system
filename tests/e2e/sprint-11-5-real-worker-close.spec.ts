@@ -379,7 +379,9 @@ test('real Worker closes a shop with blind cash count and canonical result', asy
     });
   });
   await page.getByRole('button', { name: 'Close shop' }).click();
-  await expect(page.getByText(/no active closing count|closed/i)).toBeVisible();
+  await expect(
+    page.getByRole('status').filter({ hasText: /no active closing count/i }),
+  ).toBeVisible();
   const canonical = await rpc<{ mode: string; cashStatus: string }>(
     worker,
     'get_session_close_result',
@@ -617,6 +619,8 @@ test('real Worker visibility lease hides stale Expected when renewal cannot reac
   // visibility on its own. The intercepted server read remains unavailable.
   await page.evaluate(() => window.dispatchEvent(new Event('avyl:projection-changed')));
   await page.clock.fastForward(31_000);
-  await expect(page.getByText('Hidden while closing')).toBeVisible();
+  await expect(
+    page.getByText('Expected cash stays hidden while the shop is closing.'),
+  ).toBeVisible();
   await expect(page.getByText('R100.00', { exact: true })).toHaveCount(0);
 });

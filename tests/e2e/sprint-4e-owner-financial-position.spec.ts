@@ -363,10 +363,9 @@ test('Sprint 4E Owner Financial Position uses the live reader and remains access
   // Reconcile the exact same canonical sale through the Performance UI before returning to
   // Position. Cash and credit are each represented once in physical sales; the credit portion
   // remains a receivable and does not inflate physical cash receipts.
-  await page.goto('/owner?view=performance');
-  await expect(page.getByRole('heading', { name: 'Financial Performance' })).toBeVisible();
   const performanceRead = waitForPerformance(page, businessDate, johannesburgDate(1));
-  await page.getByRole('radio', { name: 'Today' }).check();
+  await page.goto('/owner?view=performance&period=today');
+  await expect(page.getByRole('heading', { name: 'Financial Performance' })).toBeVisible();
   const renderedPerformance = await performanceRead;
   expect(renderedPerformance.revenue.physicalOriginalGrossCents).toBe('3000');
   await expect(page.getByText('R30.00').first()).toBeVisible();

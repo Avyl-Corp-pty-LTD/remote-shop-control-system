@@ -134,6 +134,24 @@ test('Owner navigation opens accepted financial screens with validated live read
   const membershipId = (membership.value as Array<{ id: string }>)[0]!.id;
   cleanupMembershipIds.push(membershipId);
 
+  const workerEmail = `worker-integration-${uid()}@example.test`;
+  const workerPassword = `LunaWorker-${uid()}-Aa9!`;
+  const workerCreated = await admin(target, '/auth/v1/admin/users', 'POST', {
+    email: workerEmail,
+    password: workerPassword,
+    email_confirm: true,
+  });
+  expect(workerCreated.response.status).toBe(200);
+  const workerId = (workerCreated.value as { id: string }).id;
+  const workerMembership = await admin(target, '/rest/v1/shop_memberships', 'POST', {
+    shop_id: shopId,
+    user_id: workerId,
+    role: 'worker',
+  });
+  expect(workerMembership.response.status).toBe(201);
+  const workerMembershipId = (workerMembership.value as Array<{ id: string }>)[0]!.id;
+  cleanupMembershipIds.push(workerMembershipId);
+
   const login = await request(target, '/auth/v1/token?grant_type=password', {
     method: 'POST',
     body: { email, password },
@@ -155,6 +173,106 @@ test('Owner navigation opens accepted financial screens with validated live read
     body: { p_session_id: sessionId },
   });
   expect(activated.response.ok, JSON.stringify(activated.value)).toBeTruthy();
+  const productId = uid();
+  const priceId = uid();
+  const ownerDeviceId = uid();
+  const workerDeviceId = uid();
+  const product = await request(target, '/rest/v1/rpc/create_product', {
+    token: accessToken,
+    method: 'POST',
+    body: {
+      p_product_id: productId,
+      p_shop_id: shopId,
+      p_name: `Owner integration product ${productId.slice(0, 8)}`,
+      p_kind: 'physical',
+      p_unit_code: 'each',
+      p_pricing_mode: 'fixed',
+      p_price_id: priceId,
+      p_price_cents: '1000',
+    },
+  });
+  expect(product.response.status, JSON.stringify(product.value)).toBe(200);
+  const ownerDevice = await request(target, '/rest/v1/rpc/register_device_actor', {
+    token: accessToken,
+    method: 'POST',
+    body: { p_shop_id: shopId, p_device_id: ownerDeviceId },
+  });
+  expect(ownerDevice.response.ok, JSON.stringify(ownerDevice.value)).toBeTruthy();
+  const opening = await request(target, '/rest/v1/rpc/inventory_opening_balance', {
+    token: accessToken,
+    method: 'POST',
+    body: {
+      p_envelope: {
+        envelopeVersion: 1,
+        operationId: uid(),
+        operationType: 'inventory.opening_balance',
+        payloadVersion: 1,
+        shopId,
+        actorId: ownerId,
+        actorMembershipId: membershipId,
+        deviceId: ownerDeviceId,
+        localSequence: 1,
+        shopSessionId: sessionId,
+        clientCreatedAt: new Date().toISOString(),
+        timezone: 'Africa/Johannesburg',
+        dependencyIds: [],
+        payload: {
+          openingId: uid(),
+          lines: [{ lineId: uid(), productId, quantityThousandths: '5000' }],
+        },
+      },
+    },
+  });
+  expect(opening.response.status, JSON.stringify(opening.value)).toBe(200);
+  const workerLogin = await request(target, '/auth/v1/token?grant_type=password', {
+    method: 'POST',
+    body: { email: workerEmail, password: workerPassword },
+  });
+  expect(workerLogin.response.status).toBe(200);
+  const workerToken = (workerLogin.value as { access_token: string }).access_token;
+  const workerDevice = await request(target, '/rest/v1/rpc/register_device_actor', {
+    token: workerToken,
+    method: 'POST',
+    body: { p_shop_id: shopId, p_device_id: workerDeviceId },
+  });
+  expect(workerDevice.response.ok, JSON.stringify(workerDevice.value)).toBeTruthy();
+  const sale = await request(target, '/rest/v1/rpc/create_sale', {
+    token: workerToken,
+    method: 'POST',
+    body: {
+      p_envelope: {
+        envelopeVersion: 1,
+        operationId: uid(),
+        operationType: 'sale.create',
+        payloadVersion: 2,
+        shopId,
+        actorId: workerId,
+        actorMembershipId: workerMembershipId,
+        deviceId: workerDeviceId,
+        localSequence: 1,
+        shopSessionId: sessionId,
+        clientCreatedAt: new Date().toISOString(),
+        timezone: 'Africa/Johannesburg',
+        dependencyIds: [],
+        payload: {
+          saleId: uid(),
+          payments: [{ paymentId: uid(), method: 'cash', amountCents: '1000' }],
+          lines: [
+            {
+              lineId: uid(),
+              productId,
+              pricingMode: 'fixed',
+              quantityThousandths: '1000',
+              priceId,
+              expectedLineTotalCents: '1000',
+            },
+          ],
+        },
+      },
+    },
+  });
+  expect(sale.response.status, JSON.stringify(sale.value)).toBe(200);
+  expect(sale.value).toMatchObject({ code: 'sale_recorded' });
   const direct = await request(target, `/rest/v1/rpc/${analyticsReader}`, {
     token: accessToken,
     method: 'POST',

@@ -480,7 +480,10 @@ test('Owner reporting, Activity detail and Attention use live disposable canonic
   );
   expect(saleEvent.eventClass).toBe('BUSINESS_EVENT');
   expect(saleEvent.detailRoute).toBe(`/owner/reports/sale/${saleId}`);
-  await page.getByLabel('Event type').selectOption('BUSINESS_EVENT');
+  await page
+    .getByRole('group', { name: 'Event type' })
+    .getByRole('radio', { name: 'Shop activity' })
+    .check();
   await expect(page.getByText('sale.recorded')).toBeVisible();
   await page.getByRole('link', { name: /sale recorded/i }).click();
   await expect(page.getByRole('heading', { name: 'Sale details' })).toBeVisible();
