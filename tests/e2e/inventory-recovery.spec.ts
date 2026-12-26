@@ -64,13 +64,15 @@ async function openOwnerRecovery(page: Page) {
 }
 
 async function openWorkerAccountMenu(page: Page) {
+  const drawer = page.getByRole('dialog', { name: 'Worker menu' });
+  if (await drawer.isVisible()) {
+    await drawer.getByRole('button', { name: 'Account' }).click();
+    return;
+  }
   const menu = page.getByRole('button', { name: 'Menu', exact: true });
   if (await menu.isVisible()) {
     await menu.click();
-    await page
-      .getByRole('dialog', { name: 'Worker menu' })
-      .getByRole('button', { name: 'Account' })
-      .click();
+    await drawer.getByRole('button', { name: 'Account' }).click();
     return;
   }
   await page.locator('.worker-sidebar-account').getByRole('button', { name: 'Account' }).click();

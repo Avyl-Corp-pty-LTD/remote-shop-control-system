@@ -310,7 +310,7 @@ test('Sprint 4E Owner Financial Position uses the live reader and remains access
     },
   });
   expect(performanceResult.response.status).toBe(200);
-  const performance = ownerFinancialPerformanceV1Schema.parse(performanceResult.value);
+  const performance = ownerFinancialPerformanceV2Schema.parse(performanceResult.value);
   expect(performance.revenue.physicalOriginalGrossCents).toBe('3000');
 
   const seenOrigins = new Set<string>();

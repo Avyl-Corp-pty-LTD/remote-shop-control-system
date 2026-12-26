@@ -504,5 +504,5 @@ test('Owner reporting, Activity detail and Attention use live disposable canonic
   expect(attentionTotals.assessedCount + attentionTotals.couldNotBeFullyAssessed).toBe(
     attentionTotals.openParents,
   );
-  await expect(page.locator('.owner-attention-quality-totals')).toBeVisible();
+  await expect(page.locator('.owner-attention-quality')).toBeVisible();
 });
