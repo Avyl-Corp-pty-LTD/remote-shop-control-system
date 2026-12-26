@@ -484,8 +484,9 @@ test('Owner reporting, Activity detail and Attention use live disposable canonic
     .getByRole('group', { name: 'Event type' })
     .getByRole('radio', { name: 'Shop activity' })
     .check();
-  await expect(page.getByText('sale.recorded')).toBeVisible();
-  await page.getByRole('link', { name: /sale recorded/i }).click();
+  const saleActivityLink = page.getByRole('link', { name: /sale recorded/i });
+  await expect(saleActivityLink).toBeVisible();
+  await saleActivityLink.click();
   await expect(page.getByRole('heading', { name: 'Sale details' })).toBeVisible();
   await expect(page.getByText(`Sale ${saleId}`)).toBeVisible();
   await expect(page.getByText('Original sale gross')).toBeVisible();

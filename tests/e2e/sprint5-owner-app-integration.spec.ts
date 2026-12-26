@@ -479,7 +479,7 @@ test('Owner navigation opens accepted financial screens with validated live read
 
   await dashboardViews.getByRole('link', { name: 'Operations' }).click();
   await expect(page).toHaveURL(/\/owner\?view=operations$/u);
-  await expect(page.getByText('This view is being developed.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Operations', exact: true })).toBeVisible();
   await assertSelectedPurple('Operations');
   await expect(page.getByRole('navigation', { name: 'Dashboard views' })).toHaveCount(1);
   await expect(page.getByRole('heading', { name: 'Shop analytics' })).toHaveCount(0);

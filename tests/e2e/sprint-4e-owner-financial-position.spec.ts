@@ -2,12 +2,12 @@ import { createHmac, randomUUID } from 'node:crypto';
 import { expect, test, type Page, type Request } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { ownerFinancialPositionV1Schema } from '../../packages/sync-contracts/src/owner-financial-position';
-import { ownerFinancialPerformanceV1Schema } from '../../packages/sync-contracts/src/owner-financial-performance';
+import { ownerFinancialPerformanceV2Schema } from '../../packages/sync-contracts/src/owner-financial-performance';
 import { localSupabaseEnvironment } from '../../scripts/local-supabase-env.mjs';
 import { requireDisposableE2ETarget } from './support/disposable-target';
 
 const READER = 'owner_financial_position_v1';
-const PERFORMANCE_READER = 'owner_financial_performance_v1';
+const PERFORMANCE_READER = 'owner_financial_performance_v2';
 const uid = () => randomUUID();
 type Target = ReturnType<typeof requireDisposableE2ETarget>;
 
@@ -136,7 +136,7 @@ async function waitForPerformance(page: Page, from: string, to: string) {
     return body.p_from_date === from && body.p_to_date_exclusive === to;
   });
   expect(response.status(), `${PERFORMANCE_READER} for ${from}..${to}`).toBe(200);
-  return ownerFinancialPerformanceV1Schema.parse(await response.json());
+  return ownerFinancialPerformanceV2Schema.parse(await response.json());
 }
 
 function money(cents: string) {
