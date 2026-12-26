@@ -4,7 +4,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { ownerFinancialPositionV1Schema } from '../../packages/sync-contracts/src/owner-financial-position';
 import { ownerFinancialPerformanceV2Schema } from '../../packages/sync-contracts/src/owner-financial-performance';
 import { localSupabaseEnvironment } from '../../scripts/local-supabase-env.mjs';
-import { requireDisposableE2ETarget } from './support/disposable-target';
+import { requireDisposableE2ETarget, WORKING_RCSS_PORTS } from './support/disposable-target';
 
 const READER = 'owner_financial_position_v1';
 const PERFORMANCE_READER = 'owner_financial_performance_v2';
@@ -493,7 +493,9 @@ test('Sprint 4E Owner Financial Position uses the live reader and remains access
       (origin) => origin === new URL(target.apiUrl).origin || origin === 'http://127.0.0.1:4173',
     ),
   ).toBe(true);
-  expect([...seenOrigins].some((origin) => /:54441$|:54331$/u.test(origin))).toBe(false);
+  expect([...seenOrigins].some((origin) => WORKING_RCSS_PORTS.includes(new URL(origin).port))).toBe(
+    false,
+  );
   process.stdout.write(
     `Sprint 4E browser checks passed at ${testInfo.project.name}; API origin ${new URL(target.apiUrl).origin}.\n`,
   );
